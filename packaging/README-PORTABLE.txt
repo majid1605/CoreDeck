@@ -1,0 +1,29 @@
+CoreDeck Portable
+=================
+
+Launch:
+  Linux:   ./CoreDeck
+  Windows: double-click CoreDeck.cmd
+
+The application binary and Qt runtime are stored under bin/. The Xray runtime,
+when supplied at build time, is stored under cores/. User data is stored in
+data/ beside the launcher and remains separate from application files.
+
+Portable data:
+  data/coredeck.sqlite
+  data/instances/<instance-id>/
+  data/backups/
+  configs/
+  logs/
+  licenses/
+
+Build from source:
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+  cmake --build build --parallel
+
+Every normal build creates dist/CoreDeck-Portable/. To include Xray, configure
+with -DCOREDECK_XRAY_EXECUTABLE=/absolute/path/to/xray (or xray.exe).
+
+If Xray is not bundled, use Tools > Core Manager in the application to select
+a compatible Xray executable. Keep the entire data/ directory when backing up
+or moving this portable installation.
