@@ -85,7 +85,7 @@ ShareLinkParseResult ShareLinkParser::parseShadowsocks(const QString& payload, c
     }
     if (!url.isValid() || url.host().isEmpty() || url.port(-1) < 1 || url.port(-1) > 65535)
         return failure(QStringLiteral("Shadowsocks link must contain a valid host and port."));
-    QString credentials = url.userInfo(QUrl::FullyDecoded);
+    QString credentials = QUrl::fromPercentEncoding(url.userInfo().toUtf8());
     const QByteArray decodedCredentials = decodeBase64(credentials);
     if (!decodedCredentials.isEmpty()) credentials = QString::fromUtf8(decodedCredentials);
     const qsizetype separator = credentials.indexOf(QLatin1Char(':'));
