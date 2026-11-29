@@ -164,7 +164,18 @@ endif()
 # Arch/Windows builds identical to the package staging used by release CI.
 set(COREDECK_PORTABLE_DIR "${CMAKE_BINARY_DIR}/dist/CoreDeck-Portable")
 add_custom_target(coredeck_portable ALL
-    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${COREDECK_PORTABLE_DIR}"
+    # Refresh immutable runtime files but never delete the user's portable data.
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf
+        "${COREDECK_PORTABLE_DIR}/bin"
+        "${COREDECK_PORTABLE_DIR}/lib"
+        "${COREDECK_PORTABLE_DIR}/plugins"
+        "${COREDECK_PORTABLE_DIR}/cores"
+        "${COREDECK_PORTABLE_DIR}/licenses"
+    COMMAND "${CMAKE_COMMAND}" -E rm -f
+        "${COREDECK_PORTABLE_DIR}/CoreDeck"
+        "${COREDECK_PORTABLE_DIR}/CoreDeck.cmd"
+        "${COREDECK_PORTABLE_DIR}/portable.mode"
+        "${COREDECK_PORTABLE_DIR}/README-PORTABLE.txt"
     COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}"
         --config "$<CONFIG>"
         --prefix "${COREDECK_PORTABLE_DIR}"
