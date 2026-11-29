@@ -539,8 +539,8 @@ void MainWindow::testSelectedTunnel(){
         const QUrl target(downloadUrl.text().trimmed());
         if(!target.isValid()||(target.scheme()!=QStringLiteral("http")&&target.scheme()!=QStringLiteral("https"))){result.setText(QStringLiteral("Invalid download URL. Use HTTP or HTTPS."));return;}
         result.setText(QStringLiteral("Checking HTTP connectivity through the selected Instance…"));
-        auto* request=new QNetworkRequest(target);
-        auto* timer=new QElapsedTimer;timer->start();auto* reply=manager.get(*request);delete request;
+        QNetworkRequest request(target);
+        auto* timer=new QElapsedTimer;timer->start();auto* reply=manager.get(request);
         QTimer::singleShot(60000,reply,[reply]{reply->abort();});
         connect(reply,&QNetworkReply::finished,&dialog,[&,reply,timer]{
             const QByteArray received=reply->readAll();const qint64 elapsed=qMax<qint64>(1,timer->elapsed());const auto error=reply->error();const QString message=reply->errorString();reply->deleteLater();delete timer;
