@@ -2,6 +2,8 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStringList>
+#include <QSet>
+#include <QVariant>
 namespace coredeck {
 namespace {
 InstanceState stateFromInt(int v){if(v<0||v>static_cast<int>(InstanceState::Failed))return InstanceState::Stopped;return static_cast<InstanceState>(v);}

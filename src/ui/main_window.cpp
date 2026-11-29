@@ -4,6 +4,7 @@
 #include "core/xray_config_builder.h"
 #include "application/port_allocator.h"
 #include <QAction>
+#include <algorithm>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
