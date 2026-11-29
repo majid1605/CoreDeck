@@ -1,0 +1,61 @@
+if(NOT DEFINED PORTABLE_DIR OR NOT IS_DIRECTORY "${PORTABLE_DIR}")
+    message(FATAL_ERROR "Portable output directory is missing: ${PORTABLE_DIR}")
+endif()
+
+foreach(_required
+    "portable.mode"
+    "README-PORTABLE.txt"
+    "data"
+    "data/instances"
+    "data/backups"
+    "configs"
+    "logs"
+    "cores"
+    "licenses"
+    "bin"
+)
+    if(NOT EXISTS "${PORTABLE_DIR}/${_required}")
+        message(FATAL_ERROR "Portable output is missing: ${_required}")
+    endif()
+endforeach()
+
+if(WIN32)
+    set(_launcher "${PORTABLE_DIR}/CoreDeck.cmd")
+    set(_binary "${PORTABLE_DIR}/bin/coredeck.exe")
+    set(_plugin_patterns "${PORTABLE_DIR}/bin/platforms/qwindows.dll")
+else()
+    set(_launcher "${PORTABLE_DIR}/CoreDeck")
+    set(_binary "${PORTABLE_DIR}/bin/coredeck")
+    set(_plugin_patterns
+        "${PORTABLE_DIR}/plugins/platforms/libqxcb.so"
+        "${PORTABLE_DIR}/plugins/platforms/libqwayland-egl.so"
+        "${PORTABLE_DIR}/plugins/platforms/libqwayland-generic.so"
+        "${PORTABLE_DIR}/bin/platforms/libqxcb.so"
+        "${PORTABLE_DIR}/bin/platforms/libqwayland-egl.so"
+        "${PORTABLE_DIR}/bin/platforms/libqwayland-generic.so"
+    )
+endif()
+
+if(NOT EXISTS "${_launcher}")
+    message(FATAL_ERROR "Portable launcher is missing: ${_launcher}")
+endif()
+if(NOT EXISTS "${_binary}")
+    message(FATAL_ERROR "Installed CoreDeck executable is missing: ${_binary}")
+endif()
+
+set(_plugin_found FALSE)
+foreach(_plugin IN LISTS _plugin_patterns)
+    if(EXISTS "${_plugin}")
+        set(_plugin_found TRUE)
+        break()
+    endif()
+endforeach()
+if(NOT _plugin_found)
+    message(FATAL_ERROR "No Qt platform plugin was deployed into the portable tree.")
+endif()
+
+if(EXISTS "${PORTABLE_DIR}/CMakeCache.txt" OR EXISTS "${PORTABLE_DIR}/CMakeFiles")
+    message(FATAL_ERROR "Development build files leaked into the portable tree.")
+endif()
+
+message(STATUS "Portable layout verified: ${PORTABLE_DIR}")
