@@ -35,6 +35,8 @@ add_library(coredeck_domain
     src/runtime/core_process.cpp
     src/runtime/core_process_manager.h
     src/runtime/core_process_manager.cpp
+    src/runtime/rotating_log.h
+    src/runtime/rotating_log.cpp
     src/runtime/latency_probe.h
     src/runtime/latency_probe.cpp
     src/infrastructure/instance_repository.h
