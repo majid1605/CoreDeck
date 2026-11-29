@@ -92,7 +92,7 @@ void MainWindow::toggleAutoStart(){
     const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* current=registry_.find(id);if(!current)return;
     Instance updated=*current;updated.autoStart=!updated.autoStart;QString error;
     if(!registry_.update(updated,&error)||!repository_->save(updated)){QMessageBox::warning(this,QStringLiteral("Cannot update Auto-start"),error.isEmpty()?repository_->lastError():error);return;}
-    refreshInstances();statusBar()->showMessage(updated.name+(updated.autoStart?QStringLiteral(" will start at login."):QStringLiteral(" will not start automatically.")),6000);
+    refreshInstances();statusBar()->showMessage(updated.name+(updated.autoStart?QStringLiteral(" will start when CoreDeck launches."):QStringLiteral(" will not start automatically.")),6000);
 }
 
 void MainWindow::removeSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* x=registry_.find(id);if(!x)return;if(x->state!=InstanceState::Stopped&&x->state!=InstanceState::Failed){QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before removing it."));return;}if(!repository_||!repository_->remove(id)){QMessageBox::critical(this,QStringLiteral("Database error"),repository_?repository_->lastError():QStringLiteral("Database unavailable."));return;}QString error;if(!registry_.remove(id,&error)){QMessageBox::warning(this,QStringLiteral("Cannot remove"),error);return;}const auto left=registry_.all();repository_->setSetting(QStringLiteral("last_active_instance"),left.isEmpty()?QString():left.first().id.toString());refreshInstances();}
