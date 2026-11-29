@@ -6,6 +6,7 @@ namespace coredeck {
 struct PortPair {
     quint16 socks{0};
     quint16 http{0};
+    quint16 api{0};
 };
 class PortAllocator final {
 public:
