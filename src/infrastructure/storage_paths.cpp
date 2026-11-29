@@ -19,13 +19,21 @@ QString executableDirectory() {
 bool StoragePaths::isPortableMode() {
     if (!portableDataOverride().isEmpty())
         return true;
-    return QFileInfo::exists(QDir(executableDirectory()).filePath(QStringLiteral("portable.mode")));
+    const QDir appDir(executableDirectory());
+    if (QFileInfo::exists(appDir.filePath(QStringLiteral("portable.mode"))))
+        return true;
+    return QFileInfo::exists(appDir.filePath(QStringLiteral("../portable.mode")));
 }
 
 QString StoragePaths::dataDirectory() {
     QString root = portableDataOverride();
-    if (root.isEmpty() && isPortableMode())
-        root = QDir(executableDirectory()).filePath(QStringLiteral("data"));
+    if (root.isEmpty() && isPortableMode()) {
+        const QDir appDir(executableDirectory());
+        const QString adjacentMarker = appDir.filePath(QStringLiteral("portable.mode"));
+        root = QFileInfo::exists(adjacentMarker)
+            ? appDir.filePath(QStringLiteral("data"))
+            : appDir.filePath(QStringLiteral("../data"));
+    }
     if (root.isEmpty())
         root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 
