@@ -4,6 +4,7 @@ file(MAKE_DIRECTORY
     "${_portable_root}/cores"
     "${_portable_root}/data/instances"
     "${_portable_root}/data/backups"
+    "${_portable_root}/data/settings"
     "${_portable_root}/licenses"
 )
 
