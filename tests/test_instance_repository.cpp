@@ -7,18 +7,14 @@ class InstanceRepositoryTests final : public QObject {
     Q_OBJECT
 private slots:
     void createsDatabaseAndPersistsInstance() {
-        QTemporaryDir directory;
-        QVERIFY(directory.isValid());
+        QTemporaryDir directory; QVERIFY(directory.isValid());
         const QString path = directory.filePath(QStringLiteral("coredeck.sqlite"));
         QUuid id;
         {
             InstanceRepository repository(path);
             QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
-            Instance item;
-            item.name = QStringLiteral("Default");
-            item.socksPort = 12080;
-            item.httpPort = 12081;
-            id = item.id;
+            Instance item; item.name = QStringLiteral("Default");
+            item.socksPort = 12080; item.httpPort = 12081; id = item.id;
             QVERIFY2(repository.save(item), qPrintable(repository.lastError()));
             QCOMPARE(repository.all().size(), 1);
             const auto loaded = repository.find(id);
@@ -41,29 +37,38 @@ private slots:
         QVERIFY(repository.isOpen());
         Instance one; one.name = QStringLiteral("Office");
         Instance two; two.name = QStringLiteral("office");
-        QVERIFY(repository.save(one));
-        QVERIFY(!repository.save(two));
+        QVERIFY(repository.save(one)); QVERIFY(!repository.save(two));
     }
-    void rejectsPortCollisionWithinAndAcrossKinds() {
+    void rejectsPortCollisionAcrossSocksAndHttp() {
         QTemporaryDir directory;
         InstanceRepository repository(directory.filePath(QStringLiteral("db.sqlite")));
         QVERIFY(repository.isOpen());
         Instance one; one.name = QStringLiteral("One");
         Instance two; two.name = QStringLiteral("Two");
-        two.socksPort = one.httpPort;
-        two.httpPort = 13000;
-        QVERIFY(repository.save(one));
-        QVERIFY(!repository.save(two));
+        two.socksPort = one.httpPort; two.httpPort = 13000;
+        QVERIFY(repository.save(one)); QVERIFY(!repository.save(two));
+    }
+    void persistsSettingsAndResetsStaleRuntimeState() {
+        QTemporaryDir directory;
+        InstanceRepository repository(directory.filePath(QStringLiteral("db.sqlite")));
+        QVERIFY(repository.isOpen());
+        Instance item; item.name = QStringLiteral("Runtime");
+        item.state = InstanceState::Running;
+        QVERIFY(repository.save(item));
+        QVERIFY(repository.setSetting(QStringLiteral("last_active_instance"), item.id.toString()));
+        QCOMPARE(repository.setting(QStringLiteral("last_active_instance")), item.id.toString());
+        QVERIFY(repository.resetTransientStates());
+        const auto loaded = repository.find(item.id);
+        QVERIFY(loaded.has_value());
+        QCOMPARE(loaded->state, InstanceState::Stopped);
     }
     void deletesExistingInstance() {
         QTemporaryDir directory;
         InstanceRepository repository(directory.filePath(QStringLiteral("db.sqlite")));
         QVERIFY(repository.isOpen());
         Instance item; item.name = QStringLiteral("Temporary");
-        QVERIFY(repository.save(item));
-        QVERIFY(repository.remove(item.id));
-        QVERIFY(!repository.find(item.id).has_value());
-        QVERIFY(!repository.remove(item.id));
+        QVERIFY(repository.save(item)); QVERIFY(repository.remove(item.id));
+        QVERIFY(!repository.find(item.id).has_value()); QVERIFY(!repository.remove(item.id));
     }
 };
 QTEST_GUILESS_MAIN(InstanceRepositoryTests)

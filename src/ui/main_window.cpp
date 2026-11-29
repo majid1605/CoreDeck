@@ -22,6 +22,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         repository_ = std::make_unique<InstanceRepository>(dataDirectory + QStringLiteral("/coredeck.sqlite"));
         if (!repository_->isOpen()) {
             QMessageBox::critical(this, QStringLiteral("CoreDeck database error"), repository_->lastError());
+        } else if (!repository_->resetTransientStates()) {
+            QMessageBox::critical(this, QStringLiteral("CoreDeck database error"), repository_->lastError());
         } else {
             const auto savedInstances = repository_->all();
             for (const auto& item : savedInstances) {
@@ -31,8 +33,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
                         item.name + QStringLiteral(": ") + error);
             }
             if (savedInstances.isEmpty()) {
-                Instance initial;
-                initial.name = QStringLiteral("Default");
+                Instance initial; initial.name = QStringLiteral("Default");
                 QString error;
                 if (!registry_.add(initial, &error) || !repository_->save(initial)) {
                     registry_.remove(initial.id);
@@ -59,6 +60,21 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setCentralWidget(table_);
     statusBar()->showMessage(QStringLiteral("Instances are stored locally. Proxy runtime is not implemented yet."));
     refreshInstances();
+    if (repository_) {
+        const QUuid lastActive(repository_->setting(QStringLiteral("last_active_instance")));
+        for (int row = 0; row < table_->rowCount(); ++row) {
+            if (QUuid(table_->item(row, 0)->data(Qt::UserRole).toString()) == lastActive) {
+                table_->setCurrentCell(row, 0);
+                break;
+            }
+        }
+    }
+    connect(table_, &QTableWidget::currentCellChanged, this,
+        [this](int currentRow, int, int, int) {
+            if (!repository_ || currentRow < 0 || !table_->item(currentRow, 0)) return;
+            repository_->setSetting(QStringLiteral("last_active_instance"),
+                table_->item(currentRow, 0)->data(Qt::UserRole).toString());
+        });
 }
 void MainWindow::refreshInstances() {
     const auto instances = registry_.all();
@@ -84,19 +100,16 @@ void MainWindow::addInstance() {
     const QString name = QInputDialog::getText(this, QStringLiteral("New Instance"),
         QStringLiteral("Instance name:"), QLineEdit::Normal, QString(), &accepted);
     if (!accepted) return;
-    Instance item;
-    item.name = name;
+    Instance item; item.name = name;
     item.socksPort = static_cast<quint16>(10808 + registry_.all().size() * 2);
     item.httpPort = static_cast<quint16>(item.socksPort + 1);
     QString error;
     if (!registry_.add(item, &error)) {
-        QMessageBox::warning(this, QStringLiteral("Cannot add Instance"), error);
-        return;
+        QMessageBox::warning(this, QStringLiteral("Cannot add Instance"), error); return;
     }
     if (!repository_->save(item)) {
         registry_.remove(item.id);
-        QMessageBox::critical(this, QStringLiteral("Cannot save Instance"), repository_->lastError());
-        return;
+        QMessageBox::critical(this, QStringLiteral("Cannot save Instance"), repository_->lastError()); return;
     }
     refreshInstances();
 }
@@ -108,18 +121,15 @@ void MainWindow::removeSelectedInstance() {
     if (!selected) return;
     if (selected->state != InstanceState::Stopped && selected->state != InstanceState::Failed) {
         QMessageBox::warning(this, QStringLiteral("Instance is active"),
-            QStringLiteral("Stop the Instance before removing it."));
-        return;
+            QStringLiteral("Stop the Instance before removing it.")); return;
     }
     if (!repository_ || !repository_->remove(id)) {
         QMessageBox::critical(this, QStringLiteral("Cannot update database"),
-            repository_ ? repository_->lastError() : QStringLiteral("Database is unavailable."));
-        return;
+            repository_ ? repository_->lastError() : QStringLiteral("Database is unavailable.")); return;
     }
     QString error;
     if (!registry_.remove(id, &error)) {
-        QMessageBox::warning(this, QStringLiteral("Cannot remove Instance"), error);
-        return;
+        QMessageBox::warning(this, QStringLiteral("Cannot remove Instance"), error); return;
     }
     refreshInstances();
 }
