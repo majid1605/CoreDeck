@@ -48,6 +48,10 @@ function(coredeck_fetch_xray)
     if(NOT EXISTS "${_root}/${_binary}")
         message(FATAL_ERROR "The verified Xray archive did not contain the expected executable: ${_binary}")
     endif()
+    if(UNIX)
+        file(CHMOD "${_root}/${_binary}"
+            PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+    endif()
 
     set(COREDECK_XRAY_EXECUTABLE "${_root}/${_binary}" CACHE FILEPATH
         "Optional Xray executable to bundle" FORCE)
