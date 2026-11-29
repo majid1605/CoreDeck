@@ -2,6 +2,7 @@
 #include "core/share_link_parser.h"
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
+#include "runtime/latency_probe.h"
 #include "application/port_allocator.h"
 #include <QAction>
 #include <algorithm>
@@ -73,11 +74,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* addInstanceAction=action(QStringLiteral("Add Instance"));auto* removeInstanceAction=action(QStringLiteral("Remove Instance"));
     auto* startAction=action(QStringLiteral("Start Instance"));auto* stopAction=action(QStringLiteral("Stop Instance"));auto* restartAction=action(QStringLiteral("Restart Instance"));auto* startAllAction=action(QStringLiteral("Start All"));auto* stopAllAction=action(QStringLiteral("Stop All"));toolbar->addSeparator();
     auto* addProfileAction=action(QStringLiteral("New Profile"));auto* addServerAction=action(QStringLiteral("Add Server"));auto* importAction=action(QStringLiteral("Import Links"));auto* removeServerAction=action(QStringLiteral("Remove Server"));
-    auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));auto* viewLogsAction=action(QStringLiteral("View Logs"));auto* buildChainAction=action(QStringLiteral("Build Chain"));auto* editJsonAction=action(QStringLiteral("Edit JSON"));
+    auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));auto* viewLogsAction=action(QStringLiteral("View Logs"));auto* buildChainAction=action(QStringLiteral("Build Chain"));auto* editJsonAction=action(QStringLiteral("Edit JSON"));auto* latencyAction=action(QStringLiteral("Test TCP Latency"));
     connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});
     connect(startAction,&QAction::triggered,this,[this]{startSelectedInstance();});connect(stopAction,&QAction::triggered,this,[this]{stopSelectedInstance();});connect(restartAction,&QAction::triggered,this,[this]{restartSelectedInstance();});connect(startAllAction,&QAction::triggered,this,[this]{startAllInstances();});connect(stopAllAction,&QAction::triggered,this,[this]{stopAllInstances();});
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(addServerAction,&QAction::triggered,this,[this]{addServer();});connect(importAction,&QAction::triggered,this,[this]{importServerLinks();});connect(removeServerAction,&QAction::triggered,this,[this]{removeSelectedServer();});
-    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});connect(buildChainAction,&QAction::triggered,this,[this]{buildChain();});connect(editJsonAction,&QAction::triggered,this,[this]{editRawConfig();});
+    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});connect(buildChainAction,&QAction::triggered,this,[this]{buildChain();});connect(editJsonAction,&QAction::triggered,this,[this]{editRawConfig();});connect(latencyAction,&QAction::triggered,this,[this]{testSelectedLatency();});
     workspaceTabs_=new QTabWidget(this);instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(5);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Name"),QStringLiteral("Core"),QStringLiteral("SOCKS Port"),QStringLiteral("HTTP Port"),QStringLiteral("State")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);workspaceTabs_->addTab(instanceTable_,QStringLiteral("Instances"));setCentralWidget(workspaceTabs_);statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));refreshInstances();
     if(repository_){const QUuid last(repository_->setting(QStringLiteral("last_active_instance")));for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==last){instanceTable_->setCurrentCell(row,0);break;}}
     connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){if(repository_&&row>=0&&instanceTable_->item(row,0))repository_->setSetting(QStringLiteral("last_active_instance"),instanceTable_->item(row,0)->data(Qt::UserRole).toString());});
@@ -217,6 +218,21 @@ void MainWindow::editRawConfig(){
     });
     connect(reset,&QPushButton::clicked,&dialog,[&dialog,overridePath]{QFile::remove(overridePath);dialog.accept();});
     dialog.exec();
+}
+
+void MainWindow::testSelectedLatency(){
+    const QUuid profileId=activeProfileId();if(profileId.isNull()){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile and select a server first."));return;}
+    auto* table=profileTables_.value(profileId.toString(QUuid::WithoutBraces),nullptr);if(!table||table->currentRow()<0){QMessageBox::information(this,QStringLiteral("Select Server"),QStringLiteral("Select a server row first."));return;}
+    const QUuid serverId(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());const auto servers=profileRepository_->servers(profileId);
+    const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==serverId;});if(it==servers.cend())return;
+    auto* probe=new LatencyProbe(this);const QString name=it->name;
+    connect(probe,&LatencyProbe::finished,this,[this,probe,name](bool success,qint64 elapsed,const QString& error){
+        if(success)statusBar()->showMessage(QStringLiteral("%1: TCP connect %2 ms").arg(name).arg(elapsed),10000);
+        else statusBar()->showMessage(QStringLiteral("%1: %2").arg(name,error),10000);
+        probe->deleteLater();
+    });
+    statusBar()->showMessage(QStringLiteral("Testing TCP reachability for %1…").arg(name),5000);
+    probe->start(it->address,it->port,5000);
 }
 
 void MainWindow::viewSelectedInstanceLogs(){
