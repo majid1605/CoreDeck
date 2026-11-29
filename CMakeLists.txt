@@ -106,8 +106,6 @@ install(DIRECTORY DESTINATION cores)
 install(DIRECTORY DESTINATION data)
 install(DIRECTORY DESTINATION data/instances)
 install(DIRECTORY DESTINATION data/backups)
-install(DIRECTORY DESTINATION configs)
-install(DIRECTORY DESTINATION logs)
 install(DIRECTORY DESTINATION licenses)
 
 configure_file(
@@ -124,6 +122,7 @@ if(BUILD_TESTING)
         NAME portable_layout
         COMMAND ${CMAKE_COMMAND}
             "-DPORTABLE_DIR=${CMAKE_BINARY_DIR}/dist/CoreDeck-Portable"
+            "-DPORTABLE_XRAY_REQUIRED=$<BOOL:${COREDECK_XRAY_EXECUTABLE}>"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_portable_layout.cmake"
     )
 endif()
