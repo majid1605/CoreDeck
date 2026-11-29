@@ -174,7 +174,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     refreshSubscriptionsAction->setToolTip(QStringLiteral("Refresh subscriptions"));
     tunnelTestAction->setToolTip(QStringLiteral("Measure traffic through the selected Instance SOCKS5 proxy"));
     auto* fileMenu=menuBar()->addMenu(QStringLiteral("&File"));
-    fileMenu->addAction(addInstanceAction);fileMenu->addAction(duplicateInstanceAction);fileMenu->addAction(editInstanceAction);fileMenu->addAction(removeInstanceAction);fileMenu->addSeparator();fileMenu->addAction(startAction);fileMenu->addAction(stopAction);fileMenu->addAction(restartAction);fileMenu->addSeparator();fileMenu->addAction(startAllAction);fileMenu->addAction(stopAllAction);fileMenu->addSeparator();
+    fileMenu->addAction(addInstanceAction);fileMenu->addAction(duplicateInstanceAction);fileMenu->addAction(editInstanceAction);fileMenu->addAction(removeInstanceAction);fileMenu->addAction(autoStartAction);fileMenu->addSeparator();fileMenu->addAction(startAction);fileMenu->addAction(stopAction);fileMenu->addAction(restartAction);fileMenu->addSeparator();fileMenu->addAction(startAllAction);fileMenu->addAction(stopAllAction);fileMenu->addSeparator();
     auto* backupMenuAction=fileMenu->addAction(QStringLiteral("Backup Data…"));connect(backupMenuAction,&QAction::triggered,this,[this]{backupData();});
     auto* restoreMenuAction=fileMenu->addAction(QStringLiteral("Restore Backup…"));connect(restoreMenuAction,&QAction::triggered,this,[this]{restoreData();});
     fileMenu->addSeparator();auto* exitAction=fileMenu->addAction(QStringLiteral("Exit"));connect(exitAction,&QAction::triggered,this,&QWidget::close);
