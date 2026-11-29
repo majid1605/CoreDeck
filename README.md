@@ -52,7 +52,7 @@ CoreDeck looks for Xray in this order:
 
 Select an Instance in the Instances tab, open a Profile tab, select a server, and use **Start Instance**. The Instance remembers the selected Profile and server. **Start All** starts Instances that already have a saved server selection.
 
-The current implementation generates local SOCKS and HTTP inbounds and starts Xray as a separate child process per Instance. sing-box and external-core runtime support are not implemented yet.
+The current implementation generates local SOCKS and HTTP inbounds and starts Xray as a separate child process per Instance. Portable Linux and Windows packages bundle the pinned Xray v26.11.9 runtime. Source builds can use a bundled `cores/xray`, `COREDECK_XRAY_PATH`, or system `PATH`. sing-box and external-core runtime support are not implemented yet.
 
 ## Current limitations
 
@@ -62,6 +62,8 @@ The current implementation generates local SOCKS and HTTP inbounds and starts Xr
 - A successful CI build does not replace testing against a real Xray binary and real proxy endpoints.
 
 ## Project documents
+
+- [Dependencies and license notes](docs/DEPENDENCIES_AND_LICENSES.md)
 
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
