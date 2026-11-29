@@ -8,8 +8,6 @@ foreach(_required
     "data"
     "data/instances"
     "data/backups"
-    "configs"
-    "logs"
     "cores"
     "licenses"
     "bin"
@@ -52,6 +50,17 @@ foreach(_plugin IN LISTS _plugin_patterns)
 endforeach()
 if(NOT _plugin_found)
     message(FATAL_ERROR "No Qt platform plugin was deployed into the portable tree.")
+endif()
+
+if(DEFINED PORTABLE_XRAY_REQUIRED AND PORTABLE_XRAY_REQUIRED)
+    if(WIN32)
+        set(_xray "${PORTABLE_DIR}/cores/xray.exe")
+    else()
+        set(_xray "${PORTABLE_DIR}/cores/xray")
+    endif()
+    if(NOT EXISTS "${_xray}")
+        message(FATAL_ERROR "The configured Xray core was not copied into the portable package: ${_xray}")
+    endif()
 endif()
 
 if(EXISTS "${PORTABLE_DIR}/CMakeCache.txt" OR EXISTS "${PORTABLE_DIR}/CMakeFiles")
