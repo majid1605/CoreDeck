@@ -348,9 +348,10 @@ void MainWindow::refreshDueSubscriptions(){
 void MainWindow::fetchSubscription(const Subscription& subscription){
     if(!networkManager_||!profileRepository_||subscriptionsInFlight_.contains(subscription.id))return;
     subscriptionsInFlight_.insert(subscription.id);
-    QNetworkRequest request{QUrl(subscription.url)};request.setTransferTimeout(30000);
+    QNetworkRequest request{QUrl(subscription.url)};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);
     auto* reply=networkManager_->get(request);
+    QTimer::singleShot(30000,reply,[reply]{reply->abort();});
     connect(reply,&QNetworkReply::finished,this,[this,reply,subscription]{
         subscriptionsInFlight_.remove(subscription.id);
         const QByteArray data=reply->readAll();const auto networkError=reply->error();const QString networkMessage=reply->errorString();reply->deleteLater();
@@ -538,8 +539,9 @@ void MainWindow::testSelectedTunnel(){
         const QUrl target(downloadUrl.text().trimmed());
         if(!target.isValid()||(target.scheme()!=QStringLiteral("http")&&target.scheme()!=QStringLiteral("https"))){result.setText(QStringLiteral("Invalid download URL. Use HTTP or HTTPS."));return;}
         result.setText(QStringLiteral("Checking HTTP connectivity through the selected Instance…"));
-        auto* request=new QNetworkRequest(target);request->setTransferTimeout(60000);
+        auto* request=new QNetworkRequest(target);
         auto* timer=new QElapsedTimer;timer->start();auto* reply=manager.get(*request);delete request;
+        QTimer::singleShot(60000,reply,[reply]{reply->abort();});
         connect(reply,&QNetworkReply::finished,&dialog,[&,reply,timer]{
             const QByteArray received=reply->readAll();const qint64 elapsed=qMax<qint64>(1,timer->elapsed());const auto error=reply->error();const QString message=reply->errorString();reply->deleteLater();delete timer;
             if(error!=QNetworkReply::NoError){result.setText(QStringLiteral("Tunnel/download failed: ")+message);return;}
@@ -548,8 +550,9 @@ void MainWindow::testSelectedTunnel(){
                 .arg(received.size()/1048576.0,0,'f',2).arg(elapsed).arg(mbps,0,'f',2));
             const QUrl uploadTarget(uploadUrl.text().trimmed());
             if(!uploadTarget.isValid()||(uploadTarget.scheme()!=QStringLiteral("http")&&uploadTarget.scheme()!=QStringLiteral("https"))){result.setText(result.text()+QStringLiteral("\nInvalid upload URL; download test succeeded."));return;}
-            const QByteArray payload(uploadSize.value()*1024*1024,'C');QNetworkRequest uploadRequest(uploadTarget);uploadRequest.setTransferTimeout(60000);
+            const QByteArray payload(uploadSize.value()*1024*1024,'C');QNetworkRequest uploadRequest(uploadTarget);
             auto* uploadTimer=new QElapsedTimer;uploadTimer->start();auto* uploadReply=manager.post(uploadRequest,payload);
+            QTimer::singleShot(60000,uploadReply,[uploadReply]{uploadReply->abort();});
             connect(uploadReply,&QNetworkReply::finished,&dialog,[&,uploadReply,uploadTimer,payloadSize=payload.size()]{
                 const qint64 uploadElapsed=qMax<qint64>(1,uploadTimer->elapsed());const auto uploadError=uploadReply->error();const QString uploadMessage=uploadReply->errorString();uploadReply->deleteLater();delete uploadTimer;
                 if(uploadError!=QNetworkReply::NoError){result.setText(result.text()+QStringLiteral("\nUpload failed: ")+uploadMessage);return;}
