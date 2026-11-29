@@ -26,6 +26,5 @@ private:
     QProcess process_;
     InstanceState state_{InstanceState::Stopped};
     bool stopRequested_{false};
-    bool stopRequested_{false};
 };
 } // namespace coredeck
