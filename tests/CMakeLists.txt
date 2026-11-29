@@ -28,3 +28,6 @@ add_test(NAME profile_repository COMMAND test_profile_repository)
 qt_add_executable(test_share_link_parser test_share_link_parser.cpp)
 target_link_libraries(test_share_link_parser PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME share_link_parser COMMAND test_share_link_parser)
+
+add_executable(coredeck_xray_smoke_config generate_xray_smoke_config.cpp)
+target_link_libraries(coredeck_xray_smoke_config PRIVATE coredeck_domain Qt6::Core)
