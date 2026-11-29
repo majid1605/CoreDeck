@@ -3,6 +3,7 @@
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
 #include "runtime/latency_probe.h"
+#include "infrastructure/storage_paths.h"
 #include "application/port_allocator.h"
 #include <QAction>
 #include <algorithm>
@@ -89,7 +90,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QLineEdit,QSpinBox,QComboBox,QPlainTextEdit{background:#101a23;color:#e6edf3;border:1px solid #3a5060;border-radius:5px;padding:6px;}
         QPushButton{background:#24536c;color:white;border:1px solid #39718c;border-radius:6px;padding:7px 14px;} QPushButton:hover{background:#2d6887;}
     )STYLE"));
-    const QString dataDirectory=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString dataDirectory=StoragePaths::dataDirectory();
     if(!QDir().mkpath(dataDirectory))QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create the application data directory."));
     else{const QString path=dataDirectory+QStringLiteral("/coredeck.sqlite");databasePath_=path;repository_=std::make_unique<InstanceRepository>(path);profileRepository_=std::make_unique<ProfileRepository>(path);
         if(!repository_->isOpen()||!profileRepository_->isOpen()){const QString error=repository_->isOpen()?profileRepository_->lastError():repository_->lastError();QMessageBox::critical(this,QStringLiteral("Database error"),error);}
@@ -344,7 +345,7 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     if(!instance.chainServerIds.isEmpty()){for(const auto& nodeId:instance.chainServerIds){const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==nodeId;});if(it==available.cend()){statusBar()->showMessage(instance.name+QStringLiteral(": a chain node no longer exists."),8000);return false;}selectedServers.append(*it);}}
     else{const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==instance.serverId;});if(it==available.cend()){statusBar()->showMessage(instance.name+QStringLiteral(": selected server no longer exists."),8000);return false;}selectedServers.append(*it);}
     const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
-    const QString dataDir=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces);
+    const QString dataDir=StoragePaths::instanceDirectory(id);
     if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
     const QString configPath=dataDir+QStringLiteral("/config.json");
     QByteArray configBytes=built.document.toJson(QJsonDocument::Indented);
