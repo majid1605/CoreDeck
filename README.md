@@ -34,7 +34,7 @@ The GitHub Actions workflows `.github/workflows/portable-linux.yml` and `.github
 - Linux x86_64 AppImage and portable directory archive.
 - Windows x64 portable ZIP.
 
-The workflows bundle Xray-core v26.11.9, verify its archive checksum, validate a generated smoke-test configuration with Xray, deploy the Qt runtime and run the test suite before packaging. Artifacts are available under the corresponding successful GitHub Actions run. A workflow definition is not proof that a particular run or artifact succeeded; check the Actions run status before using a package.
+The workflows bundle Xray-core v26.11.9, verify its archive checksum, validate a generated smoke-test configuration with Xray, deploy the Qt runtime and run the test suite before packaging. Artifacts are available under the corresponding successful GitHub Actions run. A workflow definition is not proof that a particular run or artifact succeeded; check the Actions run status before using a package. Both workflows run on pushes to `master` and can also be started manually from the Actions page.
 
 Portable mode stores the SQLite database and mutable data beside the application (or in the AppImage's writable sibling data directory). Keep the entire data directory when backing up a portable installation.
 
