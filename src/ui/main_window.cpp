@@ -23,6 +23,9 @@
 #include <QNetworkRequest>
 #include <QFile>
 #include <QPlainTextEdit>
+#include <QListWidget>
+#include <QLabel>
+#include <QSet>
 #include <QTextStream>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -54,11 +57,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* addInstanceAction=action(QStringLiteral("Add Instance"));auto* removeInstanceAction=action(QStringLiteral("Remove Instance"));
     auto* startAction=action(QStringLiteral("Start Instance"));auto* stopAction=action(QStringLiteral("Stop Instance"));auto* startAllAction=action(QStringLiteral("Start All"));auto* stopAllAction=action(QStringLiteral("Stop All"));toolbar->addSeparator();
     auto* addProfileAction=action(QStringLiteral("New Profile"));auto* addServerAction=action(QStringLiteral("Add Server"));auto* importAction=action(QStringLiteral("Import Links"));auto* removeServerAction=action(QStringLiteral("Remove Server"));
-    auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));auto* viewLogsAction=action(QStringLiteral("View Logs"));
+    auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));auto* viewLogsAction=action(QStringLiteral("View Logs"));auto* buildChainAction=action(QStringLiteral("Build Chain"));
     connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});
     connect(startAction,&QAction::triggered,this,[this]{startSelectedInstance();});connect(stopAction,&QAction::triggered,this,[this]{stopSelectedInstance();});connect(startAllAction,&QAction::triggered,this,[this]{startAllInstances();});connect(stopAllAction,&QAction::triggered,this,[this]{stopAllInstances();});
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(addServerAction,&QAction::triggered,this,[this]{addServer();});connect(importAction,&QAction::triggered,this,[this]{importServerLinks();});connect(removeServerAction,&QAction::triggered,this,[this]{removeSelectedServer();});
-    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});
+    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});connect(buildChainAction,&QAction::triggered,this,[this]{buildChain();});
     workspaceTabs_=new QTabWidget(this);instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(5);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Name"),QStringLiteral("Core"),QStringLiteral("SOCKS Port"),QStringLiteral("HTTP Port"),QStringLiteral("State")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);workspaceTabs_->addTab(instanceTable_,QStringLiteral("Instances"));setCentralWidget(workspaceTabs_);statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));refreshInstances();
     if(repository_){const QUuid last(repository_->setting(QStringLiteral("last_active_instance")));for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==last){instanceTable_->setCurrentCell(row,0);break;}}
     connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){if(repository_&&row>=0&&instanceTable_->item(row,0))repository_->setSetting(QStringLiteral("last_active_instance"),instanceTable_->item(row,0)->data(Qt::UserRole).toString());});
@@ -88,11 +91,12 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     Instance instance=*current;
     if(instance.state==InstanceState::Running||instance.state==InstanceState::Starting){statusBar()->showMessage(instance.name+QStringLiteral(" is already active."),5000);return false;}
     if(instance.coreType!=CoreType::Xray){statusBar()->showMessage(QStringLiteral("Only Xray is currently implemented."),7000);return false;}
-    if(useCurrentSelection){const QUuid pid=activeProfileId();auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!pid.isNull()&&table&&table->currentRow()>=0){const QUuid serverId(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());instance.profileId=pid;instance.serverId=serverId;}}
-    if(instance.profileId.isNull()||instance.serverId.isNull()){statusBar()->showMessage(instance.name+QStringLiteral(": choose a server in a Profile tab first."),8000);return false;}
-    const auto servers=profileRepository_->servers(instance.profileId);auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& s){return s.id==instance.serverId;});
-    if(it==servers.cend()){statusBar()->showMessage(instance.name+QStringLiteral(": selected server no longer exists."),8000);return false;}
-    const auto built=XrayConfigBuilder().build(instance,*it);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
+    if(useCurrentSelection&&instance.chainServerIds.isEmpty()){const QUuid pid=activeProfileId();auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!pid.isNull()&&table&&table->currentRow()>=0){const QUuid serverId(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());instance.profileId=pid;instance.serverId=serverId;}}
+    if(instance.profileId.isNull()||(instance.serverId.isNull()&&instance.chainServerIds.isEmpty())){statusBar()->showMessage(instance.name+QStringLiteral(": choose a server or build a chain in a Profile tab first."),8000);return false;}
+    const auto available=profileRepository_->servers(instance.profileId);QList<Server> selectedServers;
+    if(!instance.chainServerIds.isEmpty()){for(const auto& nodeId:instance.chainServerIds){const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==nodeId;});if(it==available.cend()){statusBar()->showMessage(instance.name+QStringLiteral(": a chain node no longer exists."),8000);return false;}selectedServers.append(*it);}}
+    else{const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==instance.serverId;});if(it==available.cend()){statusBar()->showMessage(instance.name+QStringLiteral(": selected server no longer exists."),8000);return false;}selectedServers.append(*it);}
+    const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
     const QString dataDir=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces);
     if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
     const QString configPath=dataDir+QStringLiteral("/config.json");QSaveFile file(configPath);
@@ -115,6 +119,26 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     updateRuntimeState(id,InstanceState::Starting);return true;
 }
 void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){QString error;if(!registry_.setState(id,state,&error))return;const Instance* item=registry_.find(id);if(repository_&&item&&!repository_->save(*item))statusBar()->showMessage(repository_->lastError(),10000);refreshInstances();}
+void MainWindow::buildChain(){
+    const int row=instanceTable_->currentRow();const QUuid profileId=activeProfileId();
+    if(row<0||profileId.isNull()||!profileRepository_||!repository_){QMessageBox::information(this,QStringLiteral("Select Instance and Profile"),QStringLiteral("Select an Instance, open a Profile, then build its chain."));return;}
+    const QUuid instanceId(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* saved=registry_.find(instanceId);if(!saved)return;
+    const auto servers=profileRepository_->servers(profileId);if(servers.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A chain requires at least two servers in this Profile."));return;}
+    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Xray Chain Builder"));dialog.resize(560,500);auto* layout=new QVBoxLayout(&dialog);
+    layout->addWidget(new QLabel(QStringLiteral("Check nodes to include. Drag checked rows to set hop order (top = entry, bottom = exit)."),&dialog));
+    auto* list=new QListWidget(&dialog);list->setDragDropMode(QAbstractItemView::InternalMove);list->setDefaultDropAction(Qt::MoveAction);layout->addWidget(list);
+    QSet<QUuid> selected;for(const auto& id:saved->chainServerIds)selected.insert(id);
+    QList<Server> ordered;for(const auto& id:saved->chainServerIds){auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& s){return s.id==id;});if(it!=servers.cend())ordered.append(*it);}
+    for(const auto& server:servers)if(!selected.contains(server.id))ordered.append(server);
+    for(const auto& server:ordered){auto* item=new QListWidgetItem(server.name+QStringLiteral(" [")+server.protocol+QStringLiteral("] ")+server.address+QLatin1Char(':')+QString::number(server.port),list);item->setData(Qt::UserRole,server.id.toString(QUuid::WithoutBraces));item->setFlags(item->flags()|Qt::ItemIsUserCheckable|Qt::ItemIsDragEnabled|Qt::ItemIsDropEnabled);item->setCheckState(selected.contains(server.id)?Qt::Checked:Qt::Unchecked);}
+    QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(&buttons);connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    if(dialog.exec()!=QDialog::Accepted)return;Instance updated=*saved;updated.profileId=profileId;updated.chainServerIds.clear();
+    for(int i=0;i<list->count();++i){const auto* item=list->item(i);if(item->checkState()==Qt::Checked)updated.chainServerIds.append(QUuid(item->data(Qt::UserRole).toString()));}
+    if(updated.chainServerIds.size()<2){QMessageBox::warning(this,QStringLiteral("Chain not saved"),QStringLiteral("Select at least two nodes. To use one server, select it and start the Instance normally."));return;}
+    updated.serverId=updated.chainServerIds.last();QString error;if(!registry_.update(updated,&error)||!repository_->save(updated)){QMessageBox::warning(this,QStringLiteral("Cannot save chain"),error.isEmpty()?repository_->lastError():error);return;}
+    statusBar()->showMessage(QStringLiteral("Saved %1-hop chain for %2.").arg(updated.chainServerIds.size()).arg(updated.name),7000);
+}
+
 void MainWindow::viewSelectedInstanceLogs(){
     const int row=instanceTable_->currentRow();if(row<0)return;
     const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
