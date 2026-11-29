@@ -24,6 +24,7 @@
 #include <QFile>
 #include <QPlainTextEdit>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QJsonParseError>
 #include <QPushButton>
 #include <QListWidget>
