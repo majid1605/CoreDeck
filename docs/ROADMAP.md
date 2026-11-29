@@ -21,7 +21,7 @@
 - [x] Start/Stop and Start All/Stop All UI controls.
 - [x] Process state persistence and error reporting.
 - [x] Persistent per-Instance log viewer.
-- [ ] Real Xray smoke test in CI using a pinned test binary.
+- [x] Real Xray configuration smoke test in CI using a pinned test binary.
 
 ## M3 — Profiles, servers, and subscriptions
 - [x] Independent Profile and Server persistence.
