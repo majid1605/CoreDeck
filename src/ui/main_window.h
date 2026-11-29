@@ -17,7 +17,7 @@ public:
     explicit MainWindow(QWidget* parent=nullptr);
 private:
     void refreshInstances();void addInstance();void duplicateSelectedInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();void editDnsRouting();void toggleSelectedServerEnabled();void moveSelectedServer(int direction);
-    void loadProfiles();void addProfile();void editSelectedProfile();void deleteSelectedProfile();void addProfileTab(const Profile&);
+    void loadProfiles();void addProfile();void duplicateSelectedProfile();void editSelectedProfile();void deleteSelectedProfile();void addProfileTab(const Profile&);
     void addServer();void editSelectedServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
     void testServerLatency(const QUuid& profileId,const QUuid& serverId);void testAllServerLatencies(const QUuid& profileId);void runNextServerLatency();
     void addSubscription();void editSelectedSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshDueSubscriptions();void fetchSubscription(const Subscription&);void refreshProfileSubscriptions(const QUuid&);
