@@ -65,8 +65,21 @@ if(NOT COREDECK_XRAY_EXECUTABLE)
         coredeck_fetch_xray()
     endif()
 endif()
-if(COREDECK_XRAY_EXECUTABLE AND NOT EXISTS "${COREDECK_XRAY_EXECUTABLE}")
-    message(FATAL_ERROR "COREDECK_XRAY_EXECUTABLE does not exist: ${COREDECK_XRAY_EXECUTABLE}")
+if(COREDECK_XRAY_EXECUTABLE)
+    if(NOT EXISTS "${COREDECK_XRAY_EXECUTABLE}")
+        message(FATAL_ERROR "COREDECK_XRAY_EXECUTABLE does not exist: ${COREDECK_XRAY_EXECUTABLE}")
+    endif()
+    execute_process(
+        COMMAND "${COREDECK_XRAY_EXECUTABLE}" version
+        RESULT_VARIABLE _coredeck_xray_result
+        OUTPUT_VARIABLE _coredeck_xray_version
+        ERROR_VARIABLE _coredeck_xray_error
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    if(NOT _coredeck_xray_result EQUAL 0)
+        message(FATAL_ERROR "The configured Xray executable failed its version check: ${_coredeck_xray_error}")
+    endif()
+    message(STATUS "Xray core selected for portable package: ${_coredeck_xray_version}")
 endif()
 
 include(GNUInstallDirs)
