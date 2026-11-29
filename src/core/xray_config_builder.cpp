@@ -123,8 +123,13 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         QString error;
         QJsonObject outbound=makeProxyOutbound(server,settingsDocument.object(),&error,tag);
         if(!error.isEmpty())return {false,{},error};
-        if(i>0)outbound.insert(QStringLiteral("proxySettings"),
-            QJsonObject{{QStringLiteral("tag"),QStringLiteral("chain-%1").arg(i-1)}});
+        if(i>0){
+            QJsonObject stream=outbound.value(QStringLiteral("streamSettings")).toObject();
+            QJsonObject sockopt=stream.value(QStringLiteral("sockopt")).toObject();
+            sockopt.insert(QStringLiteral("dialerProxy"),QStringLiteral("chain-%1").arg(i-1));
+            stream.insert(QStringLiteral("sockopt"),sockopt);
+            outbound.insert(QStringLiteral("streamSettings"),stream);
+        }
         outbounds.append(outbound);
     }
     outbounds.append(QJsonObject{{QStringLiteral("tag"),QStringLiteral("direct")},
