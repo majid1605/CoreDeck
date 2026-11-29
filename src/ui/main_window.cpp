@@ -3,6 +3,7 @@
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
 #include "runtime/latency_probe.h"
+#include "runtime/rotating_log.h"
 #include "infrastructure/storage_paths.h"
 #include "application/port_allocator.h"
 #include <QAction>
@@ -469,11 +470,10 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     if(!process){statusBar()->showMessage(instance.name+QStringLiteral(": could not start process supervisor."),7000);return false;}
     connect(process,&CoreProcess::stateChanged,this,[this,id](InstanceState state){updateRuntimeState(id,state);});
     connect(process,&CoreProcess::logMessage,this,[this,id,dataDir](const QString& message){
-        QFile log(dataDir+QStringLiteral("/core.log"));
-        if(log.open(QIODevice::WriteOnly|QIODevice::Append|QIODevice::Text)){
-            QTextStream stream(&log);
-            stream<<QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)<<QStringLiteral("  ")<<message<<QStringLiteral("\n");
-        }
+        const QString record=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)+QStringLiteral("  ")+message+QStringLiteral("\n");
+        QString logError;
+        if(!RotatingLog::append(dataDir+QStringLiteral("/core.log"),record,5*1024*1024,3,&logError))
+            statusBar()->showMessage(QStringLiteral("Could not write Instance log: ")+logError,10000);
         statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message.trimmed(),6000);
     });
     connect(process,&CoreProcess::processError,this,[this,id](const QString& message){statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message,10000);});
