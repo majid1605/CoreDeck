@@ -16,7 +16,7 @@ public:
 private:
     void refreshInstances();void addInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();
     void loadProfiles();void addProfile();void addProfileTab(const Profile&);
-    void addServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
+    void addServer();void editSelectedServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
     void addSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshProfileSubscriptions(const QUuid&);
     void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain();void viewSelectedInstanceLogs();void editRawConfig();void testSelectedLatency();
     bool startInstance(const QUuid& id,bool useCurrentSelection);
