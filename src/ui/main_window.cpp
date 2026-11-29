@@ -230,14 +230,30 @@ void MainWindow::restoreData(){
     QSqlDatabase::removeDatabase(validationName);
     if(!integrityOk||!tables.contains(QStringLiteral("instances"))||!tables.contains(QStringLiteral("profiles"))||!tables.contains(QStringLiteral("servers"))||!tables.contains(QStringLiteral("subscriptions"))){QMessageBox::warning(this,QStringLiteral("Invalid backup"),QStringLiteral("The selected file is corrupt or is not a complete CoreDeck backup."));return;}
     if(QMessageBox::question(this,QStringLiteral("Restore backup"),QStringLiteral("Replace all current CoreDeck data? A safety copy of the current database will be retained."))!=QMessageBox::Yes)return;
-    const QString safety=databasePath_+QStringLiteral(".before-restore.sqlite");QFile::remove(safety);profileRepository_.reset();repository_.reset();
-    if(!QFile::copy(databasePath_,safety)){QMessageBox::critical(this,QStringLiteral("Restore failed"),QStringLiteral("Could not create a safety copy of the current database."));repository_=std::make_unique<InstanceRepository>(databasePath_);profileRepository_=std::make_unique<ProfileRepository>(databasePath_);return;}
+    const QString safety=databasePath_+QStringLiteral(".before-restore-")+QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss"))+QStringLiteral(".sqlite");
+    if(!repository_->backupTo(safety)){QMessageBox::critical(this,QStringLiteral("Restore failed"),QStringLiteral("Could not create a consistent SQLite safety snapshot: ")+repository_->lastError());return;}
+    profileRepository_.reset();repository_.reset();databaseConnection_.reset();
+    const auto reopenDatabase=[this]{
+        databaseConnection_=std::make_unique<DatabaseConnection>(databasePath_);
+        if(!databaseConnection_->isOpen())return false;
+        repository_=std::make_unique<InstanceRepository>(databaseConnection_->database());
+        profileRepository_=std::make_unique<ProfileRepository>(databaseConnection_->database());
+        return repository_->isOpen()&&profileRepository_->isOpen();
+    };
+    const auto restoreSafety=[&]{
+        profileRepository_.reset();repository_.reset();databaseConnection_.reset();
+        QFile::remove(databasePath_+QStringLiteral("-wal"));QFile::remove(databasePath_+QStringLiteral("-shm"));QFile::remove(databasePath_);
+        QFile::copy(safety,databasePath_);
+        return reopenDatabase();
+    };
     QFile::remove(databasePath_+QStringLiteral("-wal"));QFile::remove(databasePath_+QStringLiteral("-shm"));QFile::remove(databasePath_);
-    if(!QFile::copy(source,databasePath_)){QFile::remove(databasePath_);QFile::copy(safety,databasePath_);repository_=std::make_unique<InstanceRepository>(databasePath_);profileRepository_=std::make_unique<ProfileRepository>(databasePath_);QMessageBox::critical(this,QStringLiteral("Restore failed"),QStringLiteral("Backup could not be copied; the previous database was restored."));return;}
-    repository_=std::make_unique<InstanceRepository>(databasePath_);profileRepository_=std::make_unique<ProfileRepository>(databasePath_);
-    if(!repository_->isOpen()||!profileRepository_->isOpen()){
-        profileRepository_.reset();repository_.reset();QFile::remove(databasePath_);QFile::copy(safety,databasePath_);repository_=std::make_unique<InstanceRepository>(databasePath_);profileRepository_=std::make_unique<ProfileRepository>(databasePath_);
-        QMessageBox::critical(this,QStringLiteral("Restore failed"),QStringLiteral("The backup could not be opened. The previous database was restored from: %1").arg(safety));return;
+    if(!QFile::copy(source,databasePath_)){
+        const bool recovered=restoreSafety();
+        QMessageBox::critical(this,QStringLiteral("Restore failed"),recovered?QStringLiteral("Backup could not be copied; the previous database was restored."):QStringLiteral("Backup copy failed and automatic recovery could not reopen the safety snapshot: %1").arg(safety));return;
+    }
+    if(!reopenDatabase()){
+        const bool recovered=restoreSafety();
+        QMessageBox::critical(this,QStringLiteral("Restore failed"),recovered?QStringLiteral("The backup could not be opened. The previous database was restored from: %1").arg(safety):QStringLiteral("The backup and safety snapshot could not be reopened. Preserve this file for manual recovery: %1").arg(safety));return;
     }
     if(!repository_->resetTransientStates()){QMessageBox::warning(this,QStringLiteral("Restore warning"),repository_->lastError());}
     registry_=InstanceRegistry{};for(const auto& item:repository_->all()){QString error;if(!registry_.add(item,&error))QMessageBox::warning(this,QStringLiteral("Invalid restored Instance"),error);}
