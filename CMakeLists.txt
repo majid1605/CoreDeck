@@ -32,6 +32,10 @@ add_library(coredeck_domain
     src/infrastructure/instance_repository.cpp
     src/infrastructure/profile_repository.h
     src/infrastructure/profile_repository.cpp
+    src/infrastructure/storage_paths.h
+    src/infrastructure/storage_paths.cpp
+    src/infrastructure/database_connection.h
+    src/infrastructure/database_connection.cpp
 )
 target_include_directories(coredeck_domain PUBLIC src)
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)

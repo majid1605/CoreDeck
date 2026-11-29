@@ -64,11 +64,29 @@ jobs:
             <circle cx="89" cy="64" r="9" fill="#34d399"/>
           </svg>
           EOF
+      - name: Prepare portable data launcher
+        run: |
+          mkdir -p AppDir/usr/bin/data/instances AppDir/usr/bin/data/backups AppDir/usr/bin/logs AppDir/usr/bin/licenses
+          : > AppDir/usr/bin/portable.mode
       - name: Download linuxdeploy tools
         run: |
           wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -O linuxdeploy
           wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage -O linuxdeploy-plugin-qt
           chmod +x linuxdeploy linuxdeploy-plugin-qt
+      - name: Configure AppImage portable data path
+        run: |
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          if [ -n "${APPIMAGE:-}" ]; then
+            export COREDECK_PORTABLE_DATA_DIR="${APPIMAGE}.data"
+          else
+            export COREDECK_PORTABLE_DATA_DIR="${HERE}/usr/bin/data"
+          fi
+          mkdir -p "$COREDECK_PORTABLE_DATA_DIR"
+          exec "$HERE/usr/bin/coredeck" "$@"
+          EOF
+          chmod +x AppDir/AppRun
       - name: Bundle Qt and create AppImage
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
@@ -77,8 +95,21 @@ jobs:
           export PATH="$PWD:$PATH"
           ./linuxdeploy --appdir AppDir --plugin qt --output appimage
           mv CoreDeck-x86_64.AppImage CoreDeck-linux-x86_64.AppImage
+      - name: Assemble portable directory archive
+        run: |
+          mkdir -p CoreDeck-Linux-x86_64-Portable
+          cp -a AppDir/. CoreDeck-Linux-x86_64-Portable/
+          cat > CoreDeck-Linux-x86_64-Portable/CoreDeck <<'EOF'
+          #!/bin/sh
+          HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+          exec "$HERE/AppRun" "$@"
+          EOF
+          chmod +x CoreDeck-Linux-x86_64-Portable/CoreDeck
+          tar -czf CoreDeck-Linux-x86_64-Portable.tar.gz CoreDeck-Linux-x86_64-Portable
       - uses: actions/upload-artifact@v4
         with:
           name: CoreDeck-Linux-x86_64-AppImage
-          path: CoreDeck-linux-x86_64.AppImage
+          path: |
+            CoreDeck-linux-x86_64.AppImage
+            CoreDeck-Linux-x86_64-Portable.tar.gz
           if-no-files-found: error

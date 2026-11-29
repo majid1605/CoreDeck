@@ -6,6 +6,7 @@ namespace coredeck {
 class ProfileRepository final {
 public:
     explicit ProfileRepository(const QString& databasePath);
+    explicit ProfileRepository(const QSqlDatabase& sharedDatabase);
     ~ProfileRepository();
     ProfileRepository(const ProfileRepository&) = delete;
     ProfileRepository& operator=(const ProfileRepository&) = delete;
@@ -26,6 +27,7 @@ private:
     bool initializeSchema();
     QString connectionName_;
     QSqlDatabase database_;
+    bool ownsConnection_{true};
     mutable QString lastError_;
 };
 } // namespace coredeck

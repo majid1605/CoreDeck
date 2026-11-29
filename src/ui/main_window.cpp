@@ -3,6 +3,7 @@
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
 #include "runtime/latency_probe.h"
+#include "infrastructure/storage_paths.h"
 #include "application/port_allocator.h"
 #include <QAction>
 #include <algorithm>
@@ -89,13 +90,39 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QLineEdit,QSpinBox,QComboBox,QPlainTextEdit{background:#101a23;color:#e6edf3;border:1px solid #3a5060;border-radius:5px;padding:6px;}
         QPushButton{background:#24536c;color:white;border:1px solid #39718c;border-radius:6px;padding:7px 14px;} QPushButton:hover{background:#2d6887;}
     )STYLE"));
-    const QString dataDirectory=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if(!QDir().mkpath(dataDirectory))QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create the application data directory."));
-    else{const QString path=dataDirectory+QStringLiteral("/coredeck.sqlite");databasePath_=path;repository_=std::make_unique<InstanceRepository>(path);profileRepository_=std::make_unique<ProfileRepository>(path);
-        if(!repository_->isOpen()||!profileRepository_->isOpen()){const QString error=repository_->isOpen()?profileRepository_->lastError():repository_->lastError();QMessageBox::critical(this,QStringLiteral("Database error"),error);}
-        else if(!repository_->resetTransientStates())QMessageBox::critical(this,QStringLiteral("Database error"),repository_->lastError());
-        else{const auto saved=repository_->all();for(const auto& x:saved){QString error;if(!registry_.add(x,&error))QMessageBox::warning(this,QStringLiteral("Invalid saved Instance"),x.name+QStringLiteral(": ")+error);}
-            if(saved.isEmpty()){Instance x;x.name=QStringLiteral("Default");QString error;if(!registry_.add(x,&error)||!repository_->save(x)){registry_.remove(x.id);QMessageBox::warning(this,QStringLiteral("Default Instance"),error.isEmpty()?repository_->lastError():error);}}}
+    const QString dataDirectory=StoragePaths::dataDirectory();
+    if(!QDir().mkpath(dataDirectory)) {
+        QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create the application data directory."));
+    } else {
+        const QString path=dataDirectory+QStringLiteral("/coredeck.sqlite");
+        databasePath_=path;
+        databaseConnection_=std::make_unique<DatabaseConnection>(path);
+        if(!databaseConnection_->isOpen()) {
+            QMessageBox::critical(this,QStringLiteral("Database error"),databaseConnection_->lastError());
+        } else {
+            repository_=std::make_unique<InstanceRepository>(databaseConnection_->database());
+            profileRepository_=std::make_unique<ProfileRepository>(databaseConnection_->database());
+            if(!repository_->isOpen()||!profileRepository_->isOpen()) {
+                const QString error=repository_->isOpen()?profileRepository_->lastError():repository_->lastError();
+                QMessageBox::critical(this,QStringLiteral("Database error"),error);
+            } else if(!repository_->resetTransientStates()) {
+                QMessageBox::critical(this,QStringLiteral("Database error"),repository_->lastError());
+            } else {
+                const auto saved=repository_->all();
+                for(const auto& x:saved) {
+                    QString error;
+                    if(!registry_.add(x,&error))
+                        QMessageBox::warning(this,QStringLiteral("Invalid saved Instance"),x.name+QStringLiteral(": ")+error);
+                }
+                if(saved.isEmpty()) {
+                    Instance x;x.name=QStringLiteral("Default");QString error;
+                    if(!registry_.add(x,&error)||!repository_->save(x)) {
+                        registry_.remove(x.id);
+                        QMessageBox::warning(this,QStringLiteral("Default Instance"),error.isEmpty()?repository_->lastError():error);
+                    }
+                }
+            }
+        }
     }
     networkManager_=new QNetworkAccessManager(this);
     auto* toolbar=addToolBar(QStringLiteral("CoreDeck"));toolbar->setMovable(false);const auto action=[toolbar](const QString& s){return toolbar->addAction(s);};
@@ -344,7 +371,7 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     if(!instance.chainServerIds.isEmpty()){for(const auto& nodeId:instance.chainServerIds){const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==nodeId;});if(it==available.cend()){statusBar()->showMessage(instance.name+QStringLiteral(": a chain node no longer exists."),8000);return false;}selectedServers.append(*it);}}
     else{const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==instance.serverId;});if(it==available.cend()){statusBar()->showMessage(instance.name+QStringLiteral(": selected server no longer exists."),8000);return false;}selectedServers.append(*it);}
     const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
-    const QString dataDir=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces);
+    const QString dataDir=StoragePaths::instanceDirectory(id);
     if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
     const QString configPath=dataDir+QStringLiteral("/config.json");
     QByteArray configBytes=built.document.toJson(QJsonDocument::Indented);
@@ -399,7 +426,7 @@ void MainWindow::buildChain(){
 void MainWindow::editRawConfig(){
     const int row=instanceTable_->currentRow();if(row<0){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance first."));return;}
     const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
-    const QString directory=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces);
+    const QString directory=StoragePaths::instanceDirectory(id);
     const QString overridePath=directory+QStringLiteral("/config.override.json");const QString generatedPath=directory+QStringLiteral("/config.json");
     QFile source(QFile::exists(overridePath)?overridePath:generatedPath);
     if(!source.open(QIODevice::ReadOnly)){QMessageBox::information(this,QStringLiteral("No generated config"),QStringLiteral("Select a server and press Start once to generate the initial config, then edit it here."));return;}
@@ -459,7 +486,7 @@ void MainWindow::runNextServerLatency(){
 void MainWindow::viewSelectedInstanceLogs(){
     const int row=instanceTable_->currentRow();if(row<0)return;
     const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
-    const QString path=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces)+QStringLiteral("/core.log");
+    const QString path=StoragePaths::instanceDirectory(id)+QStringLiteral("/core.log");
     QFile file(path);QString content;
     if(file.open(QIODevice::ReadOnly|QIODevice::Text))content=QString::fromUtf8(file.readAll());
     else content=QStringLiteral("No log output has been recorded for this Instance yet.");

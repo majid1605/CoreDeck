@@ -7,6 +7,7 @@ namespace coredeck {
 class InstanceRepository final {
 public:
     explicit InstanceRepository(const QString& databasePath);
+    explicit InstanceRepository(const QSqlDatabase& sharedDatabase);
     ~InstanceRepository();
     InstanceRepository(const InstanceRepository&)=delete;
     InstanceRepository& operator=(const InstanceRepository&)=delete;
@@ -24,6 +25,7 @@ private:
     bool initializeSchema();
     QString connectionName_;
     QSqlDatabase database_;
+    bool ownsConnection_{true};
     mutable QString lastError_;
 };
 } // namespace coredeck

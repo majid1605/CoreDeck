@@ -31,3 +31,11 @@ add_test(NAME share_link_parser COMMAND test_share_link_parser)
 
 add_executable(coredeck_xray_smoke_config generate_xray_smoke_config.cpp)
 target_link_libraries(coredeck_xray_smoke_config PRIVATE coredeck_domain Qt6::Core)
+
+qt_add_executable(test_storage_paths test_storage_paths.cpp)
+target_link_libraries(test_storage_paths PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME storage_paths COMMAND test_storage_paths)
+
+qt_add_executable(test_database_connection test_database_connection.cpp)
+target_link_libraries(test_database_connection PRIVATE coredeck_domain Qt6::Test Qt6::Sql)
+add_test(NAME database_connection COMMAND test_database_connection)
