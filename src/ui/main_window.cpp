@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDialog>
@@ -71,11 +72,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     }
     networkManager_=new QNetworkAccessManager(this);
     auto* toolbar=addToolBar(QStringLiteral("CoreDeck"));toolbar->setMovable(false);const auto action=[toolbar](const QString& s){return toolbar->addAction(s);};
-    auto* addInstanceAction=action(QStringLiteral("Add Instance"));auto* removeInstanceAction=action(QStringLiteral("Remove Instance"));auto* autoStartAction=action(QStringLiteral("Toggle Auto-start"));
+    auto* addInstanceAction=action(QStringLiteral("Add Instance"));auto* editInstanceAction=action(QStringLiteral("Edit Instance"));auto* removeInstanceAction=action(QStringLiteral("Remove Instance"));auto* autoStartAction=action(QStringLiteral("Toggle Auto-start"));
     auto* startAction=action(QStringLiteral("Start Instance"));auto* stopAction=action(QStringLiteral("Stop Instance"));auto* restartAction=action(QStringLiteral("Restart Instance"));auto* startAllAction=action(QStringLiteral("Start All"));auto* stopAllAction=action(QStringLiteral("Stop All"));toolbar->addSeparator();
     auto* addProfileAction=action(QStringLiteral("New Profile"));auto* addServerAction=action(QStringLiteral("Add Server"));auto* importAction=action(QStringLiteral("Import Links"));auto* removeServerAction=action(QStringLiteral("Remove Server"));
     auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));auto* viewLogsAction=action(QStringLiteral("View Logs"));auto* buildChainAction=action(QStringLiteral("Build Chain"));auto* editJsonAction=action(QStringLiteral("Edit JSON"));auto* latencyAction=action(QStringLiteral("Test TCP Latency"));
-    connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});connect(autoStartAction,&QAction::triggered,this,[this]{toggleAutoStart();});
+    connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});connect(editInstanceAction,&QAction::triggered,this,[this]{editSelectedInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});connect(autoStartAction,&QAction::triggered,this,[this]{toggleAutoStart();});
     connect(startAction,&QAction::triggered,this,[this]{startSelectedInstance();});connect(stopAction,&QAction::triggered,this,[this]{stopSelectedInstance();});connect(restartAction,&QAction::triggered,this,[this]{restartSelectedInstance();});connect(startAllAction,&QAction::triggered,this,[this]{startAllInstances();});connect(stopAllAction,&QAction::triggered,this,[this]{stopAllInstances();});
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(addServerAction,&QAction::triggered,this,[this]{addServer();});connect(importAction,&QAction::triggered,this,[this]{importServerLinks();});connect(removeServerAction,&QAction::triggered,this,[this]{removeSelectedServer();});
     connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});connect(buildChainAction,&QAction::triggered,this,[this]{buildChain();});connect(editJsonAction,&QAction::triggered,this,[this]{editRawConfig();});connect(latencyAction,&QAction::triggered,this,[this]{testSelectedLatency();});
@@ -93,6 +94,25 @@ void MainWindow::toggleAutoStart(){
     Instance updated=*current;updated.autoStart=!updated.autoStart;QString error;
     if(!registry_.update(updated,&error)||!repository_->save(updated)){QMessageBox::warning(this,QStringLiteral("Cannot update Auto-start"),error.isEmpty()?repository_->lastError():error);return;}
     refreshInstances();statusBar()->showMessage(updated.name+(updated.autoStart?QStringLiteral(" will start when CoreDeck launches."):QStringLiteral(" will not start automatically.")),6000);
+}
+
+void MainWindow::editSelectedInstance(){
+    const int row=instanceTable_->currentRow();if(row<0||!repository_)return;
+    const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* current=registry_.find(id);if(!current)return;
+    if(current->state==InstanceState::Running||current->state==InstanceState::Starting||current->state==InstanceState::Stopping){QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before editing its runtime settings."));return;}
+    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Edit Instance"));QFormLayout form(&dialog);
+    QLineEdit name(&dialog);name.setText(current->name);QComboBox core(&dialog);
+    core.addItem(QStringLiteral("Xray"),static_cast<int>(CoreType::Xray));core.addItem(QStringLiteral("sing-box"),static_cast<int>(CoreType::SingBox));core.addItem(QStringLiteral("External"),static_cast<int>(CoreType::External));
+    core.setCurrentIndex(core.findData(static_cast<int>(current->coreType)));
+    QSpinBox socks(&dialog),http(&dialog);socks.setRange(1,65535);http.setRange(1,65535);socks.setValue(current->socksPort);http.setValue(current->httpPort);
+    QCheckBox autoStart(&dialog);autoStart.setChecked(current->autoStart);
+    form.addRow(QStringLiteral("Name"),&name);form.addRow(QStringLiteral("Core"),&core);form.addRow(QStringLiteral("SOCKS port"),&socks);form.addRow(QStringLiteral("HTTP port"),&http);form.addRow(QStringLiteral("Start when CoreDeck launches"),&autoStart);
+    QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);form.addRow(&buttons);connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    if(dialog.exec()!=QDialog::Accepted)return;const Instance previous=*current;Instance updated=previous;
+    updated.name=name.text();updated.coreType=static_cast<CoreType>(core.currentData().toInt());updated.socksPort=static_cast<quint16>(socks.value());updated.httpPort=static_cast<quint16>(http.value());updated.autoStart=autoStart.isChecked();
+    QString error;if(!registry_.update(updated,&error)){QMessageBox::warning(this,QStringLiteral("Invalid Instance settings"),error);return;}
+    if(!repository_->save(updated)){registry_.update(previous);QMessageBox::critical(this,QStringLiteral("Cannot save Instance"),repository_->lastError());return;}
+    refreshInstances();
 }
 
 void MainWindow::removeSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* x=registry_.find(id);if(!x)return;if(x->state!=InstanceState::Stopped&&x->state!=InstanceState::Failed){QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before removing it."));return;}if(!repository_||!repository_->remove(id)){QMessageBox::critical(this,QStringLiteral("Database error"),repository_?repository_->lastError():QStringLiteral("Database unavailable."));return;}QString error;if(!registry_.remove(id,&error)){QMessageBox::warning(this,QStringLiteral("Cannot remove"),error);return;}const auto left=registry_.all();repository_->setSetting(QStringLiteral("last_active_instance"),left.isEmpty()?QString():left.first().id.toString());refreshInstances();}

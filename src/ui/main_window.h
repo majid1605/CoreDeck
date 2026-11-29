@@ -14,7 +14,7 @@ class MainWindow final:public QMainWindow{
 public:
     explicit MainWindow(QWidget* parent=nullptr);
 private:
-    void refreshInstances();void addInstance();void removeSelectedInstance();void toggleAutoStart();
+    void refreshInstances();void addInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();
     void loadProfiles();void addProfile();void addProfileTab(const Profile&);
     void addServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
     void addSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshProfileSubscriptions(const QUuid&);
