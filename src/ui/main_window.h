@@ -16,7 +16,7 @@ class MainWindow final:public QMainWindow{
 public:
     explicit MainWindow(QWidget* parent=nullptr);
 private:
-    void refreshInstances();void pollTrafficStats();void runNextTrafficStats();void addInstance();void backupData();void duplicateSelectedInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();void editDnsRouting();void toggleSelectedServerEnabled();void moveSelectedServer(int direction);
+    void refreshInstances();void restoreData();void pollTrafficStats();void runNextTrafficStats();void addInstance();void backupData();void duplicateSelectedInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();void editDnsRouting();void toggleSelectedServerEnabled();void moveSelectedServer(int direction);
     void loadProfiles();void addProfile();void duplicateSelectedProfile();void editSelectedProfile();void deleteSelectedProfile();void addProfileTab(const Profile&);
     void addServer();void editSelectedServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
     void testServerLatency(const QUuid& profileId,const QUuid& serverId);void testAllServerLatencies(const QUuid& profileId);void runNextServerLatency();
