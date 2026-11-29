@@ -49,12 +49,38 @@ add_library(coredeck_domain
 target_include_directories(coredeck_domain PUBLIC src)
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)
 
-add_executable(coredeck
+qt_add_executable(coredeck
     src/main.cpp
     src/ui/main_window.h
     src/ui/main_window.cpp
 )
 target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets)
+
+# The application loads the SQLite driver and platform integration dynamically.
+# Make these plugins explicit so Qt's install-time deployment script copies them.
+set(_coredeck_runtime_plugins)
+if(TARGET Qt6::QSQLiteDriverPlugin)
+    list(APPEND _coredeck_runtime_plugins Qt6::QSQLiteDriverPlugin)
+else()
+    message(FATAL_ERROR "The selected Qt installation does not provide the QSQLite driver plugin.")
+endif()
+if(WIN32)
+    if(TARGET Qt6::QWindowsIntegrationPlugin)
+        list(APPEND _coredeck_runtime_plugins Qt6::QWindowsIntegrationPlugin)
+    else()
+        message(FATAL_ERROR "The selected Qt installation does not provide the Windows platform plugin.")
+    endif()
+elseif(UNIX AND NOT APPLE)
+    if(TARGET Qt6::QXcbIntegrationPlugin)
+        list(APPEND _coredeck_runtime_plugins Qt6::QXcbIntegrationPlugin)
+    else()
+        message(FATAL_ERROR "The selected Qt installation does not provide the XCB platform plugin.")
+    endif()
+    if(TARGET Qt6::QWaylandIntegrationPlugin)
+        list(APPEND _coredeck_runtime_plugins Qt6::QWaylandIntegrationPlugin)
+    endif()
+endif()
+qt_import_plugins(coredeck INCLUDE ${_coredeck_runtime_plugins})
 
 # The portable bundle is a first-class build output, not a CI-only assembly.
 # Pass -DCOREDECK_XRAY_EXECUTABLE=/path/to/xray to include a pinned Xray binary.
