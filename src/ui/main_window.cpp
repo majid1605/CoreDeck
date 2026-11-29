@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDialog>
@@ -85,6 +84,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){if(repository_&&row>=0&&instanceTable_->item(row,0))repository_->setSetting(QStringLiteral("last_active_instance"),instanceTable_->item(row,0)->data(Qt::UserRole).toString());});
     loadProfiles();
     QTimer::singleShot(0,this,[this]{for(const auto& item:registry_.all())if(item.autoStart)startInstance(item.id,false);});
+    QTimer::singleShot(10000,this,[this]{refreshDueSubscriptions();});
+    auto* subscriptionTimer=new QTimer(this);connect(subscriptionTimer,&QTimer::timeout,this,[this]{refreshDueSubscriptions();});subscriptionTimer->start(60000);
 }
 void MainWindow::refreshInstances(){const QUuid selected=instanceTable_->currentRow()>=0?QUuid(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString()):QUuid();const auto list=registry_.all();instanceTable_->setRowCount(static_cast<int>(list.size()));int selectedRow=-1;for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);instanceTable_->setItem(r,0,new QTableWidgetItem(x.name));instanceTable_->setItem(r,1,new QTableWidgetItem(coreTypeName(x.coreType)));instanceTable_->setItem(r,2,new QTableWidgetItem(QString::number(x.socksPort)));instanceTable_->setItem(r,3,new QTableWidgetItem(QString::number(x.httpPort)));instanceTable_->setItem(r,4,new QTableWidgetItem(instanceStateName(x.state)));instanceTable_->setItem(r,5,new QTableWidgetItem(x.autoStart?QStringLiteral("Yes"):QStringLiteral("No")));instanceTable_->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));if(x.id==selected)selectedRow=r;}if(selectedRow>=0)instanceTable_->setCurrentCell(selectedRow,0);}
 void MainWindow::addInstance(){if(!repository_||!repository_->isOpen())return;bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("New Instance"),QStringLiteral("Instance name:"),QLineEdit::Normal,{},&ok);if(!ok)return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::critical(this,QStringLiteral("No free ports"),QStringLiteral("No available adjacent port pair found."));return;}Instance x;x.name=name;x.socksPort=pair->socks;x.httpPort=pair->http;QString error;if(!registry_.add(x,&error)){QMessageBox::warning(this,QStringLiteral("Cannot add Instance"),error);return;}if(!repository_->save(x)){registry_.remove(x.id);QMessageBox::critical(this,QStringLiteral("Database error"),repository_->lastError());return;}refreshInstances();}
@@ -193,7 +194,53 @@ void MainWindow::editSelectedSubscription(){
 }
 
 void MainWindow::removeSelectedSubscription(){const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* t=subscriptionTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!t||t->currentRow()<0)return;const QUuid id(t->item(t->currentRow(),0)->data(Qt::UserRole).toString());if(!profileRepository_->removeSubscription(id)){QMessageBox::warning(this,QStringLiteral("Cannot remove Subscription"),profileRepository_->lastError());return;}refreshProfileSubscriptions(pid);}
-void MainWindow::refreshSubscriptions(){const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_||!networkManager_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}const auto list=profileRepository_->subscriptions(pid);int queued=0;for(const auto& sub:list){if(!sub.enabled)continue;QNetworkRequest request{QUrl(sub.url)};request.setTransferTimeout(30000);request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);auto* reply=networkManager_->get(request);++queued;connect(reply,&QNetworkReply::finished,this,[this,reply,sub,pid]{const QByteArray data=reply->readAll();const auto networkError=reply->error();const QString networkMessage=reply->errorString();reply->deleteLater();if(networkError!=QNetworkReply::NoError){statusBar()->showMessage(sub.name+QStringLiteral(": ")+networkMessage,10000);return;}if(data.size()>10*1024*1024){statusBar()->showMessage(sub.name+QStringLiteral(": response exceeded 10 MiB limit"),10000);return;}const QString payload=decodeSubscriptionPayload(data);ShareLinkParser parser;const auto parsed=parser.parseMany(payload,pid);QList<Server> valid;for(const auto& item:parsed)if(item.server){Server server=*item.server;const QByteArray key=(sub.id.toString()+QLatin1Char('|')+server.protocol+QLatin1Char('|')+server.address+QLatin1Char('|')+QString::number(server.port)+QLatin1Char('|')+server.settingsJson).toUtf8();server.id=QUuid::createUuidV5(pid,key);server.subscriptionId=sub.id;valid.append(server);}if(valid.isEmpty()){statusBar()->showMessage(sub.name+QStringLiteral(": no valid links found; existing servers kept"),12000);return;}if(!profileRepository_->replaceSubscriptionServers(sub.id,pid,valid)){statusBar()->showMessage(sub.name+QStringLiteral(": ")+profileRepository_->lastError(),12000);return;}profileRepository_->markSubscriptionUpdated(sub.id,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));refreshProfileServers(pid);refreshProfileSubscriptions(pid);statusBar()->showMessage(sub.name+QStringLiteral(": imported ")+QString::number(valid.size())+QStringLiteral(" servers"),10000);});}if(queued==0)QMessageBox::information(this,QStringLiteral("No subscriptions"),QStringLiteral("There are no enabled subscriptions in this Profile."));}
+void MainWindow::refreshSubscriptions(){
+    const QUuid profileId=activeProfileId();
+    if(profileId.isNull()||!profileRepository_||!networkManager_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}
+    const auto list=profileRepository_->subscriptions(profileId);int count=0;
+    for(const auto& subscription:list)if(subscription.enabled){fetchSubscription(subscription);++count;}
+    if(count==0)QMessageBox::information(this,QStringLiteral("No subscriptions"),QStringLiteral("There are no enabled subscriptions in this Profile."));
+}
+void MainWindow::refreshDueSubscriptions(){
+    if(!profileRepository_||!networkManager_)return;
+    const QDateTime now=QDateTime::currentDateTimeUtc();
+    for(const auto& profile:profileRepository_->profiles()){
+        for(const auto& subscription:profileRepository_->subscriptions(profile.id)){
+            if(!subscription.enabled||subscriptionsInFlight_.contains(subscription.id))continue;
+            const QDateTime last=QDateTime::fromString(subscription.lastUpdatedUtc,Qt::ISODate);
+            if(last.isValid()&&last.toUTC().secsTo(now)<subscription.updateIntervalMinutes*60)continue;
+            fetchSubscription(subscription);
+        }
+    }
+}
+void MainWindow::fetchSubscription(const Subscription& subscription){
+    if(!networkManager_||!profileRepository_||subscriptionsInFlight_.contains(subscription.id))return;
+    subscriptionsInFlight_.insert(subscription.id);
+    QNetworkRequest request{QUrl(subscription.url)};request.setTransferTimeout(30000);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);
+    auto* reply=networkManager_->get(request);
+    connect(reply,&QNetworkReply::finished,this,[this,reply,subscription]{
+        subscriptionsInFlight_.remove(subscription.id);
+        const QByteArray data=reply->readAll();const auto networkError=reply->error();const QString networkMessage=reply->errorString();reply->deleteLater();
+        if(networkError!=QNetworkReply::NoError){statusBar()->showMessage(subscription.name+QStringLiteral(": ")+networkMessage,10000);return;}
+        if(data.size()>10*1024*1024){statusBar()->showMessage(subscription.name+QStringLiteral(": response exceeded 10 MiB limit"),10000);return;}
+        const auto current=profileRepository_->subscriptions(subscription.profileId);
+        const auto active=std::find_if(current.cbegin(),current.cend(),[&](const Subscription& item){return item.id==subscription.id;});
+        if(active==current.cend()||!active->enabled||active->url!=subscription.url)return;
+        const QString payload=decodeSubscriptionPayload(data);ShareLinkParser parser;
+        const auto parsed=parser.parseMany(payload,subscription.profileId);QList<Server> valid;
+        for(const auto& item:parsed)if(item.server){
+            Server server=*item.server;
+            const QByteArray key=(subscription.id.toString()+QLatin1Char('|')+server.protocol+QLatin1Char('|')+server.address+QLatin1Char('|')+QString::number(server.port)+QLatin1Char('|')+server.settingsJson).toUtf8();
+            server.id=QUuid::createUuidV5(subscription.profileId,key);server.subscriptionId=subscription.id;valid.append(server);
+        }
+        if(valid.isEmpty()){statusBar()->showMessage(subscription.name+QStringLiteral(": no valid links found; existing servers kept"),12000);return;}
+        if(!profileRepository_->replaceSubscriptionServers(subscription.id,subscription.profileId,valid)){statusBar()->showMessage(subscription.name+QStringLiteral(": ")+profileRepository_->lastError(),12000);return;}
+        profileRepository_->markSubscriptionUpdated(subscription.id,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+        refreshProfileServers(subscription.profileId);refreshProfileSubscriptions(subscription.profileId);
+        statusBar()->showMessage(subscription.name+QStringLiteral(": imported ")+QString::number(valid.size())+QStringLiteral(" servers"),10000);
+    });
+}
 void MainWindow::startSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance in the Instances tab first."));return;}const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());if(!startInstance(id,true))return;}
 void MainWindow::stopSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());if(!processManager_.stop(id))statusBar()->showMessage(QStringLiteral("Instance is not running."),5000);}
 void MainWindow::restartSelectedInstance(){

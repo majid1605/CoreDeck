@@ -4,6 +4,7 @@
 #include "infrastructure/profile_repository.h"
 #include "runtime/core_process_manager.h"
 #include <QHash>
+#include <QSet>
 #include <QMainWindow>
 #include <memory>
 class QNetworkAccessManager;
@@ -17,7 +18,7 @@ private:
     void refreshInstances();void addInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();
     void loadProfiles();void addProfile();void editSelectedProfile();void deleteSelectedProfile();void addProfileTab(const Profile&);
     void addServer();void editSelectedServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
-    void addSubscription();void editSelectedSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshProfileSubscriptions(const QUuid&);
+    void addSubscription();void editSelectedSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshDueSubscriptions();void fetchSubscription(const Subscription&);void refreshProfileSubscriptions(const QUuid&);
     void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain();void viewSelectedInstanceLogs();void editRawConfig();void testSelectedLatency();
     bool startInstance(const QUuid& id,bool useCurrentSelection);
     void updateRuntimeState(const QUuid& id,InstanceState state);
@@ -28,6 +29,6 @@ private:
     CoreProcessManager processManager_;
     QNetworkAccessManager* networkManager_{nullptr};
     QTabWidget* workspaceTabs_{nullptr};QTableWidget* instanceTable_{nullptr};
-    QHash<QString,QTableWidget*> profileTables_;QHash<QString,QTableWidget*> subscriptionTables_;
+    QHash<QString,QTableWidget*> profileTables_;QHash<QString,QTableWidget*> subscriptionTables_;QSet<QUuid> subscriptionsInFlight_;
 };
 } // namespace coredeck
