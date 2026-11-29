@@ -19,6 +19,7 @@ CoreDeck-Portable/
 │   └── geoip.dat / geosite.dat (optional)
 ├── data/
 │   ├── coredeck.sqlite
+│   ├── settings/                 (QSettings preferences)
 │   ├── instances/<instance-uuid>/
 │   │   ├── config.json
 │   │   ├── config.override.json
@@ -43,7 +44,7 @@ Use one SQLite database as the source of truth for:
 - Profiles
 - Servers and protocol settings
 - Subscription sources and refresh metadata
-- Application preferences and toolbar/test settings
+- Application preferences and toolbar/test settings (QSettings in portable `data/settings/`)
 - Schema version and migration history
 - Test result summaries and metadata
 
@@ -94,7 +95,9 @@ Linux and Windows artifacts must be built and tested separately. The package smo
 
 - Instance and Profile repositories already persist records in SQLite.
 - `DatabaseConnection` now owns the single SQLite connection used by both repositories. It enables foreign keys, WAL journaling, `synchronous=NORMAL`, and a 5-second busy timeout before repository schema initialization. Repository constructors accepting a shared `QSqlDatabase` do not close or remove the shared connection.
-- `StoragePaths` now resolves data paths in this order: `COREDECK_PORTABLE_DATA_DIR`, `portable.mode` beside the executable or one directory above it (using the corresponding `data/`), then Qt `QStandardPaths::AppDataLocation`.
+- `StoragePaths::configureSettings()` switches portable QSettings to INI files below `data/settings/`, rather than the host user's global config or Windows registry.
+
+`StoragePaths` now resolves data paths in this order: `COREDECK_PORTABLE_DATA_DIR`, `portable.mode` beside the executable or one directory above it (using the corresponding `data/`), then Qt `QStandardPaths::AppDataLocation`.
 - The main window now uses `StoragePaths` for the SQLite database and per-Instance generated config, override config, and process logs.
 - The shared CMake portable staging step creates the launcher, `portable.mode`, `data/`, `licenses/`, and `cores/` on both Linux and Windows. Its launcher sets `COREDECK_PORTABLE_DATA_DIR` to the adjacent writable `data/` directory. The AppImage launcher uses a writable sibling directory named `<AppImage>.data`, because an AppImage cannot safely write into its read-only mounted image.
 - Both repositories now share the `DatabaseConnection` owned by the main window. Schema initialization remains repository-specific and idempotent; a versioned migration registry is still needed.
