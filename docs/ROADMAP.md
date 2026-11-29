@@ -30,8 +30,8 @@
 - [x] Persist Profiles and profile-scoped server collections.
 - [x] Parse VLESS, VMess, Trojan, and Shadowsocks share links.
 - [x] Persist subscription sources per Profile and update metadata.
-- [x] Validate subscription URLs and refresh intervals.
-- [ ] Profile workspace tabs and server management UI.
+- [x] Profile tabs and basic server management UI.
+- [x] Import share links into the active Profile.
 - [ ] Subscription HTTP fetch, decoding, and safe refresh workflow.
 
 ## M4 — Advanced routing

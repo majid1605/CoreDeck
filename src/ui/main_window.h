@@ -1,8 +1,11 @@
 #pragma once
 #include "application/instance_registry.h"
 #include "infrastructure/instance_repository.h"
+#include "infrastructure/profile_repository.h"
 #include <QMainWindow>
+#include <QHash>
 #include <memory>
+class QTabWidget;
 class QTableWidget;
 namespace coredeck {
 class MainWindow final : public QMainWindow {
@@ -12,8 +15,19 @@ private:
     void refreshInstances();
     void addInstance();
     void removeSelectedInstance();
+    void loadProfiles();
+    void addProfile();
+    void addProfileTab(const Profile& profile);
+    void addServer();
+    void importServerLinks();
+    void removeSelectedServer();
+    void refreshProfileServers(const QUuid& profileId);
+    [[nodiscard]] QUuid activeProfileId() const;
     InstanceRegistry registry_;
     std::unique_ptr<InstanceRepository> repository_;
-    QTableWidget* table_{nullptr};
+    std::unique_ptr<ProfileRepository> profileRepository_;
+    QTabWidget* workspaceTabs_{nullptr};
+    QTableWidget* instanceTable_{nullptr};
+    QHash<QString,QTableWidget*> profileTables_;
 };
 } // namespace coredeck
