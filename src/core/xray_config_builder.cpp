@@ -155,8 +155,9 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
     if(dnsError.error!=QJsonParseError::NoError||!dnsDoc.isObject())return {false,{},QStringLiteral("Instance DNS settings must be a JSON object.")};
     QJsonParseError routingError;const auto customRules=QJsonDocument::fromJson(instance.routingRulesJson.toUtf8(),&routingError);
     if(routingError.error!=QJsonParseError::NoError||!customRules.isArray())return {false,{},QStringLiteral("Instance routing rules must be a JSON array.")};
-    QJsonArray routingRules{QJsonObject{{QStringLiteral("type"),QStringLiteral("field")},{QStringLiteral("inboundTag"),QJsonArray{QStringLiteral("socks-in"),QStringLiteral("http-in")}},{QStringLiteral("outboundTag"),QStringLiteral("proxy")}}};
+    QJsonArray routingRules;
     for(const auto& rule:customRules.array()){if(!rule.isObject())return {false,{},QStringLiteral("Every routing rule must be a JSON object.")};routingRules.append(rule);}
+    routingRules.append(QJsonObject{{QStringLiteral("type"),QStringLiteral("field")},{QStringLiteral("inboundTag"),QJsonArray{QStringLiteral("socks-in"),QStringLiteral("http-in")}},{QStringLiteral("outboundTag"),QStringLiteral("proxy")}});
     const quint16 apiPort=static_cast<quint16>(instance.socksPort+20000);
     const QJsonObject api{{QStringLiteral("tag"),QStringLiteral("api")},
         {QStringLiteral("listen"),QStringLiteral("127.0.0.1:")+QString::number(apiPort)},
