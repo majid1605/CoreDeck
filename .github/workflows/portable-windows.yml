@@ -1,11 +1,11 @@
-name: Portable Windows ZIP
+name: Portable Windows x64
 on:
   push:
     branches: [master]
   workflow_dispatch:
 jobs:
   portable:
-    name: Build portable Windows x64 ZIP
+    name: Build and verify Windows portable directory
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -21,45 +21,29 @@ jobs:
           target: desktop
           arch: win64_msvc2022_64
           cache: true
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-      - name: Build
-        run: cmake --build build --parallel 2
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
-      - name: Download pinned Xray core
+      - name: Download and verify pinned Xray core
         shell: pwsh
         run: |
           Invoke-WebRequest https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-win7-64.zip -OutFile xray.zip
           $actual = (Get-FileHash xray.zip -Algorithm SHA256).Hash.ToLower()
           if ($actual -ne "df87ef380c58d3e2286b4e49834f4b6a4819a8155ebf9124b4610b0d8148af7e") { throw "Xray archive checksum mismatch: $actual" }
           Expand-Archive xray.zip -DestinationPath xray -Force
+          Invoke-WebRequest https://raw.githubusercontent.com/XTLS/Xray-core/v26.11.9/LICENSE -OutFile Xray-LICENSE.txt
+      - name: Configure
+        shell: pwsh
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCOREDECK_XRAY_EXECUTABLE=$env:GITHUB_WORKSPACE\xray\xray.exe" "-DCOREDECK_XRAY_LICENSE=$env:GITHUB_WORKSPACE\Xray-LICENSE.txt"
+      - name: Build (also assembles dist/CoreDeck-Portable)
+        run: cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
       - name: Validate generated chain with Xray
         shell: pwsh
         run: |
           build/tests/coredeck_xray_smoke_config.exe build/xray-smoke.json
           .\xray\xray.exe run -test -config build/xray-smoke.json
-      - name: Assemble portable directory
+      - name: Create portable ZIP
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force portable/cores, portable/data, portable/data/instances, portable/data/backups, portable/logs, portable/licenses | Out-Null
-          New-Item -ItemType File -Force portable/portable.mode | Out-Null
-          Copy-Item build/coredeck.exe portable/coredeck.exe
-          Copy-Item xray/xray.exe portable/cores/xray.exe
-          if (Test-Path xray/geoip.dat) { Copy-Item xray/geoip.dat portable/cores/ }
-          if (Test-Path xray/geosite.dat) { Copy-Item xray/geosite.dat portable/cores/ }
-          Invoke-WebRequest https://raw.githubusercontent.com/XTLS/Xray-core/v26.11.9/LICENSE -OutFile portable/cores/Xray-LICENSE.txt
-          'Bundled Xray-core v26.11.9. License: MPL-2.0. Source: https://github.com/XTLS/Xray-core/tree/v26.11.9' | Set-Content portable/cores/README.txt
-          windeployqt --release --no-translations --compiler-runtime --dir portable portable/coredeck.exe
-          @"
-          CoreDeck Portable
-          ----------------
-          Run coredeck.exe to launch the application.
-          Xray-core v26.11.9 is bundled in the cores directory.
-          You can override it with COREDECK_XRAY_PATH.
-          Portable mode is enabled. Settings, profiles and servers are stored in the adjacent data directory. Back up the entire data directory to preserve your setup.
-          "@ | Set-Content portable/README.txt
-          Compress-Archive -Path portable/* -DestinationPath CoreDeck-Windows-x64-Portable.zip -Force
+        run: Compress-Archive -Path build/dist/CoreDeck-Portable/* -DestinationPath CoreDeck-Windows-x64-Portable.zip -Force
       - uses: actions/upload-artifact@v4
         with:
           name: CoreDeck-Windows-x64-Portable
