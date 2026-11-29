@@ -29,6 +29,7 @@ bool InstanceRepository::initializeSchema(){
     QSet<QString> columnsFound;if(!q.exec(QStringLiteral("PRAGMA table_info(instances)"))){lastError_=q.lastError().text();return false;}while(q.next())columnsFound.insert(q.value(1).toString());
     if(!columnsFound.contains(QStringLiteral("profile_id"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN profile_id TEXT NULL"))){lastError_=q.lastError().text();return false;}
     if(!columnsFound.contains(QStringLiteral("server_id"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN server_id TEXT NULL"))){lastError_=q.lastError().text();return false;}
+    if(!columnsFound.contains(QStringLiteral("chain_json"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN chain_json TEXT NOT NULL DEFAULT '[]'"))){lastError_=q.lastError().text();return false;}
     return true;
 }
 QList<Instance> InstanceRepository::all()const{QList<Instance> out;if(!database_.isOpen())return out;QSqlQuery q(database_);if(!q.exec(QStringLiteral("SELECT ")+QString::fromLatin1(columns)+QStringLiteral(" FROM instances ORDER BY name COLLATE NOCASE"))){lastError_=q.lastError().text();return out;}while(q.next())out.append(readInstance(q));return out;}
