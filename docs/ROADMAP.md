@@ -9,6 +9,7 @@
 - [x] SQLite persistence and uniqueness/port constraints.
 - [x] Load saved Instances and create a Default Instance.
 - [x] Remember last active Instance.
+- [x] Persist per-Instance auto-start preference and restore auto-start Instances when CoreDeck launches.
 - [x] Port probing and collision-free port pairs.
 - [x] Persist selected Profile and Server per Instance.
 - [ ] Edit, duplicate, delete, and reorder UI.
@@ -40,6 +41,6 @@
 ## M5 — Operations and delivery
 - [ ] Traffic counters and latency tests.
 - [ ] Backup and restore; crash recovery.
-- [ ] Linux portable package (AppImage or equivalent).
-- [ ] Windows portable ZIP.
+- [x] Add Linux AppImage packaging workflow (artifact verification pending).
+- [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
 - [ ] Windows CI, end-to-end tests, performance profiling, release documentation.

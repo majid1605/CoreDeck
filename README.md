@@ -7,12 +7,13 @@ CoreDeck is an independent native desktop proxy client designed to manage multip
 ## Implemented foundation
 
 - C++20, Qt 6 Widgets, CMake.
-- Independent Instances with unique IDs, separate SOCKS/HTTP ports, SQLite persistence, and last-active restoration.
+- Independent Instances with unique IDs, separate SOCKS/HTTP ports, SQLite persistence, last-active restoration, and per-Instance auto-start.
 - Per-Instance Xray configuration generation, multi-hop outbound chaining, and a validated raw JSON override editor.
 - Asynchronous process supervision with independent QProcess objects, state transitions, and Start/Stop/Start All/Stop All controls.
 - Profile workspaces with separate server lists and subscription sources.
 - VLESS, VMess, Trojan, and Shadowsocks share-link parsing, bulk import, and manual protocol-settings JSON.
 - HTTP(S) subscription refresh with base64 decoding, per-subscription server ownership, and transactional replacement.
+- TCP endpoint latency testing, persistent per-Instance logs, restart controls, visual Xray chain builder, and validated raw JSON overrides.
 - Automated unit and integration tests through GitHub Actions.
 
 ## Build on Linux (Arch Linux)
@@ -55,7 +56,8 @@ The current implementation generates local SOCKS and HTTP inbounds and starts Xr
 
 ## Current limitations
 
-- The DNS/routing UI, traffic counters, latency tests, backup/restore, scheduled subscription refresh, and portable release packages are still planned.
+- DNS/routing UI, live traffic counters, backup/restore, and scheduled subscription refresh remain planned.
+- Portable Linux AppImage and Windows ZIP workflows have been added; their artifacts are available after the corresponding packaging workflows pass.
 - The current CI verifies Linux build and tests. Windows CI and packaging are being added separately.
 - A successful CI build does not replace testing against a real Xray binary and real proxy endpoints.
 
