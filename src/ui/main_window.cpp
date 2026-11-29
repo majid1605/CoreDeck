@@ -91,14 +91,38 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QPushButton{background:#24536c;color:white;border:1px solid #39718c;border-radius:6px;padding:7px 14px;} QPushButton:hover{background:#2d6887;}
     )STYLE"));
     const QString dataDirectory=StoragePaths::dataDirectory();
-    if(!QDir().mkpath(dataDirectory))QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create the application data directory."));
-    else{const QString path=dataDirectory+QStringLiteral("/coredeck.sqlite");databasePath_=path;databaseConnection_=std::make_unique<DatabaseConnection>(path);
-        if(!databaseConnection_->isOpen())QMessageBox::critical(this,QStringLiteral("Database error"),databaseConnection_->lastError());
-        else{repository_=std::make_unique<InstanceRepository>(databaseConnection_->database());profileRepository_=std::make_unique<ProfileRepository>(databaseConnection_->database());
-        if(!repository_->isOpen()||!profileRepository_->isOpen()){const QString error=repository_->isOpen()?profileRepository_->lastError():repository_->lastError();QMessageBox::critical(this,QStringLiteral("Database error"),error);}}
-        else if(!repository_->resetTransientStates())QMessageBox::critical(this,QStringLiteral("Database error"),repository_->lastError());
-        else{const auto saved=repository_->all();for(const auto& x:saved){QString error;if(!registry_.add(x,&error))QMessageBox::warning(this,QStringLiteral("Invalid saved Instance"),x.name+QStringLiteral(": ")+error);}
-            if(saved.isEmpty()){Instance x;x.name=QStringLiteral("Default");QString error;if(!registry_.add(x,&error)||!repository_->save(x)){registry_.remove(x.id);QMessageBox::warning(this,QStringLiteral("Default Instance"),error.isEmpty()?repository_->lastError():error);}}}
+    if(!QDir().mkpath(dataDirectory)) {
+        QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create the application data directory."));
+    } else {
+        const QString path=dataDirectory+QStringLiteral("/coredeck.sqlite");
+        databasePath_=path;
+        databaseConnection_=std::make_unique<DatabaseConnection>(path);
+        if(!databaseConnection_->isOpen()) {
+            QMessageBox::critical(this,QStringLiteral("Database error"),databaseConnection_->lastError());
+        } else {
+            repository_=std::make_unique<InstanceRepository>(databaseConnection_->database());
+            profileRepository_=std::make_unique<ProfileRepository>(databaseConnection_->database());
+            if(!repository_->isOpen()||!profileRepository_->isOpen()) {
+                const QString error=repository_->isOpen()?profileRepository_->lastError():repository_->lastError();
+                QMessageBox::critical(this,QStringLiteral("Database error"),error);
+            } else if(!repository_->resetTransientStates()) {
+                QMessageBox::critical(this,QStringLiteral("Database error"),repository_->lastError());
+            } else {
+                const auto saved=repository_->all();
+                for(const auto& x:saved) {
+                    QString error;
+                    if(!registry_.add(x,&error))
+                        QMessageBox::warning(this,QStringLiteral("Invalid saved Instance"),x.name+QStringLiteral(": ")+error);
+                }
+                if(saved.isEmpty()) {
+                    Instance x;x.name=QStringLiteral("Default");QString error;
+                    if(!registry_.add(x,&error)||!repository_->save(x)) {
+                        registry_.remove(x.id);
+                        QMessageBox::warning(this,QStringLiteral("Default Instance"),error.isEmpty()?repository_->lastError():error);
+                    }
+                }
+            }
+        }
     }
     networkManager_=new QNetworkAccessManager(this);
     auto* toolbar=addToolBar(QStringLiteral("CoreDeck"));toolbar->setMovable(false);const auto action=[toolbar](const QString& s){return toolbar->addAction(s);};
