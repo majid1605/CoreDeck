@@ -20,6 +20,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QMenu>
+#include <QMenuBar>
 #include <QTabBar>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
