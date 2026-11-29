@@ -400,7 +400,7 @@ void MainWindow::buildChain(){
 void MainWindow::editRawConfig(){
     const int row=instanceTable_->currentRow();if(row<0){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance first."));return;}
     const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
-    const QString directory=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces);
+    const QString directory=StoragePaths::instanceDirectory(id);
     const QString overridePath=directory+QStringLiteral("/config.override.json");const QString generatedPath=directory+QStringLiteral("/config.json");
     QFile source(QFile::exists(overridePath)?overridePath:generatedPath);
     if(!source.open(QIODevice::ReadOnly)){QMessageBox::information(this,QStringLiteral("No generated config"),QStringLiteral("Select a server and press Start once to generate the initial config, then edit it here."));return;}
@@ -460,7 +460,7 @@ void MainWindow::runNextServerLatency(){
 void MainWindow::viewSelectedInstanceLogs(){
     const int row=instanceTable_->currentRow();if(row<0)return;
     const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
-    const QString path=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces)+QStringLiteral("/core.log");
+    const QString path=StoragePaths::instanceDirectory(id)+QStringLiteral("/core.log");
     QFile file(path);QString content;
     if(file.open(QIODevice::ReadOnly|QIODevice::Text))content=QString::fromUtf8(file.readAll());
     else content=QStringLiteral("No log output has been recorded for this Instance yet.");
