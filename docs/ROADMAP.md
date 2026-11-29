@@ -38,10 +38,21 @@
 - [x] Raw JSON override editor with validation and preservation of unknown fields.
 - [x] Per-Instance DNS and additional routing rules with persistent JSON validation.
 - [ ] sing-box and external core adapters.
+- [x] Xray executable selection, version validation, and persisted custom path in Core Manager.
 
 ## M5 — Operations and delivery
-- [x] Sequential TCP reachability and latency tests with per-server results.\n- [x] Per-Instance Xray StatsService traffic-counter polling.\n- [ ] Full tunnel-level server checks.
+- [x] Sequential TCP reachability and latency tests with per-server results (clearly labeled TCP, not ICMP).\n- [x] Per-Instance Xray StatsService traffic-counter polling.\n- [x] Selected-Instance HTTP tunnel verification and configurable download/upload measurements through its SOCKS5 inbound.
+- [ ] Batch tunnel verification for every server in a Profile.
 - [x] Consistent SQLite backup export using VACUUM INTO.\n- [x] Validated restore workflow with schema checks and a pre-restore safety copy.\n- [ ] Crash recovery.
 - [x] Add Linux AppImage packaging workflow (artifact verification pending).
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
-- [ ] Windows CI, end-to-end tests, performance profiling, release documentation.
+- [ ] Portable package first-launch/restart/relocation smoke tests.
+- [ ] Complete backup of SQLite + Instance JSON + logs and versioned schema migration registry.
+- [ ] Windows/Linux artifact launch verification, end-to-end tests, performance profiling.
+
+## M6 — UI polish and core operations
+- [x] Standard File/View/Profiles/Tools menus.
+- [x] Persisted toolbar presentation modes: icon + text, icons only, text only, hidden.
+- [x] Compact toolbar with primary actions; advanced actions remain in menus.
+- [x] Xray Core Manager with executable selection and version validation.
+- [ ] Core catalogue, checksum-managed core updates, and sing-box adapter.
