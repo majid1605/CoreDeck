@@ -1,19 +1,18 @@
 qt_add_executable(test_instance_registry test_instance_registry.cpp)
 target_link_libraries(test_instance_registry PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME instance_registry COMMAND test_instance_registry)
-
 qt_add_executable(test_instance_repository test_instance_repository.cpp)
 target_link_libraries(test_instance_repository PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME instance_repository COMMAND test_instance_repository)
-
 qt_add_executable(test_port_allocator test_port_allocator.cpp)
 target_link_libraries(test_port_allocator PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME port_allocator COMMAND test_port_allocator)
-
 qt_add_executable(test_xray_adapter test_xray_adapter.cpp)
 target_link_libraries(test_xray_adapter PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME xray_adapter COMMAND test_xray_adapter)
-
 qt_add_executable(test_profile_repository test_profile_repository.cpp)
 target_link_libraries(test_profile_repository PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME profile_repository COMMAND test_profile_repository)
+qt_add_executable(test_share_link_parser test_share_link_parser.cpp)
+target_link_libraries(test_share_link_parser PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME share_link_parser COMMAND test_share_link_parser)
