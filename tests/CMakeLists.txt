@@ -1,7 +1,11 @@
-qt_add_executable(coredeck_tests
-    test_instance_registry.cpp
-    test_instance_repository.cpp
-    test_port_allocator.cpp
-)
-target_link_libraries(coredeck_tests PRIVATE coredeck_domain Qt6::Test)
-add_test(NAME coredeck_tests COMMAND coredeck_tests)
+qt_add_executable(test_instance_registry test_instance_registry.cpp)
+target_link_libraries(test_instance_registry PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME instance_registry COMMAND test_instance_registry)
+
+qt_add_executable(test_instance_repository test_instance_repository.cpp)
+target_link_libraries(test_instance_repository PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME instance_repository COMMAND test_instance_repository)
+
+qt_add_executable(test_port_allocator test_port_allocator.cpp)
+target_link_libraries(test_port_allocator PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME port_allocator COMMAND test_port_allocator)
