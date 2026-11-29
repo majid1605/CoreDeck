@@ -44,8 +44,8 @@ QJsonObject streamSettings(const QJsonObject& settings,const QString& defaultSec
     }
     return stream;
 }
-QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,QString* error) {
-    QJsonObject outbound{{QStringLiteral("tag"),QStringLiteral("proxy")}};
+QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,QString* error,const QString& tag) {
+    QJsonObject outbound{{QStringLiteral("tag"),tag}};
     const QString protocol=server.protocol.toLower();
     if(protocol==QStringLiteral("vless")){
         QJsonObject user{{QStringLiteral("id"),valueString(settings,QStringLiteral("user"))},
