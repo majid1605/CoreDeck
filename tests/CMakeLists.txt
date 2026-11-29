@@ -47,3 +47,7 @@ add_test(NAME storage_paths COMMAND test_storage_paths)
 qt_add_executable(test_database_connection test_database_connection.cpp)
 target_link_libraries(test_database_connection PRIVATE coredeck_domain Qt6::Test Qt6::Sql)
 add_test(NAME database_connection COMMAND test_database_connection)
+
+qt_add_executable(test_rotating_log test_rotating_log.cpp)
+target_link_libraries(test_rotating_log PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME rotating_log COMMAND test_rotating_log)
