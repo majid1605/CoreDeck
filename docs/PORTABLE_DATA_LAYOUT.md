@@ -20,9 +20,10 @@ CoreDeck-Portable/
 ├── data/
 │   ├── coredeck.sqlite
 │   ├── instances/<instance-uuid>/
+│   │   ├── config.json
+│   │   ├── config.override.json
+│   │   └── core.log
 │   └── backups/
-├── configs/
-├── logs/
 ├── licenses/
 ├── portable.mode
 └── README-PORTABLE.txt
@@ -95,7 +96,7 @@ Linux and Windows artifacts must be built and tested separately. The package smo
 - `DatabaseConnection` now owns the single SQLite connection used by both repositories. It enables foreign keys, WAL journaling, `synchronous=NORMAL`, and a 5-second busy timeout before repository schema initialization. Repository constructors accepting a shared `QSqlDatabase` do not close or remove the shared connection.
 - `StoragePaths` now resolves data paths in this order: `COREDECK_PORTABLE_DATA_DIR`, `portable.mode` beside the executable or one directory above it (using the corresponding `data/`), then Qt `QStandardPaths::AppDataLocation`.
 - The main window now uses `StoragePaths` for the SQLite database and per-Instance generated config, override config, and process logs.
-- The shared CMake portable staging step creates the launcher, `portable.mode`, `data/`, `configs/`, `logs/`, `licenses/`, and `cores/` on both Linux and Windows. Its launcher sets `COREDECK_PORTABLE_DATA_DIR` to the adjacent writable `data/` directory. The AppImage launcher uses a writable sibling directory named `<AppImage>.data`, because an AppImage cannot safely write into its read-only mounted image.
+- The shared CMake portable staging step creates the launcher, `portable.mode`, `data/`, `licenses/`, and `cores/` on both Linux and Windows. Its launcher sets `COREDECK_PORTABLE_DATA_DIR` to the adjacent writable `data/` directory. The AppImage launcher uses a writable sibling directory named `<AppImage>.data`, because an AppImage cannot safely write into its read-only mounted image.
 - Both repositories now share the `DatabaseConnection` owned by the main window. Schema initialization remains repository-specific and idempotent; a versioned migration registry is still needed.
 - The root `CMakeLists.txt` now defines install rules and a `coredeck_portable` ALL target. A normal `cmake --build build` refreshes `build/dist/CoreDeck-Portable/`; CI archives this exact directory instead of maintaining a separate Windows/Linux directory assembly.
 - README and dependency documentation mention AppImage and Windows ZIP workflows. Their actual contents and smoke tests must be checked and aligned with this design before claiming portable data support.
