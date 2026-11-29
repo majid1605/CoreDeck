@@ -1,80 +1,55 @@
 # CoreDeck
 
-CoreDeck is an independent native desktop proxy client designed to manage multiple isolated proxy environments from one application.
+CoreDeck is an independent Qt desktop proxy client for running multiple isolated Xray instances from one application. Each Instance has its own local SOCKS/HTTP ports, selected Profile/server, generated Xray configuration, process and logs.
 
-**Clean-start project:** no source code, assets, documentation, or history from another proxy client is imported into this repository.
+## Implemented
 
-## Implemented foundation
+- C++20, Qt 6 Widgets, CMake and SQLite persistence.
+- Multiple Instances with independent ports, Start/Stop/Restart and Start All/Stop All.
+- Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan and Shadowsocks), and per-Profile server lists.
+- HTTP(S) subscription add/edit/remove, refresh, automatic interval refresh, and transactional server replacement.
+- Xray configuration generation, chain builder, DNS/routing JSON editor and validated raw JSON overrides.
+- Xray executable discovery, bundled-core lookup, environment override and a Core Manager to select and validate an Xray executable.
+- TCP endpoint reachability/latency checks. These are TCP connection timings, not ICMP ping.
+- HTTP download and POST upload measurements routed through the selected Instance's local SOCKS5 proxy. Test endpoints are configurable; upload requires an endpoint that accepts HTTP POST.
+- Per-Instance process logs, traffic counters through Xray StatsService, and SQLite backup/restore.
+- Standard File/View/Profiles/Tools menus and a compact primary-action toolbar. Toolbar appearance (icon + text, icons only, text only, hidden) is configurable and persisted.
 
-- C++20, Qt 6 Widgets, CMake.
-- Independent Instances with unique IDs, separate SOCKS/HTTP ports, SQLite persistence, last-active restoration, and per-Instance auto-start.
-- Per-Instance Xray configuration generation, multi-hop outbound chaining, and a validated raw JSON override editor.
-- Asynchronous process supervision with independent QProcess objects, state transitions, and Start/Stop/Start All/Stop All controls.
-- Profile workspaces with separate server lists and subscription sources.
-- VLESS, VMess, Trojan, and Shadowsocks share-link parsing, bulk import, and manual protocol-settings JSON.
-- HTTP(S) subscription refresh with base64 decoding, per-subscription server ownership, transactional replacement, and automatic interval-based refresh while CoreDeck is running.
-- TCP endpoint latency testing, persistent per-Instance logs, restart controls, visual Xray chain builder, and validated raw JSON overrides.
-- Automated unit and integration tests through GitHub Actions.
+## Build from source
 
-## Build on Linux (Arch Linux)
-
-Install dependencies:
+Arch Linux dependencies:
 
 ```bash
 sudo pacman -S --needed base-devel cmake ninja qt6-base
-```
-
-Build and test:
-
-```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-## Build on Windows
+Windows builds require Visual Studio 2022 C++ tools, CMake, Ninja and Qt 6 for MSVC.
 
-Use Visual Studio 2022 C++ tools, CMake, Ninja, and Qt 6 development packages.
+## Portable packages
 
-```powershell
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-```
+The GitHub Actions workflows `.github/workflows/portable-linux.yml` and `.github/workflows/portable-windows.yml` build:
+- Linux x86_64 AppImage and portable directory archive.
+- Windows x64 portable ZIP.
 
-## Xray runtime
+The workflows bundle Xray-core v26.11.9, verify its archive checksum, validate a generated smoke-test configuration with Xray, deploy the Qt runtime and run the test suite before packaging. Artifacts are available under the corresponding successful GitHub Actions run. A workflow definition is not proof that a particular run or artifact succeeded; check the Actions run status before using a package.
 
-CoreDeck looks for Xray in this order:
-
-1. The `COREDECK_XRAY_PATH` environment variable.
-2. `cores/xray` (or `cores/xray.exe`) next to the application.
-3. The system `PATH`.
-
-Select an Instance in the Instances tab, open a Profile tab, select a server, and use **Start Instance**. The Instance remembers the selected Profile and server. **Start All** starts Instances that already have a saved server selection.
-
-The current implementation generates local SOCKS and HTTP inbounds and starts Xray as a separate child process per Instance. Portable Linux and Windows packages bundle the pinned Xray v26.11.9 runtime. Source builds can use a bundled `cores/xray`, `COREDECK_XRAY_PATH`, or system `PATH`. sing-box and external-core runtime support are not implemented yet.
+Portable mode stores the SQLite database and mutable data beside the application (or in the AppImage's writable sibling data directory). Keep the entire data directory when backing up a portable installation.
 
 ## Current limitations
 
-- DNS/routing UI, live traffic counters, backup/restore and live traffic counters remain planned.
-- Portable Linux AppImage and Windows ZIP workflows have been added; their artifacts are available after the corresponding packaging workflows pass.
-- The current CI verifies Linux build and tests. Windows CI and packaging are being added separately.
-- A successful CI build does not replace testing against a real Xray binary and real proxy endpoints.
+- Xray is the only implemented runtime adapter. sing-box is not yet supported; it is not bundled as a functional core.
+- TCP latency and HTTP tunnel transfer measurements are separate tests. HTTP speed results depend on the configured test endpoints and are not a universal line-speed certification.
+- The current backup/restore path protects the SQLite database. A complete portable backup that atomically includes all per-Instance generated/override JSON and selected logs, plus versioned schema migrations and relocation smoke tests, remains to be completed.
+- The Core Manager currently manages Xray executable selection and validation; it is not yet a multi-vendor core catalogue/updater.
+- Do not treat the application as release-ready until Linux and Windows CI/package workflows have passed and the resulting archives have been launched and tested on target systems.
 
 ## Project documents
 
-- [Dependencies and license notes](docs/DEPENDENCIES_AND_LICENSES.md)
-
+- [Portable data layout](docs/PORTABLE_DATA_LAYOUT.md)
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
-
-
-### Current UI and network controls
-- Dark desktop theme with icon-bearing toolbars and categorized CoreDeck, Profiles, and Tools menus.
-- Right-click actions for Instances, Profile tabs, servers, and subscriptions.
-- Duplicate Instance and Profile actions; Profile duplication copies its subscriptions and servers.
-- Per-Instance DNS JSON and additional Xray routing rules, persisted in SQLite.
-- Server enable/disable, ordering, double-click editing, and sequential TCP latency tests.\n- Per-Instance live Xray traffic counters (upload/download bytes) queried from the local StatsService.
-
-Backup export and validated restore are available (restore retains a safety copy); sing-box runtime support and full tunnel-level server verification are not yet implemented.
+- [Dependency and license notes](docs/DEPENDENCIES_AND_LICENSES.md)
