@@ -14,7 +14,15 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++ qt6-base-dev
+          sudo apt-get install -y cmake ninja-build g++ libgl1-mesa-dev libxkbcommon-dev libxcb-cursor0 libxkbcommon-x11-0
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.5.3
+          host: linux
+          target: desktop
+          arch: gcc_64
+          cache: true
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
       - name: Build
