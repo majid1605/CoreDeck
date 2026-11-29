@@ -30,10 +30,13 @@ ctest --test-dir build --output-on-failure
 
 **Every normal CMake build now assembles a runnable directory at**
 `build/dist/CoreDeck-Portable/`. Launch it with `./CoreDeck` on Linux.
-On Windows, launch `CoreDeck.cmd`. To include a specific Xray binary, pass
-`-DCOREDECK_XRAY_EXECUTABLE=/absolute/path/to/xray` when configuring. The
-optional `-DCOREDECK_XRAY_LICENSE=/path/to/LICENSE` adds its license notice.
-If Xray is not bundled, select an installed executable through Tools > Core Manager.
+On Windows, launch `CoreDeck.cmd`. If no local Xray executable is found,
+CMake downloads Xray-core v26.11.9 and verifies its SHA-256 checksum by default.
+To supply a different core, pass
+`-DCOREDECK_XRAY_EXECUTABLE=/absolute/path/to/xray`; the optional
+`-DCOREDECK_XRAY_LICENSE=/path/to/LICENSE` adds its license notice.
+Use `-DCOREDECK_FETCH_XRAY=OFF` to disable automatic downloading. The build
+still completes without a core, but you must select one through Tools > Core Manager.
 
 Windows builds require Visual Studio 2022 C++ tools, CMake, Ninja and Qt 6 for MSVC.
 The same CMake build command creates `build\\dist\\CoreDeck-Portable\\`.
