@@ -68,7 +68,7 @@ Do not put subscription passwords, tokens, or credentials into ordinary logs. Pr
 
 - Portable mode: mutable data is stored in `data/` beside the application.
 - Installed mode: use the platform's standard per-user data/config directories.
-- Portable mode is explicitly enabled by `portable.mode` beside the executable or by `COREDECK_PORTABLE_DATA_DIR` supplied by a launcher. It is not inferred merely because the executable happens to be in a writable folder.
+- Portable mode is explicitly enabled by `portable.mode` beside the launcher (the executable may live in the child `bin/` directory) or by `COREDECK_PORTABLE_DATA_DIR` supplied by a launcher. It is not inferred merely because the executable happens to be in a writable folder.
 - Show the active data directory in Settings.
 - Do not silently move, merge, or overwrite existing data. Provide an explicit migration/import operation with a pre-migration backup.
 - On first launch, create the required directories and initialize/migrate the SQLite schema automatically.
@@ -93,7 +93,7 @@ Linux and Windows artifacts must be built and tested separately. The package smo
 
 - Instance and Profile repositories already persist records in SQLite.
 - `DatabaseConnection` now owns the single SQLite connection used by both repositories. It enables foreign keys, WAL journaling, `synchronous=NORMAL`, and a 5-second busy timeout before repository schema initialization. Repository constructors accepting a shared `QSqlDatabase` do not close or remove the shared connection.
-- `StoragePaths` now resolves data paths in this order: `COREDECK_PORTABLE_DATA_DIR`, `portable.mode` beside the executable (using adjacent `data/`), then Qt `QStandardPaths::AppDataLocation`.
+- `StoragePaths` now resolves data paths in this order: `COREDECK_PORTABLE_DATA_DIR`, `portable.mode` beside the executable or one directory above it (using the corresponding `data/`), then Qt `QStandardPaths::AppDataLocation`.
 - The main window now uses `StoragePaths` for the SQLite database and per-Instance generated config, override config, and process logs.
 - The shared CMake portable staging step creates the launcher, `portable.mode`, `data/`, `configs/`, `logs/`, `licenses/`, and `cores/` on both Linux and Windows. Its launcher sets `COREDECK_PORTABLE_DATA_DIR` to the adjacent writable `data/` directory. The AppImage launcher uses a writable sibling directory named `<AppImage>.data`, because an AppImage cannot safely write into its read-only mounted image.
 - Both repositories now share the `DatabaseConnection` owned by the main window. Schema initialization remains repository-specific and idempotent; a versioned migration registry is still needed.
