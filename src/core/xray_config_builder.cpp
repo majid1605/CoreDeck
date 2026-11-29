@@ -49,7 +49,9 @@ QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,Q
     const QString protocol=server.protocol.toLower();
     if(protocol==QStringLiteral("vless")){
         const QString userId=valueString(settings,QStringLiteral("user"));
-        if(userId.isEmpty()){*error=QStringLiteral("VLESS requires a user UUID.");return {};}
+        if(QUuid::fromString(userId).isNull()){*error=QStringLiteral("VLESS requires a valid user UUID.");return {};}
+        const QString security=valueString(settings,QStringLiteral("security"));
+        if(security==QStringLiteral("reality")&&(valueString(settings,QStringLiteral("pbk")).isEmpty()||valueString(settings,QStringLiteral("sni")).isEmpty())){*error=QStringLiteral("VLESS Reality requires a public key and server name.");return {};}
         QJsonObject user{{QStringLiteral("id"),userId},
                          {QStringLiteral("encryption"),QStringLiteral("none")}};
         const QString flow=valueString(settings,QStringLiteral("flow"));
@@ -61,7 +63,7 @@ QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,Q
         outbound.insert(QStringLiteral("streamSettings"),streamSettings(settings));
     }else if(protocol==QStringLiteral("vmess")){
         const QString id=valueString(settings,QStringLiteral("id"));
-        if(id.isEmpty()){*error=QStringLiteral("VMess requires a user ID.");return {}; }
+        if(QUuid::fromString(id).isNull()){*error=QStringLiteral("VMess requires a valid user UUID.");return {}; }
         const QString alterId=valueString(settings,QStringLiteral("aid"),QStringLiteral("0"));
         bool ok=false;const int aid=alterId.toInt(&ok);
         QJsonObject user{{QStringLiteral("id"),id},{QStringLiteral("alterId"),ok?aid:0},
