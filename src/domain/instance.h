@@ -16,6 +16,8 @@ struct Instance {
     QUuid serverId;
     QList<QUuid> chainServerIds;
     bool autoStart{false};
+    QString dnsJson{QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})")};
+    QString routingRulesJson{QStringLiteral("[]")};
     [[nodiscard]] bool hasValidIdentity() const noexcept { return !id.isNull()&&!name.trimmed().isEmpty(); }
 };
 inline QString coreTypeName(CoreType type){switch(type){case CoreType::Xray:return QStringLiteral("Xray");case CoreType::SingBox:return QStringLiteral("sing-box");case CoreType::External:return QStringLiteral("External");}return QStringLiteral("Unknown");}

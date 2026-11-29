@@ -151,11 +151,12 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         {QStringLiteral("protocol"),QStringLiteral("http")},
         {QStringLiteral("settings"),QJsonObject{}}
     };
-    const QJsonArray rules{QJsonObject{
-        {QStringLiteral("type"),QStringLiteral("field")},
-        {QStringLiteral("inboundTag"),QJsonArray{QStringLiteral("socks-in"),QStringLiteral("http-in")}},
-        {QStringLiteral("outboundTag"),QStringLiteral("proxy")}
-    }};
+    QJsonParseError dnsError;const auto dnsDoc=QJsonDocument::fromJson(instance.dnsJson.toUtf8(),&dnsError);
+    if(dnsError.error!=QJsonParseError::NoError||!dnsDoc.isObject())return {false,{},QStringLiteral("Instance DNS settings must be a JSON object.")};
+    QJsonParseError routingError;const auto customRules=QJsonDocument::fromJson(instance.routingRulesJson.toUtf8(),&routingError);
+    if(routingError.error!=QJsonParseError::NoError||!customRules.isArray())return {false,{},QStringLiteral("Instance routing rules must be a JSON array.")};
+    QJsonArray routingRules{QJsonObject{{QStringLiteral("type"),QStringLiteral("field")},{QStringLiteral("inboundTag"),QJsonArray{QStringLiteral("socks-in"),QStringLiteral("http-in")}},{QStringLiteral("outboundTag"),QStringLiteral("proxy")}}};
+    for(const auto& rule:customRules.array()){if(!rule.isObject())return {false,{},QStringLiteral("Every routing rule must be a JSON object.")};routingRules.append(rule);}
     const quint16 apiPort=static_cast<quint16>(instance.socksPort+20000);
     const QJsonObject api{{QStringLiteral("tag"),QStringLiteral("api")},
         {QStringLiteral("listen"),QStringLiteral("127.0.0.1:")+QString::number(apiPort)},
@@ -165,13 +166,14 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         {QStringLiteral("statsOutboundUplink"),true},{QStringLiteral("statsOutboundDownlink"),true}
     }}};
     QJsonObject config{
+        {QStringLiteral("dns"),dnsDoc.object()},
         {QStringLiteral("log"),QJsonObject{{QStringLiteral("loglevel"),QStringLiteral("warning")}}},
         {QStringLiteral("api"),api},
         {QStringLiteral("stats"),QJsonObject{}},
         {QStringLiteral("policy"),policy},
         {QStringLiteral("inbounds"),QJsonArray{socksInbound,httpInbound}},
         {QStringLiteral("outbounds"),outbounds},
-        {QStringLiteral("routing"),QJsonObject{{QStringLiteral("domainStrategy"),QStringLiteral("AsIs")},{QStringLiteral("rules"),rules}}}
+        {QStringLiteral("routing"),QJsonObject{{QStringLiteral("domainStrategy"),QStringLiteral("AsIs")},{QStringLiteral("rules"),routingRules}}}
     };
     const auto validation=XrayAdapter().validateConfig(QJsonDocument(config).toJson(QJsonDocument::Compact));
     if(!validation.valid)return {false,{},validation.error};
