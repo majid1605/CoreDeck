@@ -41,7 +41,7 @@
 
 ## M5 — Operations and delivery
 - [x] Sequential TCP reachability and latency tests with per-server results.\n- [ ] Live traffic-counter polling from Xray StatsService; full tunnel-level server checks.
-- [ ] Backup and restore; crash recovery.
+- [x] Consistent SQLite backup export using VACUUM INTO.\n- [ ] Validated restore workflow and crash recovery.
 - [x] Add Linux AppImage packaging workflow (artifact verification pending).
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
 - [ ] Windows CI, end-to-end tests, performance profiling, release documentation.

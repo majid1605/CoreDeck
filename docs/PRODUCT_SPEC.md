@@ -19,7 +19,7 @@ CoreDeck is a native desktop control plane for multiple independent proxy enviro
 7. Provide a visual chain builder and raw core JSON editing.
 8. Preserve unknown JSON fields when editing configurations.
 9. Show per-Instance logs, process status, and TCP reachability/latency-test results; Xray StatsService is enabled in generated configs, while live traffic-counter polling remains pending.
-10. Support backup and restore of application data and configuration (pending).
+10. Export a consistent SQLite database backup; validated restore workflow remains pending.
 11. Keep core adapters extensible; Xray is the first core target.
 12. Target Linux and Windows. Portable Linux packaging is a first-class delivery target.
 
