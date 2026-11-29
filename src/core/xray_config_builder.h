@@ -12,5 +12,6 @@ struct XrayConfigBuildResult {
 class XrayConfigBuilder final {
 public:
     [[nodiscard]] XrayConfigBuildResult build(const Instance& instance, const Server& server) const;
+    [[nodiscard]] XrayConfigBuildResult build(const Instance& instance, const QList<Server>& chain) const;
 };
 } // namespace coredeck

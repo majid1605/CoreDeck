@@ -96,18 +96,34 @@ QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,Q
 }
 }
 XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const Server& server)const{
+    return build(instance,QList<Server>{server});
+}
+XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QList<Server>& chain)const{
     if(!instance.hasValidIdentity())return {false,{},QStringLiteral("Instance identity is invalid.")};
     if(instance.socksPort==0||instance.httpPort==0||instance.socksPort==instance.httpPort)
         return {false,{},QStringLiteral("Instance local ports are invalid.")};
-    if(server.address.trimmed().isEmpty()||server.port==0)
-        return {false,{},QStringLiteral("Server address or port is invalid.")};
-    QJsonParseError parseError;
-    const auto settingsDocument=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&parseError);
-    if(parseError.error!=QJsonParseError::NoError||!settingsDocument.isObject())
-        return {false,{},QStringLiteral("Server settings must be a valid JSON object.")};
-    QString outboundError;
-    const QJsonObject proxy=makeProxyOutbound(server,settingsDocument.object(),&outboundError);
-    if(!outboundError.isEmpty())return {false,{},outboundError};
+    if(chain.isEmpty())return {false,{},QStringLiteral("At least one server is required.")};
+    QJsonArray outbounds;
+    for(qsizetype i=0;i<chain.size();++i){
+        const auto& server=chain.at(i);
+        if(server.address.trimmed().isEmpty()||server.port==0)
+            return {false,{},QStringLiteral("Chain node %1 has an invalid address or port.").arg(i+1)};
+        QJsonParseError parseError;
+        const auto settingsDocument=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!settingsDocument.isObject())
+            return {false,{},QStringLiteral("Chain node %1 has invalid settings JSON.").arg(i+1)};
+        const QString tag=i==chain.size()-1?QStringLiteral("proxy"):QStringLiteral("chain-%1").arg(i);
+        QString error;
+        QJsonObject outbound=makeProxyOutbound(server,settingsDocument.object(),&error,tag);
+        if(!error.isEmpty())return {false,{},error};
+        if(i>0)outbound.insert(QStringLiteral("proxySettings"),
+            QJsonObject{{QStringLiteral("tag"),QStringLiteral("chain-%1").arg(i-1)}});
+        outbounds.append(outbound);
+    }
+    outbounds.append(QJsonObject{{QStringLiteral("tag"),QStringLiteral("direct")},
+        {QStringLiteral("protocol"),QStringLiteral("freedom")},{QStringLiteral("settings"),QJsonObject{}}});
+    outbounds.append(QJsonObject{{QStringLiteral("tag"),QStringLiteral("block")},
+        {QStringLiteral("protocol"),QStringLiteral("blackhole")},{QStringLiteral("settings"),QJsonObject{}}});
     const QJsonObject socksInbound{
         {QStringLiteral("tag"),QStringLiteral("socks-in")},
         {QStringLiteral("listen"),QStringLiteral("127.0.0.1")},
@@ -123,18 +139,18 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const Se
         {QStringLiteral("protocol"),QStringLiteral("http")},
         {QStringLiteral("settings"),QJsonObject{}}
     };
-    const QJsonArray outbounds{proxy,
-        QJsonObject{{QStringLiteral("tag"),QStringLiteral("direct")},{QStringLiteral("protocol"),QStringLiteral("freedom")},{QStringLiteral("settings"),QJsonObject{}}},
-        QJsonObject{{QStringLiteral("tag"),QStringLiteral("block")},{QStringLiteral("protocol"),QStringLiteral("blackhole")},{QStringLiteral("settings"),QJsonObject{}}}
-    };
+    const QJsonArray rules{QJsonObject{
+        {QStringLiteral("type"),QStringLiteral("field")},
+        {QStringLiteral("inboundTag"),QJsonArray{QStringLiteral("socks-in"),QStringLiteral("http-in")}},
+        {QStringLiteral("outboundTag"),QStringLiteral("proxy")}
+    }};
     QJsonObject config{
         {QStringLiteral("log"),QJsonObject{{QStringLiteral("loglevel"),QStringLiteral("warning")}}},
         {QStringLiteral("inbounds"),QJsonArray{socksInbound,httpInbound}},
         {QStringLiteral("outbounds"),outbounds},
-        {QStringLiteral("routing"),QJsonObject{{QStringLiteral("domainStrategy"),QStringLiteral("AsIs")}}}
+        {QStringLiteral("routing"),QJsonObject{{QStringLiteral("domainStrategy"),QStringLiteral("AsIs")},{QStringLiteral("rules"),rules}}}
     };
-    const QByteArray json=QJsonDocument(config).toJson(QJsonDocument::Compact);
-    const auto validation=XrayAdapter().validateConfig(json);
+    const auto validation=XrayAdapter().validateConfig(QJsonDocument(config).toJson(QJsonDocument::Compact));
     if(!validation.valid)return {false,{},validation.error};
     return {true,QJsonDocument(config),{}};
 }
