@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
+#include <QDir>
 #include <QSettings>
 #include <QTemporaryDir>
 using namespace coredeck;
@@ -34,6 +35,28 @@ private slots:
         settings.sync();
         QCOMPARE(XrayAdapter().findExecutable(), QFileInfo(executable).absoluteFilePath());
         settings.clear();
+    }
+    void usesPortableSiblingCoresDirectory() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString binDirectory = directory.filePath(QStringLiteral("bin"));
+        const QString coresDirectory = directory.filePath(QStringLiteral("cores"));
+        QVERIFY(QDir().mkpath(binDirectory));
+        QVERIFY(QDir().mkpath(coresDirectory));
+#ifdef Q_OS_WIN
+        const QString executable = QDir(coresDirectory).filePath(QStringLiteral("xray.exe"));
+#else
+        const QString executable = QDir(coresDirectory).filePath(QStringLiteral("xray"));
+#endif
+        QFile file(executable);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("portable-test");
+        file.close();
+        qunsetenv("COREDECK_XRAY_PATH");
+        QSettings settings;
+        settings.remove(QStringLiteral("cores/xrayPath"));
+        settings.sync();
+        QCOMPARE(XrayAdapter().findExecutable(binDirectory), QFileInfo(executable).absoluteFilePath());
     }
     void acceptsMinimalOutboundConfiguration() {
         XrayAdapter adapter;
