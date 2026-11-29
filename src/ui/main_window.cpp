@@ -92,7 +92,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QTabWidget::pane{border:1px solid #26384d;background:#0f1a2a;top:-1px;}
         QTabBar::tab{background:#142236;color:#aebfd1;padding:10px 20px;border:1px solid #26384d;border-bottom:0;border-top-left-radius:9px;border-top-right-radius:9px;margin-right:4px;}
         QTabBar::tab:selected{background:#1b3448;color:#ffffff;border-color:#2dd4bf;}
-        QTableWidget{background:#101d2e;alternate-background-color:#14243a;color:#e3edf7;gridline-color:#26384d;border:1px solid #26384d;selection-background-color:#155e75;selection-color:white;alternate-background-color:#132238;}
+        QTableWidget{background:#101d2e;alternate-background-color:#14243a;color:#e3edf7;gridline-color:#26384d;border:1px solid #26384d;selection-background-color:#155e75;selection-color:white;}
         QHeaderView::section{background:#192b40;color:#d0deec;padding:10px;border:0;border-right:1px solid #2b4058;border-bottom:1px solid #2b4058;font-weight:700;}
         QStatusBar{background:#111c2c;color:#afc0d2;border-top:1px solid #26384d;padding:4px;}
         QLineEdit,QSpinBox,QComboBox,QPlainTextEdit{background:#0c1726;color:#e7eef7;border:1px solid #344a63;border-radius:7px;padding:8px;}
