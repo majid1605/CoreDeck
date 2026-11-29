@@ -18,12 +18,13 @@
 - [ ] Edit and reorder Instances.
 
 ## M2 — Xray core integration
-- [x] Define a core adapter contract.
-- [x] Implement Xray executable discovery and command construction.
-- [x] Validate core JSON and build per-Instance local SOCKS/HTTP inbounds.
-- [x] Generate VLESS, VMess, Trojan, Shadowsocks, SOCKS, and HTTP outbound configs.
-- [ ] Independent QProcess lifecycle and log capture.
-- [ ] Start/stop/restart and bulk operations.
+- [x] Define a core adapter contract and Xray executable discovery.
+- [x] Generate per-Instance SOCKS/HTTP inbound and proxy outbound configs.
+- [x] Add configuration validation tests.
+- [x] Add isolated asynchronous process supervision per Instance.
+- [x] Add process failure and multi-process manager tests.
+- [ ] Wire process lifecycle controls into the Instance dashboard.
+- [ ] Capture per-Instance logs in a persistent log viewer.
 
 ## M3 — Profiles, servers, and subscriptions
 - [x] Independent Profile and Server persistence.
@@ -39,7 +40,7 @@
 - [ ] Per-Instance DNS and routing rules.
 
 ## M5 — Operations and delivery
-- [ ] Dashboard, logs, traffic counters, latency tests.
+- [ ] Dashboard, traffic counters, latency tests.
 - [ ] Backup and restore; crash recovery.
 - [ ] Linux portable package and Windows portable ZIP.
 - [ ] End-to-end tests, performance profiling, release documentation.

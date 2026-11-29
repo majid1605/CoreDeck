@@ -22,6 +22,10 @@ add_library(coredeck_domain
     src/core/xray_config_builder.cpp
     src/core/share_link_parser.h
     src/core/share_link_parser.cpp
+    src/runtime/core_process.h
+    src/runtime/core_process.cpp
+    src/runtime/core_process_manager.h
+    src/runtime/core_process_manager.cpp
     src/infrastructure/instance_repository.h
     src/infrastructure/instance_repository.cpp
     src/infrastructure/profile_repository.h
