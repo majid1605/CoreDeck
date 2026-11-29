@@ -1,0 +1,49 @@
+name: Portable Windows ZIP
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+jobs:
+  portable:
+    name: Build portable Windows x64 ZIP
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Install Ninja
+        run: choco install ninja --no-progress
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.8.3
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Assemble portable directory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force portable | Out-Null
+          Copy-Item build/coredeck.exe portable/coredeck.exe
+          windeployqt --release --no-translations --compiler-runtime --dir portable portable/coredeck.exe
+          @"
+          CoreDeck Portable
+          ----------------
+          Run coredeck.exe to launch the application.
+          Install Xray separately and place xray.exe in a cores folder beside coredeck.exe,
+          or add Xray to PATH, or set COREDECK_XRAY_PATH.
+          Application data is stored in the user's AppData directory.
+          "@ | Set-Content portable/README.txt
+          Compress-Archive -Path portable/* -DestinationPath CoreDeck-Windows-x64-Portable.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Windows-x64-Portable
+          path: CoreDeck-Windows-x64-Portable.zip
+          if-no-files-found: error
