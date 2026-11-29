@@ -15,6 +15,7 @@ public:
     [[nodiscard]] static QString dataDirectory();
     [[nodiscard]] static QString instanceDirectory(const QUuid& instanceId);
     [[nodiscard]] static bool isPortableMode();
+    static void configureSettings();
 };
 
 } // namespace coredeck
