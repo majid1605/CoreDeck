@@ -6,6 +6,7 @@
 #include <QStringList>
 #include <QSet>
 #include <QVariant>
+#include <QFileInfo>
 namespace coredeck {
 namespace {
 InstanceState stateFromInt(int v){if(v<0||v>static_cast<int>(InstanceState::Failed))return InstanceState::Stopped;return static_cast<InstanceState>(v);}
@@ -40,6 +41,7 @@ bool InstanceRepository::initializeSchema(){
 }
 QList<Instance> InstanceRepository::all()const{QList<Instance> out;if(!database_.isOpen())return out;QSqlQuery q(database_);if(!q.exec(QStringLiteral("SELECT ")+QString::fromLatin1(columns)+QStringLiteral(" FROM instances ORDER BY name COLLATE NOCASE"))){lastError_=q.lastError().text();return out;}while(q.next())out.append(readInstance(q));return out;}
 std::optional<Instance> InstanceRepository::find(const QUuid& id)const{QSqlQuery q(database_);q.prepare(QStringLiteral("SELECT ")+QString::fromLatin1(columns)+QStringLiteral(" FROM instances WHERE id=:id"));q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));if(!q.exec()){lastError_=q.lastError().text();return std::nullopt;}if(!q.next())return std::nullopt;return readInstance(q);}
+bool InstanceRepository::backupTo(const QString& destinationPath){if(!database_.isOpen()||destinationPath.trimmed().isEmpty()||QFileInfo::exists(destinationPath)){lastError_=QStringLiteral("Backup destination is invalid or already exists.");return false;}QSqlQuery q(database_);q.prepare(QStringLiteral("VACUUM INTO :destination"));q.bindValue(QStringLiteral(":destination"),QFileInfo(destinationPath).absoluteFilePath());if(!q.exec()){lastError_=q.lastError().text();return false;}return true;}
 QString InstanceRepository::setting(const QString& key)const{QSqlQuery q(database_);q.prepare(QStringLiteral("SELECT value FROM app_settings WHERE key=:key"));q.bindValue(QStringLiteral(":key"),key);if(!q.exec()){lastError_=q.lastError().text();return {};}return q.next()?q.value(0).toString():QString();}
 bool InstanceRepository::setSetting(const QString& key,const QString& value){QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO app_settings(key,value) VALUES(:key,:value) ON CONFLICT(key) DO UPDATE SET value=excluded.value"));q.bindValue(QStringLiteral(":key"),key);q.bindValue(QStringLiteral(":value"),value);if(!q.exec()){lastError_=q.lastError().text();return false;}return true;}
 bool InstanceRepository::resetTransientStates(){QSqlQuery q(database_);if(!q.exec(QStringLiteral("UPDATE instances SET state=0 WHERE state IN (1,2,3)"))){lastError_=q.lastError().text();return false;}return true;}

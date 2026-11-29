@@ -16,6 +16,7 @@ public:
     [[nodiscard]] std::optional<Instance> find(const QUuid& id)const;
     [[nodiscard]] QString setting(const QString& key)const;
     bool setSetting(const QString& key,const QString& value);
+    bool backupTo(const QString& destinationPath);
     bool resetTransientStates();
     bool save(const Instance& instance);
     bool remove(const QUuid& id);
