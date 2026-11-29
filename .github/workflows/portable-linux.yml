@@ -1,11 +1,11 @@
-name: Portable Linux AppImage
+name: Portable Linux AppImage and Directory
 on:
   push:
     branches: [master]
   workflow_dispatch:
 jobs:
-  appimage:
-    name: Build portable Linux AppImage
+  portable:
+    name: Build and verify Linux portable outputs
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -21,32 +21,38 @@ jobs:
           target: desktop
           arch: gcc_64
           cache: true
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-      - name: Build
-        run: cmake --build build --parallel 2
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
-      - name: Download pinned Xray core
+      - name: Download and verify pinned Xray core
         run: |
           wget -q https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip -O xray.zip
           echo "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  xray.zip" | sha256sum -c -
-          unzip -o xray.zip
-          chmod +x xray
+          mkdir -p xray
+          unzip -o xray.zip -d xray
+          chmod +x xray/xray
+          curl -fsSL https://raw.githubusercontent.com/XTLS/Xray-core/v26.11.9/LICENSE -o Xray-LICENSE.txt
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCOREDECK_XRAY_EXECUTABLE="$PWD/xray/xray" \
+            -DCOREDECK_XRAY_LICENSE="$PWD/Xray-LICENSE.txt"
+      - name: Build (also assembles dist/CoreDeck-Portable)
+        run: cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
       - name: Validate generated chain with Xray
         run: |
           build/tests/coredeck_xray_smoke_config build/xray-smoke.json
-          ./xray run -test -config build/xray-smoke.json
-      - name: Prepare AppDir
+          ./xray/xray run -test -config build/xray-smoke.json
+      - name: Assemble AppImage AppDir
         run: |
-          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/scalable/apps
+          mkdir -p AppDir/usr/bin/cores AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/scalable/apps
           cp build/coredeck AppDir/usr/bin/coredeck
-          mkdir -p AppDir/usr/bin/cores AppDir/usr/share/licenses/CoreDeck
-          cp xray AppDir/usr/bin/cores/xray
-          if [ -f geoip.dat ]; then cp geoip.dat AppDir/usr/bin/cores/; fi
-          if [ -f geosite.dat ]; then cp geosite.dat AppDir/usr/bin/cores/; fi
-          curl -fsSL https://raw.githubusercontent.com/XTLS/Xray-core/v26.11.9/LICENSE -o AppDir/usr/share/licenses/CoreDeck/Xray-LICENSE.txt
+          cp xray/xray AppDir/usr/bin/cores/xray
+          if [ -f xray/geoip.dat ]; then cp xray/geoip.dat AppDir/usr/bin/cores/; fi
+          if [ -f xray/geosite.dat ]; then cp xray/geosite.dat AppDir/usr/bin/cores/; fi
+          cp Xray-LICENSE.txt AppDir/usr/share/licenses/Xray-LICENSE.txt
           printf 'Bundled Xray-core v26.11.9.\nLicense: MPL-2.0.\nSource: https://github.com/XTLS/Xray-core/tree/v26.11.9\n' > AppDir/usr/bin/cores/README.txt
+          mkdir -p AppDir/usr/bin/data/instances AppDir/usr/bin/data/backups AppDir/usr/bin/logs
+          : > AppDir/usr/bin/portable.mode
           cat > AppDir/usr/share/applications/coredeck.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
@@ -64,17 +70,6 @@ jobs:
             <circle cx="89" cy="64" r="9" fill="#34d399"/>
           </svg>
           EOF
-      - name: Prepare portable data launcher
-        run: |
-          mkdir -p AppDir/usr/bin/data/instances AppDir/usr/bin/data/backups AppDir/usr/bin/logs AppDir/usr/bin/licenses
-          : > AppDir/usr/bin/portable.mode
-      - name: Download linuxdeploy tools
-        run: |
-          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -O linuxdeploy
-          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage -O linuxdeploy-plugin-qt
-          chmod +x linuxdeploy linuxdeploy-plugin-qt
-      - name: Configure AppImage portable data path
-        run: |
           cat > AppDir/AppRun <<'EOF'
           #!/bin/sh
           HERE="$(dirname "$(readlink -f "$0")")"
@@ -83,10 +78,18 @@ jobs:
           else
             export COREDECK_PORTABLE_DATA_DIR="${HERE}/usr/bin/data"
           fi
+          if [ -x "${HERE}/usr/bin/cores/xray" ]; then
+            export COREDECK_XRAY_PATH="${HERE}/usr/bin/cores/xray"
+          fi
           mkdir -p "$COREDECK_PORTABLE_DATA_DIR"
           exec "$HERE/usr/bin/coredeck" "$@"
           EOF
           chmod +x AppDir/AppRun
+      - name: Download linuxdeploy tools
+        run: |
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -O linuxdeploy
+          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage -O linuxdeploy-plugin-qt
+          chmod +x linuxdeploy linuxdeploy-plugin-qt
       - name: Bundle Qt and create AppImage
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
@@ -95,20 +98,11 @@ jobs:
           export PATH="$PWD:$PATH"
           ./linuxdeploy --appdir AppDir --plugin qt --output appimage
           mv CoreDeck-x86_64.AppImage CoreDeck-linux-x86_64.AppImage
-      - name: Assemble portable directory archive
-        run: |
-          mkdir -p CoreDeck-Linux-x86_64-Portable
-          cp -a AppDir/. CoreDeck-Linux-x86_64-Portable/
-          cat > CoreDeck-Linux-x86_64-Portable/CoreDeck <<'EOF'
-          #!/bin/sh
-          HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-          exec "$HERE/AppRun" "$@"
-          EOF
-          chmod +x CoreDeck-Linux-x86_64-Portable/CoreDeck
-          tar -czf CoreDeck-Linux-x86_64-Portable.tar.gz CoreDeck-Linux-x86_64-Portable
+      - name: Archive the exact local-build portable directory
+        run: tar -czf CoreDeck-Linux-x86_64-Portable.tar.gz -C build/dist CoreDeck-Portable
       - uses: actions/upload-artifact@v4
         with:
-          name: CoreDeck-Linux-x86_64-AppImage
+          name: CoreDeck-Linux-x86_64-Portable
           path: |
             CoreDeck-linux-x86_64.AppImage
             CoreDeck-Linux-x86_64-Portable.tar.gz
