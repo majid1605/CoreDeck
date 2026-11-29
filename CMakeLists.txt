@@ -10,6 +10,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Sql Network Test)
 qt_standard_project_setup()
 add_library(coredeck_domain
     src/domain/instance.h
+    src/domain/profile.h
     src/application/instance_registry.h
     src/application/instance_registry.cpp
     src/application/port_allocator.h
@@ -17,8 +18,12 @@ add_library(coredeck_domain
     src/core/core_adapter.h
     src/core/xray_adapter.h
     src/core/xray_adapter.cpp
+    src/core/share_link_parser.h
+    src/core/share_link_parser.cpp
     src/infrastructure/instance_repository.h
     src/infrastructure/instance_repository.cpp
+    src/infrastructure/profile_repository.h
+    src/infrastructure/profile_repository.cpp
 )
 target_include_directories(coredeck_domain PUBLIC src)
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)

@@ -26,9 +26,12 @@
 - [ ] Start/stop/restart and bulk operations.
 
 ## M3 — Profiles and servers
-- [ ] Profile workspace model and UI tabs.
-- [ ] Server model and manual creation.
-- [ ] Share-link parser and bulk import.
+- [x] Define independent Profile and Server domain entities.
+- [x] Persist Profiles and profile-scoped server collections.
+- [x] Add profile isolation and cascade-delete tests.
+- [x] Parse VLESS, VMess, Trojan, and Shadowsocks share links.
+- [x] Bulk parse newline-separated share links with per-line errors.
+- [ ] Profile workspace tabs and server management UI.
 - [ ] Subscription providers, refresh, and safe updates.
 
 ## M4 — Advanced routing
