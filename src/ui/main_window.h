@@ -5,6 +5,7 @@
 #include "runtime/core_process_manager.h"
 #include <QHash>
 #include <QSet>
+#include <QQueue>
 #include <QMainWindow>
 #include <memory>
 class QNetworkAccessManager;
@@ -18,6 +19,7 @@ private:
     void refreshInstances();void addInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();
     void loadProfiles();void addProfile();void editSelectedProfile();void deleteSelectedProfile();void addProfileTab(const Profile&);
     void addServer();void editSelectedServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
+    void testServerLatency(const QUuid& profileId,const QUuid& serverId);void testAllServerLatencies(const QUuid& profileId);void runNextServerLatency();
     void addSubscription();void editSelectedSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshDueSubscriptions();void fetchSubscription(const Subscription&);void refreshProfileSubscriptions(const QUuid&);
     void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain();void viewSelectedInstanceLogs();void editRawConfig();void testSelectedLatency();
     bool startInstance(const QUuid& id,bool useCurrentSelection);
@@ -30,5 +32,6 @@ private:
     QNetworkAccessManager* networkManager_{nullptr};
     QTabWidget* workspaceTabs_{nullptr};QTableWidget* instanceTable_{nullptr};
     QHash<QString,QTableWidget*> profileTables_;QHash<QString,QTableWidget*> subscriptionTables_;QSet<QUuid> subscriptionsInFlight_;
+    QQueue<Server> latencyQueue_;QHash<QUuid,QString> latencyResults_;QUuid latencyProfileId_;int latencyTotal_{0};int latencyCompleted_{0};bool latencyBatchActive_{false};
 };
 } // namespace coredeck
