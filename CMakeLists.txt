@@ -1,13 +1,16 @@
 cmake_minimum_required(VERSION 3.21)
 project(CoreDeck VERSION 0.1.0 LANGUAGES CXX)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
+
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Sql Network Test)
 qt_standard_project_setup()
+
 add_library(coredeck_domain
     src/domain/instance.h
     src/domain/profile.h
@@ -39,9 +42,81 @@ add_library(coredeck_domain
 )
 target_include_directories(coredeck_domain PUBLIC src)
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)
-add_executable(coredeck src/main.cpp src/ui/main_window.h src/ui/main_window.cpp)
+
+add_executable(coredeck
+    src/main.cpp
+    src/ui/main_window.h
+    src/ui/main_window.cpp
+)
 target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets)
+
+# The portable bundle is a first-class build output, not a CI-only assembly.
+# Pass -DCOREDECK_XRAY_EXECUTABLE=/path/to/xray to include a pinned Xray binary.
+set(COREDECK_XRAY_EXECUTABLE "" CACHE FILEPATH "Optional Xray executable to bundle")
+set(COREDECK_XRAY_LICENSE "" CACHE FILEPATH "Optional Xray license file to bundle")
+if(NOT COREDECK_XRAY_EXECUTABLE)
+    find_program(COREDECK_DISCOVERED_XRAY NAMES xray xray.exe)
+    if(COREDECK_DISCOVERED_XRAY)
+        set(COREDECK_XRAY_EXECUTABLE "${COREDECK_DISCOVERED_XRAY}" CACHE FILEPATH
+            "Optional Xray executable to bundle" FORCE)
+    endif()
+endif()
+
+include(GNUInstallDirs)
+install(TARGETS coredeck
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    BUNDLE DESTINATION .
+)
+
+# Qt's official deployment script collects the Qt libraries, platform plugins,
+# and non-system runtime dependencies for the host platform.
+qt_generate_deploy_app_script(
+    TARGET coredeck
+    OUTPUT_SCRIPT coredeck_deploy_script
+    NO_TRANSLATIONS
+)
+install(SCRIPT ${coredeck_deploy_script})
+
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/portable.mode"
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/README-PORTABLE.txt"
+    DESTINATION .
+)
+install(DIRECTORY DESTINATION cores)
+install(DIRECTORY DESTINATION data)
+install(DIRECTORY DESTINATION data/instances)
+install(DIRECTORY DESTINATION data/backups)
+install(DIRECTORY DESTINATION configs)
+install(DIRECTORY DESTINATION logs)
+install(DIRECTORY DESTINATION licenses)
+
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/FinalizePortable.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/FinalizePortable.cmake"
+    @ONLY
+)
+install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/FinalizePortable.cmake")
+
 include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(tests)
+    add_test(
+        NAME portable_layout
+        COMMAND ${CMAKE_COMMAND}
+            "-DPORTABLE_DIR=${CMAKE_BINARY_DIR}/dist/CoreDeck-Portable"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_portable_layout.cmake"
+    )
 endif()
+
+# Every normal build also refreshes dist/CoreDeck-Portable. This keeps local
+# Arch/Windows builds identical to the package staging used by release CI.
+set(COREDECK_PORTABLE_DIR "${CMAKE_BINARY_DIR}/dist/CoreDeck-Portable")
+add_custom_target(coredeck_portable ALL
+    COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}"
+        --config "$<CONFIG>"
+        --prefix "${COREDECK_PORTABLE_DIR}"
+    DEPENDS coredeck
+    COMMENT "Assembling self-contained CoreDeck portable directory"
+    VERBATIM
+)
+add_custom_target(portable DEPENDS coredeck_portable)
