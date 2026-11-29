@@ -19,7 +19,7 @@
 - [x] Independent QProcess supervision.
 - [x] Start/Stop and Start All/Stop All UI controls.
 - [x] Process state persistence and error reporting.
-- [ ] Persistent per-Instance log viewer.
+- [x] Persistent per-Instance log viewer.
 - [ ] Real Xray smoke test in CI using a pinned test binary.
 
 ## M3 — Profiles, servers, and subscriptions
@@ -32,8 +32,8 @@
 - [ ] Edit, enable/disable, and reorder servers.
 
 ## M4 — Advanced routing
-- [ ] Visual Xray chain builder and validation.
-- [ ] Raw JSON editor with unknown-field preservation.
+- [x] Visual Xray chain builder with ordered hop selection and per-Instance persistence.
+- [x] Raw JSON override editor with validation and preservation of unknown fields.
 - [ ] Per-Instance DNS and routing rules.
 - [ ] sing-box and external core adapters.
 

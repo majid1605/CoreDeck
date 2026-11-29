@@ -23,4 +23,4 @@ Adapters provide core type metadata, executable name/discovery, command-line arg
 Subscription results are parsed into normalized Server records. A stable UUID is derived from Profile, Subscription, and endpoint data. Refresh replaces the records owned by that Subscription inside a SQLite transaction. If a response contains no valid links or the request fails, the existing server list is retained.
 
 ## Current implementation
-The repository includes Instance/Profile/Server/Subscription persistence, a Qt desktop UI, common share-link parsing, Xray config generation, and asynchronous per-Instance process supervision. The chain builder, advanced JSON editing, traffic observability, backup, and portable packaging are not implemented yet.
+The repository includes Instance/Profile/Server/Subscription persistence, a Qt desktop UI, common share-link parsing, Xray config generation, and asynchronous per-Instance process supervision. The visual chain builder and validated raw JSON override editor are implemented. Traffic observability, backup, and portable packaging are not implemented yet.
