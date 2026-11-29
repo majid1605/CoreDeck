@@ -1,5 +1,6 @@
 #pragma once
 #include "application/instance_registry.h"
+#include "infrastructure/database_connection.h"
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/profile_repository.h"
 #include "runtime/core_process_manager.h"
@@ -26,6 +27,7 @@ private:
     void updateRuntimeState(const QUuid& id,InstanceState state);
     [[nodiscard]] QUuid activeProfileId()const;
     InstanceRegistry registry_;
+    std::unique_ptr<DatabaseConnection> databaseConnection_;
     std::unique_ptr<InstanceRepository> repository_;
     std::unique_ptr<ProfileRepository> profileRepository_;
     CoreProcessManager processManager_;
