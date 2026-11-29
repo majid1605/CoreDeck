@@ -17,12 +17,18 @@ private slots:
     }
     void skipsPortsAlreadyBoundByAnotherProcess() {
         QTcpServer occupied;
-        QVERIFY(occupied.listen(QHostAddress::LocalHost, 0));
-        const quint16 busy = occupied.serverPort();
-        // Keep the search inside the allocator's valid SOCKS/HTTP/API range.
-        // Windows ephemeral ports are normally above 49151, beyond that range.
+        quint16 busy = 0;
+        // Bind a port inside the allocator's candidate range. Windows ephemeral
+        // ports are normally above 49151 and would not exercise this branch.
+        for (quint16 candidate = 40000; candidate <= 45534; candidate += 2) {
+            if (occupied.listen(QHostAddress::LocalHost, candidate)) {
+                busy = candidate;
+                break;
+            }
+        }
+        QVERIFY(busy != 0);
         PortAllocator allocator;
-        const auto result = allocator.findAvailable({}, 40000);
+        const auto result = allocator.findAvailable({}, busy);
         QVERIFY(result.has_value());
         QVERIFY(result->socks != busy);
         QVERIFY(result->http != busy);
