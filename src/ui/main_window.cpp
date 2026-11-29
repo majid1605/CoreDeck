@@ -532,7 +532,7 @@ void MainWindow::testSelectedTunnel(){
     layout->addLayout(form);result.setWordWrap(true);result.setText(QStringLiteral("Testing through 127.0.0.1:%1 (SOCKS5).").arg(instance->socksPort));layout->addWidget(&result);
     QDialogButtonBox buttons(QDialogButtonBox::Close,&dialog);layout->addWidget(&buttons);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
     QNetworkAccessManager manager(&dialog);manager.setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy,QStringLiteral("127.0.0.1"),instance->socksPort));
-    settings.setValue(QStringLiteral("tests/downloadUrl"),downloadUrl.text());settings.setValue(QStringLiteral("tests/uploadUrl"),uploadUrl.text());settings.setValue(QStringLiteral("tests/uploadMiB"),uploadSize.value());
+    connect(&dialog,&QDialog::finished,&dialog,[&]{settings.setValue(QStringLiteral("tests/downloadUrl"),downloadUrl.text());settings.setValue(QStringLiteral("tests/uploadUrl"),uploadUrl.text());settings.setValue(QStringLiteral("tests/uploadMiB"),uploadSize.value());});
     QTimer::singleShot(0,&dialog,[&]{
         const QUrl target(downloadUrl.text().trimmed());
         if(!target.isValid()||(target.scheme()!=QStringLiteral("http")&&target.scheme()!=QStringLiteral("https"))){result.setText(QStringLiteral("Invalid download URL. Use HTTP or HTTPS."));return;}
