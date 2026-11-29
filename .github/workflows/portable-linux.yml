@@ -12,7 +12,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++ libfuse2 file
+          sudo apt-get install -y cmake ninja-build g++ libfuse2 file unzip
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -27,6 +27,16 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Download pinned Xray core
+        run: |
+          wget -q https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip -O xray.zip
+          echo "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  xray.zip" | sha256sum -c -
+          unzip -o xray.zip
+          chmod +x xray
+      - name: Validate generated chain with Xray
+        run: |
+          build/tests/coredeck_xray_smoke_config build/xray-smoke.json
+          ./xray run -test -config build/xray-smoke.json
       - name: Prepare AppDir
         run: |
           mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/scalable/apps
