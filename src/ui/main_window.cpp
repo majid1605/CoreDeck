@@ -50,6 +50,7 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
+#include <QSize>
 #include <QSettings>
 #include <QClipboard>
 #include <QApplication>
@@ -137,7 +138,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     toolbar->setIconSize(QSize(18,18));
     const auto action=[this](const QString& s){return new QAction(s,this);};
     auto* addInstanceAction=action(QStringLiteral("Add Instance"));auto* editInstanceAction=action(QStringLiteral("Edit Instance"));auto* removeInstanceAction=action(QStringLiteral("Remove Instance"));auto* autoStartAction=action(QStringLiteral("Toggle Auto-start"));
-    auto* startAction=action(QStringLiteral("Start Instance"));auto* stopAction=action(QStringLiteral("Stop Instance"));auto* restartAction=action(QStringLiteral("Restart Instance"));auto* startAllAction=action(QStringLiteral("Start All"));auto* stopAllAction=action(QStringLiteral("Stop All"))
+    auto* startAction=action(QStringLiteral("Start Instance"));auto* stopAction=action(QStringLiteral("Stop Instance"));auto* restartAction=action(QStringLiteral("Restart Instance"));auto* startAllAction=action(QStringLiteral("Start All"));auto* stopAllAction=action(QStringLiteral("Stop All"));
     auto* addProfileAction=action(QStringLiteral("New Profile"));auto* editProfileAction=action(QStringLiteral("Edit Profile"));auto* deleteProfileAction=action(QStringLiteral("Delete Profile"));auto* addServerAction=action(QStringLiteral("Add Server"));auto* editServerAction=action(QStringLiteral("Edit Server"));auto* importAction=action(QStringLiteral("Import Links"));auto* removeServerAction=action(QStringLiteral("Remove Server"));
     auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* editSubscriptionAction=action(QStringLiteral("Edit Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));auto* viewLogsAction=action(QStringLiteral("View Logs"));auto* buildChainAction=action(QStringLiteral("Build Chain"));auto* editJsonAction=action(QStringLiteral("Edit JSON"));auto* latencyAction=action(QStringLiteral("Test TCP Latency"));auto* tunnelTestAction=action(QStringLiteral("Test Tunnel / Speed"));
     connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});auto* duplicateInstanceAction=new QAction(style()->standardIcon(QStyle::SP_FileDialogNewFolder),QStringLiteral("Duplicate Instance"),this);connect(duplicateInstanceAction,&QAction::triggered,this,[this]{duplicateSelectedInstance();});connect(editInstanceAction,&QAction::triggered,this,[this]{editSelectedInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});connect(autoStartAction,&QAction::triggered,this,[this]{toggleAutoStart();});
