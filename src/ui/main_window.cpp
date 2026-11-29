@@ -14,7 +14,6 @@ namespace coredeck {
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setWindowTitle(QStringLiteral("CoreDeck"));
     resize(960, 600);
-
     const QString dataDirectory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (!QDir().mkpath(dataDirectory)) {
         QMessageBox::critical(this, QStringLiteral("CoreDeck storage error"),
@@ -23,22 +22,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         repository_ = std::make_unique<InstanceRepository>(
             dataDirectory + QStringLiteral("/coredeck.sqlite"));
         if (!repository_->isOpen()) {
-            QMessageBox::critical(this, QStringLiteral("CoreDeck database error"),
-                repository_->lastError());
+            QMessageBox::critical(this, QStringLiteral("CoreDeck database error"), repository_->lastError());
         } else {
             for (const auto& item : repository_->all()) {
                 QString error;
-                if (!registry_.add(item, &error)) {
+                if (!registry_.add(item, &error))
                     QMessageBox::warning(this, QStringLiteral("Invalid saved Instance"),
                         item.name + QStringLiteral(": ") + error);
-                }
             }
             if (registry_.all().isEmpty()) {
                 Instance initial;
                 initial.name = QStringLiteral("Default");
                 QString error;
                 if (repository_->save(initial) && registry_.add(initial, &error)) {
-                    // The initial workspace is ready.
+                    // Initial workspace created.
                 } else {
                     QMessageBox::warning(this, QStringLiteral("Default Instance"),
                         error.isEmpty() ? repository_->lastError() : error);
@@ -46,14 +43,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             }
         }
     }
-
     auto* toolbar = addToolBar(QStringLiteral("Instances"));
     toolbar->setMovable(false);
     QAction* addAction = toolbar->addAction(QStringLiteral("Add Instance"));
     QAction* removeAction = toolbar->addAction(QStringLiteral("Remove Instance"));
     connect(addAction, &QAction::triggered, this, [this] { addInstance(); });
     connect(removeAction, &QAction::triggered, this, [this] { removeSelectedInstance(); });
-
     table_ = new QTableWidget(this);
     table_->setColumnCount(5);
     table_->setHorizontalHeaderLabels({QStringLiteral("Name"), QStringLiteral("Core"),
@@ -66,7 +61,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     statusBar()->showMessage(QStringLiteral("Instances are stored locally. Proxy runtime is not implemented yet."));
     refreshInstances();
 }
-
 void MainWindow::refreshInstances() {
     const auto instances = registry_.all();
     table_->setRowCount(static_cast<int>(instances.size()));
@@ -81,7 +75,6 @@ void MainWindow::refreshInstances() {
         table_->item(r, 0)->setData(Qt::UserRole, item.id.toString(QUuid::WithoutBraces));
     }
 }
-
 void MainWindow::addInstance() {
     if (!repository_ || !repository_->isOpen()) {
         QMessageBox::warning(this, QStringLiteral("Storage unavailable"),
@@ -108,19 +101,18 @@ void MainWindow::addInstance() {
     }
     refreshInstances();
 }
-
 void MainWindow::removeSelectedInstance() {
     const int row = table_->currentRow();
     if (row < 0) return;
     const QUuid id(table_->item(row, 0)->data(Qt::UserRole).toString());
-    QString error;
-    if (!registry_.remove(id, &error)) {
-        QMessageBox::warning(this, QStringLiteral("Cannot remove Instance"), error);
-        return;
-    }
     if (!repository_ || !repository_->remove(id)) {
         QMessageBox::critical(this, QStringLiteral("Cannot update database"),
             repository_ ? repository_->lastError() : QStringLiteral("Database is unavailable."));
+        return;
+    }
+    QString error;
+    if (!registry_.remove(id, &error)) {
+        QMessageBox::warning(this, QStringLiteral("Cannot remove Instance"), error);
         return;
     }
     refreshInstances();

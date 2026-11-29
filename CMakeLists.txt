@@ -8,16 +8,18 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Test)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Sql Test)
 qt_standard_project_setup()
 
 add_library(coredeck_domain
     src/domain/instance.h
     src/application/instance_registry.h
     src/application/instance_registry.cpp
+    src/infrastructure/instance_repository.h
+    src/infrastructure/instance_repository.cpp
 )
 target_include_directories(coredeck_domain PUBLIC src)
-target_link_libraries(coredeck_domain PUBLIC Qt6::Core)
+target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql)
 
 add_executable(coredeck
     src/main.cpp

@@ -4,7 +4,6 @@
 #include <QMainWindow>
 #include <memory>
 class QTableWidget;
-
 namespace coredeck {
 class MainWindow final : public QMainWindow {
 public:
