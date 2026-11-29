@@ -18,8 +18,8 @@ CoreDeck is a native desktop control plane for multiple independent proxy enviro
 6. Support manual server entry, single share-link import, bulk link import, and subscription refresh.
 7. Provide a visual chain builder and raw core JSON editing.
 8. Preserve unknown JSON fields when editing configurations.
-9. Show per-Instance logs, process status, traffic counters, and latency-test results.
-10. Support backup and restore of application data and configuration.
+9. Show per-Instance logs, process status, and TCP reachability/latency-test results; Xray StatsService is enabled in generated configs, while live traffic-counter polling remains pending.
+10. Support backup and restore of application data and configuration (pending).
 11. Keep core adapters extensible; Xray is the first core target.
 12. Target Linux and Windows. Portable Linux packaging is a first-class delivery target.
 
@@ -32,4 +32,4 @@ CoreDeck is a native desktop control plane for multiple independent proxy enviro
 - Unit and integration tests are required for domain rules, persistence, configuration generation, and process supervision.
 
 ## Current implementation boundary
-The application currently provides persistent Instances, Profile/server/subscription workspaces, common share-link parsing, subscription HTTP refresh, Xray configuration generation, and independent child-process lifecycle controls. sing-box, chain builder, raw JSON editing, routing, observability, backup, and portable packaging remain future milestones.
+The application currently provides persistent Instances, Profile/server/subscription workspaces, common share-link parsing, subscription HTTP refresh, Xray configuration generation, independent child-process lifecycle controls, visual chain editing, raw JSON override editing, per-Instance DNS and additional routing rules, context menus, and sequential TCP reachability checks. sing-box, live traffic-counter polling, backup/restore, and full tunnel-level server checks remain pending.

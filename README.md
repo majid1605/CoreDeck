@@ -68,3 +68,13 @@ The current implementation generates local SOCKS and HTTP inbounds and starts Xr
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
+
+
+### Current UI and network controls
+- Dark desktop theme with icon-bearing toolbars and categorized CoreDeck, Profiles, and Tools menus.
+- Right-click actions for Instances, Profile tabs, servers, and subscriptions.
+- Duplicate Instance and Profile actions; Profile duplication copies its subscriptions and servers.
+- Per-Instance DNS JSON and additional Xray routing rules, persisted in SQLite.
+- Server enable/disable, ordering, double-click editing, and sequential TCP latency tests.
+
+Live traffic-counter display, backup/restore, sing-box runtime support, and full tunnel-level server verification are not yet implemented.

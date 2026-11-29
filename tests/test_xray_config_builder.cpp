@@ -44,6 +44,15 @@ private slots:
     }
 
 
+    void appliesPerInstanceDnsAndAdditionalRoutingRules(){
+        Instance instance;instance.name=QStringLiteral("DNS test");instance.dnsJson=QStringLiteral(R"({"servers":["9.9.9.9","149.112.112.112"],"queryStrategy":"UseIPv4"})");instance.routingRulesJson=QStringLiteral(R"([{"type":"field","domain":["geosite:category-ads-all"],"outboundTag":"block"}])");
+        Server server;server.name=QStringLiteral("Node");server.protocol=QStringLiteral("trojan");server.address=QStringLiteral("node.example.net");server.port=443;server.settingsJson=QStringLiteral(R"({"password":"secret"})");
+        const auto result=XrayConfigBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));const auto root=result.document.object();QCOMPARE(root.value(QStringLiteral("dns")).toObject().value(QStringLiteral("servers")).toArray().size(),2);const auto rules=root.value(QStringLiteral("routing")).toObject().value(QStringLiteral("rules")).toArray();QCOMPARE(rules.size(),2);QCOMPARE(rules.at(1).toObject().value(QStringLiteral("outboundTag")).toString(),QStringLiteral("block"));
+    }
+    void rejectsMalformedPerInstanceDnsAndRouting(){
+        Instance instance;instance.name=QStringLiteral("Invalid network config");instance.dnsJson=QStringLiteral("{");Server server;server.name=QStringLiteral("Node");server.protocol=QStringLiteral("trojan");server.address=QStringLiteral("node.example.net");server.port=443;server.settingsJson=QStringLiteral(R"({"password":"secret"})");QVERIFY(!XrayConfigBuilder().build(instance,server).ok);instance.dnsJson=QStringLiteral(R"({"servers":["1.1.1.1"]})");instance.routingRulesJson=QStringLiteral("{}");QVERIFY(!XrayConfigBuilder().build(instance,server).ok);
+    }
+
     void rejectsMissingProtocolCredentials(){
         Instance instance;instance.name=QStringLiteral("Default");
         Server server;server.name=QStringLiteral("Incomplete");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;server.settingsJson=QStringLiteral("{}");

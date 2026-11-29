@@ -12,7 +12,7 @@
 - [x] Persist per-Instance auto-start preference and restore auto-start Instances when CoreDeck launches.
 - [x] Port probing and collision-free port pairs.
 - [x] Persist selected Profile and Server per Instance.
-- [ ] Edit, duplicate, delete, and reorder UI.
+- [x] Edit and delete UI; duplicate Instance action; independent Instance context menu.
 
 ## M2 — Xray core integration
 - [x] Core adapter contract and Xray executable discovery.
@@ -31,16 +31,16 @@
 - [x] Transactional subscription server replacement.
 - [x] Automatic refresh according to each subscription's configured interval.
 - [ ] Provider format compatibility tests.
-- [ ] Edit, enable/disable, and reorder servers.
+- [x] Edit, enable/disable, and reorder servers; server context menu and double-click editing.\n- [x] Duplicate Profile with its subscriptions and servers.
 
 ## M4 — Advanced routing
 - [x] Visual Xray chain builder with ordered hop selection and per-Instance persistence.
 - [x] Raw JSON override editor with validation and preservation of unknown fields.
-- [ ] Per-Instance DNS and routing rules.
+- [x] Per-Instance DNS and additional routing rules with persistent JSON validation.
 - [ ] sing-box and external core adapters.
 
 ## M5 — Operations and delivery
-- [ ] Traffic counters and latency tests.
+- [x] Sequential TCP reachability and latency tests with per-server results.\n- [ ] Live traffic-counter polling from Xray StatsService; full tunnel-level server checks.
 - [ ] Backup and restore; crash recovery.
 - [x] Add Linux AppImage packaging workflow (artifact verification pending).
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
