@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
+#include <QSettings>
 
 namespace coredeck {
 CoreType XrayAdapter::type() const noexcept { return CoreType::Xray; }
@@ -51,6 +52,9 @@ QString XrayAdapter::findExecutable(const QString& applicationDirectory) const {
         .value(QStringLiteral("COREDECK_XRAY_PATH")).trimmed();
     if (!overridePath.isEmpty() && QFileInfo::exists(overridePath) && QFileInfo(overridePath).isFile())
         return QFileInfo(overridePath).absoluteFilePath();
+    const QString configuredPath = QSettings().value(QStringLiteral("cores/xrayPath")).toString().trimmed();
+    if (!configuredPath.isEmpty() && QFileInfo::exists(configuredPath) && QFileInfo(configuredPath).isFile())
+        return QFileInfo(configuredPath).absoluteFilePath();
     if (!applicationDirectory.isEmpty()) {
         const QString bundled = QDir(applicationDirectory).filePath(
             QStringLiteral("cores/") + executableName());
