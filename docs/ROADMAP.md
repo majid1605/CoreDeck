@@ -25,14 +25,14 @@
 - [ ] Independent QProcess lifecycle and log capture.
 - [ ] Start/stop/restart and bulk operations.
 
-## M3 — Profiles and servers
+## M3 — Profiles, servers, and subscriptions
 - [x] Define independent Profile and Server domain entities.
 - [x] Persist Profiles and profile-scoped server collections.
-- [x] Add profile isolation and cascade-delete tests.
 - [x] Parse VLESS, VMess, Trojan, and Shadowsocks share links.
-- [x] Bulk parse newline-separated share links with per-line errors.
+- [x] Persist subscription sources per Profile and update metadata.
+- [x] Validate subscription URLs and refresh intervals.
 - [ ] Profile workspace tabs and server management UI.
-- [ ] Subscription providers, refresh, and safe updates.
+- [ ] Subscription HTTP fetch, decoding, and safe refresh workflow.
 
 ## M4 — Advanced routing
 - [ ] Xray chain builder and validation.

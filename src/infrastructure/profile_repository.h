@@ -13,10 +13,14 @@ public:
     [[nodiscard]] QString lastError() const;
     [[nodiscard]] QList<Profile> profiles() const;
     [[nodiscard]] QList<Server> servers(const QUuid& profileId) const;
+    [[nodiscard]] QList<Subscription> subscriptions(const QUuid& profileId) const;
     bool saveProfile(const Profile& profile);
     bool removeProfile(const QUuid& profileId);
     bool saveServer(const Server& server);
     bool removeServer(const QUuid& serverId);
+    bool saveSubscription(const Subscription& subscription);
+    bool removeSubscription(const QUuid& subscriptionId);
+    bool markSubscriptionUpdated(const QUuid& subscriptionId, const QString& utcTimestamp);
 private:
     bool initializeSchema();
     QString connectionName_;
