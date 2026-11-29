@@ -3,20 +3,19 @@
 #include <QSqlDatabase>
 #include <QString>
 #include <optional>
-
 namespace coredeck {
 class InstanceRepository final {
 public:
     explicit InstanceRepository(const QString& databasePath);
     ~InstanceRepository();
-    InstanceRepository(const InstanceRepository&) = delete;
-    InstanceRepository& operator=(const InstanceRepository&) = delete;
-    [[nodiscard]] bool isOpen() const noexcept;
-    [[nodiscard]] QString lastError() const;
-    [[nodiscard]] QList<Instance> all() const;
-    [[nodiscard]] std::optional<Instance> find(const QUuid& id) const;
-    [[nodiscard]] QString setting(const QString& key) const;
-    bool setSetting(const QString& key, const QString& value);
+    InstanceRepository(const InstanceRepository&)=delete;
+    InstanceRepository& operator=(const InstanceRepository&)=delete;
+    [[nodiscard]] bool isOpen()const noexcept;
+    [[nodiscard]] QString lastError()const;
+    [[nodiscard]] QList<Instance> all()const;
+    [[nodiscard]] std::optional<Instance> find(const QUuid& id)const;
+    [[nodiscard]] QString setting(const QString& key)const;
+    bool setSetting(const QString& key,const QString& value);
     bool resetTransientStates();
     bool save(const Instance& instance);
     bool remove(const QUuid& id);

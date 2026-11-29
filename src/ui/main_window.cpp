@@ -1,13 +1,17 @@
 #include "ui/main_window.h"
 #include "core/share_link_parser.h"
+#include "core/xray_adapter.h"
+#include "core/xray_config_builder.h"
 #include "application/port_allocator.h"
 #include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QHeaderView>
 #include <QInputDialog>
@@ -17,6 +21,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -28,47 +33,37 @@
 
 namespace coredeck {
 namespace {
-QString decodeSubscriptionPayload(const QByteArray& data) {
-    QString text=QString::fromUtf8(data).trimmed();
-    if(text.contains(QStringLiteral("://")))return text;
-    QByteArray encoded=text.toLatin1();while(encoded.size()%4!=0)encoded.append('=');
-    const QByteArray decoded=QByteArray::fromBase64(encoded,QByteArray::Base64UrlEncoding|QByteArray::AbortOnBase64DecodingErrors);
-    const QString candidate=QString::fromUtf8(decoded).trimmed();
-    return candidate.contains(QStringLiteral("://"))?candidate:text;
-}
+QString decodeSubscriptionPayload(const QByteArray& data){QString text=QString::fromUtf8(data).trimmed();if(text.contains(QStringLiteral("://")))return text;QByteArray encoded=text.toLatin1();while(encoded.size()%4!=0)encoded.append('=');const QByteArray decoded=QByteArray::fromBase64(encoded,QByteArray::Base64UrlEncoding|QByteArray::AbortOnBase64DecodingErrors);const QString candidate=QString::fromUtf8(decoded).trimmed();return candidate.contains(QStringLiteral("://"))?candidate:text;}
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     setWindowTitle(QStringLiteral("CoreDeck"));resize(1100,680);
     const QString dataDirectory=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if(!QDir().mkpath(dataDirectory))QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create the application data directory."));
-    else{
-        const QString path=dataDirectory+QStringLiteral("/coredeck.sqlite");
-        repository_=std::make_unique<InstanceRepository>(path);profileRepository_=std::make_unique<ProfileRepository>(path);
+    else{const QString path=dataDirectory+QStringLiteral("/coredeck.sqlite");repository_=std::make_unique<InstanceRepository>(path);profileRepository_=std::make_unique<ProfileRepository>(path);
         if(!repository_->isOpen()||!profileRepository_->isOpen()){const QString error=repository_->isOpen()?profileRepository_->lastError():repository_->lastError();QMessageBox::critical(this,QStringLiteral("Database error"),error);}
         else if(!repository_->resetTransientStates())QMessageBox::critical(this,QStringLiteral("Database error"),repository_->lastError());
-        else{const auto saved=repository_->all();for(const auto& item:saved){QString error;if(!registry_.add(item,&error))QMessageBox::warning(this,QStringLiteral("Invalid saved Instance"),item.name+QStringLiteral(": ")+error);}
-            if(saved.isEmpty()){Instance initial;initial.name=QStringLiteral("Default");QString error;if(!registry_.add(initial,&error)||!repository_->save(initial)){registry_.remove(initial.id);QMessageBox::warning(this,QStringLiteral("Default Instance"),error.isEmpty()?repository_->lastError():error);}}}
+        else{const auto saved=repository_->all();for(const auto& x:saved){QString error;if(!registry_.add(x,&error))QMessageBox::warning(this,QStringLiteral("Invalid saved Instance"),x.name+QStringLiteral(": ")+error);}
+            if(saved.isEmpty()){Instance x;x.name=QStringLiteral("Default");QString error;if(!registry_.add(x,&error)||!repository_->save(x)){registry_.remove(x.id);QMessageBox::warning(this,QStringLiteral("Default Instance"),error.isEmpty()?repository_->lastError():error);}}}
     }
     networkManager_=new QNetworkAccessManager(this);
-    auto* toolbar=addToolBar(QStringLiteral("CoreDeck"));toolbar->setMovable(false);const auto action=[toolbar](const QString& label){return toolbar->addAction(label);};
-    auto* addInstanceAction=action(QStringLiteral("Add Instance"));auto* removeInstanceAction=action(QStringLiteral("Remove Instance"));toolbar->addSeparator();
+    auto* toolbar=addToolBar(QStringLiteral("CoreDeck"));toolbar->setMovable(false);const auto action=[toolbar](const QString& s){return toolbar->addAction(s);};
+    auto* addInstanceAction=action(QStringLiteral("Add Instance"));auto* removeInstanceAction=action(QStringLiteral("Remove Instance"));
+    auto* startAction=action(QStringLiteral("Start Instance"));auto* stopAction=action(QStringLiteral("Stop Instance"));auto* startAllAction=action(QStringLiteral("Start All"));auto* stopAllAction=action(QStringLiteral("Stop All"));toolbar->addSeparator();
     auto* addProfileAction=action(QStringLiteral("New Profile"));auto* addServerAction=action(QStringLiteral("Add Server"));auto* importAction=action(QStringLiteral("Import Links"));auto* removeServerAction=action(QStringLiteral("Remove Server"));
     auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));
     connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});
+    connect(startAction,&QAction::triggered,this,[this]{startSelectedInstance();});connect(stopAction,&QAction::triggered,this,[this]{stopSelectedInstance();});connect(startAllAction,&QAction::triggered,this,[this]{startAllInstances();});connect(stopAllAction,&QAction::triggered,this,[this]{stopAllInstances();});
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(addServerAction,&QAction::triggered,this,[this]{addServer();});connect(importAction,&QAction::triggered,this,[this]{importServerLinks();});connect(removeServerAction,&QAction::triggered,this,[this]{removeSelectedServer();});
     connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});
-    workspaceTabs_=new QTabWidget(this);instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(5);
-    instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Name"),QStringLiteral("Core"),QStringLiteral("SOCKS Port"),QStringLiteral("HTTP Port"),QStringLiteral("State")});
-    instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    workspaceTabs_->addTab(instanceTable_,QStringLiteral("Instances"));setCentralWidget(workspaceTabs_);statusBar()->showMessage(QStringLiteral("Profile data is local; Xray process control is not wired yet."));refreshInstances();
+    workspaceTabs_=new QTabWidget(this);instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(5);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Name"),QStringLiteral("Core"),QStringLiteral("SOCKS Port"),QStringLiteral("HTTP Port"),QStringLiteral("State")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);workspaceTabs_->addTab(instanceTable_,QStringLiteral("Instances"));setCentralWidget(workspaceTabs_);statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));refreshInstances();
     if(repository_){const QUuid last(repository_->setting(QStringLiteral("last_active_instance")));for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==last){instanceTable_->setCurrentCell(row,0);break;}}
     connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){if(repository_&&row>=0&&instanceTable_->item(row,0))repository_->setSetting(QStringLiteral("last_active_instance"),instanceTable_->item(row,0)->data(Qt::UserRole).toString());});
     loadProfiles();
 }
-void MainWindow::refreshInstances(){const auto list=registry_.all();instanceTable_->setRowCount(static_cast<int>(list.size()));for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);instanceTable_->setItem(r,0,new QTableWidgetItem(x.name));instanceTable_->setItem(r,1,new QTableWidgetItem(coreTypeName(x.coreType)));instanceTable_->setItem(r,2,new QTableWidgetItem(QString::number(x.socksPort)));instanceTable_->setItem(r,3,new QTableWidgetItem(QString::number(x.httpPort)));instanceTable_->setItem(r,4,new QTableWidgetItem(instanceStateName(x.state)));instanceTable_->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));}}
+void MainWindow::refreshInstances(){const QUuid selected=instanceTable_->currentRow()>=0?QUuid(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString()):QUuid();const auto list=registry_.all();instanceTable_->setRowCount(static_cast<int>(list.size()));int selectedRow=-1;for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);instanceTable_->setItem(r,0,new QTableWidgetItem(x.name));instanceTable_->setItem(r,1,new QTableWidgetItem(coreTypeName(x.coreType)));instanceTable_->setItem(r,2,new QTableWidgetItem(QString::number(x.socksPort)));instanceTable_->setItem(r,3,new QTableWidgetItem(QString::number(x.httpPort)));instanceTable_->setItem(r,4,new QTableWidgetItem(instanceStateName(x.state)));instanceTable_->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));if(x.id==selected)selectedRow=r;}if(selectedRow>=0)instanceTable_->setCurrentCell(selectedRow,0);}
 void MainWindow::addInstance(){if(!repository_||!repository_->isOpen())return;bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("New Instance"),QStringLiteral("Instance name:"),QLineEdit::Normal,{},&ok);if(!ok)return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::critical(this,QStringLiteral("No free ports"),QStringLiteral("No available adjacent port pair found."));return;}Instance x;x.name=name;x.socksPort=pair->socks;x.httpPort=pair->http;QString error;if(!registry_.add(x,&error)){QMessageBox::warning(this,QStringLiteral("Cannot add Instance"),error);return;}if(!repository_->save(x)){registry_.remove(x.id);QMessageBox::critical(this,QStringLiteral("Database error"),repository_->lastError());return;}refreshInstances();}
 void MainWindow::removeSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* x=registry_.find(id);if(!x)return;if(x->state!=InstanceState::Stopped&&x->state!=InstanceState::Failed){QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before removing it."));return;}if(!repository_||!repository_->remove(id)){QMessageBox::critical(this,QStringLiteral("Database error"),repository_?repository_->lastError():QStringLiteral("Database unavailable."));return;}QString error;if(!registry_.remove(id,&error)){QMessageBox::warning(this,QStringLiteral("Cannot remove"),error);return;}const auto left=registry_.all();repository_->setSetting(QStringLiteral("last_active_instance"),left.isEmpty()?QString():left.first().id.toString());refreshInstances();}
-void MainWindow::loadProfiles(){if(!profileRepository_||!profileRepository_->isOpen())return;auto list=profileRepository_->profiles();if(list.isEmpty()){Profile initial;initial.name=QStringLiteral("Default");if(profileRepository_->saveProfile(initial))list.append(initial);}for(const auto& x:list)addProfileTab(x);}
+void MainWindow::loadProfiles(){if(!profileRepository_||!profileRepository_->isOpen())return;auto list=profileRepository_->profiles();if(list.isEmpty()){Profile x;x.name=QStringLiteral("Default");if(profileRepository_->saveProfile(x))list.append(x);}for(const auto& x:list)addProfileTab(x);}
 void MainWindow::addProfileTab(const Profile& profile){auto* page=new QWidget(workspaceTabs_);auto* outer=new QVBoxLayout(page);auto* tabs=new QTabWidget(page);auto make=[tabs](const QStringList& headers){auto* t=new QTableWidget(tabs);t->setColumnCount(headers.size());t->setHorizontalHeaderLabels(headers);t->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);t->setSelectionBehavior(QAbstractItemView::SelectRows);t->setSelectionMode(QAbstractItemView::SingleSelection);t->setEditTriggers(QAbstractItemView::NoEditTriggers);return t;};auto* servers=make({QStringLiteral("Server"),QStringLiteral("Protocol"),QStringLiteral("Address"),QStringLiteral("Port"),QStringLiteral("Enabled")});auto* subs=make({QStringLiteral("Subscription"),QStringLiteral("URL"),QStringLiteral("Enabled"),QStringLiteral("Interval (min)"),QStringLiteral("Last updated")});tabs->addTab(servers,QStringLiteral("Servers"));tabs->addTab(subs,QStringLiteral("Subscriptions"));outer->addWidget(tabs);page->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));const QString key=profile.id.toString(QUuid::WithoutBraces);profileTables_.insert(key,servers);subscriptionTables_.insert(key,subs);workspaceTabs_->addTab(page,profile.name);refreshProfileServers(profile.id);refreshProfileSubscriptions(profile.id);}
 void MainWindow::addProfile(){if(!profileRepository_)return;bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("New Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,{},&ok);if(!ok)return;Profile x;x.name=name;if(!profileRepository_->saveProfile(x)){QMessageBox::warning(this,QStringLiteral("Cannot create Profile"),profileRepository_->lastError());return;}addProfileTab(x);workspaceTabs_->setCurrentIndex(workspaceTabs_->count()-1);}
 QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->currentIndex()==0)return {};return QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());}
@@ -79,24 +74,34 @@ void MainWindow::importServerLinks(){const QUuid pid=activeProfileId();if(pid.is
 void MainWindow::removeSelectedServer(){const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* t=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!t||t->currentRow()<0)return;const QUuid id(t->item(t->currentRow(),0)->data(Qt::UserRole).toString());if(!profileRepository_->removeServer(id)){QMessageBox::warning(this,QStringLiteral("Cannot remove Server"),profileRepository_->lastError());return;}refreshProfileServers(pid);}
 void MainWindow::addSubscription(){const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}QDialog d(this);d.setWindowTitle(QStringLiteral("Add Subscription"));QFormLayout f(&d);QLineEdit name(&d),url(&d);QSpinBox interval(&d);QCheckBox enabled(&d);interval.setRange(5,10080);interval.setValue(360);enabled.setChecked(true);f.addRow(QStringLiteral("Name"),&name);f.addRow(QStringLiteral("HTTP(S) URL"),&url);f.addRow(QStringLiteral("Update interval (minutes)"),&interval);f.addRow(QStringLiteral("Enabled"),&enabled);QDialogButtonBox b(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&d);f.addRow(&b);connect(&b,&QDialogButtonBox::accepted,&d,&QDialog::accept);connect(&b,&QDialogButtonBox::rejected,&d,&QDialog::reject);if(d.exec()!=QDialog::Accepted)return;Subscription x;x.profileId=pid;x.name=name.text();x.url=url.text();x.updateIntervalMinutes=interval.value();x.enabled=enabled.isChecked();if(!profileRepository_->saveSubscription(x)){QMessageBox::warning(this,QStringLiteral("Cannot save Subscription"),profileRepository_->lastError());return;}refreshProfileSubscriptions(pid);}
 void MainWindow::removeSelectedSubscription(){const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* t=subscriptionTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!t||t->currentRow()<0)return;const QUuid id(t->item(t->currentRow(),0)->data(Qt::UserRole).toString());if(!profileRepository_->removeSubscription(id)){QMessageBox::warning(this,QStringLiteral("Cannot remove Subscription"),profileRepository_->lastError());return;}refreshProfileSubscriptions(pid);}
-void MainWindow::refreshSubscriptions(){
-    const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_||!networkManager_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}
-    const auto list=profileRepository_->subscriptions(pid);int queued=0;
-    for(const auto& subscription:list){if(!subscription.enabled)continue;QNetworkRequest request{QUrl(subscription.url)};request.setTransferTimeout(30000);request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);
-        auto* reply=networkManager_->get(request);++queued;
-        connect(reply,&QNetworkReply::finished,this,[this,reply,subscription,pid]{
-            const QByteArray data=reply->readAll();const auto networkError=reply->error();const QString networkMessage=reply->errorString();reply->deleteLater();
-            if(networkError!=QNetworkReply::NoError){statusBar()->showMessage(subscription.name+QStringLiteral(": ")+networkMessage,10000);return;}
-            if(data.size()>10*1024*1024){statusBar()->showMessage(subscription.name+QStringLiteral(": response exceeded 10 MiB limit"),10000);return;}
-            const QString payload=decodeSubscriptionPayload(data);ShareLinkParser parser;const auto parsed=parser.parseMany(payload,pid);QList<Server> valid;
-            for(const auto& item:parsed)if(item.server){Server server=*item.server;const QByteArray stableKey=(subscription.id.toString()+QLatin1Char('|')+server.protocol+QLatin1Char('|')+server.address+QLatin1Char('|')+QString::number(server.port)+QLatin1Char('|')+server.settingsJson).toUtf8();server.id=QUuid::createUuidV5(pid,stableKey);server.subscriptionId=subscription.id;valid.append(server);}
-            if(valid.isEmpty()){statusBar()->showMessage(subscription.name+QStringLiteral(": no valid proxy links found; existing servers kept"),12000);return;}
-            if(!profileRepository_->replaceSubscriptionServers(subscription.id,pid,valid)){statusBar()->showMessage(subscription.name+QStringLiteral(": ")+profileRepository_->lastError(),12000);return;}
-            profileRepository_->markSubscriptionUpdated(subscription.id,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
-            refreshProfileServers(pid);refreshProfileSubscriptions(pid);
-            statusBar()->showMessage(subscription.name+QStringLiteral(": imported ")+QString::number(valid.size())+QStringLiteral(" servers"),10000);
-        });
-    }
-    if(queued==0)QMessageBox::information(this,QStringLiteral("No subscriptions"),QStringLiteral("There are no enabled subscriptions in this Profile."));
+void MainWindow::refreshSubscriptions(){const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_||!networkManager_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}const auto list=profileRepository_->subscriptions(pid);int queued=0;for(const auto& sub:list){if(!sub.enabled)continue;QNetworkRequest request{QUrl(sub.url)};request.setTransferTimeout(30000);request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);auto* reply=networkManager_->get(request);++queued;connect(reply,&QNetworkReply::finished,this,[this,reply,sub,pid]{const QByteArray data=reply->readAll();const auto networkError=reply->error();const QString networkMessage=reply->errorString();reply->deleteLater();if(networkError!=QNetworkReply::NoError){statusBar()->showMessage(sub.name+QStringLiteral(": ")+networkMessage,10000);return;}if(data.size()>10*1024*1024){statusBar()->showMessage(sub.name+QStringLiteral(": response exceeded 10 MiB limit"),10000);return;}const QString payload=decodeSubscriptionPayload(data);ShareLinkParser parser;const auto parsed=parser.parseMany(payload,pid);QList<Server> valid;for(const auto& item:parsed)if(item.server){Server server=*item.server;const QByteArray key=(sub.id.toString()+QLatin1Char('|')+server.protocol+QLatin1Char('|')+server.address+QLatin1Char('|')+QString::number(server.port)+QLatin1Char('|')+server.settingsJson).toUtf8();server.id=QUuid::createUuidV5(pid,key);server.subscriptionId=sub.id;valid.append(server);}if(valid.isEmpty()){statusBar()->showMessage(sub.name+QStringLiteral(": no valid links found; existing servers kept"),12000);return;}if(!profileRepository_->replaceSubscriptionServers(sub.id,pid,valid)){statusBar()->showMessage(sub.name+QStringLiteral(": ")+profileRepository_->lastError(),12000);return;}profileRepository_->markSubscriptionUpdated(sub.id,QDateTime::currentDateTimeUtc().toString(Qt::ISODate));refreshProfileServers(pid);refreshProfileSubscriptions(pid);statusBar()->showMessage(sub.name+QStringLiteral(": imported ")+QString::number(valid.size())+QStringLiteral(" servers"),10000);});}if(queued==0)QMessageBox::information(this,QStringLiteral("No subscriptions"),QStringLiteral("There are no enabled subscriptions in this Profile."));}
+void MainWindow::startSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance in the Instances tab first."));return;}const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());if(!startInstance(id,true))return;}
+void MainWindow::stopSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());if(!processManager_.stop(id))statusBar()->showMessage(QStringLiteral("Instance is not running."),5000);}
+void MainWindow::startAllInstances(){for(const auto& x:registry_.all())startInstance(x.id,false);}
+void MainWindow::stopAllInstances(){processManager_.stopAll();}
+bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
+    const Instance* current=registry_.find(id);if(!current||!repository_||!profileRepository_)return false;
+    Instance instance=*current;
+    if(instance.state==InstanceState::Running||instance.state==InstanceState::Starting){statusBar()->showMessage(instance.name+QStringLiteral(" is already active."),5000);return false;}
+    if(instance.coreType!=CoreType::Xray){statusBar()->showMessage(QStringLiteral("Only Xray is currently implemented."),7000);return false;}
+    if(useCurrentSelection){const QUuid pid=activeProfileId();auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!pid.isNull()&&table&&table->currentRow()>=0){const QUuid serverId(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());instance.profileId=pid;instance.serverId=serverId;}}
+    if(instance.profileId.isNull()||instance.serverId.isNull()){statusBar()->showMessage(instance.name+QStringLiteral(": choose a server in a Profile tab first."),8000);return false;}
+    const auto servers=profileRepository_->servers(instance.profileId);auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& s){return s.id==instance.serverId;});
+    if(it==servers.cend()){statusBar()->showMessage(instance.name+QStringLiteral(": selected server no longer exists."),8000);return false;}
+    const auto built=XrayConfigBuilder().build(instance,*it);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
+    const QString dataDir=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces);
+    if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
+    const QString configPath=dataDir+QStringLiteral("/config.json");QSaveFile file(configPath);
+    if(!file.open(QIODevice::WriteOnly)||file.write(built.document.toJson(QJsonDocument::Indented))<0||!file.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),file.errorString());return false;}
+    const XrayAdapter adapter;const QString executable=adapter.findExecutable(QCoreApplication::applicationDirPath());
+    if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("Xray not found"),QStringLiteral("Install Xray, place it in PATH, or set COREDECK_XRAY_PATH."));return false;}
+    QString error;if(!registry_.update(instance,&error)||!repository_->save(instance)){QMessageBox::critical(this,QStringLiteral("Instance save failed"),error.isEmpty()?repository_->lastError():error);return false;}
+    auto* process=processManager_.start(id,executable,adapter.argumentsForConfig(configPath),dataDir);
+    if(!process){statusBar()->showMessage(instance.name+QStringLiteral(": could not start process supervisor."),7000);return false;}
+    connect(process,&CoreProcess::stateChanged,this,[this,id](InstanceState state){updateRuntimeState(id,state);});
+    connect(process,&CoreProcess::logMessage,this,[this,id](const QString& message){statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message.trimmed(),6000);});
+    connect(process,&CoreProcess::processError,this,[this,id](const QString& message){statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message,10000);});
+    updateRuntimeState(id,InstanceState::Starting);return true;
 }
+void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){QString error;if(!registry_.setState(id,state,&error))return;const Instance* item=registry_.find(id);if(repository_&&item&&!repository_->save(*item))statusBar()->showMessage(repository_->lastError(),10000);refreshInstances();}
 } // namespace coredeck
