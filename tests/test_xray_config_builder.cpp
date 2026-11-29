@@ -26,6 +26,22 @@ private slots:
         Instance instance;instance.name=QStringLiteral("Default");Server server;server.name=QStringLiteral("Broken");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("edge.example.net");server.port=443;server.settingsJson=QStringLiteral("{");
         QVERIFY(!XrayConfigBuilder().build(instance,server).ok);server.protocol=QStringLiteral("unknown");server.settingsJson=QStringLiteral("{}");QVERIFY(!XrayConfigBuilder().build(instance,server).ok);
     }
+
+    void buildsTwoHopChainThroughPreviousOutbound(){
+        Instance instance;instance.name=QStringLiteral("Chained");
+        Server entry;entry.name=QStringLiteral("Entry");entry.protocol=QStringLiteral("vless");entry.address=QStringLiteral("entry.example.net");entry.port=443;
+        entry.settingsJson=QStringLiteral(R"({"user":"11111111-1111-4111-8111-111111111111","security":"tls"})");
+        Server exit;exit.name=QStringLiteral("Exit");exit.protocol=QStringLiteral("trojan");exit.address=QStringLiteral("exit.example.net");exit.port=8443;
+        exit.settingsJson=QStringLiteral(R"({"user":"secret"})");
+        const auto result=XrayConfigBuilder().build(instance,QList<Server>{entry,exit});
+        QVERIFY2(result.ok,qPrintable(result.error));
+        const auto outbounds=result.document.object().value(QStringLiteral("outbounds")).toArray();
+        QCOMPARE(outbounds.size(),4);
+        QCOMPARE(outbounds.at(0).toObject().value(QStringLiteral("tag")).toString(),QStringLiteral("chain-0"));
+        QCOMPARE(outbounds.at(1).toObject().value(QStringLiteral("tag")).toString(),QStringLiteral("proxy"));
+        QCOMPARE(outbounds.at(1).toObject().value(QStringLiteral("proxySettings")).toObject().value(QStringLiteral("tag")).toString(),QStringLiteral("chain-0"));
+        QCOMPARE(result.document.object().value(QStringLiteral("routing")).toObject().value(QStringLiteral("rules")).toArray().size(),1);
+    }
 };
 QTEST_GUILESS_MAIN(XrayConfigBuilderTests)
 #include "test_xray_config_builder.moc"
