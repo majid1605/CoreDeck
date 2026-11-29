@@ -16,7 +16,7 @@ class MainWindow final:public QMainWindow{
 public:
     explicit MainWindow(QWidget* parent=nullptr);
 private:
-    void refreshInstances();void addInstance();void backupData();void duplicateSelectedInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();void editDnsRouting();void toggleSelectedServerEnabled();void moveSelectedServer(int direction);
+    void refreshInstances();void pollTrafficStats();void runNextTrafficStats();void addInstance();void backupData();void duplicateSelectedInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();void editDnsRouting();void toggleSelectedServerEnabled();void moveSelectedServer(int direction);
     void loadProfiles();void addProfile();void duplicateSelectedProfile();void editSelectedProfile();void deleteSelectedProfile();void addProfileTab(const Profile&);
     void addServer();void editSelectedServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
     void testServerLatency(const QUuid& profileId,const QUuid& serverId);void testAllServerLatencies(const QUuid& profileId);void runNextServerLatency();
@@ -32,6 +32,6 @@ private:
     QNetworkAccessManager* networkManager_{nullptr};QString databasePath_;
     QTabWidget* workspaceTabs_{nullptr};QTableWidget* instanceTable_{nullptr};
     QHash<QString,QTableWidget*> profileTables_;QHash<QString,QTableWidget*> subscriptionTables_;QSet<QUuid> subscriptionsInFlight_;
-    QQueue<Server> latencyQueue_;QHash<QUuid,QString> latencyResults_;QUuid latencyProfileId_;int latencyTotal_{0};int latencyCompleted_{0};bool latencyBatchActive_{false};
+    QQueue<Server> latencyQueue_;QQueue<QUuid> statsQueue_;QProcess* statsProcess_{nullptr};QHash<QUuid,QPair<quint64,quint64>> trafficCounters_;QHash<QUuid,QString> latencyResults_;QUuid latencyProfileId_;int latencyTotal_{0};int latencyCompleted_{0};bool latencyBatchActive_{false};
 };
 } // namespace coredeck
