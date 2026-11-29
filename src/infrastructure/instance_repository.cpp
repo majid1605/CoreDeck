@@ -14,7 +14,8 @@ Instance readInstance(const QSqlQuery& q){Instance x;x.id=QUuid(q.value(0).toStr
 constexpr auto columns="id,name,core_type,socks_port,http_port,state,profile_id,server_id,chain_json,auto_start,dns_json,routing_rules_json";
 }
 InstanceRepository::InstanceRepository(const QString& path):connectionName_(QUuid::createUuid().toString(QUuid::WithoutBraces)){database_=QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),connectionName_);database_.setDatabaseName(path);if(!database_.open()){lastError_=database_.lastError().text();return;}initializeSchema();}
-InstanceRepository::~InstanceRepository(){if(database_.isValid())database_.close();database_=QSqlDatabase();QSqlDatabase::removeDatabase(connectionName_);}
+InstanceRepository::InstanceRepository(const QSqlDatabase& sharedDatabase):database_(sharedDatabase),ownsConnection_(false){if(!database_.isOpen()){lastError_=QStringLiteral("Shared database connection is not open.");return;}initializeSchema();}
+InstanceRepository::~InstanceRepository(){if(ownsConnection_){if(database_.isValid())database_.close();database_=QSqlDatabase();QSqlDatabase::removeDatabase(connectionName_);}}
 bool InstanceRepository::isOpen()const noexcept{return database_.isOpen();}
 QString InstanceRepository::lastError()const{return lastError_;}
 bool InstanceRepository::initializeSchema(){
