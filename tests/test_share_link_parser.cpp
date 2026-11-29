@@ -45,6 +45,28 @@ private slots:
         QCOMPARE(settings.value(QStringLiteral("method")).toString(), QStringLiteral("chacha20-ietf-poly1305"));
         QCOMPARE(settings.value(QStringLiteral("password")).toString(), QStringLiteral("secret"));
     }
+    void parsesVlessRealityAndGrpcParameters() {
+        ShareLinkParser parser;
+        const QString link = QStringLiteral("vless://11111111-1111-4111-8111-111111111111@reality.example.net:443?type=grpc&security=reality&sni=cdn.example.net&pbk=public-key&sid=abcd&fp=chrome&serviceName=tunnel&flow=xtls-rprx-vision#Reality");
+        const auto result = parser.parse(link, QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("security")).toString(), QStringLiteral("reality"));
+        QCOMPARE(settings.value(QStringLiteral("pbk")).toString(), QStringLiteral("public-key"));
+        QCOMPARE(settings.value(QStringLiteral("serviceName")).toString(), QStringLiteral("tunnel"));
+        QCOMPARE(settings.value(QStringLiteral("flow")).toString(), QStringLiteral("xtls-rprx-vision"));
+    }
+    void parsesShadowsocksSip002EncodedCredentials() {
+        ShareLinkParser parser;
+        const QString credentials = QString::fromLatin1(QByteArray("aes-256-gcm:secret").toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+        const QString link = QStringLiteral("ss://") + credentials + QStringLiteral("@ss.example.net:8388#Office");
+        const auto result = parser.parse(link, QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        QCOMPARE(result.server->name, QStringLiteral("Office"));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("method")).toString(), QStringLiteral("aes-256-gcm"));
+        QCOMPARE(settings.value(QStringLiteral("password")).toString(), QStringLiteral("secret"));
+    }
     void rejectsUnsupportedAndMalformedLinks() {
         ShareLinkParser parser;
         QVERIFY(!parser.parse(QStringLiteral("ftp://example.com:21"), QUuid::createUuid()).server);
