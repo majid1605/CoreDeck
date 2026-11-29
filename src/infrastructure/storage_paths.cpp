@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
+#include <QSettings>
 
 namespace coredeck {
 namespace {
@@ -23,6 +24,14 @@ bool StoragePaths::isPortableMode() {
     if (QFileInfo::exists(appDir.filePath(QStringLiteral("portable.mode"))))
         return true;
     return QFileInfo::exists(appDir.filePath(QStringLiteral("../portable.mode")));
+}
+
+void StoragePaths::configureSettings() {
+    if (!isPortableMode())
+        return;
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
+        QDir(dataDirectory()).filePath(QStringLiteral("settings")));
 }
 
 QString StoragePaths::dataDirectory() {
