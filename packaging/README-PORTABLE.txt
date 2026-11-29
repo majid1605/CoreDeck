@@ -21,8 +21,11 @@ Build from source:
   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
   cmake --build build --parallel
 
-Every normal build creates dist/CoreDeck-Portable/. To include Xray, configure
-with -DCOREDECK_XRAY_EXECUTABLE=/absolute/path/to/xray (or xray.exe).
+Every normal build creates dist/CoreDeck-Portable/. If Xray is not found on PATH,
+CMake downloads and checksum-verifies the pinned Xray-core v26.11.9 by default.
+To supply another Xray, configure with
+-DCOREDECK_XRAY_EXECUTABLE=/absolute/path/to/xray (or xray.exe). Disable the
+automatic download with -DCOREDECK_FETCH_XRAY=OFF.
 
 If Xray is not bundled, use Tools > Core Manager in the application to select
 a compatible Xray executable. Keep the entire data/ directory when backing up
