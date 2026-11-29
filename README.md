@@ -49,7 +49,7 @@ The GitHub Actions workflows use the same CMake portable staging target as local
 
 The CMake install/deployment step uses Qt's runtime deployment tooling to collect Qt libraries and platform plugins. The package layout contains `bin/`, `cores/`, `data/`, `licenses/`, a portable marker, and a platform launcher. Per-Instance JSON configurations and process logs live inside `data/instances/<id>/`. CI supplies pinned Xray-core v26.11.9, verifies its archive checksum, validates a generated configuration with Xray, and runs CTest including a portable-layout check. Artifacts are available under the corresponding successful GitHub Actions run. A workflow definition is not proof that a particular run or artifact succeeded; check the Actions run status before using a package. Both workflows run on pushes to `master` and can also be started manually from the Actions page.
 
-Portable mode stores the SQLite database and mutable data under `data/` beside the launcher. Keep the entire `data/` directory when backing up or moving a portable installation.
+Portable mode stores the SQLite database, QSettings preferences, and per-Instance JSON/log files under `data/` beside the launcher. Keep the entire `data/` directory when backing up or moving a portable installation.
 
 ## Current limitations
 
