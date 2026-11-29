@@ -21,8 +21,14 @@ endforeach()
 if(WIN32)
     set(_launcher "${PORTABLE_DIR}/CoreDeck.cmd")
     set(_binary "${PORTABLE_DIR}/bin/coredeck.exe")
-    set(_plugin_patterns "${PORTABLE_DIR}/bin/platforms/qwindows.dll")
-    set(_sqlite_plugin "${PORTABLE_DIR}/bin/sqldrivers/qsqlite.dll")
+    set(_plugin_patterns
+        "${PORTABLE_DIR}/plugins/platforms/qwindows.dll"
+        "${PORTABLE_DIR}/bin/platforms/qwindows.dll"
+    )
+    set(_sqlite_plugin_candidates
+        "${PORTABLE_DIR}/plugins/sqldrivers/qsqlite.dll"
+        "${PORTABLE_DIR}/bin/sqldrivers/qsqlite.dll"
+    )
 else()
     set(_launcher "${PORTABLE_DIR}/CoreDeck")
     set(_binary "${PORTABLE_DIR}/bin/coredeck")
@@ -59,8 +65,15 @@ if(NOT _plugin_found)
 endif()
 
 if(WIN32)
-    if(NOT EXISTS "${_sqlite_plugin}")
-        message(FATAL_ERROR "Qt SQLite driver plugin is missing: ${_sqlite_plugin}")
+    set(_sqlite_found FALSE)
+    foreach(_sqlite IN LISTS _sqlite_plugin_candidates)
+        if(EXISTS "${_sqlite}")
+            set(_sqlite_found TRUE)
+            break()
+        endif()
+    endforeach()
+    if(NOT _sqlite_found)
+        message(FATAL_ERROR "Qt SQLite driver plugin was not deployed into the portable tree.")
     endif()
 else()
     set(_sqlite_found FALSE)
