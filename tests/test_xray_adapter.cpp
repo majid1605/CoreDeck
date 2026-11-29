@@ -1,5 +1,10 @@
 #include "core/xray_adapter.h"
 #include <QTest>
+#include <QCoreApplication>
+#include <QFile>
+#include <QFileInfo>
+#include <QSettings>
+#include <QTemporaryDir>
 using namespace coredeck;
 
 class XrayAdapterTests final : public QObject {
@@ -10,6 +15,24 @@ private slots:
         QCOMPARE(adapter.type(), CoreType::Xray);
         QCOMPARE(adapter.argumentsForConfig(QStringLiteral("/tmp/config.json")),
             QStringList({QStringLiteral("run"), QStringLiteral("-c"), QStringLiteral("/tmp/config.json")}));
+    }
+    void usesPersistedCustomExecutablePath() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory.path());
+        QCoreApplication::setOrganizationName(QStringLiteral("CoreDeckTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("XrayAdapterTests"));
+        qunsetenv("COREDECK_XRAY_PATH");
+        const QString executable = directory.filePath(QStringLiteral("custom-xray"));
+        QFile file(executable);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("test");
+        file.close();
+        QSettings settings;
+        settings.setValue(QStringLiteral("cores/xrayPath"), executable);
+        settings.sync();
+        QCOMPARE(XrayAdapter().findExecutable(), QFileInfo(executable).absoluteFilePath());
+        settings.clear();
     }
     void acceptsMinimalOutboundConfiguration() {
         XrayAdapter adapter;
