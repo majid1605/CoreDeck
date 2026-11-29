@@ -29,7 +29,8 @@
 - [x] VLESS, VMess, Trojan, and Shadowsocks share-link parsing.
 - [x] Subscription storage and HTTP refresh.
 - [x] Transactional subscription server replacement.
-- [ ] Scheduled refresh and provider format compatibility tests.
+- [x] Automatic refresh according to each subscription's configured interval.
+- [ ] Provider format compatibility tests.
 - [ ] Edit, enable/disable, and reorder servers.
 
 ## M4 — Advanced routing

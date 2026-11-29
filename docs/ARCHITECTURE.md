@@ -20,7 +20,7 @@ Every Instance has a stable UUID, independent SOCKS/HTTP ports, a dedicated data
 Adapters provide core type metadata, executable name/discovery, command-line arguments, and configuration validation. Xray is the first adapter. sing-box and external runtime adapters are planned.
 
 ## Subscription refresh
-Subscription results are parsed into normalized Server records. A stable UUID is derived from Profile, Subscription, and endpoint data. Refresh replaces the records owned by that Subscription inside a SQLite transaction. If a response contains no valid links or the request fails, the existing server list is retained.
+Enabled subscriptions are checked at startup and every minute against their configured refresh intervals. Subscription results are parsed into normalized Server records. A stable UUID is derived from Profile, Subscription, and endpoint data. Refresh replaces the records owned by that Subscription inside a SQLite transaction. If a response contains no valid links or the request fails, the existing server list is retained.
 
 ## Current implementation
 The repository includes Instance/Profile/Server/Subscription persistence, a Qt desktop UI, common share-link parsing, Xray config generation, and asynchronous per-Instance process supervision. The visual chain builder and validated raw JSON override editor are implemented. TCP endpoint latency probes and persistent process logs are implemented. Live traffic counters and backup/restore are not implemented. Portable AppImage and Windows ZIP CI workflows are in place and awaiting artifact verification.
