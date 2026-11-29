@@ -19,9 +19,10 @@ private slots:
         QTcpServer occupied;
         QVERIFY(occupied.listen(QHostAddress::LocalHost, 0));
         const quint16 busy = occupied.serverPort();
-        const quint16 start = busy == 65534 ? 40000 : busy;
+        // Keep the search inside the allocator's valid SOCKS/HTTP/API range.
+        // Windows ephemeral ports are normally above 49151, beyond that range.
         PortAllocator allocator;
-        const auto result = allocator.findAvailable({}, start);
+        const auto result = allocator.findAvailable({}, 40000);
         QVERIFY(result.has_value());
         QVERIFY(result->socks != busy);
         QVERIFY(result->http != busy);
