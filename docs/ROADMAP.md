@@ -5,11 +5,12 @@
 - [x] Define the first Instance domain type.
 - [x] Implement in-memory registry validation.
 - [x] Add unit tests for registry rules.
-- [ ] Verify Linux and Windows CI builds.
-
+- [x] Verify Linux CI build and tests (first CI run).
+ 
 ## M1 — Persistent Instance management
-- [ ] SQLite database and schema migrations.
-- [ ] Repository interfaces and integration tests.
+- [x] SQLite repository and initial schema.
+- [x] Repository integration tests for persistence and constraints.
+- [ ] Wire persistence into the desktop application.
 - [ ] Default Instance creation and last-active restoration.
 - [ ] Port allocator with OS-level availability checks.
 
