@@ -23,11 +23,15 @@ if(WIN32)
     set(_binary "${PORTABLE_DIR}/bin/coredeck.exe")
     set(_plugin_patterns
         "${PORTABLE_DIR}/plugins/platforms/qwindows.dll"
+        "${PORTABLE_DIR}/plugins/platforms/qwindowsd.dll"
         "${PORTABLE_DIR}/bin/platforms/qwindows.dll"
+        "${PORTABLE_DIR}/bin/platforms/qwindowsd.dll"
     )
     set(_sqlite_plugin_candidates
         "${PORTABLE_DIR}/plugins/sqldrivers/qsqlite.dll"
+        "${PORTABLE_DIR}/plugins/sqldrivers/qsqlited.dll"
         "${PORTABLE_DIR}/bin/sqldrivers/qsqlite.dll"
+        "${PORTABLE_DIR}/bin/sqldrivers/qsqlited.dll"
     )
 else()
     set(_launcher "${PORTABLE_DIR}/CoreDeck")
