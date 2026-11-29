@@ -4,28 +4,31 @@ This document defines the portable package and persistence layout. The implement
 
 ## 1. Portable package
 
-A successful release build should produce a separate delivery directory, not ask users to run the executable from the CMake build tree.
+Every normal CMake build now assembles `build/dist/CoreDeck-Portable/` using the same install rules used by CI. The user launches the root-level wrapper; the actual executable and Qt runtime are deployed beneath `bin/`.
 
 ```text
 CoreDeck-Portable/
-├── CoreDeck                 # Windows: CoreDeck.exe
+├── CoreDeck                 # Linux launcher
+├── CoreDeck.cmd             # Windows launcher
+├── bin/
+│   ├── coredeck             # Windows: coredeck.exe
+│   ├── Qt runtime libraries
+│   └── platforms/ or plugins/
 ├── cores/
-│   ├── xray                 # Windows: xray.exe
-│   └── sing-box              # only after runtime support is implemented
+│   ├── xray                 # Windows: xray.exe, when supplied
+│   └── geoip.dat / geosite.dat (optional)
 ├── data/
 │   ├── coredeck.sqlite
-│   ├── instances/
-│   │   └── <instance-uuid>/
-│   │       ├── config.json
-│   │       ├── config.override.json
-│   │       └── core.log
+│   ├── instances/<instance-uuid>/
 │   └── backups/
+├── configs/
 ├── logs/
 ├── licenses/
+├── portable.mode
 └── README-PORTABLE.txt
 ```
 
-The exact package is platform-specific. Windows should be delivered as a ZIP. Linux should use the existing AppImage workflow or a separately tested relocatable archive. Qt libraries and platform plugins must be deployed and smoke-tested; copying only the CoreDeck executable is not a portable build.
+The exact Qt plugin and library subdirectories are platform-specific. Qt's CMake deployment script gathers the runtime dependencies for the host platform. Linux is delivered as an AppImage and a relocatable directory archive; Windows is delivered as a ZIP. The CTest `portable_layout` check verifies the launcher, executable, data directories, and a Qt platform plugin.
 
 Third-party core binaries must be pinned to known versions, checksum-verified, and accompanied by their license notices. Never commit downloaded executable binaries into the source repository. sing-box must not be included as a usable core until its adapter, config builder/validator, and process integration are implemented.
 
@@ -92,9 +95,9 @@ Linux and Windows artifacts must be built and tested separately. The package smo
 - `DatabaseConnection` now owns the single SQLite connection used by both repositories. It enables foreign keys, WAL journaling, `synchronous=NORMAL`, and a 5-second busy timeout before repository schema initialization. Repository constructors accepting a shared `QSqlDatabase` do not close or remove the shared connection.
 - `StoragePaths` now resolves data paths in this order: `COREDECK_PORTABLE_DATA_DIR`, `portable.mode` beside the executable (using adjacent `data/`), then Qt `QStandardPaths::AppDataLocation`.
 - The main window now uses `StoragePaths` for the SQLite database and per-Instance generated config, override config, and process logs.
-- The Windows ZIP workflow creates `portable.mode` and the `data/`, `logs/`, and `licenses/` directories. The Linux AppImage launcher sets `COREDECK_PORTABLE_DATA_DIR` to a writable sibling directory named `<AppImage>.data`; an AppImage cannot safely write into its read-only mounted image.
+- The shared CMake portable staging step creates the launcher, `portable.mode`, `data/`, `configs/`, `logs/`, `licenses/`, and `cores/` on both Linux and Windows. Its launcher sets `COREDECK_PORTABLE_DATA_DIR` to the adjacent writable `data/` directory. The AppImage launcher uses a writable sibling directory named `<AppImage>.data`, because an AppImage cannot safely write into its read-only mounted image.
 - Both repositories now share the `DatabaseConnection` owned by the main window. Schema initialization remains repository-specific and idempotent; a versioned migration registry is still needed.
-- The current root `CMakeLists.txt` defines build/test targets but no general-purpose CMake install/package rules; CI assembles the platform artifacts directly.
+- The root `CMakeLists.txt` now defines install rules and a `coredeck_portable` ALL target. A normal `cmake --build build` refreshes `build/dist/CoreDeck-Portable/`; CI archives this exact directory instead of maintaining a separate Windows/Linux directory assembly.
 - README and dependency documentation mention AppImage and Windows ZIP workflows. Their actual contents and smoke tests must be checked and aligned with this design before claiming portable data support.
 
 ## 7. Remaining work
@@ -102,4 +105,4 @@ Linux and Windows artifacts must be built and tested separately. The package smo
 - Add a versioned schema migration registry and move schema upgrades out of repository constructors.
 - Add data-aware backup/restore covering SQLite WAL-safe snapshots, per-Instance JSON, and selected logs.
 - Add a package smoke test for first launch, persistence after restart, and relocation.
-- Produce and verify a Linux portable directory archive in addition to the AppImage.
+- Launch the Linux and Windows package artifacts on clean target machines/VMs and verify first-run initialization, restart persistence, and relocation. The CTest layout check is structural; it does not replace these runtime smoke tests.
