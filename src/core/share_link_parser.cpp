@@ -1,7 +1,7 @@
 #include "core/share_link_parser.h"
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QJsonParseError>
+#include <QRegularExpression>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -26,7 +26,6 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
         return parseVmess(link.mid(8), profileId);
     if (link.startsWith(QStringLiteral("ss://"), Qt::CaseInsensitive))
         return parseShadowsocks(link.mid(5), profileId);
-
     const QUrl url(link);
     const QString protocol = url.scheme().toLower();
     if (protocol != QStringLiteral("vless") && protocol != QStringLiteral("trojan") &&
@@ -36,7 +35,6 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
         return failure(QStringLiteral("Share link must contain a valid host and port."));
     if (url.userName().isEmpty())
         return failure(QStringLiteral("Share link is missing its user ID or password."));
-
     Server server;
     server.profileId = profileId;
     server.protocol = protocol;
@@ -48,12 +46,10 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
     settings.insert(QStringLiteral("user"), url.userName(QUrl::FullyDecoded));
     if (!url.password().isEmpty()) settings.insert(QStringLiteral("password"), url.password(QUrl::FullyDecoded));
     const QUrlQuery query(url);
-    for (const auto& pair : query.queryItems(QUrl::FullyDecoded))
-        settings.insert(pair.first, pair.second);
+    for (const auto& pair : query.queryItems(QUrl::FullyDecoded)) settings.insert(pair.first, pair.second);
     server.settingsJson = jsonString(settings);
     return {server, {}};
 }
-
 ShareLinkParseResult ShareLinkParser::parseVmess(const QString& payload, const QUuid& profileId) const {
     const QByteArray decoded = decodeBase64(payload.section(QLatin1Char('#'), 0, 0));
     if (decoded.isEmpty()) return failure(QStringLiteral("VMess payload is not valid Base64."));
@@ -77,7 +73,6 @@ ShareLinkParseResult ShareLinkParser::parseVmess(const QString& payload, const Q
     server.settingsJson = jsonString(object);
     return {server, {}};
 }
-
 ShareLinkParseResult ShareLinkParser::parseShadowsocks(const QString& payload, const QUuid& profileId) const {
     QString body = payload;
     const QString fragment = body.section(QLatin1Char('#'), 1);
@@ -90,10 +85,12 @@ ShareLinkParseResult ShareLinkParser::parseShadowsocks(const QString& payload, c
     }
     if (!url.isValid() || url.host().isEmpty() || url.port(-1) < 1 || url.port(-1) > 65535)
         return failure(QStringLiteral("Shadowsocks link must contain a valid host and port."));
-    QString credentials = url.userName(QUrl::FullyDecoded);
+    QString credentials = url.userInfo(QUrl::FullyDecoded);
     const QByteArray decodedCredentials = decodeBase64(credentials);
     if (!decodedCredentials.isEmpty()) credentials = QString::fromUtf8(decodedCredentials);
-    if (credentials.isEmpty()) return failure(QStringLiteral("Shadowsocks link is missing method and password."));
+    const qsizetype separator = credentials.indexOf(QLatin1Char(':'));
+    if (separator <= 0)
+        return failure(QStringLiteral("Shadowsocks credentials must contain method and password."));
     Server server;
     server.profileId = profileId;
     server.protocol = QStringLiteral("shadowsocks");
@@ -102,11 +99,11 @@ ShareLinkParseResult ShareLinkParser::parseShadowsocks(const QString& payload, c
     server.name = QUrl::fromPercentEncoding(fragment.toUtf8());
     if (server.name.isEmpty()) server.name = server.address + QLatin1Char(':') + QString::number(server.port);
     QJsonObject settings;
-    settings.insert(QStringLiteral("credentials"), credentials);
+    settings.insert(QStringLiteral("method"), credentials.left(separator));
+    settings.insert(QStringLiteral("password"), credentials.mid(separator + 1));
     server.settingsJson = jsonString(settings);
     return {server, {}};
 }
-
 QList<ShareLinkParseResult> ShareLinkParser::parseMany(const QString& text, const QUuid& profileId) const {
     QList<ShareLinkParseResult> results;
     const QStringList lines = text.split(QRegularExpression(QStringLiteral("[\\r\\n]+")), Qt::SkipEmptyParts);

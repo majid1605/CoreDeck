@@ -3,15 +3,12 @@
 #include <QJsonObject>
 #include <QTest>
 using namespace coredeck;
-
 class ShareLinkParserTests final : public QObject {
     Q_OBJECT
 private slots:
     void parsesVlessLink() {
         ShareLinkParser parser;
-        const auto result = parser.parse(QStringLiteral(
-            "vless://11111111-1111-4111-8111-111111111111@edge.example.com:443?security=tls&sni=cdn.example.com#Edge"),
-            QUuid::createUuid());
+        const auto result = parser.parse(QStringLiteral("vless://11111111-1111-4111-8111-111111111111@edge.example.com:443?security=tls&sni=cdn.example.com#Edge"), QUuid::createUuid());
         QVERIFY2(result.server.has_value(), qPrintable(result.error));
         QCOMPARE(result.server->protocol, QStringLiteral("vless"));
         QCOMPARE(result.server->address, QStringLiteral("edge.example.com"));
@@ -36,6 +33,18 @@ private slots:
         QCOMPARE(result.server->protocol, QStringLiteral("vmess"));
         QCOMPARE(result.server->name, QStringLiteral("VMess Node"));
     }
+    void parsesShadowsocksBase64Payload() {
+        ShareLinkParser parser;
+        const QByteArray credentials = QByteArray("chacha20-ietf-poly1305:secret@ss.example.net:8388");
+        const QString link = QStringLiteral("ss://") + QString::fromLatin1(credentials.toBase64()) + QStringLiteral("#SS");
+        const auto result = parser.parse(link, QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        QCOMPARE(result.server->protocol, QStringLiteral("shadowsocks"));
+        QCOMPARE(result.server->port, quint16(8388));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("method")).toString(), QStringLiteral("chacha20-ietf-poly1305"));
+        QCOMPARE(settings.value(QStringLiteral("password")).toString(), QStringLiteral("secret"));
+    }
     void rejectsUnsupportedAndMalformedLinks() {
         ShareLinkParser parser;
         QVERIFY(!parser.parse(QStringLiteral("ftp://example.com:21"), QUuid::createUuid()).server);
@@ -45,10 +54,7 @@ private slots:
     }
     void parsesMultipleLinesAndKeepsPerLineErrors() {
         ShareLinkParser parser;
-        const QString text = QStringLiteral(
-            "vless://id@one.example.com:443#One\n"
-            "invalid://bad\n"
-            "trojan://pw@two.example.com:8443#Two");
+        const QString text = QStringLiteral("vless://id@one.example.com:443#One\ninvalid://bad\ntrojan://pw@two.example.com:8443#Two");
         const auto results = parser.parseMany(text, QUuid::createUuid());
         QCOMPARE(results.size(), 3);
         QVERIFY(results.at(0).server.has_value());
