@@ -42,15 +42,20 @@ jobs:
       - name: Assemble portable directory
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force portable | Out-Null
+          New-Item -ItemType Directory -Force portable/cores | Out-Null
           Copy-Item build/coredeck.exe portable/coredeck.exe
+          Copy-Item xray/xray.exe portable/cores/xray.exe
+          if (Test-Path xray/geoip.dat) { Copy-Item xray/geoip.dat portable/cores/ }
+          if (Test-Path xray/geosite.dat) { Copy-Item xray/geosite.dat portable/cores/ }
+          Invoke-WebRequest https://raw.githubusercontent.com/XTLS/Xray-core/v26.11.9/LICENSE -OutFile portable/cores/Xray-LICENSE.txt
+          'Bundled Xray-core v26.11.9. License: MPL-2.0. Source: https://github.com/XTLS/Xray-core/tree/v26.11.9' | Set-Content portable/cores/README.txt
           windeployqt --release --no-translations --compiler-runtime --dir portable portable/coredeck.exe
           @"
           CoreDeck Portable
           ----------------
           Run coredeck.exe to launch the application.
-          Install Xray separately and place xray.exe in a cores folder beside coredeck.exe,
-          or add Xray to PATH, or set COREDECK_XRAY_PATH.
+          Xray-core v26.11.9 is bundled in the cores directory.
+          You can override it with COREDECK_XRAY_PATH.
           Application data is stored in the user's AppData directory.
           "@ | Set-Content portable/README.txt
           Compress-Archive -Path portable/* -DestinationPath CoreDeck-Windows-x64-Portable.zip -Force

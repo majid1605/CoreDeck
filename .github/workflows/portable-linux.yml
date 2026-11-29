@@ -41,6 +41,12 @@ jobs:
         run: |
           mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/scalable/apps
           cp build/coredeck AppDir/usr/bin/coredeck
+          mkdir -p AppDir/usr/bin/cores AppDir/usr/share/licenses/CoreDeck
+          cp xray AppDir/usr/bin/cores/xray
+          if [ -f geoip.dat ]; then cp geoip.dat AppDir/usr/bin/cores/; fi
+          if [ -f geosite.dat ]; then cp geosite.dat AppDir/usr/bin/cores/; fi
+          curl -fsSL https://raw.githubusercontent.com/XTLS/Xray-core/v26.11.9/LICENSE -o AppDir/usr/share/licenses/CoreDeck/Xray-LICENSE.txt
+          printf 'Bundled Xray-core v26.11.9.\nLicense: MPL-2.0.\nSource: https://github.com/XTLS/Xray-core/tree/v26.11.9\n' > AppDir/usr/bin/cores/README.txt
           cat > AppDir/usr/share/applications/coredeck.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
