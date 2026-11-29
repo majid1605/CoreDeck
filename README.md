@@ -75,6 +75,6 @@ The current implementation generates local SOCKS and HTTP inbounds and starts Xr
 - Right-click actions for Instances, Profile tabs, servers, and subscriptions.
 - Duplicate Instance and Profile actions; Profile duplication copies its subscriptions and servers.
 - Per-Instance DNS JSON and additional Xray routing rules, persisted in SQLite.
-- Server enable/disable, ordering, double-click editing, and sequential TCP latency tests.
+- Server enable/disable, ordering, double-click editing, and sequential TCP latency tests.\n- Per-Instance live Xray traffic counters (upload/download bytes) queried from the local StatsService.
 
-Live traffic-counter display, backup/restore, sing-box runtime support, and full tunnel-level server verification are not yet implemented.
+Backup export is available; restore, sing-box runtime support, and full tunnel-level server verification are not yet implemented.

@@ -40,7 +40,7 @@
 - [ ] sing-box and external core adapters.
 
 ## M5 — Operations and delivery
-- [x] Sequential TCP reachability and latency tests with per-server results.\n- [ ] Live traffic-counter polling from Xray StatsService; full tunnel-level server checks.
+- [x] Sequential TCP reachability and latency tests with per-server results.\n- [x] Per-Instance Xray StatsService traffic-counter polling.\n- [ ] Full tunnel-level server checks.
 - [x] Consistent SQLite backup export using VACUUM INTO.\n- [ ] Validated restore workflow and crash recovery.
 - [x] Add Linux AppImage packaging workflow (artifact verification pending).
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
