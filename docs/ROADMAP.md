@@ -1,18 +1,20 @@
 # Roadmap
 
 ## M0 — Clean foundation
-- [x] Establish C++20 / Qt6 / CMake project structure.
-- [x] Define the first Instance domain type.
-- [x] Implement in-memory registry validation.
-- [x] Add unit tests for registry rules.
-- [x] Verify Linux CI build and tests (first CI run).
- 
+- [x] C++20 / Qt6 / CMake project structure.
+- [x] Instance domain type and in-memory registry.
+- [x] Registry unit tests.
+- [x] Linux CI build and tests passed on the first milestone.
+
 ## M1 — Persistent Instance management
 - [x] SQLite repository and initial schema.
-- [x] Repository integration tests for persistence and constraints.
-- [ ] Wire persistence into the desktop application.
-- [ ] Default Instance creation and last-active restoration.
-- [ ] Port allocator with OS-level availability checks.
+- [x] Repository integration tests.
+- [x] Load saved Instances at application startup.
+- [x] Create a persisted Default Instance on first launch.
+- [x] Persist Instance creation and deletion.
+- [ ] Edit and reorder Instances.
+- [ ] Default/last-active Instance selection.
+- [ ] OS-level port availability checks and transactional allocation.
 
 ## M2 — Core process supervision
 - [ ] Xray adapter and executable discovery.
