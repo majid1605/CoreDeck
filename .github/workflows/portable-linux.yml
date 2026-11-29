@@ -12,7 +12,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build g++ libfuse2 file unzip
+          sudo apt-get install -y cmake ninja-build g++ libfuse2 file unzip xvfb xauth libxcb-cursor0 libxkbcommon-x11-0
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -43,7 +43,7 @@ jobs:
           portable="$RUNNER_TEMP/CoreDeck-Portable-Smoke"
           cp -a build/dist/CoreDeck-Portable "$portable"
           set +e
-          QT_QPA_PLATFORM=offscreen timeout 6s "$portable/CoreDeck"
+          xvfb-run -a timeout 6s "$portable/CoreDeck"
           result=$?
           set -e
           if [ "$result" -ne 124 ]; then
