@@ -1,6 +1,6 @@
 # Portable Delivery and Data Storage Design
 
-This document defines the portable package and persistence layout. The implementation now includes a shared path resolver, portable launchers/package staging, and one application-owned SQLite connection shared by the Instance and Profile repositories. Data-aware backup/restore and package smoke tests remain follow-up work.
+This document defines the portable package and persistence layout. The implementation includes a shared path resolver, portable launchers/package staging, portable QSettings, and one application-owned SQLite connection shared by the Instance and Profile repositories. Full data-aware backup/restore and restart-persistence smoke coverage remain follow-up work.
 
 ## 1. Portable package
 
@@ -30,7 +30,7 @@ CoreDeck-Portable/
 └── README-PORTABLE.txt
 ```
 
-The exact Qt plugin and library subdirectories are platform-specific. Qt's CMake deployment script gathers the runtime dependencies for the host platform. Linux is delivered as an AppImage and a relocatable directory archive; Windows is delivered as a ZIP. The CTest `portable_layout` check verifies the launcher, executable, data directories, and a Qt platform plugin.
+The exact Qt plugin and library subdirectories are platform-specific. Qt's CMake deployment script gathers the runtime dependencies for the host platform. Linux is delivered as an AppImage and a relocatable directory archive; Windows is delivered as a ZIP. The CTest `portable_layout` check verifies the launcher, executable, data directories, Qt platform plugin, SQLite driver plugin, and bundled Xray when configured. CI also launches a relocated copy of each portable package and verifies that the application creates its SQLite database.
 
 Third-party core binaries must be pinned to known versions, checksum-verified, and accompanied by their license notices. Never commit downloaded executable binaries into the source repository. sing-box must not be included as a usable core until its adapter, config builder/validator, and process integration are implemented.
 
@@ -108,5 +108,5 @@ Linux and Windows artifacts must be built and tested separately. The package smo
 
 - Add a versioned schema migration registry and move schema upgrades out of repository constructors.
 - Add data-aware backup/restore covering SQLite WAL-safe snapshots, per-Instance JSON, and selected logs.
-- Add a package smoke test for first launch, persistence after restart, and relocation.
+- Extend package smoke coverage to restart the application and verify that database records and QSettings preferences survive, not just first-launch database creation and relocation.
 - Launch the Linux and Windows package artifacts on clean target machines/VMs and verify first-run initialization, restart persistence, and relocation. The CTest layout check is structural; it does not replace these runtime smoke tests.
