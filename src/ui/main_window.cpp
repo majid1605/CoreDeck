@@ -21,6 +21,9 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QFile>
+#include <QPlainTextEdit>
+#include <QTextStream>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSpinBox>
@@ -51,11 +54,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* addInstanceAction=action(QStringLiteral("Add Instance"));auto* removeInstanceAction=action(QStringLiteral("Remove Instance"));
     auto* startAction=action(QStringLiteral("Start Instance"));auto* stopAction=action(QStringLiteral("Stop Instance"));auto* startAllAction=action(QStringLiteral("Start All"));auto* stopAllAction=action(QStringLiteral("Stop All"));toolbar->addSeparator();
     auto* addProfileAction=action(QStringLiteral("New Profile"));auto* addServerAction=action(QStringLiteral("Add Server"));auto* importAction=action(QStringLiteral("Import Links"));auto* removeServerAction=action(QStringLiteral("Remove Server"));
-    auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));
+    auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));auto* viewLogsAction=action(QStringLiteral("View Logs"));
     connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});
     connect(startAction,&QAction::triggered,this,[this]{startSelectedInstance();});connect(stopAction,&QAction::triggered,this,[this]{stopSelectedInstance();});connect(startAllAction,&QAction::triggered,this,[this]{startAllInstances();});connect(stopAllAction,&QAction::triggered,this,[this]{stopAllInstances();});
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(addServerAction,&QAction::triggered,this,[this]{addServer();});connect(importAction,&QAction::triggered,this,[this]{importServerLinks();});connect(removeServerAction,&QAction::triggered,this,[this]{removeSelectedServer();});
-    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});
+    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});
     workspaceTabs_=new QTabWidget(this);instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(5);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Name"),QStringLiteral("Core"),QStringLiteral("SOCKS Port"),QStringLiteral("HTTP Port"),QStringLiteral("State")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);workspaceTabs_->addTab(instanceTable_,QStringLiteral("Instances"));setCentralWidget(workspaceTabs_);statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));refreshInstances();
     if(repository_){const QUuid last(repository_->setting(QStringLiteral("last_active_instance")));for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==last){instanceTable_->setCurrentCell(row,0);break;}}
     connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){if(repository_&&row>=0&&instanceTable_->item(row,0))repository_->setSetting(QStringLiteral("last_active_instance"),instanceTable_->item(row,0)->data(Qt::UserRole).toString());});
@@ -100,9 +103,31 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     auto* process=processManager_.start(id,executable,adapter.argumentsForConfig(configPath),dataDir);
     if(!process){statusBar()->showMessage(instance.name+QStringLiteral(": could not start process supervisor."),7000);return false;}
     connect(process,&CoreProcess::stateChanged,this,[this,id](InstanceState state){updateRuntimeState(id,state);});
-    connect(process,&CoreProcess::logMessage,this,[this,id](const QString& message){statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message.trimmed(),6000);});
+    connect(process,&CoreProcess::logMessage,this,[this,id,dataDir](const QString& message){
+        QFile log(dataDir+QStringLiteral("/core.log"));
+        if(log.open(QIODevice::WriteOnly|QIODevice::Append|QIODevice::Text)){
+            QTextStream stream(&log);
+            stream<<QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)<<QStringLiteral("  ")<<message<<QStringLiteral("\n");
+        }
+        statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message.trimmed(),6000);
+    });
     connect(process,&CoreProcess::processError,this,[this,id](const QString& message){statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message,10000);});
     updateRuntimeState(id,InstanceState::Starting);return true;
 }
 void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){QString error;if(!registry_.setState(id,state,&error))return;const Instance* item=registry_.find(id);if(repository_&&item&&!repository_->save(*item))statusBar()->showMessage(repository_->lastError(),10000);refreshInstances();}
+void MainWindow::viewSelectedInstanceLogs(){
+    const int row=instanceTable_->currentRow();if(row<0)return;
+    const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
+    const QString path=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces)+QStringLiteral("/core.log");
+    QFile file(path);QString content;
+    if(file.open(QIODevice::ReadOnly|QIODevice::Text))content=QString::fromUtf8(file.readAll());
+    else content=QStringLiteral("No log output has been recorded for this Instance yet.");
+    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Instance Logs — ")+instanceTable_->item(row,0)->text());dialog.resize(900,600);
+    auto* layout=new QVBoxLayout(&dialog);auto* editor=new QPlainTextEdit(&dialog);editor->setReadOnly(true);editor->setPlainText(content);layout->addWidget(editor);
+    QDialogButtonBox buttons(QDialogButtonBox::Close,&dialog);layout->addWidget(&buttons);
+    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    dialog.exec();
+}
+
 } // namespace coredeck
