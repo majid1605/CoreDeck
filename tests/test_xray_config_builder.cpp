@@ -43,6 +43,12 @@ private slots:
         QCOMPARE(result.document.object().value(QStringLiteral("routing")).toObject().value(QStringLiteral("rules")).toArray().size(),1);
     }
 
+
+    void rejectsMissingProtocolCredentials(){
+        Instance instance;instance.name=QStringLiteral("Default");
+        Server server;server.name=QStringLiteral("Incomplete");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;server.settingsJson=QStringLiteral("{}");
+        const auto result=XrayConfigBuilder().build(instance,server);QVERIFY(!result.ok);QVERIFY(result.error.contains(QStringLiteral("UUID")));
+    }
 };
 QTEST_GUILESS_MAIN(XrayConfigBuilderTests)
 #include "test_xray_config_builder.moc"

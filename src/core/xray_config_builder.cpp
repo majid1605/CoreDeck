@@ -48,7 +48,9 @@ QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,Q
     QJsonObject outbound{{QStringLiteral("tag"),tag}};
     const QString protocol=server.protocol.toLower();
     if(protocol==QStringLiteral("vless")){
-        QJsonObject user{{QStringLiteral("id"),valueString(settings,QStringLiteral("user"))},
+        const QString userId=valueString(settings,QStringLiteral("user"));
+        if(userId.isEmpty()){*error=QStringLiteral("VLESS requires a user UUID.");return {};}
+        QJsonObject user{{QStringLiteral("id"),userId},
                          {QStringLiteral("encryption"),QStringLiteral("none")}};
         const QString flow=valueString(settings,QStringLiteral("flow"));
         if(!flow.isEmpty())user.insert(QStringLiteral("flow"),flow);
@@ -59,6 +61,7 @@ QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,Q
         outbound.insert(QStringLiteral("streamSettings"),streamSettings(settings));
     }else if(protocol==QStringLiteral("vmess")){
         const QString id=valueString(settings,QStringLiteral("id"));
+        if(id.isEmpty()){*error=QStringLiteral("VMess requires a user ID.");return {}; }
         const QString alterId=valueString(settings,QStringLiteral("aid"),QStringLiteral("0"));
         bool ok=false;const int aid=alterId.toInt(&ok);
         QJsonObject user{{QStringLiteral("id"),id},{QStringLiteral("alterId"),ok?aid:0},
@@ -70,12 +73,14 @@ QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,Q
         outbound.insert(QStringLiteral("streamSettings"),streamSettings(settings));
     }else if(protocol==QStringLiteral("trojan")){
         const QString password=valueString(settings,QStringLiteral("password"),valueString(settings,QStringLiteral("user")));
+        if(password.isEmpty()){*error=QStringLiteral("Trojan requires a password.");return {};}
         outbound.insert(QStringLiteral("protocol"),QStringLiteral("trojan"));
         outbound.insert(QStringLiteral("settings"),QJsonObject{{QStringLiteral("servers"),QJsonArray{
             QJsonObject{{QStringLiteral("address"),server.address},{QStringLiteral("port"),server.port},
                 {QStringLiteral("password"),password}}}}});
         outbound.insert(QStringLiteral("streamSettings"),streamSettings(settings,QStringLiteral("tls")));
     }else if(protocol==QStringLiteral("shadowsocks")){
+        if(valueString(settings,QStringLiteral("method")).isEmpty()||valueString(settings,QStringLiteral("password")).isEmpty()){*error=QStringLiteral("Shadowsocks requires a method and password.");return {};}
         outbound.insert(QStringLiteral("protocol"),QStringLiteral("shadowsocks"));
         outbound.insert(QStringLiteral("settings"),QJsonObject{{QStringLiteral("servers"),QJsonArray{
             QJsonObject{{QStringLiteral("address"),server.address},{QStringLiteral("port"),server.port},
