@@ -17,9 +17,11 @@
 - [x] Probe the OS for available adjacent SOCKS/HTTP port pairs.
 - [ ] Edit and reorder Instances.
 
-## M2 — Core process supervision
-- [ ] Xray adapter and executable discovery.
-- [ ] Per-Instance config generation and validation.
+## M2 — Core integration
+- [x] Define a core adapter contract.
+- [x] Implement Xray executable discovery and command construction.
+- [x] Add structural Xray JSON validation tests.
+- [ ] Generate full per-Instance Xray configurations.
 - [ ] Independent QProcess lifecycle and log capture.
 - [ ] Start/stop/restart and bulk operations.
 

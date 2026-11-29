@@ -14,6 +14,9 @@ add_library(coredeck_domain
     src/application/instance_registry.cpp
     src/application/port_allocator.h
     src/application/port_allocator.cpp
+    src/core/core_adapter.h
+    src/core/xray_adapter.h
+    src/core/xray_adapter.cpp
     src/infrastructure/instance_repository.h
     src/infrastructure/instance_repository.cpp
 )

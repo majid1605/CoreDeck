@@ -9,3 +9,7 @@ add_test(NAME instance_repository COMMAND test_instance_repository)
 qt_add_executable(test_port_allocator test_port_allocator.cpp)
 target_link_libraries(test_port_allocator PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME port_allocator COMMAND test_port_allocator)
+
+qt_add_executable(test_xray_adapter test_xray_adapter.cpp)
+target_link_libraries(test_xray_adapter PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME xray_adapter COMMAND test_xray_adapter)
