@@ -7,7 +7,8 @@ namespace coredeck {
 
 // Resolves the writable data root for both portable and installed deployments.
 // Portable mode is explicit: COREDECK_PORTABLE_DATA_DIR takes precedence, then
-// a portable.mode marker next to the executable. Otherwise Qt's per-user
+// a portable.mode marker next to the executable or its parent launcher folder.
+// Otherwise Qt's per-user
 // AppDataLocation is used.
 class StoragePaths final {
 public:
