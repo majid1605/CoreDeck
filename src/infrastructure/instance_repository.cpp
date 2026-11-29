@@ -1,4 +1,6 @@
 #include "infrastructure/instance_repository.h"
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStringList>
@@ -7,8 +9,8 @@
 namespace coredeck {
 namespace {
 InstanceState stateFromInt(int v){if(v<0||v>static_cast<int>(InstanceState::Failed))return InstanceState::Stopped;return static_cast<InstanceState>(v);}
-Instance readInstance(const QSqlQuery& q){Instance x;x.id=QUuid(q.value(0).toString());x.name=q.value(1).toString();const int core=q.value(2).toInt();x.coreType=core>=0&&core<=static_cast<int>(CoreType::External)?static_cast<CoreType>(core):CoreType::Xray;x.socksPort=static_cast<quint16>(q.value(3).toUInt());x.httpPort=static_cast<quint16>(q.value(4).toUInt());x.state=stateFromInt(q.value(5).toInt());x.profileId=QUuid(q.value(6).toString());x.serverId=QUuid(q.value(7).toString());return x;}
-constexpr auto columns="id,name,core_type,socks_port,http_port,state,profile_id,server_id";
+Instance readInstance(const QSqlQuery& q){Instance x;x.id=QUuid(q.value(0).toString());x.name=q.value(1).toString();const int core=q.value(2).toInt();x.coreType=core>=0&&core<=static_cast<int>(CoreType::External)?static_cast<CoreType>(core):CoreType::Xray;x.socksPort=static_cast<quint16>(q.value(3).toUInt());x.httpPort=static_cast<quint16>(q.value(4).toUInt());x.state=stateFromInt(q.value(5).toInt());x.profileId=QUuid(q.value(6).toString());x.serverId=QUuid(q.value(7).toString());const auto chain=QJsonDocument::fromJson(q.value(8).toString().toUtf8()).array();for(const auto& item:chain)if(item.isString()){const QUuid chainId(item.toString());if(!chainId.isNull())x.chainServerIds.append(chainId);}return x;}
+constexpr auto columns="id,name,core_type,socks_port,http_port,state,profile_id,server_id,chain_json";
 }
 InstanceRepository::InstanceRepository(const QString& path):connectionName_(QUuid::createUuid().toString(QUuid::WithoutBraces)){database_=QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),connectionName_);database_.setDatabaseName(path);if(!database_.open()){lastError_=database_.lastError().text();return;}initializeSchema();}
 InstanceRepository::~InstanceRepository(){if(database_.isValid())database_.close();database_=QSqlDatabase();QSqlDatabase::removeDatabase(connectionName_);}
@@ -16,7 +18,7 @@ bool InstanceRepository::isOpen()const noexcept{return database_.isOpen();}
 QString InstanceRepository::lastError()const{return lastError_;}
 bool InstanceRepository::initializeSchema(){
     QSqlQuery q(database_);const QStringList statements{
-        QStringLiteral("CREATE TABLE IF NOT EXISTS instances (id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL COLLATE NOCASE UNIQUE,core_type INTEGER NOT NULL DEFAULT 0,socks_port INTEGER NOT NULL,http_port INTEGER NOT NULL,state INTEGER NOT NULL DEFAULT 0,profile_id TEXT NULL,server_id TEXT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,CHECK(socks_port BETWEEN 1 AND 65535),CHECK(http_port BETWEEN 1 AND 65535),CHECK(socks_port <> http_port))"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS instances (id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL COLLATE NOCASE UNIQUE,core_type INTEGER NOT NULL DEFAULT 0,socks_port INTEGER NOT NULL,http_port INTEGER NOT NULL,state INTEGER NOT NULL DEFAULT 0,profile_id TEXT NULL,server_id TEXT NULL,chain_json TEXT NOT NULL DEFAULT '[]',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,CHECK(socks_port BETWEEN 1 AND 65535),CHECK(http_port BETWEEN 1 AND 65535),CHECK(socks_port <> http_port))"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)"),
         QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_instances_socks_port ON instances(socks_port)"),
         QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_instances_http_port ON instances(http_port)"),
@@ -36,9 +38,11 @@ bool InstanceRepository::setSetting(const QString& key,const QString& value){QSq
 bool InstanceRepository::resetTransientStates(){QSqlQuery q(database_);if(!q.exec(QStringLiteral("UPDATE instances SET state=0 WHERE state IN (1,2,3)"))){lastError_=q.lastError().text();return false;}return true;}
 bool InstanceRepository::save(const Instance& x){
     if(!database_.isOpen()||!x.hasValidIdentity()||x.socksPort==0||x.httpPort==0||x.socksPort==x.httpPort){lastError_=QStringLiteral("Invalid Instance identity or ports.");return false;}
-    QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO instances(id,name,core_type,socks_port,http_port,state,profile_id,server_id) VALUES(:id,:name,:core,:socks,:http,:state,:profile,:server) ON CONFLICT(id) DO UPDATE SET name=excluded.name,core_type=excluded.core_type,socks_port=excluded.socks_port,http_port=excluded.http_port,state=excluded.state,profile_id=excluded.profile_id,server_id=excluded.server_id,updated_at=CURRENT_TIMESTAMP"));
+    QJsonArray chain;for(const auto& id:x.chainServerIds)if(!id.isNull())chain.append(id.toString(QUuid::WithoutBraces));
+    QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO instances(id,name,core_type,socks_port,http_port,state,profile_id,server_id,chain_json) VALUES(:id,:name,:core,:socks,:http,:state,:profile,:server,:chain) ON CONFLICT(id) DO UPDATE SET name=excluded.name,core_type=excluded.core_type,socks_port=excluded.socks_port,http_port=excluded.http_port,state=excluded.state,profile_id=excluded.profile_id,server_id=excluded.server_id,chain_json=excluded.chain_json,updated_at=CURRENT_TIMESTAMP"));
     q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":name"),x.name.trimmed());q.bindValue(QStringLiteral(":core"),static_cast<int>(x.coreType));q.bindValue(QStringLiteral(":socks"),x.socksPort);q.bindValue(QStringLiteral(":http"),x.httpPort);q.bindValue(QStringLiteral(":state"),static_cast<int>(x.state));
     q.bindValue(QStringLiteral(":profile"),x.profileId.isNull()?QVariant():QVariant(x.profileId.toString(QUuid::WithoutBraces)));q.bindValue(QStringLiteral(":server"),x.serverId.isNull()?QVariant():QVariant(x.serverId.toString(QUuid::WithoutBraces)));
+    q.bindValue(QStringLiteral(":chain"),QString::fromUtf8(QJsonDocument(chain).toJson(QJsonDocument::Compact)));
     if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
 bool InstanceRepository::remove(const QUuid& id){QSqlQuery q(database_);q.prepare(QStringLiteral("DELETE FROM instances WHERE id=:id"));q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));if(!q.exec()){lastError_=q.lastError().text();return false;}if(q.numRowsAffected()==0){lastError_=QStringLiteral("Instance was not found.");return false;}return true;}

@@ -1,5 +1,6 @@
 #pragma once
 #include <QUuid>
+#include <QList>
 #include <QString>
 namespace coredeck {
 enum class CoreType { Xray, SingBox, External };
@@ -13,6 +14,7 @@ struct Instance {
     InstanceState state{InstanceState::Stopped};
     QUuid profileId;
     QUuid serverId;
+    QList<QUuid> chainServerIds;
     [[nodiscard]] bool hasValidIdentity() const noexcept { return !id.isNull()&&!name.trimmed().isEmpty(); }
 };
 inline QString coreTypeName(CoreType type){switch(type){case CoreType::Xray:return QStringLiteral("Xray");case CoreType::SingBox:return QStringLiteral("sing-box");case CoreType::External:return QStringLiteral("External");}return QStringLiteral("Unknown");}
