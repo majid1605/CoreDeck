@@ -56,10 +56,15 @@ QString XrayAdapter::findExecutable(const QString& applicationDirectory) const {
     if (!configuredPath.isEmpty() && QFileInfo::exists(configuredPath) && QFileInfo(configuredPath).isFile())
         return QFileInfo(configuredPath).absoluteFilePath();
     if (!applicationDirectory.isEmpty()) {
-        const QString bundled = QDir(applicationDirectory).filePath(
-            QStringLiteral("cores/") + executableName());
-        if (QFileInfo::exists(bundled) && QFileInfo(bundled).isFile())
-            return QFileInfo(bundled).absoluteFilePath();
+        const QStringList bundledCandidates{
+            QDir(applicationDirectory).filePath(QStringLiteral("cores/") + executableName()),
+            QDir(applicationDirectory).filePath(QStringLiteral("../cores/") + executableName())
+        };
+        for (const QString& bundled : bundledCandidates) {
+            const QFileInfo candidate(bundled);
+            if (candidate.exists() && candidate.isFile())
+                return candidate.absoluteFilePath();
+        }
     }
     return QStandardPaths::findExecutable(executableName());
 }
