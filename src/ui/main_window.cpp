@@ -1,0 +1,75 @@
+#include "ui/main_window.h"
+#include <QAction>
+#include <QHeaderView>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QStatusBar>
+#include <QTableWidget>
+#include <QToolBar>
+
+namespace coredeck {
+MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
+    setWindowTitle(QStringLiteral("CoreDeck"));
+    resize(960, 600);
+    auto* toolbar = addToolBar(QStringLiteral("Instances"));
+    toolbar->setMovable(false);
+    QAction* addAction = toolbar->addAction(QStringLiteral("Add Instance"));
+    QAction* removeAction = toolbar->addAction(QStringLiteral("Remove Instance"));
+    connect(addAction, &QAction::triggered, this, [this] { addInstance(); });
+    connect(removeAction, &QAction::triggered, this, [this] { removeSelectedInstance(); });
+
+    table_ = new QTableWidget(this);
+    table_->setColumnCount(5);
+    table_->setHorizontalHeaderLabels({QStringLiteral("Name"), QStringLiteral("Core"),
+        QStringLiteral("SOCKS Port"), QStringLiteral("HTTP Port"), QStringLiteral("State")});
+    table_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table_->setSelectionMode(QAbstractItemView::SingleSelection);
+    table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    setCentralWidget(table_);
+    statusBar()->showMessage(QStringLiteral("CoreDeck foundation — no proxy core is running."));
+    refreshInstances();
+}
+void MainWindow::refreshInstances() {
+    const auto instances = registry_.all();
+    table_->setRowCount(static_cast<int>(instances.size()));
+    for (qsizetype row = 0; row < instances.size(); ++row) {
+        const auto& item = instances.at(row);
+        const int r = static_cast<int>(row);
+        table_->setItem(r, 0, new QTableWidgetItem(item.name));
+        table_->setItem(r, 1, new QTableWidgetItem(coreTypeName(item.coreType)));
+        table_->setItem(r, 2, new QTableWidgetItem(QString::number(item.socksPort)));
+        table_->setItem(r, 3, new QTableWidgetItem(QString::number(item.httpPort)));
+        table_->setItem(r, 4, new QTableWidgetItem(instanceStateName(item.state)));
+        table_->item(r, 0)->setData(Qt::UserRole, item.id.toString(QUuid::WithoutBraces));
+    }
+}
+void MainWindow::addInstance() {
+    bool accepted = false;
+    const QString name = QInputDialog::getText(this, QStringLiteral("New Instance"),
+        QStringLiteral("Instance name:"), QLineEdit::Normal, QString(), &accepted);
+    if (!accepted) return;
+    Instance item;
+    item.name = name;
+    item.socksPort = static_cast<quint16>(10808 + registry_.all().size() * 2);
+    item.httpPort = static_cast<quint16>(item.socksPort + 1);
+    QString error;
+    if (!registry_.add(item, &error)) {
+        QMessageBox::warning(this, QStringLiteral("Cannot add Instance"), error);
+        return;
+    }
+    refreshInstances();
+}
+void MainWindow::removeSelectedInstance() {
+    const int row = table_->currentRow();
+    if (row < 0) return;
+    const QUuid id(table_->item(row, 0)->data(Qt::UserRole).toString());
+    QString error;
+    if (!registry_.remove(id, &error)) {
+        QMessageBox::warning(this, QStringLiteral("Cannot remove Instance"), error);
+        return;
+    }
+    refreshInstances();
+}
+} // namespace coredeck

@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.21)
+project(CoreDeck VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
+
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Test)
+qt_standard_project_setup()
+
+add_library(coredeck_domain
+    src/domain/instance.h
+    src/application/instance_registry.h
+    src/application/instance_registry.cpp
+)
+target_include_directories(coredeck_domain PUBLIC src)
+target_link_libraries(coredeck_domain PUBLIC Qt6::Core)
+
+add_executable(coredeck
+    src/main.cpp
+    src/ui/main_window.h
+    src/ui/main_window.cpp
+)
+target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

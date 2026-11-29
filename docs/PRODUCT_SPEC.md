@@ -1,0 +1,35 @@
+# CoreDeck Product Specification
+
+## Purpose
+CoreDeck is a native desktop control plane for multiple independent proxy environments. One application manages many isolated Instances without requiring multiple copies of a GUI client.
+
+## Core concepts
+- Instance: an isolated runtime boundary with its own core process, configuration, ports, DNS/routing settings, and lifecycle.
+- Profile: a workspace/tab containing its own server collection and subscription sources. An Instance may select a Profile; these are distinct concepts.
+- Server: a normalized proxy endpoint imported from a supported share link, subscription, or entered manually.
+- Core adapter: an implementation boundary for Xray, sing-box, or a future compatible runtime.
+
+## Required behavior
+1. Create, edit, duplicate, delete, start, stop, and restart Instances independently.
+2. Start All and Stop All with per-instance results and clear error reporting.
+3. Give each Instance independent SOCKS/HTTP ports and prevent collisions.
+4. Persist the default Instance and restore the last active Instance on next launch.
+5. Keep Profiles as separate workspaces, each with its own server list and subscription configuration.
+6. Support manual server entry, single share-link import, bulk link import, and subscription refresh.
+7. Provide a visual chain builder and raw core JSON editing.
+8. Preserve unknown JSON fields when editing configurations.
+9. Show per-Instance logs, process status, traffic counters, and latency-test results.
+10. Support backup and restore of application data and configuration.
+11. Keep core adapters extensible; Xray is the first core target.
+12. Target Linux and Windows. Portable Linux packaging is a first-class delivery target.
+
+## Non-functional requirements
+- No hidden coupling between Instance processes or runtime state.
+- Never report a core as running until process startup is confirmed.
+- Validate ports and configuration before launching a core.
+- Avoid blocking the UI during process, network, or filesystem operations.
+- Persist changes safely and recover from interrupted writes.
+- Unit and integration tests are required for domain rules, persistence, and process supervision.
+
+## Initial milestone
+The first milestone is a buildable Qt desktop shell with a tested Instance domain/registry layer. It does not yet start a real proxy core.
