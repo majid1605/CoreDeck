@@ -36,6 +36,19 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Smoke-test relocated portable launcher
+        shell: pwsh
+        run: |
+          $portable = Join-Path $env:RUNNER_TEMP "CoreDeck-Portable-Smoke"
+          Copy-Item build/dist/CoreDeck-Portable $portable -Recurse
+          $command = '"' + $portable + '\CoreDeck.cmd' + '"'
+          $process = Start-Process -FilePath "$env:WINDIR\System32\cmd.exe" -ArgumentList @('/c', $command) -PassThru
+          Start-Sleep -Seconds 6
+          if ($process.HasExited) { throw "Portable launcher exited before the smoke-test timeout." }
+          Stop-Process -Id $process.Id -Force
+          Get-Process coredeck -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not (Test-Path "$portable\data\coredeck.sqlite")) { throw "Portable SQLite database was not created." }
+          if (-not (Test-Path "$portable\data\settings")) { throw "Portable settings directory is missing." }
       - name: Validate generated chain with Xray
         shell: pwsh
         run: |
