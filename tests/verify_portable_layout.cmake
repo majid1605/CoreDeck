@@ -8,6 +8,7 @@ foreach(_required
     "data"
     "data/instances"
     "data/backups"
+    "data/settings"
     "cores"
     "licenses"
     "bin"
