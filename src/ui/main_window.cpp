@@ -105,7 +105,7 @@ void MainWindow::editSelectedInstance(){
     QLineEdit name(&dialog);name.setText(current->name);QComboBox core(&dialog);
     core.addItem(QStringLiteral("Xray"),static_cast<int>(CoreType::Xray));core.addItem(QStringLiteral("sing-box"),static_cast<int>(CoreType::SingBox));core.addItem(QStringLiteral("External"),static_cast<int>(CoreType::External));
     core.setCurrentIndex(core.findData(static_cast<int>(current->coreType)));
-    QSpinBox socks(&dialog),http(&dialog);socks.setRange(1,65535);http.setRange(1,65535);socks.setValue(current->socksPort);http.setValue(current->httpPort);
+    QSpinBox socks(&dialog),http(&dialog);socks.setRange(1,45535);http.setRange(1,65535);socks.setValue(current->socksPort);http.setValue(current->httpPort);
     QCheckBox autoStart(&dialog);autoStart.setChecked(current->autoStart);
     form.addRow(QStringLiteral("Name"),&name);form.addRow(QStringLiteral("Core"),&core);form.addRow(QStringLiteral("SOCKS port"),&socks);form.addRow(QStringLiteral("HTTP port"),&http);form.addRow(QStringLiteral("Start when CoreDeck launches"),&autoStart);
     QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);form.addRow(&buttons);connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
