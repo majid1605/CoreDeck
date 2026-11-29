@@ -19,6 +19,7 @@ private slots:
     void usesPersistedCustomExecutablePath() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
+        QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory.path());
         QCoreApplication::setOrganizationName(QStringLiteral("CoreDeckTests"));
         QCoreApplication::setApplicationName(QStringLiteral("XrayAdapterTests"));
