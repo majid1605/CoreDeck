@@ -107,8 +107,8 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const Se
 }
 XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QList<Server>& chain)const{
     if(!instance.hasValidIdentity())return {false,{},QStringLiteral("Instance identity is invalid.")};
-    if(instance.socksPort==0||instance.httpPort==0||instance.socksPort==instance.httpPort)
-        return {false,{},QStringLiteral("Instance local ports are invalid.")};
+    if(instance.socksPort==0||instance.httpPort==0||instance.socksPort==instance.httpPort||instance.socksPort>45535)
+        return {false,{},QStringLiteral("Instance local ports are invalid or leave no room for the Xray API port.")};
     if(chain.isEmpty())return {false,{},QStringLiteral("At least one server is required.")};
     QJsonArray outbounds;
     for(qsizetype i=0;i<chain.size();++i){
@@ -156,8 +156,19 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         {QStringLiteral("inboundTag"),QJsonArray{QStringLiteral("socks-in"),QStringLiteral("http-in")}},
         {QStringLiteral("outboundTag"),QStringLiteral("proxy")}
     }};
+    const quint16 apiPort=static_cast<quint16>(instance.socksPort+20000);
+    const QJsonObject api{{QStringLiteral("tag"),QStringLiteral("api")},
+        {QStringLiteral("listen"),QStringLiteral("127.0.0.1:")+QString::number(apiPort)},
+        {QStringLiteral("services"),QJsonArray{QStringLiteral("StatsService")}}};
+    const QJsonObject policy{{QStringLiteral("system"),QJsonObject{
+        {QStringLiteral("statsInboundUplink"),true},{QStringLiteral("statsInboundDownlink"),true},
+        {QStringLiteral("statsOutboundUplink"),true},{QStringLiteral("statsOutboundDownlink"),true}
+    }}};
     QJsonObject config{
         {QStringLiteral("log"),QJsonObject{{QStringLiteral("loglevel"),QStringLiteral("warning")}}},
+        {QStringLiteral("api"),api},
+        {QStringLiteral("stats"),QJsonObject{}},
+        {QStringLiteral("policy"),policy},
         {QStringLiteral("inbounds"),QJsonArray{socksInbound,httpInbound}},
         {QStringLiteral("outbounds"),outbounds},
         {QStringLiteral("routing"),QJsonObject{{QStringLiteral("domainStrategy"),QStringLiteral("AsIs")},{QStringLiteral("rules"),rules}}}
