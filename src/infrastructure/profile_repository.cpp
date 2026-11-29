@@ -80,12 +80,18 @@ bool ProfileRepository::saveSubscription(const Subscription& x){
     const QUrl url(x.url);
     if(!database_.isOpen()||x.id.isNull()||x.profileId.isNull()||x.name.trimmed().isEmpty()||!url.isValid()||url.host().isEmpty()||(url.scheme()!=QStringLiteral("http")&&url.scheme()!=QStringLiteral("https"))||x.updateIntervalMinutes<5||x.updateIntervalMinutes>10080){lastError_=QStringLiteral("Subscription requires a name, HTTP(S) URL, Profile, and interval from 5 to 10080 minutes.");return false;}
     QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO subscriptions(id,profile_id,name,url,enabled,update_interval_minutes,last_updated_utc) VALUES(:id,:profile,:name,:url,:enabled,:interval,:updated) ON CONFLICT(id) DO UPDATE SET profile_id=excluded.profile_id,name=excluded.name,url=excluded.url,enabled=excluded.enabled,update_interval_minutes=excluded.update_interval_minutes,updated_at=CURRENT_TIMESTAMP"));
-    q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":name"),x.name.trimmed());q.bindValue(QStringLiteral(":url"),x.url.trimmed());q.bindValue(QStringLiteral(":enabled"),x.enabled?1:0);q.bindValue(QStringLiteral(":interval"),x.updateIntervalMinutes);q.bindValue(QStringLiteral(":updated"),x.lastUpdatedUtc);
+    q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":name"),x.name.trimmed());q.bindValue(QStringLiteral(":url"),x.url.trimmed());q.bindValue(QStringLiteral(":enabled"),x.enabled?1:0);q.bindValue(QStringLiteral(":interval"),x.updateIntervalMinutes);q.bindValue(QStringLiteral(":updated"),x.lastUpdatedUtc.isEmpty()?QStringLiteral(""):x.lastUpdatedUtc);
     if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
 bool ProfileRepository::removeSubscription(const QUuid& id){
+    if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
+    QSqlQuery removeServers(database_);removeServers.prepare(QStringLiteral("DELETE FROM servers WHERE subscription_id=:id"));removeServers.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+    if(!removeServers.exec()){lastError_=removeServers.lastError().text();database_.rollback();return false;}
     QSqlQuery q(database_);q.prepare(QStringLiteral("DELETE FROM subscriptions WHERE id=:id"));q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
-    if(!q.exec()){lastError_=q.lastError().text();return false;}if(q.numRowsAffected()==0){lastError_=QStringLiteral("Subscription was not found.");return false;}return true;
+    if(!q.exec()){lastError_=q.lastError().text();database_.rollback();return false;}
+    if(q.numRowsAffected()==0){lastError_=QStringLiteral("Subscription was not found.");database_.rollback();return false;}
+    if(!database_.commit()){lastError_=database_.lastError().text();database_.rollback();return false;}
+    return true;
 }
 bool ProfileRepository::markSubscriptionUpdated(const QUuid& id,const QString& time){
     QSqlQuery q(database_);q.prepare(QStringLiteral("UPDATE subscriptions SET last_updated_utc=:time,updated_at=CURRENT_TIMESTAMP WHERE id=:id"));q.bindValue(QStringLiteral(":time"),time);q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
