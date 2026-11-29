@@ -145,7 +145,7 @@ void MainWindow::restoreData(){
     const QString safety=databasePath_+QStringLiteral(".before-restore.sqlite");QFile::remove(safety);profileRepository_.reset();repository_.reset();
     if(!QFile::copy(databasePath_,safety)){QMessageBox::critical(this,QStringLiteral("Restore failed"),QStringLiteral("Could not create a safety copy of the current database."));repository_=std::make_unique<InstanceRepository>(databasePath_);profileRepository_=std::make_unique<ProfileRepository>(databasePath_);return;}
     QFile::remove(databasePath_+QStringLiteral("-wal"));QFile::remove(databasePath_+QStringLiteral("-shm"));QFile::remove(databasePath_);
-    if(!QFile::copy(source,databasePath_)){QFile::remove(databasePath_);QFile::copy(safety,databasePath_);QMessageBox::critical(this,QStringLiteral("Restore failed"),QStringLiteral("Backup could not be copied; the previous database was restored."));}
+    if(!QFile::copy(source,databasePath_)){QFile::remove(databasePath_);QFile::copy(safety,databasePath_);repository_=std::make_unique<InstanceRepository>(databasePath_);profileRepository_=std::make_unique<ProfileRepository>(databasePath_);QMessageBox::critical(this,QStringLiteral("Restore failed"),QStringLiteral("Backup could not be copied; the previous database was restored."));return;}
     repository_=std::make_unique<InstanceRepository>(databasePath_);profileRepository_=std::make_unique<ProfileRepository>(databasePath_);
     if(!repository_->isOpen()||!profileRepository_->isOpen()){
         profileRepository_.reset();repository_.reset();QFile::remove(databasePath_);QFile::copy(safety,databasePath_);repository_=std::make_unique<InstanceRepository>(databasePath_);profileRepository_=std::make_unique<ProfileRepository>(databasePath_);
