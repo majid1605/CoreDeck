@@ -1,6 +1,6 @@
 # Portable Delivery and Data Storage Design
 
-This document defines the intended portable package and persistence layout. It is a design target; it does not claim that every item is implemented yet.
+This document defines the portable package and persistence layout. The first implementation slice adds a shared path resolver and enables portable data paths in the Linux AppImage launcher and Windows ZIP. Full storage-service consolidation, data-aware backup/restore, and package smoke tests remain follow-up work.
 
 ## 1. Portable package
 
@@ -65,7 +65,7 @@ Do not put subscription passwords, tokens, or credentials into ordinary logs. Pr
 
 - Portable mode: mutable data is stored in `data/` beside the application.
 - Installed mode: use the platform's standard per-user data/config directories.
-- Portable mode should be explicitly enabled by a marker file or launcher setting, not inferred merely because the executable happens to be in a writable folder.
+- Portable mode is explicitly enabled by `portable.mode` beside the executable or by `COREDECK_PORTABLE_DATA_DIR` supplied by a launcher. It is not inferred merely because the executable happens to be in a writable folder.
 - Show the active data directory in Settings.
 - Do not silently move, merge, or overwrite existing data. Provide an explicit migration/import operation with a pre-migration backup.
 - On first launch, create the required directories and initialize/migrate the SQLite schema automatically.
@@ -86,11 +86,20 @@ A dedicated packaging step should stage only runtime deliverables into `dist/Cor
 
 Linux and Windows artifacts must be built and tested separately. The package smoke test should launch with empty data, create sample Instance/Profile/server data, restart and verify persistence, then move the package to another directory and verify that portable data remains beside the executable.
 
-## 6. Current repository state (before implementation)
+## 6. Implementation status
 
 - Instance and Profile repositories already persist records in SQLite.
 - The repositories currently open and initialize the same database path through separate repository-owned connections. Consolidation behind one database service is the intended direction.
-- The UI currently uses Qt `QStandardPaths::AppDataLocation`; data is therefore stored in the OS user data directory rather than the portable folder.
-- Per-Instance Xray JSON and logs are already written beneath the AppDataLocation instance directory.
-- The current root `CMakeLists.txt` defines build/test targets but no install/package rules.
+- `StoragePaths` now resolves data paths in this order: `COREDECK_PORTABLE_DATA_DIR`, `portable.mode` beside the executable (using adjacent `data/`), then Qt `QStandardPaths::AppDataLocation`.
+- The main window now uses `StoragePaths` for the SQLite database and per-Instance generated config, override config, and process logs.
+- The Windows ZIP workflow creates `portable.mode` and the `data/`, `logs/`, and `licenses/` directories. The Linux AppImage launcher sets `COREDECK_PORTABLE_DATA_DIR` to a writable sibling directory named `<AppImage>.data`; an AppImage cannot safely write into its read-only mounted image.
+- The repositories still own separate SQLite connections and schema initialization. A single shared database service is planned but not yet implemented.
+- The current root `CMakeLists.txt` defines build/test targets but no general-purpose CMake install/package rules; CI assembles the platform artifacts directly.
 - README and dependency documentation mention AppImage and Windows ZIP workflows. Their actual contents and smoke tests must be checked and aligned with this design before claiming portable data support.
+
+## 7. Remaining work
+
+- Consolidate repository connections and schema migration behind one database service.
+- Add data-aware backup/restore covering SQLite WAL-safe snapshots, per-Instance JSON, and selected logs.
+- Add a package smoke test for first launch, persistence after restart, and relocation.
+- Produce and verify a Linux portable directory archive in addition to the AppImage.
