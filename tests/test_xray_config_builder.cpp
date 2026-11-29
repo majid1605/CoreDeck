@@ -49,6 +49,17 @@ private slots:
         Server server;server.name=QStringLiteral("Incomplete");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;server.settingsJson=QStringLiteral("{}");
         const auto result=XrayConfigBuilder().build(instance,server);QVERIFY(!result.ok);QVERIFY(result.error.contains(QStringLiteral("UUID")));
     }
+
+    void buildsVmessAndRejectsIncompleteReality(){
+        Instance instance;instance.name=QStringLiteral("Default");
+        Server vmess;vmess.name=QStringLiteral("VMess");vmess.protocol=QStringLiteral("vmess");vmess.address=QStringLiteral("vmess.example.net");vmess.port=443;
+        vmess.settingsJson=QStringLiteral(R"({"id":"22222222-2222-4222-8222-222222222222","aid":0,"net":"ws","tls":"tls","sni":"cdn.example.net"})");
+        const auto result=XrayConfigBuilder().build(instance,vmess);QVERIFY2(result.ok,qPrintable(result.error));
+        QCOMPARE(result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject().value(QStringLiteral("protocol")).toString(),QStringLiteral("vmess"));
+        Server reality;reality.name=QStringLiteral("Reality");reality.protocol=QStringLiteral("vless");reality.address=QStringLiteral("reality.example.net");reality.port=443;
+        reality.settingsJson=QStringLiteral(R"({"user":"11111111-1111-4111-8111-111111111111","security":"reality","sni":"reality.example.net"})");
+        const auto invalid=XrayConfigBuilder().build(instance,reality);QVERIFY(!invalid.ok);QVERIFY(invalid.error.contains(QStringLiteral("public key")));
+    }
 };
 QTEST_GUILESS_MAIN(XrayConfigBuilderTests)
 #include "test_xray_config_builder.moc"
