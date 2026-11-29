@@ -1,0 +1,46 @@
+#include "infrastructure/storage_paths.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QStandardPaths>
+
+namespace coredeck {
+namespace {
+QString portableDataOverride() {
+    return qEnvironmentVariable("COREDECK_PORTABLE_DATA_DIR").trimmed();
+}
+
+QString executableDirectory() {
+    return QCoreApplication::applicationDirPath();
+}
+}
+
+bool StoragePaths::isPortableMode() {
+    if (!portableDataOverride().isEmpty())
+        return true;
+    return QFileInfo::exists(QDir(executableDirectory()).filePath(QStringLiteral("portable.mode")));
+}
+
+QString StoragePaths::dataDirectory() {
+    QString root = portableDataOverride();
+    if (root.isEmpty() && isPortableMode())
+        root = QDir(executableDirectory()).filePath(QStringLiteral("data"));
+    if (root.isEmpty())
+        root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+
+    const QString absolute = QDir::cleanPath(QFileInfo(root).absoluteFilePath());
+    QDir().mkpath(absolute);
+    return absolute;
+}
+
+QString StoragePaths::instanceDirectory(const QUuid& instanceId) {
+    if (instanceId.isNull())
+        return {};
+    const QString path = QDir(dataDirectory()).filePath(
+        QStringLiteral("instances/") + instanceId.toString(QUuid::WithoutBraces));
+    QDir().mkpath(path);
+    return path;
+}
+
+} // namespace coredeck
