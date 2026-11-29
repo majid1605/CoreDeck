@@ -4,8 +4,16 @@
 namespace coredeck {
 struct Profile { QUuid id{QUuid::createUuid()}; QString name; };
 struct Server {
-    QUuid id{QUuid::createUuid()}; QUuid profileId; QString name; QString protocol;
-    QString address; quint16 port{0}; QString settingsJson; bool enabled{true}; int sortOrder{0};
+    QUuid id{QUuid::createUuid()};
+    QUuid profileId;
+    QUuid subscriptionId;
+    QString name;
+    QString protocol;
+    QString address;
+    quint16 port{0};
+    QString settingsJson;
+    bool enabled{true};
+    int sortOrder{0};
 };
 struct Subscription {
     QUuid id{QUuid::createUuid()};

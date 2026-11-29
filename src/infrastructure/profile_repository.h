@@ -18,6 +18,7 @@ public:
     bool removeProfile(const QUuid& profileId);
     bool saveServer(const Server& server);
     bool removeServer(const QUuid& serverId);
+    bool replaceSubscriptionServers(const QUuid& subscriptionId, const QUuid& profileId, const QList<Server>& servers);
     bool saveSubscription(const Subscription& subscription);
     bool removeSubscription(const QUuid& subscriptionId);
     bool markSubscriptionUpdated(const QUuid& subscriptionId, const QString& utcTimestamp);

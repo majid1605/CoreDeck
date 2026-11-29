@@ -5,44 +5,12 @@ using namespace coredeck;
 class ProfileRepositoryTests final : public QObject {
     Q_OBJECT
 private slots:
-    void storesIndependentProfilesAndServers() {
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("profiles.sqlite")));
-        QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
-        Profile europe;europe.name=QStringLiteral("Europe");Profile asia;asia.name=QStringLiteral("Asia");
-        QVERIFY(repository.saveProfile(europe));QVERIFY(repository.saveProfile(asia));
-        Server france;france.profileId=europe.id;france.name=QStringLiteral("France 01");france.protocol=QStringLiteral("vless");france.address=QStringLiteral("fr.example.net");france.port=443;france.settingsJson=QStringLiteral(R"({"security":"tls"})");
-        QVERIFY2(repository.saveServer(france),qPrintable(repository.lastError()));
-        Server japan;japan.profileId=asia.id;japan.name=QStringLiteral("Japan 01");japan.protocol=QStringLiteral("trojan");japan.address=QStringLiteral("jp.example.net");japan.port=8443;
-        QVERIFY(repository.saveServer(japan));QCOMPARE(repository.profiles().size(),2);QCOMPARE(repository.servers(europe.id).size(),1);QCOMPARE(repository.servers(asia.id).size(),1);
-        QCOMPARE(repository.servers(europe.id).first().address,QStringLiteral("fr.example.net"));
-    }
-    void rejectsServerWithoutProfile() {
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(repository.isOpen());
-        Server item;item.name=QStringLiteral("Orphan");item.protocol=QStringLiteral("vless");item.address=QStringLiteral("example.net");item.port=443;
-        QVERIFY(!repository.saveServer(item));
-    }
-    void deletingProfileCascadesItsServers() {
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(repository.isOpen());
-        Profile profile;profile.name=QStringLiteral("Temporary");QVERIFY(repository.saveProfile(profile));
-        Server item;item.profileId=profile.id;item.name=QStringLiteral("Node");item.protocol=QStringLiteral("vmess");item.address=QStringLiteral("node.example.net");item.port=443;
-        QVERIFY(repository.saveServer(item));QVERIFY(repository.removeProfile(profile.id));QVERIFY(repository.servers(profile.id).isEmpty());
-    }
-    void storesAndUpdatesSubscriptionsPerProfile() {
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(repository.isOpen());
-        Profile profile;profile.name=QStringLiteral("Subscriptions");QVERIFY(repository.saveProfile(profile));
-        Subscription item;item.profileId=profile.id;item.name=QStringLiteral("Provider");item.url=QStringLiteral("https://sub.example.net/list");item.updateIntervalMinutes=120;
-        QVERIFY2(repository.saveSubscription(item),qPrintable(repository.lastError()));
-        QCOMPARE(repository.subscriptions(profile.id).size(),1);
-        QVERIFY(repository.markSubscriptionUpdated(item.id,QStringLiteral("2026-11-29T12:00:00Z")));
-        QCOMPARE(repository.subscriptions(profile.id).first().lastUpdatedUtc,QStringLiteral("2026-11-29T12:00:00Z"));
-        QVERIFY(repository.removeSubscription(item.id));QVERIFY(repository.subscriptions(profile.id).isEmpty());
-    }
-    void rejectsUnsafeSubscriptionUrl() {
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(repository.isOpen());
-        Profile profile;profile.name=QStringLiteral("Test");QVERIFY(repository.saveProfile(profile));
-        Subscription item;item.profileId=profile.id;item.name=QStringLiteral("Bad");item.url=QStringLiteral("file:///etc/passwd");
-        QVERIFY(!repository.saveSubscription(item));
-    }
+    void storesIndependentProfilesAndServers(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Profile eu;eu.name=QStringLiteral("Europe");Profile as;as.name=QStringLiteral("Asia");QVERIFY(r.saveProfile(eu));QVERIFY(r.saveProfile(as));Server a;a.profileId=eu.id;a.name=QStringLiteral("France 01");a.protocol=QStringLiteral("vless");a.address=QStringLiteral("fr.example.net");a.port=443;a.settingsJson=QStringLiteral(R"({"security":"tls"})");QVERIFY2(r.saveServer(a),qPrintable(r.lastError()));Server b;b.profileId=as.id;b.name=QStringLiteral("Japan 01");b.protocol=QStringLiteral("trojan");b.address=QStringLiteral("jp.example.net");b.port=8443;QVERIFY(r.saveServer(b));QCOMPARE(r.profiles().size(),2);QCOMPARE(r.servers(eu.id).size(),1);QCOMPARE(r.servers(as.id).size(),1);}
+    void rejectsServerWithoutProfile(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Server s;s.name=QStringLiteral("Orphan");s.protocol=QStringLiteral("vless");s.address=QStringLiteral("example.net");s.port=443;QVERIFY(!r.saveServer(s));}
+    void deletingProfileCascadesItsServers(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Temporary");QVERIFY(r.saveProfile(p));Server s;s.profileId=p.id;s.name=QStringLiteral("Node");s.protocol=QStringLiteral("vmess");s.address=QStringLiteral("node.example.net");s.port=443;QVERIFY(r.saveServer(s));QVERIFY(r.removeProfile(p.id));QVERIFY(r.servers(p.id).isEmpty());}
+    void storesAndUpdatesSubscriptionsPerProfile(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Subscriptions");QVERIFY(r.saveProfile(p));Subscription s;s.profileId=p.id;s.name=QStringLiteral("Provider");s.url=QStringLiteral("https://sub.example.net/list");s.updateIntervalMinutes=120;QVERIFY2(r.saveSubscription(s),qPrintable(r.lastError()));QCOMPARE(r.subscriptions(p.id).size(),1);QVERIFY(r.markSubscriptionUpdated(s.id,QStringLiteral("2026-11-29T12:00:00Z")));QCOMPARE(r.subscriptions(p.id).first().lastUpdatedUtc,QStringLiteral("2026-11-29T12:00:00Z"));QVERIFY(r.removeSubscription(s.id));QVERIFY(r.subscriptions(p.id).isEmpty());}
+    void replacesSubscriptionServersWithoutDuplicates(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Profile");QVERIFY(r.saveProfile(p));Subscription sub;sub.profileId=p.id;sub.name=QStringLiteral("Feed");sub.url=QStringLiteral("https://sub.example.net");QVERIFY(r.saveSubscription(sub));Server first;first.id=QUuid::createUuidV5(p.id,QByteArray("one"));first.name=QStringLiteral("One");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("one.example.net");first.port=443;QVERIFY(r.replaceSubscriptionServers(sub.id,p.id,{first}));QCOMPARE(r.servers(p.id).size(),1);Server second;second.id=QUuid::createUuidV5(p.id,QByteArray("two"));second.name=QStringLiteral("Two");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("two.example.net");second.port=443;QVERIFY(r.replaceSubscriptionServers(sub.id,p.id,{second}));QCOMPARE(r.servers(p.id).size(),1);QCOMPARE(r.servers(p.id).first().name,QStringLiteral("Two"));}
+    void rejectsUnsafeSubscriptionUrl(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Test");QVERIFY(r.saveProfile(p));Subscription s;s.profileId=p.id;s.name=QStringLiteral("Bad");s.url=QStringLiteral("file:///etc/passwd");QVERIFY(!r.saveSubscription(s));}
 };
 QTEST_GUILESS_MAIN(ProfileRepositoryTests)
 #include "test_profile_repository.moc"

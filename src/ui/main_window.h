@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QMainWindow>
 #include <memory>
+class QNetworkAccessManager;
 class QTabWidget;
 class QTableWidget;
 namespace coredeck {
@@ -24,11 +25,13 @@ private:
     void refreshProfileServers(const QUuid& profileId);
     void addSubscription();
     void removeSelectedSubscription();
+    void refreshSubscriptions();
     void refreshProfileSubscriptions(const QUuid& profileId);
     [[nodiscard]] QUuid activeProfileId() const;
     InstanceRegistry registry_;
     std::unique_ptr<InstanceRepository> repository_;
     std::unique_ptr<ProfileRepository> profileRepository_;
+    QNetworkAccessManager* networkManager_{nullptr};
     QTabWidget* workspaceTabs_{nullptr};
     QTableWidget* instanceTable_{nullptr};
     QHash<QString,QTableWidget*> profileTables_;
