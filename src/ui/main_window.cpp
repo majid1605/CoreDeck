@@ -23,6 +23,9 @@
 #include <QNetworkRequest>
 #include <QFile>
 #include <QPlainTextEdit>
+#include <QJsonArray>
+#include <QJsonParseError>
+#include <QPushButton>
 #include <QListWidget>
 #include <QLabel>
 #include <QSet>
@@ -40,6 +43,17 @@
 
 namespace coredeck {
 namespace {
+bool validateLocalInboundPorts(const QJsonDocument& document,const Instance& instance,QString* error){
+    const auto inbounds=document.object().value(QStringLiteral("inbounds")).toArray();
+    bool socksFound=false,httpFound=false;
+    for(const auto& value:inbounds){if(!value.isObject())continue;const auto inbound=value.toObject();
+        const int port=inbound.value(QStringLiteral("port")).toInt();const QString protocol=inbound.value(QStringLiteral("protocol")).toString();const QString listen=inbound.value(QStringLiteral("listen")).toString();
+        if(port==instance.socksPort&&protocol==QStringLiteral("socks")&&listen==QStringLiteral("127.0.0.1"))socksFound=true;
+        if(port==instance.httpPort&&protocol==QStringLiteral("http")&&listen==QStringLiteral("127.0.0.1"))httpFound=true;
+    }
+    if(!socksFound||!httpFound){if(error)*error=QStringLiteral("Custom JSON must keep this Instance's loopback SOCKS and HTTP inbounds on ports %1 and %2.").arg(instance.socksPort).arg(instance.httpPort);return false;}
+    return true;
+}
 QString decodeSubscriptionPayload(const QByteArray& data){QString text=QString::fromUtf8(data).trimmed();if(text.contains(QStringLiteral("://")))return text;QByteArray encoded=text.toLatin1();while(encoded.size()%4!=0)encoded.append('=');const QByteArray decoded=QByteArray::fromBase64(encoded,QByteArray::Base64UrlEncoding|QByteArray::AbortOnBase64DecodingErrors);const QString candidate=QString::fromUtf8(decoded).trimmed();return candidate.contains(QStringLiteral("://"))?candidate:text;}
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
@@ -57,11 +71,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* addInstanceAction=action(QStringLiteral("Add Instance"));auto* removeInstanceAction=action(QStringLiteral("Remove Instance"));
     auto* startAction=action(QStringLiteral("Start Instance"));auto* stopAction=action(QStringLiteral("Stop Instance"));auto* startAllAction=action(QStringLiteral("Start All"));auto* stopAllAction=action(QStringLiteral("Stop All"));toolbar->addSeparator();
     auto* addProfileAction=action(QStringLiteral("New Profile"));auto* addServerAction=action(QStringLiteral("Add Server"));auto* importAction=action(QStringLiteral("Import Links"));auto* removeServerAction=action(QStringLiteral("Remove Server"));
-    auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));auto* viewLogsAction=action(QStringLiteral("View Logs"));auto* buildChainAction=action(QStringLiteral("Build Chain"));
+    auto* addSubscriptionAction=action(QStringLiteral("Add Subscription"));auto* removeSubscriptionAction=action(QStringLiteral("Remove Subscription"));auto* refreshSubscriptionsAction=action(QStringLiteral("Refresh Subscriptions"));auto* viewLogsAction=action(QStringLiteral("View Logs"));auto* buildChainAction=action(QStringLiteral("Build Chain"));auto* editJsonAction=action(QStringLiteral("Edit JSON"));
     connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});
     connect(startAction,&QAction::triggered,this,[this]{startSelectedInstance();});connect(stopAction,&QAction::triggered,this,[this]{stopSelectedInstance();});connect(startAllAction,&QAction::triggered,this,[this]{startAllInstances();});connect(stopAllAction,&QAction::triggered,this,[this]{stopAllInstances();});
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(addServerAction,&QAction::triggered,this,[this]{addServer();});connect(importAction,&QAction::triggered,this,[this]{importServerLinks();});connect(removeServerAction,&QAction::triggered,this,[this]{removeSelectedServer();});
-    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});connect(buildChainAction,&QAction::triggered,this,[this]{buildChain();});
+    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});connect(buildChainAction,&QAction::triggered,this,[this]{buildChain();});connect(editJsonAction,&QAction::triggered,this,[this]{editRawConfig();});
     workspaceTabs_=new QTabWidget(this);instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(5);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Name"),QStringLiteral("Core"),QStringLiteral("SOCKS Port"),QStringLiteral("HTTP Port"),QStringLiteral("State")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);workspaceTabs_->addTab(instanceTable_,QStringLiteral("Instances"));setCentralWidget(workspaceTabs_);statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));refreshInstances();
     if(repository_){const QUuid last(repository_->setting(QStringLiteral("last_active_instance")));for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==last){instanceTable_->setCurrentCell(row,0);break;}}
     connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){if(repository_&&row>=0&&instanceTable_->item(row,0))repository_->setSetting(QStringLiteral("last_active_instance"),instanceTable_->item(row,0)->data(Qt::UserRole).toString());});
@@ -99,8 +113,18 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
     const QString dataDir=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces);
     if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
-    const QString configPath=dataDir+QStringLiteral("/config.json");QSaveFile file(configPath);
-    if(!file.open(QIODevice::WriteOnly)||file.write(built.document.toJson(QJsonDocument::Indented))<0||!file.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),file.errorString());return false;}
+    const QString configPath=dataDir+QStringLiteral("/config.json");
+    QByteArray configBytes=built.document.toJson(QJsonDocument::Indented);
+    const QString overridePath=dataDir+QStringLiteral("/config.override.json");QFile overrideFile(overridePath);
+    if(overrideFile.exists()){
+        if(!overrideFile.open(QIODevice::ReadOnly)){QMessageBox::critical(this,QStringLiteral("Cannot read JSON override"),overrideFile.errorString());return false;}
+        configBytes=overrideFile.readAll();QJsonParseError parseError;const auto overrideDocument=QJsonDocument::fromJson(configBytes,&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!overrideDocument.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid JSON override"),parseError.errorString());return false;}
+        const auto validation=XrayAdapter().validateConfig(configBytes);QString localError;
+        if(!validation.valid||!validateLocalInboundPorts(overrideDocument,instance,&localError)){QMessageBox::warning(this,QStringLiteral("Invalid JSON override"),validation.valid?localError:validation.error);return false;}
+    }
+    QSaveFile file(configPath);
+    if(!file.open(QIODevice::WriteOnly)||file.write(configBytes)!=configBytes.size()||!file.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),file.errorString());return false;}
     const XrayAdapter adapter;const QString executable=adapter.findExecutable(QCoreApplication::applicationDirPath());
     if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("Xray not found"),QStringLiteral("Install Xray, place it in PATH, or set COREDECK_XRAY_PATH."));return false;}
     QString error;if(!registry_.update(instance,&error)||!repository_->save(instance)){QMessageBox::critical(this,QStringLiteral("Instance save failed"),error.isEmpty()?repository_->lastError():error);return false;}
@@ -137,6 +161,31 @@ void MainWindow::buildChain(){
     if(updated.chainServerIds.size()<2){QMessageBox::warning(this,QStringLiteral("Chain not saved"),QStringLiteral("Select at least two nodes. To use one server, select it and start the Instance normally."));return;}
     updated.serverId=updated.chainServerIds.last();QString error;if(!registry_.update(updated,&error)||!repository_->save(updated)){QMessageBox::warning(this,QStringLiteral("Cannot save chain"),error.isEmpty()?repository_->lastError():error);return;}
     statusBar()->showMessage(QStringLiteral("Saved %1-hop chain for %2.").arg(updated.chainServerIds.size()).arg(updated.name),7000);
+}
+
+void MainWindow::editRawConfig(){
+    const int row=instanceTable_->currentRow();if(row<0){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance first."));return;}
+    const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
+    const QString directory=QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)+QStringLiteral("/instances/")+id.toString(QUuid::WithoutBraces);
+    const QString overridePath=directory+QStringLiteral("/config.override.json");const QString generatedPath=directory+QStringLiteral("/config.json");
+    QFile source(QFile::exists(overridePath)?overridePath:generatedPath);
+    if(!source.open(QIODevice::ReadOnly)){QMessageBox::information(this,QStringLiteral("No generated config"),QStringLiteral("Select a server and press Start once to generate the initial config, then edit it here."));return;}
+    const QString original=QString::fromUtf8(source.readAll());source.close();
+    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Raw Xray JSON — ")+instanceTable_->item(row,0)->text());dialog.resize(900,680);
+    auto* layout=new QVBoxLayout(&dialog);auto* editor=new QPlainTextEdit(&dialog);editor->setLineWrapMode(QPlainTextEdit::NoWrap);editor->setPlainText(original);layout->addWidget(editor);
+    QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);auto* reset=buttons.addButton(QStringLiteral("Use Generated Config"),QDialogButtonBox::ResetRole);layout->addWidget(&buttons);
+    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    connect(&buttons,&QDialogButtonBox::accepted,&dialog,[this,&dialog,editor,overridePath,id]{
+        const QByteArray json=editor->toPlainText().toUtf8();QJsonParseError parseError;const auto document=QJsonDocument::fromJson(json,&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!document.isObject()){QMessageBox::warning(&dialog,QStringLiteral("Invalid JSON"),parseError.errorString());return;}
+        const auto* instance=registry_.find(id);if(!instance)return;
+        const auto validation=XrayAdapter().validateConfig(json);QString localError;
+        if(!validation.valid||!validateLocalInboundPorts(document,*instance,&localError)){QMessageBox::warning(&dialog,QStringLiteral("Invalid Xray config"),validation.valid?localError:validation.error);return;}
+        QSaveFile file(overridePath);if(!file.open(QIODevice::WriteOnly)||file.write(json)!=json.size()||!file.commit()){QMessageBox::critical(&dialog,QStringLiteral("Save failed"),file.errorString());return;}
+        dialog.accept();
+    });
+    connect(reset,&QPushButton::clicked,&dialog,[&dialog,overridePath]{QFile::remove(overridePath);dialog.accept();});
+    dialog.exec();
 }
 
 void MainWindow::viewSelectedInstanceLogs(){
