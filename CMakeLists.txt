@@ -18,6 +18,8 @@ add_library(coredeck_domain
     src/core/core_adapter.h
     src/core/xray_adapter.h
     src/core/xray_adapter.cpp
+    src/core/xray_config_builder.h
+    src/core/xray_config_builder.cpp
     src/core/share_link_parser.h
     src/core/share_link_parser.cpp
     src/infrastructure/instance_repository.h

@@ -4,7 +4,7 @@
 - [x] C++20 / Qt6 / CMake project structure.
 - [x] Instance domain type and in-memory registry.
 - [x] Registry unit tests.
-- [x] First Linux CI build and tests passed.
+- [x] Initial Linux CI build and tests.
 
 ## M1 — Persistent Instance management
 - [x] SQLite repository and initial schema.
@@ -17,22 +17,21 @@
 - [x] Probe the OS for available adjacent SOCKS/HTTP port pairs.
 - [ ] Edit and reorder Instances.
 
-## M2 — Core integration
+## M2 — Xray core integration
 - [x] Define a core adapter contract.
 - [x] Implement Xray executable discovery and command construction.
-- [x] Add structural Xray JSON validation tests.
-- [ ] Generate full per-Instance Xray configurations.
+- [x] Validate core JSON and build per-Instance local SOCKS/HTTP inbounds.
+- [x] Generate VLESS, VMess, Trojan, Shadowsocks, SOCKS, and HTTP outbound configs.
 - [ ] Independent QProcess lifecycle and log capture.
 - [ ] Start/stop/restart and bulk operations.
 
 ## M3 — Profiles, servers, and subscriptions
-- [x] Define independent Profile and Server domain entities.
-- [x] Persist Profiles and profile-scoped server collections.
-- [x] Parse VLESS, VMess, Trojan, and Shadowsocks share links.
-- [x] Persist subscription sources per Profile and update metadata.
+- [x] Independent Profile and Server persistence.
 - [x] Profile tabs and basic server management UI.
-- [x] Import share links into the active Profile.
-- [ ] Subscription HTTP fetch, decoding, and safe refresh workflow.
+- [x] VLESS, VMess, Trojan, and Shadowsocks share-link parsing.
+- [x] Subscription source storage and HTTP refresh.
+- [x] Transactional subscription server replacement to avoid duplicates.
+- [ ] Subscription refresh scheduling and richer provider format support.
 
 ## M4 — Advanced routing
 - [ ] Xray chain builder and validation.

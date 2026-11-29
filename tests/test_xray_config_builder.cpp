@@ -1,0 +1,31 @@
+#include "core/xray_config_builder.h"
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QTest>
+using namespace coredeck;
+class XrayConfigBuilderTests final : public QObject {
+    Q_OBJECT
+private slots:
+    void buildsVlessConfigWithIndependentLocalPorts(){
+        Instance instance;instance.name=QStringLiteral("Work");instance.socksPort=12080;instance.httpPort=12081;
+        Server server;server.name=QStringLiteral("Node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("edge.example.net");server.port=443;
+        server.settingsJson=QStringLiteral(R"({"user":"11111111-1111-4111-8111-111111111111","security":"tls","sni":"cdn.example.net"})");
+        const auto result=XrayConfigBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
+        const auto root=result.document.object();const auto inbounds=root.value(QStringLiteral("inbounds")).toArray();
+        QCOMPARE(inbounds.size(),2);QCOMPARE(inbounds.at(0).toObject().value(QStringLiteral("port")).toInt(),12080);QCOMPARE(inbounds.at(1).toObject().value(QStringLiteral("port")).toInt(),12081);
+        const auto proxy=root.value(QStringLiteral("outbounds")).toArray().first().toObject();QCOMPARE(proxy.value(QStringLiteral("protocol")).toString(),QStringLiteral("vless"));
+    }
+    void buildsTrojanAndShadowsocksOutbounds(){
+        Instance instance;instance.name=QStringLiteral("Default");
+        Server trojan;trojan.name=QStringLiteral("T");trojan.protocol=QStringLiteral("trojan");trojan.address=QStringLiteral("t.example.net");trojan.port=443;trojan.settingsJson=QStringLiteral(R"({"user":"secret"})");
+        auto result=XrayConfigBuilder().build(instance,trojan);QVERIFY2(result.ok,qPrintable(result.error));QCOMPARE(result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject().value(QStringLiteral("protocol")).toString(),QStringLiteral("trojan"));
+        Server ss;ss.name=QStringLiteral("S");ss.protocol=QStringLiteral("shadowsocks");ss.address=QStringLiteral("s.example.net");ss.port=8388;ss.settingsJson=QStringLiteral(R"({"method":"chacha20-ietf-poly1305","password":"secret"})");
+        result=XrayConfigBuilder().build(instance,ss);QVERIFY2(result.ok,qPrintable(result.error));QCOMPARE(result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject().value(QStringLiteral("protocol")).toString(),QStringLiteral("shadowsocks"));
+    }
+    void rejectsMalformedServerSettingsAndUnsupportedProtocols(){
+        Instance instance;instance.name=QStringLiteral("Default");Server server;server.name=QStringLiteral("Broken");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("edge.example.net");server.port=443;server.settingsJson=QStringLiteral("{");
+        QVERIFY(!XrayConfigBuilder().build(instance,server).ok);server.protocol=QStringLiteral("unknown");server.settingsJson=QStringLiteral("{}");QVERIFY(!XrayConfigBuilder().build(instance,server).ok);
+    }
+};
+QTEST_GUILESS_MAIN(XrayConfigBuilderTests)
+#include "test_xray_config_builder.moc"
