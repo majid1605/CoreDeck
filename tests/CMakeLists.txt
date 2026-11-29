@@ -31,6 +31,14 @@ add_test(NAME share_link_parser COMMAND test_share_link_parser)
 
 add_executable(coredeck_xray_smoke_config generate_xray_smoke_config.cpp)
 target_link_libraries(coredeck_xray_smoke_config PRIVATE coredeck_domain Qt6::Core)
+if(COREDECK_XRAY_EXECUTABLE)
+    set(COREDECK_XRAY_SMOKE_CONFIG "${CMAKE_BINARY_DIR}/xray-smoke.json")
+    add_test(NAME xray_smoke_generate
+        COMMAND $<TARGET_FILE:coredeck_xray_smoke_config> "${COREDECK_XRAY_SMOKE_CONFIG}")
+    add_test(NAME xray_smoke_validate
+        COMMAND "${COREDECK_XRAY_EXECUTABLE}" run -test -config "${COREDECK_XRAY_SMOKE_CONFIG}")
+    set_tests_properties(xray_smoke_validate PROPERTIES DEPENDS xray_smoke_generate)
+endif()
 
 qt_add_executable(test_storage_paths test_storage_paths.cpp)
 target_link_libraries(test_storage_paths PRIVATE coredeck_domain Qt6::Test)
