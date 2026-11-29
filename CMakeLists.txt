@@ -52,6 +52,7 @@ target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets)
 
 # The portable bundle is a first-class build output, not a CI-only assembly.
 # Pass -DCOREDECK_XRAY_EXECUTABLE=/path/to/xray to include a pinned Xray binary.
+option(COREDECK_FETCH_XRAY "Download checksum-verified Xray v26.11.9 when no local core is found" ON)
 set(COREDECK_XRAY_EXECUTABLE "" CACHE FILEPATH "Optional Xray executable to bundle")
 set(COREDECK_XRAY_LICENSE "" CACHE FILEPATH "Optional Xray license file to bundle")
 if(NOT COREDECK_XRAY_EXECUTABLE)
@@ -59,7 +60,13 @@ if(NOT COREDECK_XRAY_EXECUTABLE)
     if(COREDECK_DISCOVERED_XRAY)
         set(COREDECK_XRAY_EXECUTABLE "${COREDECK_DISCOVERED_XRAY}" CACHE FILEPATH
             "Optional Xray executable to bundle" FORCE)
+    elseif(COREDECK_FETCH_XRAY)
+        include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchXray.cmake")
+        coredeck_fetch_xray()
     endif()
+endif()
+if(COREDECK_XRAY_EXECUTABLE AND NOT EXISTS "${COREDECK_XRAY_EXECUTABLE}")
+    message(FATAL_ERROR "COREDECK_XRAY_EXECUTABLE does not exist: ${COREDECK_XRAY_EXECUTABLE}")
 endif()
 
 include(GNUInstallDirs)
@@ -112,6 +119,7 @@ endif()
 # Arch/Windows builds identical to the package staging used by release CI.
 set(COREDECK_PORTABLE_DIR "${CMAKE_BINARY_DIR}/dist/CoreDeck-Portable")
 add_custom_target(coredeck_portable ALL
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${COREDECK_PORTABLE_DIR}"
     COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}"
         --config "$<CONFIG>"
         --prefix "${COREDECK_PORTABLE_DIR}"
