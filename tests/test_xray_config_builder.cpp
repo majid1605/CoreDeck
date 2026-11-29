@@ -39,7 +39,7 @@ private slots:
         QCOMPARE(outbounds.size(),4);
         QCOMPARE(outbounds.at(0).toObject().value(QStringLiteral("tag")).toString(),QStringLiteral("chain-0"));
         QCOMPARE(outbounds.at(1).toObject().value(QStringLiteral("tag")).toString(),QStringLiteral("proxy"));
-        QCOMPARE(outbounds.at(1).toObject().value(QStringLiteral("proxySettings")).toObject().value(QStringLiteral("tag")).toString(),QStringLiteral("chain-0"));
+        QCOMPARE(outbounds.at(1).toObject().value(QStringLiteral("streamSettings")).toObject().value(QStringLiteral("sockopt")).toObject().value(QStringLiteral("dialerProxy")).toString(),QStringLiteral("chain-0"));
         QCOMPARE(result.document.object().value(QStringLiteral("routing")).toObject().value(QStringLiteral("rules")).toArray().size(),1);
     }
 
