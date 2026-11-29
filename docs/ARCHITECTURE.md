@@ -1,23 +1,26 @@
 # Architecture
 
 ## Principles
-- Domain rules must not depend on widgets or a specific proxy core.
+- Domain rules do not depend on widgets or a specific proxy core.
 - Each runtime Instance owns a separate child process and generated configuration.
 - UI code calls application services; it does not construct core command lines.
 - Core-specific behavior is isolated behind adapters.
 - Persistence is accessed through repositories, not directly from widgets.
 
 ## Layers
-1. Domain: Instance identity, core type, lifecycle state, Profile and Server value objects.
-2. Application: use cases and orchestration, including Instance creation, port allocation, and runtime lifecycle.
-3. Infrastructure: SQLite repositories, filesystem configuration store, QProcess supervision, and core adapters.
-4. Presentation: Qt Widgets desktop shell.
+1. **Domain** — Instance, Profile, Server, Subscription, core type, and lifecycle state.
+2. **Application** — Instance registry, port allocation, configuration building, and runtime orchestration.
+3. **Infrastructure** — SQLite repositories, filesystem configuration store, QProcess supervision, network subscription fetches, and core adapters.
+4. **Presentation** — Qt Widgets desktop shell with Instance dashboard and Profile workspace tabs.
 
-## Planned core adapter contract
-An adapter exposes capability metadata, configuration validation, configuration generation, executable discovery, and process arguments. The process supervisor owns QProcess lifetime and maps process events to Instance lifecycle state.
+## Runtime isolation
+Every Instance has a stable UUID, independent SOCKS/HTTP ports, a dedicated data directory, a generated core config, and its own QProcess. The selected Profile and Server are persisted with the Instance. Start All uses each Instance's previously saved server selection.
 
-## Isolation boundary
-Each Instance has a stable UUID and dedicated data directory. Its generated config, logs, selected Profile, allocated ports, and child process are scoped to that UUID. Shared UI state must never become shared runtime state accidentally.
+## Core adapter contract
+Adapters provide core type metadata, executable name/discovery, command-line arguments, and configuration validation. Xray is the first adapter. sing-box and external runtime adapters are planned.
+
+## Subscription refresh
+Subscription results are parsed into normalized Server records. A stable UUID is derived from Profile, Subscription, and endpoint data. Refresh replaces the records owned by that Subscription inside a SQLite transaction. If a response contains no valid links or the request fails, the existing server list is retained.
 
 ## Current implementation
-The initial commit contains only the domain Instance value type, an in-memory registry, a minimal Qt shell, and registry unit tests. Persistence and process supervision are future milestones.
+The repository includes Instance/Profile/Server/Subscription persistence, a Qt desktop UI, common share-link parsing, Xray config generation, and asynchronous per-Instance process supervision. The chain builder, advanced JSON editing, traffic observability, backup, and portable packaging are not implemented yet.

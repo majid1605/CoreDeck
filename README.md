@@ -1,27 +1,66 @@
 # CoreDeck
 
-CoreDeck is an independent desktop application for managing multiple isolated proxy environments from one interface.
+CoreDeck is an independent native desktop proxy client designed to manage multiple isolated proxy environments from one application.
 
-This repository is being implemented from a clean start. It does not vendor, fork, or copy source code from another proxy client.
+**Clean-start project:** no source code, assets, documentation, or history from another proxy client is imported into this repository.
 
-## Product direction
-- Multiple independent Instances, each with its own core process, ports, configuration, and lifecycle.
-- Xray is the first supported core; additional adapters are planned behind a stable interface.
-- Separate Profiles/workspaces with their own server collections and subscriptions.
-- Per-instance start, stop, restart, and bulk lifecycle controls.
-- Linux and Windows are target platforms.
+## Implemented foundation
 
-## Technology
-C++20, Qt 6 Widgets, CMake, and Qt Test.
+- C++20, Qt 6 Widgets, CMake.
+- Independent Instances with unique IDs, separate SOCKS/HTTP ports, SQLite persistence, and last-active restoration.
+- Per-Instance Xray configuration generation.
+- Asynchronous process supervision with independent QProcess objects, state transitions, and Start/Stop/Start All/Stop All controls.
+- Profile workspaces with separate server lists and subscription sources.
+- VLESS, VMess, Trojan, and Shadowsocks share-link parsing and bulk import.
+- HTTP(S) subscription refresh with base64 decoding, per-subscription server ownership, and transactional replacement.
+- Automated unit and integration tests through GitHub Actions.
 
-## Build
-Configure with: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-Build with: cmake --build build --parallel
-Test with: ctest --test-dir build --output-on-failure
+## Build on Linux (Arch Linux)
 
-Qt 6 development packages and a C++20 compiler are required.
+Install dependencies:
 
-## Current status
-The first commit establishes the domain model, an in-memory Instance registry, a minimal desktop shell, and unit tests. Core process launching, persistence, profiles, subscriptions, and real proxy traffic are not implemented yet.
+```bash
+sudo pacman -S --needed base-devel cmake ninja qt6-base
+```
 
-See docs/PRODUCT_SPEC.md, docs/ARCHITECTURE.md, and docs/ROADMAP.md.
+Build and test:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+## Build on Windows
+
+Use Visual Studio 2022 C++ tools, CMake, Ninja, and Qt 6 development packages.
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+## Xray runtime
+
+CoreDeck looks for Xray in this order:
+
+1. The `COREDECK_XRAY_PATH` environment variable.
+2. `cores/xray` (or `cores/xray.exe`) next to the application.
+3. The system `PATH`.
+
+Select an Instance in the Instances tab, open a Profile tab, select a server, and use **Start Instance**. The Instance remembers the selected Profile and server. **Start All** starts Instances that already have a saved server selection.
+
+The current implementation generates local SOCKS and HTTP inbounds and starts Xray as a separate child process per Instance. sing-box and external-core runtime support are not implemented yet.
+
+## Current limitations
+
+- The visual chain builder, raw JSON editor, DNS/routing UI, traffic counters, latency tests, persistent log viewer, backup/restore, scheduled subscription refresh, and portable release packages are still planned.
+- The current CI verifies Linux build and tests. Windows CI and packaging are being added separately.
+- A successful CI build does not replace testing against a real Xray binary and real proxy endpoints.
+
+## Project documents
+
+- [Product specification](docs/PRODUCT_SPEC.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md)
