@@ -19,24 +19,23 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         QMessageBox::critical(this, QStringLiteral("CoreDeck storage error"),
             QStringLiteral("Could not create the application data directory."));
     } else {
-        repository_ = std::make_unique<InstanceRepository>(
-            dataDirectory + QStringLiteral("/coredeck.sqlite"));
+        repository_ = std::make_unique<InstanceRepository>(dataDirectory + QStringLiteral("/coredeck.sqlite"));
         if (!repository_->isOpen()) {
             QMessageBox::critical(this, QStringLiteral("CoreDeck database error"), repository_->lastError());
         } else {
-            for (const auto& item : repository_->all()) {
+            const auto savedInstances = repository_->all();
+            for (const auto& item : savedInstances) {
                 QString error;
                 if (!registry_.add(item, &error))
                     QMessageBox::warning(this, QStringLiteral("Invalid saved Instance"),
                         item.name + QStringLiteral(": ") + error);
             }
-            if (registry_.all().isEmpty()) {
+            if (savedInstances.isEmpty()) {
                 Instance initial;
                 initial.name = QStringLiteral("Default");
                 QString error;
-                if (repository_->save(initial) && registry_.add(initial, &error)) {
-                    // Initial workspace created.
-                } else {
+                if (!registry_.add(initial, &error) || !repository_->save(initial)) {
+                    registry_.remove(initial.id);
                     QMessageBox::warning(this, QStringLiteral("Default Instance"),
                         error.isEmpty() ? repository_->lastError() : error);
                 }
@@ -105,6 +104,13 @@ void MainWindow::removeSelectedInstance() {
     const int row = table_->currentRow();
     if (row < 0) return;
     const QUuid id(table_->item(row, 0)->data(Qt::UserRole).toString());
+    const Instance* selected = registry_.find(id);
+    if (!selected) return;
+    if (selected->state != InstanceState::Stopped && selected->state != InstanceState::Failed) {
+        QMessageBox::warning(this, QStringLiteral("Instance is active"),
+            QStringLiteral("Stop the Instance before removing it."));
+        return;
+    }
     if (!repository_ || !repository_->remove(id)) {
         QMessageBox::critical(this, QStringLiteral("Cannot update database"),
             repository_ ? repository_->lastError() : QStringLiteral("Database is unavailable."));

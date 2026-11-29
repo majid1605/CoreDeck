@@ -1,7 +1,6 @@
 #include "infrastructure/instance_repository.h"
 #include <QTemporaryDir>
 #include <QTest>
-
 using namespace coredeck;
 
 class InstanceRepositoryTests final : public QObject {
@@ -36,7 +35,6 @@ private slots:
             QCOMPARE(loaded->httpPort, quint16(12081));
         }
     }
-
     void rejectsDuplicateName() {
         QTemporaryDir directory;
         InstanceRepository repository(directory.filePath(QStringLiteral("db.sqlite")));
@@ -46,19 +44,17 @@ private slots:
         QVERIFY(repository.save(one));
         QVERIFY(!repository.save(two));
     }
-
-    void rejectsPortCollision() {
+    void rejectsPortCollisionWithinAndAcrossKinds() {
         QTemporaryDir directory;
         InstanceRepository repository(directory.filePath(QStringLiteral("db.sqlite")));
         QVERIFY(repository.isOpen());
         Instance one; one.name = QStringLiteral("One");
         Instance two; two.name = QStringLiteral("Two");
-        two.socksPort = one.socksPort;
+        two.socksPort = one.httpPort;
         two.httpPort = 13000;
         QVERIFY(repository.save(one));
         QVERIFY(!repository.save(two));
     }
-
     void deletesExistingInstance() {
         QTemporaryDir directory;
         InstanceRepository repository(directory.filePath(QStringLiteral("db.sqlite")));
@@ -70,6 +66,5 @@ private slots:
         QVERIFY(!repository.remove(item.id));
     }
 };
-
 QTEST_GUILESS_MAIN(InstanceRepositoryTests)
 #include "test_instance_repository.moc"
