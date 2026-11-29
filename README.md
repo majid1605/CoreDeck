@@ -21,22 +21,32 @@ Arch Linux dependencies:
 
 ```bash
 sudo pacman -S --needed base-devel cmake ninja qt6-base
+# Optional: install Xray locally so the portable bundle can include it.
+# sudo pacman -S xray  # only if available from your configured repositories
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
+**Every normal CMake build now assembles a runnable directory at**
+`build/dist/CoreDeck-Portable/`. Launch it with `./CoreDeck` on Linux.
+On Windows, launch `CoreDeck.cmd`. To include a specific Xray binary, pass
+`-DCOREDECK_XRAY_EXECUTABLE=/absolute/path/to/xray` when configuring. The
+optional `-DCOREDECK_XRAY_LICENSE=/path/to/LICENSE` adds its license notice.
+If Xray is not bundled, select an installed executable through Tools > Core Manager.
+
 Windows builds require Visual Studio 2022 C++ tools, CMake, Ninja and Qt 6 for MSVC.
+The same CMake build command creates `build\\dist\\CoreDeck-Portable\\`.
 
 ## Portable packages
 
-The GitHub Actions workflows `.github/workflows/portable-linux.yml` and `.github/workflows/portable-windows.yml` build:
-- Linux x86_64 AppImage and portable directory archive.
+The GitHub Actions workflows use the same CMake portable staging target as local builds:
+- Linux x86_64 AppImage and `CoreDeck-Portable.tar.gz`.
 - Windows x64 portable ZIP.
 
-The workflows bundle Xray-core v26.11.9, verify its archive checksum, validate a generated smoke-test configuration with Xray, deploy the Qt runtime and run the test suite before packaging. Artifacts are available under the corresponding successful GitHub Actions run. A workflow definition is not proof that a particular run or artifact succeeded; check the Actions run status before using a package. Both workflows run on pushes to `master` and can also be started manually from the Actions page.
+The CMake install/deployment step uses Qt's runtime deployment tooling to collect Qt libraries and platform plugins. The package layout contains `bin/`, `cores/`, `data/`, `configs/`, `logs/`, `licenses/`, a portable marker, and a platform launcher. CI supplies pinned Xray-core v26.11.9, verifies its archive checksum, validates a generated configuration with Xray, and runs CTest including a portable-layout check. Artifacts are available under the corresponding successful GitHub Actions run. A workflow definition is not proof that a particular run or artifact succeeded; check the Actions run status before using a package. Both workflows run on pushes to `master` and can also be started manually from the Actions page.
 
-Portable mode stores the SQLite database and mutable data beside the application (or in the AppImage's writable sibling data directory). Keep the entire data directory when backing up a portable installation.
+Portable mode stores the SQLite database and mutable data under `data/` beside the launcher. Keep the entire `data/` directory when backing up or moving a portable installation.
 
 ## Current limitations
 
