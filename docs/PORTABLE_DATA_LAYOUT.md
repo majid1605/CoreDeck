@@ -1,6 +1,6 @@
 # Portable Delivery and Data Storage Design
 
-This document defines the portable package and persistence layout. The first implementation slice adds a shared path resolver and enables portable data paths in the Linux AppImage launcher and Windows ZIP. Full storage-service consolidation, data-aware backup/restore, and package smoke tests remain follow-up work.
+This document defines the portable package and persistence layout. The implementation now includes a shared path resolver, portable launchers/package staging, and one application-owned SQLite connection shared by the Instance and Profile repositories. Data-aware backup/restore and package smoke tests remain follow-up work.
 
 ## 1. Portable package
 
@@ -89,17 +89,17 @@ Linux and Windows artifacts must be built and tested separately. The package smo
 ## 6. Implementation status
 
 - Instance and Profile repositories already persist records in SQLite.
-- The repositories currently open and initialize the same database path through separate repository-owned connections. Consolidation behind one database service is the intended direction.
+- `DatabaseConnection` now owns the single SQLite connection used by both repositories. It enables foreign keys, WAL journaling, `synchronous=NORMAL`, and a 5-second busy timeout before repository schema initialization. Repository constructors accepting a shared `QSqlDatabase` do not close or remove the shared connection.
 - `StoragePaths` now resolves data paths in this order: `COREDECK_PORTABLE_DATA_DIR`, `portable.mode` beside the executable (using adjacent `data/`), then Qt `QStandardPaths::AppDataLocation`.
 - The main window now uses `StoragePaths` for the SQLite database and per-Instance generated config, override config, and process logs.
 - The Windows ZIP workflow creates `portable.mode` and the `data/`, `logs/`, and `licenses/` directories. The Linux AppImage launcher sets `COREDECK_PORTABLE_DATA_DIR` to a writable sibling directory named `<AppImage>.data`; an AppImage cannot safely write into its read-only mounted image.
-- The repositories still own separate SQLite connections and schema initialization. A single shared database service is planned but not yet implemented.
+- Both repositories now share the `DatabaseConnection` owned by the main window. Schema initialization remains repository-specific and idempotent; a versioned migration registry is still needed.
 - The current root `CMakeLists.txt` defines build/test targets but no general-purpose CMake install/package rules; CI assembles the platform artifacts directly.
 - README and dependency documentation mention AppImage and Windows ZIP workflows. Their actual contents and smoke tests must be checked and aligned with this design before claiming portable data support.
 
 ## 7. Remaining work
 
-- Consolidate repository connections and schema migration behind one database service.
+- Add a versioned schema migration registry and move schema upgrades out of repository constructors.
 - Add data-aware backup/restore covering SQLite WAL-safe snapshots, per-Instance JSON, and selected logs.
 - Add a package smoke test for first launch, persistence after restart, and relocation.
 - Produce and verify a Linux portable directory archive in addition to the AppImage.
