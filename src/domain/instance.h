@@ -15,6 +15,7 @@ struct Instance {
     QUuid profileId;
     QUuid serverId;
     QList<QUuid> chainServerIds;
+    bool autoStart{false};
     [[nodiscard]] bool hasValidIdentity() const noexcept { return !id.isNull()&&!name.trimmed().isEmpty(); }
 };
 inline QString coreTypeName(CoreType type){switch(type){case CoreType::Xray:return QStringLiteral("Xray");case CoreType::SingBox:return QStringLiteral("sing-box");case CoreType::External:return QStringLiteral("External");}return QStringLiteral("Unknown");}
