@@ -2,8 +2,8 @@
 #include "application/instance_registry.h"
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/profile_repository.h"
-#include <QMainWindow>
 #include <QHash>
+#include <QMainWindow>
 #include <memory>
 class QTabWidget;
 class QTableWidget;
@@ -22,6 +22,9 @@ private:
     void importServerLinks();
     void removeSelectedServer();
     void refreshProfileServers(const QUuid& profileId);
+    void addSubscription();
+    void removeSelectedSubscription();
+    void refreshProfileSubscriptions(const QUuid& profileId);
     [[nodiscard]] QUuid activeProfileId() const;
     InstanceRegistry registry_;
     std::unique_ptr<InstanceRepository> repository_;
@@ -29,5 +32,6 @@ private:
     QTabWidget* workspaceTabs_{nullptr};
     QTableWidget* instanceTable_{nullptr};
     QHash<QString,QTableWidget*> profileTables_;
+    QHash<QString,QTableWidget*> subscriptionTables_;
 };
 } // namespace coredeck
