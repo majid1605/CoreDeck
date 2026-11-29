@@ -31,7 +31,8 @@
 - [x] Transactional subscription server replacement.
 - [x] Automatic refresh according to each subscription's configured interval.
 - [ ] Provider format compatibility tests.
-- [x] Edit, enable/disable, and reorder servers; server context menu and double-click editing.\n- [x] Duplicate Profile with its subscriptions and servers.
+- [x] Edit, enable/disable, and reorder servers; server context menu and double-click editing.
+- [x] Duplicate Profile with its subscriptions and servers.
 
 ## M4 — Advanced routing
 - [x] Visual Xray chain builder with ordered hop selection and per-Instance persistence.
@@ -41,9 +42,13 @@
 - [x] Xray executable selection, version validation, and persisted custom path in Core Manager.
 
 ## M5 — Operations and delivery
-- [x] Sequential TCP reachability and latency tests with per-server results (clearly labeled TCP, not ICMP).\n- [x] Per-Instance Xray StatsService traffic-counter polling.\n- [x] Selected-Instance HTTP tunnel verification and configurable download/upload measurements through its SOCKS5 inbound.
+- [x] Sequential TCP reachability and latency tests with per-server results (clearly labeled TCP, not ICMP).
+- [x] Per-Instance Xray StatsService traffic-counter polling.
+- [x] Selected-Instance HTTP tunnel verification and configurable download/upload measurements through its SOCKS5 inbound.
 - [ ] Batch tunnel verification for every server in a Profile.
-- [x] Consistent SQLite backup export using VACUUM INTO.\n- [x] Validated restore workflow with schema checks and a pre-restore safety copy.\n- [ ] Crash recovery.
+- [x] Consistent SQLite backup export using VACUUM INTO.
+- [x] Validated restore workflow with schema checks and a pre-restore safety copy.
+- [ ] Crash recovery.
 - [x] Add Linux AppImage packaging workflow (artifact verification pending).
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
 - [ ] Portable package first-launch/restart/relocation smoke tests.
