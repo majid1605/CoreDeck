@@ -18,7 +18,7 @@ private:
     void loadProfiles();void addProfile();void addProfileTab(const Profile&);
     void addServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
     void addSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshProfileSubscriptions(const QUuid&);
-    void startSelectedInstance();void stopSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain();void viewSelectedInstanceLogs();void editRawConfig();
+    void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain();void viewSelectedInstanceLogs();void editRawConfig();
     bool startInstance(const QUuid& id,bool useCurrentSelection);
     void updateRuntimeState(const QUuid& id,InstanceState state);
     [[nodiscard]] QUuid activeProfileId()const;
