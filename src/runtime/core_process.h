@@ -3,7 +3,6 @@
 #include <QObject>
 #include <QProcess>
 #include <QStringList>
-
 namespace coredeck {
 class CoreProcess final : public QObject {
     Q_OBJECT
@@ -26,5 +25,6 @@ private:
     QUuid instanceId_;
     QProcess process_;
     InstanceState state_{InstanceState::Stopped};
+    bool stopRequested_{false};
 };
 } // namespace coredeck
