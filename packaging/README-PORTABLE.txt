@@ -11,6 +11,7 @@ data/ beside the launcher and remains separate from application files.
 
 Portable data:
   data/coredeck.sqlite
+  data/settings/                 (portable application preferences)
   data/instances/<instance-id>/  (config.json, overrides, and core.log)
   data/backups/
   licenses/
