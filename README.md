@@ -77,4 +77,4 @@ The current implementation generates local SOCKS and HTTP inbounds and starts Xr
 - Per-Instance DNS JSON and additional Xray routing rules, persisted in SQLite.
 - Server enable/disable, ordering, double-click editing, and sequential TCP latency tests.\n- Per-Instance live Xray traffic counters (upload/download bytes) queried from the local StatsService.
 
-Backup export is available; restore, sing-box runtime support, and full tunnel-level server verification are not yet implemented.
+Backup export and validated restore are available (restore retains a safety copy); sing-box runtime support and full tunnel-level server verification are not yet implemented.
