@@ -44,7 +44,7 @@ jobs:
           ./xray/xray run -test -config build/xray-smoke.json
       - name: Assemble AppImage AppDir
         run: |
-          mkdir -p AppDir/usr/bin/cores AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/scalable/apps
+          mkdir -p AppDir/usr/bin/cores AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/scalable/apps AppDir/usr/share/licenses
           cp build/coredeck AppDir/usr/bin/coredeck
           cp xray/xray AppDir/usr/bin/cores/xray
           if [ -f xray/geoip.dat ]; then cp xray/geoip.dat AppDir/usr/bin/cores/; fi
