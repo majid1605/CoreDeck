@@ -95,8 +95,21 @@ jobs:
           export PATH="$PWD:$PATH"
           ./linuxdeploy --appdir AppDir --plugin qt --output appimage
           mv CoreDeck-x86_64.AppImage CoreDeck-linux-x86_64.AppImage
+      - name: Assemble portable directory archive
+        run: |
+          mkdir -p CoreDeck-Linux-x86_64-Portable
+          cp -a AppDir/. CoreDeck-Linux-x86_64-Portable/
+          cat > CoreDeck-Linux-x86_64-Portable/CoreDeck <<'EOF'
+          #!/bin/sh
+          HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+          exec "$HERE/AppRun" "$@"
+          EOF
+          chmod +x CoreDeck-Linux-x86_64-Portable/CoreDeck
+          tar -czf CoreDeck-Linux-x86_64-Portable.tar.gz CoreDeck-Linux-x86_64-Portable
       - uses: actions/upload-artifact@v4
         with:
           name: CoreDeck-Linux-x86_64-AppImage
-          path: CoreDeck-linux-x86_64.AppImage
+          path: |
+            CoreDeck-linux-x86_64.AppImage
+            CoreDeck-Linux-x86_64-Portable.tar.gz
           if-no-files-found: error
