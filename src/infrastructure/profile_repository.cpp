@@ -12,7 +12,8 @@ ProfileRepository::ProfileRepository(const QString& databasePath)
     QSqlQuery pragma(database_);if(!pragma.exec(QStringLiteral("PRAGMA foreign_keys = ON"))){lastError_=pragma.lastError().text();return;}
     initializeSchema();
 }
-ProfileRepository::~ProfileRepository(){if(database_.isValid())database_.close();database_=QSqlDatabase();QSqlDatabase::removeDatabase(connectionName_);}
+ProfileRepository::ProfileRepository(const QSqlDatabase& sharedDatabase):database_(sharedDatabase),ownsConnection_(false){if(!database_.isOpen()){lastError_=QStringLiteral("Shared database connection is not open.");return;}initializeSchema();}
+ProfileRepository::~ProfileRepository(){if(ownsConnection_){if(database_.isValid())database_.close();database_=QSqlDatabase();QSqlDatabase::removeDatabase(connectionName_);}}
 bool ProfileRepository::isOpen()const noexcept{return database_.isOpen();}
 QString ProfileRepository::lastError()const{return lastError_;}
 bool ProfileRepository::initializeSchema(){
