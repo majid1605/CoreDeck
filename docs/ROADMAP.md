@@ -4,17 +4,18 @@
 - [x] C++20 / Qt6 / CMake project structure.
 - [x] Instance domain type and in-memory registry.
 - [x] Registry unit tests.
-- [x] Linux CI build and tests passed on the first milestone.
+- [x] First Linux CI build and tests passed.
 
 ## M1 — Persistent Instance management
 - [x] SQLite repository and initial schema.
-- [x] Repository integration tests.
+- [x] Persistence, uniqueness, and port-constraint tests.
 - [x] Load saved Instances at application startup.
 - [x] Create a persisted Default Instance on first launch.
 - [x] Persist Instance creation and deletion.
+- [x] Recover stale runtime states after an unclean exit.
+- [x] Remember and restore the last selected Instance.
+- [x] Probe the OS for available adjacent SOCKS/HTTP port pairs.
 - [ ] Edit and reorder Instances.
-- [ ] Default/last-active Instance selection.
-- [ ] OS-level port availability checks and transactional allocation.
 
 ## M2 — Core process supervision
 - [ ] Xray adapter and executable discovery.
@@ -30,15 +31,11 @@
 
 ## M4 — Advanced routing
 - [ ] Xray chain builder and validation.
-- [ ] Raw JSON editor with unknown-field preservation.
+- [ ] Raw core JSON editor with unknown-field preservation.
 - [ ] Per-Instance DNS and routing rules.
 
-## M5 — Operational UI
+## M5 — Operations and delivery
 - [ ] Dashboard, logs, traffic counters, latency tests.
-- [ ] Backup and restore.
-- [ ] Startup preferences and crash recovery.
-
-## M6 — Delivery
-- [ ] Linux portable AppImage or equivalent.
-- [ ] Windows portable ZIP.
+- [ ] Backup and restore; crash recovery.
+- [ ] Linux portable package and Windows portable ZIP.
 - [ ] End-to-end tests, performance profiling, release documentation.

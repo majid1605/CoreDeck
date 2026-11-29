@@ -1,4 +1,5 @@
 #include "ui/main_window.h"
+#include "application/port_allocator.h"
 #include <QAction>
 #include <QDir>
 #include <QHeaderView>
@@ -64,8 +65,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         const QUuid lastActive(repository_->setting(QStringLiteral("last_active_instance")));
         for (int row = 0; row < table_->rowCount(); ++row) {
             if (QUuid(table_->item(row, 0)->data(Qt::UserRole).toString()) == lastActive) {
-                table_->setCurrentCell(row, 0);
-                break;
+                table_->setCurrentCell(row, 0); break;
             }
         }
     }
@@ -93,16 +93,20 @@ void MainWindow::refreshInstances() {
 void MainWindow::addInstance() {
     if (!repository_ || !repository_->isOpen()) {
         QMessageBox::warning(this, QStringLiteral("Storage unavailable"),
-            QStringLiteral("The database is unavailable; Instances cannot be saved."));
-        return;
+            QStringLiteral("The database is unavailable; Instances cannot be saved.")); return;
     }
     bool accepted = false;
     const QString name = QInputDialog::getText(this, QStringLiteral("New Instance"),
         QStringLiteral("Instance name:"), QLineEdit::Normal, QString(), &accepted);
     if (!accepted) return;
+    PortAllocator allocator;
+    const auto ports = allocator.findAvailable(registry_.all());
+    if (!ports) {
+        QMessageBox::critical(this, QStringLiteral("No free ports"),
+            QStringLiteral("No available adjacent SOCKS/HTTP port pair was found.")); return;
+    }
     Instance item; item.name = name;
-    item.socksPort = static_cast<quint16>(10808 + registry_.all().size() * 2);
-    item.httpPort = static_cast<quint16>(item.socksPort + 1);
+    item.socksPort = ports->socks; item.httpPort = ports->http;
     QString error;
     if (!registry_.add(item, &error)) {
         QMessageBox::warning(this, QStringLiteral("Cannot add Instance"), error); return;
@@ -130,6 +134,11 @@ void MainWindow::removeSelectedInstance() {
     QString error;
     if (!registry_.remove(id, &error)) {
         QMessageBox::warning(this, QStringLiteral("Cannot remove Instance"), error); return;
+    }
+    if (repository_) {
+        const auto remaining = registry_.all();
+        repository_->setSetting(QStringLiteral("last_active_instance"),
+            remaining.isEmpty() ? QString() : remaining.first().id.toString());
     }
     refreshInstances();
 }
