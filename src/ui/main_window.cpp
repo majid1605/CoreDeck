@@ -77,24 +77,27 @@ bool validateLocalInboundPorts(const QJsonDocument& document,const Instance& ins
 QString decodeSubscriptionPayload(const QByteArray& data){QString text=QString::fromUtf8(data).trimmed();if(text.contains(QStringLiteral("://")))return text;QByteArray encoded=text.toLatin1();while(encoded.size()%4!=0)encoded.append('=');const QByteArray decoded=QByteArray::fromBase64(encoded,QByteArray::Base64UrlEncoding|QByteArray::AbortOnBase64DecodingErrors);const QString candidate=QString::fromUtf8(decoded).trimmed();return candidate.contains(QStringLiteral("://"))?candidate:text;}
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
-    setWindowTitle(QStringLiteral("CoreDeck"));resize(1240,780);setMinimumSize(980,620);
+    setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));resize(1280,820);setMinimumSize(1000,640);
     setStyleSheet(QString::fromUtf8(R"STYLE(
-        QMainWindow{background:#101820;color:#e6edf3;}
-        QToolBar{background:#17232e;border:0;border-bottom:1px solid #2a3b49;spacing:7px;padding:8px;}
-        QToolButton{background:transparent;color:#dce7ef;border:1px solid transparent;border-radius:7px;padding:7px 10px;}
-        QToolButton:hover{background:#263b49;border-color:#3a596b;}
-        QMenuBar{background:#131f29;color:#dce7ef;border-bottom:1px solid #2a3b49;}
-        QMenuBar::item{padding:7px 12px;background:transparent;} QMenuBar::item:selected{background:#263b49;border-radius:5px;}
-        QMenu{background:#1b2935;color:#e6edf3;border:1px solid #3a5060;padding:5px;}
-        QMenu::item{padding:7px 28px 7px 12px;border-radius:4px;} QMenu::item:selected{background:#28516a;}
-        QTabWidget::pane{border:1px solid #2a3b49;background:#121d27;top:-1px;}
-        QTabBar::tab{background:#1a2935;color:#aebdca;padding:9px 18px;border:1px solid #2a3b49;border-bottom:0;border-top-left-radius:7px;border-top-right-radius:7px;margin-right:3px;}
-        QTabBar::tab:selected{background:#263d4d;color:#ffffff;border-color:#3c718c;}
-        QTableWidget{background:#14212c;alternate-background-color:#192936;color:#e3edf4;gridline-color:#293b49;border:1px solid #2a3b49;selection-background-color:#28516a;selection-color:white;}
-        QHeaderView::section{background:#1c2d3a;color:#c8d7e2;padding:8px;border:0;border-right:1px solid #304554;border-bottom:1px solid #304554;font-weight:600;}
-        QStatusBar{background:#17232e;color:#aebdca;border-top:1px solid #2a3b49;}
-        QLineEdit,QSpinBox,QComboBox,QPlainTextEdit{background:#101a23;color:#e6edf3;border:1px solid #3a5060;border-radius:5px;padding:6px;}
-        QPushButton{background:#24536c;color:white;border:1px solid #39718c;border-radius:6px;padding:7px 14px;} QPushButton:hover{background:#2d6887;}
+        QMainWindow{background:#0b1220;color:#e7eef7;}
+        QToolBar#primaryToolBar{background:#111c2c;border:0;border-bottom:1px solid #26384d;spacing:10px;padding:10px 12px;}
+        QToolBar::separator{background:#30445a;width:1px;margin:5px 7px;}
+        QToolButton{background:transparent;color:#dce8f4;border:1px solid transparent;border-radius:8px;padding:8px 11px;font-weight:600;}
+        QToolButton:hover{background:#1c3447;border-color:#2b5366;}
+        QToolButton:pressed{background:#164e63;border-color:#2dd4bf;}
+        QMenuBar{background:#0f1928;color:#dce8f4;border-bottom:1px solid #26384d;}
+        QMenuBar::item{padding:8px 13px;background:transparent;} QMenuBar::item:selected{background:#1d3448;border-radius:6px;}
+        QMenu{background:#142236;color:#e7eef7;border:1px solid #30445a;padding:6px;}
+        QMenu::item{padding:8px 30px 8px 13px;border-radius:5px;} QMenu::item:selected{background:#155e75;color:white;}
+        QTabWidget::pane{border:1px solid #26384d;background:#0f1a2a;top:-1px;}
+        QTabBar::tab{background:#142236;color:#aebfd1;padding:10px 20px;border:1px solid #26384d;border-bottom:0;border-top-left-radius:9px;border-top-right-radius:9px;margin-right:4px;}
+        QTabBar::tab:selected{background:#1b3448;color:#ffffff;border-color:#2dd4bf;}
+        QTableWidget{background:#101d2e;alternate-background-color:#14243a;color:#e3edf7;gridline-color:#26384d;border:1px solid #26384d;selection-background-color:#155e75;selection-color:white;alternate-background-color:#132238;}
+        QHeaderView::section{background:#192b40;color:#d0deec;padding:10px;border:0;border-right:1px solid #2b4058;border-bottom:1px solid #2b4058;font-weight:700;}
+        QStatusBar{background:#111c2c;color:#afc0d2;border-top:1px solid #26384d;padding:4px;}
+        QLineEdit,QSpinBox,QComboBox,QPlainTextEdit{background:#0c1726;color:#e7eef7;border:1px solid #344a63;border-radius:7px;padding:8px;}
+        QPushButton{background:#0f6475;color:white;border:1px solid #1c8790;border-radius:8px;padding:8px 16px;font-weight:600;} QPushButton:hover{background:#147d89;}
+        QPushButton:pressed{background:#0b4d60;}
     )STYLE"));
     const QString dataDirectory=StoragePaths::dataDirectory();
     if(!QDir().mkpath(dataDirectory)) {
@@ -170,7 +173,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     addSubscriptionAction->setToolTip(QStringLiteral("Add a subscription to the active Profile"));
     refreshSubscriptionsAction->setToolTip(QStringLiteral("Refresh subscriptions"));
     tunnelTestAction->setToolTip(QStringLiteral("Measure traffic through the selected Instance SOCKS5 proxy"));
-        auto* fileMenu=menuBar()->addMenu(QStringLiteral("&File"));
+    auto* fileMenu=menuBar()->addMenu(QStringLiteral("&File"));
     fileMenu->addAction(addInstanceAction);fileMenu->addAction(duplicateInstanceAction);fileMenu->addAction(editInstanceAction);fileMenu->addAction(removeInstanceAction);fileMenu->addSeparator();fileMenu->addAction(startAction);fileMenu->addAction(stopAction);fileMenu->addAction(restartAction);fileMenu->addSeparator();fileMenu->addAction(startAllAction);fileMenu->addAction(stopAllAction);fileMenu->addSeparator();
     auto* backupMenuAction=fileMenu->addAction(QStringLiteral("Backup Data…"));connect(backupMenuAction,&QAction::triggered,this,[this]{backupData();});
     auto* restoreMenuAction=fileMenu->addAction(QStringLiteral("Restore Backup…"));connect(restoreMenuAction,&QAction::triggered,this,[this]{restoreData();});
