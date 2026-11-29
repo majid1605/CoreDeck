@@ -106,6 +106,7 @@ install(DIRECTORY DESTINATION cores)
 install(DIRECTORY DESTINATION data)
 install(DIRECTORY DESTINATION data/instances)
 install(DIRECTORY DESTINATION data/backups)
+install(DIRECTORY DESTINATION data/settings)
 install(DIRECTORY DESTINATION licenses)
 
 configure_file(
