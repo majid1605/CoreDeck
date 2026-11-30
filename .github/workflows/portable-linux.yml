@@ -26,9 +26,7 @@ jobs:
           cache: true
       - name: Configure
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCOREDECK_XRAY_EXECUTABLE="$PWD/xray/xray" \
-            -DCOREDECK_XRAY_LICENSE="$PWD/Xray-LICENSE.txt"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build (also assembles dist/CoreDeck-Portable)
         run: cmake --build build --parallel 2
       - name: Test
