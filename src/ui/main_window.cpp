@@ -461,7 +461,7 @@ void MainWindow::restartSelectedInstance(){
         process->stop();
         return;
     }
-    startInstance(id,true);
+    startInstance(id,false);
 }
 
 void MainWindow::startAllInstances(){for(const auto& x:registry_.all())startInstance(x.id,false);}
@@ -537,9 +537,11 @@ void MainWindow::scheduleCrashRecovery(const QUuid& id){
     });
 }
 void MainWindow::buildChain(){
-    const int row=instanceTable_->currentRow();const QUuid profileId=activeProfileId();
-    if(row<0||profileId.isNull()||!profileRepository_||!repository_){QMessageBox::information(this,QStringLiteral("Select Instance and Profile"),QStringLiteral("Select an Instance, open a Profile, then build its chain."));return;}
+    const int row=instanceTable_->currentRow();
+    if(row<0||!profileRepository_||!repository_){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance first."));return;}
     const QUuid instanceId(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* saved=registry_.find(instanceId);if(!saved)return;
+    const QUuid profileId=saved->profileId;
+    if(profileId.isNull()){QMessageBox::information(this,QStringLiteral("Assign a Profile"),QStringLiteral("Edit this Instance and select its Profile before building a chain."));return;}
     const auto servers=profileRepository_->servers(profileId);if(servers.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A chain requires at least two servers in this Profile."));return;}
     QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Xray Chain Builder"));dialog.resize(560,500);auto* layout=new QVBoxLayout(&dialog);
     layout->addWidget(new QLabel(QStringLiteral("Check nodes to include. Drag checked rows to set hop order (top = entry, bottom = exit)."),&dialog));
