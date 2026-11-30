@@ -48,6 +48,16 @@ else()
         "${PORTABLE_DIR}/plugins/sqldrivers/libqsqlite.so"
         "${PORTABLE_DIR}/bin/sqldrivers/libqsqlite.so"
     )
+    set(_wayland_platform_candidates
+        "${PORTABLE_DIR}/plugins/platforms/libqwayland-egl.so"
+        "${PORTABLE_DIR}/plugins/platforms/libqwayland-generic.so"
+        "${PORTABLE_DIR}/bin/platforms/libqwayland-egl.so"
+        "${PORTABLE_DIR}/bin/platforms/libqwayland-generic.so"
+    )
+    set(_wayland_shell_candidates
+        "${PORTABLE_DIR}/plugins/wayland-shell-integration/libxdg-shell.so"
+        "${PORTABLE_DIR}/bin/wayland-shell-integration/libxdg-shell.so"
+    )
 endif()
 
 if(NOT EXISTS "${_launcher}")
@@ -89,6 +99,28 @@ else()
     endforeach()
     if(NOT _sqlite_found)
         message(FATAL_ERROR "Qt SQLite driver plugin was not deployed into the portable tree.")
+    endif()
+endif()
+
+# A deployed Wayland QPA plugin is not usable on desktop compositors
+# without the separate xdg-shell integration plugin.
+set(_wayland_platform_found FALSE)
+foreach(_plugin IN LISTS _wayland_platform_candidates)
+    if(EXISTS "${_plugin}")
+        set(_wayland_platform_found TRUE)
+        break()
+    endif()
+endforeach()
+if(_wayland_platform_found)
+    set(_wayland_shell_found FALSE)
+    foreach(_plugin IN LISTS _wayland_shell_candidates)
+        if(EXISTS "${_plugin}")
+            set(_wayland_shell_found TRUE)
+            break()
+        endif()
+    endforeach()
+    if(NOT _wayland_shell_found)
+        message(FATAL_ERROR "Qt Wayland platform plugin is present but xdg-shell integration is missing.")
     endif()
 endif()
 
