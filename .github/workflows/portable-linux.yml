@@ -78,8 +78,6 @@ jobs:
           else
             export COREDECK_PORTABLE_DATA_DIR="${HERE}/usr/bin/data"
           fi
-          if [ -x "${HERE}/usr/bin/cores/xray" ]; then
-          fi
           mkdir -p "$COREDECK_PORTABLE_DATA_DIR"
           exec "$HERE/usr/bin/coredeck" "$@"
           EOF

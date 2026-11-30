@@ -89,16 +89,8 @@ endif()
 option(COREDECK_FETCH_XRAY "Download checksum-verified Xray v26.11.9 when no local core is found" OFF)
 set(COREDECK_XRAY_EXECUTABLE "" CACHE FILEPATH "Optional Xray executable to bundle")
 set(COREDECK_XRAY_LICENSE "" CACHE FILEPATH "Optional Xray license file to bundle")
-if(NOT COREDECK_XRAY_EXECUTABLE)
-    find_program(COREDECK_DISCOVERED_XRAY NAMES xray xray.exe)
-    if(COREDECK_DISCOVERED_XRAY)
-        set(COREDECK_XRAY_EXECUTABLE "${COREDECK_DISCOVERED_XRAY}" CACHE FILEPATH
-            "Optional Xray executable to bundle" FORCE)
-    elseif(COREDECK_FETCH_XRAY)
-        include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchXray.cmake")
-        coredeck_fetch_xray()
-    endif()
-endif()
+# No automatic core discovery or download: the portable package stays core-free by default.
+
 if(COREDECK_XRAY_EXECUTABLE)
     if(NOT EXISTS "${COREDECK_XRAY_EXECUTABLE}")
         message(FATAL_ERROR "COREDECK_XRAY_EXECUTABLE does not exist: ${COREDECK_XRAY_EXECUTABLE}")
