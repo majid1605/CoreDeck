@@ -24,17 +24,9 @@ jobs:
           target: desktop
           arch: win64_msvc2022_64
           cache: true
-      - name: Download and verify pinned Xray core
-        shell: pwsh
-        run: |
-          Invoke-WebRequest https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-win7-64.zip -OutFile xray.zip
-          $actual = (Get-FileHash xray.zip -Algorithm SHA256).Hash.ToLower()
-          if ($actual -ne "df87ef380c58d3e2286b4e49834f4b6a4819a8155ebf9124b4610b0d8148af7e") { throw "Xray archive checksum mismatch: $actual" }
-          Expand-Archive xray.zip -DestinationPath xray -Force
-          Invoke-WebRequest https://raw.githubusercontent.com/XTLS/Xray-core/v26.11.9/LICENSE -OutFile Xray-LICENSE.txt
       - name: Configure
         shell: pwsh
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCOREDECK_XRAY_EXECUTABLE=$env:GITHUB_WORKSPACE\xray\xray.exe" "-DCOREDECK_XRAY_LICENSE=$env:GITHUB_WORKSPACE\Xray-LICENSE.txt"
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build (also assembles dist/CoreDeck-Portable)
         run: cmake --build build --parallel 2
       - name: Test
@@ -52,11 +44,6 @@ jobs:
           Get-Process coredeck -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not (Test-Path "$portable\data\coredeck.sqlite")) { throw "Portable SQLite database was not created." }
           if (-not (Test-Path "$portable\data\settings")) { throw "Portable settings directory is missing." }
-      - name: Validate generated chain with Xray
-        shell: pwsh
-        run: |
-          .\build\coredeck_xray_smoke_config.exe build/xray-smoke.json
-          .\xray\xray.exe run -test -config build/xray-smoke.json
       - name: Create portable ZIP
         shell: pwsh
         run: Compress-Archive -Path build/dist/CoreDeck-Portable/* -DestinationPath CoreDeck-Windows-x64-Portable.zip -Force

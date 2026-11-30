@@ -62,3 +62,7 @@
 - [x] Compact toolbar with primary actions; advanced actions remain in menus.
 - [x] Xray Core Manager with executable selection and version validation.
 - [ ] Core catalogue, checksum-managed core updates, and sing-box adapter.
+
+
+## Packaging policy
+- Core binaries are excluded from default Linux and Windows portable downloads. Users place their own cores in `cores/` or configure an executable path.

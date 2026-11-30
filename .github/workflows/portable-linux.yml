@@ -24,14 +24,6 @@ jobs:
           target: desktop
           arch: gcc_64
           cache: true
-      - name: Download and verify pinned Xray core
-        run: |
-          wget -q https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip -O xray.zip
-          echo "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  xray.zip" | sha256sum -c -
-          mkdir -p xray
-          unzip -o xray.zip -d xray
-          chmod +x xray/xray
-          curl -fsSL https://raw.githubusercontent.com/XTLS/Xray-core/v26.11.9/LICENSE -o Xray-LICENSE.txt
       - name: Configure
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -55,19 +47,10 @@ jobs:
           fi
           test -s "$portable/data/coredeck.sqlite"
           test -d "$portable/data/settings"
-      - name: Validate generated chain with Xray
-        run: |
-          build/tests/coredeck_xray_smoke_config build/xray-smoke.json
-          ./xray/xray run -test -config build/xray-smoke.json
       - name: Assemble AppImage AppDir
         run: |
           mkdir -p AppDir/usr/bin/cores AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/scalable/apps AppDir/usr/share/licenses
           cp build/coredeck AppDir/usr/bin/coredeck
-          cp xray/xray AppDir/usr/bin/cores/xray
-          if [ -f xray/geoip.dat ]; then cp xray/geoip.dat AppDir/usr/bin/cores/; fi
-          if [ -f xray/geosite.dat ]; then cp xray/geosite.dat AppDir/usr/bin/cores/; fi
-          cp Xray-LICENSE.txt AppDir/usr/share/licenses/Xray-LICENSE.txt
-          printf 'Bundled Xray-core v26.11.9.\nLicense: MPL-2.0.\nSource: https://github.com/XTLS/Xray-core/tree/v26.11.9\n' > AppDir/usr/bin/cores/README.txt
           mkdir -p AppDir/usr/bin/data/instances AppDir/usr/bin/data/backups AppDir/usr/bin/logs
           : > AppDir/usr/bin/portable.mode
           cat > AppDir/usr/share/applications/coredeck.desktop <<'EOF'
@@ -96,7 +79,6 @@ jobs:
             export COREDECK_PORTABLE_DATA_DIR="${HERE}/usr/bin/data"
           fi
           if [ -x "${HERE}/usr/bin/cores/xray" ]; then
-            export COREDECK_XRAY_PATH="${HERE}/usr/bin/cores/xray"
           fi
           mkdir -p "$COREDECK_PORTABLE_DATA_DIR"
           exec "$HERE/usr/bin/coredeck" "$@"

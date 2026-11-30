@@ -85,8 +85,8 @@ if(_coredeck_runtime_plugins)
 endif()
 
 # The portable bundle is a first-class build output, not a CI-only assembly.
-# Pass -DCOREDECK_XRAY_EXECUTABLE=/path/to/xray to include a pinned Xray binary.
-option(COREDECK_FETCH_XRAY "Download checksum-verified Xray v26.11.9 when no local core is found" ON)
+# Core binaries are excluded by default to keep downloads small; users supply their own cores.
+option(COREDECK_FETCH_XRAY "Download checksum-verified Xray v26.11.9 when no local core is found" OFF)
 set(COREDECK_XRAY_EXECUTABLE "" CACHE FILEPATH "Optional Xray executable to bundle")
 set(COREDECK_XRAY_LICENSE "" CACHE FILEPATH "Optional Xray license file to bundle")
 if(NOT COREDECK_XRAY_EXECUTABLE)
