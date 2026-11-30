@@ -13,7 +13,12 @@ CoreProcess::CoreProcess(QUuid instanceId,QObject* parent):QObject(parent),insta
             // QProcess does not emit finished() when the executable cannot start.
             // Emit the same lifecycle completion signal so crash recovery and
             // observers see one consistent terminal event.
-            emit finished(-1,QProcess::CrashExit);
+            // Defer completion to the next event-loop turn. FailedToStart can
+            // be reported synchronously on Windows, while callers attach their
+            // lifecycle observers immediately after start() returns.
+            QTimer::singleShot(0, this, [this] {
+                emit finished(-1, QProcess::CrashExit);
+            });
         }
     });
     connect(&process_,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,
