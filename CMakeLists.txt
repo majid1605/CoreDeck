@@ -15,6 +15,10 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Sql Network Test)
+# Wayland shell integrations are separate Qt plugins. Load the optional module
+# when present so the deployment tool can import and bundle xdg-shell alongside
+# the Wayland QPA platform plugin. Windows and X11-only builds remain supported.
+find_package(Qt6 COMPONENTS WaylandClient QUIET)
 qt_standard_project_setup()
 
 add_library(coredeck_domain
@@ -70,6 +74,7 @@ foreach(_plugin_target
     Qt6::QWindowsIntegrationPlugin
     Qt6::QXcbIntegrationPlugin
     Qt6::QWaylandIntegrationPlugin
+    Qt6::QWaylandXdgShellIntegrationPlugin
 )
     if(TARGET ${_plugin_target})
         list(APPEND _coredeck_runtime_plugins ${_plugin_target})
