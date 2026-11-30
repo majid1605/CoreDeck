@@ -12,6 +12,7 @@
 class QNetworkAccessManager;
 class QTabWidget;
 class QTableWidget;
+class QLabel;
 namespace coredeck {
 class MainWindow final:public QMainWindow{
 public:
