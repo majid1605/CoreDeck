@@ -8,6 +8,25 @@ file(MAKE_DIRECTORY
     "${_portable_root}/licenses"
 )
 
+# Bundle Qt's xdg-shell integration when the selected Qt SDK provides it.
+# Some SDKs ship the Wayland QPA platform plugin without this separate plugin;
+# in that case remove the unusable QPA plugin and make the launcher use XWayland.
+set(_xdg_shell_source [==[@COREDECK_QT_PLUGIN_DIR@/wayland-shell-integration/libxdg-shell.so]==])
+if(_xdg_shell_source AND EXISTS "${_xdg_shell_source}")
+    file(MAKE_DIRECTORY "${_portable_root}/plugins/wayland-shell-integration")
+    file(COPY_FILE "${_xdg_shell_source}" "${_portable_root}/plugins/wayland-shell-integration/libxdg-shell.so" ONLY_IF_DIFFERENT)
+else()
+    foreach(_wayland_qpa
+        "${_portable_root}/plugins/platforms/libqwayland-egl.so"
+        "${_portable_root}/plugins/platforms/libqwayland-generic.so"
+        "${_portable_root}/bin/platforms/libqwayland-egl.so"
+        "${_portable_root}/bin/platforms/libqwayland-generic.so")
+        if(EXISTS "${_wayland_qpa}")
+            file(REMOVE "${_wayland_qpa}")
+        endif()
+    endforeach()
+endif()
+
 set(_xray_source [==[@COREDECK_XRAY_EXECUTABLE@]==])
 set(_xray_license [==[@COREDECK_XRAY_LICENSE@]==])
 if(_xray_source AND EXISTS "${_xray_source}" AND NOT IS_DIRECTORY "${_xray_source}")
@@ -49,6 +68,9 @@ HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 export COREDECK_PORTABLE_DATA_DIR="$HERE/data"
 if [ -x "$HERE/cores/xray" ]; then
     export COREDECK_XRAY_PATH="$HERE/cores/xray"
+fi
+if [ ! -f "$HERE/plugins/wayland-shell-integration/libxdg-shell.so" ]; then
+    export QT_QPA_PLATFORM=xcb
 fi
 exec "$HERE/bin/coredeck" "$@"
 ]=])

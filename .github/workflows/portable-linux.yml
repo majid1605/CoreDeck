@@ -77,6 +77,9 @@ jobs:
             export COREDECK_PORTABLE_DATA_DIR="${HERE}/usr/bin/data"
           fi
           mkdir -p "$COREDECK_PORTABLE_DATA_DIR"
+          if ! find "$HERE/usr" -path "*/wayland-shell-integration/libxdg-shell.so" -print -quit | grep -q .; then
+            export QT_QPA_PLATFORM=xcb
+          fi
           exec "$HERE/usr/bin/coredeck" "$@"
           EOF
           chmod +x AppDir/AppRun

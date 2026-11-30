@@ -109,6 +109,8 @@ if(COREDECK_XRAY_EXECUTABLE)
 endif()
 
 include(GNUInstallDirs)
+get_filename_component(_coredeck_qt_prefix "${Qt6_DIR}/../../.." ABSOLUTE)
+set(COREDECK_QT_PLUGIN_DIR "${_coredeck_qt_prefix}/plugins")
 install(TARGETS coredeck
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     BUNDLE DESTINATION .
