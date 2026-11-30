@@ -12,7 +12,7 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 - Xray executable discovery, bundled-core lookup, environment override and a Core Manager to select and validate an Xray executable.
 - TCP endpoint reachability/latency checks. These are TCP connection timings, not ICMP ping.
 - HTTP download and POST upload measurements routed through the selected Instance's local SOCKS5 proxy. Test endpoints are configurable; upload requires an endpoint that accepts HTTP POST.
-- Per-Instance process logs, traffic counters through Xray StatsService, and SQLite backup/restore.
+- Per-Instance process logs with bounded rotation, traffic counters through Xray StatsService, bounded automatic recovery after unexpected core exits, and SQLite backup/restore.
 - Standard File/View/Profiles/Tools menus and a compact primary-action toolbar. Toolbar appearance (icon + text, icons only, text only, hidden) is configurable and persisted.
 
 ## Build from source
