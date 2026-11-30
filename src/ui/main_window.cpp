@@ -347,23 +347,64 @@ void MainWindow::addProfile(){if(!profileRepository_)return;bool ok=false;const 
 QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->currentIndex()==0)return {};return QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());}
 void MainWindow::refreshProfileServers(const QUuid& id){if(!profileRepository_)return;auto* t=profileTables_.value(id.toString(QUuid::WithoutBraces),nullptr);if(!t)return;const auto list=profileRepository_->servers(id);t->setRowCount(list.size());for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.protocol));t->setItem(r,2,new QTableWidgetItem(x.address));t->setItem(r,3,new QTableWidgetItem(QString::number(x.port)));t->setItem(r,4,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));t->setItem(r,5,new QTableWidgetItem(latencyResults_.value(x.id,QStringLiteral("Not tested"))));t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));}}
 void MainWindow::refreshProfileSubscriptions(const QUuid& id){if(!profileRepository_)return;auto* t=subscriptionTables_.value(id.toString(QUuid::WithoutBraces),nullptr);if(!t)return;const auto list=profileRepository_->subscriptions(id);t->setRowCount(list.size());for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.url));t->setItem(r,2,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));t->setItem(r,3,new QTableWidgetItem(QString::number(x.updateIntervalMinutes)));t->setItem(r,4,new QTableWidgetItem(x.lastUpdatedUtc));t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));}}
-void MainWindow::addServer(){
-    const QUuid pid=activeProfileId();
-    if(pid.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}
-    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Add Server"));QFormLayout form(&dialog);
-    QLineEdit name(&dialog),address(&dialog);QComboBox protocol(&dialog);QSpinBox port(&dialog);QPlainTextEdit settings(&dialog);
+bool MainWindow::editServerDialog(Server& server,bool creating){
+    QDialog dialog(this);dialog.setWindowTitle(creating?QStringLiteral("Add Server"):QStringLiteral("Edit Server"));dialog.resize(560,640);
+    auto* outer=new QVBoxLayout(&dialog);auto* form=new QFormLayout;outer->addLayout(form);
+    QLineEdit name(&dialog),address(&dialog);QComboBox protocol(&dialog);QSpinBox port(&dialog);
     protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http")});
-    port.setRange(1,65535);port.setValue(443);settings.setPlainText(QStringLiteral("{}"));settings.setMinimumHeight(130);
-    settings.setPlaceholderText(QStringLiteral("VLESS: {\"user\":\"UUID\",\"security\":\"tls\",\"sni\":\"host\"}\nVMess: {\"id\":\"UUID\",\"aid\":0,\"net\":\"tcp\"}\nTrojan: {\"user\":\"password\"}\nShadowsocks: {\"method\":\"chacha20-ietf-poly1305\",\"password\":\"secret\"}"));
-    form.addRow(QStringLiteral("Name"),&name);form.addRow(QStringLiteral("Protocol"),&protocol);form.addRow(QStringLiteral("Address"),&address);form.addRow(QStringLiteral("Port"),&port);form.addRow(QStringLiteral("Protocol settings (JSON)"),&settings);
-    QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);form.addRow(&buttons);
-    connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    if(dialog.exec()!=QDialog::Accepted)return;
-    QJsonParseError parseError;const auto document=QJsonDocument::fromJson(settings.toPlainText().toUtf8(),&parseError);
-    if(parseError.error!=QJsonParseError::NoError||!document.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid settings JSON"),parseError.errorString());return;}
-    Server server;server.profileId=pid;server.name=name.text();server.protocol=protocol.currentText();server.address=address.text();server.port=static_cast<quint16>(port.value());server.settingsJson=QString::fromUtf8(document.toJson(QJsonDocument::Compact));
-    if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Cannot save Server"),profileRepository_->lastError());return;}
-    refreshProfileServers(pid);
+    name.setText(server.name);address.setText(server.address);port.setRange(1,65535);port.setValue(server.port?server.port:443);protocol.setCurrentText(server.protocol.isEmpty()?QStringLiteral("vless"):server.protocol);
+    form->addRow(QStringLiteral("Name"),&name);form->addRow(QStringLiteral("Protocol"),&protocol);form->addRow(QStringLiteral("Server address"),&address);form->addRow(QStringLiteral("Port"),&port);
+    QJsonParseError jsonError;const auto initialDoc=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&jsonError);const QJsonObject initial=jsonError.error==QJsonParseError::NoError&&initialDoc.isObject()?initialDoc.object():QJsonObject{};
+    QHash<QString,QWidget*> fields;QHash<QString,QWidget*> labels;
+    auto addText=[&](const QString& key,const QString& caption,const QString& fallback,bool secret=false){auto* edit=new QLineEdit(&dialog);edit->setText(initial.value(key).toString(fallback));if(secret)edit->setEchoMode(QLineEdit::Password);form->addRow(caption,edit);fields.insert(key,edit);labels.insert(key,form->labelForField(edit));return edit;};
+    auto addChoice=[&](const QString& key,const QString& caption,const QStringList& choices,const QString& fallback){auto* combo=new QComboBox(&dialog);combo->addItems(choices);combo->setCurrentText(initial.value(key).toString(fallback));form->addRow(caption,combo);fields.insert(key,combo);labels.insert(key,form->labelForField(combo));return combo;};
+    addText(QStringLiteral("user"),QStringLiteral("User ID / Username"),QString(),false);
+    addText(QStringLiteral("id"),QStringLiteral("VMess UUID"),QString(),false);
+    addText(QStringLiteral("password"),QStringLiteral("Password"),QString(),true);
+    addText(QStringLiteral("flow"),QStringLiteral("VLESS flow"),QString());
+    addChoice(QStringLiteral("net"),QStringLiteral("Transport"),{QStringLiteral("tcp"),QStringLiteral("ws"),QStringLiteral("grpc")},QStringLiteral("tcp"));
+    addChoice(QStringLiteral("security"),QStringLiteral("Transport security"),{QStringLiteral("none"),QStringLiteral("tls"),QStringLiteral("reality")},server.protocol==QStringLiteral("trojan")?QStringLiteral("tls"):QStringLiteral("none"));
+    addText(QStringLiteral("sni"),QStringLiteral("SNI / Server name"),QString());
+    addChoice(QStringLiteral("fp"),QStringLiteral("TLS fingerprint"),{QStringLiteral("chrome"),QStringLiteral("firefox"),QStringLiteral("safari"),QStringLiteral("edge"),QStringLiteral("randomized")},QStringLiteral("chrome"));
+    addText(QStringLiteral("pbk"),QStringLiteral("Reality public key"),QString());
+    addText(QStringLiteral("sid"),QStringLiteral("Reality short ID"),QString());
+    addText(QStringLiteral("spx"),QStringLiteral("Reality spiderX"),QStringLiteral("/"));
+    addText(QStringLiteral("path"),QStringLiteral("WebSocket path"),QStringLiteral("/"));
+    addText(QStringLiteral("host"),QStringLiteral("Host header"),QString());
+    addText(QStringLiteral("serviceName"),QStringLiteral("gRPC service name"),QString());
+    addText(QStringLiteral("aid"),QStringLiteral("Alter ID"),QStringLiteral("0"));
+    addChoice(QStringLiteral("scy"),QStringLiteral("VMess encryption"),{QStringLiteral("auto"),QStringLiteral("aes-128-gcm"),QStringLiteral("chacha20-poly1305"),QStringLiteral("none")},QStringLiteral("auto"));
+    addChoice(QStringLiteral("method"),QStringLiteral("Shadowsocks method"),{QStringLiteral("2022-blake3-aes-128-gcm"),QStringLiteral("2022-blake3-aes-256-gcm"),QStringLiteral("2022-blake3-chacha20-poly1305"),QStringLiteral("chacha20-ietf-poly1305"),QStringLiteral("aes-128-gcm"),QStringLiteral("aes-256-gcm")},QStringLiteral("chacha20-ietf-poly1305"));
+    auto* insecure=new QCheckBox(QStringLiteral("Allow insecure TLS certificate"),&dialog);insecure->setChecked(initial.value(QStringLiteral("allowInsecure")).toBool(false));form->addRow(QString(),insecure);fields.insert(QStringLiteral("allowInsecure"),insecure);labels.insert(QStringLiteral("allowInsecure"),form->labelForField(insecure));
+    const QHash<QString,QStringList> visible{
+        {QStringLiteral("vless"),{QStringLiteral("user"),QStringLiteral("flow"),QStringLiteral("net"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("pbk"),QStringLiteral("sid"),QStringLiteral("spx"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
+        {QStringLiteral("vmess"),{QStringLiteral("id"),QStringLiteral("aid"),QStringLiteral("scy"),QStringLiteral("net"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
+        {QStringLiteral("trojan"),{QStringLiteral("password"),QStringLiteral("net"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
+        {QStringLiteral("shadowsocks"),{QStringLiteral("method"),QStringLiteral("password")}},
+        {QStringLiteral("socks"),{QStringLiteral("user"),QStringLiteral("password")}},
+        {QStringLiteral("http"),{QStringLiteral("user"),QStringLiteral("password")}}
+    };
+    auto updateFields=[&](const QString& selected){const QSet<QString> active(visible.value(selected).cbegin(),visible.value(selected).cend());for(auto it=fields.cbegin();it!=fields.cend();++it){const bool show=active.contains(it.key());it.value()->setVisible(show);if(labels.value(it.key()))labels.value(it.key())->setVisible(show);}};
+    QObject::connect(&protocol,&QComboBox::currentTextChanged,&dialog,updateFields);updateFields(protocol.currentText());
+    auto* note=new QLabel(QStringLiteral("Choose the protocol first. Only the settings used by that protocol are shown. You can paste a share link from the Profile toolbar for automatic setup."),&dialog);note->setWordWrap(true);note->setStyleSheet(QStringLiteral("color:#8fa4ba;"));outer->addWidget(note);
+    auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);outer->addWidget(buttons);QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    if(dialog.exec()!=QDialog::Accepted)return false;
+    const QString selectedProtocol=protocol.currentText();const QString host=address.text().trimmed();const QString serverName=name.text().trimmed();
+    if(host.isEmpty()||port.value()<1){QMessageBox::warning(this,QStringLiteral("Incomplete server"),QStringLiteral("Server address and port are required."));return false;}
+    QJsonObject settings;
+    for(auto it=fields.cbegin();it!=fields.cend();++it){if(auto* line=qobject_cast<QLineEdit*>(it.value())){if(!line->text().isEmpty())settings.insert(it.key(),line->text());}else if(auto* combo=qobject_cast<QComboBox*>(it.value()))settings.insert(it.key(),combo->currentText());else if(auto* check=qobject_cast<QCheckBox*>(it.value()))settings.insert(it.key(),check->isChecked());}
+    if(selectedProtocol==QStringLiteral("vless")&&QUuid::fromString(settings.value(QStringLiteral("user")).toString()).isNull()){QMessageBox::warning(this,QStringLiteral("Invalid VLESS ID"),QStringLiteral("Enter a valid UUID for the VLESS user."));return false;}
+    if(selectedProtocol==QStringLiteral("vmess")&&QUuid::fromString(settings.value(QStringLiteral("id")).toString()).isNull()){QMessageBox::warning(this,QStringLiteral("Invalid VMess ID"),QStringLiteral("Enter a valid UUID for the VMess user."));return false;}
+    if(selectedProtocol==QStringLiteral("trojan")&&settings.value(QStringLiteral("password")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing password"),QStringLiteral("Trojan requires a password."));return false;}
+    if(selectedProtocol==QStringLiteral("shadowsocks")&&settings.value(QStringLiteral("password")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing password"),QStringLiteral("Shadowsocks requires a password."));return false;}
+    if(selectedProtocol==QStringLiteral("vless")&&settings.value(QStringLiteral("security")).toString()==QStringLiteral("reality")&&(settings.value(QStringLiteral("pbk")).toString().isEmpty()||settings.value(QStringLiteral("sni")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete Reality settings"),QStringLiteral("Reality requires both a public key and SNI."));return false;}
+    server.name=serverName.isEmpty()?host+QLatin1Char(':')+QString::number(port.value()):serverName;server.protocol=selectedProtocol;server.address=host;server.port=static_cast<quint16>(port.value());server.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));return true;
+}
+void MainWindow::addServer(){
+    const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}
+    Server server;server.profileId=pid;server.protocol=QStringLiteral("vless");server.port=443;
+    if(!editServerDialog(server,true))return;
+    if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Cannot save Server"),profileRepository_->lastError());return;}refreshProfileServers(pid);
 }
 void MainWindow::copySelectedServer(){
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;
@@ -383,21 +424,10 @@ void MainWindow::pasteServers(){
     refreshProfileServers(pid);QString summary=QStringLiteral("Pasted %1 server(s) into this Profile.").arg(copied);if(!failures.isEmpty())summary+=QStringLiteral("\n")+failures.join(QLatin1Char('\n'));QMessageBox::information(this,QStringLiteral("Paste servers"),summary);
 }
 void MainWindow::editSelectedServer(){
-    const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;
-    auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table||table->currentRow()<0)return;
-    const QUuid id(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());const auto servers=profileRepository_->servers(pid);
-    const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==id;});if(it==servers.cend())return;
+    const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table||table->currentRow()<0)return;
+    const QUuid id(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());const auto servers=profileRepository_->servers(pid);const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==id;});if(it==servers.cend())return;
     if(!it->subscriptionId.isNull()){QMessageBox::information(this,QStringLiteral("Subscription-managed server"),QStringLiteral("Edit the source subscription instead. This server will be replaced on the next refresh."));return;}
-    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Edit Server"));QFormLayout form(&dialog);
-    QLineEdit name(&dialog),address(&dialog);QComboBox protocol(&dialog);QSpinBox port(&dialog);QPlainTextEdit settings(&dialog);
-    protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http")});
-    name.setText(it->name);address.setText(it->address);protocol.setCurrentText(it->protocol);port.setRange(1,65535);port.setValue(it->port);settings.setPlainText(it->settingsJson);settings.setMinimumHeight(130);
-    form.addRow(QStringLiteral("Name"),&name);form.addRow(QStringLiteral("Protocol"),&protocol);form.addRow(QStringLiteral("Address"),&address);form.addRow(QStringLiteral("Port"),&port);form.addRow(QStringLiteral("Protocol settings (JSON)"),&settings);
-    QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);form.addRow(&buttons);connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    if(dialog.exec()!=QDialog::Accepted)return;QJsonParseError parseError;const auto document=QJsonDocument::fromJson(settings.toPlainText().toUtf8(),&parseError);
-    if(parseError.error!=QJsonParseError::NoError||!document.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid settings JSON"),parseError.errorString());return;}
-    Server updated=*it;updated.name=name.text();updated.protocol=protocol.currentText();updated.address=address.text();updated.port=static_cast<quint16>(port.value());updated.settingsJson=QString::fromUtf8(document.toJson(QJsonDocument::Compact));
-    if(!profileRepository_->saveServer(updated)){QMessageBox::warning(this,QStringLiteral("Cannot update Server"),profileRepository_->lastError());return;}refreshProfileServers(pid);
+    Server updated=*it;if(!editServerDialog(updated,false))return;if(!profileRepository_->saveServer(updated)){QMessageBox::warning(this,QStringLiteral("Cannot update Server"),profileRepository_->lastError());return;}refreshProfileServers(pid);
 }
 
 void MainWindow::importServerLinks(){const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}bool ok=false;const QString text=QInputDialog::getMultiLineText(this,QStringLiteral("Import share links"),QStringLiteral("Paste VLESS, VMess, Trojan, or Shadowsocks links:"),{},&ok);if(!ok||text.trimmed().isEmpty())return;ShareLinkParser parser;const auto results=parser.parseMany(text,pid);int count=0;QStringList errors;for(qsizetype i=0;i<results.size();++i){const auto& x=results.at(i);if(!x.server){errors.append(QStringLiteral("Line %1: %2").arg(i+1).arg(x.error));continue;}Server server=*x.server;const QByteArray key=(server.protocol+QLatin1Char('|')+server.address+QLatin1Char('|')+QString::number(server.port)+QLatin1Char('|')+server.settingsJson).toUtf8();server.id=QUuid::createUuidV5(pid,key);if(!profileRepository_->saveServer(server)){errors.append(QStringLiteral("Line %1: %2").arg(i+1).arg(profileRepository_->lastError()));continue;}++count;}refreshProfileServers(pid);QString summary=QStringLiteral("Imported %1 server(s).").arg(count);if(!errors.isEmpty())summary+=QStringLiteral("\n\n")+errors.join(QLatin1Char('\n'));QMessageBox::information(this,QStringLiteral("Import results"),summary);}
