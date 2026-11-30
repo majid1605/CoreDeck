@@ -477,9 +477,37 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
         statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message.trimmed(),6000);
     });
     connect(process,&CoreProcess::processError,this,[this,id](const QString& message){statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message,10000);});
+    connect(process,&CoreProcess::finished,this,[this,id](int,QProcess::ExitStatus){
+        scheduleCrashRecovery(id);
+    });
     updateRuntimeState(id,InstanceState::Starting);return true;
 }
-void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){QString error;if(!registry_.setState(id,state,&error))return;const Instance* item=registry_.find(id);if(repository_&&item&&!repository_->save(*item))statusBar()->showMessage(repository_->lastError(),10000);refreshInstances();}
+void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){
+    QString error;if(!registry_.setState(id,state,&error))return;
+    if(state==InstanceState::Running)crashRestartAttempts_.remove(id);
+    const Instance* item=registry_.find(id);
+    if(repository_&&item&&!repository_->save(*item))statusBar()->showMessage(repository_->lastError(),10000);
+    refreshInstances();
+}
+void MainWindow::scheduleCrashRecovery(const QUuid& id){
+    QTimer::singleShot(0,this,[this,id]{
+        const Instance* item=registry_.find(id);
+        if(!item||item->state!=InstanceState::Failed)return;
+        const int attempt=crashRestartAttempts_.value(id,0);
+        if(attempt>=3){
+            statusBar()->showMessage(item->name+QStringLiteral(": automatic recovery stopped after 3 failed restarts. Check the Instance log."),12000);
+            return;
+        }
+        static constexpr int delaysMs[]{1000,3000,8000};
+        crashRestartAttempts_.insert(id,attempt+1);
+        const int delay=delaysMs[attempt];
+        statusBar()->showMessage(item->name+QStringLiteral(": core exited unexpectedly; restart ")+QString::number(attempt+1)+QStringLiteral("/3 in ")+QString::number(delay/1000)+QStringLiteral("s."),8000);
+        QTimer::singleShot(delay,this,[this,id]{
+            const Instance* current=registry_.find(id);
+            if(current&&current->state==InstanceState::Failed)startInstance(id,false);
+        });
+    });
+}
 void MainWindow::buildChain(){
     const int row=instanceTable_->currentRow();const QUuid profileId=activeProfileId();
     if(row<0||profileId.isNull()||!profileRepository_||!repository_){QMessageBox::information(this,QStringLiteral("Select Instance and Profile"),QStringLiteral("Select an Instance, open a Profile, then build its chain."));return;}
