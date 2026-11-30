@@ -27,6 +27,7 @@ private:
     void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain();void viewSelectedInstanceLogs();void editRawConfig();void testSelectedLatency();
     bool startInstance(const QUuid& id,bool useCurrentSelection);
     void updateRuntimeState(const QUuid& id,InstanceState state);
+    void scheduleCrashRecovery(const QUuid& id);
     [[nodiscard]] QUuid activeProfileId()const;
     InstanceRegistry registry_;
     std::unique_ptr<DatabaseConnection> databaseConnection_;
@@ -36,6 +37,6 @@ private:
     QNetworkAccessManager* networkManager_{nullptr};QString databasePath_;
     QTabWidget* workspaceTabs_{nullptr};QTableWidget* instanceTable_{nullptr};
     QHash<QString,QTableWidget*> profileTables_;QHash<QString,QTableWidget*> subscriptionTables_;QSet<QUuid> subscriptionsInFlight_;
-    QQueue<Server> latencyQueue_;QQueue<QUuid> statsQueue_;QProcess* statsProcess_{nullptr};QHash<QUuid,QPair<quint64,quint64>> trafficCounters_;QHash<QUuid,QString> latencyResults_;QUuid latencyProfileId_;int latencyTotal_{0};int latencyCompleted_{0};bool latencyBatchActive_{false};
+    QQueue<Server> latencyQueue_;QQueue<QUuid> statsQueue_;QProcess* statsProcess_{nullptr};QHash<QUuid,QPair<quint64,quint64>> trafficCounters_;QHash<QUuid,QString> latencyResults_;QHash<QUuid,int> crashRestartAttempts_;QUuid latencyProfileId_;int latencyTotal_{0};int latencyCompleted_{0};bool latencyBatchActive_{false};
 };
 } // namespace coredeck
