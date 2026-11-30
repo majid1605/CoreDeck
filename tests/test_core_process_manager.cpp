@@ -1,5 +1,6 @@
 #include "runtime/core_process_manager.h"
 #include <QTest>
+#include <QSignalSpy>
 using namespace coredeck;
 class CoreProcessManagerTests final:public QObject{
     Q_OBJECT
@@ -17,6 +18,22 @@ private slots:
         QVERIFY(one);QVERIFY(two);QVERIFY(one!=two);QCOMPARE(manager.count(),2);
         QTRY_COMPARE_WITH_TIMEOUT(one->state(),InstanceState::Failed,3000);
         QTRY_COMPARE_WITH_TIMEOUT(two->state(),InstanceState::Failed,3000);
+    }
+    void failedStartEmitsTerminalLifecycleSignal(){
+#ifdef Q_OS_WIN
+        const QString missing=QStringLiteral("Z:/CoreDeck/nonexistent-xray.exe");
+#else
+        const QString missing=QStringLiteral("/nonexistent/coredeck-xray");
+#endif
+        CoreProcessManager manager;const QUuid id=QUuid::createUuid();
+        auto* process=manager.start(id,missing,{});
+        QVERIFY(process);
+        QSignalSpy finishedSpy(process,&CoreProcess::finished);
+        QTRY_COMPARE_WITH_TIMEOUT(process->state(),InstanceState::Failed,3000);
+        QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(),1,3000);
+        const auto arguments=finishedSpy.takeFirst();
+        QCOMPARE(arguments.at(0).toInt(),-1);
+        QCOMPARE(arguments.at(1).value<QProcess::ExitStatus>(),QProcess::CrashExit);
     }
     void rejectsDuplicateLiveStartRequest(){
 #ifdef Q_OS_WIN
