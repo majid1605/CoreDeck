@@ -8,7 +8,13 @@ CoreProcess::CoreProcess(QUuid instanceId,QObject* parent):QObject(parent),insta
     connect(&process_,&QProcess::readyReadStandardError,this,[this]{readOutput();});
     connect(&process_,&QProcess::errorOccurred,this,[this](QProcess::ProcessError error){
         const QString message=process_.errorString();emit processError(message);
-        if(error==QProcess::FailedToStart)setState(InstanceState::Failed);
+        if(error==QProcess::FailedToStart){
+            setState(InstanceState::Failed);
+            // QProcess does not emit finished() when the executable cannot start.
+            // Emit the same lifecycle completion signal so crash recovery and
+            // observers see one consistent terminal event.
+            emit finished(-1,QProcess::CrashExit);
+        }
     });
     connect(&process_,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,
         [this](int code,QProcess::ExitStatus status){
