@@ -48,7 +48,8 @@
 - [ ] Batch tunnel verification for every server in a Profile.
 - [x] Consistent SQLite backup export using VACUUM INTO.
 - [x] Validated restore workflow with schema checks and a pre-restore safety copy.
-- [ ] Crash recovery.
+- [x] Bounded crash recovery: unexpected non-zero exits trigger up to three automatic restarts with 1s/3s/8s backoff; clean stops are not restarted.
+- [x] Per-Instance rotating text logs (5 MiB active file plus three retained rotations).
 - [x] Add Linux AppImage packaging workflow (artifact verification pending).
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
 - [ ] Portable package first-launch/restart/relocation smoke tests.
