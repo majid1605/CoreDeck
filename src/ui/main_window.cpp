@@ -54,6 +54,7 @@
 #include <QSize>
 #include <QSettings>
 #include <QClipboard>
+#include <QKeySequence>
 #include <QApplication>
 #include <QTimer>
 #include <QTabWidget>
@@ -279,7 +280,7 @@ void MainWindow::editInstanceSettings(Instance value,bool creating){
     auto selectedProfile=[&](){return QUuid(profiles.currentData().toString());};
     auto populateServers=[&](){servers.clear();servers.addItem(QStringLiteral("No server selected"),QString());const auto pid=selectedProfile();if(pid.isNull())return;for(const auto& server:profileRepository_->servers(pid))if(server.enabled)servers.addItem(server.name+QStringLiteral("  ·  ")+server.protocol+QStringLiteral("  ·  ")+server.address+QLatin1Char(':')+QString::number(server.port),server.id.toString(QUuid::WithoutBraces));};
     populateServers();int si=servers.findData(value.serverId.toString(QUuid::WithoutBraces));servers.setCurrentIndex(qMax(0,si));
-    auto* chainList=new QListWidget(&dialog);chainList->setMinimumHeight(130);
+    auto* chainList=new QListWidget(&dialog);chainList->setMinimumHeight(130);chainList->setDragDropMode(QAbstractItemView::InternalMove);chainList->setDefaultDropAction(Qt::MoveAction);
     auto populateChain=[&](){chainList->clear();const auto pid=selectedProfile();if(pid.isNull())return;for(const auto& server:profileRepository_->servers(pid)){auto* item=new QListWidgetItem(server.name+QStringLiteral("  ·  ")+server.protocol+QStringLiteral("  ·  ")+server.address+QLatin1Char(':')+QString::number(server.port),chainList);item->setData(Qt::UserRole,server.id.toString(QUuid::WithoutBraces));item->setFlags(item->flags()|Qt::ItemIsUserCheckable);item->setCheckState(value.chainServerIds.contains(server.id)?Qt::Checked:Qt::Unchecked);}};
     populateChain();QObject::connect(&profiles,qOverload<int>(&QComboBox::currentIndexChanged),&dialog,[&](int){populateServers();populateChain();});
     QCheckBox autoStart(&dialog);autoStart.setChecked(value.autoStart);
