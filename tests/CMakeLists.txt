@@ -51,3 +51,7 @@ add_test(NAME database_connection COMMAND test_database_connection)
 qt_add_executable(test_rotating_log test_rotating_log.cpp)
 target_link_libraries(test_rotating_log PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME rotating_log COMMAND test_rotating_log)
+
+qt_add_executable(test_singbox_config_builder test_singbox_config_builder.cpp)
+target_link_libraries(test_singbox_config_builder PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME singbox_config_builder COMMAND test_singbox_config_builder)
