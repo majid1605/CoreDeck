@@ -76,6 +76,11 @@
 #include <QVBoxLayout>
 #include <QScrollArea>
 #include <QSignalBlocker>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPaintEvent>
+#include <QVector>
+#include <QTextCursor>
 
 namespace coredeck {
 namespace {
@@ -123,6 +128,22 @@ void applyTableFilter(QTableWidget* table,const QString& query){
         table->setRowHidden(row,!visible);
     }
 }
+class BandwidthChart final:public QWidget{
+public:
+    explicit BandwidthChart(QWidget* parent=nullptr):QWidget(parent){setMinimumHeight(150);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);for(int i=0;i<48;++i){download_.append(0);upload_.append(0);}}
+    void setTraffic(quint64 upload,quint64 download){upload_.append(static_cast<qreal>(upload));download_.append(static_cast<qreal>(download));while(upload_.size()>48){upload_.removeFirst();download_.removeFirst();}update();}
+protected:
+    void paintEvent(QPaintEvent*)override{
+        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.fillRect(rect(),QColor("#111720"));
+        const QRectF area=rect().adjusted(12,10,-12,-12);if(area.width()<10||area.height()<10)return;
+        p.setPen(QPen(QColor("#26313e"),1,Qt::DashLine));for(int i=1;i<4;++i){const qreal y=area.top()+area.height()*i/4.0;p.drawLine(QPointF(area.left(),y),QPointF(area.right(),y));}
+        qreal maxValue=1;for(qreal v:download_)maxValue=qMax(maxValue,v);for(qreal v:upload_)maxValue=qMax(maxValue,v);
+        auto makePath=[&](const QVector<qreal>& values){QPainterPath path;for(int i=0;i<values.size();++i){const qreal x=area.left()+area.width()*i/qMax(1,values.size()-1);const qreal y=area.bottom()-(values.at(i)/maxValue)*(area.height()*0.88);if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}return path;};
+        const QPainterPath downPath=makePath(download_),upPath=makePath(upload_);QPainterPath fill=downPath;fill.lineTo(area.bottomRight());fill.lineTo(area.bottomLeft());fill.closeSubpath();
+        p.fillPath(fill,QColor(65,180,105,35));p.setPen(QPen(QColor("#48b96b"),2));p.drawPath(downPath);p.setPen(QPen(QColor("#63a7f5"),2));p.drawPath(upPath);
+    }
+private:QVector<qreal> download_,upload_;
+};
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));resize(1440,900);setMinimumSize(1120,700);
@@ -373,6 +394,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     makeInfoCard(QStringLiteral("PROCESS STATE"),QStringLiteral("activeProcessValue"),&processValue);
     makeInfoCard(QStringLiteral("TRAFFIC TOTALS  ·  UP / DOWN"),QStringLiteral("activeTrafficValue"),&trafficValue);
     dashboardLayout->addLayout(telemetryRow);
+    auto* dashboardChart=new BandwidthChart(dashboardPage);dashboardChart->setObjectName(QStringLiteral("dashboardTrafficChart"));
+    dashboardChart->setStyleSheet(QStringLiteral("border:1px solid #293342;border-radius:8px;"));dashboardLayout->addWidget(dashboardChart);
     auto* coreCard=new QFrame(dashboardPage);coreCard->setObjectName(QStringLiteral("summaryCard"));
     auto* coreLayout=new QVBoxLayout(coreCard);coreLayout->setContentsMargins(15,12,15,12);coreLayout->setSpacing(8);
     auto* coreHeading=new QLabel(QStringLiteral("INSTALLED PROXY CORES"),coreCard);
@@ -521,6 +544,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     trafficLayout->addLayout(trafficHeading);
     auto* trafficInfo=new QLabel(QStringLiteral("Live counters are polled from each running core's statistics API. Values are shown per Instance."),trafficPage);
     trafficInfo->setStyleSheet(QStringLiteral("color:#8995a5;"));trafficLayout->addWidget(trafficInfo);
+    auto* trafficChart=new BandwidthChart(trafficPage);trafficChart->setObjectName(QStringLiteral("trafficChart"));
+    trafficChart->setStyleSheet(QStringLiteral("border:1px solid #293342;border-radius:8px;"));trafficLayout->addWidget(trafficChart);
     trafficTable_=new QTableWidget(trafficPage);trafficTable_->setColumnCount(5);
     trafficTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("State"),QStringLiteral("Upload"),QStringLiteral("Download"),QStringLiteral("Total")});
     trafficTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);trafficTable_->verticalHeader()->hide();
@@ -710,6 +735,9 @@ void MainWindow::refreshInstances(){
         for(const auto& item:list)logsInstanceSelector_->addItem(item.name,item.id.toString(QUuid::WithoutBraces));
         const int index=logsInstanceSelector_->findData(current);logsInstanceSelector_->setCurrentIndex(index>=0?index:0);
     }
+    quint64 aggregateUp=0,aggregateDown=0;
+    for(const auto& item:list){const auto totals=trafficCounters_.value(item.id);aggregateUp+=totals.first;aggregateDown+=totals.second;}
+    for(auto* chart:findChildren<BandwidthChart*>())chart->setTraffic(aggregateUp,aggregateDown);
     if(chainSummary_){
         if(!active)chainSummary_->setText(QStringLiteral("Select an Instance to inspect its current route."));
         else if(active->chainServerIds.isEmpty())chainSummary_->setText(QStringLiteral("%1 is using a single outbound server.\n\nChoose Configure Proxy Chain to build a multi-hop route.").arg(active->name));
