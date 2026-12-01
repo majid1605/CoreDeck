@@ -137,7 +137,7 @@ endif()
 if(COREDECK_PATCHELF_EXECUTABLE)
     set(_coredeck_deploy_wrapper "${CMAKE_CURRENT_BINARY_DIR}/coredeck_deploy_wrapper.cmake")
     file(WRITE "${_coredeck_deploy_wrapper}"
-        "set(QT_DEPLOY_USE_PATCHELF ON)\ninclude([\"${coredeck_deploy_script}\"])\n"
+        "set(QT_DEPLOY_USE_PATCHELF ON)\ninclude(\"${coredeck_deploy_script}\")\n"
     )
     install(SCRIPT "${_coredeck_deploy_wrapper}")
 else()
