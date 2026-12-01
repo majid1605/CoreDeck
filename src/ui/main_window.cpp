@@ -457,8 +457,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* addProfilePageButton=new QPushButton(QStringLiteral("+ New Profile"),profilesPage);
     connect(addProfilePageButton,&QPushButton::clicked,this,[this]{addProfile();});profilesHeading->addWidget(addProfilePageButton);
     profilesLayout->addLayout(profilesHeading);
-    profilesOverviewTable_=new QTableWidget(profilesPage);profilesOverviewTable_->setColumnCount(4);
-    profilesOverviewTable_->setHorizontalHeaderLabels({QStringLiteral("Profile"),QStringLiteral("Servers"),QStringLiteral("Subscriptions"),QStringLiteral("Description")});
+    profilesOverviewTable_=new QTableWidget(profilesPage);profilesOverviewTable_->setColumnCount(3);
+    profilesOverviewTable_->setHorizontalHeaderLabels({QStringLiteral("Profile"),QStringLiteral("Servers"),QStringLiteral("Subscriptions")});
     profilesOverviewTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     profilesOverviewTable_->verticalHeader()->hide();profilesOverviewTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     profilesOverviewTable_->setSelectionMode(QAbstractItemView::SingleSelection);profilesOverviewTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -715,7 +715,6 @@ void MainWindow::refreshInstances(){
             auto* name=new QTableWidgetItem(profile.name);name->setData(Qt::UserRole,profile.id.toString(QUuid::WithoutBraces));
             profilesOverviewTable_->setItem(row,0,name);profilesOverviewTable_->setItem(row,1,new QTableWidgetItem(QString::number(nodes.size())));
             profilesOverviewTable_->setItem(row,2,new QTableWidgetItem(QString::number(subscriptions.size())));
-            profilesOverviewTable_->setItem(row,3,new QTableWidgetItem(QStringLiteral("—")));
         }
     }
     if(trafficTable_){
