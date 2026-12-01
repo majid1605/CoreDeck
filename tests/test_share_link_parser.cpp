@@ -67,6 +67,59 @@ private slots:
         QCOMPARE(settings.value(QStringLiteral("method")).toString(), QStringLiteral("aes-256-gcm"));
         QCOMPARE(settings.value(QStringLiteral("password")).toString(), QStringLiteral("secret"));
     }
+    void parsesHysteria2ShareLink() {
+        ShareLinkParser parser;
+        const auto result = parser.parse(QStringLiteral("hysteria2://secret-token@hy2.example.net:443? sni=cdn.example.net&obfs=salamander&obfs-password=pepper&insecure=1#Fast"),
+                                         QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        QCOMPARE(result.server->protocol, QStringLiteral("hysteria2"));
+        QCOMPARE(result.server->port, quint16(443));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("password")).toString(), QStringLiteral("secret-token"));
+        QCOMPARE(settings.value(QStringLiteral("sni")).toString(), QStringLiteral("cdn.example.net"));
+        QCOMPARE(settings.value(QStringLiteral("obfsType")).toString(), QStringLiteral("salamander"));
+        QCOMPARE(settings.value(QStringLiteral("obfsPassword")).toString(), QStringLiteral("pepper"));
+        QVERIFY(settings.value(QStringLiteral("allowInsecure")).toBool());
+    }
+    void parsesTuicShareLink() {
+        ShareLinkParser parser;
+        const auto result = parser.parse(QStringLiteral("tuic://11111111-1111-4111-8111-111111111111:secret@tuic.example.net:443?congestion_control=bbr&udp_relay_mode=native&sni=cdn.example.net#TUIC"),
+                                         QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        QCOMPARE(result.server->protocol, QStringLiteral("tuic"));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("uuid")).toString(), QStringLiteral("11111111-1111-4111-8111-111111111111"));
+        QCOMPARE(settings.value(QStringLiteral("password")).toString(), QStringLiteral("secret"));
+        QCOMPARE(settings.value(QStringLiteral("congestionControl")).toString(), QStringLiteral("bbr"));
+        QCOMPARE(settings.value(QStringLiteral("udpRelayMode")).toString(), QStringLiteral("native"));
+    }
+    void parsesAnyTlsShareLink() {
+        ShareLinkParser parser;
+        const auto result = parser.parse(QStringLiteral("anytls://secret-token@anytls.example.net:443?sni=cdn.example.net&insecure=1#AnyTLS"),
+                                         QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        QCOMPARE(result.server->protocol, QStringLiteral("anytls"));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("password")).toString(), QStringLiteral("secret-token"));
+        QCOMPARE(settings.value(QStringLiteral("sni")).toString(), QStringLiteral("cdn.example.net"));
+        QVERIFY(settings.value(QStringLiteral("allowInsecure")).toBool());
+    }
+    void parsesNaiveProxyHttpsAndQuicLinks() {
+        ShareLinkParser parser;
+        const auto https = parser.parse(QStringLiteral("naive+https://user:pass@naive.example.net:443#Naive"),
+                                        QUuid::createUuid());
+        QVERIFY2(https.server.has_value(), qPrintable(https.error));
+        QCOMPARE(https.server->protocol, QStringLiteral("naive"));
+        auto settings = QJsonDocument::fromJson(https.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("username")).toString(), QStringLiteral("user"));
+        QCOMPARE(settings.value(QStringLiteral("password")).toString(), QStringLiteral("pass"));
+        QVERIFY(!settings.value(QStringLiteral("quic")).toBool());
+        const auto quic = parser.parse(QStringLiteral("naive+quic://user:pass@naive.example.net:443#NaiveQUIC"),
+                                       QUuid::createUuid());
+        QVERIFY2(quic.server.has_value(), qPrintable(quic.error));
+        settings = QJsonDocument::fromJson(quic.server->settingsJson.toUtf8()).object();
+        QVERIFY(settings.value(QStringLiteral("quic")).toBool());
+    }
     void rejectsUnsupportedAndMalformedLinks() {
         ShareLinkParser parser;
         QVERIFY(!parser.parse(QStringLiteral("ftp://example.com:21"), QUuid::createUuid()).server);
