@@ -55,12 +55,14 @@
 - [x] Per-Instance rotating text logs (5 MiB active file plus three retained rotations).
 - [x] Add Linux AppImage packaging workflow (artifact verification pending).
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
-- [x] Portable Linux and Windows relocated-launch smoke tests in CI; [ ] restart persistence and first-run data-isolation tests.
+- [x] Portable Linux and Windows relocated-launch smoke tests in CI.
+- [x] Restart-persistence regression tests for Instance, last-active preference, Profile, Server and Subscription records.
+- [x] First-run portable data-root isolation test proving separate installations do not share SQLite state.
 - [x] Complete backup bundle of SQLite + per-Instance generated/override JSON + logs + application settings, with manifest validation and pre-restore file/database safety copies.
 - [x] Versioned schema migration registry for Instance (v1) and Profile/Subscription (v2) storage.
 - [x] Transactional Instance and Profile/Subscription schema upgrades with automatic rollback on failure and regression tests for partial-upgrade failures.
 - [x] Linux and Windows portable build, unit-test, relocated-launch and artifact packaging checks in CI.
-- [ ] Long-running end-to-end tests and performance profiling.
+- [ ] Long-running end-to-end tests, crash/restart soak testing and performance profiling.
 
 ## M6 — UI polish and core operations
 - [x] Standard File/View/Profiles/Add/Tools menus with protocol-specific Add > Server actions.
