@@ -1023,7 +1023,7 @@ void MainWindow::editSelectedProfile(){
     const auto list=profileRepository_->profiles();const auto it=std::find_if(list.cbegin(),list.cend(),[&](const Profile& p){return p.id==id;});if(it==list.cend())return;
     bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("Rename Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,it->name,&ok);if(!ok)return;
     Profile updated=*it;updated.name=name;if(!profileRepository_->saveProfile(updated)){QMessageBox::warning(this,QStringLiteral("Cannot rename Profile"),profileRepository_->lastError());return;}
-    for(int i=1;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){workspaceTabs_->setTabText(i,updated.name);break;}
+    for(int i=7;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){workspaceTabs_->setTabText(i,updated.name);if(auto* title=findChild<QLabel*>(QStringLiteral("profileTitle_%1").arg(id.toString(QUuid::WithoutBraces))))title->setText(updated.name);break;}refreshInstances();
 }
 void MainWindow::deleteSelectedProfile(){
     const QUuid id=activeProfileId();if(id.isNull()||!profileRepository_)return;
@@ -1039,7 +1039,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     auto* page=new QWidget(workspaceTabs_);auto* outer=new QVBoxLayout(page);
     outer->setContentsMargins(16,14,16,14);outer->setSpacing(12);
     auto* profileHeader=new QHBoxLayout;
-    auto* profileTitle=new QLabel(profile.name,page);profileTitle->setStyleSheet(QStringLiteral("font-size:19px;font-weight:700;color:#e8edf5;"));
+    auto* profileTitle=new QLabel(profile.name,page);profileTitle->setObjectName(QStringLiteral("profileTitle_%1").arg(profile.id.toString(QUuid::WithoutBraces)));profileTitle->setStyleSheet(QStringLiteral("font-size:19px;font-weight:700;color:#e8edf5;"));
     auto* profileCaption=new QLabel(QStringLiteral("PROFILE WORKSPACE"),page);profileCaption->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:#8290a2;"));
     auto* profileHeadingText=new QVBoxLayout;profileHeadingText->setSpacing(2);profileHeadingText->addWidget(profileTitle);profileHeadingText->addWidget(profileCaption);
     profileHeader->addLayout(profileHeadingText);profileHeader->addStretch();
