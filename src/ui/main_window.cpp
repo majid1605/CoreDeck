@@ -357,6 +357,36 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     makeSummaryCard(QStringLiteral("PROFILES"),&profilesSummaryLabel_);
     makeSummaryCard(QStringLiteral("SAVED SERVERS"),&serversSummaryLabel_);
     dashboardLayout->addLayout(summaryRow);
+    auto* telemetryRow=new QHBoxLayout;telemetryRow->setSpacing(12);
+    auto makeInfoCard=[&](const QString& heading,const QString& objectName,QLabel** value){
+        auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));
+        auto* layout=new QVBoxLayout(card);layout->setContentsMargins(15,12,15,12);layout->setSpacing(7);
+        auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:#8f9baa;font-size:10px;font-weight:700;"));
+        *value=new QLabel(QStringLiteral("—"),card);(*value)->setObjectName(objectName);
+        (*value)->setWordWrap(true);(*value)->setStyleSheet(QStringLiteral("color:#e1e7ef;font-size:12px;font-weight:600;"));
+        layout->addWidget(title);layout->addWidget(*value);telemetryRow->addWidget(card,1);
+    };
+    QLabel* outboundValue=nullptr;QLabel* processValue=nullptr;QLabel* trafficValue=nullptr;
+    makeInfoCard(QStringLiteral("ACTIVE OUTBOUND NODE"),QStringLiteral("activeOutboundValue"),&outboundValue);
+    makeInfoCard(QStringLiteral("PROCESS STATE"),QStringLiteral("activeProcessValue"),&processValue);
+    makeInfoCard(QStringLiteral("TRAFFIC TOTALS  ·  UP / DOWN"),QStringLiteral("activeTrafficValue"),&trafficValue);
+    dashboardLayout->addLayout(telemetryRow);
+    auto* coreCard=new QFrame(dashboardPage);coreCard->setObjectName(QStringLiteral("summaryCard"));
+    auto* coreLayout=new QVBoxLayout(coreCard);coreLayout->setContentsMargins(15,12,15,12);coreLayout->setSpacing(8);
+    auto* coreHeading=new QLabel(QStringLiteral("INSTALLED PROXY CORES"),coreCard);
+    coreHeading->setStyleSheet(QStringLiteral("color:#c5ced9;font-size:11px;font-weight:700;"));coreLayout->addWidget(coreHeading);
+    auto addCoreStatus=[&](const QString& name,const QString& executable){
+        auto* row=new QHBoxLayout;auto* nameLabel=new QLabel(name,coreCard);
+        auto* stateLabel=new QLabel(executable.isEmpty()?QStringLiteral("Not installed"):QStringLiteral("Ready"),coreCard);
+        stateLabel->setStyleSheet(executable.isEmpty()?QStringLiteral("color:#d5a85a;font-size:10px;"):QStringLiteral("color:#65c887;font-size:10px;"));
+        row->addWidget(nameLabel);row->addStretch();row->addWidget(stateLabel);coreLayout->addLayout(row);
+    };
+    addCoreStatus(QStringLiteral("Xray-core"),XrayAdapter().findExecutable(QCoreApplication::applicationDirPath()));
+    addCoreStatus(QStringLiteral("sing-box"),SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath()));
+    auto* coreManagerButton=new QPushButton(QStringLiteral("Open Core Manager"),coreCard);
+    connect(coreManagerButton,&QPushButton::clicked,this,[this]{manageCores();});coreLayout->addWidget(coreManagerButton);
+    dashboardLayout->addWidget(coreCard);
+
     auto* instanceSection=new QFrame(dashboardPage);instanceSection->setObjectName(QStringLiteral("summaryCard"));
     auto* instanceSectionLayout=new QVBoxLayout(instanceSection);instanceSectionLayout->setContentsMargins(14,13,14,14);instanceSectionLayout->setSpacing(10);
     auto* instanceSectionHeader=new QHBoxLayout;
