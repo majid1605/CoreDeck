@@ -81,6 +81,26 @@ bool validateLocalInboundPorts(const QJsonDocument& document,const Instance& ins
     return true;
 }
 QString decodeSubscriptionPayload(const QByteArray& data){QString text=QString::fromUtf8(data).trimmed();if(text.contains(QStringLiteral("://")))return text;QByteArray encoded=text.toLatin1();while(encoded.size()%4!=0)encoded.append('=');const QByteArray decoded=QByteArray::fromBase64(encoded,QByteArray::Base64UrlEncoding|QByteArray::AbortOnBase64DecodingErrors);const QString candidate=QString::fromUtf8(decoded).trimmed();return candidate.contains(QStringLiteral("://"))?candidate:text;}
+bool copyDirectoryTree(const QString& sourcePath,const QString& destinationPath){
+    const QDir source(sourcePath);
+    if(!source.exists())return true;
+    if(!QDir().mkpath(destinationPath))return false;
+    const auto entries=source.entryInfoList(QDir::NoDotAndDotDot|QDir::AllEntries,QDir::DirsFirst|QDir::Name);
+    for(const auto& entry:entries){
+        const QString destination=QDir(destinationPath).filePath(entry.fileName());
+        if(entry.isDir()){
+            if(!copyDirectoryTree(entry.absoluteFilePath(),destination))return false;
+        }else if(entry.isFile()){
+            if(QFileInfo::exists(destination)||!QFile::copy(entry.absoluteFilePath(),destination))return false;
+        }
+    }
+    return true;
+}
+bool replaceDirectoryTree(const QString& sourcePath,const QString& destinationPath){
+    QDir destination(destinationPath);
+    if(destination.exists()&&!destination.removeRecursively())return false;
+    return copyDirectoryTree(sourcePath,destinationPath);
+}
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));resize(1440,900);setMinimumSize(1120,700);
@@ -348,7 +368,34 @@ void MainWindow::restoreData(){
 }
 void MainWindow::pollTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;statsQueue_.clear();for(const auto& instance:registry_.all())if(instance.state==InstanceState::Running)statsQueue_.enqueue(instance.id);runNextTrafficStats();}
 void MainWindow::runNextTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;if(statsQueue_.isEmpty())return;const QUuid id=statsQueue_.dequeue();const Instance* instance=registry_.find(id);if(!instance||instance->state!=InstanceState::Running){QTimer::singleShot(0,this,[this]{runNextTrafficStats();});return;}const QString executable=XrayAdapter().findExecutable(QCoreApplication::applicationDirPath());if(executable.isEmpty())return;auto* process=new QProcess(this);statsProcess_=process;const QString api=QStringLiteral("127.0.0.1:%1").arg(instance->socksPort+20000);connect(process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this,process,id](int code,QProcess::ExitStatus){const QString output=QString::fromUtf8(process->readAllStandardOutput()+process->readAllStandardError());if(code==0){quint64 up=0,down=0;const QRegularExpression re(QStringLiteral("name: *\\\"([^\\\"]+)\\\" *,? *value: *(\\d+)"));auto matches=re.globalMatch(output);while(matches.hasNext()){const auto m=matches.next();bool ok=false;const quint64 value=m.captured(2).toULongLong(&ok);if(!ok)continue;if(m.captured(1).contains(QStringLiteral("traffic>>>uplink")))up+=value;if(m.captured(1).contains(QStringLiteral("traffic>>>downlink")))down+=value;}if(up||down){trafficCounters_.insert(id,qMakePair(up,down));refreshInstances();}}if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});connect(process,&QProcess::errorOccurred,this,[this,process](QProcess::ProcessError){if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});process->start(executable,{QStringLiteral("api"),QStringLiteral("statsquery"),QStringLiteral("--server=")+api,QStringLiteral("-pattern"),QStringLiteral("traffic>>>")});}
-void MainWindow::backupData(){if(!repository_||!repository_->isOpen())return;const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Backup CoreDeck"),QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)+QStringLiteral("/CoreDeck-backup.sqlite"),QStringLiteral("SQLite database (*.sqlite)"));if(path.isEmpty())return;if(QFileInfo::exists(path)){if(QMessageBox::question(this,QStringLiteral("Overwrite backup"),QStringLiteral("Replace the existing backup file?"))!=QMessageBox::Yes)return;if(!QFile::remove(path)){QMessageBox::critical(this,QStringLiteral("Backup failed"),QStringLiteral("Could not replace the existing backup file."));return;}}if(!repository_->backupTo(path)){QMessageBox::critical(this,QStringLiteral("Backup failed"),repository_->lastError());return;}QMessageBox::information(this,QStringLiteral("Backup complete"),QStringLiteral("Backup saved to: %1").arg(path));}
+void MainWindow::backupData(){
+    if(!repository_||!repository_->isOpen())return;
+    const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Backup CoreDeck"),QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)+QStringLiteral("/CoreDeck-backup.sqlite"),QStringLiteral("CoreDeck backup (*.sqlite)"));
+    if(path.isEmpty())return;
+    const QString filesPath=path+QStringLiteral(".files");
+    if(QFileInfo::exists(path)||QFileInfo::exists(filesPath)){
+        if(QMessageBox::question(this,QStringLiteral("Overwrite backup"),QStringLiteral("Replace the selected backup and its accompanying files?"))!=QMessageBox::Yes)return;
+        if(QFileInfo::exists(path)&&!QFile::remove(path)){QMessageBox::critical(this,QStringLiteral("Backup failed"),QStringLiteral("Could not replace the existing database backup."));return;}
+        QDir oldFiles(filesPath);if(oldFiles.exists()&&!oldFiles.removeRecursively()){QMessageBox::critical(this,QStringLiteral("Backup failed"),QStringLiteral("Could not replace the existing backup files."));return;}
+    }
+    if(!repository_->backupTo(path)){QMessageBox::critical(this,QStringLiteral("Backup failed"),repository_->lastError());return;}
+    const QString dataRoot=StoragePaths::dataDirectory();
+    if(!QDir().mkpath(filesPath)||!copyDirectoryTree(QDir(dataRoot).filePath(QStringLiteral("instances")),QDir(filesPath).filePath(QStringLiteral("instances")))||
+       !copyDirectoryTree(QDir(dataRoot).filePath(QStringLiteral("settings")),QDir(filesPath).filePath(QStringLiteral("settings")))){
+        QFile::remove(path);QDir(filesPath).removeRecursively();
+        QMessageBox::critical(this,QStringLiteral("Backup failed"),QStringLiteral("The SQLite snapshot was created, but Instance files or settings could not be copied. The incomplete backup was removed."));return;
+    }
+    QJsonObject manifest{{QStringLiteral("format"),QStringLiteral("CoreDeckBackup")},{QStringLiteral("formatVersion"),1},
+        {QStringLiteral("createdUtc"),QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
+        {QStringLiteral("applicationVersion"),QCoreApplication::applicationVersion()}};
+    QSaveFile manifestFile(QDir(filesPath).filePath(QStringLiteral("manifest.json")));
+    const QByteArray manifestBytes=QJsonDocument(manifest).toJson(QJsonDocument::Indented);
+    if(!manifestFile.open(QIODevice::WriteOnly)||manifestFile.write(manifestBytes)!=manifestBytes.size()||!manifestFile.commit()){
+        QFile::remove(path);QDir(filesPath).removeRecursively();
+        QMessageBox::critical(this,QStringLiteral("Backup failed"),QStringLiteral("Could not write the backup manifest."));return;
+    }
+    QMessageBox::information(this,QStringLiteral("Backup complete"),QStringLiteral("Complete backup saved:\n%1\nIncludes the SQLite database, per-Instance configs/logs and application settings. Keep the .files folder beside the .sqlite file.").arg(path));
+}
 void MainWindow::addInstance(){if(!repository_||!repository_->isOpen())return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::critical(this,QStringLiteral("No free ports"),QStringLiteral("No available adjacent port pair found."));return;}Instance x;x.name=QStringLiteral("New Instance");x.socksPort=pair->socks;x.httpPort=pair->http;editInstanceSettings(x,true);}
 void MainWindow::editInstanceSettings(Instance value,bool creating){
     if(!repository_||!profileRepository_)return;
