@@ -39,6 +39,8 @@ add_library(coredeck_domain
     src/core/singbox_config_builder.cpp
     src/core/share_link_parser.h
     src/core/share_link_parser.cpp
+    src/core/subscription_payload_decoder.h
+    src/core/subscription_payload_decoder.cpp
     src/runtime/core_process.h
     src/runtime/core_process.cpp
     src/runtime/core_process_manager.h
