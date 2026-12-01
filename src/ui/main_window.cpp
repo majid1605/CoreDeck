@@ -147,7 +147,7 @@ private:QVector<qreal> download_,upload_;
 };
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
-    setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));resize(1440,900);setMinimumSize(1120,700);
+    setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));resize(1280,820);setMinimumSize(940,650);
     setStyleSheet(QString::fromUtf8(R"STYLE(
         QMainWindow,QDialog{background:#0b0e14;color:#e5eaf2;}
         QWidget{font-family:"Inter","Noto Sans","Segoe UI",sans-serif;font-size:9pt;color:#dce2eb;}
