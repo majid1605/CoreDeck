@@ -43,10 +43,14 @@ else()
         "${PORTABLE_DIR}/bin/platforms/libqxcb.so"
         "${PORTABLE_DIR}/bin/platforms/libqwayland-egl.so"
         "${PORTABLE_DIR}/bin/platforms/libqwayland-generic.so"
+        "${PORTABLE_DIR}/lib/qt6/plugins/platforms/libqxcb.so"
+        "${PORTABLE_DIR}/lib/qt6/plugins/platforms/libqwayland-egl.so"
+        "${PORTABLE_DIR}/lib/qt6/plugins/platforms/libqwayland-generic.so"
     )
     set(_sqlite_plugin_candidates
         "${PORTABLE_DIR}/plugins/sqldrivers/libqsqlite.so"
         "${PORTABLE_DIR}/bin/sqldrivers/libqsqlite.so"
+        "${PORTABLE_DIR}/lib/qt6/plugins/sqldrivers/libqsqlite.so"
     )
     set(_wayland_platform_candidates
         "${PORTABLE_DIR}/plugins/platforms/libqwayland-egl.so"
@@ -57,6 +61,7 @@ else()
     set(_wayland_shell_candidates
         "${PORTABLE_DIR}/plugins/wayland-shell-integration/libxdg-shell.so"
         "${PORTABLE_DIR}/bin/wayland-shell-integration/libxdg-shell.so"
+        "${PORTABLE_DIR}/lib/qt6/plugins/wayland-shell-integration/libxdg-shell.so"
     )
 endif()
 
