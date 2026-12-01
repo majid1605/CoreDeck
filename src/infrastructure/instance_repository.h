@@ -13,6 +13,7 @@ public:
     InstanceRepository& operator=(const InstanceRepository&)=delete;
     [[nodiscard]] bool isOpen()const noexcept;
     [[nodiscard]] QString lastError()const;
+    [[nodiscard]] int schemaVersion() const;
     [[nodiscard]] QList<Instance> all()const;
     [[nodiscard]] std::optional<Instance> find(const QUuid& id)const;
     [[nodiscard]] QString setting(const QString& key)const;
