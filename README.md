@@ -11,7 +11,7 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 - Xray configuration generation, chain builder, DNS/routing JSON editor and validated raw JSON overrides.
 - sing-box runtime adapter for Hysteria2, TUIC, AnyTLS, NaiveProxy and userspace WireGuard Endpoint, including ordered multi-hop chains. The installed sing-box binary performs a real `sing-box check` before launch; NaiveProxy availability depends on the selected sing-box build.
 - Protocol-specific Add > Server entries, including a manual WireGuard Endpoint editor. WireGuard runs in userspace mode and does not create a system-wide TUN interface.
-- Xray and sing-box executable discovery, portable-core lookup, environment overrides and a Core Manager to select and validate both binaries.
+- Xray and sing-box executable discovery, portable-core lookup, environment overrides and a Core Manager to select/validate binaries or install the latest stable official release with SHA-256 verification, staging extraction, executable checks and rollback-safe replacement.
 - TCP endpoint reachability/latency checks. These are TCP connection timings, not ICMP ping.
 - HTTP download and POST upload measurements routed through the selected Instance's local SOCKS5 proxy. Test endpoints are configurable; upload requires an endpoint that accepts HTTP POST.
 - Per-Instance process logs with bounded rotation, traffic counters through Xray StatsService, bounded automatic recovery after unexpected core exits, and full backup/restore bundles (SQLite + Instance configs/logs + app settings).
@@ -52,7 +52,7 @@ Portable mode stores the SQLite database, QSettings preferences, and per-Instanc
 - sing-box supports Hysteria2, TUIC, AnyTLS, NaiveProxy and modern userspace WireGuard Endpoint profiles, plus ordered multi-hop proxy chains using outbound detours. Existing VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP profiles use the Xray adapter. WireGuard system-interface mode is intentionally not enabled; its userspace endpoint is routed through each Instance's local SOCKS/HTTP inbounds.
 - TCP latency and HTTP tunnel transfer measurements are separate tests. Profile context menus also provide sequential SOCKS5 tunnel verification for every enabled server, with cancellation and a configurable probe URL. HTTP speed results depend on the configured test endpoints and are not a universal line-speed certification.
 - Backup creates a SQLite snapshot plus a sibling `.files` directory containing per-Instance configs/logs, app settings and a versioned manifest. Restore validates the manifest/database and retains a safety copy of both database and files. A basic schema migration registry records Instance and Profile/Subscription schema versions; migration rollback tests and additional long-running persistence/performance tests remain planned.
-- The Core Manager selects and validates local Xray and sing-box executables; it is not yet a multi-vendor core catalogue/updater.
+- The Core Manager installs the latest stable Xray and sing-box x86_64 releases from their official GitHub repositories and verifies the published SHA-256 digest before extraction. It is not yet a historical-version picker or multi-vendor core catalogue; managed archive extraction requires the system `tar` utility.
 - Do not treat the application as release-ready until Linux and Windows CI/package workflows have passed and the resulting archives have been launched and tested on target systems.
 
 ## Project documents
