@@ -48,7 +48,7 @@
 - [x] Sequential TCP reachability and latency tests with per-server results (clearly labeled TCP, not ICMP).
 - [x] Per-Instance Xray StatsService traffic-counter polling.
 - [x] Selected-Instance HTTP tunnel verification and configurable download/upload measurements through its SOCKS5 inbound.
-- [ ] Batch tunnel verification for every server in a Profile.
+- [x] Sequential SOCKS5 tunnel verification for every enabled server in a Profile, using the matching Xray/sing-box core, configurable HTTP probe URL, progress and cancellation.
 - [x] Consistent SQLite backup export using VACUUM INTO.
 - [x] Validated restore workflow with schema checks and a pre-restore safety copy.
 - [x] Bounded crash recovery: unexpected non-zero exits trigger up to three automatic restarts with 1s/3s/8s backoff; clean stops are not restarted.
@@ -57,8 +57,10 @@
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
 - [x] Portable Linux and Windows relocated-launch smoke tests in CI; [ ] restart persistence and first-run data-isolation tests.
 - [x] Complete backup bundle of SQLite + per-Instance generated/override JSON + logs + application settings, with manifest validation and pre-restore file/database safety copies.
-- [ ] Formal versioned schema migration registry and migration rollback tests.
-- [ ] Windows/Linux artifact launch verification, end-to-end tests, performance profiling.
+- [x] Versioned schema migration registry for Instance (v1) and Profile/Subscription (v2) storage.
+- [ ] Migration rollback tests and transactional migration runner.
+- [x] Linux and Windows portable build, unit-test, relocated-launch and artifact packaging checks in CI.
+- [ ] Long-running end-to-end tests and performance profiling.
 
 ## M6 — UI polish and core operations
 - [x] Standard File/View/Profiles/Add/Tools menus with protocol-specific Add > Server actions.
