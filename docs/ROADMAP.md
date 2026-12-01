@@ -38,8 +38,11 @@
 - [x] Visual Xray chain builder with ordered hop selection and per-Instance persistence.
 - [x] Raw JSON override editor with validation and preservation of unknown fields.
 - [x] Per-Instance DNS and additional routing rules with persistent JSON validation.
-- [ ] sing-box and external core adapters.
-- [x] Xray executable selection, version validation, and persisted custom path in Core Manager.
+- [x] sing-box adapter and runtime launch path for supported single-server protocols.
+- [x] sing-box config generation for Hysteria2, TUIC, AnyTLS and NaiveProxy, with validation by the selected binary before launch.
+- [ ] Modern sing-box WireGuard Endpoint/TUN routing and sing-box chain generation.
+- [ ] External core adapters.
+- [x] Xray and sing-box executable selection, version validation, and persisted custom paths in Core Manager.
 
 ## M5 — Operations and delivery
 - [x] Sequential TCP reachability and latency tests with per-server results (clearly labeled TCP, not ICMP).
@@ -57,11 +60,12 @@
 - [ ] Windows/Linux artifact launch verification, end-to-end tests, performance profiling.
 
 ## M6 — UI polish and core operations
-- [x] Standard File/View/Profiles/Tools menus.
+- [x] Standard File/View/Profiles/Add/Tools menus with protocol-specific Add > Server actions.
 - [x] Persisted toolbar presentation modes: icon + text, icons only, text only, hidden.
 - [x] Compact toolbar with primary actions; advanced actions remain in menus.
-- [x] Xray Core Manager with executable selection and version validation.
-- [ ] Core catalogue, checksum-managed core updates, and sing-box adapter.
+- [x] Multi-core manager with Xray and sing-box executable selection and version validation.
+- [x] Refreshed desktop theme, improved table presentation, and scrollable protocol-specific server editor.
+- [ ] Core catalogue and checksum-managed core updates.
 
 
 ## Packaging policy
