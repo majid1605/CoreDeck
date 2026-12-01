@@ -459,8 +459,16 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     addInstanceActionButton(QStringLiteral("Edit"),QString(),[this]{editSelectedInstance();});
     addInstanceActionButton(QStringLiteral("Duplicate"),QString(),[this]{duplicateSelectedInstance();});
     addInstanceActionButton(QStringLiteral("Proxy Chain"),QString(),[this]{buildChain();});
+    addInstanceActionButton(QStringLiteral("DNS && Routing"),QString(),[this]{editDnsRouting();});
+    addInstanceActionButton(QStringLiteral("Auto-start"),QString(),[this]{toggleAutoStart();});
     addInstanceActionButton(QStringLiteral("Remove"),QStringLiteral("dangerButton"),[this]{removeSelectedInstance();});
-    instanceActions->addStretch();instancesLayout->addLayout(instanceActions);
+    instanceActions->addStretch();
+    auto* startAllPageButton=new QPushButton(QStringLiteral("Start All"),instancesPage);
+    auto* stopAllPageButton=new QPushButton(QStringLiteral("Stop All"),instancesPage);
+    instanceActions->addWidget(startAllPageButton);instanceActions->addWidget(stopAllPageButton);
+    connect(startAllPageButton,&QPushButton::clicked,this,[this]{startAllInstances();});
+    connect(stopAllPageButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
+    instancesLayout->addLayout(instanceActions);
     instanceTable_->setParent(instancesPage);instancesLayout->addWidget(instanceTable_,1);
     connect(instanceSearch,&QLineEdit::textChanged,this,[this](const QString& query){
         if(instanceSearch_)instanceSearch_->setText(query);
