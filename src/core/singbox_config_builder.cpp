@@ -19,6 +19,52 @@ QJsonObject tlsSettings(const QJsonObject& s,const QString& host) {
     if(!alpn.isEmpty()) tls.insert(QStringLiteral("alpn"),QJsonArray{alpn});
     return tls;
 }
+QStringList csvValues(const QString& value) {
+    QStringList values;
+    for(const auto& item:value.split(QRegularExpression(QStringLiteral("[,;\\\\r\\\\n]+")),Qt::SkipEmptyParts)){
+        const QString trimmed=item.trimmed();if(!trimmed.isEmpty())values.append(trimmed);
+    }
+    return values;
+}
+QJsonArray stringArray(const QStringList& values) {
+    QJsonArray array;for(const auto& value:values)array.append(value);return array;
+}
+QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,QString* error) {
+    const QString privateKey=stringValue(settings,QStringLiteral("privateKey"));
+    const QString peerPublicKey=stringValue(settings,QStringLiteral("peerPublicKey"));
+    const QStringList addresses=csvValues(stringValue(settings,QStringLiteral("localAddress")));
+    const QStringList allowedIps=csvValues(stringValue(settings,QStringLiteral("allowedIPs"),QStringLiteral("0.0.0.0/0, ::/0")));
+    const auto decodeKey=[](const QString& key){return QByteArray::fromBase64(key.toLatin1(),QByteArray::AbortOnBase64DecodingErrors);};
+    if(decodeKey(privateKey).size()!=32||decodeKey(peerPublicKey).size()!=32){
+        *error=QStringLiteral("WireGuard private and peer public keys must be valid Base64-encoded 32-byte keys.");return {};
+    }
+    if(addresses.isEmpty()||allowedIps.isEmpty()){
+        *error=QStringLiteral("WireGuard requires local interface addresses and peer allowed IP ranges.");return {};
+    }
+    const QString psk=stringValue(settings,QStringLiteral("preSharedKey"));
+    if(!psk.isEmpty()&&decodeKey(psk).size()!=32){
+        *error=QStringLiteral("WireGuard pre-shared key must be empty or a valid Base64-encoded 32-byte key.");return {};
+    }
+    bool keepaliveOk=false;const int keepalive=stringValue(settings,QStringLiteral("keepalive"),QStringLiteral("25")).toInt(&keepaliveOk);
+    if(!keepaliveOk||keepalive<0||keepalive>65535){*error=QStringLiteral("WireGuard keepalive must be between 0 and 65535 seconds.");return {};}
+    bool mtuOk=false;const int mtu=stringValue(settings,QStringLiteral("mtu"),QStringLiteral("1408")).toInt(&mtuOk);
+    if(!mtuOk||mtu<576||mtu>9000){*error=QStringLiteral("WireGuard MTU must be between 576 and 9000.");return {};}
+    QJsonObject peer{{QStringLiteral("address"),server.address},{QStringLiteral("port"),static_cast<int>(server.port)},
+        {QStringLiteral("public_key"),peerPublicKey},{QStringLiteral("allowed_ips"),stringArray(allowedIps)},
+        {QStringLiteral("persistent_keepalive_interval"),keepalive}};
+    if(!psk.isEmpty())peer.insert(QStringLiteral("pre_shared_key"),psk);
+    QJsonObject endpoint{{QStringLiteral("type"),QStringLiteral("wireguard")},{QStringLiteral("tag"),QStringLiteral("wg-endpoint")},
+        {QStringLiteral("system"),false},{QStringLiteral("mtu"),mtu},{QStringLiteral("address"),stringArray(addresses)},
+        {QStringLiteral("private_key"),privateKey},{QStringLiteral("peers"),QJsonArray{peer}}};
+    const QString reserved=stringValue(settings,QStringLiteral("reserved"));
+    if(!reserved.isEmpty()){
+        const QStringList bytes=csvValues(reserved);
+        if(bytes.size()!=3){*error=QStringLiteral("WireGuard reserved must contain exactly three comma-separated bytes.");return {};}
+        QJsonArray values;for(const auto& byte:bytes){bool ok=false;const int value=byte.toInt(&ok);if(!ok||value<0||value>255){*error=QStringLiteral("WireGuard reserved values must be between 0 and 255.");return {};}values.append(value);}
+        peer.insert(QStringLiteral("reserved"),values);endpoint.insert(QStringLiteral("peers"),QJsonArray{peer});
+    }
+    return endpoint;
+}
 QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* error,const QString& tag) {
     const QString protocol=server.protocol.toLower();
     QJsonObject out{{QStringLiteral("tag"),tag},
@@ -84,8 +130,19 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
     if(instance.socksPort==0||instance.httpPort==0||instance.socksPort==instance.httpPort)
         return {false,{},QStringLiteral("Instance local SOCKS/HTTP ports are invalid.")};
     if(chain.isEmpty())return {false,{},QStringLiteral("At least one server is required.")};
+    const bool isWireGuard=chain.size()==1&&chain.first().protocol.compare(QStringLiteral("wireguard"),Qt::CaseInsensitive)==0;
+    QJsonArray endpoints;
+    if(isWireGuard){
+        const auto& server=chain.first();
+        if(server.address.trimmed().isEmpty()||server.port==0)return {false,{},QStringLiteral("WireGuard peer endpoint address and port are required.")};
+        QJsonParseError parseError;const auto parsed=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!parsed.isObject())return {false,{},QStringLiteral("WireGuard settings must be valid JSON.")};
+        QString error;const auto endpoint=wireGuardEndpoint(server,parsed.object(),&error);
+        if(!error.isEmpty())return {false,{},error};
+        endpoints.append(endpoint);
+    }
     QJsonArray outbounds;
-    for(qsizetype i=0;i<chain.size();++i){
+    for(qsizetype i=0;i<chain.size()&&!isWireGuard;++i){
         const auto& server=chain.at(i);
         if(server.address.trimmed().isEmpty()||server.port==0)
             return {false,{},QStringLiteral("Chain node %1 has an invalid address or port.").arg(i+1)};
@@ -108,8 +165,9 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         {QStringLiteral("log"),QJsonObject{{QStringLiteral("level"),QStringLiteral("warn")}}},
         {QStringLiteral("inbounds"),inbounds},
         {QStringLiteral("outbounds"),outbounds},
-        {QStringLiteral("route"),QJsonObject{{QStringLiteral("final"),QStringLiteral("proxy")},{QStringLiteral("auto_detect_interface"),true}}}
+        {QStringLiteral("route"),QJsonObject{{QStringLiteral("final"),isWireGuard?QStringLiteral("wg-endpoint"):QStringLiteral("proxy")},{QStringLiteral("auto_detect_interface"),true}}}
     };
+    if(isWireGuard)config.insert(QStringLiteral("endpoints"),endpoints);
     const auto document=QJsonDocument(config);
     const auto validation=SingBoxAdapter().validateConfig(document.toJson(QJsonDocument::Compact));
     if(!validation.valid)return {false,{},validation.error};
