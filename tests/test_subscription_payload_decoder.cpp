@@ -19,7 +19,7 @@ private slots:
         QCOMPARE(SubscriptionPayloadDecoder::decode(source.toBase64()),QString::fromUtf8(source));
     }
     void decodesUrlSafeUnpaddedBase64(){
-        const QByteArray source="vless://id@node.example.net:443?security=tls#Node";
+        const QByteArray source="vless://id@node.example.net:443#> X";
         const QByteArray encoded=source.toBase64(QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals);
         QCOMPARE(SubscriptionPayloadDecoder::decode(encoded),QString::fromUtf8(source));
     }
