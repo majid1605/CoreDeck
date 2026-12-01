@@ -29,8 +29,6 @@ add_library(coredeck_domain
     src/application/port_allocator.h
     src/application/port_allocator.cpp
     src/core/core_adapter.h
-    src/core/core_release_manager.h
-    src/core/core_release_manager.cpp
     src/core/xray_adapter.h
     src/core/xray_adapter.cpp
     src/core/xray_config_builder.h
@@ -65,6 +63,8 @@ qt_add_executable(coredeck
     src/main.cpp
     src/ui/main_window.h
     src/ui/main_window.cpp
+    src/core/core_release_manager.h
+    src/core/core_release_manager.cpp
 )
 target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets)
 
