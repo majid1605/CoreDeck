@@ -506,6 +506,24 @@ void MainWindow::refreshInstances(){
         const QString statusColor=active&&active->state==InstanceState::Running?QStringLiteral("#55c77a"):(active&&active->state==InstanceState::Starting?QStringLiteral("#d6ad52"):QStringLiteral("#9aa5b3"));
         activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;").arg(statusColor));
     }
+    if(auto* label=findChild<QLabel*>(QStringLiteral("activeOutboundValue"))){
+        QString outbound=QStringLiteral("No server selected");
+        if(active){
+            if(!active->chainServerIds.isEmpty())outbound=QStringLiteral("Proxy Chain · %1 hops").arg(active->chainServerIds.size());
+            else if(profileRepository_&&!active->serverId.isNull()){
+                const auto nodes=profileRepository_->servers(active->profileId);
+                const auto it=std::find_if(nodes.cbegin(),nodes.cend(),[&](const Server& server){return server.id==active->serverId;});
+                if(it!=nodes.cend()){outbound=it->name+QStringLiteral(" · ")+it->protocol;const QString latency=latencyResults_.value(it->id);if(!latency.isEmpty())outbound+=QStringLiteral(" · ")+latency;}
+            }
+        }
+        label->setText(outbound);
+    }
+    if(auto* label=findChild<QLabel*>(QStringLiteral("activeProcessValue")))
+        label->setText(active?instanceStateName(active->state):QStringLiteral("No active Instance"));
+    if(auto* label=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
+        const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
+        label->setText(QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second));
+    }
 }
 void MainWindow::duplicateSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* source=registry_.find(id);if(!source)return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::warning(this,QStringLiteral("No free ports"),QStringLiteral("No available port pair."));return;}Instance copy=*source;copy.id=QUuid::createUuid();copy.name=source->name+QStringLiteral(" Copy");copy.socksPort=pair->socks;copy.httpPort=pair->http;copy.state=InstanceState::Stopped;copy.autoStart=false;QString error;if(!registry_.add(copy,&error)||!repository_->save(copy)){registry_.remove(copy.id);QMessageBox::warning(this,QStringLiteral("Duplicate failed"),error.isEmpty()?repository_->lastError():error);return;}refreshInstances();}
 void MainWindow::editDnsRouting(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* current=registry_.find(id);if(!current)return;QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("DNS & Routing — ")+current->name);dialog.resize(760,620);auto* layout=new QVBoxLayout(&dialog);layout->addWidget(new QLabel(QStringLiteral("DNS JSON object (Xray format)"),&dialog));auto* dns=new QPlainTextEdit(&dialog);dns->setLineWrapMode(QPlainTextEdit::NoWrap);dns->setPlainText(current->dnsJson);layout->addWidget(dns,1);layout->addWidget(new QLabel(QStringLiteral("Additional routing rules JSON array (default proxy rule remains active)"),&dialog));auto* routing=new QPlainTextEdit(&dialog);routing->setLineWrapMode(QPlainTextEdit::NoWrap);routing->setPlainText(current->routingRulesJson);layout->addWidget(routing,2);QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);layout->addWidget(&buttons);connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);if(dialog.exec()!=QDialog::Accepted)return;QJsonParseError de,re;const auto dd=QJsonDocument::fromJson(dns->toPlainText().toUtf8(),&de);const auto rd=QJsonDocument::fromJson(routing->toPlainText().toUtf8(),&re);if(de.error!=QJsonParseError::NoError||!dd.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid DNS JSON"),de.errorString());return;}if(re.error!=QJsonParseError::NoError||!rd.isArray()){QMessageBox::warning(this,QStringLiteral("Invalid routing JSON"),re.errorString());return;}Instance updated=*current;updated.dnsJson=QString::fromUtf8(dd.toJson(QJsonDocument::Compact));updated.routingRulesJson=QString::fromUtf8(rd.toJson(QJsonDocument::Compact));QString error;if(!registry_.update(updated,&error)||!repository_->save(updated)){QMessageBox::warning(this,QStringLiteral("Save failed"),error.isEmpty()?repository_->lastError():error);return;}statusBar()->showMessage(QStringLiteral("DNS/routing saved. Restart Instance to apply."),7000);}
