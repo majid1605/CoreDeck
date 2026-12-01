@@ -3,6 +3,8 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QRegularExpression>
+#include <QStringList>
 namespace coredeck {
 namespace {
 QString stringValue(const QJsonObject& o,const QString& k,const QString& fallback={}) {
@@ -21,7 +23,7 @@ QJsonObject tlsSettings(const QJsonObject& s,const QString& host) {
 }
 QStringList csvValues(const QString& value) {
     QStringList values;
-    for(const auto& item:value.split(QRegularExpression(QStringLiteral("[,;\\\\r\\\\n]+")),Qt::SkipEmptyParts)){
+    for(const auto& item:value.split(QRegularExpression(QStringLiteral("[,;\\r\\n]+")),Qt::SkipEmptyParts)){
         const QString trimmed=item.trimmed();if(!trimmed.isEmpty())values.append(trimmed);
     }
     return values;
