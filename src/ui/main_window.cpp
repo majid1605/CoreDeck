@@ -322,6 +322,17 @@ void MainWindow::restoreData(){
     for(const auto& instance:registry_.all())if(instance.state!=InstanceState::Stopped&&instance.state!=InstanceState::Failed){QMessageBox::warning(this,QStringLiteral("Stop Instances first"),QStringLiteral("Stop every running Instance before restoring a backup."));return;}
     const QString source=QFileDialog::getOpenFileName(this,QStringLiteral("Restore CoreDeck backup"),QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),QStringLiteral("SQLite database (*.sqlite *.db)"));
     if(source.isEmpty())return;
+    const QString sourceFiles=source+QStringLiteral(".files");
+    const bool hasFullFiles=QDir(sourceFiles).exists();
+    if(hasFullFiles){
+        QFile manifestFile(QDir(sourceFiles).filePath(QStringLiteral("manifest.json")));
+        if(!manifestFile.open(QIODevice::ReadOnly)){QMessageBox::warning(this,QStringLiteral("Invalid backup"),QStringLiteral("The backup files folder has no readable manifest."));return;}
+        QJsonParseError manifestError;const auto manifestDoc=QJsonDocument::fromJson(manifestFile.readAll(),&manifestError);
+        const auto manifest=manifestDoc.object();
+        if(manifestError.error!=QJsonParseError::NoError||manifest.value(QStringLiteral("format")).toString()!=QStringLiteral("CoreDeckBackup")||manifest.value(QStringLiteral("formatVersion")).toInt()!=1){
+            QMessageBox::warning(this,QStringLiteral("Invalid backup"),QStringLiteral("The accompanying files folder is not a supported CoreDeck backup."));return;
+        }
+    }
     if(QFileInfo(source).absoluteFilePath()==QFileInfo(databasePath_).absoluteFilePath()){QMessageBox::warning(this,QStringLiteral("Invalid backup"),QStringLiteral("Select a backup file, not the active database."));return;}
     QSet<QString> tables;bool integrityOk=false;const QString validationName=QUuid::createUuid().toString(QUuid::WithoutBraces);
     {
@@ -336,7 +347,14 @@ void MainWindow::restoreData(){
     if(!integrityOk||!tables.contains(QStringLiteral("instances"))||!tables.contains(QStringLiteral("profiles"))||!tables.contains(QStringLiteral("servers"))||!tables.contains(QStringLiteral("subscriptions"))){QMessageBox::warning(this,QStringLiteral("Invalid backup"),QStringLiteral("The selected file is corrupt or is not a complete CoreDeck backup."));return;}
     if(QMessageBox::question(this,QStringLiteral("Restore backup"),QStringLiteral("Replace all current CoreDeck data? A safety copy of the current database will be retained."))!=QMessageBox::Yes)return;
     const QString safety=databasePath_+QStringLiteral(".before-restore-")+QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss"))+QStringLiteral(".sqlite");
+    const QString safetyFiles=safety+QStringLiteral(".files");
     if(!repository_->backupTo(safety)){QMessageBox::critical(this,QStringLiteral("Restore failed"),QStringLiteral("Could not create a consistent SQLite safety snapshot: ")+repository_->lastError());return;}
+    if(hasFullFiles&&(!QDir().mkpath(safetyFiles)||
+       !copyDirectoryTree(QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("instances")),QDir(safetyFiles).filePath(QStringLiteral("instances")))||
+       !copyDirectoryTree(QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("settings")),QDir(safetyFiles).filePath(QStringLiteral("settings"))))){
+        QFile::remove(safety);QDir(safetyFiles).removeRecursively();
+        QMessageBox::critical(this,QStringLiteral("Restore failed"),QStringLiteral("Could not create a safety copy of current Instance files and settings."));return;
+    }
     profileRepository_.reset();repository_.reset();databaseConnection_.reset();
     const auto reopenDatabase=[this]{
         databaseConnection_=std::make_unique<DatabaseConnection>(databasePath_);
@@ -360,11 +378,24 @@ void MainWindow::restoreData(){
         const bool recovered=restoreSafety();
         QMessageBox::critical(this,QStringLiteral("Restore failed"),recovered?QStringLiteral("The backup could not be opened. The previous database was restored from: %1").arg(safety):QStringLiteral("The backup and safety snapshot could not be reopened. Preserve this file for manual recovery: %1").arg(safety));return;
     }
+    if(hasFullFiles){
+        const QString dataRoot=StoragePaths::dataDirectory();
+        const bool filesRestored=replaceDirectoryTree(QDir(sourceFiles).filePath(QStringLiteral("instances")),QDir(dataRoot).filePath(QStringLiteral("instances")))&&
+            replaceDirectoryTree(QDir(sourceFiles).filePath(QStringLiteral("settings")),QDir(dataRoot).filePath(QStringLiteral("settings")));
+        if(!filesRestored){
+            const bool dbRecovered=restoreSafety();
+            const bool filesRecovered=replaceDirectoryTree(QDir(safetyFiles).filePath(QStringLiteral("instances")),QDir(dataRoot).filePath(QStringLiteral("instances")))&&
+                replaceDirectoryTree(QDir(safetyFiles).filePath(QStringLiteral("settings")),QDir(dataRoot).filePath(QStringLiteral("settings")));
+            QMessageBox::critical(this,QStringLiteral("Restore failed"),dbRecovered&&filesRecovered?
+                QStringLiteral("Backup files could not be restored. The previous database, configs, logs and settings were recovered.") :
+                QStringLiteral("Restore failed and automatic recovery was incomplete. Preserve the safety files at: %1").arg(safetyFiles));return;
+        }
+    }
     if(!repository_->resetTransientStates()){QMessageBox::warning(this,QStringLiteral("Restore warning"),repository_->lastError());}
     registry_=InstanceRegistry{};for(const auto& item:repository_->all()){QString error;if(!registry_.add(item,&error))QMessageBox::warning(this,QStringLiteral("Invalid restored Instance"),error);}
     for(int i=workspaceTabs_->count()-1;i>0;--i){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();}
     profileTables_.clear();subscriptionTables_.clear();loadProfiles();refreshInstances();
-    QMessageBox::information(this,QStringLiteral("Restore complete"),QStringLiteral("Backup restored. Previous database safety copy: %1").arg(safety));
+    QMessageBox::information(this,QStringLiteral("Restore complete"),hasFullFiles?QStringLiteral("Complete backup restored. Previous database and file safety copies: %1").arg(safety):QStringLiteral("Database backup restored. Previous database safety copy: %1").arg(safety));
 }
 void MainWindow::pollTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;statsQueue_.clear();for(const auto& instance:registry_.all())if(instance.state==InstanceState::Running)statsQueue_.enqueue(instance.id);runNextTrafficStats();}
 void MainWindow::runNextTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;if(statsQueue_.isEmpty())return;const QUuid id=statsQueue_.dequeue();const Instance* instance=registry_.find(id);if(!instance||instance->state!=InstanceState::Running){QTimer::singleShot(0,this,[this]{runNextTrafficStats();});return;}const QString executable=XrayAdapter().findExecutable(QCoreApplication::applicationDirPath());if(executable.isEmpty())return;auto* process=new QProcess(this);statsProcess_=process;const QString api=QStringLiteral("127.0.0.1:%1").arg(instance->socksPort+20000);connect(process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this,process,id](int code,QProcess::ExitStatus){const QString output=QString::fromUtf8(process->readAllStandardOutput()+process->readAllStandardError());if(code==0){quint64 up=0,down=0;const QRegularExpression re(QStringLiteral("name: *\\\"([^\\\"]+)\\\" *,? *value: *(\\d+)"));auto matches=re.globalMatch(output);while(matches.hasNext()){const auto m=matches.next();bool ok=false;const quint64 value=m.captured(2).toULongLong(&ok);if(!ok)continue;if(m.captured(1).contains(QStringLiteral("traffic>>>uplink")))up+=value;if(m.captured(1).contains(QStringLiteral("traffic>>>downlink")))down+=value;}if(up||down){trafficCounters_.insert(id,qMakePair(up,down));refreshInstances();}}if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});connect(process,&QProcess::errorOccurred,this,[this,process](QProcess::ProcessError){if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});process->start(executable,{QStringLiteral("api"),QStringLiteral("statsquery"),QStringLiteral("--server=")+api,QStringLiteral("-pattern"),QStringLiteral("traffic>>>")});}
