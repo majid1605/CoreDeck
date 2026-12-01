@@ -571,6 +571,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* trafficHeading=new QHBoxLayout;auto* trafficTitle=new QLabel(QStringLiteral("Traffic Monitor"),trafficPage);
     trafficTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));
     trafficHeading->addWidget(trafficTitle);trafficHeading->addStretch();
+    auto* trafficSearch=new QLineEdit(trafficPage);trafficSearch->setClearButtonEnabled(true);trafficSearch->setMaximumWidth(260);
+    trafficSearch->setPlaceholderText(QStringLiteral("Filter Instances…"));trafficHeading->addWidget(trafficSearch);
     auto* trafficRefreshButton=new QPushButton(QStringLiteral("Refresh now"),trafficPage);
     connect(trafficRefreshButton,&QPushButton::clicked,this,[this]{pollTrafficStats();});trafficHeading->addWidget(trafficRefreshButton);
     trafficLayout->addLayout(trafficHeading);
@@ -589,6 +591,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     trafficTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("State"),QStringLiteral("Upload KB/s"),QStringLiteral("Download KB/s"),QStringLiteral("Session total")});
     trafficTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);trafficTable_->verticalHeader()->hide();
     trafficTable_->setSelectionBehavior(QAbstractItemView::SelectRows);trafficTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    connect(trafficSearch,&QLineEdit::textChanged,this,[this](const QString& query){applyTableFilter(trafficTable_,query);});
     trafficLayout->addWidget(trafficTable_,1);workspaceTabs_->addTab(trafficPage,QStringLiteral("Traffic Monitor"));
 
     // Logs is a persistent workspace with Instance selection, refresh and export.
