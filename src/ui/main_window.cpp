@@ -37,6 +37,7 @@
 #include <QEventLoop>
 #include <QProgressDialog>
 #include <QTcpSocket>
+#include <QHostAddress>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QFile>
@@ -952,11 +953,16 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
     QTemporaryDir temporary;
     if(!temporary.isValid()){QMessageBox::critical(this,QStringLiteral("Temporary storage error"),QStringLiteral("Could not create temporary test configuration storage."));return;}
     QSettings settings;
-    const QString testUrl=settings.value(QStringLiteral("tests/batchTunnelUrl"),QStringLiteral("https://www.cloudflare.com/cdn-cgi/trace")).toString().trimmed();
+    bool urlAccepted=false;
+    const QString testUrl=QInputDialog::getText(this,QStringLiteral("Batch tunnel test URL"),
+        QStringLiteral("URL to request through each server's SOCKS5 tunnel:"),QLineEdit::Normal,
+        settings.value(QStringLiteral("tests/batchTunnelUrl"),QStringLiteral("https://www.cloudflare.com/cdn-cgi/trace")).toString(),&urlAccepted).trimmed();
+    if(!urlAccepted)return;
     const QUrl target(testUrl);
     if(!target.isValid()||(target.scheme()!=QStringLiteral("http")&&target.scheme()!=QStringLiteral("https"))){
         QMessageBox::warning(this,QStringLiteral("Invalid test URL"),QStringLiteral("Batch tunnel test URL must use HTTP or HTTPS."));return;
     }
+    settings.setValue(QStringLiteral("tests/batchTunnelUrl"),testUrl);
     QProgressDialog progress(QStringLiteral("Preparing batch tunnel test…"),QStringLiteral("Cancel"),0,servers.size(),this);
     progress.setWindowTitle(QStringLiteral("Test all server tunnels"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setMinimumWidth(520);progress.show();
     QStringList report;
@@ -1020,7 +1026,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
             timeout.setSingleShot(true);connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
             connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(15000);loop.exec();
             const int httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            const auto networkError=reply->error();const QString networkMessage=reply->errorString();
+            const QString networkMessage=reply->errorString();
             reply->deleteLater();
             if(httpStatus>=200&&httpStatus<500)outcome=QStringLiteral("HTTP %1 via SOCKS5").arg(httpStatus);
             else outcome=QStringLiteral("HTTP tunnel request failed (status %1): %2").arg(httpStatus).arg(networkMessage);
