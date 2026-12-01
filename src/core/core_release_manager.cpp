@@ -47,6 +47,7 @@ QString CoreReleaseManager::expectedArchiveName(CoreType type,const QString& tag
 }
 bool CoreReleaseManager::selectReleaseAsset(const QByteArray& metadata,CoreType type,bool windows,QString* tag,CoreReleaseAssetInfo* selected,QString* error){
     if(!selected||!tag){if(error)*error=QStringLiteral("Release asset output parameters are required.");return false;}
+    *selected=CoreReleaseAssetInfo{};tag->clear();
     QJsonParseError parseError;const auto release=QJsonDocument::fromJson(metadata,&parseError);
     if(parseError.error!=QJsonParseError::NoError||!release.isObject()){if(error)*error=QStringLiteral("Official release metadata is not valid JSON.");return false;}
     const auto root=release.object();
@@ -64,8 +65,11 @@ bool CoreReleaseManager::selectReleaseAsset(const QByteArray& metadata,CoreType 
         if(digest.startsWith(QStringLiteral("sha256:")))selected->sha256=digest.mid(7).toLatin1();
         break;
     }
-    if(!selected->downloadUrl.isValid()||selected->sha256.size()!=64){
-        if(error)*error=QStringLiteral("No compatible x86_64 release archive with a published SHA-256 digest was found (%1).").arg(wanted);return false;
+    const bool validDigest=selected->sha256.size()==64&&std::all_of(selected->sha256.cbegin(),selected->sha256.cend(),[](char ch){
+        return (ch>='0'&&ch<='9')||(ch>='a'&&ch<='f')||(ch>='A'&&ch<='F');
+    });
+    if(!selected->downloadUrl.isValid()||selected->downloadUrl.isEmpty()||selected->downloadUrl.scheme()!=QStringLiteral("https")||!validDigest){
+        if(error)*error=QStringLiteral("No compatible HTTPS x86_64 release archive with a valid published SHA-256 digest was found (%1).").arg(wanted);return false;
     }
     if(selected->size<=0||selected->size>250ll*1024*1024){if(error)*error=QStringLiteral("Release archive size is outside the permitted 1–250 MiB range.");return false;}
     return true;
@@ -89,13 +93,16 @@ bool CoreReleaseManager::installLatest(QWidget* parent,CoreType type,const QStri
     QNetworkReply* reply=manager.get(downloadRequest);QEventLoop downloadLoop;QTimer timeout;timeout.setSingleShot(true);
     QObject::connect(reply,&QNetworkReply::finished,&downloadLoop,&QEventLoop::quit);
     QObject::connect(&progress,&QProgressDialog::canceled,reply,&QNetworkReply::abort);
-    QObject::connect(reply,&QNetworkReply::downloadProgress,&progress,[&](qint64 received,qint64 total){if(total>0)progress.setValue(static_cast<int>(received*100/total));});
+    QObject::connect(reply,&QNetworkReply::downloadProgress,&progress,[&](qint64 received,qint64 total){
+        if(received>selected.size||received>250ll*1024*1024){reply->abort();return;}
+        if(total>0)progress.setValue(static_cast<int>(received*100/total));
+    });
     QObject::connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(300000);downloadLoop.exec();
     const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();const auto netError=reply->error();
     const QString netMessage=reply->errorString();const QByteArray archive=reply->readAll();reply->deleteLater();
     if(progress.wasCanceled()){if(error)*error=QStringLiteral("Core download was cancelled.");return false;}
     if(netError!=QNetworkReply::NoError||status<200||status>=300){if(error)*error=QStringLiteral("Core download failed (%1): %2").arg(status).arg(netMessage);return false;}
-    if(archive.isEmpty()||archive.size()>250ll*1024*1024){if(error)*error=QStringLiteral("Downloaded archive is empty or exceeds 250 MiB.");return false;}
+    if(archive.isEmpty()||archive.size()!=selected.size||archive.size()>250ll*1024*1024){if(error)*error=QStringLiteral("Downloaded archive size does not match the official release metadata.");return false;}
     progress.setLabelText(QStringLiteral("Verifying SHA-256…"));progress.setValue(0);QCoreApplication::processEvents();
     const QByteArray actual=QCryptographicHash::hash(archive,QCryptographicHash::Sha256).toHex();
     if(actual.compare(selected.sha256,Qt::CaseInsensitive)!=0){if(error)*error=QStringLiteral("SHA-256 mismatch. The downloaded core was rejected.");return false;}
