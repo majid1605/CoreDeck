@@ -170,7 +170,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QPushButton[navButton="true"]{background:transparent;border:1px solid transparent;text-align:left;padding:7px 9px;color:#8994a4;border-radius:5px;}
         QPushButton[navButton="true"]:hover{background:#1a2533;color:#e4eaf2;}
         QPushButton[navButton="true"][active="true"]{background:#1c2d45;border:1px solid #29466b;color:#79aaff;}
-    )STYLE"));"));
+    )STYLE"));
     const QString dataDirectory=StoragePaths::dataDirectory();
     if(!QDir().mkpath(dataDirectory)) {
         QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create the application data directory."));
