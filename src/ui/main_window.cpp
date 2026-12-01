@@ -708,7 +708,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     runningStatus->setObjectName(QStringLiteral("statusRunning"));statusBar()->addPermanentWidget(runningStatus);
     auto* trafficStatus=new QLabel(QStringLiteral("↑ 0 KB/s   ↓ 0 KB/s"),statusBar());
     trafficStatus->setObjectName(QStringLiteral("statusTraffic"));statusBar()->addPermanentWidget(trafficStatus);
-    dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();
+    dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);if(auto* mainTabBar=workspaceTabs_->findChild<QTabBar*>())mainTabBar->hide();
     connect(workspaceTabs_,&QTabWidget::currentChanged,this,[sidebar](int index){
         int activeIndex=index;
         if(index>=7)activeIndex=7;
