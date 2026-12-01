@@ -1,0 +1,137 @@
+#include "core/core_release_manager.h"
+#include <QCryptographicHash>
+#include <QDir>
+#include <QDirIterator>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QProgressDialog>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QWidget>
+
+namespace coredeck {
+namespace {
+struct ReleaseAsset { QString name; QUrl url; QByteArray sha256; qint64 size{0}; };
+QByteArray requestBytes(QNetworkAccessManager& manager,const QUrl& url,QString* error){
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader,QStringLiteral("CoreDeck-CoreManager/1.0"));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);
+    QEventLoop loop;QNetworkReply* reply=manager.get(request);QTimer timeout;timeout.setSingleShot(true);
+    QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
+    QObject::connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);
+    timeout.start(120000);loop.exec();
+    const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const auto networkError=reply->error();const QString networkMessage=reply->errorString();
+    const QByteArray bytes=reply->readAll();reply->deleteLater();
+    if(networkError!=QNetworkReply::NoError||status<200||status>=300){
+        if(error)*error=QStringLiteral("Release metadata request failed (%1): %2").arg(status).arg(networkMessage);
+        return {};
+    }
+    return bytes;
+}
+QString releaseRepository(CoreType type){return type==CoreType::Xray?QStringLiteral("XTLS/Xray-core"):QStringLiteral("SagerNet/sing-box");}
+QString archiveName(CoreType type,const QString& tag){
+#ifdef Q_OS_WIN
+    return type==CoreType::Xray?QStringLiteral("Xray-windows-64.zip"):QStringLiteral("sing-box-%1-windows-amd64.zip").arg(tag.startsWith('v')?tag.mid(1):tag);
+#else
+    return type==CoreType::Xray?QStringLiteral("Xray-linux-64.zip"):QStringLiteral("sing-box-%1-linux-amd64.tar.gz").arg(tag.startsWith('v')?tag.mid(1):tag);
+#endif
+}
+}
+bool CoreReleaseManager::installLatest(QWidget* parent,CoreType type,const QString& destinationDirectory,QString* installedVersion,QString* error){
+    if(type!=CoreType::Xray&&type!=CoreType::SingBox){if(error)*error=QStringLiteral("Unsupported core type.");return false;}
+    QNetworkAccessManager manager;
+    const QUrl api(QStringLiteral("https://api.github.com/repos/%1/releases/latest").arg(releaseRepository(type)));
+    const QByteArray metadata=requestBytes(manager,api,error);if(metadata.isEmpty())return false;
+    QJsonParseError parseError;const auto release=QJsonDocument::fromJson(metadata,&parseError);
+    if(parseError.error!=QJsonParseError::NoError||!release.isObject()){if(error)*error=QStringLiteral("Official release metadata is not valid JSON.");return false;}
+    const auto root=release.object();
+    if(root.value(QStringLiteral("draft")).toBool()||root.value(QStringLiteral("prerelease")).toBool()){
+        if(error)*error=QStringLiteral("The upstream API did not return a stable release.");return false;
+    }
+    const QString tag=root.value(QStringLiteral("tag_name")).toString();
+    const QString wanted=archiveName(type,tag);ReleaseAsset selected;
+    for(const auto& item:root.value(QStringLiteral("assets")).toArray()){
+        const auto asset=item.toObject();if(asset.value(QStringLiteral("name")).toString()!=wanted)continue;
+        selected.name=wanted;selected.url=QUrl(asset.value(QStringLiteral("browser_download_url")).toString());
+        selected.size=static_cast<qint64>(asset.value(QStringLiteral("size")).toDouble());
+        const QString digest=asset.value(QStringLiteral("digest")).toString();
+        if(digest.startsWith(QStringLiteral("sha256:")))selected.sha256=digest.mid(7).toLatin1();
+        break;
+    }
+    if(!selected.url.isValid()||selected.sha256.size()!=64){if(error)*error=QStringLiteral("No compatible x86_64 release archive with a published SHA-256 digest was found (%1).").arg(wanted);return false;}
+    if(selected.size<=0||selected.size>250ll*1024*1024){if(error)*error=QStringLiteral("Release archive size is outside the permitted 1–250 MiB range.");return false;}
+    QProgressDialog progress(QStringLiteral("Downloading %1 %2…").arg(coreTypeName(type),tag),QStringLiteral("Cancel"),0,100,parent);
+    progress.setWindowTitle(QStringLiteral("Core Manager — verified download"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.show();
+    QNetworkRequest downloadRequest(selected.url);downloadRequest.setHeader(QNetworkRequest::UserAgentHeader,QStringLiteral("CoreDeck-CoreManager/1.0"));
+    downloadRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);
+    QNetworkReply* reply=manager.get(downloadRequest);QEventLoop downloadLoop;QTimer timeout;timeout.setSingleShot(true);
+    QObject::connect(reply,&QNetworkReply::finished,&downloadLoop,&QEventLoop::quit);
+    QObject::connect(&progress,&QProgressDialog::canceled,reply,&QNetworkReply::abort);
+    QObject::connect(reply,&QNetworkReply::downloadProgress,&progress,[&](qint64 received,qint64 total){if(total>0)progress.setValue(static_cast<int>(received*100/total));});
+    QObject::connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(300000);downloadLoop.exec();
+    const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();const auto netError=reply->error();
+    const QString netMessage=reply->errorString();const QByteArray archive=reply->readAll();reply->deleteLater();
+    if(progress.wasCanceled()){if(error)*error=QStringLiteral("Core download was cancelled.");return false;}
+    if(netError!=QNetworkReply::NoError||status<200||status>=300){if(error)*error=QStringLiteral("Core download failed (%1): %2").arg(status).arg(netMessage);return false;}
+    if(archive.isEmpty()||archive.size()>250ll*1024*1024){if(error)*error=QStringLiteral("Downloaded archive is empty or exceeds 250 MiB.");return false;}
+    progress.setLabelText(QStringLiteral("Verifying SHA-256…"));progress.setValue(0);QCoreApplication::processEvents();
+    const QByteArray actual=QCryptographicHash::hash(archive,QCryptographicHash::Sha256).toHex();
+    if(actual.compare(selected.sha256,Qt::CaseInsensitive)!=0){if(error)*error=QStringLiteral("SHA-256 mismatch. The downloaded core was rejected.");return false;}
+    if(!QDir().mkpath(destinationDirectory)){if(error)*error=QStringLiteral("Cannot create managed core directory: %1").arg(destinationDirectory);return false;}
+    QTemporaryDir staging(QDir(destinationDirectory).filePath(QStringLiteral(".coredeck-stage-XXXXXX")));
+    if(!staging.isValid()){if(error)*error=QStringLiteral("Cannot create a secure staging directory.");return false;}
+    const QString archivePath=staging.filePath(selected.name);QFile archiveFile(archivePath);
+    if(!archiveFile.open(QIODevice::WriteOnly)||archiveFile.write(archive)!=archive.size()){if(error)*error=QStringLiteral("Cannot save verified release archive.");return false;}
+    archiveFile.close();progress.setLabelText(QStringLiteral("Extracting and validating core…"));progress.setValue(30);QCoreApplication::processEvents();
+    QProcess extractor;extractor.setWorkingDirectory(staging.path());extractor.start(QStringLiteral("tar"),{QStringLiteral("-xf"),archivePath});
+    if(!extractor.waitForStarted(5000)||!extractor.waitForFinished(120000)||extractor.exitStatus()!=QProcess::NormalExit||extractor.exitCode()!=0){
+        if(extractor.state()!=QProcess::NotRunning){extractor.kill();extractor.waitForFinished();}
+        if(error)*error=QStringLiteral("Archive extraction failed. Install the system 'tar' utility and retry: %1").arg(QString::fromLocal8Bit(extractor.readAllStandardError()));return false;
+    }
+#ifdef Q_OS_WIN
+    const QString executableName=type==CoreType::Xray?QStringLiteral("xray.exe"):QStringLiteral("sing-box.exe");
+#else
+    const QString executableName=type==CoreType::Xray?QStringLiteral("xray"):QStringLiteral("sing-box");
+#endif
+    QString extracted;QDirIterator it(staging.path(),QStringList{executableName},QDir::Files,QDirIterator::Subdirectories);
+    if(it.hasNext())extracted=it.next();
+    if(extracted.isEmpty()){if(error)*error=QStringLiteral("The verified archive did not contain %1.").arg(executableName);return false;}
+#ifndef Q_OS_WIN
+    QFile::setPermissions(extracted,QFile::permissions(extracted)|QFileDevice::ExeOwner|QFileDevice::ExeGroup|QFileDevice::ExeOther);
+#endif
+    QProcess version;version.start(extracted,{QStringLiteral("version")});
+    if(!version.waitForStarted(5000)||!version.waitForFinished(10000)||version.exitStatus()!=QProcess::NormalExit||version.exitCode()!=0){
+        if(version.state()!=QProcess::NotRunning){version.kill();version.waitForFinished();}
+        if(error)*error=QStringLiteral("The extracted core failed its version check: %1").arg(QString::fromLocal8Bit(version.readAllStandardOutput()+version.readAllStandardError()));return false;
+    }
+    const QString output=QString::fromLocal8Bit(version.readAllStandardOutput()+version.readAllStandardError()).trimmed();
+    progress.setLabelText(QStringLiteral("Installing verified core…"));progress.setValue(80);QCoreApplication::processEvents();
+    const QString target=QDir(destinationDirectory).filePath(executableName);const QString backup=target+QStringLiteral(".previous");
+    if(QFileInfo::exists(backup)&&!QFile::remove(backup)){if(error)*error=QStringLiteral("Cannot remove previous core backup: %1").arg(backup);return false;}
+    const bool hadOld=QFileInfo::exists(target);
+    if(hadOld&&!QFile::rename(target,backup)){if(error)*error=QStringLiteral("Cannot replace the existing core. It may still be running or locked.");return false;}
+    if(!QFile::copy(extracted,target)){
+        if(hadOld)QFile::rename(backup,target);
+        if(error)*error=QStringLiteral("Cannot install the verified core binary.");return false;
+    }
+#ifndef Q_OS_WIN
+    QFile::setPermissions(target,QFile::permissions(target)|QFileDevice::ExeOwner|QFileDevice::ExeGroup|QFileDevice::ExeOther);
+#endif
+    QProcess finalCheck;finalCheck.start(target,{QStringLiteral("version")});
+    if(!finalCheck.waitForStarted(5000)||!finalCheck.waitForFinished(10000)||finalCheck.exitStatus()!=QProcess::NormalExit||finalCheck.exitCode()!=0){
+        QFile::remove(target);if(hadOld)QFile::rename(backup,target);
+        if(error)*error=QStringLiteral("Installed core failed its post-install version check; previous version was restored.");return false;
+    }
+    if(installedVersion)*installedVersion=output;
+    progress.setValue(100);progress.close();return true;
+}
+} // namespace coredeck
