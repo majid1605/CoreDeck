@@ -596,31 +596,38 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     const Instance* current=registry_.find(id);if(!current||!repository_||!profileRepository_)return false;
     Instance instance=*current;
     if(instance.state==InstanceState::Running||instance.state==InstanceState::Starting){statusBar()->showMessage(instance.name+QStringLiteral(" is already active."),5000);return false;}
-    if(instance.coreType!=CoreType::Xray){statusBar()->showMessage(QStringLiteral("Only Xray is currently implemented."),7000);return false;}
+    if(instance.coreType==CoreType::External){statusBar()->showMessage(QStringLiteral("External core runtime is not configured for this Instance."),7000);return false;}
     if(useCurrentSelection&&instance.chainServerIds.isEmpty()){const QUuid pid=activeProfileId();auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!pid.isNull()&&table&&table->currentRow()>=0){const QUuid serverId(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());instance.profileId=pid;instance.serverId=serverId;}}
     if(instance.profileId.isNull()||(instance.serverId.isNull()&&instance.chainServerIds.isEmpty())){statusBar()->showMessage(instance.name+QStringLiteral(": choose a server or build a chain in a Profile tab first."),8000);return false;}
     const auto available=profileRepository_->servers(instance.profileId);QList<Server> selectedServers;
     if(!instance.chainServerIds.isEmpty()){for(const auto& nodeId:instance.chainServerIds){const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==nodeId;});if(it==available.cend()||!it->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": a chain node is missing or disabled."),8000);return false;}selectedServers.append(*it);}}
     else{const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==instance.serverId;});if(it==available.cend()||!it->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": selected server is missing or disabled."),8000);return false;}selectedServers.append(*it);}
-    const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
     const QString dataDir=StoragePaths::instanceDirectory(id);
     if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
-    const QString configPath=dataDir+QStringLiteral("/config.json");
-    QByteArray configBytes=built.document.toJson(QJsonDocument::Indented);
-    const QString overridePath=dataDir+QStringLiteral("/config.override.json");QFile overrideFile(overridePath);
-    if(overrideFile.exists()){
-        if(!overrideFile.open(QIODevice::ReadOnly)){QMessageBox::critical(this,QStringLiteral("Cannot read JSON override"),overrideFile.errorString());return false;}
-        configBytes=overrideFile.readAll();QJsonParseError parseError;const auto overrideDocument=QJsonDocument::fromJson(configBytes,&parseError);
-        if(parseError.error!=QJsonParseError::NoError||!overrideDocument.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid JSON override"),parseError.errorString());return false;}
-        const auto validation=XrayAdapter().validateConfig(configBytes);QString localError;
-        if(!validation.valid||!validateLocalInboundPorts(overrideDocument,instance,&localError)){QMessageBox::warning(this,QStringLiteral("Invalid JSON override"),validation.valid?localError:validation.error);return false;}
+    QString configPath,executable;QStringList arguments;QByteArray configBytes;
+    if(instance.coreType==CoreType::Xray){
+        const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
+        configPath=dataDir+QStringLiteral("/config.json");configBytes=built.document.toJson(QJsonDocument::Indented);
+        const QString overridePath=dataDir+QStringLiteral("/config.override.json");QFile overrideFile(overridePath);
+        if(overrideFile.exists()){
+            if(!overrideFile.open(QIODevice::ReadOnly)){QMessageBox::critical(this,QStringLiteral("Cannot read JSON override"),overrideFile.errorString());return false;}
+            configBytes=overrideFile.readAll();QJsonParseError parseError;const auto overrideDocument=QJsonDocument::fromJson(configBytes,&parseError);
+            if(parseError.error!=QJsonParseError::NoError||!overrideDocument.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid JSON override"),parseError.errorString());return false;}
+            const auto validation=XrayAdapter().validateConfig(configBytes);QString localError;
+            if(!validation.valid||!validateLocalInboundPorts(overrideDocument,instance,&localError)){QMessageBox::warning(this,QStringLiteral("Invalid JSON override"),validation.valid?localError:validation.error);return false;}
+        }
+        const XrayAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
+        if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("Xray not found"),QStringLiteral("Install Xray, place it in PATH, or set COREDECK_XRAY_PATH."));return false;}
+    } else {
+        const auto built=SingBoxConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid sing-box configuration"),built.error);return false;}
+        configPath=dataDir+QStringLiteral("/config.singbox.json");configBytes=built.document.toJson(QJsonDocument::Indented);
+        const SingBoxAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
+        if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("sing-box not found"),QStringLiteral("Install sing-box, place it in PATH or the portable cores directory, or set COREDECK_SINGBOX_PATH."));return false;}
     }
     QSaveFile file(configPath);
     if(!file.open(QIODevice::WriteOnly)||file.write(configBytes)!=configBytes.size()||!file.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),file.errorString());return false;}
-    const XrayAdapter adapter;const QString executable=adapter.findExecutable(QCoreApplication::applicationDirPath());
-    if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("Xray not found"),QStringLiteral("Install Xray, place it in PATH, or set COREDECK_XRAY_PATH."));return false;}
     QString error;if(!registry_.update(instance,&error)||!repository_->save(instance)){QMessageBox::critical(this,QStringLiteral("Instance save failed"),error.isEmpty()?repository_->lastError():error);return false;}
-    auto* process=processManager_.start(id,executable,adapter.argumentsForConfig(configPath),dataDir);
+    auto* process=processManager_.start(id,executable,arguments,dataDir);
     if(!process){statusBar()->showMessage(instance.name+QStringLiteral(": could not start process supervisor."),7000);return false;}
     connect(process,&CoreProcess::stateChanged,this,[this,id](InstanceState state){updateRuntimeState(id,state);});
     connect(process,&CoreProcess::logMessage,this,[this,id,dataDir](const QString& message){
