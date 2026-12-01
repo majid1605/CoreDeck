@@ -30,7 +30,7 @@
 - [x] Subscription storage and HTTP refresh.
 - [x] Transactional subscription server replacement.
 - [x] Automatic refresh according to each subscription's configured interval.
-- [ ] Provider format compatibility tests.
+- [x] Share-link parser compatibility tests for supported Xray and sing-box URI schemes.
 - [x] Edit, enable/disable, and reorder servers; server context menu and double-click editing.
 - [x] Duplicate Profile with its subscriptions and servers.
 
