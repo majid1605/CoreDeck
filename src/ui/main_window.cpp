@@ -64,6 +64,7 @@
 #include <QStatusBar>
 #include <QStyle>
 #include <QSize>
+#include <QSizePolicy>
 #include <QSettings>
 #include <QClipboard>
 #include <QKeySequence>
