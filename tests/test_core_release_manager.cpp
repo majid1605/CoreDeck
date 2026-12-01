@@ -1,0 +1,60 @@
+#include "core/core_release_manager.h"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QtTest>
+
+using namespace coredeck;
+
+class CoreReleaseManagerTest final:public QObject{
+    Q_OBJECT
+private:
+    static QByteArray metadata(const QString& tag,const QString& assetName,const QString& digest=QStringLiteral("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),bool draft=false,bool prerelease=false,qint64 size=1024){
+        QJsonObject asset{{QStringLiteral("name"),assetName},
+            {QStringLiteral("browser_download_url"),QStringLiteral("https://example.invalid/release/archive")},
+            {QStringLiteral("digest"),digest},{QStringLiteral("size"),static_cast<double>(size)}};
+        QJsonObject root{{QStringLiteral("tag_name"),tag},{QStringLiteral("draft"),draft},
+            {QStringLiteral("prerelease"),prerelease},{QStringLiteral("assets"),QJsonArray{asset}}};
+        return QJsonDocument(root).toJson(QJsonDocument::Compact);
+    }
+private slots:
+    void archiveNamesMatchOfficialPlatforms(){
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::Xray,QStringLiteral("v1"),false),QStringLiteral("Xray-linux-64.zip"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::Xray,QStringLiteral("v1"),true),QStringLiteral("Xray-windows-64.zip"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.7"),false),QStringLiteral("sing-box-1.14.7-linux-amd64.tar.gz"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.7"),true),QStringLiteral("sing-box-1.14.7-windows-amd64.zip"));
+        QVERIFY(CoreReleaseManager::expectedArchiveName(CoreType::External,QStringLiteral("v1"),false).isEmpty());
+    }
+    void selectsReleaseAssetAndDigest(){
+        const auto json=metadata(QStringLiteral("v26.11.9"),QStringLiteral("Xray-linux-64.zip"));
+        QString tag,error;CoreReleaseAssetInfo asset;
+        QVERIFY2(CoreReleaseManager::selectReleaseAsset(json,CoreType::Xray,false,&tag,&asset,&error),qPrintable(error));
+        QCOMPARE(tag,QStringLiteral("v26.11.9"));QCOMPARE(asset.name,QStringLiteral("Xray-linux-64.zip"));
+        QCOMPARE(asset.sha256,QByteArray(64,'0').replace(0,64,QByteArray("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")));
+        QCOMPARE(asset.size,1024);QVERIFY(asset.downloadUrl.isValid());
+    }
+    void rejectsWrongPlatformAsset(){
+        QString tag,error;CoreReleaseAssetInfo asset;
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(metadata(QStringLiteral("v1"),QStringLiteral("Xray-windows-64.zip")),CoreType::Xray,false,&tag,&asset,&error));
+        QVERIFY(error.contains(QStringLiteral("No compatible")));
+    }
+    void rejectsMissingOrMalformedDigest(){
+        QString tag,error;CoreReleaseAssetInfo asset;
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(metadata(QStringLiteral("v1"),QStringLiteral("Xray-linux-64.zip"),QStringLiteral("sha256:bad")),CoreType::Xray,false,&tag,&asset,&error));
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(metadata(QStringLiteral("v1"),QStringLiteral("Xray-linux-64.zip"),QStringLiteral("sha512:")+QString(64,'a')),CoreType::Xray,false,&tag,&asset,&error));
+    }
+    void rejectsDraftAndPrerelease(){
+        QString tag,error;CoreReleaseAssetInfo asset;
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(metadata(QStringLiteral("v1"),QStringLiteral("Xray-linux-64.zip"),QStringLiteral("sha256:")+QString(64,'a'),true),CoreType::Xray,false,&tag,&asset,&error));
+        QVERIFY(error.contains(QStringLiteral("stable")));
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(metadata(QStringLiteral("v1"),QStringLiteral("Xray-linux-64.zip"),QStringLiteral("sha256:")+QString(64,'a'),false,true),CoreType::Xray,false,&tag,&asset,&error));
+    }
+    void rejectsInvalidSizesAndJson(){
+        QString tag,error;CoreReleaseAssetInfo asset;
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(QByteArray("{broken"),CoreType::Xray,false,&tag,&asset,&error));
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(metadata(QStringLiteral("v1"),QStringLiteral("Xray-linux-64.zip"),QStringLiteral("sha256:")+QString(64,'a'),false,false,0),CoreType::Xray,false,&tag,&asset,&error));
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(metadata(QStringLiteral("v1"),QStringLiteral("Xray-linux-64.zip"),QStringLiteral("sha256:")+QString(64,'a'),false,false,251ll*1024*1024),CoreType::Xray,false,&tag,&asset,&error));
+    }
+};
+QTEST_APPLESS_MAIN(CoreReleaseManagerTest)
+#include "test_core_release_manager.moc"
