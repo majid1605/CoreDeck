@@ -473,7 +473,7 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     };
     auto updateFields=[&](const QString& selected){const QStringList active=visible.value(selected);for(auto it=fields.cbegin();it!=fields.cend();++it){const bool show=active.contains(it.key());it.value()->setVisible(show);if(labels.value(it.key()))labels.value(it.key())->setVisible(show);}};
     QObject::connect(&protocol,&QComboBox::currentTextChanged,&dialog,updateFields);updateFields(protocol.currentText());
-    auto* note=new QLabel(QStringLiteral("Choose the protocol first. Only the settings used by that protocol are shown. You can paste a share link from the Profile toolbar for automatic setup."),&dialog);note->setWordWrap(true);note->setStyleSheet(QStringLiteral("color:#8fa4ba;"));outer->addWidget(note);
+    auto* note=new QLabel(QStringLiteral("VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP use Xray. Hysteria2, TUIC, AnyTLS and NaiveProxy require a sing-box Instance. Choose the protocol first; only its relevant settings are shown."),&dialog);note->setWordWrap(true);note->setStyleSheet(QStringLiteral("color:#8fa4ba;"));outer->addWidget(note);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);outer->addWidget(buttons);QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     if(dialog.exec()!=QDialog::Accepted)return false;
     const QString selectedProtocol=protocol.currentText();const QString host=address.text().trimmed();const QString serverName=name.text().trimmed();
