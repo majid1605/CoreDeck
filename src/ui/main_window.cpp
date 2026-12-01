@@ -542,12 +542,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* trafficRefreshButton=new QPushButton(QStringLiteral("Refresh now"),trafficPage);
     connect(trafficRefreshButton,&QPushButton::clicked,this,[this]{pollTrafficStats();});trafficHeading->addWidget(trafficRefreshButton);
     trafficLayout->addLayout(trafficHeading);
-    auto* trafficInfo=new QLabel(QStringLiteral("Live counters are polled from each running core's statistics API. Values are shown per Instance."),trafficPage);
+    auto* trafficInfo=new QLabel(QStringLiteral("Live Xray statistics API throughput, sampled every three seconds and shown per Instance."),trafficPage);
     trafficInfo->setStyleSheet(QStringLiteral("color:#8995a5;"));trafficLayout->addWidget(trafficInfo);
     auto* trafficChart=new BandwidthChart(trafficPage);trafficChart->setObjectName(QStringLiteral("trafficChart"));
     trafficChart->setStyleSheet(QStringLiteral("border:1px solid #293342;border-radius:8px;"));trafficLayout->addWidget(trafficChart);
     trafficTable_=new QTableWidget(trafficPage);trafficTable_->setColumnCount(5);
-    trafficTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("State"),QStringLiteral("Upload"),QStringLiteral("Download"),QStringLiteral("Total")});
+    trafficTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("State"),QStringLiteral("Upload KB/s"),QStringLiteral("Download KB/s"),QStringLiteral("Session total")});
     trafficTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);trafficTable_->verticalHeader()->hide();
     trafficTable_->setSelectionBehavior(QAbstractItemView::SelectRows);trafficTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     trafficLayout->addWidget(trafficTable_,1);workspaceTabs_->addTab(trafficPage,QStringLiteral("Traffic Monitor"));
@@ -724,9 +724,10 @@ void MainWindow::refreshInstances(){
             const auto& item=list.at(row);const auto totals=trafficCounters_.value(item.id);
             trafficTable_->setItem(row,0,new QTableWidgetItem(item.name));
             trafficTable_->setItem(row,1,new QTableWidgetItem(instanceStateName(item.state)));
-            trafficTable_->setItem(row,2,new QTableWidgetItem(QString::number(totals.first)));
-            trafficTable_->setItem(row,3,new QTableWidgetItem(QString::number(totals.second)));
-            trafficTable_->setItem(row,4,new QTableWidgetItem(QString::number(totals.first+totals.second)));
+            const auto rates=trafficRates_.value(item.id);
+            trafficTable_->setItem(row,2,new QTableWidgetItem(QString::number(rates.first/1024.0,'f',1)));
+            trafficTable_->setItem(row,3,new QTableWidgetItem(QString::number(rates.second/1024.0,'f',1)));
+            trafficTable_->setItem(row,4,new QTableWidgetItem(QString::number((totals.first+totals.second)/1024.0/1024.0,'f',2)+QStringLiteral(" MB")));
         }
     }
     if(logsInstanceSelector_){
@@ -736,7 +737,7 @@ void MainWindow::refreshInstances(){
         const int index=logsInstanceSelector_->findData(current);logsInstanceSelector_->setCurrentIndex(index>=0?index:0);
     }
     quint64 aggregateUp=0,aggregateDown=0;
-    for(const auto& item:list){const auto totals=trafficCounters_.value(item.id);aggregateUp+=totals.first;aggregateDown+=totals.second;}
+    for(const auto& item:list){const auto rates=trafficRates_.value(item.id);aggregateUp+=rates.first;aggregateDown+=rates.second;}
     for(auto* chart:findChildren<BandwidthChart*>())chart->setTraffic(aggregateUp,aggregateDown);
     if(chainSummary_){
         if(!active)chainSummary_->setText(QStringLiteral("Select an Instance to inspect its current route."));
@@ -841,7 +842,7 @@ void MainWindow::restoreData(){
     QMessageBox::information(this,QStringLiteral("Restore complete"),hasFullFiles?QStringLiteral("Complete backup restored. Previous database and file safety copies: %1").arg(safety):QStringLiteral("Database backup restored. Previous database safety copy: %1").arg(safety));
 }
 void MainWindow::pollTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;statsQueue_.clear();for(const auto& instance:registry_.all())if(instance.state==InstanceState::Running)statsQueue_.enqueue(instance.id);runNextTrafficStats();}
-void MainWindow::runNextTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;if(statsQueue_.isEmpty())return;const QUuid id=statsQueue_.dequeue();const Instance* instance=registry_.find(id);if(!instance||instance->state!=InstanceState::Running){QTimer::singleShot(0,this,[this]{runNextTrafficStats();});return;}const QString executable=XrayAdapter().findExecutable(QCoreApplication::applicationDirPath());if(executable.isEmpty())return;auto* process=new QProcess(this);statsProcess_=process;const QString api=QStringLiteral("127.0.0.1:%1").arg(instance->socksPort+20000);connect(process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this,process,id](int code,QProcess::ExitStatus){const QString output=QString::fromUtf8(process->readAllStandardOutput()+process->readAllStandardError());if(code==0){quint64 up=0,down=0;const QRegularExpression re(QStringLiteral("name: *\\\"([^\\\"]+)\\\" *,? *value: *(\\d+)"));auto matches=re.globalMatch(output);while(matches.hasNext()){const auto m=matches.next();bool ok=false;const quint64 value=m.captured(2).toULongLong(&ok);if(!ok)continue;if(m.captured(1).contains(QStringLiteral("traffic>>>uplink")))up+=value;if(m.captured(1).contains(QStringLiteral("traffic>>>downlink")))down+=value;}if(up||down){trafficCounters_.insert(id,qMakePair(up,down));refreshInstances();}}if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});connect(process,&QProcess::errorOccurred,this,[this,process](QProcess::ProcessError){if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});process->start(executable,{QStringLiteral("api"),QStringLiteral("statsquery"),QStringLiteral("--server=")+api,QStringLiteral("-pattern"),QStringLiteral("traffic>>>")});}
+void MainWindow::runNextTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;if(statsQueue_.isEmpty())return;const QUuid id=statsQueue_.dequeue();const Instance* instance=registry_.find(id);if(!instance||instance->state!=InstanceState::Running){QTimer::singleShot(0,this,[this]{runNextTrafficStats();});return;}const QString executable=XrayAdapter().findExecutable(QCoreApplication::applicationDirPath());if(executable.isEmpty())return;auto* process=new QProcess(this);statsProcess_=process;const QString api=QStringLiteral("127.0.0.1:%1").arg(instance->socksPort+20000);connect(process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this,process,id](int code,QProcess::ExitStatus){const QString output=QString::fromUtf8(process->readAllStandardOutput()+process->readAllStandardError());if(code==0){quint64 up=0,down=0;const QRegularExpression re(QStringLiteral("name: *\\\"([^\\\"]+)\\\" *,? *value: *(\\d+)"));auto matches=re.globalMatch(output);while(matches.hasNext()){const auto m=matches.next();bool ok=false;const quint64 value=m.captured(2).toULongLong(&ok);if(!ok)continue;if(m.captured(1).contains(QStringLiteral("traffic>>>uplink")))up+=value;if(m.captured(1).contains(QStringLiteral("traffic>>>downlink")))down+=value;}if(up||down){const auto previous=trafficCounters_.value(id);const quint64 upRate=up>=previous.first?(up-previous.first)/3:0;const quint64 downRate=down>=previous.second?(down-previous.second)/3:0;trafficRates_.insert(id,qMakePair(upRate,downRate));trafficCounters_.insert(id,qMakePair(up,down));refreshInstances();}}if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});connect(process,&QProcess::errorOccurred,this,[this,process](QProcess::ProcessError){if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});process->start(executable,{QStringLiteral("api"),QStringLiteral("statsquery"),QStringLiteral("--server=")+api,QStringLiteral("-pattern"),QStringLiteral("traffic>>>")});}
 void MainWindow::backupData(){
     if(!repository_||!repository_->isOpen())return;
     const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Backup CoreDeck"),QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)+QStringLiteral("/CoreDeck-backup.sqlite"),QStringLiteral("CoreDeck backup (*.sqlite)"));
