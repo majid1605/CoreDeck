@@ -1024,6 +1024,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
             QNetworkRequest request(target);request.setRawHeader("User-Agent","CoreDeck-Tunnel-Test/1.0");
             QNetworkReply* reply=manager.get(request);QEventLoop loop;QTimer timeout;
             timeout.setSingleShot(true);connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
+            connect(&progress,&QProgressDialog::canceled,reply,&QNetworkReply::abort);
             connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(15000);loop.exec();
             const int httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const QString networkMessage=reply->errorString();
