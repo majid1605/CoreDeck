@@ -552,7 +552,7 @@ void MainWindow::refreshProfileSubscriptions(const QUuid& id){
     for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);
         t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.url));
         t->setItem(r,2,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));
-        t->setItem(r,3,new QTableWidgetItem(QString::number(x.updateIntervalMinutes));t->setItem(r,4,new QTableWidgetItem(x.lastUpdatedUtc));
+        t->setItem(r,3,new QTableWidgetItem(QString::number(x.updateIntervalMinutes)));t->setItem(r,4,new QTableWidgetItem(x.lastUpdatedUtc));
         t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));
     }
     if(auto* search=profileSubscriptionSearches_.value(key,nullptr))applyTableFilter(t,search->text());
