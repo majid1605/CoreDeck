@@ -71,6 +71,7 @@
 - [x] Multi-core manager with Xray and sing-box executable selection and version validation.
 - [x] Refreshed desktop theme, improved table presentation, and scrollable protocol-specific server editor.
 - [x] Latest stable official Xray/sing-box release installation with published SHA-256 verification, staging extraction, executable validation and rollback-safe replacement.
+- [x] Install Xray geoip/geosite data and preserve relative core discovery when a portable folder is moved.
 - [ ] Historical version selection, multi-vendor catalogue and signed release provenance.
 
 
