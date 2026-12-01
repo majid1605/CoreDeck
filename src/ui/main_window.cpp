@@ -1438,6 +1438,7 @@ void MainWindow::buildChain(){
     if(!chainNodesList_)return;
     chainNodesList_->clear();QSet<QUuid> selected;
     for(const auto& id:saved->chainServerIds)selected.insert(id);
+    if(selected.isEmpty()&&!saved->serverId.isNull())selected.insert(saved->serverId);
     QList<Server> ordered;
     for(const auto& id:saved->chainServerIds){const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& item){return item.id==id;});if(it!=servers.cend())ordered.append(*it);}
     for(const auto& server:servers)if(!selected.contains(server.id))ordered.append(server);
