@@ -231,6 +231,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* toolbar=addToolBar(QStringLiteral("CoreDeck"));
     toolbar->setObjectName(QStringLiteral("primaryToolBar"));
     toolbar->setMovable(false);
+    toolbar->hide();
     toolbar->setFloatable(false);
     toolbar->setIconSize(QSize(18,18));
     const auto action=[this](const QString& s){return new QAction(s,this);};
@@ -585,9 +586,21 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(clearLogsButton,&QPushButton::clicked,this,[this]{if(logsViewer_)logsViewer_->clear();});
     workspaceTabs_->addTab(dashboardPage,QStringLiteral("Dashboard"));
 
-    auto* shell=new QWidget(this);auto* shellLayout=new QHBoxLayout(shell);
-    shellLayout->setContentsMargins(12,10,12,10);shellLayout->setSpacing(12);
-    auto* sidebar=new QFrame(shell);sidebar->setObjectName(QStringLiteral("coredeckSidebar"));sidebar->setFixedWidth(224);
+    auto* shell=new QWidget(this);auto* rootLayout=new QVBoxLayout(shell);
+    rootLayout->setContentsMargins(12,8,12,10);rootLayout->setSpacing(8);
+    auto* appHeader=new QFrame(shell);appHeader->setObjectName(QStringLiteral("appHeader"));
+    auto* appHeaderLayout=new QHBoxLayout(appHeader);appHeaderLayout->setContentsMargins(12,7,12,7);appHeaderLayout->setSpacing(10);
+    auto* brandMark=new QLabel(QStringLiteral("◆"),appHeader);brandMark->setAlignment(Qt::AlignCenter);
+    brandMark->setFixedSize(28,28);brandMark->setStyleSheet(QStringLiteral("background:#315f9e;color:#ffffff;border-radius:7px;font-size:16px;font-weight:800;"));
+    auto* brandName=new QLabel(QStringLiteral("CoreDeck"),appHeader);brandName->setStyleSheet(QStringLiteral("font-size:13px;font-weight:750;color:#e8edf5;"));
+    auto* brandVersion=new QLabel(QStringLiteral("v1.4.2  ·  Multi-Instance Engine"),appHeader);brandVersion->setStyleSheet(QStringLiteral("font-size:10px;color:#7f8b9b;background:#1a222e;border:1px solid #2a3543;border-radius:4px;padding:4px 7px;"));
+    appHeaderLayout->addWidget(brandMark);appHeaderLayout->addWidget(brandName);appHeaderLayout->addWidget(brandVersion);appHeaderLayout->addStretch();
+    focusedInstanceHeader_=new QLabel(QStringLiteral("●  Focused: —"),appHeader);focusedInstanceHeader_->setObjectName(QStringLiteral("focusedInstanceHeader"));
+    focusedInstanceHeader_->setStyleSheet(QStringLiteral("font-size:10px;color:#aab6c5;background:#111720;border:1px solid #293342;border-radius:12px;padding:5px 12px;"));
+    appHeaderLayout->addWidget(focusedInstanceHeader_);rootLayout->addWidget(appHeader);
+    auto* body=new QWidget(shell);auto* shellLayout=new QHBoxLayout(body);
+    shellLayout->setContentsMargins(0,0,0,0);shellLayout->setSpacing(12);
+    auto* sidebar=new QFrame(body);sidebar->setObjectName(QStringLiteral("coredeckSidebar"));sidebar->setFixedWidth(224);
     auto* sidebarLayout=new QVBoxLayout(sidebar);sidebarLayout->setContentsMargins(10,12,10,12);sidebarLayout->setSpacing(8);
     auto* activeCard=new QFrame(sidebar);activeCard->setObjectName(QStringLiteral("activeInstanceCard"));
     auto* activeLayout=new QVBoxLayout(activeCard);activeLayout->setContentsMargins(11,10,11,11);activeLayout->setSpacing(8);
@@ -645,7 +658,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     bulkButtons->addWidget(startAllButton);bulkButtons->addWidget(stopAllButton);sidebarLayout->addLayout(bulkButtons);
     connect(startAllButton,&QPushButton::clicked,this,[this]{startAllInstances();});
     connect(stopAllButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
-    shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);setCentralWidget(shell);
+    shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);rootLayout->addWidget(body,1);setCentralWidget(shell);
     dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();
     connect(workspaceTabs_,&QTabWidget::currentChanged,this,[sidebar](int index){
         int activeIndex=index;
