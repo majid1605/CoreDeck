@@ -1,5 +1,6 @@
 #include "core/core_release_manager.h"
 #include <QCryptographicHash>
+#include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
 #include <QEventLoop>
@@ -19,7 +20,6 @@
 
 namespace coredeck {
 namespace {
-struct ReleaseAsset { QString name; QUrl url; QByteArray sha256; qint64 size{0}; };
 QByteArray requestBytes(QNetworkAccessManager& manager,const QUrl& url,QString* error){
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader,QStringLiteral("CoreDeck-CoreManager/1.0"));
