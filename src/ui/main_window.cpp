@@ -410,7 +410,7 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     auto* outer=new QVBoxLayout(&dialog);auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
     auto* formPage=new QWidget(scroll);auto* form=new QFormLayout(formPage);form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);scroll->setWidget(formPage);outer->addWidget(scroll,1);
     QLineEdit name(&dialog),address(&dialog);QComboBox protocol(&dialog);QSpinBox port(&dialog);
-    protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("hysteria2"),QStringLiteral("wireguard"),QStringLiteral("tuic"),QStringLiteral("anytls"),QStringLiteral("naive")});
+    protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("anytls"),QStringLiteral("naive")});
     name.setText(server.name);address.setText(server.address);port.setRange(1,65535);port.setValue(server.port?server.port:443);protocol.setCurrentText(server.protocol.isEmpty()?QStringLiteral("vless"):server.protocol);
     form->addRow(QStringLiteral("Name"),&name);form->addRow(QStringLiteral("Protocol"),&protocol);form->addRow(QStringLiteral("Server address"),&address);form->addRow(QStringLiteral("Port"),&port);
     QJsonParseError jsonError;const auto initialDoc=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&jsonError);const QJsonObject initial=jsonError.error==QJsonParseError::NoError&&initialDoc.isObject()?initialDoc.object():QJsonObject{};
@@ -641,6 +641,10 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
         configPath=dataDir+QStringLiteral("/config.singbox.json");configBytes=built.document.toJson(QJsonDocument::Indented);
         const SingBoxAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
         if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("sing-box not found"),QStringLiteral("Install sing-box, place it in PATH or the portable cores directory, or set COREDECK_SINGBOX_PATH."));return false;}
+        QProcess configCheck;configCheck.start(executable,{QStringLiteral("check"),QStringLiteral("-c"),configPath});
+        if(!configCheck.waitForStarted(3000)){QMessageBox::warning(this,QStringLiteral("sing-box could not start"),configCheck.errorString());return false;}
+        if(!configCheck.waitForFinished(12000)){configCheck.kill();configCheck.waitForFinished();QMessageBox::warning(this,QStringLiteral("sing-box validation timeout"),QStringLiteral("The core did not finish validating the generated configuration within 12 seconds."));return false;}
+        if(configCheck.exitStatus()!=QProcess::NormalExit||configCheck.exitCode()!=0){const QString output=QString::fromLocal8Bit(configCheck.readAllStandardOutput()+configCheck.readAllStandardError()).trimmed();QMessageBox::warning(this,QStringLiteral("sing-box rejected configuration"),output.isEmpty()?QStringLiteral("The installed sing-box build does not accept this configuration or protocol."):output);return false;}
     }
     QSaveFile file(configPath);
     if(!file.open(QIODevice::WriteOnly)||file.write(configBytes)!=configBytes.size()||!file.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),file.errorString());return false;}
