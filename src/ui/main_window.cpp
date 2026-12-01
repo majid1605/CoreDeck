@@ -892,8 +892,14 @@ void MainWindow::manageCores(){
             }
         }
         QString destination;
-        if(StoragePaths::isPortableMode())destination=QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("cores"));
-        else destination=QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores"));
+        const QDir applicationDirectory(QCoreApplication::applicationDirPath());
+        if(QFileInfo::exists(applicationDirectory.filePath(QStringLiteral("portable.mode"))))
+            destination=applicationDirectory.filePath(QStringLiteral("cores"));
+        else if(QFileInfo::exists(applicationDirectory.filePath(QStringLiteral("../portable.mode"))))
+            destination=applicationDirectory.filePath(QStringLiteral("../cores"));
+        else
+            destination=QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores"));
+        destination=QDir::cleanPath(QFileInfo(destination).absoluteFilePath());
 #ifdef Q_OS_WIN
         const QString executable=type==CoreType::Xray?QStringLiteral("xray.exe"):QStringLiteral("sing-box.exe");
 #else
