@@ -625,7 +625,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     };
     auto* dashboardNav=addNavigationButton(QStringLiteral("◉   Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
     addNavigationButton(QStringLiteral("▤   Instances"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
-    addNavigationButton(QStringLiteral("▣   Servers"),QStringLiteral("navServers"),[this]{for(int i=7;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").isValid()){workspaceTabs_->setCurrentIndex(i);return;}workspaceTabs_->setCurrentIndex(2);statusBar()->showMessage(QStringLiteral("Create or open a Profile to manage its servers."),5000);});
+    addNavigationButton(QStringLiteral("▣   Servers"),QStringLiteral("navServers"),[this]{QString target;if(profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0)target=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();if(target.isEmpty()&&instanceTable_&&instanceTable_->currentRow()>=0){const QUuid id(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString());const Instance* item=registry_.find(id);if(item)target=item->profileId.toString(QUuid::WithoutBraces);}for(int i=7;i<workspaceTabs_->count();++i)if((!target.isEmpty()&&workspaceTabs_->widget(i)->property("profileId").toString()==target)||(target.isEmpty()&&i==7)){workspaceTabs_->setCurrentIndex(i);return;}workspaceTabs_->setCurrentIndex(2);statusBar()->showMessage(QStringLiteral("Create or select a Profile to manage its servers."),5000);});
     addNavigationButton(QStringLiteral("▱   Profiles"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
     addNavigationButton(QStringLiteral("⑂   Proxy Chain"),QStringLiteral("navProxyChain"),[this]{buildChain();});
     addNavigationButton(QStringLiteral("▦   Core Manager"),QStringLiteral("navCoreManager"),[this]{manageCores();});
@@ -641,7 +641,24 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(startAllButton,&QPushButton::clicked,this,[this]{startAllInstances();});
     connect(stopAllButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
     shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);setCentralWidget(shell);
-    dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);
+    dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();
+    connect(workspaceTabs_,&QTabWidget::currentChanged,this,[sidebar](int index){
+        int activeIndex=index;
+        if(index>=7)activeIndex=7;
+        for(auto* item:sidebar->findChildren<QPushButton*>()){
+            if(!item->property("navButton").toBool())continue;
+            const QString name=item->objectName();
+            const bool active=(activeIndex==0&&name==QStringLiteral("navDashboard"))||
+                (activeIndex==1&&name==QStringLiteral("navInstances"))||
+                (activeIndex==2&&name==QStringLiteral("navProfiles"))||
+                (activeIndex==3&&name==QStringLiteral("navProxyChain"))||
+                (activeIndex==4&&name==QStringLiteral("navCoreManager"))||
+                (activeIndex==5&&name==QStringLiteral("navTraffic"))||
+                (activeIndex==6&&name==QStringLiteral("navLogs"))||
+                (activeIndex==7&&name==QStringLiteral("navServers"));
+            item->setProperty("active",active);item->style()->unpolish(item);item->style()->polish(item);item->update();
+        }
+    });
     statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));
     refreshInstances();
     
