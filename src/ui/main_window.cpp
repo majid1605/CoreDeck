@@ -521,8 +521,13 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         auto* card=new QFrame(coresPage);card->setObjectName(QStringLiteral("summaryCard"));
         auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,14,16,14);layout->setSpacing(7);
         auto* title=new QLabel(name,card);title->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;"));
-        auto* versionLabel=new QLabel(version,card);versionLabel->setStyleSheet(QStringLiteral("color:#72c98d;"));
-        auto* pathLabel=new QLabel(path.isEmpty()?QStringLiteral("Executable not detected"):path,card);pathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);pathLabel->setWordWrap(true);pathLabel->setStyleSheet(QStringLiteral("color:#8995a5;font-size:10px;"));
+        const bool installed=!path.isEmpty();
+        auto* versionLabel=new QLabel(installed?QStringLiteral("Detected"):QStringLiteral("Not installed"),card);
+        versionLabel->setObjectName(name.startsWith(QStringLiteral("Xray"))?QStringLiteral("coreXrayState"):QStringLiteral("coreSingBoxState"));
+        versionLabel->setStyleSheet(installed?QStringLiteral("color:#72c98d;"):QStringLiteral("color:#d5a85a;"));
+        auto* pathLabel=new QLabel(installed?path:QStringLiteral("Executable not detected"),card);
+        pathLabel->setObjectName(name.startsWith(QStringLiteral("Xray"))?QStringLiteral("coreXrayPath"):QStringLiteral("coreSingBoxPath"));
+        pathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);pathLabel->setWordWrap(true);pathLabel->setStyleSheet(QStringLiteral("color:#8995a5;font-size:10px;"));
         layout->addWidget(title);layout->addWidget(versionLabel);layout->addWidget(pathLabel);coresLayout->addWidget(card);
     };
     const QString appDir=QCoreApplication::applicationDirPath();
@@ -1473,6 +1478,12 @@ void MainWindow::manageCores(){
         dialog.accept();
     });
     dialog.exec();
+    const QString appDirectory=QCoreApplication::applicationDirPath();
+    const QString xray=XrayAdapter().findExecutable(appDirectory),singBox=SingBoxAdapter().findExecutable(appDirectory);
+    if(auto* path=findChild<QLabel*>(QStringLiteral("coreXrayPath")))path->setText(xray.isEmpty()?QStringLiteral("Executable not detected"):xray);
+    if(auto* path=findChild<QLabel*>(QStringLiteral("coreSingBoxPath")))path->setText(singBox.isEmpty()?QStringLiteral("Executable not detected"):singBox);
+    if(auto* state=findChild<QLabel*>(QStringLiteral("coreXrayState")))state->setText(xray.isEmpty()?QStringLiteral("Not installed"):QStringLiteral("Detected"));
+    if(auto* state=findChild<QLabel*>(QStringLiteral("coreSingBoxState")))state->setText(singBox.isEmpty()?QStringLiteral("Not installed"):QStringLiteral("Detected"));
 }
 void MainWindow::testSelectedTunnel(){
     const int row=instanceTable_->currentRow();
