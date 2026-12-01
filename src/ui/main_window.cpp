@@ -1029,7 +1029,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
             const QString networkMessage=reply->errorString();
             reply->deleteLater();
             if(httpStatus>=200&&httpStatus<500)outcome=QStringLiteral("HTTP %1 via SOCKS5").arg(httpStatus);
-            else outcome=QStringLiteral("HTTP tunnel request failed (status %1): %2").arg(httpStatus).arg(networkMessage);
+            else outcome=QStringLiteral("REQUEST FAILED (HTTP status %1): %2").arg(httpStatus).arg(networkMessage);
             QCoreApplication::processEvents();
         }
         if(core.state()!=QProcess::NotRunning){core.terminate();if(!core.waitForFinished(1500)){core.kill();core.waitForFinished(1500);}}
