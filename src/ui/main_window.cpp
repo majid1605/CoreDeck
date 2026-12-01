@@ -232,7 +232,16 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* backupMenuAction=fileMenu->addAction(QStringLiteral("Backup Data…"));connect(backupMenuAction,&QAction::triggered,this,[this]{backupData();});
     auto* restoreMenuAction=fileMenu->addAction(QStringLiteral("Restore Backup…"));connect(restoreMenuAction,&QAction::triggered,this,[this]{restoreData();});
     fileMenu->addSeparator();auto* exitAction=fileMenu->addAction(QStringLiteral("Exit"));connect(exitAction,&QAction::triggered,this,&QWidget::close);
-    auto* profileMenu=menuBar()->addMenu(QStringLiteral("Profiles"));profileMenu->addAction(addProfileAction);profileMenu->addAction(editProfileAction);profileMenu->addAction(deleteProfileAction);profileMenu->addSeparator();profileMenu->addAction(addServerAction);profileMenu->addAction(editServerAction);profileMenu->addAction(removeServerAction);profileMenu->addAction(importAction);profileMenu->addAction(latencyAction);profileMenu->addSeparator();auto* copyServerAction=profileMenu->addAction(QStringLiteral("Copy Server"));copyServerAction->setShortcut(QKeySequence::Copy);connect(copyServerAction,&QAction::triggered,this,[this]{copySelectedServer();});auto* pasteServerAction=profileMenu->addAction(QStringLiteral("Paste Server"));pasteServerAction->setShortcut(QKeySequence::Paste);connect(pasteServerAction,&QAction::triggered,this,[this]{pasteServers();});profileMenu->addSeparator();profileMenu->addAction(addSubscriptionAction);profileMenu->addAction(editSubscriptionAction);profileMenu->addAction(removeSubscriptionAction);profileMenu->addAction(refreshSubscriptionsAction);
+    auto* profileMenu=menuBar()->addMenu(QStringLiteral("Profiles"));
+    profileMenu->addAction(addProfileAction);profileMenu->addAction(editProfileAction);profileMenu->addAction(deleteProfileAction);
+    profileMenu->addSeparator();auto* duplicateProfileAction=profileMenu->addAction(QStringLiteral("Duplicate Active Profile"));connect(duplicateProfileAction,&QAction::triggered,this,[this]{duplicateSelectedProfile();});
+    auto* serverMenu=menuBar()->addMenu(QStringLiteral("Servers"));
+    serverMenu->addAction(addServerAction);serverMenu->addAction(editServerAction);serverMenu->addAction(removeServerAction);serverMenu->addAction(importAction);
+    serverMenu->addSeparator();serverMenu->addAction(latencyAction);serverMenu->addAction(buildChainAction);
+    serverMenu->addSeparator();auto* copyServerAction=serverMenu->addAction(QStringLiteral("Copy Server"));copyServerAction->setShortcut(QKeySequence::Copy);connect(copyServerAction,&QAction::triggered,this,[this]{copySelectedServer();});
+    auto* pasteServerAction=serverMenu->addAction(QStringLiteral("Paste Server"));pasteServerAction->setShortcut(QKeySequence::Paste);connect(pasteServerAction,&QAction::triggered,this,[this]{pasteServers();});
+    auto* subscriptionMenu=menuBar()->addMenu(QStringLiteral("Subscriptions"));
+    subscriptionMenu->addAction(addSubscriptionAction);subscriptionMenu->addAction(editSubscriptionAction);subscriptionMenu->addAction(removeSubscriptionAction);subscriptionMenu->addSeparator();subscriptionMenu->addAction(refreshSubscriptionsAction);
     auto* viewMenu=menuBar()->addMenu(QStringLiteral("View"));
     auto* showToolbarAction=viewMenu->addAction(QStringLiteral("Show Toolbar"));showToolbarAction->setCheckable(true);
     QSettings uiSettings;int savedToolbarStyle=uiSettings.value(QStringLiteral("ui/toolbarStyle"),static_cast<int>(Qt::ToolButtonTextBesideIcon)).toInt();
