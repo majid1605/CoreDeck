@@ -20,6 +20,9 @@ bool InstanceRepository::isOpen()const noexcept{return database_.isOpen();}
 QString InstanceRepository::lastError()const{return lastError_;}
 int InstanceRepository::schemaVersion()const{QSqlQuery q(database_);if(!q.exec(QStringLiteral("SELECT COALESCE(MAX(version),0) FROM schema_migrations"))||!q.next())return 0;return q.value(0).toInt();}
 bool InstanceRepository::initializeSchema(){
+    if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
+    struct TransactionRollback {QSqlDatabase& database;bool committed{false};~TransactionRollback(){if(!committed)database.rollback();}};
+    TransactionRollback transaction{database_};
     QSqlQuery q(database_);const QStringList statements{
         QStringLiteral("CREATE TABLE IF NOT EXISTS instances (id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL COLLATE NOCASE UNIQUE,core_type INTEGER NOT NULL DEFAULT 0,socks_port INTEGER NOT NULL,http_port INTEGER NOT NULL,state INTEGER NOT NULL DEFAULT 0,profile_id TEXT NULL,server_id TEXT NULL,chain_json TEXT NOT NULL DEFAULT '[]',auto_start INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,CHECK(socks_port BETWEEN 1 AND 45535),CHECK(http_port BETWEEN 1 AND 65535),CHECK(socks_port <> http_port))"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY NOT NULL,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
@@ -43,6 +46,9 @@ bool InstanceRepository::initializeSchema(){
     q.prepare(QStringLiteral("INSERT OR IGNORE INTO schema_migrations(version,name) VALUES(1,:name)"));
     q.bindValue(QStringLiteral(":name"),QStringLiteral("instance_storage_and_runtime_settings"));
     if(!q.exec()){lastError_=q.lastError().text();return false;}
+    q.finish();
+    if(!database_.commit()){lastError_=database_.lastError().text();return false;}
+    transaction.committed=true;
     return true;
 }
 QList<Instance> InstanceRepository::all()const{QList<Instance> out;if(!database_.isOpen())return out;QSqlQuery q(database_);if(!q.exec(QStringLiteral("SELECT ")+QString::fromLatin1(columns)+QStringLiteral(" FROM instances ORDER BY name COLLATE NOCASE"))){lastError_=q.lastError().text();return out;}while(q.next())out.append(readInstance(q));return out;}
