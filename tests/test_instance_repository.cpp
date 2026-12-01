@@ -46,6 +46,21 @@ private slots:
     }
     void rejectsDuplicateName(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("Office");Instance b;b.name=QStringLiteral("office");QVERIFY(r.save(a));QVERIFY(!r.save(b));}
     void rejectsPortCollisionAcrossSocksAndHttp(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("One");Instance b;b.name=QStringLiteral("Two");b.socksPort=a.httpPort;b.httpPort=13000;QVERIFY(r.save(a));QVERIFY(!r.save(b));}
+    void restoresLastActiveInstanceAndPreferencesAfterRestart(){
+        QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("restart.sqlite"));QUuid id;
+        {
+            InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+            Instance instance;instance.name=QStringLiteral("Restart target");instance.autoStart=true;id=instance.id;
+            QVERIFY(repository.save(instance));QVERIFY(repository.setSetting(QStringLiteral("last_active_instance"),id.toString(QUuid::WithoutBraces)));
+            QVERIFY(repository.setSetting(QStringLiteral("window/maximized"),QStringLiteral("true")));
+        }
+        {
+            InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+            QCOMPARE(repository.setting(QStringLiteral("last_active_instance")),id.toString(QUuid::WithoutBraces));
+            QCOMPARE(repository.setting(QStringLiteral("window/maximized")),QStringLiteral("true"));
+            const auto restored=repository.find(id);QVERIFY(restored.has_value());QVERIFY(restored->autoStart);
+        }
+    }
     void persistsSettingsAndResetsStaleRuntimeState(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance x;x.name=QStringLiteral("Runtime");x.state=InstanceState::Running;QVERIFY(r.save(x));QVERIFY(r.setSetting(QStringLiteral("last_active_instance"),x.id.toString()));QCOMPARE(r.setting(QStringLiteral("last_active_instance")),x.id.toString());QVERIFY(r.resetTransientStates());const auto loaded=r.find(x.id);QVERIFY(loaded.has_value());QCOMPARE(loaded->state,InstanceState::Stopped);}
     void deletesExistingInstance(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance x;x.name=QStringLiteral("Temporary");QVERIFY(r.save(x));QVERIFY(r.remove(x.id));QVERIFY(!r.find(x.id).has_value());QVERIFY(!r.remove(x.id));}
     void createsConsistentBackupSnapshot(){QTemporaryDir d;QVERIFY(d.isValid());const QString source=d.filePath(QStringLiteral("source.sqlite"));const QString backup=d.filePath(QStringLiteral("backup.sqlite"));QUuid id;{InstanceRepository r(source);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Instance x;x.name=QStringLiteral("Backup Target");id=x.id;QVERIFY2(r.save(x),qPrintable(r.lastError()));QVERIFY2(r.backupTo(backup),qPrintable(r.lastError()));QVERIFY(QFileInfo::exists(backup));}{InstanceRepository restored(backup);QVERIFY2(restored.isOpen(),qPrintable(restored.lastError()));const auto item=restored.find(id);QVERIFY(item.has_value());QCOMPARE(item->name,QStringLiteral("Backup Target"));}}
