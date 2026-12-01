@@ -27,14 +27,31 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
     if (link.startsWith(QStringLiteral("ss://"), Qt::CaseInsensitive))
         return parseShadowsocks(link.mid(5), profileId);
     const QUrl url(link);
-    const QString protocol = url.scheme().toLower();
+    const QString scheme = url.scheme().toLower();
+    QString protocol = scheme;
+    if (scheme == QStringLiteral("hy2") || scheme == QStringLiteral("hysteria2"))
+        protocol = QStringLiteral("hysteria2");
+    else if (scheme == QStringLiteral("naive+https") || scheme == QStringLiteral("naive+quic") ||
+             scheme == QStringLiteral("naive"))
+        protocol = QStringLiteral("naive");
+    else if (scheme == QStringLiteral("anytls"))
+        protocol = QStringLiteral("anytls");
+    else if (scheme == QStringLiteral("tuic"))
+        protocol = QStringLiteral("tuic");
     if (protocol != QStringLiteral("vless") && protocol != QStringLiteral("trojan") &&
-        protocol != QStringLiteral("socks") && protocol != QStringLiteral("http"))
-        return failure(QStringLiteral("Unsupported share-link scheme: %1").arg(protocol));
+        protocol != QStringLiteral("socks") && protocol != QStringLiteral("http") &&
+        protocol != QStringLiteral("hysteria2") && protocol != QStringLiteral("tuic") &&
+        protocol != QStringLiteral("anytls") && protocol != QStringLiteral("naive"))
+        return failure(QStringLiteral("Unsupported share-link scheme: %1").arg(scheme));
     if (!url.isValid() || url.host().isEmpty() || url.port(-1) < 1 || url.port(-1) > 65535)
         return failure(QStringLiteral("Share link must contain a valid host and port."));
-    if (url.userName().isEmpty())
+    const QString userInfo = url.userInfo(QUrl::FullyDecoded);
+    const QString userName = url.userName(QUrl::FullyDecoded);
+    const QString password = url.password(QUrl::FullyDecoded);
+    if (userInfo.isEmpty() && protocol != QStringLiteral("naive"))
         return failure(QStringLiteral("Share link is missing its user ID or password."));
+    if (protocol == QStringLiteral("naive") && userName.isEmpty())
+        return failure(QStringLiteral("NaiveProxy links must include username and password."));
     Server server;
     server.profileId = profileId;
     server.protocol = protocol;
@@ -43,10 +60,45 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
     server.name = url.fragment(QUrl::FullyDecoded);
     if (server.name.isEmpty()) server.name = server.address + QLatin1Char(':') + QString::number(server.port);
     QJsonObject settings;
-    settings.insert(QStringLiteral("user"), url.userName(QUrl::FullyDecoded));
-    if (!url.password().isEmpty()) settings.insert(QStringLiteral("password"), url.password(QUrl::FullyDecoded));
     const QUrlQuery query(url);
-    for (const auto& pair : query.queryItems(QUrl::FullyDecoded)) settings.insert(pair.first, pair.second);
+    for (const auto& pair : query.queryItems(QUrl::FullyDecoded))
+        settings.insert(pair.first, pair.second);
+    if (protocol == QStringLiteral("tuic")) {
+        settings.insert(QStringLiteral("uuid"), userName);
+        if (!password.isEmpty()) settings.insert(QStringLiteral("password"), password);
+        if (settings.contains(QStringLiteral("congestion_control")))
+            settings.insert(QStringLiteral("congestionControl"), settings.take(QStringLiteral("congestion_control")));
+        if (settings.contains(QStringLiteral("udp_relay_mode")))
+            settings.insert(QStringLiteral("udpRelayMode"), settings.take(QStringLiteral("udp_relay_mode")));
+        if (settings.contains(QStringLiteral("allow_insecure")))
+            settings.insert(QStringLiteral("allowInsecure"), settings.take(QStringLiteral("allow_insecure")).toString() == QStringLiteral("1"));
+        settings.insert(QStringLiteral("security"), QStringLiteral("tls"));
+    } else if (protocol == QStringLiteral("hysteria2")) {
+        settings.insert(QStringLiteral("password"), userInfo);
+        if (settings.contains(QStringLiteral("obfs-password")))
+            settings.insert(QStringLiteral("obfsPassword"), settings.take(QStringLiteral("obfs-password")));
+        if (settings.contains(QStringLiteral("obfs")))
+            settings.insert(QStringLiteral("obfsType"), settings.take(QStringLiteral("obfs")));
+        if (settings.contains(QStringLiteral("insecure")))
+            settings.insert(QStringLiteral("allowInsecure"), settings.take(QStringLiteral("insecure")).toString() == QStringLiteral("1"));
+    } else if (protocol == QStringLiteral("anytls")) {
+        settings.insert(QStringLiteral("password"), userInfo);
+        if (settings.contains(QStringLiteral("insecure")))
+            settings.insert(QStringLiteral("allowInsecure"), settings.take(QStringLiteral("insecure")).toString() == QStringLiteral("1"));
+    } else if (protocol == QStringLiteral("naive")) {
+        settings.insert(QStringLiteral("username"), userName);
+        settings.insert(QStringLiteral("password"), password);
+        settings.insert(QStringLiteral("quic"), scheme == QStringLiteral("naive+quic"));
+        settings.insert(QStringLiteral("security"), QStringLiteral("tls"));
+    } else {
+        settings.insert(QStringLiteral("user"), userName);
+        if (!password.isEmpty()) settings.insert(QStringLiteral("password"), password);
+    }
+    if (settings.contains(QStringLiteral("allowInsecure")) &&
+        settings.value(QStringLiteral("allowInsecure")).isString())
+        settings.insert(QStringLiteral("allowInsecure"),
+                        settings.value(QStringLiteral("allowInsecure")).toString() == QStringLiteral("1") ||
+                        settings.value(QStringLiteral("allowInsecure")).toString().compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0);
     server.settingsJson = jsonString(settings);
     return {server, {}};
 }
