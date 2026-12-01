@@ -10,6 +10,10 @@ private slots:
         QVERIFY(decoded.contains(QStringLiteral("vless://")));
         QVERIFY(decoded.contains(QStringLiteral("trojan://")));
     }
+    void recognizesSocks5hPlainPayload(){
+        const QByteArray source="socks5h://user:pass@proxy.example.net:1080";
+        QCOMPARE(SubscriptionPayloadDecoder::decode(source),QString::fromUtf8(source));
+    }
     void decodesStandardBase64WithPadding(){
         const QByteArray source="vless://id@node.example.net:443#Node\ntrojan://pw@other.example.net:443#Other";
         QCOMPARE(SubscriptionPayloadDecoder::decode(source.toBase64()),QString::fromUtf8(source));
