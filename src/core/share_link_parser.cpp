@@ -161,7 +161,12 @@ ShareLinkParseResult ShareLinkParser::parseShadowsocks(const QString& payload, c
 QList<ShareLinkParseResult> ShareLinkParser::parseMany(const QString& text, const QUuid& profileId) const {
     QList<ShareLinkParseResult> results;
     const QStringList lines = text.split(QRegularExpression(QStringLiteral("[\\r\\n]+")), Qt::SkipEmptyParts);
-    for (const auto& line : lines) results.append(parse(line, profileId));
+    for (const auto& rawLine : lines) {
+        const QString line=rawLine.trimmed();
+        if(line.isEmpty()||line.startsWith(QLatin1Char('#'))||line.startsWith(QLatin1Char(';'))||line.startsWith(QStringLiteral("//")))
+            continue;
+        results.append(parse(line,profileId));
+    }
     return results;
 }
 } // namespace coredeck
