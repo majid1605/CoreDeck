@@ -22,7 +22,7 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 Arch Linux dependencies:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja qt6-base
+sudo pacman -S --needed base-devel cmake ninja qt6-base unzip
 # Optional: install Xray locally so the portable bundle can include it.
 # sudo pacman -S xray  # only if available from your configured repositories
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -52,7 +52,7 @@ Portable mode stores the SQLite database, QSettings preferences, and per-Instanc
 - sing-box supports Hysteria2, TUIC, AnyTLS, NaiveProxy and modern userspace WireGuard Endpoint profiles, plus ordered multi-hop proxy chains using outbound detours. Existing VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP profiles use the Xray adapter. WireGuard system-interface mode is intentionally not enabled; its userspace endpoint is routed through each Instance's local SOCKS/HTTP inbounds.
 - TCP latency and HTTP tunnel transfer measurements are separate tests. Profile context menus also provide sequential SOCKS5 tunnel verification for every enabled server, with cancellation and a configurable probe URL. HTTP speed results depend on the configured test endpoints and are not a universal line-speed certification.
 - Backup creates a SQLite snapshot plus a sibling `.files` directory containing per-Instance configs/logs, app settings and a versioned manifest. Restore validates the manifest/database and retains a safety copy of both database and files. A basic schema migration registry records Instance and Profile/Subscription schema versions; migration rollback tests and additional long-running persistence/performance tests remain planned.
-- The Core Manager installs the latest stable Xray and sing-box x86_64 releases from their official GitHub repositories and verifies the published SHA-256 digest before extraction. It is not yet a historical-version picker or multi-vendor core catalogue; managed archive extraction requires the system `tar` utility.
+- The Core Manager installs the latest stable Xray and sing-box x86_64 releases from their official GitHub repositories and verifies the published SHA-256 digest before extraction. It is not yet a historical-version picker or multi-vendor core catalogue; managed archive extraction requires `unzip` for Linux Xray ZIP releases and `tar` for sing-box archives; Windows uses its built-in `tar` utility.
 - Do not treat the application as release-ready until Linux and Windows CI/package workflows have passed and the resulting archives have been launched and tested on target systems.
 
 ## Project documents
