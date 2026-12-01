@@ -806,14 +806,18 @@ void MainWindow::refreshInstances(){
         label->setText(QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second));
     }
     if(profilesOverviewTable_){
-        profilesOverviewTable_->setRowCount(profiles.size());
+        const QString selectedProfileId=profilesOverviewTable_->currentRow()>=0&&profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)
+            ?profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString():QString();
+        profilesOverviewTable_->setRowCount(profiles.size());int selectedProfileRow=-1;
         for(int row=0;row<profiles.size();++row){
             const auto& profile=profiles.at(row);const auto nodes=profileRepository_?profileRepository_->servers(profile.id):QList<Server>{};
             const auto subscriptions=profileRepository_?profileRepository_->subscriptions(profile.id):QList<Subscription>{};
             auto* name=new QTableWidgetItem(profile.name);name->setData(Qt::UserRole,profile.id.toString(QUuid::WithoutBraces));
             profilesOverviewTable_->setItem(row,0,name);profilesOverviewTable_->setItem(row,1,new QTableWidgetItem(QString::number(nodes.size())));
             profilesOverviewTable_->setItem(row,2,new QTableWidgetItem(QString::number(subscriptions.size())));
+            if(profile.id.toString(QUuid::WithoutBraces)==selectedProfileId)selectedProfileRow=row;
         }
+        if(selectedProfileRow>=0)profilesOverviewTable_->selectRow(selectedProfileRow);
     }
     if(trafficTable_){
         trafficTable_->setRowCount(list.size());
