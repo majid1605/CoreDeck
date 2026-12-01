@@ -4,6 +4,7 @@
 #include "core/xray_config_builder.h"
 #include "core/singbox_adapter.h"
 #include "core/singbox_config_builder.h"
+#include "core/core_release_manager.h"
 #include "runtime/latency_probe.h"
 #include "runtime/rotating_log.h"
 #include "infrastructure/storage_paths.h"
@@ -868,6 +869,10 @@ void MainWindow::manageCores(){
     form->addRow(QStringLiteral("Xray executable"),makePathRow(&xrayPath,QStringLiteral("Select Xray executable")));
     form->addRow(QStringLiteral("sing-box executable"),makePathRow(&singBoxPath,QStringLiteral("Select sing-box executable")));
     form->addRow(QStringLiteral("Detected runtimes"),&status);layout->addLayout(form);
+    auto* installRow=new QWidget(&dialog);auto* installLayout=new QHBoxLayout(installRow);installLayout->setContentsMargins(0,0,0,0);
+    auto* installXray=new QPushButton(QStringLiteral("Install latest stable Xray…"),installRow);
+    auto* installSingBox=new QPushButton(QStringLiteral("Install latest stable sing-box…"),installRow);
+    installLayout->addWidget(installXray);installLayout->addWidget(installSingBox);layout->addWidget(installRow);
     const auto validate=[&](const QString& path,const QString& label){
         if(path.trimmed().isEmpty())return label+QStringLiteral(": not configured (PATH/portable lookup will be used).");
         const QFileInfo info(path.trimmed());if(!info.exists()||!info.isFile())return label+QStringLiteral(": file does not exist.");
@@ -880,6 +885,34 @@ void MainWindow::manageCores(){
     };
     const auto detect=[&]{QStringList results;results<<validate(xrayPath.text(),QStringLiteral("Xray"))<<validate(singBoxPath.text(),QStringLiteral("sing-box"));status.setText(results.join(QLatin1Char('\n')));};
     detect();
+    const auto installManagedCore=[&](CoreType type,QLineEdit* pathEdit){
+        for(const auto& instance:registry_.all()){
+            if(instance.coreType==type&&instance.state!=InstanceState::Stopped&&instance.state!=InstanceState::Failed){
+                QMessageBox::warning(&dialog,QStringLiteral("Core is running"),QStringLiteral("Stop all %1 Instances before updating this core.").arg(coreTypeName(type)));return;
+            }
+        }
+        QString destination;
+        if(StoragePaths::isPortableMode())destination=QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("cores"));
+        else destination=QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores"));
+#ifdef Q_OS_WIN
+        const QString executable=type==CoreType::Xray?QStringLiteral("xray.exe"):QStringLiteral("sing-box.exe");
+#else
+        const QString executable=type==CoreType::Xray?QStringLiteral("xray"):QStringLiteral("sing-box");
+#endif
+        QString version,error;
+        if(!CoreReleaseManager::installLatest(&dialog,type,destination,&version,&error)){
+            if(!error.contains(QStringLiteral("cancelled"),Qt::CaseInsensitive))
+                QMessageBox::warning(&dialog,QStringLiteral("Core installation failed"),error);
+            return;
+        }
+        const QString installed=QDir(destination).filePath(executable);
+        pathEdit->setText(installed);
+        QSettings().setValue(type==CoreType::Xray?QStringLiteral("cores/xrayPath"):QStringLiteral("cores/singBoxPath"),installed);
+        detect();
+        QMessageBox::information(&dialog,QStringLiteral("Core installed"),QStringLiteral("%1 was installed and verified successfully.\n\n%2").arg(coreTypeName(type),version));
+    };
+    connect(installXray,&QPushButton::clicked,&dialog,[&]{installManagedCore(CoreType::Xray,&xrayPath);});
+    connect(installSingBox,&QPushButton::clicked,&dialog,[&]{installManagedCore(CoreType::SingBox,&singBoxPath);});
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);layout->addWidget(buttons);
     connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{
