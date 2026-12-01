@@ -952,7 +952,7 @@ void MainWindow::restoreData(){
     profileTables_.clear();subscriptionTables_.clear();loadProfiles();refreshInstances();
     QMessageBox::information(this,QStringLiteral("Restore complete"),hasFullFiles?QStringLiteral("Complete backup restored. Previous database and file safety copies: %1").arg(safety):QStringLiteral("Database backup restored. Previous database safety copy: %1").arg(safety));
 }
-void MainWindow::pollTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;statsQueue_.clear();for(const auto& instance:registry_.all())if(instance.state==InstanceState::Running&&instance.coreType==CoreType::Xray)statsQueue_.enqueue(instance.id);runNextTrafficStats();}
+void MainWindow::pollTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;statsQueue_.clear();for(const auto& instance:registry_.all()){if(instance.state==InstanceState::Running&&instance.coreType==CoreType::Xray)statsQueue_.enqueue(instance.id);else if(instance.coreType==CoreType::Xray)trafficRates_.insert(instance.id,qMakePair(quint64(0),quint64(0)));}runNextTrafficStats();refreshInstances();}
 void MainWindow::runNextTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;if(statsQueue_.isEmpty()){
     quint64 upload=0,download=0;for(const auto& item:registry_.all()){const auto rates=trafficRates_.value(item.id);upload+=rates.first;download+=rates.second;}
     for(auto* chart:findChildren<BandwidthChart*>())chart->setTraffic(upload,download);
