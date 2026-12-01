@@ -69,7 +69,7 @@ private slots:
     }
     void parsesHysteria2ShareLink() {
         ShareLinkParser parser;
-        const auto result = parser.parse(QStringLiteral("hysteria2://secret-token@hy2.example.net:443? sni=cdn.example.net&obfs=salamander&obfs-password=pepper&insecure=1#Fast"),
+        const auto result = parser.parse(QStringLiteral("hysteria2://secret-token@hy2.example.net:443?sni=cdn.example.net&obfs=salamander&obfs-password=pepper&insecure=1#Fast"),
                                          QUuid::createUuid());
         QVERIFY2(result.server.has_value(), qPrintable(result.error));
         QCOMPARE(result.server->protocol, QStringLiteral("hysteria2"));
