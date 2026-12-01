@@ -120,6 +120,17 @@ private slots:
         settings = QJsonDocument::fromJson(quic.server->settingsJson.toUtf8()).object();
         QVERIFY(settings.value(QStringLiteral("quic")).toBool());
     }
+    void parsesSocks5hProviderLinks(){
+        ShareLinkParser parser;
+        const auto result=parser.parse(QStringLiteral("socks5h://user:pass@proxy.example.net:1080#SOCKS"),QUuid::createUuid());
+        QVERIFY2(result.server.has_value(),qPrintable(result.error));
+        QCOMPARE(result.server->protocol,QStringLiteral("socks"));
+        QCOMPARE(result.server->address,QStringLiteral("proxy.example.net"));
+        QCOMPARE(result.server->port,quint16(1080));
+        const auto settings=QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("user")).toString(),QStringLiteral("user"));
+        QCOMPARE(settings.value(QStringLiteral("password")).toString(),QStringLiteral("pass"));
+    }
     void rejectsUnsupportedAndMalformedLinks() {
         ShareLinkParser parser;
         QVERIFY(!parser.parse(QStringLiteral("ftp://example.com:21"), QUuid::createUuid()).server);
