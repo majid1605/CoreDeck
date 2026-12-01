@@ -891,14 +891,15 @@ void MainWindow::manageCores(){
                 QMessageBox::warning(&dialog,QStringLiteral("Core is running"),QStringLiteral("Stop all %1 Instances before updating this core.").arg(coreTypeName(type)));return;
             }
         }
-        QString destination;
+        QString destination;bool portableBundleCore=false;
         const QDir applicationDirectory(QCoreApplication::applicationDirPath());
-        if(QFileInfo::exists(applicationDirectory.filePath(QStringLiteral("portable.mode"))))
-            destination=applicationDirectory.filePath(QStringLiteral("cores"));
-        else if(QFileInfo::exists(applicationDirectory.filePath(QStringLiteral("../portable.mode"))))
-            destination=applicationDirectory.filePath(QStringLiteral("../cores"));
-        else
+        if(QFileInfo::exists(applicationDirectory.filePath(QStringLiteral("portable.mode")))){
+            destination=applicationDirectory.filePath(QStringLiteral("cores"));portableBundleCore=true;
+        }else if(QFileInfo::exists(applicationDirectory.filePath(QStringLiteral("../portable.mode")))){
+            destination=applicationDirectory.filePath(QStringLiteral("../cores"));portableBundleCore=true;
+        }else{
             destination=QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores"));
+        }
         destination=QDir::cleanPath(QFileInfo(destination).absoluteFilePath());
 #ifdef Q_OS_WIN
         const QString executable=type==CoreType::Xray?QStringLiteral("xray.exe"):QStringLiteral("sing-box.exe");
@@ -913,7 +914,10 @@ void MainWindow::manageCores(){
         }
         const QString installed=QDir(destination).filePath(executable);
         pathEdit->setText(installed);
-        QSettings().setValue(type==CoreType::Xray?QStringLiteral("cores/xrayPath"):QStringLiteral("cores/singBoxPath"),installed);
+        QSettings settings;
+        const QString settingsKey=type==CoreType::Xray?QStringLiteral("cores/xrayPath"):QStringLiteral("cores/singBoxPath");
+        if(portableBundleCore)settings.remove(settingsKey); // Let relative portable-core discovery survive folder relocation.
+        else settings.setValue(settingsKey,installed);
         detect();
         QMessageBox::information(&dialog,QStringLiteral("Core installed"),QStringLiteral("%1 was installed and verified successfully.\n\n%2").arg(coreTypeName(type),version));
     };
