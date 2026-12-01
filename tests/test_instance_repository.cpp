@@ -25,6 +25,25 @@ private slots:
         const auto migrated=repository.find(QUuid(id));QVERIFY(migrated.has_value());QCOMPARE(migrated->name,QStringLiteral("Legacy"));
         QVERIFY(migrated->dnsJson.contains(QStringLiteral("1.1.1.1")));QCOMPARE(migrated->routingRulesJson,QStringLiteral("[]"));
     }
+    void rollsBackPartialSchemaUpgrade(){
+        QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("broken-legacy.sqlite"));
+        const QString connection=QUuid::createUuid().toString(QUuid::WithoutBraces);
+        {
+            QSqlDatabase db=QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),connection);db.setDatabaseName(path);QVERIFY(db.open());
+            QSqlQuery q(db);QVERIFY(q.exec(QStringLiteral("CREATE TABLE instances(id TEXT PRIMARY KEY,name TEXT NOT NULL)")));
+            db.close();db=QSqlDatabase();
+        }
+        QSqlDatabase::removeDatabase(connection);
+        {InstanceRepository repository(path);QVERIFY(repository.isOpen());QVERIFY(!repository.lastError().isEmpty());QCOMPARE(repository.schemaVersion(),0);}
+        const QString verifyConnection=QUuid::createUuid().toString(QUuid::WithoutBraces);
+        {
+            QSqlDatabase db=QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),verifyConnection);db.setDatabaseName(path);QVERIFY(db.open());
+            QSqlQuery q(db);QVERIFY(q.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'")));QVERIFY(!q.next());
+            QVERIFY(q.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='app_settings'")));QVERIFY(!q.next());
+            db.close();db=QSqlDatabase();
+        }
+        QSqlDatabase::removeDatabase(verifyConnection);
+    }
     void rejectsDuplicateName(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("Office");Instance b;b.name=QStringLiteral("office");QVERIFY(r.save(a));QVERIFY(!r.save(b));}
     void rejectsPortCollisionAcrossSocksAndHttp(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("One");Instance b;b.name=QStringLiteral("Two");b.socksPort=a.httpPort;b.httpPort=13000;QVERIFY(r.save(a));QVERIFY(!r.save(b));}
     void persistsSettingsAndResetsStaleRuntimeState(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance x;x.name=QStringLiteral("Runtime");x.state=InstanceState::Running;QVERIFY(r.save(x));QVERIFY(r.setSetting(QStringLiteral("last_active_instance"),x.id.toString()));QCOMPARE(r.setting(QStringLiteral("last_active_instance")),x.id.toString());QVERIFY(r.resetTransientStates());const auto loaded=r.find(x.id);QVERIFY(loaded.has_value());QCOMPARE(loaded->state,InstanceState::Stopped);}
