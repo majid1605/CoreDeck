@@ -29,6 +29,8 @@ add_library(coredeck_domain
     src/application/port_allocator.h
     src/application/port_allocator.cpp
     src/core/core_adapter.h
+    src/core/core_release_manager.h
+    src/core/core_release_manager.cpp
     src/core/xray_adapter.h
     src/core/xray_adapter.cpp
     src/core/xray_config_builder.h
