@@ -19,9 +19,9 @@ QJsonObject tlsSettings(const QJsonObject& s,const QString& host) {
     if(!alpn.isEmpty()) tls.insert(QStringLiteral("alpn"),QJsonArray{alpn});
     return tls;
 }
-QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* error) {
+QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* error,const QString& tag) {
     const QString protocol=server.protocol.toLower();
-    QJsonObject out{{QStringLiteral("tag"),QStringLiteral("proxy")},
+    QJsonObject out{{QStringLiteral("tag"),tag},
                     {QStringLiteral("server"),server.address},
                     {QStringLiteral("server_port"),static_cast<int>(server.port)}};
     if(protocol==QStringLiteral("hysteria2")) {
@@ -83,17 +83,27 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
     if(!instance.hasValidIdentity())return {false,{},QStringLiteral("Instance identity is invalid.")};
     if(instance.socksPort==0||instance.httpPort==0||instance.socksPort==instance.httpPort)
         return {false,{},QStringLiteral("Instance local SOCKS/HTTP ports are invalid.")};
-    if(chain.size()!=1)return {false,{},QStringLiteral("sing-box chain generation is not implemented yet. Use a single server with this core.")};
-    const auto& server=chain.first();
-    if(server.address.trimmed().isEmpty()||server.port==0)return {false,{},QStringLiteral("Server address and port are required.")};
-    QJsonParseError parseError;const auto parsed=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&parseError);
-    if(parseError.error!=QJsonParseError::NoError||!parsed.isObject())return {false,{},QStringLiteral("Server settings must be valid JSON.")};
-    QString error;const auto proxy=proxyOutbound(server,parsed.object(),&error);if(!error.isEmpty())return {false,{},error};
+    if(chain.isEmpty())return {false,{},QStringLiteral("At least one server is required.")};
+    QJsonArray outbounds;
+    for(qsizetype i=0;i<chain.size();++i){
+        const auto& server=chain.at(i);
+        if(server.address.trimmed().isEmpty()||server.port==0)
+            return {false,{},QStringLiteral("Chain node %1 has an invalid address or port.").arg(i+1)};
+        QJsonParseError parseError;const auto parsed=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!parsed.isObject())
+            return {false,{},QStringLiteral("Chain node %1 has invalid settings JSON.").arg(i+1)};
+        const QString tag=i==chain.size()-1?QStringLiteral("proxy"):QStringLiteral("chain-%1").arg(i);
+        QString error;QJsonObject outbound=proxyOutbound(server,parsed.object(),&error,tag);
+        if(!error.isEmpty())return {false,{},QStringLiteral("Chain node %1: %2").arg(i+1).arg(error)};
+        // The current node is the exit hop; it dials through the previous entry hop.
+        if(i>0)outbound.insert(QStringLiteral("detour"),QStringLiteral("chain-%1").arg(i-1));
+        outbounds.append(outbound);
+    }
     QJsonArray inbounds{
         QJsonObject{{QStringLiteral("type"),QStringLiteral("socks")},{QStringLiteral("tag"),QStringLiteral("socks-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.socksPort}},
         QJsonObject{{QStringLiteral("type"),QStringLiteral("http")},{QStringLiteral("tag"),QStringLiteral("http-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.httpPort}}
     };
-    QJsonArray outbounds{proxy,QJsonObject{{QStringLiteral("type"),QStringLiteral("direct")},{QStringLiteral("tag"),QStringLiteral("direct")}}};
+    outbounds.append(QJsonObject{{QStringLiteral("type"),QStringLiteral("direct")},{QStringLiteral("tag"),QStringLiteral("direct")}});
     QJsonObject config{
         {QStringLiteral("log"),QJsonObject{{QStringLiteral("level"),QStringLiteral("warn")}}},
         {QStringLiteral("inbounds"),inbounds},
