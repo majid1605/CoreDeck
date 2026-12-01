@@ -82,7 +82,9 @@ export COREDECK_PORTABLE_DATA_DIR="$HERE/data"
 if [ -x "$HERE/cores/xray" ]; then
     export COREDECK_XRAY_PATH="$HERE/cores/xray"
 fi
-if [ ! -f "$HERE/plugins/wayland-shell-integration/libxdg-shell.so" ]; then
+if [ ! -f "$HERE/plugins/wayland-shell-integration/libxdg-shell.so" ] \
+   && [ ! -f "$HERE/bin/wayland-shell-integration/libxdg-shell.so" ] \
+   && [ ! -f "$HERE/lib/qt6/plugins/wayland-shell-integration/libxdg-shell.so" ]; then
     export QT_QPA_PLATFORM=xcb
 fi
 exec "$HERE/bin/coredeck" "$@"
