@@ -91,7 +91,7 @@ bool copyDirectoryTree(const QString& sourcePath,const QString& destinationPath)
     const QDir source(sourcePath);
     if(!QDir().mkpath(destinationPath))return false;
     if(!source.exists())return true;
-    const auto entries=source.entryInfoList(QDir::NoDotAndDotDot|QDir::AllEntries,QDir::DirsFirst|QDir::Name);
+    const auto entries=source.entryInfoList(QDir::NoDotAndDotDot|QDir::AllEntries|QDir::Hidden|QDir::System,QDir::DirsFirst|QDir::Name);
     for(const auto& entry:entries){
         const QString destination=QDir(destinationPath).filePath(entry.fileName());
         if(entry.isDir()){
@@ -979,7 +979,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
         Instance probe;probe.name=QStringLiteral("CoreDeck batch tunnel test");probe.coreType=singBoxProtocol?CoreType::SingBox:CoreType::Xray;
         probe.socksPort=ports->socks;probe.httpPort=ports->http;probe.profileId=profileId;probe.serverId=server.id;
         const QString configPath=temporary.filePath(singBoxProtocol?QStringLiteral("probe.singbox.json"):QStringLiteral("probe.xray.json"));
-        QByteArray configBytes;QString executable;QStringList arguments;QString error;
+        QByteArray configBytes;QString executable;QStringList arguments;
         if(singBoxProtocol){
             const auto built=SingBoxConfigBuilder().build(probe,server);
             if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));++failed;++completed;continue;}
