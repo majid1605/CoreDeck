@@ -571,7 +571,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* trafficHeading=new QHBoxLayout;auto* trafficTitle=new QLabel(QStringLiteral("Traffic Monitor"),trafficPage);
     trafficTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));
     trafficHeading->addWidget(trafficTitle);trafficHeading->addStretch();
-    auto* trafficSearch=new QLineEdit(trafficPage);trafficSearch->setClearButtonEnabled(true);trafficSearch->setMaximumWidth(260);
+    auto* trafficSearch=new QLineEdit(trafficPage);trafficSearch->setObjectName(QStringLiteral("trafficSearch"));trafficSearch->setClearButtonEnabled(true);trafficSearch->setMaximumWidth(260);
     trafficSearch->setPlaceholderText(QStringLiteral("Filter Instances…"));trafficHeading->addWidget(trafficSearch);
     auto* trafficRefreshButton=new QPushButton(QStringLiteral("Refresh now"),trafficPage);
     connect(trafficRefreshButton,&QPushButton::clicked,this,[this]{pollTrafficStats();});trafficHeading->addWidget(trafficRefreshButton);
@@ -826,6 +826,7 @@ void MainWindow::refreshInstances(){
             trafficTable_->setItem(row,3,new QTableWidgetItem(QString::number(rates.second/1024.0,'f',1)));
             trafficTable_->setItem(row,4,new QTableWidgetItem(QString::number((totals.first+totals.second)/1024.0/1024.0,'f',2)+QStringLiteral(" MB")));
         }
+        if(auto* search=findChild<QLineEdit*>(QStringLiteral("trafficSearch")))applyTableFilter(trafficTable_,search->text());
     }
     if(logsInstanceSelector_){
         const QString current=logsInstanceSelector_->currentData().toString();const QSignalBlocker blocker(logsInstanceSelector_);
