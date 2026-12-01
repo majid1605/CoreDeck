@@ -803,7 +803,7 @@ void MainWindow::refreshInstances(){
         label->setText(active?instanceStateName(active->state):QStringLiteral("No active Instance"));
     if(auto* label=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
         const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
-        label->setText(QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second));
+        label->setText(active->coreType==CoreType::Xray?QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second):QStringLiteral("Traffic statistics unavailable for this core"));
     }
     if(profilesOverviewTable_){
         const QString selectedProfileId=profilesOverviewTable_->currentRow()>=0&&profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)
@@ -826,9 +826,10 @@ void MainWindow::refreshInstances(){
             trafficTable_->setItem(row,0,new QTableWidgetItem(item.name));
             trafficTable_->setItem(row,1,new QTableWidgetItem(instanceStateName(item.state)));
             const auto rates=trafficRates_.value(item.id);
-            trafficTable_->setItem(row,2,new QTableWidgetItem(QString::number(rates.first/1024.0,'f',1)));
-            trafficTable_->setItem(row,3,new QTableWidgetItem(QString::number(rates.second/1024.0,'f',1)));
-            trafficTable_->setItem(row,4,new QTableWidgetItem(QString::number((totals.first+totals.second)/1024.0/1024.0,'f',2)+QStringLiteral(" MB")));
+            const bool hasStats=item.coreType==CoreType::Xray;
+            trafficTable_->setItem(row,2,new QTableWidgetItem(hasStats?QString::number(rates.first/1024.0,'f',1):QStringLiteral("N/A")));
+            trafficTable_->setItem(row,3,new QTableWidgetItem(hasStats?QString::number(rates.second/1024.0,'f',1):QStringLiteral("N/A")));
+            trafficTable_->setItem(row,4,new QTableWidgetItem(hasStats?QString::number((totals.first+totals.second)/1024.0/1024.0,'f',2)+QStringLiteral(" MB"):QStringLiteral("N/A")));
         }
         if(auto* search=findChild<QLineEdit*>(QStringLiteral("trafficSearch")))applyTableFilter(trafficTable_,search->text());
     }
