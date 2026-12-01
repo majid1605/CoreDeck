@@ -45,9 +45,11 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
         return failure(QStringLiteral("Unsupported share-link scheme: %1").arg(scheme));
     if (!url.isValid() || url.host().isEmpty() || url.port(-1) < 1 || url.port(-1) > 65535)
         return failure(QStringLiteral("Share link must contain a valid host and port."));
-    const QString userInfo = url.userInfo(QUrl::FullyDecoded);
-    const QString userName = url.userName(QUrl::FullyDecoded);
-    const QString password = url.password(QUrl::FullyDecoded);
+    // FullyDecoded is not supported by QUrl::userInfo/userName/password.
+    // Request encoded components and decode explicitly to preserve reserved characters.
+    const QString userInfo = QUrl::fromPercentEncoding(url.userInfo(QUrl::FullyEncoded).toUtf8());
+    const QString userName = QUrl::fromPercentEncoding(url.userName(QUrl::FullyEncoded).toUtf8());
+    const QString password = QUrl::fromPercentEncoding(url.password(QUrl::FullyEncoded).toUtf8());
     if (userInfo.isEmpty() && protocol != QStringLiteral("naive"))
         return failure(QStringLiteral("Share link is missing its user ID or password."));
     if (protocol == QStringLiteral("naive") && userName.isEmpty())
