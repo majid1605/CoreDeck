@@ -718,36 +718,39 @@ void MainWindow::editRawConfig(){
 
 void MainWindow::manageCores(){
     QSettings settings;
-    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Core Manager"));dialog.resize(680,250);
+    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Core Manager"));dialog.resize(760,360);
     auto* layout=new QVBoxLayout(&dialog);auto* form=new QFormLayout;
-    QLineEdit path(&dialog);path.setText(settings.value(QStringLiteral("cores/xrayPath")).toString());
-    auto* pathRow=new QWidget(&dialog);auto* pathLayout=new QHBoxLayout(pathRow);pathLayout->setContentsMargins(0,0,0,0);pathLayout->addWidget(&path,1);
-    auto* browse=new QPushButton(QStringLiteral("Browse…"),pathRow);pathLayout->addWidget(browse);
-    QLabel status(&dialog);status.setWordWrap(true);
-    form->addRow(QStringLiteral("Xray executable"),pathRow);form->addRow(QStringLiteral("Runtime status"),&status);layout->addLayout(form);
-    const auto detect=[&]{
-        QString selected=path.text().trimmed();
-        if(selected.isEmpty())selected=XrayAdapter().findExecutable(QCoreApplication::applicationDirPath());
-        if(selected.isEmpty()){status.setText(QStringLiteral("Xray not found. Choose a binary or set COREDECK_XRAY_PATH."));return;}
-        QFileInfo info(selected);if(!info.exists()||!info.isFile()){status.setText(QStringLiteral("The selected path is not an existing file."));return;}
-        QProcess process;process.start(info.absoluteFilePath(),{QStringLiteral("version")});
-        if(!process.waitForStarted(2000)){status.setText(QStringLiteral("Cannot start Xray: ")+process.errorString());return;}
-        if(!process.waitForFinished(4000)){process.kill();process.waitForFinished();status.setText(QStringLiteral("Xray version check timed out."));return;}
-        const QString output=QString::fromLocal8Bit(process.readAllStandardOutput()+process.readAllStandardError()).trimmed();
-        if(process.exitStatus()!=QProcess::NormalExit||process.exitCode()!=0){status.setText(QStringLiteral("Binary found, but xray version failed: ")+output);return;}
-        status.setText(QStringLiteral("Detected and executable:\n%1\n%2").arg(info.absoluteFilePath(),output));
+    QLineEdit xrayPath(&dialog),singBoxPath(&dialog);xrayPath.setText(settings.value(QStringLiteral("cores/xrayPath")).toString());singBoxPath.setText(settings.value(QStringLiteral("cores/singBoxPath")).toString());
+    auto makePathRow=[&](QLineEdit* edit,const QString& title){
+        auto* row=new QWidget(&dialog);auto* rowLayout=new QHBoxLayout(row);rowLayout->setContentsMargins(0,0,0,0);rowLayout->addWidget(edit,1);
+        auto* browse=new QPushButton(QStringLiteral("Browse…"),row);rowLayout->addWidget(browse);
+        connect(browse,&QPushButton::clicked,&dialog,[&,edit,title]{const QString selected=QFileDialog::getOpenFileName(&dialog,title,edit->text());if(!selected.isEmpty())edit->setText(selected);});
+        return row;
     };
-    connect(browse,&QPushButton::clicked,&dialog,[&]{const QString selected=QFileDialog::getOpenFileName(&dialog,QStringLiteral("Select Xray executable"),path.text());if(!selected.isEmpty())path.setText(selected);detect();});
+    QLabel status(&dialog);status.setWordWrap(true);
+    form->addRow(QStringLiteral("Xray executable"),makePathRow(&xrayPath,QStringLiteral("Select Xray executable")));
+    form->addRow(QStringLiteral("sing-box executable"),makePathRow(&singBoxPath,QStringLiteral("Select sing-box executable")));
+    form->addRow(QStringLiteral("Detected runtimes"),&status);layout->addLayout(form);
+    const auto validate=[&](const QString& path,const QString& label){
+        if(path.trimmed().isEmpty())return label+QStringLiteral(": not configured (PATH/portable lookup will be used).");
+        const QFileInfo info(path.trimmed());if(!info.exists()||!info.isFile())return label+QStringLiteral(": file does not exist.");
+        QProcess process;process.start(info.absoluteFilePath(),{QStringLiteral("version")});
+        if(!process.waitForStarted(2000))return label+QStringLiteral(": cannot start — ")+process.errorString();
+        if(!process.waitForFinished(5000)){process.kill();process.waitForFinished();return label+QStringLiteral(": version check timed out.");}
+        const QString output=QString::fromLocal8Bit(process.readAllStandardOutput()+process.readAllStandardError()).trimmed();
+        if(process.exitStatus()!=QProcess::NormalExit||process.exitCode()!=0)return label+QStringLiteral(": version check failed — ")+output;
+        return label+QStringLiteral(": OK — ")+output;
+    };
+    const auto detect=[&]{QStringList results;results<<validate(xrayPath.text(),QStringLiteral("Xray"))<<validate(singBoxPath.text(),QStringLiteral("sing-box"));status.setText(results.join(QLatin1Char('\n')));};
     detect();
-    QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);layout->addWidget(&buttons);
-    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    connect(&buttons,&QDialogButtonBox::accepted,&dialog,[&]{
-        const QString selected=path.text().trimmed();if(!selected.isEmpty()){
-            QFileInfo info(selected);if(!info.exists()||!info.isFile()){QMessageBox::warning(&dialog,QStringLiteral("Invalid core path"),QStringLiteral("Select an existing Xray executable."));return;}
-            QProcess process;process.start(info.absoluteFilePath(),{QStringLiteral("version")});
-            if(!process.waitForStarted(2000)||!process.waitForFinished(4000)||process.exitStatus()!=QProcess::NormalExit||process.exitCode()!=0){if(process.state()!=QProcess::NotRunning){process.kill();process.waitForFinished();}QMessageBox::warning(&dialog,QStringLiteral("Xray validation failed"),QStringLiteral("The selected executable did not pass xray version."));return;}
-            settings.setValue(QStringLiteral("cores/xrayPath"),info.absoluteFilePath());
-        }else settings.remove(QStringLiteral("cores/xrayPath"));
+    auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);layout->addWidget(buttons);
+    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{
+        const QString x=xrayPath.text().trimmed(),s=singBoxPath.text().trimmed();
+        if(!x.isEmpty()&&!validate(x,QStringLiteral("Xray")).contains(QStringLiteral(": OK — "))){QMessageBox::warning(&dialog,QStringLiteral("Xray validation failed"),validate(x,QStringLiteral("Xray")));return;}
+        if(!s.isEmpty()&&!validate(s,QStringLiteral("sing-box")).contains(QStringLiteral(": OK — "))){QMessageBox::warning(&dialog,QStringLiteral("sing-box validation failed"),validate(s,QStringLiteral("sing-box")));return;}
+        if(x.isEmpty())settings.remove(QStringLiteral("cores/xrayPath"));else settings.setValue(QStringLiteral("cores/xrayPath"),QFileInfo(x).absoluteFilePath());
+        if(s.isEmpty())settings.remove(QStringLiteral("cores/singBoxPath"));else settings.setValue(QStringLiteral("cores/singBoxPath"),QFileInfo(s).absoluteFilePath());
         dialog.accept();
     });
     dialog.exec();
