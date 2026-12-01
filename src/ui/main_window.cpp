@@ -600,6 +600,10 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* refreshLogsButton=new QPushButton(QStringLiteral("Refresh"),logsPage);
     auto* exportLogsButton=new QPushButton(QStringLiteral("Export…"),logsPage);
     auto* clearLogsButton=new QPushButton(QStringLiteral("Clear view"),logsPage);
+    auto* logsSearch=new QLineEdit(logsPage);logsSearch->setClearButtonEnabled(true);logsSearch->setMaximumWidth(220);
+    logsSearch->setPlaceholderText(QStringLiteral("Find in logs…"));
+    auto* findLogButton=new QPushButton(QStringLiteral("Find next"),logsPage);
+    logsHeading->addWidget(logsSearch);logsHeading->addWidget(findLogButton);
     logsHeading->addWidget(refreshLogsButton);logsHeading->addWidget(exportLogsButton);logsHeading->addWidget(clearLogsButton);
     logsLayout->addLayout(logsHeading);
     logsViewer_=new QPlainTextEdit(logsPage);logsViewer_->setReadOnly(true);logsViewer_->setLineWrapMode(QPlainTextEdit::NoWrap);
@@ -617,6 +621,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(logsInstanceSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[refreshLogView](int){refreshLogView();});
     connect(exportLogsButton,&QPushButton::clicked,this,[this]{if(!logsViewer_)return;const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Export logs"),QStringLiteral("CoreDeck-logs.txt"),QStringLiteral("Text files (*.txt)"));if(path.isEmpty())return;QFile file(path);if(file.open(QIODevice::WriteOnly|QIODevice::Text))file.write(logsViewer_->toPlainText().toUtf8());});
     connect(clearLogsButton,&QPushButton::clicked,this,[this]{if(logsViewer_)logsViewer_->clear();});
+    connect(findLogButton,&QPushButton::clicked,this,[this,logsSearch]{
+        if(!logsViewer_||logsSearch->text().isEmpty())return;
+        if(!logsViewer_->find(logsSearch->text())){auto cursor=logsViewer_->textCursor();cursor.movePosition(QTextCursor::Start);logsViewer_->setTextCursor(cursor);logsViewer_->find(logsSearch->text());}
+    });
+    connect(logsSearch,&QLineEdit::returnPressed,findLogButton,&QPushButton::click);
 
 
     auto* shell=new QWidget(this);auto* rootLayout=new QVBoxLayout(shell);
