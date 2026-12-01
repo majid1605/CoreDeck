@@ -409,6 +409,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(stopAllButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
     shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);setCentralWidget(shell);
     dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);
+    statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));
+    refreshInstances();
     
     if(repository_){const QUuid last(repository_->setting(QStringLiteral("last_active_instance")));for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==last){instanceTable_->setCurrentCell(row,0);break;}}
     connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){
