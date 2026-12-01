@@ -396,6 +396,13 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     makeInfoCard(QStringLiteral("PROCESS STATE"),QStringLiteral("activeProcessValue"),&processValue);
     makeInfoCard(QStringLiteral("TRAFFIC TOTALS  ·  UP / DOWN"),QStringLiteral("activeTrafficValue"),&trafficValue);
     dashboardLayout->addLayout(telemetryRow);
+    auto* dashboardChartHeading=new QHBoxLayout;
+    auto* dashboardChartTitle=new QLabel(QStringLiteral("REAL-TIME BANDWIDTH TELEMETRY (KB/S)"),dashboardPage);
+    dashboardChartTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:#9aa5b3;"));
+    auto* downloadLegend=new QLabel(QStringLiteral("● Download"),dashboardPage);downloadLegend->setStyleSheet(QStringLiteral("color:#55c77a;font-size:10px;"));
+    auto* uploadLegend=new QLabel(QStringLiteral("● Upload"),dashboardPage);uploadLegend->setStyleSheet(QStringLiteral("color:#63a7f5;font-size:10px;"));
+    dashboardChartHeading->addWidget(dashboardChartTitle);dashboardChartHeading->addStretch();dashboardChartHeading->addWidget(downloadLegend);dashboardChartHeading->addWidget(uploadLegend);
+    dashboardLayout->addLayout(dashboardChartHeading);
     auto* dashboardChart=new BandwidthChart(dashboardPage);dashboardChart->setObjectName(QStringLiteral("dashboardTrafficChart"));
     dashboardChart->setStyleSheet(QStringLiteral("border:1px solid #293342;border-radius:8px;"));dashboardLayout->addWidget(dashboardChart);
     auto* coreCard=new QFrame(dashboardPage);coreCard->setObjectName(QStringLiteral("summaryCard"));
@@ -551,6 +558,13 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     trafficLayout->addLayout(trafficHeading);
     auto* trafficInfo=new QLabel(QStringLiteral("Live Xray statistics API throughput, sampled every three seconds and shown per Instance."),trafficPage);
     trafficInfo->setStyleSheet(QStringLiteral("color:#8995a5;"));trafficLayout->addWidget(trafficInfo);
+    auto* trafficLegend=new QHBoxLayout;
+    auto* trafficChartTitle=new QLabel(QStringLiteral("LIVE BANDWIDTH · KB/S"),trafficPage);
+    trafficChartTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:#9aa5b3;"));
+    auto* trafficDownloadLegend=new QLabel(QStringLiteral("● Download"),trafficPage);trafficDownloadLegend->setStyleSheet(QStringLiteral("color:#55c77a;font-size:10px;"));
+    auto* trafficUploadLegend=new QLabel(QStringLiteral("● Upload"),trafficPage);trafficUploadLegend->setStyleSheet(QStringLiteral("color:#63a7f5;font-size:10px;"));
+    trafficLegend->addWidget(trafficChartTitle);trafficLegend->addStretch();trafficLegend->addWidget(trafficDownloadLegend);trafficLegend->addWidget(trafficUploadLegend);
+    trafficLayout->addLayout(trafficLegend);
     auto* trafficChart=new BandwidthChart(trafficPage);trafficChart->setObjectName(QStringLiteral("trafficChart"));
     trafficChart->setStyleSheet(QStringLiteral("border:1px solid #293342;border-radius:8px;"));trafficLayout->addWidget(trafficChart);
     trafficTable_=new QTableWidget(trafficPage);trafficTable_->setColumnCount(5);
