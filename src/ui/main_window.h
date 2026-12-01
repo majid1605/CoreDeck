@@ -13,6 +13,7 @@ class QNetworkAccessManager;
 class QTabWidget;
 class QTableWidget;
 class QLabel;
+class QLineEdit;
 namespace coredeck {
 class MainWindow final:public QMainWindow{
 public:
@@ -37,7 +38,7 @@ private:
     CoreProcessManager processManager_;
     QNetworkAccessManager* networkManager_{nullptr};QString databasePath_;
     QTabWidget* workspaceTabs_{nullptr};QTableWidget* instanceTable_{nullptr};QLabel* instancesSummaryLabel_{nullptr};QLabel* runningSummaryLabel_{nullptr};QLabel* profilesSummaryLabel_{nullptr};QLabel* serversSummaryLabel_{nullptr};
-    QHash<QString,QTableWidget*> profileTables_;QHash<QString,QTableWidget*> subscriptionTables_;QSet<QUuid> subscriptionsInFlight_;
+    QHash<QString,QTableWidget*> profileTables_;QHash<QString,QTableWidget*> subscriptionTables_;QHash<QString,QLineEdit*> profileServerSearches_;QHash<QString,QLineEdit*> profileSubscriptionSearches_;QLineEdit* instanceSearch_{nullptr};QSet<QUuid> subscriptionsInFlight_;
     QQueue<Server> latencyQueue_;QQueue<QUuid> statsQueue_;QProcess* statsProcess_{nullptr};QHash<QUuid,QPair<quint64,quint64>> trafficCounters_;QHash<QUuid,QString> latencyResults_;QHash<QUuid,int> crashRestartAttempts_;QUuid latencyProfileId_;int latencyTotal_{0};int latencyCompleted_{0};bool latencyBatchActive_{false};
 };
 } // namespace coredeck
