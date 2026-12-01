@@ -717,9 +717,16 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     const auto available=profileRepository_->servers(instance.profileId);QList<Server> selectedServers;
     if(!instance.chainServerIds.isEmpty()){for(const auto& nodeId:instance.chainServerIds){const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==nodeId;});if(it==available.cend()||!it->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": a chain node is missing or disabled."),8000);return false;}selectedServers.append(*it);}}
     else{const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==instance.serverId;});if(it==available.cend()||!it->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": selected server is missing or disabled."),8000);return false;}selectedServers.append(*it);}
+    for(const auto& server:selectedServers){
+        const QString protocol=server.protocol.toLower();
+        const bool xrayProtocol=protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")||protocol==QStringLiteral("shadowsocks")||protocol==QStringLiteral("socks")||protocol==QStringLiteral("http");
+        const bool singBoxProtocol=protocol==QStringLiteral("hysteria2")||protocol==QStringLiteral("tuic")||protocol==QStringLiteral("anytls")||protocol==QStringLiteral("naive")||protocol==QStringLiteral("wireguard");
+        if(instance.coreType==CoreType::Xray&&singBoxProtocol){statusBar()->showMessage(instance.name+QStringLiteral(": ")+protocol+QStringLiteral(" requires the sing-box core. Change this Instance's Core in Edit Instance."),10000);return false;}
+        if(instance.coreType==CoreType::SingBox&&xrayProtocol){statusBar()->showMessage(instance.name+QStringLiteral(": ")+protocol+QStringLiteral(" currently requires the Xray core. Change this Instance's Core in Edit Instance."),10000);return false;}
+    }
     const QString dataDir=StoragePaths::instanceDirectory(id);
     if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
-    QString configPath,executable;QStringList arguments;QByteArray configBytes;
+    QString configPath,executable;QStringList arguments;QByteArray configBytes;bool configWritten=false;
     if(instance.coreType==CoreType::Xray){
         const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
         configPath=dataDir+QStringLiteral("/config.json");configBytes=built.document.toJson(QJsonDocument::Indented);
@@ -736,6 +743,9 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     } else {
         const auto built=SingBoxConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid sing-box configuration"),built.error);return false;}
         configPath=dataDir+QStringLiteral("/config.singbox.json");configBytes=built.document.toJson(QJsonDocument::Indented);
+        QSaveFile configFile(configPath);
+        if(!configFile.open(QIODevice::WriteOnly)||configFile.write(configBytes)!=configBytes.size()||!configFile.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),configFile.errorString());return false;}
+        configWritten=true;
         const SingBoxAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
         if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("sing-box not found"),QStringLiteral("Install sing-box, place it in PATH or the portable cores directory, or set COREDECK_SINGBOX_PATH."));return false;}
         QProcess configCheck;configCheck.start(executable,{QStringLiteral("check"),QStringLiteral("-c"),configPath});
@@ -743,8 +753,10 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
         if(!configCheck.waitForFinished(12000)){configCheck.kill();configCheck.waitForFinished();QMessageBox::warning(this,QStringLiteral("sing-box validation timeout"),QStringLiteral("The core did not finish validating the generated configuration within 12 seconds."));return false;}
         if(configCheck.exitStatus()!=QProcess::NormalExit||configCheck.exitCode()!=0){const QString output=QString::fromLocal8Bit(configCheck.readAllStandardOutput()+configCheck.readAllStandardError()).trimmed();QMessageBox::warning(this,QStringLiteral("sing-box rejected configuration"),output.isEmpty()?QStringLiteral("The installed sing-box build does not accept this configuration or protocol."):output);return false;}
     }
-    QSaveFile file(configPath);
-    if(!file.open(QIODevice::WriteOnly)||file.write(configBytes)!=configBytes.size()||!file.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),file.errorString());return false;}
+    if(!configWritten){
+        QSaveFile file(configPath);
+        if(!file.open(QIODevice::WriteOnly)||file.write(configBytes)!=configBytes.size()||!file.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),file.errorString());return false;}
+    }
     QString error;if(!registry_.update(instance,&error)||!repository_->save(instance)){QMessageBox::critical(this,QStringLiteral("Instance save failed"),error.isEmpty()?repository_->lastError():error);return false;}
     auto* process=processManager_.start(id,executable,arguments,dataDir);
     if(!process){statusBar()->showMessage(instance.name+QStringLiteral(": could not start process supervisor."),7000);return false;}
@@ -795,7 +807,7 @@ void MainWindow::buildChain(){
     const QUuid profileId=saved->profileId;
     if(profileId.isNull()){QMessageBox::information(this,QStringLiteral("Assign a Profile"),QStringLiteral("Edit this Instance and select its Profile before building a chain."));return;}
     QList<Server> servers;for(const auto& server:profileRepository_->servers(profileId))if(server.enabled)servers.append(server);if(servers.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A chain requires at least two servers in this Profile."));return;}
-    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Xray Chain Builder"));dialog.resize(560,500);auto* layout=new QVBoxLayout(&dialog);
+    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Proxy Chain Builder"));dialog.resize(560,500);auto* layout=new QVBoxLayout(&dialog);
     layout->addWidget(new QLabel(QStringLiteral("Check nodes to include. Drag checked rows to set hop order (top = entry, bottom = exit)."),&dialog));
     auto* list=new QListWidget(&dialog);list->setDragDropMode(QAbstractItemView::InternalMove);list->setDefaultDropAction(Qt::MoveAction);layout->addWidget(list);
     QSet<QUuid> selected;for(const auto& id:saved->chainServerIds)selected.insert(id);
