@@ -9,7 +9,7 @@ QString withoutBom(QString value){
 }
 bool containsShareLink(const QString& text){
     static const QRegularExpression scheme(
-        QStringLiteral(R"((?:vless|vmess|trojan|ss|socks|http|hysteria2|hy2|tuic|anytls|naive(?:\+https|\+quic)?)://)"),
+        QStringLiteral(R"((?:vless|vmess|trojan|ss|socks(?:5h?)?|http|hysteria2|hy2|tuic|anytls|naive(?:\+https|\+quic)?)://)"),
         QRegularExpression::CaseInsensitiveOption);
     return scheme.match(text).hasMatch();
 }
