@@ -40,7 +40,7 @@
 - [x] Per-Instance DNS and additional routing rules with persistent JSON validation.
 - [x] sing-box adapter and runtime launch path for supported single-server protocols.
 - [x] sing-box config generation for Hysteria2, TUIC, AnyTLS and NaiveProxy, with validation by the selected binary before launch.
-- [ ] Modern sing-box WireGuard Endpoint/TUN routing and sing-box chain generation.
+- [x] Modern userspace sing-box WireGuard Endpoint routing and ordered multi-hop sing-box chains using outbound detours.
 - [ ] External core adapters.
 - [x] Xray and sing-box executable selection, version validation, and persisted custom paths in Core Manager.
 
@@ -55,8 +55,9 @@
 - [x] Per-Instance rotating text logs (5 MiB active file plus three retained rotations).
 - [x] Add Linux AppImage packaging workflow (artifact verification pending).
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
-- [ ] Portable package first-launch/restart/relocation smoke tests.
-- [ ] Complete backup of SQLite + Instance JSON + logs and versioned schema migration registry.
+- [x] Portable Linux and Windows relocated-launch smoke tests in CI; [ ] restart persistence and first-run data-isolation tests.
+- [x] Complete backup bundle of SQLite + per-Instance generated/override JSON + logs + application settings, with manifest validation and pre-restore file/database safety copies.
+- [ ] Formal versioned schema migration registry and migration rollback tests.
 - [ ] Windows/Linux artifact launch verification, end-to-end tests, performance profiling.
 
 ## M6 — UI polish and core operations
