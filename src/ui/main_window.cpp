@@ -418,7 +418,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     addCoreStatus(QStringLiteral("Xray-core"),XrayAdapter().findExecutable(QCoreApplication::applicationDirPath()));
     addCoreStatus(QStringLiteral("sing-box"),SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath()));
     auto* coreManagerButton=new QPushButton(QStringLiteral("Open Core Manager"),coreCard);
-    connect(coreManagerButton,&QPushButton::clicked,this,[this]{manageCores();});coreLayout->addWidget(coreManagerButton);
+    connect(coreManagerButton,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(4);});coreLayout->addWidget(coreManagerButton);
     dashboardLayout->addWidget(coreCard);
 
     workspaceTabs_->addTab(dashboardPage,QStringLiteral("Dashboard"));
