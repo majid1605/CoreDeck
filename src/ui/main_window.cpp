@@ -674,7 +674,7 @@ void MainWindow::refreshInstances(){
             auto* name=new QTableWidgetItem(profile.name);name->setData(Qt::UserRole,profile.id.toString(QUuid::WithoutBraces));
             profilesOverviewTable_->setItem(row,0,name);profilesOverviewTable_->setItem(row,1,new QTableWidgetItem(QString::number(nodes.size())));
             profilesOverviewTable_->setItem(row,2,new QTableWidgetItem(QString::number(subscriptions.size())));
-            profilesOverviewTable_->setItem(row,3,new QTableWidgetItem(profile.description));
+            profilesOverviewTable_->setItem(row,3,new QTableWidgetItem(QStringLiteral("—")));
         }
     }
     if(trafficTable_){
