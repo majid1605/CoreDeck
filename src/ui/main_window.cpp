@@ -34,6 +34,11 @@
 #include <QNetworkRequest>
 #include <QNetworkProxy>
 #include <QElapsedTimer>
+#include <QEventLoop>
+#include <QProgressDialog>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QThread>
 #include <QFile>
 #include <QFileDialog>
 #include <QSqlDatabase>
@@ -282,7 +287,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* toolsMenu=menuBar()->addMenu(QStringLiteral("Tools"));auto* coreManagerAction=toolsMenu->addAction(QStringLiteral("Core Manager…"));connect(coreManagerAction,&QAction::triggered,this,[this]{manageCores();});toolsMenu->addSeparator();toolsMenu->addAction(buildChainAction);toolsMenu->addAction(editJsonAction);toolsMenu->addAction(viewLogsAction);toolsMenu->addAction(latencyAction);toolsMenu->addAction(tunnelTestAction);toolsMenu->addSeparator();auto* dnsRoutingAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DriveNetIcon),QStringLiteral("DNS && Routing…"));connect(dnsRoutingAction,&QAction::triggered,this,[this]{editDnsRouting();});auto* backupAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogSaveButton),QStringLiteral("Backup Data…"));connect(backupAction,&QAction::triggered,this,[this]{backupData();});auto* restoreAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogOpenButton),QStringLiteral("Restore Backup…"));connect(restoreAction,&QAction::triggered,this,[this]{restoreData();});
     auto* helpMenu=menuBar()->addMenu(QStringLiteral("Help"));auto* aboutAction=helpMenu->addAction(QStringLiteral("About CoreDeck"));connect(aboutAction,&QAction::triggered,this,[this]{QMessageBox::about(this,QStringLiteral("About CoreDeck"),QStringLiteral("CoreDeck — independent multi-Instance proxy client\nC++20 · Qt 6 · Xray runtime"));});
 
-    workspaceTabs_=new QTabWidget(this);if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<=0)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);auto* rename=menu.addAction(QStringLiteral("Rename Profile…"));auto* remove=menu.addAction(QStringLiteral("Delete Profile"));menu.addSeparator();auto* test=menu.addAction(QStringLiteral("Test all servers"));auto* duplicate=menu.addAction(style()->standardIcon(QStyle::SP_FileDialogNewFolder),QStringLiteral("Duplicate Profile"));const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==rename)editSelectedProfile();else if(selected==remove)deleteSelectedProfile();else if(selected==test)testAllServerLatencies(activeProfileId());else if(selected==duplicate)duplicateSelectedProfile();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);auto* start=menu.addAction(style()->standardIcon(QStyle::SP_MediaPlay),QStringLiteral("Start"));auto* stop=menu.addAction(style()->standardIcon(QStyle::SP_MediaStop),QStringLiteral("Stop"));auto* restart=menu.addAction(style()->standardIcon(QStyle::SP_BrowserReload),QStringLiteral("Restart"));menu.addSeparator();auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate Instance"));auto* dns=menu.addAction(QStringLiteral("DNS && Routing…"));auto* autoStart=menu.addAction(QStringLiteral("Toggle Auto-start"));menu.addSeparator();auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove Instance"));const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);auto* dashboardLayout=new QVBoxLayout(dashboardPage);dashboardLayout->setContentsMargins(14,14,14,14);dashboardLayout->setSpacing(14);
+    workspaceTabs_=new QTabWidget(this);if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<=0)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);auto* rename=menu.addAction(QStringLiteral("Rename Profile…"));auto* remove=menu.addAction(QStringLiteral("Delete Profile"));menu.addSeparator();auto* test=menu.addAction(QStringLiteral("Test all servers"));auto* duplicate=menu.addAction(style()->standardIcon(QStyle::SP_FileDialogNewFolder),QStringLiteral("Duplicate Profile"));auto* tunnelTest=menu.addAction(QStringLiteral("Test all server tunnels"));const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==rename)editSelectedProfile();else if(selected==remove)deleteSelectedProfile();else if(selected==test)testAllServerLatencies(activeProfileId());else if(selected==tunnelTest)testAllServerTunnels(activeProfileId());else if(selected==duplicate)duplicateSelectedProfile();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);auto* start=menu.addAction(style()->standardIcon(QStyle::SP_MediaPlay),QStringLiteral("Start"));auto* stop=menu.addAction(style()->standardIcon(QStyle::SP_MediaStop),QStringLiteral("Stop"));auto* restart=menu.addAction(style()->standardIcon(QStyle::SP_BrowserReload),QStringLiteral("Restart"));menu.addSeparator();auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate Instance"));auto* dns=menu.addAction(QStringLiteral("DNS && Routing…"));auto* autoStart=menu.addAction(QStringLiteral("Toggle Auto-start"));menu.addSeparator();auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove Instance"));const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);auto* dashboardLayout=new QVBoxLayout(dashboardPage);dashboardLayout->setContentsMargins(14,14,14,14);dashboardLayout->setSpacing(14);
     auto* summaryRow=new QHBoxLayout;summaryRow->setSpacing(12);
     auto makeSummaryCard=[&](const QString& heading,QLabel** valueLabel){auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));card->setStyleSheet(QStringLiteral("QFrame#summaryCard{background:#142236;border:1px solid #2b4058;border-radius:12px;}"));auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,12,16,12);auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:#9fb3c8;font-size:12px;font-weight:600;border:0;"));*valueLabel=new QLabel(QStringLiteral("0"),card);(*valueLabel)->setStyleSheet(QStringLiteral("color:#f1f7fc;font-size:24px;font-weight:700;border:0;"));layout->addWidget(title);layout->addWidget(*valueLabel);summaryRow->addWidget(card,1);};
     makeSummaryCard(QStringLiteral("INSTANCES"),&instancesSummaryLabel_);makeSummaryCard(QStringLiteral("RUNNING"),&runningSummaryLabel_);makeSummaryCard(QStringLiteral("PROFILES"),&profilesSummaryLabel_);makeSummaryCard(QStringLiteral("SAVED SERVERS"),&serversSummaryLabel_);
@@ -937,6 +942,105 @@ void MainWindow::testSelectedTunnel(){
     dialog.exec();
 }
 
+void MainWindow::testAllServerTunnels(const QUuid& profileId){
+    if(profileId.isNull()||!profileRepository_)return;
+    QList<Server> servers;
+    for(const auto& server:profileRepository_->servers(profileId))if(server.enabled)servers.append(server);
+    if(servers.isEmpty()){QMessageBox::information(this,QStringLiteral("No enabled servers"),QStringLiteral("This Profile has no enabled servers to test."));return;}
+    const auto ports=PortAllocator().findAvailable(registry_.all());
+    if(!ports){QMessageBox::warning(this,QStringLiteral("No free ports"),QStringLiteral("Could not reserve a temporary SOCKS/HTTP port pair for batch tunnel testing."));return;}
+    QTemporaryDir temporary;
+    if(!temporary.isValid()){QMessageBox::critical(this,QStringLiteral("Temporary storage error"),QStringLiteral("Could not create temporary test configuration storage."));return;}
+    QSettings settings;
+    const QString testUrl=settings.value(QStringLiteral("tests/batchTunnelUrl"),QStringLiteral("https://www.cloudflare.com/cdn-cgi/trace")).toString().trimmed();
+    const QUrl target(testUrl);
+    if(!target.isValid()||(target.scheme()!=QStringLiteral("http")&&target.scheme()!=QStringLiteral("https"))){
+        QMessageBox::warning(this,QStringLiteral("Invalid test URL"),QStringLiteral("Batch tunnel test URL must use HTTP or HTTPS."));return;
+    }
+    QProgressDialog progress(QStringLiteral("Preparing batch tunnel test…"),QStringLiteral("Cancel"),0,servers.size(),this);
+    progress.setWindowTitle(QStringLiteral("Test all server tunnels"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setMinimumWidth(520);progress.show();
+    QStringList report;
+    int passed=0,failed=0,completed=0;
+    for(const auto& server:servers){
+        if(progress.wasCanceled())break;
+        progress.setLabelText(QStringLiteral("Testing %1 (%2) — %3:%4")
+            .arg(server.name,server.protocol,server.address).arg(server.port));
+        progress.setValue(completed);QCoreApplication::processEvents();
+        const QString protocol=server.protocol.toLower();
+        const bool xrayProtocol=protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")||protocol==QStringLiteral("shadowsocks")||protocol==QStringLiteral("socks")||protocol==QStringLiteral("http");
+        const bool singBoxProtocol=protocol==QStringLiteral("hysteria2")||protocol==QStringLiteral("tuic")||protocol==QStringLiteral("anytls")||protocol==QStringLiteral("naive")||protocol==QStringLiteral("wireguard");
+        if(!xrayProtocol&&!singBoxProtocol){report.append(QStringLiteral("SKIP  %1 — unsupported protocol %2").arg(server.name,protocol));++failed;++completed;continue;}
+        Instance probe;probe.name=QStringLiteral("CoreDeck batch tunnel test");probe.coreType=singBoxProtocol?CoreType::SingBox:CoreType::Xray;
+        probe.socksPort=ports->socks;probe.httpPort=ports->http;probe.profileId=profileId;probe.serverId=server.id;
+        const QString configPath=temporary.filePath(singBoxProtocol?QStringLiteral("probe.singbox.json"):QStringLiteral("probe.xray.json"));
+        QByteArray configBytes;QString executable;QStringList arguments;QString error;
+        if(singBoxProtocol){
+            const auto built=SingBoxConfigBuilder().build(probe,server);
+            if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));++failed;++completed;continue;}
+            configBytes=built.document.toJson(QJsonDocument::Indented);
+            const SingBoxAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
+        }else{
+            const auto built=XrayConfigBuilder().build(probe,server);
+            if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));++failed;++completed;continue;}
+            configBytes=built.document.toJson(QJsonDocument::Indented);
+            const XrayAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
+        }
+        if(executable.isEmpty()){report.append(QStringLiteral("FAIL  %1 — required %2 core executable not found").arg(server.name,singBoxProtocol?QStringLiteral("sing-box"):QStringLiteral("Xray")));++failed;++completed;continue;}
+        QFile configFile(configPath);
+        if(!configFile.open(QIODevice::WriteOnly)||configFile.write(configBytes)!=configBytes.size()){
+            report.append(QStringLiteral("FAIL  %1 — cannot write temporary config: %2").arg(server.name,configFile.errorString()));++failed;++completed;continue;
+        }
+        configFile.close();
+        if(singBoxProtocol){
+            QProcess check;check.start(executable,{QStringLiteral("check"),QStringLiteral("-c"),configPath});
+            if(!check.waitForStarted(3000)||!check.waitForFinished(12000)||check.exitStatus()!=QProcess::NormalExit||check.exitCode()!=0){
+                if(check.state()!=QProcess::NotRunning){check.kill();check.waitForFinished();}
+                const QString detail=QString::fromLocal8Bit(check.readAllStandardOutput()+check.readAllStandardError()).trimmed();
+                report.append(QStringLiteral("FAIL  %1 — sing-box rejected config: %2").arg(server.name,detail));++failed;++completed;continue;
+            }
+        }
+        QProcess core;core.setProcessChannelMode(QProcess::MergedChannels);core.start(executable,arguments);
+        if(!core.waitForStarted(3000)){
+            report.append(QStringLiteral("FAIL  %1 — core did not start: %2").arg(server.name,core.errorString()));++failed;++completed;continue;
+        }
+        bool ready=false;QElapsedTimer startup;startup.start();
+        while(startup.elapsed()<10000&&!progress.wasCanceled()){
+            if(core.state()!=QProcess::Running)break;
+            QTcpSocket socket;socket.connectToHost(QHostAddress::LocalHost,ports->socks);
+            if(socket.waitForConnected(200)){ready=true;socket.disconnectFromHost();break;}
+            socket.abort();QCoreApplication::processEvents();QThread::msleep(80);
+        }
+        QString outcome;
+        if(!ready){
+            outcome=progress.wasCanceled()?QStringLiteral("cancelled"):QStringLiteral("SOCKS inbound did not become ready");
+        }else{
+            QNetworkAccessManager manager;manager.setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy,QStringLiteral("127.0.0.1"),ports->socks));
+            QNetworkRequest request(target);request.setRawHeader("User-Agent","CoreDeck-Tunnel-Test/1.0");
+            QNetworkReply* reply=manager.get(request);QEventLoop loop;QTimer timeout;
+            timeout.setSingleShot(true);connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
+            connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(15000);loop.exec();
+            const int httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const auto networkError=reply->error();const QString networkMessage=reply->errorString();
+            reply->deleteLater();
+            if(httpStatus>=200&&httpStatus<500)outcome=QStringLiteral("HTTP %1 via SOCKS5").arg(httpStatus);
+            else outcome=QStringLiteral("HTTP tunnel request failed (status %1): %2").arg(httpStatus).arg(networkMessage);
+            QCoreApplication::processEvents();
+        }
+        if(core.state()!=QProcess::NotRunning){core.terminate();if(!core.waitForFinished(1500)){core.kill();core.waitForFinished(1500);}}
+        if(ready&&outcome.startsWith(QStringLiteral("HTTP "))) {report.append(QStringLiteral("PASS  %1 — %2").arg(server.name,outcome));++passed;}
+        else{const QString log=QString::fromLocal8Bit(core.readAll()).trimmed();report.append(QStringLiteral("FAIL  %1 — %2%3").arg(server.name,outcome,log.isEmpty()?QString():QStringLiteral("\n      ")+log.left(300)));++failed;}
+        ++completed;progress.setValue(completed);QCoreApplication::processEvents();
+    }
+    progress.setValue(servers.size());
+    if(progress.wasCanceled())report.append(QStringLiteral("\nCancelled after %1 of %2 servers.").arg(completed).arg(servers.size()));
+    report.prepend(QStringLiteral("Tunnel verification: %1 passed, %2 failed/skipped, %3 of %4 checked.\nURL: %5")
+        .arg(passed).arg(failed).arg(completed).arg(servers.size()).arg(testUrl));
+    QDialog resultDialog(this);resultDialog.setWindowTitle(QStringLiteral("Batch tunnel test results"));resultDialog.resize(760,560);
+    auto* layout=new QVBoxLayout(&resultDialog);auto* output=new QPlainTextEdit(&resultDialog);output->setReadOnly(true);output->setPlainText(report.join(QLatin1Char('\n')));layout->addWidget(output);
+    auto* buttons=new QDialogButtonBox(QDialogButtonBox::Close,&resultDialog);auto* copy=buttons->addButton(QStringLiteral("Copy report"),QDialogButtonBox::ActionRole);layout->addWidget(buttons);
+    connect(copy,&QPushButton::clicked,&resultDialog,[output]{QApplication::clipboard()->setText(output->toPlainText());});
+    connect(buttons,&QDialogButtonBox::rejected,&resultDialog,&QDialog::reject);resultDialog.exec();
+}
 void MainWindow::testSelectedLatency(){
     const QUuid profileId=activeProfileId();if(profileId.isNull()){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile and select a server first."));return;}
     auto* table=profileTables_.value(profileId.toString(QUuid::WithoutBraces),nullptr);if(!table||table->currentRow()<0){QMessageBox::information(this,QStringLiteral("Select Server"),QStringLiteral("Select a server row first."));return;}
