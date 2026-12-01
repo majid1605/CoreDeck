@@ -18,9 +18,11 @@ InstanceRepository::InstanceRepository(const QSqlDatabase& sharedDatabase):datab
 InstanceRepository::~InstanceRepository(){if(ownsConnection_){if(database_.isValid())database_.close();database_=QSqlDatabase();QSqlDatabase::removeDatabase(connectionName_);}}
 bool InstanceRepository::isOpen()const noexcept{return database_.isOpen();}
 QString InstanceRepository::lastError()const{return lastError_;}
+int InstanceRepository::schemaVersion()const{QSqlQuery q(database_);if(!q.exec(QStringLiteral("SELECT COALESCE(MAX(version),0) FROM schema_migrations"))||!q.next())return 0;return q.value(0).toInt();}
 bool InstanceRepository::initializeSchema(){
     QSqlQuery q(database_);const QStringList statements{
         QStringLiteral("CREATE TABLE IF NOT EXISTS instances (id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL COLLATE NOCASE UNIQUE,core_type INTEGER NOT NULL DEFAULT 0,socks_port INTEGER NOT NULL,http_port INTEGER NOT NULL,state INTEGER NOT NULL DEFAULT 0,profile_id TEXT NULL,server_id TEXT NULL,chain_json TEXT NOT NULL DEFAULT '[]',auto_start INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,CHECK(socks_port BETWEEN 1 AND 45535),CHECK(http_port BETWEEN 1 AND 65535),CHECK(socks_port <> http_port))"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY NOT NULL,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)"),
         QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_instances_socks_port ON instances(socks_port)"),
         QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_instances_http_port ON instances(http_port)"),
@@ -38,6 +40,9 @@ bool InstanceRepository::initializeSchema(){
     if(!columnsFound.contains(QStringLiteral("auto_start"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN auto_start INTEGER NOT NULL DEFAULT 0"))){lastError_=q.lastError().text();return false;}
     if(!columnsFound.contains(QStringLiteral("dns_json"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN dns_json TEXT NOT NULL DEFAULT '{\"servers\":[\"1.1.1.1\",\"8.8.8.8\"]}'"))){lastError_=q.lastError().text();return false;}
     if(!columnsFound.contains(QStringLiteral("routing_rules_json"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN routing_rules_json TEXT NOT NULL DEFAULT '[]'"))){lastError_=q.lastError().text();return false;}
+    q.prepare(QStringLiteral("INSERT OR IGNORE INTO schema_migrations(version,name) VALUES(1,:name)"));
+    q.bindValue(QStringLiteral(":name"),QStringLiteral("instance_storage_and_runtime_settings"));
+    if(!q.exec()){lastError_=q.lastError().text();return false;}
     return true;
 }
 QList<Instance> InstanceRepository::all()const{QList<Instance> out;if(!database_.isOpen())return out;QSqlQuery q(database_);if(!q.exec(QStringLiteral("SELECT ")+QString::fromLatin1(columns)+QStringLiteral(" FROM instances ORDER BY name COLLATE NOCASE"))){lastError_=q.lastError().text();return out;}while(q.next())out.append(readInstance(q));return out;}
