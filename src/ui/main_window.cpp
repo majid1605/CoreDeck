@@ -245,7 +245,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(editProfileAction,&QAction::triggered,this,[this]{
         if(workspaceTabs_&&workspaceTabs_->currentIndex()==2&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0){
             const QString id=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();
-            for(int i=7;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);break;}
+            for(int i=8;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);break;}
         }
         editSelectedProfile();
     });
@@ -705,13 +705,13 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     };
     auto* dashboardNav=addNavigationButton(QStringLiteral("◉   Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
     addNavigationButton(QStringLiteral("▤   Instances"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
-    addNavigationButton(QStringLiteral("▣   Servers"),QStringLiteral("navServers"),[this]{QString target;if(workspaceTabs_->currentIndex()>=7)target=workspaceTabs_->currentWidget()->property("profileId").toString();if(target.isEmpty()&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0)target=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();if(target.isEmpty()&&instanceTable_&&instanceTable_->currentRow()>=0){const QUuid id(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString());const Instance* item=registry_.find(id);if(item)target=item->profileId.toString(QUuid::WithoutBraces);}for(int i=7;i<workspaceTabs_->count();++i)if((!target.isEmpty()&&workspaceTabs_->widget(i)->property("profileId").toString()==target)||(target.isEmpty()&&i==7)){workspaceTabs_->setCurrentIndex(i);return;}workspaceTabs_->setCurrentIndex(2);statusBar()->showMessage(QStringLiteral("Create or select a Profile to manage its servers."),5000);});
+    addNavigationButton(QStringLiteral("▣   Servers"),QStringLiteral("navServers"),[this]{QString target;if(workspaceTabs_->currentIndex()>=8)target=workspaceTabs_->currentWidget()->property("profileId").toString();if(target.isEmpty()&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0)target=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();if(target.isEmpty()&&instanceTable_&&instanceTable_->currentRow()>=0){const QUuid id(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString());const Instance* item=registry_.find(id);if(item)target=item->profileId.toString(QUuid::WithoutBraces);}for(int i=7;i<workspaceTabs_->count();++i)if((!target.isEmpty()&&workspaceTabs_->widget(i)->property("profileId").toString()==target)||(target.isEmpty()&&i==8)){workspaceTabs_->setCurrentIndex(i);return;}workspaceTabs_->setCurrentIndex(2);statusBar()->showMessage(QStringLiteral("Create or select a Profile to manage its servers."),5000);});
     addNavigationButton(QStringLiteral("▱   Profiles"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
     addNavigationButton(QStringLiteral("⑂   Proxy Chain"),QStringLiteral("navProxyChain"),[this]{workspaceTabs_->setCurrentIndex(3);if(instanceTable_&&instanceTable_->currentRow()>=0)buildChain();});
     addNavigationButton(QStringLiteral("▦   Core Manager"),QStringLiteral("navCoreManager"),[this]{workspaceTabs_->setCurrentIndex(4);});
     addNavigationButton(QStringLiteral("⌁   Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(5);pollTrafficStats();});
     addNavigationButton(QStringLiteral("›_   Logs"),QStringLiteral("navLogs"),[this]{viewSelectedInstanceLogs();});
-    addNavigationButton(QStringLiteral("⚙   Settings"),QStringLiteral("navSettings"),[this]{editDnsRouting();});
+    addNavigationButton(QStringLiteral("⚙   Settings"),QStringLiteral("navSettings"),[this]{workspaceTabs_->setCurrentIndex(7);});
     sidebarLayout->addStretch();
     auto* bulkButtons=new QHBoxLayout;
     auto* startAllButton=new QPushButton(QStringLiteral("▶ Start All"),sidebar);
@@ -728,7 +728,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);if(auto* mainTabBar=workspaceTabs_->findChild<QTabBar*>())mainTabBar->hide();
     connect(workspaceTabs_,&QTabWidget::currentChanged,this,[sidebar](int index){
         int activeIndex=index;
-        if(index>=7)activeIndex=7;
+        if(index>=8)activeIndex=8;
         for(auto* item:sidebar->findChildren<QPushButton*>()){
             if(!item->property("navButton").toBool())continue;
             const QString name=item->objectName();
@@ -739,7 +739,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
                 (activeIndex==4&&name==QStringLiteral("navCoreManager"))||
                 (activeIndex==5&&name==QStringLiteral("navTraffic"))||
                 (activeIndex==6&&name==QStringLiteral("navLogs"))||
-                (activeIndex==7&&name==QStringLiteral("navServers"));
+                (activeIndex==7&&name==QStringLiteral("navSettings"))||
+                (activeIndex==8&&name==QStringLiteral("navServers"));
             item->setProperty("active",active);item->style()->unpolish(item);item->style()->polish(item);item->update();
         }
     });
@@ -794,6 +795,38 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         }
     });
     logsTimer->start(2000);
+
+    // Settings is a workspace for per-Instance DNS/routing and portable data
+    // maintenance, while detailed core paths live in Core Manager.
+    auto* settingsPage=new QWidget(workspaceTabs_);auto* settingsLayout=new QVBoxLayout(settingsPage);
+    settingsLayout->setContentsMargins(18,18,18,18);settingsLayout->setSpacing(14);
+    auto* settingsTitle=new QLabel(QStringLiteral("Settings"),settingsPage);
+    settingsTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));settingsLayout->addWidget(settingsTitle);
+    auto makeSettingsCard=[&](const QString& title,const QString& description){
+        auto* card=new QFrame(settingsPage);card->setObjectName(QStringLiteral("summaryCard"));
+        auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,14,16,14);layout->setSpacing(8);
+        auto* heading=new QLabel(title,card);heading->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:#e5eaf2;"));
+        auto* detail=new QLabel(description,card);detail->setWordWrap(true);detail->setStyleSheet(QStringLiteral("font-size:10px;color:#8995a5;"));
+        layout->addWidget(heading);layout->addWidget(detail);settingsLayout->addWidget(card);return layout;
+    };
+    auto* dnsSettingsLayout=makeSettingsCard(QStringLiteral("DNS && Routing"),QStringLiteral("Configure DNS servers, routing rules and outbound policy for the selected Instance."));
+    auto* dnsSettingsButton=new QPushButton(QStringLiteral("Open DNS && Routing settings…"),settingsPage);
+    dnsSettingsButton->setObjectName(QStringLiteral("primaryButton"));dnsSettingsLayout->addWidget(dnsSettingsButton);
+    connect(dnsSettingsButton,&QPushButton::clicked,this,[this]{editDnsRouting();});
+    auto* dataSettingsLayout=makeSettingsCard(QStringLiteral("Application Data"),QStringLiteral("Portable data location, SQLite database, Instance configurations, logs and backup files."));
+    auto* dataPath=new QLabel(StoragePaths::dataDirectory(),settingsPage);dataPath->setTextInteractionFlags(Qt::TextSelectableByMouse);dataPath->setWordWrap(true);dataPath->setStyleSheet(QStringLiteral("font-size:10px;color:#aab6c5;"));
+    dataSettingsLayout->addWidget(dataPath);
+    auto* dataButtons=new QHBoxLayout;auto* backupSettingsButton=new QPushButton(QStringLiteral("Backup Data…"),settingsPage);
+    auto* restoreSettingsButton=new QPushButton(QStringLiteral("Restore Backup…"),settingsPage);
+    dataButtons->addWidget(backupSettingsButton);dataButtons->addWidget(restoreSettingsButton);dataButtons->addStretch();
+    dataSettingsLayout->addLayout(dataButtons);
+    connect(backupSettingsButton,&QPushButton::clicked,this,[this]{backupData();});
+    connect(restoreSettingsButton,&QPushButton::clicked,this,[this]{restoreData();});
+    auto* coreSettingsLayout=makeSettingsCard(QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray and sing-box versions, executable paths and installation state."));
+    auto* openCoreSettingsButton=new QPushButton(QStringLiteral("Open Core Manager"),settingsPage);
+    connect(openCoreSettingsButton,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(4);});
+    coreSettingsLayout->addWidget(openCoreSettingsButton);
+    settingsLayout->addStretch();workspaceTabs_->addTab(settingsPage,QStringLiteral("Settings"));
 }
 void MainWindow::refreshInstances(){
     const QUuid selected=instanceTable_->currentRow()>=0?QUuid(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString()):QUuid();
