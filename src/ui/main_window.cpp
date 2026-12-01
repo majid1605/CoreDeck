@@ -532,8 +532,31 @@ void MainWindow::addProfileTab(const Profile& profile){auto* page=new QWidget(wo
     workspaceTabs_->addTab(page,profile.name);refreshProfileServers(profile.id);refreshProfileSubscriptions(profile.id);}
 void MainWindow::addProfile(){if(!profileRepository_)return;bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("New Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,{},&ok);if(!ok)return;Profile x;x.name=name;if(!profileRepository_->saveProfile(x)){QMessageBox::warning(this,QStringLiteral("Cannot create Profile"),profileRepository_->lastError());return;}addProfileTab(x);workspaceTabs_->setCurrentIndex(workspaceTabs_->count()-1);}
 QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->currentIndex()==0)return {};return QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());}
-void MainWindow::refreshProfileServers(const QUuid& id){if(!profileRepository_)return;auto* t=profileTables_.value(id.toString(QUuid::WithoutBraces),nullptr);if(!t)return;const auto list=profileRepository_->servers(id);t->setRowCount(list.size());for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.protocol));t->setItem(r,2,new QTableWidgetItem(x.address));t->setItem(r,3,new QTableWidgetItem(QString::number(x.port)));t->setItem(r,4,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));t->setItem(r,5,new QTableWidgetItem(latencyResults_.value(x.id,QStringLiteral("Not tested"))));t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));}}
-void MainWindow::refreshProfileSubscriptions(const QUuid& id){if(!profileRepository_)return;auto* t=subscriptionTables_.value(id.toString(QUuid::WithoutBraces),nullptr);if(!t)return;const auto list=profileRepository_->subscriptions(id);t->setRowCount(list.size());for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.url));t->setItem(r,2,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));t->setItem(r,3,new QTableWidgetItem(QString::number(x.updateIntervalMinutes)));t->setItem(r,4,new QTableWidgetItem(x.lastUpdatedUtc));t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));}}
+void MainWindow::refreshProfileServers(const QUuid& id){
+    if(!profileRepository_)return;const QString key=id.toString(QUuid::WithoutBraces);
+    auto* t=profileTables_.value(key,nullptr);if(!t)return;const auto list=profileRepository_->servers(id);
+    t->setRowCount(list.size());
+    for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);
+        t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.protocol));
+        t->setItem(r,2,new QTableWidgetItem(x.address));t->setItem(r,3,new QTableWidgetItem(QString::number(x.port)));
+        t->setItem(r,4,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));
+        t->setItem(r,5,new QTableWidgetItem(latencyResults_.value(x.id,QStringLiteral("Not tested"))));
+        t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));
+    }
+    if(auto* search=profileServerSearches_.value(key,nullptr))applyTableFilter(t,search->text());
+}
+void MainWindow::refreshProfileSubscriptions(const QUuid& id){
+    if(!profileRepository_)return;const QString key=id.toString(QUuid::WithoutBraces);
+    auto* t=subscriptionTables_.value(key,nullptr);if(!t)return;const auto list=profileRepository_->subscriptions(id);
+    t->setRowCount(list.size());
+    for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);
+        t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.url));
+        t->setItem(r,2,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));
+        t->setItem(r,3,new QTableWidgetItem(QString::number(x.updateIntervalMinutes));t->setItem(r,4,new QTableWidgetItem(x.lastUpdatedUtc));
+        t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));
+    }
+    if(auto* search=profileSubscriptionSearches_.value(key,nullptr))applyTableFilter(t,search->text());
+}
 bool MainWindow::editServerDialog(Server& server,bool creating){
     QDialog dialog(this);dialog.setWindowTitle(creating?QStringLiteral("Add Server"):QStringLiteral("Edit Server"));dialog.resize(650,720);
     auto* outer=new QVBoxLayout(&dialog);auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
