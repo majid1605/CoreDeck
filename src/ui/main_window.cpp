@@ -682,6 +682,17 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     QTimer::singleShot(0,this,[this]{for(const auto& item:registry_.all())if(item.autoStart)startInstance(item.id,false);});
     QTimer::singleShot(10000,this,[this]{refreshDueSubscriptions();});
     auto* subscriptionTimer=new QTimer(this);connect(subscriptionTimer,&QTimer::timeout,this,[this]{refreshDueSubscriptions();});subscriptionTimer->start(60000);auto* trafficTimer=new QTimer(this);connect(trafficTimer,&QTimer::timeout,this,[this]{pollTrafficStats();});trafficTimer->start(3000);
+    auto* logsTimer=new QTimer(this);
+    connect(logsTimer,&QTimer::timeout,this,[this]{
+        if(!workspaceTabs_||workspaceTabs_->currentIndex()!=6||!logsViewer_||!logsInstanceSelector_)return;
+        const QUuid id(logsInstanceSelector_->currentData().toString());if(id.isNull())return;
+        QFile file(StoragePaths::instanceDirectory(id)+QStringLiteral("/core.log"));
+        if(file.open(QIODevice::ReadOnly|QIODevice::Text)){
+            const QByteArray bytes=file.readAll();const QString latest=QString::fromUtf8(bytes.right(2*1024*1024));
+            if(logsViewer_->toPlainText()!=latest){logsViewer_->setPlainText(latest);auto cursor=logsViewer_->textCursor();cursor.movePosition(QTextCursor::End);logsViewer_->setTextCursor(cursor);}
+        }
+    });
+    logsTimer->start(2000);
 }
 void MainWindow::refreshInstances(){
     const QUuid selected=instanceTable_->currentRow()>=0?QUuid(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString()):QUuid();
