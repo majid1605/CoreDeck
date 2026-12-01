@@ -16,6 +16,7 @@ class QTableWidget;
 class QLabel;
 class QLineEdit;
 class QListWidget;
+class QPlainTextEdit;
 namespace coredeck {
 class MainWindow final:public QMainWindow{
 public:
