@@ -883,7 +883,13 @@ void MainWindow::manageCores(){
         if(process.exitStatus()!=QProcess::NormalExit||process.exitCode()!=0)return label+QStringLiteral(": version check failed — ")+output;
         return label+QStringLiteral(": OK — ")+output;
     };
-    const auto detect=[&]{QStringList results;results<<validate(xrayPath.text(),QStringLiteral("Xray"))<<validate(singBoxPath.text(),QStringLiteral("sing-box"));status.setText(results.join(QLatin1Char('\n')));};
+    const auto detect=[&]{
+        const QString appDirectory=QCoreApplication::applicationDirPath();
+        const QString xrayCandidate=xrayPath.text().trimmed().isEmpty()?XrayAdapter().findExecutable(appDirectory):xrayPath.text();
+        const QString singBoxCandidate=singBoxPath.text().trimmed().isEmpty()?SingBoxAdapter().findExecutable(appDirectory):singBoxPath.text();
+        QStringList results;results<<validate(xrayCandidate,QStringLiteral("Xray"))<<validate(singBoxCandidate,QStringLiteral("sing-box"));
+        status.setText(results.join(QLatin1Char('\n')));
+    };
     detect();
     const auto installManagedCore=[&](CoreType type,QLineEdit* pathEdit){
         for(const auto& instance:registry_.all()){
@@ -913,11 +919,15 @@ void MainWindow::manageCores(){
             return;
         }
         const QString installed=QDir(destination).filePath(executable);
-        pathEdit->setText(installed);
         QSettings settings;
         const QString settingsKey=type==CoreType::Xray?QStringLiteral("cores/xrayPath"):QStringLiteral("cores/singBoxPath");
-        if(portableBundleCore)settings.remove(settingsKey); // Let relative portable-core discovery survive folder relocation.
-        else settings.setValue(settingsKey,installed);
+        if(portableBundleCore){
+            settings.remove(settingsKey); // Let relative portable-core discovery survive folder relocation.
+            pathEdit->clear();
+        }else{
+            settings.setValue(settingsKey,installed);
+            pathEdit->setText(installed);
+        }
         detect();
         QMessageBox::information(&dialog,QStringLiteral("Core installed"),QStringLiteral("%1 was installed and verified successfully.\n\n%2").arg(coreTypeName(type),version));
     };
