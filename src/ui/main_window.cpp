@@ -176,6 +176,36 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     addSubscriptionAction->setToolTip(QStringLiteral("Add a subscription to the active Profile"));
     refreshSubscriptionsAction->setToolTip(QStringLiteral("Refresh subscriptions"));
     tunnelTestAction->setToolTip(QStringLiteral("Measure traffic through the selected Instance SOCKS5 proxy"));
+    auto* addMenu=menuBar()->addMenu(QStringLiteral("Add"));
+    addMenu->addAction(addInstanceAction);
+    addMenu->addAction(addProfileAction);
+    addMenu->addSeparator();
+    auto* addServerMenu=addMenu->addMenu(QStringLiteral("Server"));
+    const QStringList supportedProtocols{QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http")};
+    const QList<QPair<QString,QString>> serverTypes{
+        {QStringLiteral("VLESS"),QStringLiteral("vless")},
+        {QStringLiteral("VMess"),QStringLiteral("vmess")},
+        {QStringLiteral("Trojan"),QStringLiteral("trojan")},
+        {QStringLiteral("Shadowsocks"),QStringLiteral("shadowsocks")},
+        {QStringLiteral("SOCKS"),QStringLiteral("socks")},
+        {QStringLiteral("HTTP"),QStringLiteral("http")},
+        {QStringLiteral("Hysteria2"),QStringLiteral("hysteria2")},
+        {QStringLiteral("WireGuard"),QStringLiteral("wireguard")},
+        {QStringLiteral("TUIC"),QStringLiteral("tuic")},
+        {QStringLiteral("AnyTLS"),QStringLiteral("anytls")},
+        {QStringLiteral("NaiveProxy"),QStringLiteral("naive")}
+    };
+    for(const auto& type:serverTypes){
+        auto* item=addServerMenu->addAction(type.first);
+        const bool supported=supportedProtocols.contains(type.second);
+        item->setEnabled(supported);
+        if(supported)connect(item,&QAction::triggered,this,[this,protocol=type.second]{addServer(protocol);});
+        else item->setToolTip(QStringLiteral("The editor and core adapter for this protocol are not implemented yet."));
+    }
+    addMenu->addAction(importAction);
+    addMenu->addAction(addSubscriptionAction);
+    addMenu->addSeparator();
+    addMenu->addAction(buildChainAction);
     auto* fileMenu=menuBar()->addMenu(QStringLiteral("File"));
     fileMenu->addAction(addInstanceAction);fileMenu->addAction(duplicateInstanceAction);fileMenu->addAction(editInstanceAction);fileMenu->addAction(removeInstanceAction);fileMenu->addAction(autoStartAction);fileMenu->addSeparator();fileMenu->addAction(startAction);fileMenu->addAction(stopAction);fileMenu->addAction(restartAction);fileMenu->addSeparator();fileMenu->addAction(startAllAction);fileMenu->addAction(stopAllAction);fileMenu->addSeparator();
     auto* backupMenuAction=fileMenu->addAction(QStringLiteral("Backup Data…"));connect(backupMenuAction,&QAction::triggered,this,[this]{backupData();});
@@ -407,9 +437,10 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     if(selectedProtocol==QStringLiteral("vless")&&settings.value(QStringLiteral("security")).toString()==QStringLiteral("reality")&&(settings.value(QStringLiteral("pbk")).toString().isEmpty()||settings.value(QStringLiteral("sni")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete Reality settings"),QStringLiteral("Reality requires both a public key and SNI."));return false;}
     server.name=serverName.isEmpty()?host+QLatin1Char(':')+QString::number(port.value()):serverName;server.protocol=selectedProtocol;server.address=host;server.port=static_cast<quint16>(port.value());server.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));return true;
 }
-void MainWindow::addServer(){
+void MainWindow::addServer(){addServer(QStringLiteral("vless"));}
+void MainWindow::addServer(const QString& protocol){
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}
-    Server server;server.profileId=pid;server.protocol=QStringLiteral("vless");server.port=443;
+    Server server;server.profileId=pid;server.protocol=protocol;server.port=443;
     if(!editServerDialog(server,true))return;
     if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Cannot save Server"),profileRepository_->lastError());return;}refreshProfileServers(pid);
 }
