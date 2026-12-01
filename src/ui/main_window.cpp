@@ -693,7 +693,17 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(activeRestart,&QPushButton::clicked,this,[this]{restartSelectedInstance();});
     auto addNavigationButton=[&](const QString& label,const QString& objectName,auto callback){
         auto* button=new QPushButton(label,sidebar);button->setObjectName(objectName);button->setProperty("navButton",true);
-        button->setCursor(Qt::PointingHandCursor);button->setMinimumHeight(36);
+        QStyle::StandardPixmap icon=QStyle::SP_FileIcon;
+        if(objectName==QStringLiteral("navDashboard"))icon=QStyle::SP_ComputerIcon;
+        else if(objectName==QStringLiteral("navInstances"))icon=QStyle::SP_FileDialogListView;
+        else if(objectName==QStringLiteral("navServers"))icon=QStyle::SP_DriveNetIcon;
+        else if(objectName==QStringLiteral("navProfiles"))icon=QStyle::SP_DirIcon;
+        else if(objectName==QStringLiteral("navProxyChain"))icon=QStyle::SP_ArrowRight;
+        else if(objectName==QStringLiteral("navCoreManager"))icon=QStyle::SP_DriveHDIcon;
+        else if(objectName==QStringLiteral("navTraffic"))icon=QStyle::SP_ComputerIcon;
+        else if(objectName==QStringLiteral("navLogs"))icon=QStyle::SP_FileDialogContentsView;
+        else if(objectName==QStringLiteral("navSettings"))icon=QStyle::SP_FileDialogDetailedView;
+        button->setIcon(style()->standardIcon(icon));button->setCursor(Qt::PointingHandCursor);button->setMinimumHeight(36);
         connect(button,&QPushButton::clicked,this,[this,sidebar,button,callback]{
             for(auto* item:sidebar->findChildren<QPushButton*>()){
                 if(!item->property("navButton").toBool())continue;
@@ -703,15 +713,15 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
             callback();
         });sidebarLayout->addWidget(button);return button;
     };
-    auto* dashboardNav=addNavigationButton(QStringLiteral("◉   Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
-    addNavigationButton(QStringLiteral("▤   Instances"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
-    addNavigationButton(QStringLiteral("▣   Servers"),QStringLiteral("navServers"),[this]{QString target;if(workspaceTabs_->currentIndex()>=8)target=workspaceTabs_->currentWidget()->property("profileId").toString();if(target.isEmpty()&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0)target=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();if(target.isEmpty()&&instanceTable_&&instanceTable_->currentRow()>=0){const QUuid id(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString());const Instance* item=registry_.find(id);if(item)target=item->profileId.toString(QUuid::WithoutBraces);}for(int i=8;i<workspaceTabs_->count();++i)if((!target.isEmpty()&&workspaceTabs_->widget(i)->property("profileId").toString()==target)||(target.isEmpty()&&i==8)){workspaceTabs_->setCurrentIndex(i);return;}workspaceTabs_->setCurrentIndex(2);statusBar()->showMessage(QStringLiteral("Create or select a Profile to manage its servers."),5000);});
-    addNavigationButton(QStringLiteral("▱   Profiles"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
-    addNavigationButton(QStringLiteral("⑂   Proxy Chain"),QStringLiteral("navProxyChain"),[this]{workspaceTabs_->setCurrentIndex(3);if(instanceTable_&&instanceTable_->currentRow()>=0)buildChain();});
-    addNavigationButton(QStringLiteral("▦   Core Manager"),QStringLiteral("navCoreManager"),[this]{workspaceTabs_->setCurrentIndex(4);});
-    addNavigationButton(QStringLiteral("⌁   Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(5);pollTrafficStats();});
-    addNavigationButton(QStringLiteral("›_   Logs"),QStringLiteral("navLogs"),[this]{viewSelectedInstanceLogs();});
-    addNavigationButton(QStringLiteral("⚙   Settings"),QStringLiteral("navSettings"),[this]{workspaceTabs_->setCurrentIndex(7);});
+    auto* dashboardNav=addNavigationButton(QStringLiteral("Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
+    addNavigationButton(QStringLiteral("Instances"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
+    addNavigationButton(QStringLiteral("Servers"),QStringLiteral("navServers"),[this]{QString target;if(workspaceTabs_->currentIndex()>=8)target=workspaceTabs_->currentWidget()->property("profileId").toString();if(target.isEmpty()&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0)target=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();if(target.isEmpty()&&instanceTable_&&instanceTable_->currentRow()>=0){const QUuid id(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString());const Instance* item=registry_.find(id);if(item)target=item->profileId.toString(QUuid::WithoutBraces);}for(int i=8;i<workspaceTabs_->count();++i)if((!target.isEmpty()&&workspaceTabs_->widget(i)->property("profileId").toString()==target)||(target.isEmpty()&&i==8)){workspaceTabs_->setCurrentIndex(i);return;}workspaceTabs_->setCurrentIndex(2);statusBar()->showMessage(QStringLiteral("Create or select a Profile to manage its servers."),5000);});
+    addNavigationButton(QStringLiteral("Profiles"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
+    addNavigationButton(QStringLiteral("Proxy Chain"),QStringLiteral("navProxyChain"),[this]{workspaceTabs_->setCurrentIndex(3);if(instanceTable_&&instanceTable_->currentRow()>=0)buildChain();});
+    addNavigationButton(QStringLiteral("Core Manager"),QStringLiteral("navCoreManager"),[this]{workspaceTabs_->setCurrentIndex(4);});
+    addNavigationButton(QStringLiteral("Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(5);pollTrafficStats();});
+    addNavigationButton(QStringLiteral("Logs"),QStringLiteral("navLogs"),[this]{viewSelectedInstanceLogs();});
+    addNavigationButton(QStringLiteral("Settings"),QStringLiteral("navSettings"),[this]{workspaceTabs_->setCurrentIndex(7);});
     sidebarLayout->addStretch();
     auto* bulkButtons=new QHBoxLayout;
     auto* startAllButton=new QPushButton(QStringLiteral("▶ Start All"),sidebar);
