@@ -74,6 +74,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QScrollArea>
+#include <QSignalBlocker>
 
 namespace coredeck {
 namespace {
@@ -162,6 +163,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QScrollBar::handle:vertical:hover{background:#54718e;}
         QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}
         QFrame#summaryCard{background:#141f2d;border:1px solid #29394c;border-radius:13px;}
+        QFrame#coredeckSidebar{background:#111820;border:1px solid #27313d;border-radius:12px;}
+        QFrame#activeInstanceCard{background:#0d131b;border:1px solid #2a3542;border-radius:10px;}
+        QFrame#summaryCard{background:#151c25;border:1px solid #2a3542;border-radius:11px;}
+        QTableWidget{border:0;border-radius:7px;}
+        QHeaderView::section{padding:10px 8px;}
+        QStatusBar{min-height:22px;}
     )STYLE"));
     const QString dataDirectory=StoragePaths::dataDirectory();
     if(!QDir().mkpath(dataDirectory)) {
