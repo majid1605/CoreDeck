@@ -43,11 +43,18 @@ ConfigValidationResult SingBoxAdapter::validateConfig(const QByteArray& json) co
                 return {false,QStringLiteral("The proxy outbound is missing its type.")};
         }
     }
-    if(!proxyFound) return {false,QStringLiteral("sing-box configuration must include the selected proxy outbound tagged 'proxy'.")};
     const auto route=root.value(QStringLiteral("route"));
-    if(!route.isObject()||route.toObject().value(QStringLiteral("final")).toString()!=QStringLiteral("proxy"))
-        return {false,QStringLiteral("sing-box route.final must point to the proxy outbound.")};
-    return {true,{}};
+    if(!route.isObject())return {false,QStringLiteral("sing-box configuration requires a route object.")};
+    const QString finalTag=route.toObject().value(QStringLiteral("final")).toString();
+    if(finalTag==QStringLiteral("proxy")&&proxyFound)return {true,{}};
+    const auto endpoints=root.value(QStringLiteral("endpoints"));
+    if(endpoints.isArray()){
+        for(const auto& item:endpoints.toArray()){
+            if(item.isObject()&&item.toObject().value(QStringLiteral("tag")).toString()==finalTag&&
+               !item.toObject().value(QStringLiteral("type")).toString().isEmpty())return {true,{}};
+        }
+    }
+    return {false,QStringLiteral("sing-box route.final must point to a configured proxy outbound or endpoint.")};
 }
 QString SingBoxAdapter::findExecutable(const QString& applicationDirectory) const {
     const QString overridePath=QProcessEnvironment::systemEnvironment().value(QStringLiteral("COREDECK_SINGBOX_PATH")).trimmed();
