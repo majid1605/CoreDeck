@@ -52,6 +52,23 @@ private slots:
         const auto result=SingBoxConfigBuilder().build(instance,server);
         QVERIFY(!result.ok);QVERIFY(result.error.contains(QStringLiteral("Endpoint API")));
     }
+    void buildsOrderedMultiHopChain() {
+        Instance instance;instance.name=QStringLiteral("Chain");
+        Server entry;entry.protocol=QStringLiteral("hysteria2");entry.address=QStringLiteral("entry.example.org");entry.port=443;
+        entry.settingsJson=QStringLiteral(R"({"password":"entry-secret","sni":"entry.example.org"})");
+        Server exit;exit.protocol=QStringLiteral("anytls");exit.address=QStringLiteral("exit.example.org");exit.port=443;
+        exit.settingsJson=QStringLiteral(R"({"password":"exit-secret","sni":"exit.example.org"})");
+        const auto result=SingBoxConfigBuilder().build(instance,QList<Server>{entry,exit});
+        QVERIFY2(result.ok,qPrintable(result.error));
+        const auto outbounds=result.document.object().value(QStringLiteral("outbounds")).toArray();
+        QCOMPARE(outbounds.size(),3);
+        const auto first=outbounds.at(0).toObject();
+        const auto second=outbounds.at(1).toObject();
+        QCOMPARE(first.value(QStringLiteral("tag")).toString(),QStringLiteral("chain-0"));
+        QCOMPARE(second.value(QStringLiteral("tag")).toString(),QStringLiteral("proxy"));
+        QCOMPARE(second.value(QStringLiteral("detour")).toString(),QStringLiteral("chain-0"));
+        QCOMPARE(result.document.object().value(QStringLiteral("route")).toObject().value(QStringLiteral("final")).toString(),QStringLiteral("proxy"));
+    }
     void validatesRequiredInboundAndProxyRoute() {
         const QByteArray valid=R"({"inbounds":[{"type":"socks"}],"outbounds":[{"type":"hysteria2","tag":"proxy"}],"route":{"final":"proxy"}})";
         QVERIFY(SingBoxAdapter().validateConfig(valid).valid);
