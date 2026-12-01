@@ -336,6 +336,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     const bool savedToolbarVisible=uiSettings.value(QStringLiteral("ui/toolbarVisible"),false).toBool();
     toolbar->setToolButtonStyle(static_cast<Qt::ToolButtonStyle>(savedToolbarStyle));toolbar->setVisible(savedToolbarVisible);showToolbarAction->setChecked(savedToolbarVisible);
     connect(showToolbarAction,&QAction::toggled,this,[toolbar](bool visible){toolbar->setVisible(visible);QSettings settings;settings.setValue(QStringLiteral("ui/toolbarVisible"),visible);});
+    toolbar->hide();showToolbarAction->setChecked(false);showToolbarAction->setEnabled(false);toolbarStyleMenu->setEnabled(false);
     auto* toolbarStyleMenu=viewMenu->addMenu(QStringLiteral("Toolbar Appearance"));
     auto* styleGroup=new QActionGroup(this);styleGroup->setExclusive(true);
     const QList<QPair<QString,Qt::ToolButtonStyle>> toolbarStyles{
