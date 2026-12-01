@@ -138,7 +138,7 @@ protected:
         const QRectF area=rect().adjusted(12,10,-12,-12);if(area.width()<10||area.height()<10)return;
         p.setPen(QPen(QColor("#26313e"),1,Qt::DashLine));for(int i=1;i<4;++i){const qreal y=area.top()+area.height()*i/4.0;p.drawLine(QPointF(area.left(),y),QPointF(area.right(),y));}
         qreal maxValue=1;for(qreal v:download_)maxValue=qMax(maxValue,v);for(qreal v:upload_)maxValue=qMax(maxValue,v);
-        auto makePath=[&](const QVector<qreal>& values){QPainterPath path;for(int i=0;i<values.size();++i){const qreal x=area.left()+area.width()*i/qMax(1,values.size()-1);const qreal y=area.bottom()-(values.at(i)/maxValue)*(area.height()*0.88);if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}return path;};
+        auto makePath=[&](const QVector<qreal>& values){QPainterPath path;for(int i=0;i<values.size();++i){const qreal x=area.left()+area.width()*i/qMax(1,static_cast<int>(values.size())-1);const qreal y=area.bottom()-(values.at(i)/maxValue)*(area.height()*0.88);if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}return path;};
         const QPainterPath downPath=makePath(download_),upPath=makePath(upload_);QPainterPath fill=downPath;fill.lineTo(area.bottomRight());fill.lineTo(area.bottomLeft());fill.closeSubpath();
         p.fillPath(fill,QColor(65,180,105,35));p.setPen(QPen(QColor("#48b96b"),2));p.drawPath(downPath);p.setPen(QPen(QColor("#63a7f5"),2));p.drawPath(upPath);
     }
