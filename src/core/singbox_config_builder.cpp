@@ -90,7 +90,7 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
     if(parseError.error!=QJsonParseError::NoError||!parsed.isObject())return {false,{},QStringLiteral("Server settings must be valid JSON.")};
     QString error;const auto proxy=proxyOutbound(server,parsed.object(),&error);if(!error.isEmpty())return {false,{},error};
     QJsonArray inbounds{
-        QJsonObject{{QStringLiteral("type"),QStringLiteral("socks")},{QStringLiteral("tag"),QStringLiteral("socks-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.socksPort},{QStringLiteral("udp_over_tcp"),QJsonObject{}}},
+        QJsonObject{{QStringLiteral("type"),QStringLiteral("socks")},{QStringLiteral("tag"),QStringLiteral("socks-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.socksPort}},
         QJsonObject{{QStringLiteral("type"),QStringLiteral("http")},{QStringLiteral("tag"),QStringLiteral("http-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.httpPort}}
     };
     QJsonArray outbounds{proxy,QJsonObject{{QStringLiteral("type"),QStringLiteral("direct")},{QStringLiteral("tag"),QStringLiteral("direct")}}};
