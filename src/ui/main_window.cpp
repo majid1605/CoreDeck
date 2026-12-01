@@ -306,7 +306,17 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* summaryRow=new QHBoxLayout;summaryRow->setSpacing(12);
     auto makeSummaryCard=[&](const QString& heading,QLabel** valueLabel){auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));card->setStyleSheet(QStringLiteral("QFrame#summaryCard{background:#142236;border:1px solid #2b4058;border-radius:12px;}"));auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,12,16,12);auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:#9fb3c8;font-size:12px;font-weight:600;border:0;"));*valueLabel=new QLabel(QStringLiteral("0"),card);(*valueLabel)->setStyleSheet(QStringLiteral("color:#f1f7fc;font-size:24px;font-weight:700;border:0;"));layout->addWidget(title);layout->addWidget(*valueLabel);summaryRow->addWidget(card,1);};
     makeSummaryCard(QStringLiteral("INSTANCES"),&instancesSummaryLabel_);makeSummaryCard(QStringLiteral("RUNNING"),&runningSummaryLabel_);makeSummaryCard(QStringLiteral("PROFILES"),&profilesSummaryLabel_);makeSummaryCard(QStringLiteral("SAVED SERVERS"),&serversSummaryLabel_);
-    dashboardLayout->addLayout(summaryRow);dashboardLayout->addWidget(instanceTable_,1);workspaceTabs_->addTab(dashboardPage,QStringLiteral("Dashboard"));setCentralWidget(workspaceTabs_);statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));refreshInstances();
+    auto* instanceSearchRow=new QHBoxLayout;auto* instanceSearchLabel=new QLabel(QStringLiteral("FILTER INSTANCES"),dashboardPage);
+    instanceSearchLabel->setStyleSheet(QStringLiteral("color:#9fb3c8;font-size:11px;font-weight:700;"));
+    instanceSearch_=new QLineEdit(dashboardPage);instanceSearch_->setClearButtonEnabled(true);
+    instanceSearch_->setPlaceholderText(QStringLiteral("Search by Instance, Core, Profile, server, port or status…"));
+    instanceSearchRow->addWidget(instanceSearchLabel);instanceSearchRow->addWidget(instanceSearch_,1);
+    connect(instanceSearch_,&QLineEdit::textChanged,this,[this](const QString& query){
+        applyTableFilter(instanceTable_,query);
+        const int row=instanceTable_->currentRow();
+        if(row>=0&&instanceTable_->isRowHidden(row)){instanceTable_->clearSelection();instanceTable_->setCurrentCell(-1,0);}
+    });
+    dashboardLayout->addLayout(summaryRow);dashboardLayout->addLayout(instanceSearchRow);dashboardLayout->addWidget(instanceTable_,1);workspaceTabs_->addTab(dashboardPage,QStringLiteral("Dashboard"));setCentralWidget(workspaceTabs_);statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));refreshInstances();
     if(repository_){const QUuid last(repository_->setting(QStringLiteral("last_active_instance")));for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==last){instanceTable_->setCurrentCell(row,0);break;}}
     connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){if(repository_&&row>=0&&instanceTable_->item(row,0))repository_->setSetting(QStringLiteral("last_active_instance"),instanceTable_->item(row,0)->data(Qt::UserRole).toString());});
     loadProfiles();
