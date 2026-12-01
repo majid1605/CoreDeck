@@ -12,6 +12,7 @@ public:
     ProfileRepository& operator=(const ProfileRepository&) = delete;
     [[nodiscard]] bool isOpen() const noexcept;
     [[nodiscard]] QString lastError() const;
+    [[nodiscard]] int schemaVersion() const;
     [[nodiscard]] QList<Profile> profiles() const;
     [[nodiscard]] QList<Server> servers(const QUuid& profileId) const;
     [[nodiscard]] QList<Subscription> subscriptions(const QUuid& profileId) const;
