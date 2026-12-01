@@ -60,3 +60,8 @@ qt_add_executable(test_core_release_manager test_core_release_manager.cpp ../src
 target_include_directories(test_core_release_manager PRIVATE ../src)
 target_link_libraries(test_core_release_manager PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)
 add_test(NAME core_release_manager COMMAND test_core_release_manager)
+
+qt_add_executable(test_subscription_payload_decoder test_subscription_payload_decoder.cpp ../src/core/subscription_payload_decoder.cpp ../src/core/subscription_payload_decoder.h)
+target_include_directories(test_subscription_payload_decoder PRIVATE ../src)
+target_link_libraries(test_subscription_payload_decoder PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME subscription_payload_decoder COMMAND test_subscription_payload_decoder)
