@@ -141,7 +141,10 @@ install(TARGETS coredeck
 if(UNIX AND NOT APPLE)
     find_program(COREDECK_PATCHELF_EXECUTABLE patchelf)
     if(COREDECK_PATCHELF_EXECUTABLE)
-        set(QT_DEPLOY_USE_PATCHELF ON)
+        # Qt's install-time deploy script runs in a separate CMake process.
+        # Persist the option in the cache so Qt's deployment support sees it
+        # when cmake_install.cmake executes, not only during configure.
+        set(QT_DEPLOY_USE_PATCHELF ON CACHE BOOL "Use patchelf for Qt ELF deployment" FORCE)
         message(STATUS "CoreDeck portable deployment: using patchelf for ELF RPATH updates")
     else()
         message(WARNING "patchelf was not found; Qt deployment may fail on distro plugins without an existing RPATH")
