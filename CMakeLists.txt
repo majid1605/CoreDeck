@@ -110,7 +110,13 @@ endif()
 
 include(GNUInstallDirs)
 get_filename_component(_coredeck_qt_prefix "${Qt6_DIR}/../../.." ABSOLUTE)
-set(COREDECK_QT_PLUGIN_DIR "${_coredeck_qt_prefix}/plugins")
+# Official Qt SDKs usually install plugins in <prefix>/plugins, while
+# distribution packages such as Arch Linux use <prefix>/lib/qt6/plugins.
+if(EXISTS "${_coredeck_qt_prefix}/lib/qt6/plugins")
+    set(COREDECK_QT_PLUGIN_DIR "${_coredeck_qt_prefix}/lib/qt6/plugins")
+else()
+    set(COREDECK_QT_PLUGIN_DIR "${_coredeck_qt_prefix}/plugins")
+endif()
 install(TARGETS coredeck
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     BUNDLE DESTINATION .
@@ -123,7 +129,20 @@ qt_generate_deploy_app_script(
     OUTPUT_SCRIPT coredeck_deploy_script
     NO_TRANSLATIONS
 )
-install(SCRIPT ${coredeck_deploy_script})
+# Distribution Qt builds often ship ELF plugins without an existing RPATH.
+# CMake RPATH_SET cannot add one; when patchelf is available, use Qt support.
+if(UNIX AND NOT APPLE)
+    find_program(COREDECK_PATCHELF_EXECUTABLE patchelf)
+endif()
+if(COREDECK_PATCHELF_EXECUTABLE)
+    set(_coredeck_deploy_wrapper "${CMAKE_CURRENT_BINARY_DIR}/coredeck_deploy_wrapper.cmake")
+    file(WRITE "${_coredeck_deploy_wrapper}"
+        "set(QT_DEPLOY_USE_PATCHELF ON)\ninclude([\"${coredeck_deploy_script}\"])\n"
+    )
+    install(SCRIPT "${_coredeck_deploy_wrapper}")
+else()
+    install(SCRIPT ${coredeck_deploy_script})
+endif()
 
 install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/portable.mode"
