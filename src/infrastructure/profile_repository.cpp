@@ -34,6 +34,9 @@ bool ProfileRepository::initializeSchema(){
     while(query.next())if(query.value(1).toString()==QStringLiteral("subscription_id"))hasSubscriptionColumn=true;
     if(!hasSubscriptionColumn&&!query.exec(QStringLiteral("ALTER TABLE servers ADD COLUMN subscription_id TEXT NULL"))){lastError_=query.lastError().text();return false;}
     if(!query.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_servers_subscription ON servers(subscription_id)"))){lastError_=query.lastError().text();return false;}
+    query.prepare(QStringLiteral("INSERT OR IGNORE INTO schema_migrations(version,name) VALUES(1,:name)"));
+    query.bindValue(QStringLiteral(":name"),QStringLiteral("instance_storage_and_runtime_settings"));
+    if(!query.exec()){lastError_=query.lastError().text();return false;}
     query.prepare(QStringLiteral("INSERT OR IGNORE INTO schema_migrations(version,name) VALUES(2,:name)"));
     query.bindValue(QStringLiteral(":name"),QStringLiteral("profiles_servers_and_subscriptions"));
     if(!query.exec()){lastError_=query.lastError().text();return false;}
