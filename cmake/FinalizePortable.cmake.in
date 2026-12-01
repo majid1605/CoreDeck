@@ -8,19 +8,32 @@ file(MAKE_DIRECTORY
     "${_portable_root}/licenses"
 )
 
+# Qt plugins can be deployed under plugins/, bin/, or lib/qt6/plugins/
+# depending on the Qt SDK and distribution packaging layout.
+set(_plugin_roots
+    "${_portable_root}/plugins"
+    "${_portable_root}/bin"
+    "${_portable_root}/lib/qt6/plugins"
+)
+set(_plugin_root "")
+foreach(_candidate IN LISTS _plugin_roots)
+    if(EXISTS "${_candidate}/platforms")
+        set(_plugin_root "${_candidate}")
+        break()
+    endif()
+endforeach()
+
 # Bundle Qt's xdg-shell integration when the selected Qt SDK provides it.
 # Some SDKs ship the Wayland QPA platform plugin without this separate plugin;
 # in that case remove the unusable QPA plugin and make the launcher use XWayland.
 set(_xdg_shell_source [==[@COREDECK_QT_PLUGIN_DIR@/wayland-shell-integration/libxdg-shell.so]==])
-if(_xdg_shell_source AND EXISTS "${_xdg_shell_source}")
-    file(MAKE_DIRECTORY "${_portable_root}/plugins/wayland-shell-integration")
-    file(COPY_FILE "${_xdg_shell_source}" "${_portable_root}/plugins/wayland-shell-integration/libxdg-shell.so" ONLY_IF_DIFFERENT)
-else()
+if(_plugin_root AND _xdg_shell_source AND EXISTS "${_xdg_shell_source}")
+    file(MAKE_DIRECTORY "${_plugin_root}/wayland-shell-integration")
+    file(COPY_FILE "${_xdg_shell_source}" "${_plugin_root}/wayland-shell-integration/libxdg-shell.so" ONLY_IF_DIFFERENT)
+elseif(_plugin_root)
     foreach(_wayland_qpa
-        "${_portable_root}/plugins/platforms/libqwayland-egl.so"
-        "${_portable_root}/plugins/platforms/libqwayland-generic.so"
-        "${_portable_root}/bin/platforms/libqwayland-egl.so"
-        "${_portable_root}/bin/platforms/libqwayland-generic.so")
+        "${_plugin_root}/platforms/libqwayland-egl.so"
+        "${_plugin_root}/platforms/libqwayland-generic.so")
         if(EXISTS "${_wayland_qpa}")
             file(REMOVE "${_wayland_qpa}")
         endif()
