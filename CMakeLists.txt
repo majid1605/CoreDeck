@@ -132,25 +132,28 @@ install(TARGETS coredeck
 
 # Qt's official deployment script collects the Qt libraries, platform plugins,
 # and non-system runtime dependencies for the host platform.
+#
+# Distro-packaged ELF plugins frequently have no pre-existing RPATH. Qt's
+# default file(RPATH_SET) deployment path can only replace an existing entry,
+# so use patchelf when available. This must be set BEFORE generating Qt's
+# deploy support script; setting it in an install-time wrapper is too late
+# because Qt snapshots the option during CMake configuration.
+if(UNIX AND NOT APPLE)
+    find_program(COREDECK_PATCHELF_EXECUTABLE patchelf)
+    if(COREDECK_PATCHELF_EXECUTABLE)
+        set(QT_DEPLOY_USE_PATCHELF ON)
+        message(STATUS "CoreDeck portable deployment: using patchelf for ELF RPATH updates")
+    else()
+        message(WARNING "patchelf was not found; Qt deployment may fail on distro plugins without an existing RPATH")
+    endif()
+endif()
+
 qt_generate_deploy_app_script(
     TARGET coredeck
     OUTPUT_SCRIPT coredeck_deploy_script
     NO_TRANSLATIONS
 )
-# Distribution Qt builds often ship ELF plugins without an existing RPATH.
-# CMake RPATH_SET cannot add one; when patchelf is available, use Qt support.
-if(UNIX AND NOT APPLE)
-    find_program(COREDECK_PATCHELF_EXECUTABLE patchelf)
-endif()
-if(COREDECK_PATCHELF_EXECUTABLE)
-    set(_coredeck_deploy_wrapper "${CMAKE_CURRENT_BINARY_DIR}/coredeck_deploy_wrapper.cmake")
-    file(WRITE "${_coredeck_deploy_wrapper}"
-        "set(QT_DEPLOY_USE_PATCHELF ON)\ninclude(\"${coredeck_deploy_script}\")\n"
-    )
-    install(SCRIPT "${_coredeck_deploy_wrapper}")
-else()
-    install(SCRIPT ${coredeck_deploy_script})
-endif()
+install(SCRIPT ${coredeck_deploy_script})
 
 install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/portable.mode"
