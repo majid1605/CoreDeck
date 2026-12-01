@@ -599,7 +599,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(logsInstanceSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[refreshLogView](int){refreshLogView();});
     connect(exportLogsButton,&QPushButton::clicked,this,[this]{if(!logsViewer_)return;const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Export logs"),QStringLiteral("CoreDeck-logs.txt"),QStringLiteral("Text files (*.txt)"));if(path.isEmpty())return;QFile file(path);if(file.open(QIODevice::WriteOnly|QIODevice::Text))file.write(logsViewer_->toPlainText().toUtf8());});
     connect(clearLogsButton,&QPushButton::clicked,this,[this]{if(logsViewer_)logsViewer_->clear();});
-    workspaceTabs_->addTab(dashboardPage,QStringLiteral("Dashboard"));
+
 
     auto* shell=new QWidget(this);auto* rootLayout=new QVBoxLayout(shell);
     rootLayout->setContentsMargins(12,8,12,10);rootLayout->setSpacing(8);
