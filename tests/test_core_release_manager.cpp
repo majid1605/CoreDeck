@@ -30,7 +30,7 @@ private slots:
         QString tag,error;CoreReleaseAssetInfo asset;
         QVERIFY2(CoreReleaseManager::selectReleaseAsset(json,CoreType::Xray,false,&tag,&asset,&error),qPrintable(error));
         QCOMPARE(tag,QStringLiteral("v26.11.9"));QCOMPARE(asset.name,QStringLiteral("Xray-linux-64.zip"));
-        QCOMPARE(asset.sha256,QByteArray(64,'0').replace(0,64,QByteArray("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")));
+        QCOMPARE(asset.sha256,QByteArray("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
         QCOMPARE(asset.size,1024);QVERIFY(asset.downloadUrl.isValid());
     }
     void rejectsWrongPlatformAsset(){
