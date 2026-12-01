@@ -287,7 +287,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     QSettings uiSettings;int savedToolbarStyle=uiSettings.value(QStringLiteral("ui/toolbarStyle"),static_cast<int>(Qt::ToolButtonTextBesideIcon)).toInt();
     if(savedToolbarStyle!=Qt::ToolButtonTextBesideIcon&&savedToolbarStyle!=Qt::ToolButtonIconOnly&&savedToolbarStyle!=Qt::ToolButtonTextOnly)
         savedToolbarStyle=static_cast<int>(Qt::ToolButtonTextBesideIcon);
-    const bool savedToolbarVisible=uiSettings.value(QStringLiteral("ui/toolbarVisible"),true).toBool();
+    const bool savedToolbarVisible=uiSettings.value(QStringLiteral("ui/toolbarVisible"),false).toBool();
     toolbar->setToolButtonStyle(static_cast<Qt::ToolButtonStyle>(savedToolbarStyle));toolbar->setVisible(savedToolbarVisible);showToolbarAction->setChecked(savedToolbarVisible);
     connect(showToolbarAction,&QAction::toggled,this,[toolbar](bool visible){toolbar->setVisible(visible);QSettings settings;settings.setValue(QStringLiteral("ui/toolbarVisible"),visible);});
     auto* toolbarStyleMenu=viewMenu->addMenu(QStringLiteral("Toolbar Appearance"));
@@ -404,7 +404,15 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);
     
     if(repository_){const QUuid last(repository_->setting(QStringLiteral("last_active_instance")));for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==last){instanceTable_->setCurrentCell(row,0);break;}}
-    connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){if(repository_&&row>=0&&instanceTable_->item(row,0))repository_->setSetting(QStringLiteral("last_active_instance"),instanceTable_->item(row,0)->data(Qt::UserRole).toString());});
+    connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){
+        if(row<0||!instanceTable_->item(row,0))return;
+        const QString id=instanceTable_->item(row,0)->data(Qt::UserRole).toString();
+        if(repository_)repository_->setSetting(QStringLiteral("last_active_instance"),id);
+        if(activeInstanceSelector_){const QSignalBlocker blocker(activeInstanceSelector_);activeInstanceSelector_->setCurrentIndex(activeInstanceSelector_->findData(id));}
+        const Instance* active=registry_.find(QUuid(id));
+        if(activeInstanceMeta_)activeInstanceMeta_->setText(active?QStringLiteral("SOCKS:%1   HTTP:%2").arg(active->socksPort).arg(active->httpPort):QStringLiteral("SOCKS: —     HTTP: —"));
+        if(activeInstanceStatus_){activeInstanceStatus_->setText(active?instanceStateName(active->state).toUpper():QStringLiteral("NO INSTANCE"));const QString color=active&&active->state==InstanceState::Running?QStringLiteral("#55c77a"):QStringLiteral("#9aa5b3");activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;").arg(color));}
+    });
     loadProfiles();
     QTimer::singleShot(0,this,[this]{for(const auto& item:registry_.all())if(item.autoStart)startInstance(item.id,false);});
     QTimer::singleShot(10000,this,[this]{refreshDueSubscriptions();});
@@ -423,6 +431,21 @@ void MainWindow::refreshInstances(){
     if(selectedRow>=0&&!instanceTable_->isRowHidden(selectedRow))instanceTable_->setCurrentCell(selectedRow,0);
     else{instanceTable_->clearSelection();instanceTable_->setCurrentCell(-1,0);}
     if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(profiles.size()));if(serversSummaryLabel_)serversSummaryLabel_->setText(QString::number(serverCount));
+    if(activeInstanceSelector_){
+        const QString selectedId=selected.isNull()?QString():selected.toString(QUuid::WithoutBraces);
+        const QSignalBlocker blocker(activeInstanceSelector_);
+        activeInstanceSelector_->clear();
+        for(const auto& item:list)activeInstanceSelector_->addItem(item.name+QStringLiteral(" (")+coreTypeName(item.coreType)+QStringLiteral(")"),item.id.toString(QUuid::WithoutBraces));
+        const int index=activeInstanceSelector_->findData(selectedId);
+        activeInstanceSelector_->setCurrentIndex(index);
+    }
+    const Instance* active=selected.isNull()?nullptr:registry_.find(selected);
+    if(activeInstanceMeta_)activeInstanceMeta_->setText(active?QStringLiteral("SOCKS:%1   HTTP:%2").arg(active->socksPort).arg(active->httpPort):QStringLiteral("SOCKS: —     HTTP: —"));
+    if(activeInstanceStatus_){
+        activeInstanceStatus_->setText(active?instanceStateName(active->state).toUpper():QStringLiteral("NO INSTANCE"));
+        const QString statusColor=active&&active->state==InstanceState::Running?QStringLiteral("#55c77a"):(active&&active->state==InstanceState::Starting?QStringLiteral("#d6ad52"):QStringLiteral("#9aa5b3"));
+        activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;").arg(statusColor));
+    }
 }
 void MainWindow::duplicateSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* source=registry_.find(id);if(!source)return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::warning(this,QStringLiteral("No free ports"),QStringLiteral("No available port pair."));return;}Instance copy=*source;copy.id=QUuid::createUuid();copy.name=source->name+QStringLiteral(" Copy");copy.socksPort=pair->socks;copy.httpPort=pair->http;copy.state=InstanceState::Stopped;copy.autoStart=false;QString error;if(!registry_.add(copy,&error)||!repository_->save(copy)){registry_.remove(copy.id);QMessageBox::warning(this,QStringLiteral("Duplicate failed"),error.isEmpty()?repository_->lastError():error);return;}refreshInstances();}
 void MainWindow::editDnsRouting(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* current=registry_.find(id);if(!current)return;QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("DNS & Routing — ")+current->name);dialog.resize(760,620);auto* layout=new QVBoxLayout(&dialog);layout->addWidget(new QLabel(QStringLiteral("DNS JSON object (Xray format)"),&dialog));auto* dns=new QPlainTextEdit(&dialog);dns->setLineWrapMode(QPlainTextEdit::NoWrap);dns->setPlainText(current->dnsJson);layout->addWidget(dns,1);layout->addWidget(new QLabel(QStringLiteral("Additional routing rules JSON array (default proxy rule remains active)"),&dialog));auto* routing=new QPlainTextEdit(&dialog);routing->setLineWrapMode(QPlainTextEdit::NoWrap);routing->setPlainText(current->routingRulesJson);layout->addWidget(routing,2);QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);layout->addWidget(&buttons);connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);if(dialog.exec()!=QDialog::Accepted)return;QJsonParseError de,re;const auto dd=QJsonDocument::fromJson(dns->toPlainText().toUtf8(),&de);const auto rd=QJsonDocument::fromJson(routing->toPlainText().toUtf8(),&re);if(de.error!=QJsonParseError::NoError||!dd.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid DNS JSON"),de.errorString());return;}if(re.error!=QJsonParseError::NoError||!rd.isArray()){QMessageBox::warning(this,QStringLiteral("Invalid routing JSON"),re.errorString());return;}Instance updated=*current;updated.dnsJson=QString::fromUtf8(dd.toJson(QJsonDocument::Compact));updated.routingRulesJson=QString::fromUtf8(rd.toJson(QJsonDocument::Compact));QString error;if(!registry_.update(updated,&error)||!repository_->save(updated)){QMessageBox::warning(this,QStringLiteral("Save failed"),error.isEmpty()?repository_->lastError():error);return;}statusBar()->showMessage(QStringLiteral("DNS/routing saved. Restart Instance to apply."),7000);}
