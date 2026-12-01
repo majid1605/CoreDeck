@@ -1114,6 +1114,7 @@ void MainWindow::refreshProfileServers(const QUuid& id){
         t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));
     }
     if(auto* search=profileServerSearches_.value(key,nullptr))applyTableFilter(t,search->text());
+    refreshInstances();
 }
 void MainWindow::refreshProfileSubscriptions(const QUuid& id){
     if(!profileRepository_)return;const QString key=id.toString(QUuid::WithoutBraces);
@@ -1126,6 +1127,7 @@ void MainWindow::refreshProfileSubscriptions(const QUuid& id){
         t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));
     }
     if(auto* search=profileSubscriptionSearches_.value(key,nullptr))applyTableFilter(t,search->text());
+    refreshInstances();
 }
 bool MainWindow::editServerDialog(Server& server,bool creating){
     QDialog dialog(this);dialog.setWindowTitle(creating?QStringLiteral("Add Server"):QStringLiteral("Edit Server"));dialog.resize(650,720);
