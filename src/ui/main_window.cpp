@@ -440,7 +440,14 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         auto* button=new QPushButton(label,sidebar);button->setObjectName(objectName);button->setProperty("navButton",true);
         button->setCursor(Qt::PointingHandCursor);button->setMinimumHeight(36);
         button->setStyleSheet(QStringLiteral("QPushButton{background:transparent;border:1px solid transparent;text-align:left;padding:8px 11px;color:#aab4c1;font-weight:500;}QPushButton:hover{background:#202a36;border-color:#2b3948;color:#edf2f7;}"));
-        connect(button,&QPushButton::clicked,this,[callback]{callback();});sidebarLayout->addWidget(button);return button;
+        connect(button,&QPushButton::clicked,this,[this,sidebar,button,callback]{
+            for(auto* item:sidebar->findChildren<QPushButton*>()){
+                if(!item->property("navButton").toBool())continue;
+                item->setProperty("active",item==button);
+                item->style()->unpolish(item);item->style()->polish(item);item->update();
+            }
+            callback();
+        });sidebarLayout->addWidget(button);return button;
     };
     auto* dashboardNav=addNavigationButton(QStringLiteral("◉   Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
     addNavigationButton(QStringLiteral("▤   Instances"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(0);if(instanceTable_)instanceTable_->setFocus();});
