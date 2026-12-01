@@ -1,4 +1,5 @@
 #include "infrastructure/storage_paths.h"
+#include "infrastructure/instance_repository.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -42,6 +43,27 @@ private slots:
         QVERIFY(QFileInfo(settings.fileName()).absoluteFilePath().startsWith(
             QDir(temporary.path()).absolutePath()));
         settings.clear();
+        qunsetenv("COREDECK_PORTABLE_DATA_DIR");
+    }
+
+    void isolatesFirstRunPortableDataRoots(){
+        QTemporaryDir firstRoot,secondRoot;QVERIFY(firstRoot.isValid());QVERIFY(secondRoot.isValid());
+        qputenv("COREDECK_PORTABLE_DATA_DIR",firstRoot.path().toUtf8());
+        const QString first=coredeck::StoragePaths::dataDirectory();
+        {
+            coredeck::InstanceRepository repository(QDir(first).filePath(QStringLiteral("coredeck.sqlite")));
+            QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+            coredeck::Instance instance;instance.name=QStringLiteral("First installation");QVERIFY(repository.save(instance));
+        }
+        qputenv("COREDECK_PORTABLE_DATA_DIR",secondRoot.path().toUtf8());
+        const QString second=coredeck::StoragePaths::dataDirectory();
+        {
+            coredeck::InstanceRepository repository(QDir(second).filePath(QStringLiteral("coredeck.sqlite")));
+            QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+            QVERIFY(repository.all().isEmpty());
+        }
+        QVERIFY(first!=second);QVERIFY(QFileInfo::exists(QDir(first).filePath(QStringLiteral("coredeck.sqlite"))));
+        QVERIFY(QFileInfo::exists(QDir(second).filePath(QStringLiteral("coredeck.sqlite"))));
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
     }
 
