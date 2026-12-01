@@ -604,6 +604,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     trafficTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);trafficTable_->verticalHeader()->hide();
     trafficTable_->setSelectionBehavior(QAbstractItemView::SelectRows);trafficTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     connect(trafficSearch,&QLineEdit::textChanged,this,[this](const QString& query){applyTableFilter(trafficTable_,query);});
+    connect(trafficTable_,&QTableWidget::cellDoubleClicked,this,[this](int row,int){
+        if(row<0||row>=trafficTable_->rowCount()||!trafficTable_->item(row,0))return;
+        const QString name=trafficTable_->item(row,0)->text();
+        for(int i=0;i<instanceTable_->rowCount();++i)if(instanceTable_->item(i,0)->text()==name){instanceTable_->setCurrentCell(i,0);workspaceTabs_->setCurrentIndex(1);return;}
+    });
     trafficLayout->addWidget(trafficTable_,1);workspaceTabs_->addTab(trafficPage,QStringLiteral("Traffic Monitor"));
 
     // Logs is a persistent workspace with Instance selection, refresh and export.
