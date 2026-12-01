@@ -38,6 +38,8 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
         protocol = QStringLiteral("anytls");
     else if (scheme == QStringLiteral("tuic"))
         protocol = QStringLiteral("tuic");
+    else if (scheme == QStringLiteral("socks5") || scheme == QStringLiteral("socks5h"))
+        protocol = QStringLiteral("socks");
     if (protocol != QStringLiteral("vless") && protocol != QStringLiteral("trojan") &&
         protocol != QStringLiteral("socks") && protocol != QStringLiteral("http") &&
         protocol != QStringLiteral("hysteria2") && protocol != QStringLiteral("tuic") &&
