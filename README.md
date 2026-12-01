@@ -14,7 +14,7 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 - Xray and sing-box executable discovery, portable-core lookup, environment overrides and a Core Manager to select and validate both binaries.
 - TCP endpoint reachability/latency checks. These are TCP connection timings, not ICMP ping.
 - HTTP download and POST upload measurements routed through the selected Instance's local SOCKS5 proxy. Test endpoints are configurable; upload requires an endpoint that accepts HTTP POST.
-- Per-Instance process logs with bounded rotation, traffic counters through Xray StatsService, bounded automatic recovery after unexpected core exits, and SQLite backup/restore.
+- Per-Instance process logs with bounded rotation, traffic counters through Xray StatsService, bounded automatic recovery after unexpected core exits, and full backup/restore bundles (SQLite + Instance configs/logs + app settings).
 - A refreshed dark desktop theme, scrollable protocol editor, File/Profiles/Add/View/Tools menus and a primary-action toolbar. Toolbar appearance (icon + text, icons only, text only, hidden) is configurable and persisted.
 
 ## Build from source
@@ -49,9 +49,9 @@ Portable mode stores the SQLite database, QSettings preferences, and per-Instanc
 
 ## Current limitations
 
-- sing-box support currently covers Hysteria2, TUIC, AnyTLS and NaiveProxy single-server profiles. Existing VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP profiles still use the Xray adapter. sing-box chain generation and WireGuard Endpoint routing are not implemented yet.
+- sing-box supports Hysteria2, TUIC, AnyTLS, NaiveProxy and modern userspace WireGuard Endpoint profiles, plus ordered multi-hop proxy chains using outbound detours. Existing VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP profiles use the Xray adapter. WireGuard system-interface mode is intentionally not enabled; its userspace endpoint is routed through each Instance's local SOCKS/HTTP inbounds.
 - TCP latency and HTTP tunnel transfer measurements are separate tests. HTTP speed results depend on the configured test endpoints and are not a universal line-speed certification.
-- The current backup/restore path protects the SQLite database. A complete portable backup that atomically includes all per-Instance generated/override JSON and selected logs, plus versioned schema migrations and relocation smoke tests, remains to be completed.
+- Backup creates a SQLite snapshot plus a sibling `.files` directory containing per-Instance configs/logs, app settings and a versioned manifest. Restore validates the manifest/database and retains a safety copy of both database and files. A formal schema migration registry and additional long-running persistence/performance tests remain planned.
 - The Core Manager selects and validates local Xray and sing-box executables; it is not yet a multi-vendor core catalogue/updater.
 - Do not treat the application as release-ready until Linux and Windows CI/package workflows have passed and the resulting archives have been launched and tested on target systems.
 
