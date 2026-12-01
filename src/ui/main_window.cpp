@@ -109,6 +109,18 @@ bool replaceDirectoryTree(const QString& sourcePath,const QString& destinationPa
     if(destination.exists()&&!destination.removeRecursively())return false;
     return copyDirectoryTree(sourcePath,destinationPath);
 }
+void applyTableFilter(QTableWidget* table,const QString& query){
+    if(!table)return;
+    const QString needle=query.trimmed();
+    for(int row=0;row<table->rowCount();++row){
+        bool visible=needle.isEmpty();
+        for(int column=0;!visible&&column<table->columnCount();++column){
+            const auto* item=table->item(row,column);
+            if(item&&item->text().contains(needle,Qt::CaseInsensitive))visible=true;
+        }
+        table->setRowHidden(row,!visible);
+    }
+}
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));resize(1440,900);setMinimumSize(1120,700);
