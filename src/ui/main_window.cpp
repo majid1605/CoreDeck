@@ -222,7 +222,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     addMenu->addAction(addProfileAction);
     addMenu->addSeparator();
     auto* addServerMenu=addMenu->addMenu(QStringLiteral("Server"));
-    const QStringList supportedProtocols{QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("anytls"),QStringLiteral("naive")};
+    const QStringList supportedProtocols{QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("anytls"),QStringLiteral("naive"),QStringLiteral("wireguard")};
     const QList<QPair<QString,QString>> serverTypes{
         {QStringLiteral("VLESS"),QStringLiteral("vless")},
         {QStringLiteral("VMess"),QStringLiteral("vmess")},
@@ -241,7 +241,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const bool supported=supportedProtocols.contains(type.second);
         item->setEnabled(supported);
         if(supported)connect(item,&QAction::triggered,this,[this,protocol=type.second]{addServer(protocol);});
-        else item->setToolTip(type.second==QStringLiteral("wireguard")?QStringLiteral("Requires modern sing-box Endpoint routing; not available yet."):QStringLiteral("Protocol adapter is not implemented."));
+        else item->setToolTip(QStringLiteral("Protocol adapter is not implemented."));
     }
     addMenu->addAction(importAction);
     addMenu->addAction(addSubscriptionAction);
@@ -498,7 +498,7 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     auto* outer=new QVBoxLayout(&dialog);auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
     auto* formPage=new QWidget(scroll);auto* form=new QFormLayout(formPage);form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);scroll->setWidget(formPage);outer->addWidget(scroll,1);
     QLineEdit name(&dialog),address(&dialog);QComboBox protocol(&dialog);QSpinBox port(&dialog);
-    protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("anytls"),QStringLiteral("naive")});
+    protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("anytls"),QStringLiteral("naive"),QStringLiteral("wireguard")});
     name.setText(server.name);address.setText(server.address);port.setRange(1,65535);port.setValue(server.port?server.port:443);protocol.setCurrentText(server.protocol.isEmpty()?QStringLiteral("vless"):server.protocol);
     form->addRow(QStringLiteral("Name"),&name);form->addRow(QStringLiteral("Protocol"),&protocol);form->addRow(QStringLiteral("Server address"),&address);form->addRow(QStringLiteral("Port"),&port);
     QJsonParseError jsonError;const auto initialDoc=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&jsonError);const QJsonObject initial=jsonError.error==QJsonParseError::NoError&&initialDoc.isObject()?initialDoc.object():QJsonObject{};
@@ -532,6 +532,14 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     addText(QStringLiteral("minIdle"),QStringLiteral("AnyTLS minimum idle sessions"),QStringLiteral("0"));
     addText(QStringLiteral("username"),QStringLiteral("NaiveProxy username"),QString());
     addText(QStringLiteral("extraHeaders"),QStringLiteral("NaiveProxy extra headers (one per line)"),QString());
+    addText(QStringLiteral("privateKey"),QStringLiteral("WireGuard private key (Base64)"),QString(),true);
+    addText(QStringLiteral("peerPublicKey"),QStringLiteral("WireGuard peer public key (Base64)"),QString());
+    addText(QStringLiteral("preSharedKey"),QStringLiteral("WireGuard pre-shared key (optional)"),QString(),true);
+    addText(QStringLiteral("localAddress"),QStringLiteral("WireGuard local address/prefix (comma separated)"),QStringLiteral("10.0.0.2/32"));
+    addText(QStringLiteral("allowedIPs"),QStringLiteral("WireGuard allowed IPs (comma separated)"),QStringLiteral("0.0.0.0/0, ::/0"));
+    addText(QStringLiteral("keepalive"),QStringLiteral("WireGuard persistent keepalive (seconds)"),QStringLiteral("25"));
+    addText(QStringLiteral("mtu"),QStringLiteral("WireGuard MTU"),QStringLiteral("1408"));
+    addText(QStringLiteral("reserved"),QStringLiteral("WireGuard reserved bytes (optional, 0-255)"),QString());
     auto* naiveQuic=new QCheckBox(QStringLiteral("Use QUIC transport"),&dialog);naiveQuic->setChecked(initial.value(QStringLiteral("quic")).toBool(false));form->addRow(QString(),naiveQuic);fields.insert(QStringLiteral("quic"),naiveQuic);labels.insert(QStringLiteral("quic"),form->labelForField(naiveQuic));
     addText(QStringLiteral("aid"),QStringLiteral("Alter ID"),QStringLiteral("0"));
     addChoice(QStringLiteral("scy"),QStringLiteral("VMess encryption"),{QStringLiteral("auto"),QStringLiteral("aes-128-gcm"),QStringLiteral("chacha20-poly1305"),QStringLiteral("none")},QStringLiteral("auto"));
@@ -548,7 +556,7 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
         {QStringLiteral("tuic"),{QStringLiteral("uuid"),QStringLiteral("password"),QStringLiteral("congestionControl"),QStringLiteral("udpRelayMode"),QStringLiteral("zeroRtt"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure")}},
         {QStringLiteral("anytls"),{QStringLiteral("password"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure"),QStringLiteral("idleCheck"),QStringLiteral("idleTimeout"),QStringLiteral("minIdle")}},
         {QStringLiteral("naive"),{QStringLiteral("username"),QStringLiteral("password"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure"),QStringLiteral("quic"),QStringLiteral("extraHeaders")}},
-        {QStringLiteral("wireguard"),{}}
+        {QStringLiteral("wireguard"),{QStringLiteral("privateKey"),QStringLiteral("peerPublicKey"),QStringLiteral("preSharedKey"),QStringLiteral("localAddress"),QStringLiteral("allowedIPs"),QStringLiteral("keepalive"),QStringLiteral("mtu"),QStringLiteral("reserved")}}
     };
     auto updateFields=[&](const QString& selected){const QStringList active=visible.value(selected);for(auto it=fields.cbegin();it!=fields.cend();++it){const bool show=active.contains(it.key());it.value()->setVisible(show);if(labels.value(it.key()))labels.value(it.key())->setVisible(show);}};
     QObject::connect(&protocol,&QComboBox::currentTextChanged,&dialog,updateFields);updateFields(protocol.currentText());
@@ -567,7 +575,7 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     if(selectedProtocol==QStringLiteral("hysteria2")&&!settings.value(QStringLiteral("obfsType")).toString().isEmpty()&&settings.value(QStringLiteral("obfsPassword")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing obfuscation password"),QStringLiteral("Hysteria2 obfuscation requires its own password."));return false;}
     if(selectedProtocol==QStringLiteral("tuic")&&(QUuid::fromString(settings.value(QStringLiteral("uuid")).toString()).isNull()||settings.value(QStringLiteral("password")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete TUIC credentials"),QStringLiteral("TUIC requires a valid UUID and password."));return false;}
     if(selectedProtocol==QStringLiteral("naive")&&(settings.value(QStringLiteral("username")).toString().isEmpty()||settings.value(QStringLiteral("password")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete NaiveProxy credentials"),QStringLiteral("NaiveProxy requires a username and password."));return false;}
-    if(selectedProtocol==QStringLiteral("wireguard")){QMessageBox::information(this,QStringLiteral("WireGuard integration pending"),QStringLiteral("WireGuard requires the modern sing-box Endpoint and route implementation. It cannot yet be saved as a connectable server."));return false;}
+    if(selectedProtocol==QStringLiteral("wireguard")&&(settings.value(QStringLiteral("privateKey")).toString().isEmpty()||settings.value(QStringLiteral("peerPublicKey")).toString().isEmpty()||settings.value(QStringLiteral("localAddress")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete WireGuard settings"),QStringLiteral("WireGuard requires a private key, peer public key and local interface address."));return false;}
     if(selectedProtocol==QStringLiteral("vless")&&settings.value(QStringLiteral("security")).toString()==QStringLiteral("reality")&&(settings.value(QStringLiteral("pbk")).toString().isEmpty()||settings.value(QStringLiteral("sni")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete Reality settings"),QStringLiteral("Reality requires both a public key and SNI."));return false;}
     server.name=serverName.isEmpty()?host+QLatin1Char(':')+QString::number(port.value()):serverName;server.protocol=selectedProtocol;server.address=host;server.port=static_cast<quint16>(port.value());server.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));return true;
 }
