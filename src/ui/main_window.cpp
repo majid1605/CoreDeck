@@ -13,6 +13,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <algorithm>
+#include <functional>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -219,7 +220,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});auto* duplicateInstanceAction=new QAction(style()->standardIcon(QStyle::SP_FileDialogNewFolder),QStringLiteral("Duplicate Instance"),this);connect(duplicateInstanceAction,&QAction::triggered,this,[this]{duplicateSelectedInstance();});connect(editInstanceAction,&QAction::triggered,this,[this]{editSelectedInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});connect(autoStartAction,&QAction::triggered,this,[this]{toggleAutoStart();});
     connect(startAction,&QAction::triggered,this,[this]{startSelectedInstance();});connect(stopAction,&QAction::triggered,this,[this]{stopSelectedInstance();});connect(restartAction,&QAction::triggered,this,[this]{restartSelectedInstance();});connect(startAllAction,&QAction::triggered,this,[this]{startAllInstances();});connect(stopAllAction,&QAction::triggered,this,[this]{stopAllInstances();});
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(editProfileAction,&QAction::triggered,this,[this]{editSelectedProfile();});connect(deleteProfileAction,&QAction::triggered,this,[this]{deleteSelectedProfile();});connect(addServerAction,&QAction::triggered,this,[this]{addServer();});connect(editServerAction,&QAction::triggered,this,[this]{editSelectedServer();});connect(importAction,&QAction::triggered,this,[this]{importServerLinks();});connect(removeServerAction,&QAction::triggered,this,[this]{removeSelectedServer();});
-    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(editSubscriptionAction,&QAction::triggered,this,[this]{editSelectedSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});connect(buildChainAction,&QAction::triggered,this,[this]{buildChain();});connect(editJsonAction,&QAction::triggered,this,[this]{editRawConfig();});connect(latencyAction,&QAction::triggered,this,[this]{testSelectedLatency();});connect(tunnelTestAction,&QAction::triggered,this,[this]{testSelectedTunnel();});
+    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(editSubscriptionAction,&QAction::triggered,this,[this]{editSelectedSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(6);});connect(buildChainAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(3);});connect(editJsonAction,&QAction::triggered,this,[this]{editRawConfig();});connect(latencyAction,&QAction::triggered,this,[this]{testSelectedLatency();});connect(tunnelTestAction,&QAction::triggered,this,[this]{testSelectedTunnel();});
     const auto setIcon=[this](QAction* a,QStyle::StandardPixmap p){if(a)a->setIcon(style()->standardIcon(p));};
     setIcon(addInstanceAction,QStyle::SP_FileDialogNewFolder);setIcon(editInstanceAction,QStyle::SP_FileDialogDetailedView);setIcon(removeInstanceAction,QStyle::SP_TrashIcon);setIcon(autoStartAction,QStyle::SP_DialogApplyButton);setIcon(startAction,QStyle::SP_MediaPlay);setIcon(stopAction,QStyle::SP_MediaStop);setIcon(restartAction,QStyle::SP_BrowserReload);setIcon(startAllAction,QStyle::SP_MediaPlay);setIcon(stopAllAction,QStyle::SP_MediaStop);setIcon(addProfileAction,QStyle::SP_DirOpenIcon);setIcon(editProfileAction,QStyle::SP_FileDialogDetailedView);setIcon(deleteProfileAction,QStyle::SP_TrashIcon);setIcon(addServerAction,QStyle::SP_ComputerIcon);setIcon(editServerAction,QStyle::SP_FileDialogDetailedView);setIcon(removeServerAction,QStyle::SP_TrashIcon);setIcon(importAction,QStyle::SP_DialogOpenButton);setIcon(addSubscriptionAction,QStyle::SP_DirLinkIcon);setIcon(editSubscriptionAction,QStyle::SP_FileDialogDetailedView);setIcon(removeSubscriptionAction,QStyle::SP_TrashIcon);setIcon(refreshSubscriptionsAction,QStyle::SP_BrowserReload);setIcon(latencyAction,QStyle::SP_ArrowRight);setIcon(tunnelTestAction,QStyle::SP_ComputerIcon);setIcon(viewLogsAction,QStyle::SP_FileDialogInfoView);setIcon(buildChainAction,QStyle::SP_FileDialogListView);setIcon(editJsonAction,QStyle::SP_FileDialogDetailedView);
     // Keep only frequent actions visible; advanced operations remain in the menus.
@@ -307,7 +308,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     };
     for(const auto& item:toolbarStyles){auto* choice=toolbarStyleMenu->addAction(item.first);choice->setCheckable(true);styleGroup->addAction(choice);choice->setChecked(savedToolbarStyle==static_cast<int>(item.second));connect(choice,&QAction::triggered,this,[toolbar,style=item.second]{toolbar->setToolButtonStyle(style);QSettings settings;settings.setValue(QStringLiteral("ui/toolbarStyle"),static_cast<int>(style));});}
     auto* hideToolbarAction=toolbarStyleMenu->addAction(QStringLiteral("Hide Toolbar"));connect(hideToolbarAction,&QAction::triggered,this,[toolbar,showToolbarAction]{toolbar->hide();showToolbarAction->setChecked(false);QSettings settings;settings.setValue(QStringLiteral("ui/toolbarVisible"),false);});
-    auto* toolsMenu=menuBar()->addMenu(QStringLiteral("Tools"));auto* coreManagerAction=toolsMenu->addAction(QStringLiteral("Core Manager…"));connect(coreManagerAction,&QAction::triggered,this,[this]{manageCores();});toolsMenu->addSeparator();toolsMenu->addAction(buildChainAction);toolsMenu->addAction(editJsonAction);toolsMenu->addAction(viewLogsAction);toolsMenu->addAction(latencyAction);toolsMenu->addAction(tunnelTestAction);auto* batchTunnelAction=toolsMenu->addAction(QStringLiteral("Test all tunnels in Active Profile"));connect(batchTunnelAction,&QAction::triggered,this,[this]{testAllServerTunnels(activeProfileId());});toolsMenu->addSeparator();auto* dnsRoutingAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DriveNetIcon),QStringLiteral("DNS && Routing…"));connect(dnsRoutingAction,&QAction::triggered,this,[this]{editDnsRouting();});auto* backupAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogSaveButton),QStringLiteral("Backup Data…"));connect(backupAction,&QAction::triggered,this,[this]{backupData();});auto* restoreAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogOpenButton),QStringLiteral("Restore Backup…"));connect(restoreAction,&QAction::triggered,this,[this]{restoreData();});
+    auto* toolsMenu=menuBar()->addMenu(QStringLiteral("Tools"));auto* coreManagerAction=toolsMenu->addAction(QStringLiteral("Core Manager…"));connect(coreManagerAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(4);});toolsMenu->addSeparator();toolsMenu->addAction(buildChainAction);toolsMenu->addAction(editJsonAction);toolsMenu->addAction(viewLogsAction);toolsMenu->addAction(latencyAction);toolsMenu->addAction(tunnelTestAction);auto* batchTunnelAction=toolsMenu->addAction(QStringLiteral("Test all tunnels in Active Profile"));connect(batchTunnelAction,&QAction::triggered,this,[this]{testAllServerTunnels(activeProfileId());});toolsMenu->addSeparator();auto* dnsRoutingAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DriveNetIcon),QStringLiteral("DNS && Routing…"));connect(dnsRoutingAction,&QAction::triggered,this,[this]{editDnsRouting();});auto* backupAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogSaveButton),QStringLiteral("Backup Data…"));connect(backupAction,&QAction::triggered,this,[this]{backupData();});auto* restoreAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogOpenButton),QStringLiteral("Restore Backup…"));connect(restoreAction,&QAction::triggered,this,[this]{restoreData();});
     auto* helpMenu=menuBar()->addMenu(QStringLiteral("Help"));auto* aboutAction=helpMenu->addAction(QStringLiteral("About CoreDeck"));connect(aboutAction,&QAction::triggered,this,[this]{QMessageBox::about(this,QStringLiteral("About CoreDeck"),QStringLiteral("CoreDeck — independent multi-Instance proxy client\nC++20 · Qt 6 · Xray runtime"));});
     // Consolidate the command menus into the navigation model used by the new shell.
     menuBar()->removeAction(addMenu->menuAction());
@@ -582,12 +583,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         });sidebarLayout->addWidget(button);return button;
     };
     auto* dashboardNav=addNavigationButton(QStringLiteral("◉   Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
-    addNavigationButton(QStringLiteral("▤   Instances"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(0);if(instanceTable_)instanceTable_->setFocus();});
-    addNavigationButton(QStringLiteral("▣   Servers"),QStringLiteral("navServers"),[this]{if(workspaceTabs_->count()>1)workspaceTabs_->setCurrentIndex(1);else statusBar()->showMessage(QStringLiteral("Create or open a Profile to manage its servers."),5000);});
-    addNavigationButton(QStringLiteral("▱   Profiles"),QStringLiteral("navProfiles"),[this]{if(workspaceTabs_->count()>1)workspaceTabs_->setCurrentIndex(1);else addProfile();});
+    addNavigationButton(QStringLiteral("▤   Instances"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
+    addNavigationButton(QStringLiteral("▣   Servers"),QStringLiteral("navServers"),[this]{for(int i=7;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").isValid()){workspaceTabs_->setCurrentIndex(i);return;}workspaceTabs_->setCurrentIndex(2);statusBar()->showMessage(QStringLiteral("Create or open a Profile to manage its servers."),5000);});
+    addNavigationButton(QStringLiteral("▱   Profiles"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
     addNavigationButton(QStringLiteral("⑂   Proxy Chain"),QStringLiteral("navProxyChain"),[this]{buildChain();});
     addNavigationButton(QStringLiteral("▦   Core Manager"),QStringLiteral("navCoreManager"),[this]{manageCores();});
-    addNavigationButton(QStringLiteral("⌁   Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(0);statusBar()->showMessage(QStringLiteral("Traffic counters are shown in the Instances table and runtime status."),6000);});
+    addNavigationButton(QStringLiteral("⌁   Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(5);pollTrafficStats();});
     addNavigationButton(QStringLiteral("›_   Logs"),QStringLiteral("navLogs"),[this]{viewSelectedInstanceLogs();});
     addNavigationButton(QStringLiteral("⚙   Settings"),QStringLiteral("navSettings"),[this]{editDnsRouting();});
     sidebarLayout->addStretch();
@@ -664,6 +665,43 @@ void MainWindow::refreshInstances(){
     if(auto* label=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
         const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
         label->setText(QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second));
+    }
+    if(profilesOverviewTable_){
+        profilesOverviewTable_->setRowCount(profiles.size());
+        for(int row=0;row<profiles.size();++row){
+            const auto& profile=profiles.at(row);const auto nodes=profileRepository_?profileRepository_->servers(profile.id):QList<Server>{};
+            const auto subscriptions=profileRepository_?profileRepository_->subscriptions(profile.id):QList<Subscription>{};
+            auto* name=new QTableWidgetItem(profile.name);name->setData(Qt::UserRole,profile.id.toString(QUuid::WithoutBraces));
+            profilesOverviewTable_->setItem(row,0,name);profilesOverviewTable_->setItem(row,1,new QTableWidgetItem(QString::number(nodes.size())));
+            profilesOverviewTable_->setItem(row,2,new QTableWidgetItem(QString::number(subscriptions.size())));
+            profilesOverviewTable_->setItem(row,3,new QTableWidgetItem(profile.description));
+        }
+    }
+    if(trafficTable_){
+        trafficTable_->setRowCount(list.size());
+        for(int row=0;row<list.size();++row){
+            const auto& item=list.at(row);const auto totals=trafficCounters_.value(item.id);
+            trafficTable_->setItem(row,0,new QTableWidgetItem(item.name));
+            trafficTable_->setItem(row,1,new QTableWidgetItem(instanceStateName(item.state)));
+            trafficTable_->setItem(row,2,new QTableWidgetItem(QString::number(totals.first)));
+            trafficTable_->setItem(row,3,new QTableWidgetItem(QString::number(totals.second)));
+            trafficTable_->setItem(row,4,new QTableWidgetItem(QString::number(totals.first+totals.second)));
+        }
+    }
+    if(logsInstanceSelector_){
+        const QString current=logsInstanceSelector_->currentData().toString();const QSignalBlocker blocker(logsInstanceSelector_);
+        logsInstanceSelector_->clear();
+        for(const auto& item:list)logsInstanceSelector_->addItem(item.name,item.id.toString(QUuid::WithoutBraces));
+        const int index=logsInstanceSelector_->findData(current);logsInstanceSelector_->setCurrentIndex(index>=0?index:0);
+    }
+    if(chainSummary_){
+        if(!active)chainSummary_->setText(QStringLiteral("Select an Instance to inspect its current route."));
+        else if(active->chainServerIds.isEmpty())chainSummary_->setText(QStringLiteral("%1 is using a single outbound server.\n\nChoose Configure Proxy Chain to build a multi-hop route.").arg(active->name));
+        else{
+            QStringList hops;int number=0;const auto nodes=profileRepository_?profileRepository_->servers(active->profileId):QList<Server>{};
+            for(const auto& id:active->chainServerIds){++number;const auto it=std::find_if(nodes.cbegin(),nodes.cend(),[&](const Server& node){return node.id==id;});if(it!=nodes.cend())hops<<QStringLiteral("%1. %2  ·  %3  ·  %4:%5").arg(number).arg(it->name,it->protocol,it->address).arg(it->port);}
+            chainSummary_->setText(QStringLiteral("Instance: %1\n%2 hops\n\n%3").arg(active->name).arg(hops.size()).arg(hops.join(QLatin1Char('\n'))));
+        }
     }
 }
 void MainWindow::duplicateSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* source=registry_.find(id);if(!source)return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::warning(this,QStringLiteral("No free ports"),QStringLiteral("No available port pair."));return;}Instance copy=*source;copy.id=QUuid::createUuid();copy.name=source->name+QStringLiteral(" Copy");copy.socksPort=pair->socks;copy.httpPort=pair->http;copy.state=InstanceState::Stopped;copy.autoStart=false;QString error;if(!registry_.add(copy,&error)||!repository_->save(copy)){registry_.remove(copy.id);QMessageBox::warning(this,QStringLiteral("Duplicate failed"),error.isEmpty()?repository_->lastError():error);return;}refreshInstances();}
