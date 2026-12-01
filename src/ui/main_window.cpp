@@ -220,7 +220,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(addInstanceAction,&QAction::triggered,this,[this]{addInstance();});auto* duplicateInstanceAction=new QAction(style()->standardIcon(QStyle::SP_FileDialogNewFolder),QStringLiteral("Duplicate Instance"),this);connect(duplicateInstanceAction,&QAction::triggered,this,[this]{duplicateSelectedInstance();});connect(editInstanceAction,&QAction::triggered,this,[this]{editSelectedInstance();});connect(removeInstanceAction,&QAction::triggered,this,[this]{removeSelectedInstance();});connect(autoStartAction,&QAction::triggered,this,[this]{toggleAutoStart();});
     connect(startAction,&QAction::triggered,this,[this]{startSelectedInstance();});connect(stopAction,&QAction::triggered,this,[this]{stopSelectedInstance();});connect(restartAction,&QAction::triggered,this,[this]{restartSelectedInstance();});connect(startAllAction,&QAction::triggered,this,[this]{startAllInstances();});connect(stopAllAction,&QAction::triggered,this,[this]{stopAllInstances();});
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(editProfileAction,&QAction::triggered,this,[this]{editSelectedProfile();});connect(deleteProfileAction,&QAction::triggered,this,[this]{deleteSelectedProfile();});connect(addServerAction,&QAction::triggered,this,[this]{addServer();});connect(editServerAction,&QAction::triggered,this,[this]{editSelectedServer();});connect(importAction,&QAction::triggered,this,[this]{importServerLinks();});connect(removeServerAction,&QAction::triggered,this,[this]{removeSelectedServer();});
-    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(editSubscriptionAction,&QAction::triggered,this,[this]{editSelectedSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(6);});connect(buildChainAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(3);});connect(editJsonAction,&QAction::triggered,this,[this]{editRawConfig();});connect(latencyAction,&QAction::triggered,this,[this]{testSelectedLatency();});connect(tunnelTestAction,&QAction::triggered,this,[this]{testSelectedTunnel();});
+    connect(addSubscriptionAction,&QAction::triggered,this,[this]{addSubscription();});connect(editSubscriptionAction,&QAction::triggered,this,[this]{editSelectedSubscription();});connect(removeSubscriptionAction,&QAction::triggered,this,[this]{removeSelectedSubscription();});connect(refreshSubscriptionsAction,&QAction::triggered,this,[this]{refreshSubscriptions();});connect(viewLogsAction,&QAction::triggered,this,[this]{viewSelectedInstanceLogs();});connect(buildChainAction,&QAction::triggered,this,[this]{buildChain();});connect(editJsonAction,&QAction::triggered,this,[this]{editRawConfig();});connect(latencyAction,&QAction::triggered,this,[this]{testSelectedLatency();});connect(tunnelTestAction,&QAction::triggered,this,[this]{testSelectedTunnel();});
     const auto setIcon=[this](QAction* a,QStyle::StandardPixmap p){if(a)a->setIcon(style()->standardIcon(p));};
     setIcon(addInstanceAction,QStyle::SP_FileDialogNewFolder);setIcon(editInstanceAction,QStyle::SP_FileDialogDetailedView);setIcon(removeInstanceAction,QStyle::SP_TrashIcon);setIcon(autoStartAction,QStyle::SP_DialogApplyButton);setIcon(startAction,QStyle::SP_MediaPlay);setIcon(stopAction,QStyle::SP_MediaStop);setIcon(restartAction,QStyle::SP_BrowserReload);setIcon(startAllAction,QStyle::SP_MediaPlay);setIcon(stopAllAction,QStyle::SP_MediaStop);setIcon(addProfileAction,QStyle::SP_DirOpenIcon);setIcon(editProfileAction,QStyle::SP_FileDialogDetailedView);setIcon(deleteProfileAction,QStyle::SP_TrashIcon);setIcon(addServerAction,QStyle::SP_ComputerIcon);setIcon(editServerAction,QStyle::SP_FileDialogDetailedView);setIcon(removeServerAction,QStyle::SP_TrashIcon);setIcon(importAction,QStyle::SP_DialogOpenButton);setIcon(addSubscriptionAction,QStyle::SP_DirLinkIcon);setIcon(editSubscriptionAction,QStyle::SP_FileDialogDetailedView);setIcon(removeSubscriptionAction,QStyle::SP_TrashIcon);setIcon(refreshSubscriptionsAction,QStyle::SP_BrowserReload);setIcon(latencyAction,QStyle::SP_ArrowRight);setIcon(tunnelTestAction,QStyle::SP_ComputerIcon);setIcon(viewLogsAction,QStyle::SP_FileDialogInfoView);setIcon(buildChainAction,QStyle::SP_FileDialogListView);setIcon(editJsonAction,QStyle::SP_FileDialogDetailedView);
     // Keep only frequent actions visible; advanced operations remain in the menus.
@@ -1588,18 +1588,23 @@ void MainWindow::runNextServerLatency(){
 }
 
 void MainWindow::viewSelectedInstanceLogs(){
-    const int row=instanceTable_->currentRow();if(row<0)return;
-    const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
+    if(!instanceTable_||!logsViewer_||!logsInstanceSelector_)return;
+    const int row=instanceTable_->currentRow();
+    if(row>=0&&instanceTable_->item(row,0)){
+        const QString id=instanceTable_->item(row,0)->data(Qt::UserRole).toString();
+        const int index=logsInstanceSelector_->findData(id);
+        if(index>=0)logsInstanceSelector_->setCurrentIndex(index);
+    }
+    const QUuid id(logsInstanceSelector_->currentData().toString());
+    if(id.isNull()){logsViewer_->setPlainText(QStringLiteral("No Instance is available."));workspaceTabs_->setCurrentIndex(6);return;}
     const QString path=StoragePaths::instanceDirectory(id)+QStringLiteral("/core.log");
-    QFile file(path);QString content;
-    if(file.open(QIODevice::ReadOnly|QIODevice::Text))content=QString::fromUtf8(file.readAll());
-    else content=QStringLiteral("No log output has been recorded for this Instance yet.");
-    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Instance Logs — ")+instanceTable_->item(row,0)->text());dialog.resize(900,600);
-    auto* layout=new QVBoxLayout(&dialog);auto* editor=new QPlainTextEdit(&dialog);editor->setReadOnly(true);editor->setPlainText(content);layout->addWidget(editor);
-    QDialogButtonBox buttons(QDialogButtonBox::Close,&dialog);layout->addWidget(&buttons);
-    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
-    dialog.exec();
+    QFile file(path);
+    if(file.open(QIODevice::ReadOnly|QIODevice::Text)){
+        const QByteArray bytes=file.readAll();
+        logsViewer_->setPlainText(QString::fromUtf8(bytes.right(2*1024*1024)));
+    }else logsViewer_->setPlainText(QStringLiteral("No log output has been recorded for this Instance yet."));
+    auto cursor=logsViewer_->textCursor();cursor.movePosition(QTextCursor::End);logsViewer_->setTextCursor(cursor);
+    workspaceTabs_->setCurrentIndex(6);
 }
 
 } // namespace coredeck
