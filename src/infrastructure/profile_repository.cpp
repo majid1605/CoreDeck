@@ -18,6 +18,9 @@ bool ProfileRepository::isOpen()const noexcept{return database_.isOpen();}
 QString ProfileRepository::lastError()const{return lastError_;}
 int ProfileRepository::schemaVersion()const{QSqlQuery q(database_);if(!q.exec(QStringLiteral("SELECT COALESCE(MAX(version),0) FROM schema_migrations"))||!q.next())return 0;return q.value(0).toInt();}
 bool ProfileRepository::initializeSchema(){
+    if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
+    struct TransactionRollback {QSqlDatabase& database;bool committed{false};~TransactionRollback(){if(!committed)database.rollback();}};
+    TransactionRollback transaction{database_};
     QSqlQuery query(database_);
     const QStringList statements{
         QStringLiteral("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY NOT NULL,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
@@ -40,6 +43,9 @@ bool ProfileRepository::initializeSchema(){
     query.prepare(QStringLiteral("INSERT OR IGNORE INTO schema_migrations(version,name) VALUES(2,:name)"));
     query.bindValue(QStringLiteral(":name"),QStringLiteral("profiles_servers_and_subscriptions"));
     if(!query.exec()){lastError_=query.lastError().text();return false;}
+    query.finish();
+    if(!database_.commit()){lastError_=database_.lastError().text();return false;}
+    transaction.committed=true;
     return true;
 }
 QList<Profile> ProfileRepository::profiles()const{
