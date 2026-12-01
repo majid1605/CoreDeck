@@ -413,6 +413,20 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     addText(QStringLiteral("path"),QStringLiteral("WebSocket path"),QStringLiteral("/"));
     addText(QStringLiteral("host"),QStringLiteral("Host header"),QString());
     addText(QStringLiteral("serviceName"),QStringLiteral("gRPC service name"),QString());
+    addText(QStringLiteral("uuid"),QStringLiteral("TUIC UUID"),QString());
+    addChoice(QStringLiteral("congestionControl"),QStringLiteral("TUIC congestion control"),{QStringLiteral("bbr"),QStringLiteral("cubic"),QStringLiteral("new_reno")},QStringLiteral("bbr"));
+    addChoice(QStringLiteral("udpRelayMode"),QStringLiteral("TUIC UDP relay mode"),{QStringLiteral("native"),QStringLiteral("quic")},QStringLiteral("native"));
+    auto* zeroRtt=new QCheckBox(QStringLiteral("Enable 0-RTT handshake"),&dialog);zeroRtt->setChecked(initial.value(QStringLiteral("zeroRtt")).toBool(false));form->addRow(QString(),zeroRtt);fields.insert(QStringLiteral("zeroRtt"),zeroRtt);labels.insert(QStringLiteral("zeroRtt"),form->labelForField(zeroRtt));
+    addText(QStringLiteral("obfsType"),QStringLiteral("Hysteria2 obfuscation type"),QStringLiteral("salamander"));
+    addText(QStringLiteral("obfsPassword"),QStringLiteral("Hysteria2 obfuscation password"),QString(),true);
+    addText(QStringLiteral("upMbps"),QStringLiteral("Hysteria2 upload Mbps"),QString());
+    addText(QStringLiteral("downMbps"),QStringLiteral("Hysteria2 download Mbps"),QString());
+    addText(QStringLiteral("idleCheck"),QStringLiteral("AnyTLS idle check interval"),QStringLiteral("30s"));
+    addText(QStringLiteral("idleTimeout"),QStringLiteral("AnyTLS idle timeout"),QStringLiteral("30s"));
+    addText(QStringLiteral("minIdle"),QStringLiteral("AnyTLS minimum idle sessions"),QStringLiteral("0"));
+    addText(QStringLiteral("username"),QStringLiteral("NaiveProxy username"),QString());
+    addText(QStringLiteral("extraHeaders"),QStringLiteral("NaiveProxy extra headers (one per line)"),QString());
+    auto* naiveQuic=new QCheckBox(QStringLiteral("Use QUIC transport"),&dialog);naiveQuic->setChecked(initial.value(QStringLiteral("quic")).toBool(false));form->addRow(QString(),naiveQuic);fields.insert(QStringLiteral("quic"),naiveQuic);labels.insert(QStringLiteral("quic"),form->labelForField(naiveQuic));
     addText(QStringLiteral("aid"),QStringLiteral("Alter ID"),QStringLiteral("0"));
     addChoice(QStringLiteral("scy"),QStringLiteral("VMess encryption"),{QStringLiteral("auto"),QStringLiteral("aes-128-gcm"),QStringLiteral("chacha20-poly1305"),QStringLiteral("none")},QStringLiteral("auto"));
     addChoice(QStringLiteral("method"),QStringLiteral("Shadowsocks method"),{QStringLiteral("2022-blake3-aes-128-gcm"),QStringLiteral("2022-blake3-aes-256-gcm"),QStringLiteral("2022-blake3-chacha20-poly1305"),QStringLiteral("chacha20-ietf-poly1305"),QStringLiteral("aes-128-gcm"),QStringLiteral("aes-256-gcm")},QStringLiteral("chacha20-ietf-poly1305"));
@@ -423,7 +437,12 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
         {QStringLiteral("trojan"),{QStringLiteral("password"),QStringLiteral("net"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
         {QStringLiteral("shadowsocks"),{QStringLiteral("method"),QStringLiteral("password")}},
         {QStringLiteral("socks"),{QStringLiteral("user"),QStringLiteral("password")}},
-        {QStringLiteral("http"),{QStringLiteral("user"),QStringLiteral("password")}}
+        {QStringLiteral("http"),{QStringLiteral("user"),QStringLiteral("password")}},
+        {QStringLiteral("hysteria2"),{QStringLiteral("password"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure"),QStringLiteral("obfsType"),QStringLiteral("obfsPassword"),QStringLiteral("upMbps"),QStringLiteral("downMbps")}},
+        {QStringLiteral("tuic"),{QStringLiteral("uuid"),QStringLiteral("password"),QStringLiteral("congestionControl"),QStringLiteral("udpRelayMode"),QStringLiteral("zeroRtt"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure")}},
+        {QStringLiteral("anytls"),{QStringLiteral("password"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure"),QStringLiteral("idleCheck"),QStringLiteral("idleTimeout"),QStringLiteral("minIdle")}},
+        {QStringLiteral("naive"),{QStringLiteral("username"),QStringLiteral("password"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure"),QStringLiteral("quic"),QStringLiteral("extraHeaders")}},
+        {QStringLiteral("wireguard"),{}}
     };
     auto updateFields=[&](const QString& selected){const QStringList active=visible.value(selected);for(auto it=fields.cbegin();it!=fields.cend();++it){const bool show=active.contains(it.key());it.value()->setVisible(show);if(labels.value(it.key()))labels.value(it.key())->setVisible(show);}};
     QObject::connect(&protocol,&QComboBox::currentTextChanged,&dialog,updateFields);updateFields(protocol.currentText());
@@ -438,6 +457,10 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     if(selectedProtocol==QStringLiteral("vmess")&&QUuid::fromString(settings.value(QStringLiteral("id")).toString()).isNull()){QMessageBox::warning(this,QStringLiteral("Invalid VMess ID"),QStringLiteral("Enter a valid UUID for the VMess user."));return false;}
     if(selectedProtocol==QStringLiteral("trojan")&&settings.value(QStringLiteral("password")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing password"),QStringLiteral("Trojan requires a password."));return false;}
     if(selectedProtocol==QStringLiteral("shadowsocks")&&settings.value(QStringLiteral("password")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing password"),QStringLiteral("Shadowsocks requires a password."));return false;}
+    if((selectedProtocol==QStringLiteral("hysteria2")||selectedProtocol==QStringLiteral("anytls"))&&settings.value(QStringLiteral("password")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing password"),selectedProtocol+QStringLiteral(" requires a password."));return false;}
+    if(selectedProtocol==QStringLiteral("tuic")&&(QUuid::fromString(settings.value(QStringLiteral("uuid")).toString()).isNull()||settings.value(QStringLiteral("password")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete TUIC credentials"),QStringLiteral("TUIC requires a valid UUID and password."));return false;}
+    if(selectedProtocol==QStringLiteral("naive")&&(settings.value(QStringLiteral("username")).toString().isEmpty()||settings.value(QStringLiteral("password")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete NaiveProxy credentials"),QStringLiteral("NaiveProxy requires a username and password."));return false;}
+    if(selectedProtocol==QStringLiteral("wireguard")){QMessageBox::information(this,QStringLiteral("WireGuard integration pending"),QStringLiteral("WireGuard requires the modern sing-box Endpoint and route implementation. It cannot yet be saved as a connectable server."));return false;}
     if(selectedProtocol==QStringLiteral("vless")&&settings.value(QStringLiteral("security")).toString()==QStringLiteral("reality")&&(settings.value(QStringLiteral("pbk")).toString().isEmpty()||settings.value(QStringLiteral("sni")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete Reality settings"),QStringLiteral("Reality requires both a public key and SNI."));return false;}
     server.name=serverName.isEmpty()?host+QLatin1Char(':')+QString::number(port.value()):serverName;server.protocol=selectedProtocol;server.address=host;server.port=static_cast<quint16>(port.value());server.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));return true;
 }
