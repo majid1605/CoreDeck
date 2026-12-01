@@ -704,7 +704,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         else if(objectName==QStringLiteral("navTraffic"))icon=QStyle::SP_ComputerIcon;
         else if(objectName==QStringLiteral("navLogs"))icon=QStyle::SP_FileDialogContentsView;
         else if(objectName==QStringLiteral("navSettings"))icon=QStyle::SP_FileDialogDetailedView;
-        button->setIcon(style()->standardIcon(icon));button->setCursor(Qt::PointingHandCursor);button->setMinimumHeight(36);
+        button->setIcon(style()->standardIcon(icon));button->setIconSize(QSize(16,16));button->setCursor(Qt::PointingHandCursor);button->setMinimumHeight(36);
         connect(button,&QPushButton::clicked,this,[this,sidebar,button,callback]{
             for(auto* item:sidebar->findChildren<QPushButton*>()){
                 if(!item->property("navButton").toBool())continue;
