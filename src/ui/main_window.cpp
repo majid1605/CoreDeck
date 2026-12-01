@@ -187,6 +187,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QScrollBar::handle:vertical:hover{background:#53647a;}
         QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}
         QFrame#summaryCard{background:#151c26;border:1px solid #293342;border-radius:8px;}
+        QFrame#appHeader{background:#111720;border:1px solid #293342;border-radius:8px;}
         QFrame#coredeckSidebar{background:#10161f;border:1px solid #252e3a;border-radius:7px;}
         QFrame#activeInstanceCard{background:#0c1118;border:1px solid #293342;border-radius:7px;}
         QPushButton[navButton="true"]{background:transparent;border:1px solid transparent;text-align:left;padding:7px 9px;color:#8994a4;border-radius:5px;}
@@ -659,6 +660,10 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(startAllButton,&QPushButton::clicked,this,[this]{startAllInstances();});
     connect(stopAllButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
     shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);rootLayout->addWidget(body,1);setCentralWidget(shell);
+    auto* runningStatus=new QLabel(QStringLiteral("0/0 Instances Running"),statusBar());
+    runningStatus->setObjectName(QStringLiteral("statusRunning"));statusBar()->addPermanentWidget(runningStatus);
+    auto* trafficStatus=new QLabel(QStringLiteral("↑ 0 KB/s   ↓ 0 KB/s"),statusBar());
+    trafficStatus->setObjectName(QStringLiteral("statusTraffic"));statusBar()->addPermanentWidget(trafficStatus);
     dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();
     connect(workspaceTabs_,&QTabWidget::currentChanged,this,[sidebar](int index){
         int activeIndex=index;
@@ -729,6 +734,8 @@ void MainWindow::refreshInstances(){
         activeInstanceSelector_->setCurrentIndex(index);
     }
     const Instance* active=selected.isNull()?nullptr:registry_.find(selected);
+    if(focusedInstanceHeader_)focusedInstanceHeader_->setText(active?QStringLiteral("●  Focused: %1  ·  %2  ·  SOCKS:%3").arg(active->name,coreTypeName(active->coreType)).arg(active->socksPort):QStringLiteral("●  Focused: —"));
+    if(auto* label=findChild<QLabel*>(QStringLiteral("statusRunning")))label->setText(QStringLiteral("%1/%2 Instances Running").arg(runningCount).arg(list.size()));
     if(activeInstanceMeta_)activeInstanceMeta_->setText(active?QStringLiteral("SOCKS:%1   HTTP:%2").arg(active->socksPort).arg(active->httpPort):QStringLiteral("SOCKS: —     HTTP: —"));
     if(activeInstanceStatus_){
         activeInstanceStatus_->setText(active?instanceStateName(active->state).toUpper():QStringLiteral("NO INSTANCE"));
@@ -784,6 +791,7 @@ void MainWindow::refreshInstances(){
     quint64 aggregateUp=0,aggregateDown=0;
     for(const auto& item:list){const auto rates=trafficRates_.value(item.id);aggregateUp+=rates.first;aggregateDown+=rates.second;}
     for(auto* chart:findChildren<BandwidthChart*>())chart->setTraffic(aggregateUp,aggregateDown);
+    if(auto* label=findChild<QLabel*>(QStringLiteral("statusTraffic")))label->setText(QStringLiteral("↑ %1 KB/s   ↓ %2 KB/s").arg(aggregateUp/1024.0,0,'f',1).arg(aggregateDown/1024.0,0,'f',1));
     if(chainSummary_){
         if(!active)chainSummary_->setText(QStringLiteral("Select an Instance to inspect its current route."));
         else if(active->chainServerIds.isEmpty())chainSummary_->setText(QStringLiteral("%1 is using a single outbound server.\n\nChoose Configure Proxy Chain to build a multi-hop route.").arg(active->name));
