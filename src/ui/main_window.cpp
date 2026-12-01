@@ -711,6 +711,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         if(repository_)repository_->setSetting(QStringLiteral("last_active_instance"),id);
         if(activeInstanceSelector_){const QSignalBlocker blocker(activeInstanceSelector_);activeInstanceSelector_->setCurrentIndex(activeInstanceSelector_->findData(id));}
         const Instance* active=registry_.find(QUuid(id));
+        if(focusedInstanceHeader_)focusedInstanceHeader_->setText(active?QStringLiteral("●  Focused: %1  ·  %2  ·  SOCKS:%3").arg(active->name,coreTypeName(active->coreType)).arg(active->socksPort):QStringLiteral("●  Focused: —"));
         if(activeInstanceMeta_)activeInstanceMeta_->setText(active?QStringLiteral("SOCKS:%1   HTTP:%2").arg(active->socksPort).arg(active->httpPort):QStringLiteral("SOCKS: —     HTTP: —"));
         if(activeInstanceStatus_){activeInstanceStatus_->setText(active?instanceStateName(active->state).toUpper():QStringLiteral("NO INSTANCE"));const QString color=active&&active->state==InstanceState::Running?QStringLiteral("#55c77a"):QStringLiteral("#9aa5b3");activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;").arg(color));}
     });
