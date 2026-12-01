@@ -38,40 +38,53 @@ QByteArray requestBytes(QNetworkAccessManager& manager,const QUrl& url,QString* 
     return bytes;
 }
 QString releaseRepository(CoreType type){return type==CoreType::Xray?QStringLiteral("XTLS/Xray-core"):QStringLiteral("SagerNet/sing-box");}
-QString archiveName(CoreType type,const QString& tag){
-#ifdef Q_OS_WIN
-    return type==CoreType::Xray?QStringLiteral("Xray-windows-64.zip"):QStringLiteral("sing-box-%1-windows-amd64.zip").arg(tag.startsWith('v')?tag.mid(1):tag);
-#else
-    return type==CoreType::Xray?QStringLiteral("Xray-linux-64.zip"):QStringLiteral("sing-box-%1-linux-amd64.tar.gz").arg(tag.startsWith('v')?tag.mid(1):tag);
-#endif
 }
+QString CoreReleaseManager::expectedArchiveName(CoreType type,const QString& tag,bool windows){
+    if(type==CoreType::Xray)return windows?QStringLiteral("Xray-windows-64.zip"):QStringLiteral("Xray-linux-64.zip");
+    if(type!=CoreType::SingBox)return {};
+    const QString version=tag.startsWith('v')?tag.mid(1):tag;
+    return windows?QStringLiteral("sing-box-%1-windows-amd64.zip").arg(version):QStringLiteral("sing-box-%1-linux-amd64.tar.gz").arg(version);
 }
-bool CoreReleaseManager::installLatest(QWidget* parent,CoreType type,const QString& destinationDirectory,QString* installedVersion,QString* error){
-    if(type!=CoreType::Xray&&type!=CoreType::SingBox){if(error)*error=QStringLiteral("Unsupported core type.");return false;}
-    QNetworkAccessManager manager;
-    const QUrl api(QStringLiteral("https://api.github.com/repos/%1/releases/latest").arg(releaseRepository(type)));
-    const QByteArray metadata=requestBytes(manager,api,error);if(metadata.isEmpty())return false;
+bool CoreReleaseManager::selectReleaseAsset(const QByteArray& metadata,CoreType type,bool windows,QString* tag,CoreReleaseAssetInfo* selected,QString* error){
+    if(!selected||!tag){if(error)*error=QStringLiteral("Release asset output parameters are required.");return false;}
     QJsonParseError parseError;const auto release=QJsonDocument::fromJson(metadata,&parseError);
     if(parseError.error!=QJsonParseError::NoError||!release.isObject()){if(error)*error=QStringLiteral("Official release metadata is not valid JSON.");return false;}
     const auto root=release.object();
     if(root.value(QStringLiteral("draft")).toBool()||root.value(QStringLiteral("prerelease")).toBool()){
         if(error)*error=QStringLiteral("The upstream API did not return a stable release.");return false;
     }
-    const QString tag=root.value(QStringLiteral("tag_name")).toString();
-    const QString wanted=archiveName(type,tag);ReleaseAsset selected;
+    *tag=root.value(QStringLiteral("tag_name")).toString();
+    if(tag->isEmpty()){if(error)*error=QStringLiteral("Release tag is missing.");return false;}
+    const QString wanted=expectedArchiveName(type,*tag,windows);
     for(const auto& item:root.value(QStringLiteral("assets")).toArray()){
         const auto asset=item.toObject();if(asset.value(QStringLiteral("name")).toString()!=wanted)continue;
-        selected.name=wanted;selected.url=QUrl(asset.value(QStringLiteral("browser_download_url")).toString());
-        selected.size=static_cast<qint64>(asset.value(QStringLiteral("size")).toDouble());
+        selected->name=wanted;selected->downloadUrl=QUrl(asset.value(QStringLiteral("browser_download_url")).toString());
+        selected->size=static_cast<qint64>(asset.value(QStringLiteral("size")).toDouble());
         const QString digest=asset.value(QStringLiteral("digest")).toString();
-        if(digest.startsWith(QStringLiteral("sha256:")))selected.sha256=digest.mid(7).toLatin1();
+        if(digest.startsWith(QStringLiteral("sha256:")))selected->sha256=digest.mid(7).toLatin1();
         break;
     }
-    if(!selected.url.isValid()||selected.sha256.size()!=64){if(error)*error=QStringLiteral("No compatible x86_64 release archive with a published SHA-256 digest was found (%1).").arg(wanted);return false;}
-    if(selected.size<=0||selected.size>250ll*1024*1024){if(error)*error=QStringLiteral("Release archive size is outside the permitted 1–250 MiB range.");return false;}
+    if(!selected->downloadUrl.isValid()||selected->sha256.size()!=64){
+        if(error)*error=QStringLiteral("No compatible x86_64 release archive with a published SHA-256 digest was found (%1).").arg(wanted);return false;
+    }
+    if(selected->size<=0||selected->size>250ll*1024*1024){if(error)*error=QStringLiteral("Release archive size is outside the permitted 1–250 MiB range.");return false;}
+    return true;
+}
+bool CoreReleaseManager::installLatest(QWidget* parent,CoreType type,const QString& destinationDirectory,QString* installedVersion,QString* error){
+    if(type!=CoreType::Xray&&type!=CoreType::SingBox){if(error)*error=QStringLiteral("Unsupported core type.");return false;}
+    QNetworkAccessManager manager;
+    const QUrl api(QStringLiteral("https://api.github.com/repos/%1/releases/latest").arg(releaseRepository(type)));
+    const QByteArray metadata=requestBytes(manager,api,error);if(metadata.isEmpty())return false;
+    QString tag;CoreReleaseAssetInfo selected;
+#ifdef Q_OS_WIN
+    constexpr bool windows=true;
+#else
+    constexpr bool windows=false;
+#endif
+    if(!selectReleaseAsset(metadata,type,windows,&tag,&selected,error))return false;
     QProgressDialog progress(QStringLiteral("Downloading %1 %2…").arg(coreTypeName(type),tag),QStringLiteral("Cancel"),0,100,parent);
     progress.setWindowTitle(QStringLiteral("Core Manager — verified download"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.show();
-    QNetworkRequest downloadRequest(selected.url);downloadRequest.setHeader(QNetworkRequest::UserAgentHeader,QStringLiteral("CoreDeck-CoreManager/1.0"));
+    QNetworkRequest downloadRequest(selected.downloadUrl);downloadRequest.setHeader(QNetworkRequest::UserAgentHeader,QStringLiteral("CoreDeck-CoreManager/1.0"));
     downloadRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply* reply=manager.get(downloadRequest);QEventLoop downloadLoop;QTimer timeout;timeout.setSingleShot(true);
     QObject::connect(reply,&QNetworkReply::finished,&downloadLoop,&QEventLoop::quit);
