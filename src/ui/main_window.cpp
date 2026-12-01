@@ -752,6 +752,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const QString id=instanceTable_->item(row,0)->data(Qt::UserRole).toString();
         if(repository_)repository_->setSetting(QStringLiteral("last_active_instance"),id);
         if(activeInstanceSelector_){const QSignalBlocker blocker(activeInstanceSelector_);activeInstanceSelector_->setCurrentIndex(activeInstanceSelector_->findData(id));}
+        if(logsInstanceSelector_)logsInstanceSelector_->setCurrentIndex(logsInstanceSelector_->findData(id));
         const Instance* active=registry_.find(QUuid(id));
         if(focusedInstanceHeader_)focusedInstanceHeader_->setText(active?QStringLiteral("●  Focused: %1  ·  %2  ·  SOCKS:%3").arg(active->name,coreTypeName(active->coreType)).arg(active->socksPort):QStringLiteral("●  Focused: —"));
         if(activeInstanceMeta_)activeInstanceMeta_->setText(active?QStringLiteral("SOCKS:%1   HTTP:%2").arg(active->socksPort).arg(active->httpPort):QStringLiteral("SOCKS: —     HTTP: —"));
