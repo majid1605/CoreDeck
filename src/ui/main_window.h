@@ -10,6 +10,7 @@
 #include <QMainWindow>
 #include <memory>
 class QNetworkAccessManager;
+class QComboBox;
 class QTabWidget;
 class QTableWidget;
 class QLabel;
