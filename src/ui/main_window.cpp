@@ -919,7 +919,6 @@ void MainWindow::manageCores(){
             return;
         }
         const QString installed=QDir(destination).filePath(executable);
-        QSettings settings;
         const QString settingsKey=type==CoreType::Xray?QStringLiteral("cores/xrayPath"):QStringLiteral("cores/singBoxPath");
         if(portableBundleCore){
             settings.remove(settingsKey); // Let relative portable-core discovery survive folder relocation.
