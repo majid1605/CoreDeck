@@ -16,9 +16,11 @@ ProfileRepository::ProfileRepository(const QSqlDatabase& sharedDatabase):databas
 ProfileRepository::~ProfileRepository(){if(ownsConnection_){if(database_.isValid())database_.close();database_=QSqlDatabase();QSqlDatabase::removeDatabase(connectionName_);}}
 bool ProfileRepository::isOpen()const noexcept{return database_.isOpen();}
 QString ProfileRepository::lastError()const{return lastError_;}
+int ProfileRepository::schemaVersion()const{QSqlQuery q(database_);if(!q.exec(QStringLiteral("SELECT COALESCE(MAX(version),0) FROM schema_migrations"))||!q.next())return 0;return q.value(0).toInt();}
 bool ProfileRepository::initializeSchema(){
     QSqlQuery query(database_);
     const QStringList statements{
+        QStringLiteral("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY NOT NULL,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS profiles (id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL COLLATE NOCASE UNIQUE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS servers (id TEXT PRIMARY KEY NOT NULL,profile_id TEXT NOT NULL,subscription_id TEXT NULL,name TEXT NOT NULL,protocol TEXT NOT NULL,address TEXT NOT NULL,port INTEGER NOT NULL CHECK(port BETWEEN 1 AND 65535),settings_json TEXT NOT NULL DEFAULT '{}',enabled INTEGER NOT NULL DEFAULT 1,sort_order INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(profile_id) REFERENCES profiles(id) ON DELETE CASCADE)"),
         QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_servers_profile_name ON servers(profile_id,name COLLATE NOCASE)"),
@@ -32,6 +34,9 @@ bool ProfileRepository::initializeSchema(){
     while(query.next())if(query.value(1).toString()==QStringLiteral("subscription_id"))hasSubscriptionColumn=true;
     if(!hasSubscriptionColumn&&!query.exec(QStringLiteral("ALTER TABLE servers ADD COLUMN subscription_id TEXT NULL"))){lastError_=query.lastError().text();return false;}
     if(!query.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_servers_subscription ON servers(subscription_id)"))){lastError_=query.lastError().text();return false;}
+    query.prepare(QStringLiteral("INSERT OR IGNORE INTO schema_migrations(version,name) VALUES(2,:name)"));
+    query.bindValue(QStringLiteral(":name"),QStringLiteral("profiles_servers_and_subscriptions"));
+    if(!query.exec()){lastError_=query.lastError().text();return false;}
     return true;
 }
 QList<Profile> ProfileRepository::profiles()const{
