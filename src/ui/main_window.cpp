@@ -469,8 +469,17 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     chainSummary_->setMinimumHeight(110);chainSummary_->setAlignment(Qt::AlignTop|Qt::AlignLeft);
     chainSummary_->setStyleSheet(QStringLiteral("background:#111720;border:1px solid #293342;border-radius:8px;padding:14px;"));
     chainLayout->addWidget(chainSummary_);chainLayout->addStretch();
-    auto* editChainButton=new QPushButton(QStringLiteral("Configure Proxy Chain…"),chainPage);editChainButton->setObjectName(QStringLiteral("primaryButton"));
-    connect(editChainButton,&QPushButton::clicked,this,[this]{buildChain();});chainLayout->addWidget(editChainButton,0,Qt::AlignRight);
+    chainNodesList_=new QListWidget(chainPage);chainNodesList_->setDragDropMode(QAbstractItemView::InternalMove);
+    chainNodesList_->setDefaultDropAction(Qt::MoveAction);chainNodesList_->setMinimumHeight(260);
+    chainLayout->addWidget(chainNodesList_,1);
+    auto* chainActions=new QHBoxLayout;
+    auto* reloadChainButton=new QPushButton(QStringLiteral("Reload available nodes"),chainPage);
+    auto* saveChainButton=new QPushButton(QStringLiteral("Save chain to selected Instance"),chainPage);
+    saveChainButton->setObjectName(QStringLiteral("primaryButton"));
+    connect(reloadChainButton,&QPushButton::clicked,this,[this]{buildChain();});
+    connect(saveChainButton,&QPushButton::clicked,this,[this]{saveChainFromPage();});
+    chainActions->addWidget(reloadChainButton);chainActions->addStretch();chainActions->addWidget(saveChainButton);
+    chainLayout->addLayout(chainActions);
     workspaceTabs_->addTab(chainPage,QStringLiteral("Proxy Chain"));
 
     // Core Manager overview with actual detected executable paths and actions.
@@ -1233,27 +1242,45 @@ void MainWindow::scheduleCrashRecovery(const QUuid& id){
     });
 }
 void MainWindow::buildChain(){
-    const int row=instanceTable_->currentRow();
+    const int row=instanceTable_?instanceTable_->currentRow():-1;
     if(row<0||!profileRepository_||!repository_){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance first."));return;}
-    const QUuid instanceId(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* saved=registry_.find(instanceId);if(!saved)return;
+    const QUuid instanceId(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
+    const Instance* saved=registry_.find(instanceId);if(!saved)return;
     const QUuid profileId=saved->profileId;
     if(profileId.isNull()){QMessageBox::information(this,QStringLiteral("Assign a Profile"),QStringLiteral("Edit this Instance and select its Profile before building a chain."));return;}
-    QList<Server> servers;for(const auto& server:profileRepository_->servers(profileId))if(server.enabled)servers.append(server);if(servers.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A chain requires at least two servers in this Profile."));return;}
-    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Proxy Chain Builder"));dialog.resize(560,500);auto* layout=new QVBoxLayout(&dialog);
-    layout->addWidget(new QLabel(QStringLiteral("Check nodes to include. Drag checked rows to set hop order (top = entry, bottom = exit)."),&dialog));
-    auto* list=new QListWidget(&dialog);list->setDragDropMode(QAbstractItemView::InternalMove);list->setDefaultDropAction(Qt::MoveAction);layout->addWidget(list);
-    QSet<QUuid> selected;for(const auto& id:saved->chainServerIds)selected.insert(id);
-    QList<Server> ordered;for(const auto& id:saved->chainServerIds){auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& s){return s.id==id;});if(it!=servers.cend())ordered.append(*it);}
+    const auto servers=profileRepository_->servers(profileId);
+    if(servers.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A chain requires at least two servers in this Profile."));return;}
+    if(!chainNodesList_)return;
+    chainNodesList_->clear();QSet<QUuid> selected;
+    for(const auto& id:saved->chainServerIds)selected.insert(id);
+    QList<Server> ordered;
+    for(const auto& id:saved->chainServerIds){const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& item){return item.id==id;});if(it!=servers.cend())ordered.append(*it);}
     for(const auto& server:servers)if(!selected.contains(server.id))ordered.append(server);
-    for(const auto& server:ordered){auto* item=new QListWidgetItem(server.name+QStringLiteral(" [")+server.protocol+QStringLiteral("] ")+server.address+QLatin1Char(':')+QString::number(server.port),list);item->setData(Qt::UserRole,server.id.toString(QUuid::WithoutBraces));item->setFlags(item->flags()|Qt::ItemIsUserCheckable|Qt::ItemIsDragEnabled|Qt::ItemIsDropEnabled);item->setCheckState(selected.contains(server.id)?Qt::Checked:Qt::Unchecked);}
-    QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(&buttons);connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    if(dialog.exec()!=QDialog::Accepted)return;Instance updated=*saved;updated.profileId=profileId;updated.chainServerIds.clear();
-    for(int i=0;i<list->count();++i){const auto* item=list->item(i);if(item->checkState()==Qt::Checked)updated.chainServerIds.append(QUuid(item->data(Qt::UserRole).toString()));}
-    if(updated.chainServerIds.size()<2){QMessageBox::warning(this,QStringLiteral("Chain not saved"),QStringLiteral("Select at least two nodes. To use one server, select it and start the Instance normally."));return;}
-    updated.serverId=updated.chainServerIds.last();QString error;if(!registry_.update(updated,&error)||!repository_->save(updated)){QMessageBox::warning(this,QStringLiteral("Cannot save chain"),error.isEmpty()?repository_->lastError():error);return;}
-    statusBar()->showMessage(QStringLiteral("Saved %1-hop chain for %2.").arg(updated.chainServerIds.size()).arg(updated.name),7000);
+    for(const auto& server:ordered){
+        auto* item=new QListWidgetItem(server.name+QStringLiteral("  ·  ")+server.protocol+QStringLiteral("  ·  ")+server.address+QLatin1Char(':')+QString::number(server.port),chainNodesList_);
+        item->setData(Qt::UserRole,server.id.toString(QUuid::WithoutBraces));
+        item->setFlags(item->flags()|Qt::ItemIsUserCheckable|Qt::ItemIsDragEnabled|Qt::ItemIsDropEnabled);
+        item->setCheckState(selected.contains(server.id)?Qt::Checked:Qt::Unchecked);
+        if(!server.enabled){item->setCheckState(Qt::Unchecked);item->setFlags(item->flags()&~Qt::ItemIsEnabled);item->setText(item->text()+QStringLiteral("  ·  DISABLED"));}
+    }
+    if(chainSummary_)chainSummary_->setText(QStringLiteral("Instance: %1\nProfile: %2\nSelect at least two enabled nodes. Drag rows to set entry-to-exit order.")
+        .arg(saved->name).arg(profileId.toString(QUuid::WithoutBraces)));
+    workspaceTabs_->setCurrentIndex(3);
 }
-
+void MainWindow::saveChainFromPage(){
+    const int row=instanceTable_?instanceTable_->currentRow():-1;
+    if(row<0||!chainNodesList_||!repository_)return;
+    const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
+    const Instance* saved=registry_.find(id);if(!saved)return;
+    Instance updated=*saved;updated.chainServerIds.clear();
+    for(int i=0;i<chainNodesList_->count();++i){const auto* item=chainNodesList_->item(i);if(item->checkState()==Qt::Checked)updated.chainServerIds.append(QUuid(item->data(Qt::UserRole).toString()));}
+    if(updated.chainServerIds.size()<2){QMessageBox::warning(this,QStringLiteral("Chain not saved"),QStringLiteral("Select at least two enabled nodes."));return;}
+    updated.serverId=updated.chainServerIds.last();QString error;
+    if(!registry_.update(updated,&error)||!repository_->save(updated)){
+        QMessageBox::warning(this,QStringLiteral("Cannot save chain"),error.isEmpty()?repository_->lastError():error);return;
+    }
+    refreshInstances();statusBar()->showMessage(QStringLiteral("Saved %1-hop chain for %2.").arg(updated.chainServerIds.size()).arg(updated.name),7000);
+}
 void MainWindow::editRawConfig(){
     const int row=instanceTable_->currentRow();if(row<0){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance first."));return;}
     const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
