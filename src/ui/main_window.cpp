@@ -83,8 +83,8 @@ bool validateLocalInboundPorts(const QJsonDocument& document,const Instance& ins
 QString decodeSubscriptionPayload(const QByteArray& data){QString text=QString::fromUtf8(data).trimmed();if(text.contains(QStringLiteral("://")))return text;QByteArray encoded=text.toLatin1();while(encoded.size()%4!=0)encoded.append('=');const QByteArray decoded=QByteArray::fromBase64(encoded,QByteArray::Base64UrlEncoding|QByteArray::AbortOnBase64DecodingErrors);const QString candidate=QString::fromUtf8(decoded).trimmed();return candidate.contains(QStringLiteral("://"))?candidate:text;}
 bool copyDirectoryTree(const QString& sourcePath,const QString& destinationPath){
     const QDir source(sourcePath);
-    if(!source.exists())return true;
     if(!QDir().mkpath(destinationPath))return false;
+    if(!source.exists())return true;
     const auto entries=source.entryInfoList(QDir::NoDotAndDotDot|QDir::AllEntries,QDir::DirsFirst|QDir::Name);
     for(const auto& entry:entries){
         const QString destination=QDir(destinationPath).filePath(entry.fileName());
@@ -329,8 +329,9 @@ void MainWindow::restoreData(){
         if(!manifestFile.open(QIODevice::ReadOnly)){QMessageBox::warning(this,QStringLiteral("Invalid backup"),QStringLiteral("The backup files folder has no readable manifest."));return;}
         QJsonParseError manifestError;const auto manifestDoc=QJsonDocument::fromJson(manifestFile.readAll(),&manifestError);
         const auto manifest=manifestDoc.object();
-        if(manifestError.error!=QJsonParseError::NoError||manifest.value(QStringLiteral("format")).toString()!=QStringLiteral("CoreDeckBackup")||manifest.value(QStringLiteral("formatVersion")).toInt()!=1){
-            QMessageBox::warning(this,QStringLiteral("Invalid backup"),QStringLiteral("The accompanying files folder is not a supported CoreDeck backup."));return;
+        if(manifestError.error!=QJsonParseError::NoError||manifest.value(QStringLiteral("format")).toString()!=QStringLiteral("CoreDeckBackup")||manifest.value(QStringLiteral("formatVersion")).toInt()!=1||
+           !QDir(QDir(sourceFiles).filePath(QStringLiteral("instances"))).exists()||!QDir(QDir(sourceFiles).filePath(QStringLiteral("settings"))).exists()){
+            QMessageBox::warning(this,QStringLiteral("Invalid backup"),QStringLiteral("The accompanying files folder is incomplete or is not a supported CoreDeck backup."));return;
         }
     }
     if(QFileInfo(source).absoluteFilePath()==QFileInfo(databasePath_).absoluteFilePath()){QMessageBox::warning(this,QStringLiteral("Invalid backup"),QStringLiteral("Select a backup file, not the active database."));return;}
