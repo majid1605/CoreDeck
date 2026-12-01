@@ -472,6 +472,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     profilesOverviewTable_->verticalHeader()->hide();profilesOverviewTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     profilesOverviewTable_->setSelectionMode(QAbstractItemView::SingleSelection);profilesOverviewTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     profilesLayout->addWidget(profilesOverviewTable_,1);
+    connect(profilesOverviewTable_,&QTableWidget::cellDoubleClicked,this,[this](int row,int){
+        if(row<0||!profilesOverviewTable_->item(row,0))return;
+        const QString id=profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString();
+        for(int i=7;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);return;}
+    });
     auto* profileActions=new QHBoxLayout;
     auto* openProfileButton=new QPushButton(QStringLiteral("Open Profile"),profilesPage);
     auto* duplicateProfileButton=new QPushButton(QStringLiteral("Duplicate"),profilesPage);
