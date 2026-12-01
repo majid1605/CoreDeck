@@ -1,5 +1,6 @@
 #include "ui/main_window.h"
 #include "core/share_link_parser.h"
+#include "core/subscription_payload_decoder.h"
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
 #include "core/singbox_adapter.h"
@@ -87,7 +88,7 @@ bool validateLocalInboundPorts(const QJsonDocument& document,const Instance& ins
     if(!socksFound||!httpFound){if(error)*error=QStringLiteral("Custom JSON must keep this Instance's loopback SOCKS and HTTP inbounds on ports %1 and %2.").arg(instance.socksPort).arg(instance.httpPort);return false;}
     return true;
 }
-QString decodeSubscriptionPayload(const QByteArray& data){QString text=QString::fromUtf8(data).trimmed();if(text.contains(QStringLiteral("://")))return text;QByteArray encoded=text.toLatin1();while(encoded.size()%4!=0)encoded.append('=');const QByteArray decoded=QByteArray::fromBase64(encoded,QByteArray::Base64UrlEncoding|QByteArray::AbortOnBase64DecodingErrors);const QString candidate=QString::fromUtf8(decoded).trimmed();return candidate.contains(QStringLiteral("://"))?candidate:text;}
+
 bool copyDirectoryTree(const QString& sourcePath,const QString& destinationPath){
     const QDir source(sourcePath);
     if(!QDir().mkpath(destinationPath))return false;
@@ -684,7 +685,7 @@ void MainWindow::fetchSubscription(const Subscription& subscription){
         const auto current=profileRepository_->subscriptions(subscription.profileId);
         const auto active=std::find_if(current.cbegin(),current.cend(),[&](const Subscription& item){return item.id==subscription.id;});
         if(active==current.cend()||!active->enabled||active->url!=subscription.url)return;
-        const QString payload=decodeSubscriptionPayload(data);ShareLinkParser parser;
+        const QString payload=SubscriptionPayloadDecoder::decode(data);ShareLinkParser parser;
         const auto parsed=parser.parseMany(payload,subscription.profileId);QList<Server> valid;
         for(const auto& item:parsed)if(item.server){
             Server server=*item.server;
