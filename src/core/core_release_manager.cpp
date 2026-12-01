@@ -113,10 +113,23 @@ bool CoreReleaseManager::installLatest(QWidget* parent,CoreType type,const QStri
     const QString archivePath=staging.filePath(selected.name);QFile archiveFile(archivePath);
     if(!archiveFile.open(QIODevice::WriteOnly)||archiveFile.write(archive)!=archive.size()){if(error)*error=QStringLiteral("Cannot save verified release archive.");return false;}
     archiveFile.close();progress.setLabelText(QStringLiteral("Extracting and validating core…"));progress.setValue(30);QCoreApplication::processEvents();
-    QProcess extractor;extractor.setWorkingDirectory(staging.path());extractor.start(QStringLiteral("tar"),{QStringLiteral("-xf"),archivePath});
+    QProcess extractor;extractor.setWorkingDirectory(staging.path());
+#ifdef Q_OS_WIN
+    extractor.start(QStringLiteral("tar"),{QStringLiteral("-xf"),archivePath});
+#else
+    if(selected.name.endsWith(QStringLiteral(".zip"),Qt::CaseInsensitive))
+        extractor.start(QStringLiteral("unzip"),{QStringLiteral("-q"),archivePath,QStringLiteral("-d"),staging.path()});
+    else
+        extractor.start(QStringLiteral("tar"),{QStringLiteral("-xf"),archivePath});
+#endif
     if(!extractor.waitForStarted(5000)||!extractor.waitForFinished(120000)||extractor.exitStatus()!=QProcess::NormalExit||extractor.exitCode()!=0){
         if(extractor.state()!=QProcess::NotRunning){extractor.kill();extractor.waitForFinished();}
-        if(error)*error=QStringLiteral("Archive extraction failed. Install the system 'tar' utility and retry: %1").arg(QString::fromLocal8Bit(extractor.readAllStandardError()));return false;
+#ifdef Q_OS_WIN
+        const QString extractorHint=QStringLiteral("the Windows tar utility");
+#else
+        const QString extractorHint=selected.name.endsWith(QStringLiteral(".zip"),Qt::CaseInsensitive)?QStringLiteral("the unzip utility"):QStringLiteral("the tar utility");
+#endif
+        if(error)*error=QStringLiteral("Archive extraction failed. Ensure %1 is installed and retry: %2").arg(extractorHint,QString::fromLocal8Bit(extractor.readAllStandardError()));return false;
     }
 #ifdef Q_OS_WIN
     const QString executableName=type==CoreType::Xray?QStringLiteral("xray.exe"):QStringLiteral("sing-box.exe");
