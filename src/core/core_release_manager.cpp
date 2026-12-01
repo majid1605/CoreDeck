@@ -14,6 +14,7 @@
 #include <QNetworkRequest>
 #include <QProgressDialog>
 #include <QProcess>
+#include <QSaveFile>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QWidget>
@@ -148,6 +149,20 @@ bool CoreReleaseManager::installLatest(QWidget* parent,CoreType type,const QStri
         if(error)*error=QStringLiteral("The extracted core failed its version check: %1").arg(QString::fromLocal8Bit(version.readAllStandardOutput()+version.readAllStandardError()));return false;
     }
     const QString output=QString::fromLocal8Bit(version.readAllStandardOutput()+version.readAllStandardError()).trimmed();
+    if(type==CoreType::Xray){
+        for(const QString& dataName:{QStringLiteral("geoip.dat"),QStringLiteral("geosite.dat")}){
+            QDirIterator dataIterator(staging.path(),QStringList{dataName},QDir::Files,QDirIterator::Subdirectories);
+            if(!dataIterator.hasNext())continue;
+            QFile source(dataIterator.next());
+            if(!source.open(QIODevice::ReadOnly)){if(error)*error=QStringLiteral("Cannot read Xray data file %1: %2").arg(dataName,source.errorString());return false;}
+            const QByteArray contents=source.readAll();
+            if(source.error()!=QFile::NoError){if(error)*error=QStringLiteral("Cannot read complete Xray data file %1: %2").arg(dataName,source.errorString());return false;}
+            QSaveFile destination(QDir(destinationDirectory).filePath(dataName));
+            if(!destination.open(QIODevice::WriteOnly)||destination.write(contents)!=contents.size()||!destination.commit()){
+                if(error)*error=QStringLiteral("Cannot install Xray data file %1: %2").arg(dataName,destination.errorString());return false;
+            }
+        }
+    }
     progress.setLabelText(QStringLiteral("Installing verified core…"));progress.setValue(80);QCoreApplication::processEvents();
     const QString target=QDir(destinationDirectory).filePath(executableName);const QString backup=target+QStringLiteral(".previous");
     if(QFileInfo::exists(backup)&&!QFile::remove(backup)){if(error)*error=QStringLiteral("Cannot remove previous core backup: %1").arg(backup);return false;}
