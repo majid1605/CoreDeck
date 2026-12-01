@@ -2,6 +2,8 @@
 #include "core/share_link_parser.h"
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
+#include "core/singbox_adapter.h"
+#include "core/singbox_config_builder.h"
 #include "runtime/latency_probe.h"
 #include "runtime/rotating_log.h"
 #include "infrastructure/storage_paths.h"
@@ -63,6 +65,7 @@
 #include <QToolBar>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QScrollArea>
 
 namespace coredeck {
 namespace {
@@ -181,7 +184,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     addMenu->addAction(addProfileAction);
     addMenu->addSeparator();
     auto* addServerMenu=addMenu->addMenu(QStringLiteral("Server"));
-    const QStringList supportedProtocols{QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http")};
+    const QStringList supportedProtocols{QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("anytls"),QStringLiteral("naive")};
     const QList<QPair<QString,QString>> serverTypes{
         {QStringLiteral("VLESS"),QStringLiteral("vless")},
         {QStringLiteral("VMess"),QStringLiteral("vmess")},
@@ -200,7 +203,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const bool supported=supportedProtocols.contains(type.second);
         item->setEnabled(supported);
         if(supported)connect(item,&QAction::triggered,this,[this,protocol=type.second]{addServer(protocol);});
-        else item->setToolTip(QStringLiteral("The editor and core adapter for this protocol are not implemented yet."));
+        else item->setToolTip(type.second==QStringLiteral("wireguard")?QStringLiteral("Requires modern sing-box Endpoint routing; not available yet."):QStringLiteral("Protocol adapter is not implemented."));
     }
     addMenu->addAction(importAction);
     addMenu->addAction(addSubscriptionAction);
@@ -385,10 +388,11 @@ QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->cur
 void MainWindow::refreshProfileServers(const QUuid& id){if(!profileRepository_)return;auto* t=profileTables_.value(id.toString(QUuid::WithoutBraces),nullptr);if(!t)return;const auto list=profileRepository_->servers(id);t->setRowCount(list.size());for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.protocol));t->setItem(r,2,new QTableWidgetItem(x.address));t->setItem(r,3,new QTableWidgetItem(QString::number(x.port)));t->setItem(r,4,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));t->setItem(r,5,new QTableWidgetItem(latencyResults_.value(x.id,QStringLiteral("Not tested"))));t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));}}
 void MainWindow::refreshProfileSubscriptions(const QUuid& id){if(!profileRepository_)return;auto* t=subscriptionTables_.value(id.toString(QUuid::WithoutBraces),nullptr);if(!t)return;const auto list=profileRepository_->subscriptions(id);t->setRowCount(list.size());for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.url));t->setItem(r,2,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));t->setItem(r,3,new QTableWidgetItem(QString::number(x.updateIntervalMinutes)));t->setItem(r,4,new QTableWidgetItem(x.lastUpdatedUtc));t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));}}
 bool MainWindow::editServerDialog(Server& server,bool creating){
-    QDialog dialog(this);dialog.setWindowTitle(creating?QStringLiteral("Add Server"):QStringLiteral("Edit Server"));dialog.resize(560,640);
-    auto* outer=new QVBoxLayout(&dialog);auto* form=new QFormLayout;outer->addLayout(form);
+    QDialog dialog(this);dialog.setWindowTitle(creating?QStringLiteral("Add Server"):QStringLiteral("Edit Server"));dialog.resize(650,720);
+    auto* outer=new QVBoxLayout(&dialog);auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
+    auto* formPage=new QWidget(scroll);auto* form=new QFormLayout(formPage);form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);scroll->setWidget(formPage);outer->addWidget(scroll,1);
     QLineEdit name(&dialog),address(&dialog);QComboBox protocol(&dialog);QSpinBox port(&dialog);
-    protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http")});
+    protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("hysteria2"),QStringLiteral("wireguard"),QStringLiteral("tuic"),QStringLiteral("anytls"),QStringLiteral("naive")});
     name.setText(server.name);address.setText(server.address);port.setRange(1,65535);port.setValue(server.port?server.port:443);protocol.setCurrentText(server.protocol.isEmpty()?QStringLiteral("vless"):server.protocol);
     form->addRow(QStringLiteral("Name"),&name);form->addRow(QStringLiteral("Protocol"),&protocol);form->addRow(QStringLiteral("Server address"),&address);form->addRow(QStringLiteral("Port"),&port);
     QJsonParseError jsonError;const auto initialDoc=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&jsonError);const QJsonObject initial=jsonError.error==QJsonParseError::NoError&&initialDoc.isObject()?initialDoc.object():QJsonObject{};
