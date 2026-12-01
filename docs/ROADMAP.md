@@ -58,7 +58,7 @@
 - [x] Portable Linux and Windows relocated-launch smoke tests in CI; [ ] restart persistence and first-run data-isolation tests.
 - [x] Complete backup bundle of SQLite + per-Instance generated/override JSON + logs + application settings, with manifest validation and pre-restore file/database safety copies.
 - [x] Versioned schema migration registry for Instance (v1) and Profile/Subscription (v2) storage.
-- [ ] Migration rollback tests and transactional migration runner.
+- [x] Transactional Instance and Profile/Subscription schema upgrades with automatic rollback on failure and regression tests for partial-upgrade failures.
 - [x] Linux and Windows portable build, unit-test, relocated-launch and artifact packaging checks in CI.
 - [ ] Long-running end-to-end tests and performance profiling.
 
