@@ -606,8 +606,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(trafficSearch,&QLineEdit::textChanged,this,[this](const QString& query){applyTableFilter(trafficTable_,query);});
     connect(trafficTable_,&QTableWidget::cellDoubleClicked,this,[this](int row,int){
         if(row<0||row>=trafficTable_->rowCount()||!trafficTable_->item(row,0))return;
-        const QString name=trafficTable_->item(row,0)->text();
-        for(int i=0;i<instanceTable_->rowCount();++i)if(instanceTable_->item(i,0)->text()==name){instanceTable_->setCurrentCell(i,0);workspaceTabs_->setCurrentIndex(1);return;}
+        const QString id=trafficTable_->item(row,0)->data(Qt::UserRole).toString();
+        for(int i=0;i<instanceTable_->rowCount();++i)if(instanceTable_->item(i,0)->data(Qt::UserRole).toString()==id){instanceTable_->setCurrentCell(i,0);workspaceTabs_->setCurrentIndex(1);return;}
     });
     trafficLayout->addWidget(trafficTable_,1);workspaceTabs_->addTab(trafficPage,QStringLiteral("Traffic Monitor"));
 
@@ -841,7 +841,7 @@ void MainWindow::refreshInstances(){
         trafficTable_->setRowCount(list.size());
         for(int row=0;row<list.size();++row){
             const auto& item=list.at(row);const auto totals=trafficCounters_.value(item.id);
-            trafficTable_->setItem(row,0,new QTableWidgetItem(item.name));
+            trafficTable_->setItem(row,0,new QTableWidgetItem(item.name));trafficTable_->item(row,0)->setData(Qt::UserRole,item.id.toString(QUuid::WithoutBraces));
             trafficTable_->setItem(row,1,new QTableWidgetItem(instanceStateName(item.state)));
             const auto rates=trafficRates_.value(item.id);
             const bool hasStats=item.coreType==CoreType::Xray;
