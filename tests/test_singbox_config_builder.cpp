@@ -44,13 +44,26 @@ private slots:
         QCOMPARE(out.value(QStringLiteral("type")).toString(),QStringLiteral("naive"));
         QCOMPARE(out.value(QStringLiteral("extra_headers")).toObject().value(QStringLiteral("X-Test")).toString(),QStringLiteral("yes"));
     }
-    void rejectsMissingCredentialsAndWireGuardUntilEndpointRouting() {
+    void rejectsMissingCredentialsAndMalformedWireGuardKeys() {
         Instance instance;instance.name=QStringLiteral("Invalid");
         Server server;server.protocol=QStringLiteral("tuic");server.address=QStringLiteral("edge.example.org");server.port=443;server.settingsJson=QStringLiteral("{}");
         QVERIFY(!SingBoxConfigBuilder().build(instance,server).ok);
         server.protocol=QStringLiteral("wireguard");server.settingsJson=QStringLiteral(R"({"privateKey":"private","peerPublicKey":"public","localAddress":"10.0.0.2/32"})");
         const auto result=SingBoxConfigBuilder().build(instance,server);
-        QVERIFY(!result.ok);QVERIFY(result.error.contains(QStringLiteral("Endpoint API")));
+        QVERIFY(!result.ok);QVERIFY(result.error.contains(QStringLiteral("32-byte")));
+    }
+    void buildsWireGuardUserspaceEndpoint() {
+        Instance instance;instance.name=QStringLiteral("WireGuard");
+        Server server;server.protocol=QStringLiteral("wireguard");server.address=QStringLiteral("wg.example.org");server.port=51820;
+        server.settingsJson=QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32, fd00::2/128","allowedIPs":"0.0.0.0/0, ::/0","keepalive":"25","mtu":"1408"})");
+        const auto result=SingBoxConfigBuilder().build(instance,server);
+        QVERIFY2(result.ok,qPrintable(result.error));
+        const auto root=result.document.object();
+        const auto endpoint=root.value(QStringLiteral("endpoints")).toArray().first().toObject();
+        QCOMPARE(endpoint.value(QStringLiteral("type")).toString(),QStringLiteral("wireguard"));
+        QVERIFY(!endpoint.value(QStringLiteral("system")).toBool(true));
+        QCOMPARE(endpoint.value(QStringLiteral("peers")).toArray().first().toObject().value(QStringLiteral("port")).toInt(),51820);
+        QCOMPARE(root.value(QStringLiteral("route")).toObject().value(QStringLiteral("final")).toString(),QStringLiteral("wg-endpoint"));
     }
     void buildsOrderedMultiHopChain() {
         Instance instance;instance.name=QStringLiteral("Chain");
