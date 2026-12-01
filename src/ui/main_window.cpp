@@ -449,9 +449,16 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     profileActions->addWidget(editProfileButton);profileActions->addWidget(deleteProfileButton);profileActions->addStretch();
     profilesLayout->addLayout(profileActions);
     connect(openProfileButton,&QPushButton::clicked,this,[this]{const int row=profilesOverviewTable_->currentRow();if(row<0)return;const QString id=profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString();for(int i=0;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);return;}});
-    connect(duplicateProfileButton,&QPushButton::clicked,this,[this]{duplicateSelectedProfile();});
-    connect(editProfileButton,&QPushButton::clicked,this,[this]{editSelectedProfile();});
-    connect(deleteProfileButton,&QPushButton::clicked,this,[this]{deleteSelectedProfile();});
+    const auto activateProfileSelection=[this]{
+        const int row=profilesOverviewTable_?profilesOverviewTable_->currentRow():-1;
+        if(row<0||!profilesOverviewTable_->item(row,0))return false;
+        const QString id=profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString();
+        for(int i=7;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);return true;}
+        return false;
+    };
+    connect(duplicateProfileButton,&QPushButton::clicked,this,[this,activateProfileSelection]{if(activateProfileSelection())duplicateSelectedProfile();});
+    connect(editProfileButton,&QPushButton::clicked,this,[this,activateProfileSelection]{if(activateProfileSelection())editSelectedProfile();});
+    connect(deleteProfileButton,&QPushButton::clicked,this,[this,activateProfileSelection]{if(activateProfileSelection())deleteSelectedProfile();});
     profilesOverviewTable_->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(profilesOverviewTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=profilesOverviewTable_->rowAt(point.y());if(row<0)return;profilesOverviewTable_->selectRow(row);QMenu menu(this);auto* open=menu.addAction(QStringLiteral("Open Profile"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate"));auto* edit=menu.addAction(QStringLiteral("Edit"));auto* remove=menu.addAction(QStringLiteral("Delete"));const auto* chosen=menu.exec(profilesOverviewTable_->viewport()->mapToGlobal(point));if(chosen==open){const int r=profilesOverviewTable_->currentRow();const QString id=profilesOverviewTable_->item(r,0)->data(Qt::UserRole).toString();for(int i=0;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);break;}}else if(chosen==duplicate)duplicateSelectedProfile();else if(chosen==edit)editSelectedProfile();else if(chosen==remove)deleteSelectedProfile();});
     workspaceTabs_->addTab(profilesPage,QStringLiteral("Profiles"));
@@ -890,7 +897,7 @@ void MainWindow::deleteSelectedProfile(){
     if(QMessageBox::question(this,QStringLiteral("Delete Profile"),QStringLiteral("Delete this Profile and all of its servers and subscriptions?"))!=QMessageBox::Yes)return;
     if(!profileRepository_->removeProfile(id)){QMessageBox::warning(this,QStringLiteral("Cannot delete Profile"),profileRepository_->lastError());return;}
     const QString key=id.toString(QUuid::WithoutBraces);profileTables_.remove(key);subscriptionTables_.remove(key);
-    for(int i=1;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();break;}
+    for(int i=7;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();break;}refreshInstances();
 }
 
 void MainWindow::addProfileTab(const Profile& profile){auto* page=new QWidget(workspaceTabs_);auto* outer=new QVBoxLayout(page);auto* tabs=new QTabWidget(page);auto make=[tabs](const QStringList& headers){auto* t=new QTableWidget(tabs);t->setColumnCount(headers.size());t->setHorizontalHeaderLabels(headers);t->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);t->setSelectionBehavior(QAbstractItemView::SelectRows);t->setSelectionMode(QAbstractItemView::SingleSelection);t->setEditTriggers(QAbstractItemView::NoEditTriggers);return t;};auto* servers=make({QStringLiteral("Server"),QStringLiteral("Protocol"),QStringLiteral("Address"),QStringLiteral("Port"),QStringLiteral("Enabled"),QStringLiteral("TCP latency")});connect(servers,&QTableWidget::cellDoubleClicked,this,[this](int,int){editSelectedServer();});
@@ -906,7 +913,7 @@ void MainWindow::addProfileTab(const Profile& profile){auto* page=new QWidget(wo
     tabs->addTab(serversPage,QStringLiteral("Servers"));tabs->addTab(subscriptionsPage,QStringLiteral("Subscriptions"));outer->addWidget(tabs);
     page->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));const QString key=profile.id.toString(QUuid::WithoutBraces);
     profileTables_.insert(key,servers);subscriptionTables_.insert(key,subs);profileServerSearches_.insert(key,serverSearch);profileSubscriptionSearches_.insert(key,subscriptionSearch);
-    workspaceTabs_->addTab(page,profile.name);refreshProfileServers(profile.id);refreshProfileSubscriptions(profile.id);}
+    workspaceTabs_->addTab(page,profile.name);refreshProfileServers(profile.id);refreshProfileSubscriptions(profile.id);refreshInstances();}
 void MainWindow::addProfile(){if(!profileRepository_)return;bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("New Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,{},&ok);if(!ok)return;Profile x;x.name=name;if(!profileRepository_->saveProfile(x)){QMessageBox::warning(this,QStringLiteral("Cannot create Profile"),profileRepository_->lastError());return;}addProfileTab(x);workspaceTabs_->setCurrentIndex(workspaceTabs_->count()-1);}
 QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->currentIndex()==0)return {};return QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());}
 void MainWindow::refreshProfileServers(const QUuid& id){
