@@ -302,21 +302,107 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* toolsMenu=menuBar()->addMenu(QStringLiteral("Tools"));auto* coreManagerAction=toolsMenu->addAction(QStringLiteral("Core Manager…"));connect(coreManagerAction,&QAction::triggered,this,[this]{manageCores();});toolsMenu->addSeparator();toolsMenu->addAction(buildChainAction);toolsMenu->addAction(editJsonAction);toolsMenu->addAction(viewLogsAction);toolsMenu->addAction(latencyAction);toolsMenu->addAction(tunnelTestAction);auto* batchTunnelAction=toolsMenu->addAction(QStringLiteral("Test all tunnels in Active Profile"));connect(batchTunnelAction,&QAction::triggered,this,[this]{testAllServerTunnels(activeProfileId());});toolsMenu->addSeparator();auto* dnsRoutingAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DriveNetIcon),QStringLiteral("DNS && Routing…"));connect(dnsRoutingAction,&QAction::triggered,this,[this]{editDnsRouting();});auto* backupAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogSaveButton),QStringLiteral("Backup Data…"));connect(backupAction,&QAction::triggered,this,[this]{backupData();});auto* restoreAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogOpenButton),QStringLiteral("Restore Backup…"));connect(restoreAction,&QAction::triggered,this,[this]{restoreData();});
     auto* helpMenu=menuBar()->addMenu(QStringLiteral("Help"));auto* aboutAction=helpMenu->addAction(QStringLiteral("About CoreDeck"));connect(aboutAction,&QAction::triggered,this,[this]{QMessageBox::about(this,QStringLiteral("About CoreDeck"),QStringLiteral("CoreDeck — independent multi-Instance proxy client\nC++20 · Qt 6 · Xray runtime"));});
 
-    workspaceTabs_=new QTabWidget(this);if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<=0)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);auto* rename=menu.addAction(QStringLiteral("Rename Profile…"));auto* remove=menu.addAction(QStringLiteral("Delete Profile"));menu.addSeparator();auto* test=menu.addAction(QStringLiteral("Test all servers"));auto* duplicate=menu.addAction(style()->standardIcon(QStyle::SP_FileDialogNewFolder),QStringLiteral("Duplicate Profile"));auto* tunnelTest=menu.addAction(QStringLiteral("Test all server tunnels"));const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==rename)editSelectedProfile();else if(selected==remove)deleteSelectedProfile();else if(selected==test)testAllServerLatencies(activeProfileId());else if(selected==tunnelTest)testAllServerTunnels(activeProfileId());else if(selected==duplicate)duplicateSelectedProfile();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);auto* start=menu.addAction(style()->standardIcon(QStyle::SP_MediaPlay),QStringLiteral("Start"));auto* stop=menu.addAction(style()->standardIcon(QStyle::SP_MediaStop),QStringLiteral("Stop"));auto* restart=menu.addAction(style()->standardIcon(QStyle::SP_BrowserReload),QStringLiteral("Restart"));menu.addSeparator();auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate Instance"));auto* dns=menu.addAction(QStringLiteral("DNS && Routing…"));auto* autoStart=menu.addAction(QStringLiteral("Toggle Auto-start"));menu.addSeparator();auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove Instance"));const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);auto* dashboardLayout=new QVBoxLayout(dashboardPage);dashboardLayout->setContentsMargins(14,14,14,14);dashboardLayout->setSpacing(14);
+    workspaceTabs_=new QTabWidget(this);if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<=0)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);auto* rename=menu.addAction(QStringLiteral("Rename Profile…"));auto* remove=menu.addAction(QStringLiteral("Delete Profile"));menu.addSeparator();auto* test=menu.addAction(QStringLiteral("Test all servers"));auto* duplicate=menu.addAction(style()->standardIcon(QStyle::SP_FileDialogNewFolder),QStringLiteral("Duplicate Profile"));auto* tunnelTest=menu.addAction(QStringLiteral("Test all server tunnels"));const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==rename)editSelectedProfile();else if(selected==remove)deleteSelectedProfile();else if(selected==test)testAllServerLatencies(activeProfileId());else if(selected==tunnelTest)testAllServerTunnels(activeProfileId());else if(selected==duplicate)duplicateSelectedProfile();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);auto* start=menu.addAction(style()->standardIcon(QStyle::SP_MediaPlay),QStringLiteral("Start"));auto* stop=menu.addAction(style()->standardIcon(QStyle::SP_MediaStop),QStringLiteral("Stop"));auto* restart=menu.addAction(style()->standardIcon(QStyle::SP_BrowserReload),QStringLiteral("Restart"));menu.addSeparator();auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate Instance"));auto* dns=menu.addAction(QStringLiteral("DNS && Routing…"));auto* autoStart=menu.addAction(QStringLiteral("Toggle Auto-start"));menu.addSeparator();auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove Instance"));const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
+    auto* dashboardLayout=new QVBoxLayout(dashboardPage);
+    dashboardLayout->setContentsMargins(18,18,18,18);
+    dashboardLayout->setSpacing(16);
+    auto* dashboardHeading=new QHBoxLayout;
+    auto* dashboardTitle=new QLabel(QStringLiteral("Dashboard"),dashboardPage);
+    dashboardTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));
+    auto* dashboardSubtitle=new QLabel(QStringLiteral("Overview of your independent proxy instances"),dashboardPage);
+    dashboardSubtitle->setStyleSheet(QStringLiteral("color:#8995a5;font-size:11px;"));
+    auto* headingText=new QVBoxLayout;headingText->setSpacing(3);headingText->addWidget(dashboardTitle);headingText->addWidget(dashboardSubtitle);
+    dashboardHeading->addLayout(headingText);dashboardHeading->addStretch();
+    auto* addInstanceButton=new QPushButton(QStringLiteral("+ New Instance"),dashboardPage);
+    connect(addInstanceButton,&QPushButton::clicked,this,[this]{addInstance();});dashboardHeading->addWidget(addInstanceButton);
+    dashboardLayout->addLayout(dashboardHeading);
     auto* summaryRow=new QHBoxLayout;summaryRow->setSpacing(12);
-    auto makeSummaryCard=[&](const QString& heading,QLabel** valueLabel){auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));card->setStyleSheet(QStringLiteral("QFrame#summaryCard{background:#142236;border:1px solid #2b4058;border-radius:12px;}"));auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,12,16,12);auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:#9fb3c8;font-size:12px;font-weight:600;border:0;"));*valueLabel=new QLabel(QStringLiteral("0"),card);(*valueLabel)->setStyleSheet(QStringLiteral("color:#f1f7fc;font-size:24px;font-weight:700;border:0;"));layout->addWidget(title);layout->addWidget(*valueLabel);summaryRow->addWidget(card,1);};
-    makeSummaryCard(QStringLiteral("INSTANCES"),&instancesSummaryLabel_);makeSummaryCard(QStringLiteral("RUNNING"),&runningSummaryLabel_);makeSummaryCard(QStringLiteral("PROFILES"),&profilesSummaryLabel_);makeSummaryCard(QStringLiteral("SAVED SERVERS"),&serversSummaryLabel_);
-    auto* instanceSearchRow=new QHBoxLayout;auto* instanceSearchLabel=new QLabel(QStringLiteral("FILTER INSTANCES"),dashboardPage);
-    instanceSearchLabel->setStyleSheet(QStringLiteral("color:#9fb3c8;font-size:11px;font-weight:700;"));
-    instanceSearch_=new QLineEdit(dashboardPage);instanceSearch_->setClearButtonEnabled(true);
-    instanceSearch_->setPlaceholderText(QStringLiteral("Search by Instance, Core, Profile, server, port or status…"));
-    instanceSearchRow->addWidget(instanceSearchLabel);instanceSearchRow->addWidget(instanceSearch_,1);
+    auto makeSummaryCard=[&](const QString& heading,QLabel** valueLabel){
+        auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));
+        auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,13,16,13);layout->setSpacing(5);
+        auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:#8f9baa;font-size:10px;font-weight:700;"));
+        *valueLabel=new QLabel(QStringLiteral("0"),card);(*valueLabel)->setStyleSheet(QStringLiteral("color:#e8edf5;font-size:23px;font-weight:700;"));
+        layout->addWidget(title);layout->addWidget(*valueLabel);summaryRow->addWidget(card,1);
+    };
+    makeSummaryCard(QStringLiteral("INSTANCES"),&instancesSummaryLabel_);
+    makeSummaryCard(QStringLiteral("RUNNING"),&runningSummaryLabel_);
+    makeSummaryCard(QStringLiteral("PROFILES"),&profilesSummaryLabel_);
+    makeSummaryCard(QStringLiteral("SAVED SERVERS"),&serversSummaryLabel_);
+    dashboardLayout->addLayout(summaryRow);
+    auto* instanceSection=new QFrame(dashboardPage);instanceSection->setObjectName(QStringLiteral("summaryCard"));
+    auto* instanceSectionLayout=new QVBoxLayout(instanceSection);instanceSectionLayout->setContentsMargins(14,13,14,14);instanceSectionLayout->setSpacing(10);
+    auto* instanceSectionHeader=new QHBoxLayout;
+    auto* instanceSectionTitle=new QLabel(QStringLiteral("INSTANCES"),instanceSection);
+    instanceSectionTitle->setStyleSheet(QStringLiteral("font-weight:700;color:#c5ced9;font-size:11px;"));
+    instanceSectionHeader->addWidget(instanceSectionTitle);instanceSectionHeader->addStretch();
+    instanceSearch_=new QLineEdit(instanceSection);instanceSearch_->setObjectName(QStringLiteral("instanceSearch"));
+    instanceSearch_->setMaximumWidth(310);instanceSearch_->setClearButtonEnabled(true);
+    instanceSearch_->setPlaceholderText(QStringLiteral("Search instances, profiles, servers or ports…"));
+    instanceSectionHeader->addWidget(instanceSearch_);instanceSectionLayout->addLayout(instanceSectionHeader);
+    instanceTable_->setParent(instanceSection);instanceSectionLayout->addWidget(instanceTable_,1);
+    dashboardLayout->addWidget(instanceSection,1);
     connect(instanceSearch_,&QLineEdit::textChanged,this,[this](const QString& query){
-        applyTableFilter(instanceTable_,query);
-        const int row=instanceTable_->currentRow();
+        applyTableFilter(instanceTable_,query);const int row=instanceTable_->currentRow();
         if(row>=0&&instanceTable_->isRowHidden(row)){instanceTable_->clearSelection();instanceTable_->setCurrentCell(-1,0);}
     });
-    dashboardLayout->addLayout(summaryRow);dashboardLayout->addLayout(instanceSearchRow);dashboardLayout->addWidget(instanceTable_,1);workspaceTabs_->addTab(dashboardPage,QStringLiteral("Dashboard"));setCentralWidget(workspaceTabs_);statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));refreshInstances();
+    workspaceTabs_->addTab(dashboardPage,QStringLiteral("Dashboard"));
+
+    auto* shell=new QWidget(this);auto* shellLayout=new QHBoxLayout(shell);
+    shellLayout->setContentsMargins(12,10,12,10);shellLayout->setSpacing(12);
+    auto* sidebar=new QFrame(shell);sidebar->setObjectName(QStringLiteral("coredeckSidebar"));sidebar->setFixedWidth(224);
+    auto* sidebarLayout=new QVBoxLayout(sidebar);sidebarLayout->setContentsMargins(10,12,10,12);sidebarLayout->setSpacing(8);
+    auto* activeCard=new QFrame(sidebar);activeCard->setObjectName(QStringLiteral("activeInstanceCard"));
+    auto* activeLayout=new QVBoxLayout(activeCard);activeLayout->setContentsMargins(11,10,11,11);activeLayout->setSpacing(8);
+    auto* activeHeading=new QHBoxLayout;
+    auto* activeCaption=new QLabel(QStringLiteral("ACTIVE INSTANCE"),activeCard);
+    activeCaption->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:#9aa5b3;"));
+    activeInstanceStatus_=new QLabel(QStringLiteral("STOPPED"),activeCard);activeInstanceStatus_->setObjectName(QStringLiteral("activeInstanceStatus"));
+    activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:#d4a84e;"));
+    activeHeading->addWidget(activeCaption);activeHeading->addStretch();activeHeading->addWidget(activeInstanceStatus_);activeLayout->addLayout(activeHeading);
+    activeInstanceSelector_=new QComboBox(activeCard);activeInstanceSelector_->setObjectName(QStringLiteral("activeInstanceSelector"));
+    activeInstanceSelector_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);activeInstanceSelector_->setMinimumContentsLength(16);
+    activeLayout->addWidget(activeInstanceSelector_);
+    activeInstanceMeta_=new QLabel(QStringLiteral("SOCKS: —     HTTP: —"),activeCard);
+    activeInstanceMeta_->setStyleSheet(QStringLiteral("font-size:10px;color:#8f9baa;"));activeLayout->addWidget(activeInstanceMeta_);
+    auto* activeButtons=new QHBoxLayout;
+    auto* activeStart=new QPushButton(QStringLiteral("Start"),activeCard);
+    auto* activeStop=new QPushButton(QStringLiteral("Stop"),activeCard);
+    auto* activeRestart=new QPushButton(QStringLiteral("↻"),activeCard);activeRestart->setMaximumWidth(36);
+    activeButtons->addWidget(activeStart,1);activeButtons->addWidget(activeStop,1);activeButtons->addWidget(activeRestart);activeLayout->addLayout(activeButtons);
+    sidebarLayout->addWidget(activeCard);
+    connect(activeInstanceSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int index){
+        if(index<0||!instanceTable_)return;const QUuid id(activeInstanceSelector_->itemData(index).toString());
+        for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){instanceTable_->setCurrentCell(row,0);break;}
+    });
+    connect(activeStart,&QPushButton::clicked,this,[this]{startSelectedInstance();});
+    connect(activeStop,&QPushButton::clicked,this,[this]{stopSelectedInstance();});
+    connect(activeRestart,&QPushButton::clicked,this,[this]{restartSelectedInstance();});
+    auto addNavigationButton=[&](const QString& label,const QString& objectName,auto callback){
+        auto* button=new QPushButton(label,sidebar);button->setObjectName(objectName);button->setProperty("navButton",true);
+        button->setCursor(Qt::PointingHandCursor);button->setMinimumHeight(36);
+        button->setStyleSheet(QStringLiteral("QPushButton{background:transparent;border:1px solid transparent;text-align:left;padding:8px 11px;color:#aab4c1;font-weight:500;}QPushButton:hover{background:#202a36;border-color:#2b3948;color:#edf2f7;}"));
+        connect(button,&QPushButton::clicked,this,[callback]{callback();});sidebarLayout->addWidget(button);return button;
+    };
+    auto* dashboardNav=addNavigationButton(QStringLiteral("◉   Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
+    addNavigationButton(QStringLiteral("▤   Instances"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(0);if(instanceTable_)instanceTable_->setFocus();});
+    addNavigationButton(QStringLiteral("▣   Servers"),QStringLiteral("navServers"),[this]{if(workspaceTabs_->count()>1)workspaceTabs_->setCurrentIndex(1);else statusBar()->showMessage(QStringLiteral("Create or open a Profile to manage its servers."),5000);});
+    addNavigationButton(QStringLiteral("▱   Profiles"),QStringLiteral("navProfiles"),[this]{if(workspaceTabs_->count()>1)workspaceTabs_->setCurrentIndex(1);else addProfile();});
+    addNavigationButton(QStringLiteral("⑂   Proxy Chain"),QStringLiteral("navProxyChain"),[this]{buildChain();});
+    addNavigationButton(QStringLiteral("▦   Core Manager"),QStringLiteral("navCoreManager"),[this]{manageCores();});
+    addNavigationButton(QStringLiteral("⌁   Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(0);statusBar()->showMessage(QStringLiteral("Traffic counters are shown in the Instances table and runtime status."),6000);});
+    addNavigationButton(QStringLiteral("›_   Logs"),QStringLiteral("navLogs"),[this]{viewSelectedInstanceLogs();});
+    addNavigationButton(QStringLiteral("⚙   Settings"),QStringLiteral("navSettings"),[this]{editDnsRouting();});
+    sidebarLayout->addStretch();
+    auto* bulkButtons=new QHBoxLayout;
+    auto* startAllButton=new QPushButton(QStringLiteral("▶ Start All"),sidebar);
+    auto* stopAllButton=new QPushButton(QStringLiteral("■ Stop All"),sidebar);
+    startAllButton->setMinimumHeight(34);stopAllButton->setMinimumHeight(34);
+    bulkButtons->addWidget(startAllButton);bulkButtons->addWidget(stopAllButton);sidebarLayout->addLayout(bulkButtons);
+    connect(startAllButton,&QPushButton::clicked,this,[this]{startAllInstances();});
+    connect(stopAllButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
+    shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);setCentralWidget(shell);
+    dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);
+    
     if(repository_){const QUuid last(repository_->setting(QStringLiteral("last_active_instance")));for(int row=0;row<instanceTable_->rowCount();++row)if(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==last){instanceTable_->setCurrentCell(row,0);break;}}
     connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int row,int,int,int){if(repository_&&row>=0&&instanceTable_->item(row,0))repository_->setSetting(QStringLiteral("last_active_instance"),instanceTable_->item(row,0)->data(Qt::UserRole).toString());});
     loadProfiles();
