@@ -484,6 +484,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* profilesHeading=new QHBoxLayout;auto* profilesTitle=new QLabel(QStringLiteral("Profile Manager"),profilesPage);
     profilesTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));
     profilesHeading->addWidget(profilesTitle);profilesHeading->addStretch();
+    auto* profileSearch=new QLineEdit(profilesPage);profileSearch->setObjectName(QStringLiteral("profileSearch"));
+    profileSearch->setClearButtonEnabled(true);profileSearch->setMaximumWidth(280);profileSearch->setPlaceholderText(QStringLiteral("Search Profiles…"));
+    profilesHeading->addWidget(profileSearch);
     auto* addProfilePageButton=new QPushButton(QStringLiteral("+ New Profile"),profilesPage);
     connect(addProfilePageButton,&QPushButton::clicked,this,[this]{addProfile();});profilesHeading->addWidget(addProfilePageButton);
     profilesLayout->addLayout(profilesHeading);
@@ -493,6 +496,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     profilesOverviewTable_->verticalHeader()->hide();profilesOverviewTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     profilesOverviewTable_->setSelectionMode(QAbstractItemView::SingleSelection);profilesOverviewTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     profilesLayout->addWidget(profilesOverviewTable_,1);
+    connect(profileSearch,&QLineEdit::textChanged,this,[this](const QString& query){applyTableFilter(profilesOverviewTable_,query);});
     connect(profilesOverviewTable_,&QTableWidget::cellDoubleClicked,this,[this](int row,int){
         if(row<0||!profilesOverviewTable_->item(row,0))return;
         const QString id=profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString();
@@ -826,6 +830,7 @@ void MainWindow::refreshInstances(){
             if(profile.id.toString(QUuid::WithoutBraces)==selectedProfileId)selectedProfileRow=row;
         }
         if(selectedProfileRow>=0)profilesOverviewTable_->selectRow(selectedProfileRow);
+        if(auto* search=findChild<QLineEdit*>(QStringLiteral("profileSearch")))applyTableFilter(profilesOverviewTable_,search->text());
     }
     if(trafficTable_){
         trafficTable_->setRowCount(list.size());
