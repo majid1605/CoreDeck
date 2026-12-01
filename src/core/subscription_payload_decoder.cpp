@@ -17,8 +17,8 @@ bool containsShareLink(const QString& text){
 QString SubscriptionPayloadDecoder::decode(const QByteArray& payload){
     const QString raw=withoutBom(QString::fromUtf8(payload));
     if(raw.isEmpty()||containsShareLink(raw))return raw;
-    QByteArray encoded=raw.toLatin1();
-    encoded.removeIf([](char ch){return ch==' '||ch=='\t'||ch=='\r'||ch=='\n';});
+    const QByteArray source=raw.toLatin1();QByteArray encoded;encoded.reserve(source.size());
+    for(const char ch:source)if(ch!=' '&&ch!='\t'&&ch!='\r'&&ch!='\n')encoded.append(ch);
     if(encoded.isEmpty())return raw;
     while(encoded.size()%4!=0)encoded.append('=');
     QByteArray decoded=QByteArray::fromBase64(encoded,QByteArray::Base64UrlEncoding|QByteArray::AbortOnBase64DecodingErrors);
