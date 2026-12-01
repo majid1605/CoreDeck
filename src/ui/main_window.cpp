@@ -473,6 +473,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         if(activeInstanceMeta_)activeInstanceMeta_->setText(active?QStringLiteral("SOCKS:%1   HTTP:%2").arg(active->socksPort).arg(active->httpPort):QStringLiteral("SOCKS: —     HTTP: —"));
         if(activeInstanceStatus_){activeInstanceStatus_->setText(active?instanceStateName(active->state).toUpper():QStringLiteral("NO INSTANCE"));const QString color=active&&active->state==InstanceState::Running?QStringLiteral("#55c77a"):QStringLiteral("#9aa5b3");activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;").arg(color));}
     });
+    refreshInstances();
     loadProfiles();
     QTimer::singleShot(0,this,[this]{for(const auto& item:registry_.all())if(item.autoStart)startInstance(item.id,false);});
     QTimer::singleShot(10000,this,[this]{refreshDueSubscriptions();});
