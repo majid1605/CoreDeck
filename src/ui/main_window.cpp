@@ -757,6 +757,26 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         if(focusedInstanceHeader_)focusedInstanceHeader_->setText(active?QStringLiteral("●  Focused: %1  ·  %2  ·  SOCKS:%3").arg(active->name,coreTypeName(active->coreType)).arg(active->socksPort):QStringLiteral("●  Focused: —"));
         if(activeInstanceMeta_)activeInstanceMeta_->setText(active?QStringLiteral("SOCKS:%1   HTTP:%2").arg(active->socksPort).arg(active->httpPort):QStringLiteral("SOCKS: —     HTTP: —"));
         if(activeInstanceStatus_){activeInstanceStatus_->setText(active?instanceStateName(active->state).toUpper():QStringLiteral("NO INSTANCE"));const QString color=active&&active->state==InstanceState::Running?QStringLiteral("#55c77a"):QStringLiteral("#9aa5b3");activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;").arg(color));}
+        if(auto* outbound=findChild<QLabel*>(QStringLiteral("activeOutboundValue"))){
+            QString value=QStringLiteral("No server selected");
+            if(active&&!active->chainServerIds.isEmpty())value=QStringLiteral("Proxy Chain · %1 hops").arg(active->chainServerIds.size());
+            else if(active&&profileRepository_&&!active->serverId.isNull()){
+                const auto nodes=profileRepository_->servers(active->profileId);
+                const auto it=std::find_if(nodes.cbegin(),nodes.cend(),[&](const Server& server){return server.id==active->serverId;});
+                if(it!=nodes.cend())value=it->name+QStringLiteral(" · ")+it->protocol;
+            }
+            outbound->setText(value);
+        }
+        if(auto* process=findChild<QLabel*>(QStringLiteral("activeProcessValue")))process->setText(active?instanceStateName(active->state):QStringLiteral("No active Instance"));
+        if(auto* traffic=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
+            const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
+            traffic->setText(!active?QStringLiteral("No active Instance"):(active->coreType==CoreType::Xray?QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second):QStringLiteral("Traffic statistics unavailable for this core")));
+        }
+        if(chainSummary_){
+            if(!active)chainSummary_->setText(QStringLiteral("Select an Instance to inspect its current route."));
+            else if(active->chainServerIds.isEmpty())chainSummary_->setText(QStringLiteral("%1 is using a single outbound server.").arg(active->name));
+            else chainSummary_->setText(QStringLiteral("Instance: %1\n%2 ordered hops").arg(active->name).arg(active->chainServerIds.size()));
+        }
     });
     refreshInstances();
     loadProfiles();
