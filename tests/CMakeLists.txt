@@ -55,3 +55,8 @@ add_test(NAME rotating_log COMMAND test_rotating_log)
 qt_add_executable(test_singbox_config_builder test_singbox_config_builder.cpp)
 target_link_libraries(test_singbox_config_builder PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME singbox_config_builder COMMAND test_singbox_config_builder)
+
+qt_add_executable(test_core_release_manager test_core_release_manager.cpp ../src/core/core_release_manager.cpp ../src/core/core_release_manager.h)
+target_include_directories(test_core_release_manager PRIVATE ../src)
+target_link_libraries(test_core_release_manager PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)
+add_test(NAME core_release_manager COMMAND test_core_release_manager)
