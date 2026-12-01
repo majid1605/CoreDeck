@@ -803,7 +803,7 @@ void MainWindow::refreshInstances(){
         label->setText(active?instanceStateName(active->state):QStringLiteral("No active Instance"));
     if(auto* label=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
         const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
-        label->setText(active->coreType==CoreType::Xray?QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second):QStringLiteral("Traffic statistics unavailable for this core"));
+        label->setText(!active?QStringLiteral("No active Instance"):(active->coreType==CoreType::Xray?QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second):QStringLiteral("Traffic statistics unavailable for this core")));
     }
     if(profilesOverviewTable_){
         const QString selectedProfileId=profilesOverviewTable_->currentRow()>=0&&profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)
