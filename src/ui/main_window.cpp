@@ -1530,6 +1530,12 @@ void MainWindow::startSingBoxTrafficStream(const Instance& instance){
             }else{
                 statusBar()->showMessage(QStringLiteral("%1: sing-box traffic API unavailable (HTTP %2): %3")
                     .arg(current->name).arg(httpStatus).arg(networkError),10000);
+                QTimer::singleShot(30000,this,[this,id]{
+                    trafficStreamFailures_.remove(id);
+                    const Instance* active=registry_.find(id);
+                    if(active&&active->state==InstanceState::Running&&active->coreType==CoreType::SingBox)
+                        startSingBoxTrafficStream(*active);
+                });
             }
         }
     });
@@ -1538,8 +1544,10 @@ void MainWindow::startSingBoxTrafficStream(const Instance& instance){
 void MainWindow::stopSingBoxTrafficStream(const QUuid& id){
     QNetworkReply* reply=trafficReplies_.take(id);
     trafficBuffers_.remove(id);trafficStreamFailures_.remove(id);
+    const auto previous=trafficRates_.value(id);
     trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
     if(reply){reply->abort();reply->deleteLater();}
+    if(previous.first||previous.second)updateTrafficChart();
 }
 
 void MainWindow::runNextTrafficStats(){
