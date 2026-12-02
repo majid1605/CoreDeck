@@ -94,6 +94,29 @@ bool ProfileRepository::removeProfile(const QUuid& id){
 }
 bool ProfileRepository::saveServer(const Server& x){
     if(!database_.isOpen()||x.id.isNull()||x.profileId.isNull()||x.name.trimmed().isEmpty()||x.protocol.trimmed().isEmpty()||x.address.trimmed().isEmpty()||x.port==0){lastError_=QStringLiteral("Server requires a Profile, name, protocol, address, and valid port.");return false;}
+    if(!x.enabled){
+        QSqlQuery table(database_);if(!table.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){lastError_=table.lastError().text();return false;}
+        if(table.next()){
+            QSqlQuery assigned(database_);assigned.prepare(QStringLiteral("SELECT name,server_id,chain_json FROM instances WHERE profile_id=:profile"));
+            assigned.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));
+            if(!assigned.exec()){lastError_=assigned.lastError().text();return false;}
+            while(assigned.next()){
+                bool referenced=assigned.value(1).toString()==x.id.toString(QUuid::WithoutBraces);
+                const auto chain=QJsonDocument::fromJson(assigned.value(2).toString().toUtf8()).array();
+                for(const auto& hop:chain)if(hop.toString()==x.id.toString(QUuid::WithoutBraces))referenced=true;
+                if(referenced){lastError_=QStringLiteral("Cannot disable a Server assigned to Instance '%1'. Reassign that Instance first.").arg(assigned.value(0).toString());return false;}
+            }
+        }
+        QSqlQuery chains(database_);chains.prepare(QStringLiteral("SELECT name,settings_json FROM servers WHERE profile_id=:profile AND lower(protocol)='chain' AND id<>:id"));
+        chains.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));chains.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));
+        if(!chains.exec()){lastError_=chains.lastError().text();return false;}
+        while(chains.next()){
+            const auto definition=QJsonDocument::fromJson(chains.value(1).toString().toUtf8()).object();
+            for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray())if(hop.toString()==x.id.toString(QUuid::WithoutBraces)){
+                lastError_=QStringLiteral("Cannot disable a Server used by Proxy Chain '%1'. Edit that Chain first.").arg(chains.value(0).toString());return false;
+            }
+        }
+    }
     QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO servers(id,profile_id,subscription_id,name,protocol,address,port,settings_json,enabled,sort_order,is_pinned,pinned_order) VALUES(:id,:profile,:subscription,:name,:protocol,:address,:port,:settings,:enabled,:order,:pinned,:pinned_order) ON CONFLICT(id) DO UPDATE SET profile_id=excluded.profile_id,subscription_id=excluded.subscription_id,name=excluded.name,protocol=excluded.protocol,address=excluded.address,port=excluded.port,settings_json=excluded.settings_json,enabled=excluded.enabled,sort_order=excluded.sort_order,is_pinned=excluded.is_pinned,pinned_order=excluded.pinned_order,updated_at=CURRENT_TIMESTAMP"));
     q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));
     q.bindValue(QStringLiteral(":subscription"),x.subscriptionId.isNull()?QVariant():QVariant(x.subscriptionId.toString(QUuid::WithoutBraces)));
