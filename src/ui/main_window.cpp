@@ -1265,7 +1265,27 @@ void MainWindow::toggleSelectedServerEnabled(){
     int changed=0;for(auto server:servers)if(selectedIds.contains(server.id)){server.enabled=enableAll;if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Update failed"),profileRepository_->lastError());return;}++changed;}
     refreshProfileServers(pid);statusBar()->showMessage(QStringLiteral("%1 selected server(s) %2.").arg(changed).arg(enableAll?QStringLiteral("enabled"):QStringLiteral("disabled")),5000);
 }
-void MainWindow::moveSelectedServer(int direction){const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table||table->currentRow()<0)return;auto servers=profileRepository_->servers(pid);const int row=table->currentRow(),target=row+direction;if(target<0||target>=servers.size())return;std::swap(servers[row],servers[target]);for(int i=0;i<servers.size();++i){servers[i].sortOrder=i;if(!profileRepository_->saveServer(servers[i])){QMessageBox::warning(this,QStringLiteral("Reorder failed"),profileRepository_->lastError());return;}}refreshProfileServers(pid);table->selectRow(target);}
+void MainWindow::moveSelectedServer(int direction){
+    const QUuid profileId=activeProfileId();if(profileId.isNull()||!profileRepository_)return;
+    auto* table=profileTables_.value(profileId.toString(QUuid::WithoutBraces),nullptr);if(!table||table->currentRow()<0)return;
+    const auto servers=profileRepository_->servers(profileId);const int row=table->currentRow();if(row<0||row>=servers.size())return;
+    if(servers.at(row).pinned){
+        QList<QUuid> pinnedIds;for(const auto& server:servers)if(server.pinned)pinnedIds.append(server.id);
+        const int pinnedIndex=pinnedIds.indexOf(servers.at(row).id);const int target=pinnedIndex+direction;
+        if(target<0||target>=pinnedIds.size())return;
+        pinnedIds.swapItemsAt(pinnedIndex,target);
+        if(!profileRepository_->reorderPinnedServers(profileId,pinnedIds)){QMessageBox::warning(this,QStringLiteral("Reorder pinned servers"),profileRepository_->lastError());return;}
+        refreshProfileServers(profileId);return;
+    }
+    QList<Server> unpinned;for(const auto& server:servers)if(!server.pinned)unpinned.append(server);
+    const auto current=std::find_if(unpinned.begin(),unpinned.end(),[&](const Server& server){return server.id==servers.at(row).id;});
+    if(current==unpinned.end())return;const int unpinnedIndex=static_cast<int>(std::distance(unpinned.begin(),current));const int target=unpinnedIndex+direction;
+    if(target<0||target>=unpinned.size())return;
+    unpinned.swapItemsAt(unpinnedIndex,target);
+    for(int index=0;index<unpinned.size();++index){unpinned[index].sortOrder=index;if(!profileRepository_->saveServer(unpinned.at(index))){QMessageBox::warning(this,QStringLiteral("Reorder failed"),profileRepository_->lastError());return;}}
+    refreshProfileServers(profileId);
+}
+
 void MainWindow::restoreData(){
     if(databasePath_.isEmpty()||!repository_||!profileRepository_)return;
     for(const auto& instance:registry_.all())if(instance.state!=InstanceState::Stopped&&instance.state!=InstanceState::Failed){QMessageBox::warning(this,QStringLiteral("Stop Instances first"),QStringLiteral("Stop every running Instance before restoring a backup."));return;}
@@ -1588,7 +1608,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     connect(pinnedList->model(),&QAbstractItemModel::rowsMoved,this,[this,pinnedList,profileId=profile.id](const QModelIndex&,int,int,const QModelIndex&,int){
         if(!profileRepository_)return;QList<QUuid> order;
         for(int row=0;row<pinnedList->count();++row)order.append(QUuid(pinnedList->item(row)->data(Qt::UserRole).toString()));
-        if(!profileRepository_->reorderPinnedServers(profileId,order)){QMessageBox::warning(this,QStringLiteral("Reorder pinned servers"),profileRepository_->lastError());refreshProfileServers(profileId);}
+        if(!profileRepository_->reorderPinnedServers(profileId,order)){QMessageBox::warning(this,QStringLiteral("Reorder pinned servers"),profileRepository_->lastError());refreshProfileServers(profileId);}else QTimer::singleShot(0,this,[this,profileId]{refreshProfileServers(profileId);});
     });
     connect(pinnedList,&QWidget::customContextMenuRequested,this,[this,pinnedList,profileId=profile.id](const QPoint& point){
         auto* item=pinnedList->itemAt(point);if(!item)return;const QUuid id(item->data(Qt::UserRole).toString());
