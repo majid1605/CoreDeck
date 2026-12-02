@@ -5,6 +5,7 @@
 #include "infrastructure/profile_repository.h"
 #include "runtime/core_process_manager.h"
 #include <QHash>
+#include <QByteArray>
 #include <QSet>
 #include <QQueue>
 #include <QMainWindow>
