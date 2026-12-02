@@ -11,7 +11,9 @@ inline constexpr int gridSpacing = 12;
 inline constexpr int maximumColumns = 4;
 
 inline int columnsForWidth(int width) noexcept {
-    return qBound(1, (qMax(1, width) + gridSpacing) / (minimumCardWidth + gridSpacing), maximumColumns);
+    constexpr int horizontalMargins = 8;
+    const int usableWidth = qMax(1, width - horizontalMargins);
+    return qBound(1, (usableWidth + gridSpacing) / (minimumCardWidth + gridSpacing), maximumColumns);
 }
 
 inline int cardWidthForViewport(int viewportWidth, int columns) noexcept {
