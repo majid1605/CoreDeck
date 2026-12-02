@@ -11,7 +11,7 @@ private slots:
     void createsDatabaseAndPersistsInstance(){QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("coredeck.sqlite"));QUuid id,profileId,serverId;QList<QUuid> chainIds;bool autoStart=false;{
         InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Instance x;x.name=QStringLiteral("Default");x.socksPort=12080;x.httpPort=12081;x.profileId=profileId=QUuid::createUuid();x.serverId=serverId=QUuid::createUuid();chainIds={QUuid::createUuid(),QUuid::createUuid()};x.chainServerIds=chainIds;x.autoStart=autoStart=true;id=x.id;QVERIFY2(r.save(x),qPrintable(r.lastError()));QCOMPARE(r.all().size(),1);const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->name,QStringLiteral("Default"));QCOMPARE(loaded->coreType,CoreType::Xray);QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);}
         {InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->socksPort,quint16(12080));QCOMPARE(loaded->httpPort,quint16(12081));QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);QCOMPARE(loaded->chainServerIds,chainIds);QCOMPARE(loaded->autoStart,autoStart);QCOMPARE(loaded->dnsJson,QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})"));QCOMPARE(loaded->routingRulesJson,QStringLiteral("[]"));}}
-    void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),1);}
+    void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);}
     void upgradesLegacyInstanceSchema(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("legacy.sqlite"));
         const QString connection=QUuid::createUuid().toString(QUuid::WithoutBraces);const QString id=QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -21,9 +21,36 @@ private slots:
             q.prepare(QStringLiteral("INSERT INTO instances(id,name,socks_port,http_port) VALUES(:id,'Legacy',10808,10809)"));q.bindValue(QStringLiteral(":id"),id);QVERIFY(q.exec());db.close();
         }
         QSqlDatabase::removeDatabase(connection);
-        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),1);
+        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);
         const auto migrated=repository.find(QUuid(id));QVERIFY(migrated.has_value());QCOMPARE(migrated->name,QStringLiteral("Legacy"));
         QVERIFY(migrated->dnsJson.contains(QStringLiteral("1.1.1.1")));QCOMPARE(migrated->routingRulesJson,QStringLiteral("[]"));
+    }
+    void enforcesOneInstancePerProfile(){
+        QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("one-instance-per-profile.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        const QUuid profileId=QUuid::createUuid();Instance first;first.name=QStringLiteral("Profile owner");first.profileId=profileId;QVERIFY2(repository.save(first),qPrintable(repository.lastError()));
+        Instance second;second.name=QStringLiteral("Duplicate owner");second.profileId=profileId;QVERIFY(!repository.save(second));
+        QCOMPARE(repository.all().size(),1);
+    }
+    void migratesDuplicateProfileAssignmentsWithoutDeletingInstances(){
+        QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("duplicate-assignments.sqlite"));
+        const QString connection=QUuid::createUuid().toString(QUuid::WithoutBraces);const QString profileId=QUuid::createUuid().toString(QUuid::WithoutBraces);
+        const QString firstId=QUuid::createUuid().toString(QUuid::WithoutBraces),secondId=QUuid::createUuid().toString(QUuid::WithoutBraces);
+        {
+            QSqlDatabase db=QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),connection);db.setDatabaseName(path);QVERIFY(db.open());QSqlQuery q(db);
+            QVERIFY(q.exec(QStringLiteral("CREATE TABLE instances(id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL COLLATE NOCASE UNIQUE,core_type INTEGER NOT NULL DEFAULT 0,socks_port INTEGER NOT NULL,http_port INTEGER NOT NULL,state INTEGER NOT NULL DEFAULT 0,profile_id TEXT NULL,server_id TEXT NULL,chain_json TEXT NOT NULL DEFAULT '[]',auto_start INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,CHECK(socks_port BETWEEN 1 AND 45535),CHECK(http_port BETWEEN 1 AND 65535),CHECK(socks_port <> http_port))")));
+            q.prepare(QStringLiteral("INSERT INTO instances(id,name,socks_port,http_port,profile_id,server_id,chain_json) VALUES(:id,:name,:socks,:http,:profile,:server,:chain)"));
+            q.bindValue(QStringLiteral(":id"),firstId);q.bindValue(QStringLiteral(":name"),QStringLiteral("First legacy"));q.bindValue(QStringLiteral(":socks"),10808);q.bindValue(QStringLiteral(":http"),10809);q.bindValue(QStringLiteral(":profile"),profileId);q.bindValue(QStringLiteral(":server"),QUuid::createUuid().toString());q.bindValue(QStringLiteral(":chain"),QStringLiteral("[]"));QVERIFY(q.exec());
+            q.bindValue(QStringLiteral(":id"),secondId);q.bindValue(QStringLiteral(":name"),QStringLiteral("Second legacy"));q.bindValue(QStringLiteral(":socks"),10810);q.bindValue(QStringLiteral(":http"),10811);q.bindValue(QStringLiteral(":profile"),profileId);q.bindValue(QStringLiteral(":server"),QUuid::createUuid().toString());q.bindValue(QStringLiteral(":chain"),QStringLiteral("[\"%1\"]").arg(QUuid::createUuid().toString()));QVERIFY(q.exec());
+            db.close();db=QSqlDatabase();
+        }
+        QSqlDatabase::removeDatabase(connection);
+        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);QCOMPARE(repository.all().size(),2);
+        int assigned=0,detached=0;
+        for(const auto& instance:repository.all()){
+            if(instance.profileId==QUuid(profileId))++assigned;
+            else{++detached;QVERIFY(instance.profileId.isNull());QVERIFY(instance.serverId.isNull());QVERIFY(instance.chainServerIds.isEmpty());}
+        }
+        QCOMPARE(assigned,1);QCOMPARE(detached,1);
     }
     void rollsBackPartialSchemaUpgrade(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("broken-legacy.sqlite"));
