@@ -131,14 +131,14 @@ QPalette coreDeckPalette(const QString& theme) {
         palette.setColor(QPalette::Window,QColor("#f1f3f6"));
         palette.setColor(QPalette::WindowText,QColor("#263449"));
         palette.setColor(QPalette::Base,QColor("#ffffff"));
-        palette.setColor(QPalette::AlternateBase,QColor("#e9edf3"));
+        palette.setColor(QPalette::AlternateBase,QColor("#e3eaf3"));
         palette.setColor(QPalette::Text,QColor("#263449"));
-        palette.setColor(QPalette::Button,QColor("#e3e9f1"));
+        palette.setColor(QPalette::Button,QColor("#d8e2ee"));
         palette.setColor(QPalette::ButtonText,QColor("#263449"));
         palette.setColor(QPalette::Highlight,QColor("#386fb3"));
         palette.setColor(QPalette::HighlightedText,QColor("#ffffff"));
-        palette.setColor(QPalette::Mid,QColor("#c4cedb"));
-        palette.setColor(QPalette::Dark,QColor("#d4dce7"));
+        palette.setColor(QPalette::Mid,QColor("#b7c4d4"));
+        palette.setColor(QPalette::Dark,QColor("#c6d1df"));
         palette.setColor(QPalette::Light,QColor("#ffffff"));
         palette.setColor(QPalette::ToolTipBase,QColor("#ffffff"));
         palette.setColor(QPalette::ToolTipText,QColor("#263449"));
