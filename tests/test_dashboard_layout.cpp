@@ -8,6 +8,7 @@ private slots:
     void selectsResponsiveColumnCount() {
         QCOMPARE(coredeck::dashboard::columnsForWidth(1), 1);
         QCOMPARE(coredeck::dashboard::columnsForWidth(280), 1);
+        QCOMPARE(coredeck::dashboard::columnsForWidth(552), 1);
         QCOMPARE(coredeck::dashboard::columnsForWidth(560), 2);
         QCOMPARE(coredeck::dashboard::columnsForWidth(600), 2);
         QCOMPARE(coredeck::dashboard::columnsForWidth(900), 3);
