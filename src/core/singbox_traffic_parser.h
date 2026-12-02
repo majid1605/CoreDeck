@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QtGlobal>
 
 #include <limits>
@@ -25,8 +26,8 @@ struct SingBoxTrafficSample {
     const double up = upload.toDouble(-1);
     const double down = download.toDouble(-1);
     if (up < 0 || down < 0 ||
-        up > static_cast<double>(std::numeric_limits<quint64>::max()) ||
-        down > static_cast<double>(std::numeric_limits<quint64>::max()))
+        up >= static_cast<double>(std::numeric_limits<qint64>::max()) ||
+        down >= static_cast<double>(std::numeric_limits<qint64>::max()))
         return {};
     return {static_cast<quint64>(up), static_cast<quint64>(down), true};
 }
