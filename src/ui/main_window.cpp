@@ -12,6 +12,7 @@
 #include "application/port_allocator.h"
 #include <QAction>
 #include <QActionGroup>
+#include <QAbstractItemModel>
 #include <algorithm>
 #include <functional>
 #include <QCheckBox>
@@ -1581,7 +1582,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     pinnedList->setDefaultDropAction(Qt::MoveAction);pinnedList->setDragDropOverwriteMode(false);pinnedList->setDropIndicatorShown(true);
     pinnedList->setSelectionMode(QAbstractItemView::SingleSelection);pinnedList->setContextMenuPolicy(Qt::CustomContextMenu);
     pinnedList->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:7px;padding:3px;}QListWidget::item{padding:6px 8px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));
-    serversLayout->addWidget(pinnedHeading);serversLayout->addWidget(pinnedList);
+    serversLayout->insertWidget(1,pinnedHeading);serversLayout->insertWidget(2,pinnedList);
     connect(pinnedList->model(),&QAbstractItemModel::rowsMoved,this,[this,pinnedList,profileId=profile.id](const QModelIndex&,int,int,const QModelIndex&,int){
         if(!profileRepository_)return;QList<QUuid> order;
         for(int row=0;row<pinnedList->count();++row)order.append(QUuid(pinnedList->item(row)->data(Qt::UserRole).toString()));
