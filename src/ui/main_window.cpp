@@ -1509,6 +1509,11 @@ void MainWindow::startSingBoxTrafficStream(const Instance& instance){
             refreshInstances();updateTrafficChart();
         }
     });
+    const qint64 lastSampleBeforeRequest=trafficSampleTimes_.value(instance.id,0);
+    QTimer::singleShot(5000,reply,[this,id=instance.id,reply,lastSampleBeforeRequest]{
+        if(trafficReplies_.value(id)==reply&&trafficSampleTimes_.value(id,0)==lastSampleBeforeRequest)
+            reply->abort();
+    });
     connect(reply,&QNetworkReply::finished,this,[this,id=instance.id,reply]{
         const bool wasCurrent=trafficReplies_.value(id)==reply;
         int failures=trafficStreamFailures_.value(id);
