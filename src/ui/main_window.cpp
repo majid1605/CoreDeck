@@ -2050,27 +2050,26 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     if(instance.coreType==CoreType::External){statusBar()->showMessage(QStringLiteral("External core runtime is not configured for this Instance."),7000);return false;}
     if(useCurrentSelection&&instance.chainServerIds.isEmpty()){const QUuid pid=activeProfileId();auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!pid.isNull()&&table&&table->currentRow()>=0){const QUuid serverId(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());instance.profileId=pid;instance.serverId=serverId;}}
     if(instance.profileId.isNull()||(instance.serverId.isNull()&&instance.chainServerIds.isEmpty())){statusBar()->showMessage(instance.name+QStringLiteral(": choose a server or build a chain in a Profile tab first."),8000);return false;}
-    const auto available=profileRepository_->servers(instance.profileId);QList<Server> selectedServers;
+    const auto available=profileRepository_->servers(instance.profileId);
+    QList<Server> selectedServers;
     if(!instance.chainServerIds.isEmpty()){
-        for(const auto& nodeId:instance.chainServerIds){const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==nodeId;});if(it==available.cend()||!it->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": a legacy chain node is missing or disabled."),8000);return false;}selectedServers.append(*it);}
+        QJsonArray legacyIds;
+        for(const auto& nodeId:instance.chainServerIds)legacyIds.append(nodeId.toString(QUuid::WithoutBraces));
+        Server legacyChain;legacyChain.profileId=instance.profileId;legacyChain.protocol=QStringLiteral("chain");
+        legacyChain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),legacyIds}}).toJson(QJsonDocument::Compact));
+        const auto resolved=resolveChainServers(available,legacyChain);
+        if(!resolved.ok()){statusBar()->showMessage(instance.name+QStringLiteral(": ")+resolved.error,10000);return false;}
+        selectedServers=resolved.servers;
     }else{
-        const auto selected=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==instance.serverId;});
-        if(selected==available.cend()||!selected->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": selected server is missing or disabled."),8000);return false;}
-        if(selected->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
-            QJsonParseError chainError;const auto chainDocument=QJsonDocument::fromJson(selected->settingsJson.toUtf8(),&chainError);
-            if(chainError.error!=QJsonParseError::NoError||!chainDocument.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("The saved Chain definition is not valid JSON."));return false;}
-            const auto ids=chainDocument.object().value(QStringLiteral("serverIds")).toArray();
-            QSet<QUuid> seenHops;
-            for(const auto& value:ids){
-                const QUuid nodeId(value.toString());
-                const auto node=std::find_if(available.cbegin(),available.cend(),[&](const Server& server){return server.id==nodeId;});
-                if(nodeId.isNull()||seenHops.contains(nodeId)||node==available.cend()||!node->enabled||node->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
-                    QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("A Chain contains a duplicate, nested, missing or disabled hop. Edit the Chain in its Profile before starting this Instance."));return false;
-                }
-                seenHops.insert(nodeId);selectedServers.append(*node);
-            }
-            if(selectedServers.size()<2){QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("A Proxy Chain must contain at least two valid hops."));return false;}
-        }else selectedServers.append(*selected);
+        const auto selected=std::find_if(available.cbegin(),available.cend(),[&](const Server& server){return server.id==instance.serverId;});
+        if(selected==available.cend()||!selected->enabled){
+            statusBar()->showMessage(instance.name+QStringLiteral(": selected server is missing or disabled."),8000);return false;
+        }
+        const auto resolved=resolveChainServers(available,*selected);
+        if(!resolved.ok()){
+            QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),resolved.error);return false;
+        }
+        selectedServers=resolved.servers;
     }
     for(const auto& server:selectedServers){
         const QString protocol=server.protocol.toLower();
