@@ -1804,45 +1804,81 @@ void MainWindow::scheduleCrashRecovery(const QUuid& id){
     });
 }
 void MainWindow::buildChain(){
-    const int row=instanceTable_?instanceTable_->currentRow():-1;
-    if(row<0||!profileRepository_||!repository_){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance first."));return;}
-    const QUuid instanceId(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
-    const Instance* saved=registry_.find(instanceId);if(!saved)return;
-    const QUuid profileId=saved->profileId;
-    if(profileId.isNull()){QMessageBox::information(this,QStringLiteral("Assign a Profile"),QStringLiteral("Edit this Instance and select its Profile before building a chain."));return;}
+    if(!profileRepository_||!chainNodesList_){QMessageBox::information(this,QStringLiteral("Add Server"),QStringLiteral("The Profile server workspace is not available."));return;}
+    QUuid profileId=activeProfileId();
+    if(profileId.isNull()&&instanceTable_&&instanceTable_->currentRow()>=0){
+        const QUuid instanceId(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString());
+        const Instance* instance=registry_.find(instanceId);if(instance)profileId=instance->profileId;
+    }
+    if(profileId.isNull()){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open the Profile that should contain this Chain, then choose Add → Server → Proxy Chain."));return;}
     const auto servers=profileRepository_->servers(profileId);
-    if(servers.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A chain requires at least two servers in this Profile."));return;}
-    if(!chainNodesList_)return;
-    chainNodesList_->clear();QSet<QUuid> selected;
-    for(const auto& id:saved->chainServerIds)selected.insert(id);
-    if(selected.isEmpty()&&!saved->serverId.isNull())selected.insert(saved->serverId);
-    QList<Server> ordered;
-    for(const auto& id:saved->chainServerIds){const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& item){return item.id==id;});if(it!=servers.cend())ordered.append(*it);}
-    for(const auto& server:servers)if(!selected.contains(server.id))ordered.append(server);
+    QList<Server> eligible;for(const auto& server:servers)if(server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0)eligible.append(server);
+    if(eligible.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A Proxy Chain requires at least two server entries in this Profile."));return;}
+    QUuid editingChainId;
+    QHash<QUuid,int> selectedOrder;
+    auto* serverTable=profileTables_.value(profileId.toString(QUuid::WithoutBraces),nullptr);
+    if(serverTable&&serverTable->currentRow()>=0&&serverTable->item(serverTable->currentRow(),0)){
+        const QUuid candidate(serverTable->item(serverTable->currentRow(),0)->data(Qt::UserRole).toString());
+        const auto existing=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==candidate&&server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;});
+        if(existing!=servers.cend()){
+            editingChainId=existing->id;
+            const auto json=QJsonDocument::fromJson(existing->settingsJson.toUtf8()).object();
+            const auto ids=json.value(QStringLiteral("serverIds")).toArray();
+            for(int i=0;i<ids.size();++i)if(ids.at(i).isString())selectedOrder.insert(QUuid(ids.at(i).toString()),i);
+        }
+    }
+    QList<Server> ordered=eligible;
+    std::stable_sort(ordered.begin(),ordered.end(),[&](const Server& left,const Server& right){
+        const bool leftSelected=selectedOrder.contains(left.id),rightSelected=selectedOrder.contains(right.id);
+        if(leftSelected!=rightSelected)return leftSelected;
+        if(leftSelected)return selectedOrder.value(left.id)<selectedOrder.value(right.id);
+        return left.sortOrder<right.sortOrder;
+    });
+    chainNodesList_->clear();
     for(const auto& server:ordered){
-        auto* item=new QListWidgetItem(server.name+QStringLiteral("  ·  ")+server.protocol+QStringLiteral("  ·  ")+server.address+QLatin1Char(':')+QString::number(server.port),chainNodesList_);
+        auto* item=new QListWidgetItem(server.name+QStringLiteral("  ·  ")+server.protocol.toUpper()+QStringLiteral("  ·  ")+server.address+QLatin1Char(':')+QString::number(server.port),chainNodesList_);
         item->setData(Qt::UserRole,server.id.toString(QUuid::WithoutBraces));
         item->setFlags(item->flags()|Qt::ItemIsUserCheckable|Qt::ItemIsDragEnabled|Qt::ItemIsDropEnabled);
-        item->setCheckState(selected.contains(server.id)?Qt::Checked:Qt::Unchecked);
+        item->setCheckState(selectedOrder.contains(server.id)&&server.enabled?Qt::Checked:Qt::Unchecked);
         if(!server.enabled){item->setCheckState(Qt::Unchecked);item->setFlags(item->flags()&~Qt::ItemIsEnabled);item->setText(item->text()+QStringLiteral("  ·  DISABLED"));}
     }
-    if(chainSummary_)chainSummary_->setText(QStringLiteral("Instance: %1\nProfile: %2\nSelect at least two enabled nodes. Drag rows to set entry-to-exit order.")
-        .arg(saved->name).arg(profileId.toString(QUuid::WithoutBraces)));
+    QWidget* chainPage=chainNodesList_->parentWidget();
+    if(chainPage){chainPage->setProperty("profileId",profileId.toString(QUuid::WithoutBraces));chainPage->setProperty("editingChainId",editingChainId.toString(QUuid::WithoutBraces));}
+    if(chainSummary_)chainSummary_->setText(QStringLiteral("Profile: %1\n%2\nSelect at least two enabled servers. Drag rows to set entry-to-exit order. This Chain will be saved as a Server in this Profile.")
+        .arg(std::find_if(profileRepository_->profiles().cbegin(),profileRepository_->profiles().cend(),[&](const Profile& p){return p.id==profileId;})!=profileRepository_->profiles().cend()?QStringLiteral("Selected Profile"):QStringLiteral("Selected Profile"))
+        .arg(editingChainId.isNull()?QStringLiteral("Create a new Proxy Chain."):QStringLiteral("Edit the selected Proxy Chain.")));
     workspaceTabs_->setCurrentIndex(3);
 }
 void MainWindow::saveChainFromPage(){
-    const int row=instanceTable_?instanceTable_->currentRow():-1;
-    if(row<0||!chainNodesList_||!repository_)return;
-    const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
-    const Instance* saved=registry_.find(id);if(!saved)return;
-    Instance updated=*saved;updated.chainServerIds.clear();
-    for(int i=0;i<chainNodesList_->count();++i){const auto* item=chainNodesList_->item(i);if(item->checkState()==Qt::Checked)updated.chainServerIds.append(QUuid(item->data(Qt::UserRole).toString()));}
-    if(updated.chainServerIds.size()<2){QMessageBox::warning(this,QStringLiteral("Chain not saved"),QStringLiteral("Select at least two enabled nodes."));return;}
-    updated.serverId=updated.chainServerIds.last();QString error;
-    if(!registry_.update(updated,&error)||!repository_->save(updated)){
-        QMessageBox::warning(this,QStringLiteral("Cannot save chain"),error.isEmpty()?repository_->lastError():error);return;
+    if(!chainNodesList_||!profileRepository_)return;
+    QWidget* chainPage=chainNodesList_->parentWidget();if(!chainPage)return;
+    const QUuid profileId(chainPage->property("profileId").toString());
+    const QUuid editingChainId(chainPage->property("editingChainId").toString());
+    if(profileId.isNull())return;
+    QJsonArray ids;
+    for(int i=0;i<chainNodesList_->count();++i){
+        const auto* item=chainNodesList_->item(i);
+        if(item->checkState()==Qt::Checked)ids.append(item->data(Qt::UserRole).toString());
     }
-    refreshInstances();statusBar()->showMessage(QStringLiteral("Saved %1-hop chain for %2.").arg(updated.chainServerIds.size()).arg(updated.name),7000);
+    if(ids.size()<2){QMessageBox::warning(this,QStringLiteral("Chain not saved"),QStringLiteral("Select at least two enabled servers."));return;}
+    QString chainName;
+    Server chain;
+    if(!editingChainId.isNull()){
+        const auto existing=profileRepository_->servers(profileId);
+        const auto it=std::find_if(existing.cbegin(),existing.cend(),[&](const Server& server){return server.id==editingChainId;});
+        if(it==existing.cend()){QMessageBox::warning(this,QStringLiteral("Chain not found"),QStringLiteral("The selected Chain no longer exists in this Profile."));return;}
+        chain=*it;chainName=chain.name;
+    }else{
+        bool ok=false;chainName=QInputDialog::getText(this,QStringLiteral("Save Proxy Chain"),QStringLiteral("Chain name:"),QLineEdit::Normal,QStringLiteral("New Proxy Chain"),&ok);
+        if(!ok)return;
+    }
+    if(chainName.trimmed().isEmpty()){QMessageBox::warning(this,QStringLiteral("Invalid Chain name"),QStringLiteral("Enter a name for this Chain."));return;}
+    chain.profileId=profileId;chain.name=chainName.trimmed();chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
+    chain.subscriptionId={};chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),ids}}).toJson(QJsonDocument::Compact));
+    if(!profileRepository_->saveServer(chain)){QMessageBox::warning(this,QStringLiteral("Cannot save Chain"),profileRepository_->lastError());return;}
+    refreshProfileServers(profileId);
+    for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==profileId){workspaceTabs_->setCurrentIndex(tab);break;}
+    statusBar()->showMessage(QStringLiteral("Saved Proxy Chain '%1' as a Server in this Profile. Assign it to an Instance from Edit Instance.").arg(chain.name),8000);
 }
 void MainWindow::editRawConfig(){
     const int row=instanceTable_->currentRow();if(row<0){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance first."));return;}
