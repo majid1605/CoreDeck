@@ -14,6 +14,8 @@ struct Server {
     QString settingsJson;
     bool enabled{true};
     int sortOrder{0};
+    bool pinned{false};
+    int pinnedOrder{0};
 };
 struct Subscription {
     QUuid id{QUuid::createUuid()};
