@@ -132,6 +132,8 @@
 
 ## 4. Sidebar و Navigation کشویی
 
+> وضعیت شاخه `feat/sidebar-profile-navigation-chain-entry` (2026-12-02): کد حذف Servers مستقل، بازشدن/بسته‌شدن پایدار زیرمنوها، انتخاب بر اساس UUID و عرض منعطف Sidebar ثبت شده است. موارد NAV در حالت در حال انجام باقی می‌مانند تا CI و تست تعاملی در اندازه‌های مختلف پنجره و هر دو Theme تأیید شوند.
+
 - [ ] NAV-001 — بازطراحی Sidebar با گروه‌های اصلی و زیرمنوهای Expand/Collapse.
 - [ ] NAV-002 — بخش Profiles دارای زیرمنوی پویا شامل فهرست تمام Profileها باشد.
 - [ ] NAV-003 — انتخاب Profile از زیرمنو، تب/صفحه همان Profile را بر اساس UUID باز کند یا به آن برود.
@@ -156,6 +158,8 @@
 - [ ] CTX-007 — تست Actionها، وضعیت‌های فعال/غیرفعال و جلوگیری از اجرای دوباره عملیات هم‌زمان.
 
 ## 6. افزودن Server و ساخت Proxy Chain
+
+> وضعیت شاخه `feat/sidebar-profile-navigation-chain-entry` (2026-12-02): مسیر اصلی ساخت Chain در `Add → Server → Proxy Chain` نگه داشته شده و منوی مستقل Servers حذف شده است. ذخیره Chain اکنون مالکیت/فعال‌بودن/تکراری‌نبودن Hopها را دوباره بررسی می‌کند. تست CI و QA تعاملی هنوز انجام نشده؛ Import/Export مستقل Chain نیز همچنان باقی است.
 
 ### اصل طراحی
 Chain خودش یک Server Entry محسوب می‌شود که از چند Server/Hop تشکیل شده است. کاربر باید آن را از مسیر **Add Server** بسازد و بعد مثل سایر Serverها در فهرست همان Profile ببیند، Pin کند و به Instance تخصیص دهد. منوی مستقل Chain در Sidebar یا منوی اصلی لازم نیست.
@@ -331,6 +335,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - اجرای دستی UI، بررسی بصری تم‌ها و اجرای Portable پس از جابه‌جایی روی سیستم واقعی کاربر هنوز تأیید نشده است؛ بنابراین QA-004 فقط نیمه‌تمام ثبت شد.
 
 ### تاریخچه به‌روزرسانی
+- 2026-12-02 — شاخه `feat/sidebar-profile-navigation-chain-entry`: حذف منوی مستقل Servers از نوار بالا و Sidebar، انتقال Import Links به Add → Server، پایدارسازی وضعیت زیرمنوهای Profiles/Instances، اصلاح Highlight صفحه فعال و افزودن اعتبارسنجی دوباره Hopهای Proxy Chain؛ CI و تست تعاملی UI در انتظار اجرا.
 - 2026-12-02 — ایجاد Master Task Tracker بر اساس Roadmap و Architecture موجود و الزامات جدید Dashboard، Profile، Sidebar، Context Menu، Chain، Pin، Instance Assignment، Settings، JSON Editor و Theme.
 - 2026-12-02 — تأیید MODEL-001..008 و CORE-011/CHAIN-014 با تست‌های Repository، Migration و smoke validation واقعی Xray/sing-box؛ ثبت CI موفق برای Linux/Windows و Portable؛ اصلاح Architecture و Roadmap.
 - 2026-12-02 — افزودن DASH-012 برای ابعاد ثابت و Responsive کارت‌ها، رنگ وابسته به Theme و تست واحد `dashboard_layout`؛ Linux/Windows CI، 17/17 تست و هر دو Portable Workflow موفق. تأیید بصری Dashboard همچنان در انتظار اجرای واقعی کاربر است.
