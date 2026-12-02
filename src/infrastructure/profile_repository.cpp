@@ -137,6 +137,21 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
     if(!existing.exec()){lastError_=existing.lastError().text();database_.rollback();return false;}
     while(existing.next())pinnedState.insert(QUuid(existing.value(0).toString()),qMakePair(existing.value(1).toBool(),existing.value(2).toInt()));
     existing.finish();
+    QSet<QUuid> incomingIds;for(const auto& server:list)if(!server.id.isNull())incomingIds.insert(server.id);
+    QSqlQuery chains(database_);chains.prepare(QStringLiteral("SELECT name,settings_json FROM servers WHERE profile_id=:profile AND lower(protocol)='chain'"));
+    chains.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
+    if(!chains.exec()){lastError_=chains.lastError().text();database_.rollback();return false;}
+    while(chains.next()){
+        const auto definition=QJsonDocument::fromJson(chains.value(1).toString().toUtf8()).object();
+        for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray()){
+            const QUuid hopId(hop.toString());
+            if(pinnedState.contains(hopId)&&!incomingIds.contains(hopId)){
+                lastError_=QStringLiteral("Subscription refresh was not applied because server '%1' is a hop in Proxy Chain '%2'. Edit or remove that Chain first.").arg(hopId.toString(QUuid::WithoutBraces),chains.value(0).toString());
+                chains.finish();database_.rollback();return false;
+            }
+        }
+    }
+    chains.finish();
     QSqlQuery remove(database_);remove.prepare(QStringLiteral("DELETE FROM servers WHERE subscription_id=:id"));remove.bindValue(QStringLiteral(":id"),subscriptionId.toString(QUuid::WithoutBraces));
     if(!remove.exec()){lastError_=remove.lastError().text();database_.rollback();return false;}
     for(auto server:list){
