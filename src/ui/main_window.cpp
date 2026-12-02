@@ -1200,6 +1200,7 @@ void MainWindow::refreshInstances(){
             cardLayout->addLayout(cardActions);
             cardLayout->addStretch();
             auto selectInstanceInManager=[this,id=instance.id]{
+                if(instanceSearch_&&!instanceSearch_->text().isEmpty())instanceSearch_->clear();
                 for(int row=0;row<instanceTable_->rowCount();++row){
                     if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
                         workspaceTabs_->setCurrentIndex(1);
@@ -1225,6 +1226,7 @@ void MainWindow::refreshInstances(){
             for(auto* label:card->findChildren<QLabel*>())label->setAttribute(Qt::WA_TransparentForMouseEvents);
             connect(card,&QWidget::customContextMenuRequested,this,[this,card,id=instance.id](const QPoint& point){
                 auto selectInstance=[this,id]{
+                    if(instanceSearch_&&!instanceSearch_->text().isEmpty())instanceSearch_->clear();
                     for(int row=0;row<instanceTable_->rowCount();++row){
                         if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
                             instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return true;
