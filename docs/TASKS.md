@@ -34,7 +34,7 @@
 - [x] INS-008 — Start/Stop و Start All/Stop All.
 - [x] INS-009 — مدیریت مستقل فرایند Core و گزارش خطا.
 - [x] INS-010 — نمایش و نگهداری Log اختصاصی Instance.
-- [~] INS-011 — حذف Instance با تأیید کاربر، آزادسازی ورودی ProcessManager و پاک‌سازی پوشه مستقل Config/Log؛ تست‌های حذف Process افزوده شده‌اند و CI تغییرات جدید هنوز تأیید نشده است (2026-12-02).
+- [x] INS-011 — حذف Instance فقط پس از Stop/Failed و تأیید کاربر؛ ProcessManager entry و فایل‌های Config/Log/Instance پاک می‌شوند؛ تست Process removal و CI Linux/Windows موفق، run `46906898033` (2026-12-02).
 - [x] INS-012 — رزرو پورت مشتق‌شده API (`socks + 20000`) برای همه Coreها و جلوگیری از تداخل آن با HTTP همان Instance در Repository و SQLite Trigger؛ تست‌های DB جدید/Legacy و برخورد پورت بین Instanceها در Linux و Windows موفق شدند (2026-12-02).
 
 ### Coreها و ساخت کانفیگ
@@ -49,7 +49,7 @@
 - [x] CORE-009 — ویرایش Raw JSON برای Xray با اعتبارسنجی و حفظ فیلدهای ناشناخته.
 - [ ] CORE-010 — پشتیبانی کامل و قابل آزمون از External Core Adapterها.
 - [x] CORE-011 — بررسی و تکمیل پشتیبانی Chain در Coreهای مختلف؛ Xray و sing-box هر دو Chain چندمرحله‌ای را تولید و با باینری واقعی اعتبارسنجی می‌کنند. شواهد: CI run `46850183540`، هر دو سیستم‌عامل موفق (2026-12-02).
-- [~] CORE-012 — اعتبارسنجی واقعی کانفیگ تولیدشده Xray و sing-box با Process غیرهم‌زمان پیش از Launch؛ Start All رابط کاربری را برای اعتبارسنجی متوقف نمی‌کند، Timeout پانزده‌ثانیه‌ای و لغو Validation با Stop/Restart پیاده‌سازی شده؛ تست انتخاب آرگومان‌ها افزوده شده و CI هنوز تأیید نشده است (2026-12-02).
+- [x] CORE-012 — اعتبارسنجی کانفیگ Xray و sing-box با Process غیرهم‌زمان پیش از Launch، Timeout پانزده‌ثانیه‌ای و لغو با Stop/Restart؛ تست انتخاب آرگومان و CI Linux/Windows موفق، run `46906898033` (2026-12-02).
 
 ### Profile، Server و Subscription
 - [x] PRF-001 — ذخیره‌سازی مستقل Profile و Server.
@@ -259,7 +259,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - [ ] QA-011 — ثبت تصمیم‌های معماری مهم در `docs/DECISIONS.md`.
 - [ ] QA-012 — ثبت دستورهای Build، Test و Portable در مستندات پروژه.
 - [ ] QA-013 — هر مرحله در Commit مستقل با پیام روشن روی `master` ثبت شود؛ هیچ مرحله‌ای بدون تست مربوطه Done نشود.
-- [~] QA-014 — تست واحد وضعیت مجاز Start/Stop/Restart، انتخاب فرمان Validation برای هر Core و حذف امن Process متوقف‌شده افزوده شد؛ اجرای Linux/Windows CI برای این Commitها هنوز بررسی نشده است (2026-12-02).
+- [x] QA-014 — تست وضعیت Start/Stop/Restart، انتخاب فرمان Validation برای هر Core و حذف امن Process متوقف‌شده؛ Linux و Windows موفق، run `46906898033` (2026-12-02).
 - [x] QA-015 — تست‌های Chain Resolver برای مسیر معتبر، Hop گمشده/تکراری/غیرفعال/تودرتو و Profile اشتباه و حفاظت Subscription در Linux و Windows موفق شدند (2026-12-02).
 - [x] QA-016 — تست Parser جریان ترافیک sing-box برای داده معتبر، صفر، ناقص، fractional و خارج از محدوده و تست Config برای Controller محلی و Bearer secret در Linux و Windows موفق شدند (2026-12-02).
 - [x] QA-017 — تست عدم هم‌پوشانی HTTP با پورت API مشتق‌شده، تداخل API بین Instanceها و Trigger پایگاه داده در Linux و Windows موفق شدند (2026-12-02).
@@ -267,6 +267,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - [x] QA-019 — اجرای واقعی sing-box در CI، ردکردن Bearer Token نامعتبر با HTTP 401 و دریافت/Parse نمونه از جریان `/traffic` با Token معتبر؛ Linux و Windows موفق شدند (2026-12-02).
 - [x] QA-020 — Duplicate Profile تراکنشی با remap Subscription/Server/Chain ID و آزمون Rollback در صورت Chain خراب؛ Linux و Windows موفق شدند (2026-12-02).
 - [x] QA-021 — انتقال ۵۱۲ KiB از HTTP Proxy محلی sing-box به سرور loopback با Direct outbound؛ بررسی پاسخ کامل و non-zero شدن Upload/Download در جریان `/traffic`؛ Linux و Windows موفق شدند (2026-12-02).
+- [x] QA-022 — Core Manager فقط asset URLهای GitHub رسمی را می‌پذیرد، Redirectها را دستی دنبال می‌کند و مقصد هر Redirect را با allowlist CDN بررسی می‌کند؛ رد دامنه جعلی و user-info فریبنده؛ Linux و Windows موفق، run `46906898033` (2026-12-02).
 
 ---
 
@@ -338,3 +339,5 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - 2026-12-02 — افزودن آمار ترافیک sing-box از جریان Clash API اختصاصی هر Instance، شمارنده تجمعی و نرخ لحظه‌ای؛ تست Parser و تنظیم Controller محلی افزوده شد، CI تغییرات جدید در انتظار بررسی است.
 - 2026-12-02 — محافظت Clash API sing-box با Bearer secret تصادفی per-run، احراز هویت درخواست Traffic و جلوگیری از هم‌پوشانی پورت HTTP با API مشتق‌شده؛ تست‌های Config و Repository افزوده شدند.
 \n- 2026-12-02 — CI run 46889142915 و PR #5 موفق و Merge شد: Build و CTest روی Windows/MSVC و Linux/GCC، اجرای چهار Xray واقعی هم‌زمان، اعتبارسنجی Chain با Xray و sing-box و تست‌های Port/Repository همگی موفق شدند.\n\n- 2026-12-02 — CI run 46892423730 و PR #6 موفق و Merge شد: Build و CTest روی Windows/MSVC و Linux/GCC (23 تست در هر دو)، اجرای چهار Xray هم‌زمان، API زنده sing-box با احراز هویت، Duplicate Profile اتمیک و Rollback Chain خراب همگی موفق شدند.\n\n- 2026-12-02 — CI run 46894202666 و PR #7 موفق و Merge شد: sing-box واقعی در Linux و Windows یک payload واقعی ۵۱۲ KiB را از HTTP inbound عبور داد و API زنده `/traffic` افزایش non-zero شمارنده‌ها را گزارش کرد؛ احراز هویت Bearer نیز تأیید شد.\n
+
+- 2026-12-02 — PR #8 و CI run `46906898033` موفق و Merge شد: Build، ۲۳ تست، چهار Xray هم‌زمان، اعتبارسنجی Chain با Xray/sing-box و تست زنده API sing-box روی Linux و Windows موفق؛ دانلود Core به GitHub و CDNهای رسمی محدود و Redirectها به‌صورت دستی اعتبارسنجی شدند.
