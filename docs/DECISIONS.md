@@ -14,3 +14,6 @@ Xray is the first core target. The architecture must permit sing-box and externa
 
 ## DEC-005 — Tests gate milestones
 A milestone is not complete until automated tests pass. Code inspection alone is not test evidence.
+
+## DEC-006 — Core downloads use explicit GitHub trust boundaries
+Core release metadata is fetched only from the official GitHub API. Release asset URLs must originate on `github.com`; redirects are followed manually and every destination must be one of the explicitly approved GitHub release asset hosts (`release-assets.githubusercontent.com` or `objects.githubusercontent.com`). HTTPS alone is not a trust decision. URL user-info, non-standard ports, untrusted hosts, excessive redirects, mismatched sizes, and SHA-256 mismatches are rejected before installation.
