@@ -429,9 +429,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardLayout->addLayout(summaryRow);
 
     auto* instanceCardsHeading=new QHBoxLayout;
-    auto* instanceCardsTitle=new QLabel(QStringLiteral("YOUR PROFILES"),dashboardPage);
+    auto* instanceCardsTitle=new QLabel(QStringLiteral("YOUR INSTANCES"),dashboardPage);
     instanceCardsTitle->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:#9aa5b3;"));
-    auto* instanceCardsHint=new QLabel(QStringLiteral("Select a profile to view its servers"),dashboardPage);
+    auto* instanceCardsHint=new QLabel(QStringLiteral("Manage each independent proxy runtime"),dashboardPage);
     instanceCardsHint->setStyleSheet(QStringLiteral("font-size:10px;color:#778394;"));
     instanceCardsHeading->addWidget(instanceCardsTitle);instanceCardsHeading->addStretch();instanceCardsHeading->addWidget(instanceCardsHint);
     dashboardLayout->addLayout(instanceCardsHeading);
