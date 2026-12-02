@@ -1445,12 +1445,149 @@ void MainWindow::restoreData(){
     profileTables_.clear();profilePinnedLists_.clear();subscriptionTables_.clear();loadProfiles();refreshInstances();
     QMessageBox::information(this,QStringLiteral("Restore complete"),hasFullFiles?QStringLiteral("Complete backup restored. Previous database and file safety copies: %1").arg(safety):QStringLiteral("Database backup restored. Previous database safety copy: %1").arg(safety));
 }
-void MainWindow::pollTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;statsQueue_.clear();for(const auto& instance:registry_.all()){if(instance.state==InstanceState::Running&&instance.coreType==CoreType::Xray)statsQueue_.enqueue(instance.id);else if(instance.coreType==CoreType::Xray)trafficRates_.insert(instance.id,qMakePair(quint64(0),quint64(0)));}runNextTrafficStats();refreshInstances();}
-void MainWindow::runNextTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;if(statsQueue_.isEmpty()){
-    quint64 upload=0,download=0;for(const auto& item:registry_.all()){const auto rates=trafficRates_.value(item.id);upload+=rates.first;download+=rates.second;}
-    for(auto* child:findChildren<QWidget*>())if(auto* chart=dynamic_cast<BandwidthChart*>(child))chart->setTraffic(upload,download);
-    return;
-}const QUuid id=statsQueue_.dequeue();const Instance* instance=registry_.find(id);if(!instance||instance->state!=InstanceState::Running){QTimer::singleShot(0,this,[this]{runNextTrafficStats();});return;}const QString executable=XrayAdapter().findExecutable(QCoreApplication::applicationDirPath());if(executable.isEmpty())return;auto* process=new QProcess(this);statsProcess_=process;const QString api=QStringLiteral("127.0.0.1:%1").arg(instance->socksPort+20000);connect(process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this,process,id](int code,QProcess::ExitStatus){const QString output=QString::fromUtf8(process->readAllStandardOutput()+process->readAllStandardError());if(code==0){quint64 up=0,down=0;const QRegularExpression re(QStringLiteral("name: *\\\"([^\\\"]+)\\\" *,? *value: *(\\d+)"));auto matches=re.globalMatch(output);while(matches.hasNext()){const auto m=matches.next();bool ok=false;const quint64 value=m.captured(2).toULongLong(&ok);if(!ok)continue;if(m.captured(1).contains(QStringLiteral("traffic>>>uplink")))up+=value;if(m.captured(1).contains(QStringLiteral("traffic>>>downlink")))down+=value;}if(up||down){const auto previous=trafficCounters_.value(id);const bool hasPrevious=trafficCounters_.contains(id);const qint64 now=QDateTime::currentMSecsSinceEpoch();const qint64 elapsed=now-trafficSampleTimes_.value(id,now);const quint64 upRate=hasPrevious&&elapsed>0&&up>=previous.first?(up-previous.first)*1000/static_cast<quint64>(elapsed):0;const quint64 downRate=hasPrevious&&elapsed>0&&down>=previous.second?(down-previous.second)*1000/static_cast<quint64>(elapsed):0;trafficSampleTimes_.insert(id,now);trafficRates_.insert(id,qMakePair(upRate,downRate));trafficCounters_.insert(id,qMakePair(up,down));refreshInstances();}}if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});connect(process,&QProcess::errorOccurred,this,[this,process](QProcess::ProcessError){if(statsProcess_==process)statsProcess_=nullptr;process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});});process->start(executable,{QStringLiteral("api"),QStringLiteral("statsquery"),QStringLiteral("--server=")+api,QStringLiteral("-pattern"),QStringLiteral("traffic>>>")});}
+void MainWindow::pollTrafficStats(){
+    for(const auto& instance:registry_.all()){
+        if(instance.coreType==CoreType::SingBox){
+            if(instance.state==InstanceState::Running)startSingBoxTrafficStream(instance);
+            else stopSingBoxTrafficStream(instance.id);
+        }else if(instance.state!=InstanceState::Running){
+            trafficRates_.insert(instance.id,qMakePair(quint64(0),quint64(0)));
+        }
+    }
+    if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning){refreshInstances();return;}
+    statsQueue_.clear();
+    for(const auto& instance:registry_.all())
+        if(instance.state==InstanceState::Running&&instance.coreType==CoreType::Xray)statsQueue_.enqueue(instance.id);
+    runNextTrafficStats();refreshInstances();
+}
+void MainWindow::updateTrafficChart(){
+    quint64 upload=0,download=0;
+    for(const auto& item:registry_.all()){
+        const auto rates=trafficRates_.value(item.id);
+        upload+=rates.first;download+=rates.second;
+    }
+    for(auto* child:findChildren<QWidget*>())
+        if(auto* chart=dynamic_cast<BandwidthChart*>(child))chart->setTraffic(upload,download);
+}
+
+void MainWindow::startSingBoxTrafficStream(const Instance& instance){
+    if(!trafficNetworkManager_||instance.coreType!=CoreType::SingBox||
+       instance.state!=InstanceState::Running||trafficReplies_.contains(instance.id)||
+       trafficStreamFailures_.value(instance.id)>=5)return;
+    const quint16 controllerPort=static_cast<quint16>(instance.socksPort+20000);
+    QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/traffic").arg(controllerPort)));
+    request.setRawHeader("Accept","application/json");
+    QNetworkReply* reply=trafficNetworkManager_->get(request);
+    trafficReplies_.insert(instance.id,reply);
+    trafficBuffers_.insert(instance.id,{});
+    connect(reply,&QNetworkReply::readyRead,this,[this,id=instance.id,reply]{
+        if(trafficReplies_.value(id)!=reply)return;
+        auto buffer=trafficBuffers_.find(id);
+        if(buffer==trafficBuffers_.end())return;
+        buffer.value().append(reply->readAll());
+        if(buffer.value().size()>65536)buffer.value().clear();
+        while(true){
+            const qsizetype newline=buffer.value().indexOf('\n');
+            if(newline<0)break;
+            const QByteArray payload=buffer.value().left(newline).trimmed();
+            buffer.value().remove(0,newline+1);
+            if(payload.isEmpty())continue;
+            const SingBoxTrafficSample sample=parseSingBoxTrafficSample(payload);
+            if(!sample.valid)continue;
+            trafficStreamFailures_.remove(id);
+            const auto previous=trafficCounters_.value(id);
+            trafficCounters_.insert(id,qMakePair(previous.first+sample.upload,previous.second+sample.download));
+            const qint64 now=QDateTime::currentMSecsSinceEpoch();
+            const qint64 elapsed=now-trafficSampleTimes_.value(id,now);
+            const quint64 upRate=elapsed>0?sample.upload*1000/static_cast<quint64>(elapsed):sample.upload;
+            const quint64 downRate=elapsed>0?sample.download*1000/static_cast<quint64>(elapsed):sample.download;
+            trafficSampleTimes_.insert(id,now);
+            trafficRates_.insert(id,qMakePair(upRate,downRate));
+            refreshInstances();updateTrafficChart();
+        }
+    });
+    connect(reply,&QNetworkReply::finished,this,[this,id=instance.id,reply]{
+        const bool wasCurrent=trafficReplies_.value(id)==reply;
+        int failures=trafficStreamFailures_.value(id);
+        if(wasCurrent){
+            trafficReplies_.remove(id);trafficBuffers_.remove(id);
+            trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
+            failures=trafficStreamFailures_.value(id)+1;
+            trafficStreamFailures_.insert(id,failures);
+            refreshInstances();updateTrafficChart();
+        }
+        const int httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QString networkError=reply->errorString();
+        reply->deleteLater();
+        const Instance* current=registry_.find(id);
+        if(wasCurrent&&current&&current->state==InstanceState::Running&&current->coreType==CoreType::SingBox){
+            if(failures<5){
+                QTimer::singleShot(1500,this,[this,id]{
+                    const Instance* active=registry_.find(id);
+                    if(active&&active->state==InstanceState::Running&&active->coreType==CoreType::SingBox)
+                        startSingBoxTrafficStream(*active);
+                });
+            }else{
+                statusBar()->showMessage(QStringLiteral("%1: sing-box traffic API unavailable (HTTP %2): %3")
+                    .arg(current->name).arg(httpStatus).arg(networkError),10000);
+            }
+        }
+    });
+}
+
+void MainWindow::stopSingBoxTrafficStream(const QUuid& id){
+    QNetworkReply* reply=trafficReplies_.take(id);
+    trafficBuffers_.remove(id);trafficStreamFailures_.remove(id);
+    trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
+    if(reply){reply->abort();reply->deleteLater();}
+}
+
+void MainWindow::runNextTrafficStats(){
+    if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;
+    if(statsQueue_.isEmpty()){updateTrafficChart();return;}
+    const QUuid id=statsQueue_.dequeue();
+    const Instance* instance=registry_.find(id);
+    if(!instance||instance->state!=InstanceState::Running||instance->coreType!=CoreType::Xray){
+        QTimer::singleShot(0,this,[this]{runNextTrafficStats();});return;
+    }
+    const QString executable=XrayAdapter().findExecutable(QCoreApplication::applicationDirPath());
+    if(executable.isEmpty()){trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));QTimer::singleShot(0,this,[this]{runNextTrafficStats();});return;}
+    auto* process=new QProcess(this);statsProcess_=process;
+    const QString api=QStringLiteral("127.0.0.1:%1").arg(instance->socksPort+20000);
+    connect(process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this,process,id](int code,QProcess::ExitStatus){
+        const QString output=QString::fromUtf8(process->readAllStandardOutput()+process->readAllStandardError());
+        if(code==0){
+            quint64 up=0,down=0;bool foundCounter=false;
+            const QRegularExpression expression(QStringLiteral("name: *\"([^\"]+)\" *,? *value: *(\\d+)"));
+            auto matches=expression.globalMatch(output);
+            while(matches.hasNext()){
+                const auto match=matches.next();bool ok=false;
+                const quint64 value=match.captured(2).toULongLong(&ok);if(!ok)continue;
+                if(match.captured(1).contains(QStringLiteral("traffic>>>uplink"))){up+=value;foundCounter=true;}
+                if(match.captured(1).contains(QStringLiteral("traffic>>>downlink"))){down+=value;foundCounter=true;}
+            }
+            if(foundCounter){
+                const auto previous=trafficCounters_.value(id);
+                const qint64 now=QDateTime::currentMSecsSinceEpoch();
+                const qint64 elapsed=now-trafficSampleTimes_.value(id,now);
+                const quint64 upRate=elapsed>0&&up>=previous.first?(up-previous.first)*1000/static_cast<quint64>(elapsed):0;
+                const quint64 downRate=elapsed>0&&down>=previous.second?(down-previous.second)*1000/static_cast<quint64>(elapsed):0;
+                trafficSampleTimes_.insert(id,now);
+                trafficRates_.insert(id,qMakePair(upRate,downRate));
+                trafficCounters_.insert(id,qMakePair(up,down));
+                refreshInstances();updateTrafficChart();
+            }
+        }
+        if(statsProcess_==process)statsProcess_=nullptr;
+        process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});
+    });
+    connect(process,&QProcess::errorOccurred,this,[this,process,id](QProcess::ProcessError){
+        if(statsProcess_==process)statsProcess_=nullptr;
+        trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
+        process->deleteLater();QTimer::singleShot(100,this,[this]{runNextTrafficStats();});
+    });
+    process->start(executable,{QStringLiteral("api"),QStringLiteral("statsquery"),QStringLiteral("--server=")+api,QStringLiteral("-pattern"),QStringLiteral("traffic>>>")});
+}
 void MainWindow::backupData(){
     if(!repository_||!repository_->isOpen())return;
     const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Backup CoreDeck"),QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)+QStringLiteral("/CoreDeck-backup.sqlite"),QStringLiteral("CoreDeck backup (*.sqlite)"));
@@ -1556,7 +1693,7 @@ void MainWindow::removeSelectedInstance(){
     }
     QString error;
     if(!registry_.remove(id,&error)){QMessageBox::warning(this,QStringLiteral("Cannot remove"),error);return;}
-    trafficCounters_.remove(id);trafficRates_.remove(id);trafficSampleTimes_.remove(id);
+    stopSingBoxTrafficStream(id);trafficReplies_.remove(id);trafficBuffers_.remove(id);trafficStreamFailures_.remove(id);trafficCounters_.remove(id);trafficRates_.remove(id);trafficSampleTimes_.remove(id);
     crashRestartAttempts_.remove(id);egressInfo_.remove(id);egressRequests_.remove(id);
     const QString instanceDirectory=StoragePaths::instanceDirectory(id);
     QDir files(instanceDirectory);
@@ -2175,6 +2312,19 @@ void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){
     QString error;if(!registry_.setState(id,state,&error))return;
     if(state==InstanceState::Running)crashRestartAttempts_.remove(id);
     const Instance* item=registry_.find(id);
+    if(item&&item->coreType==CoreType::SingBox){
+        if(state==InstanceState::Starting){
+            stopSingBoxTrafficStream(id);
+            trafficCounters_.insert(id,qMakePair(quint64(0),quint64(0)));
+            trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
+            trafficSampleTimes_.remove(id);
+            trafficStreamFailures_.remove(id);
+        }else if(state==InstanceState::Running){
+            startSingBoxTrafficStream(*item);
+        }else{
+            stopSingBoxTrafficStream(id);
+        }
+    }
     if(repository_&&item&&!repository_->save(*item))statusBar()->showMessage(repository_->lastError(),10000);
     refreshInstances();
 }
