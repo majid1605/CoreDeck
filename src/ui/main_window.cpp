@@ -79,6 +79,8 @@
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QPainter>
+#include <QPalette>
+#include <QColor>
 #include <QPainterPath>
 #include <QPaintEvent>
 #include <QResizeEvent>
@@ -440,7 +442,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardLayout->setSpacing(16);
     auto* dashboardHeading=new QHBoxLayout;
     auto* dashboardTitle=new QLabel(QStringLiteral("Dashboard"),dashboardPage);
-    dashboardTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));
+    dashboardTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));
     auto* dashboardSubtitle=new QLabel(QStringLiteral("Overview of your independent proxy instances"),dashboardPage);
     dashboardSubtitle->setStyleSheet(QStringLiteral("color:#8995a5;font-size:11px;"));
     auto* headingText=new QVBoxLayout;headingText->setSpacing(3);headingText->addWidget(dashboardTitle);headingText->addWidget(dashboardSubtitle);
@@ -457,8 +459,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto makeSummaryCard=[&](const QString& heading,QLabel** valueLabel){
         auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));
         auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,13,16,13);layout->setSpacing(5);
-        auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:#8f9baa;font-size:10px;font-weight:700;"));
-        *valueLabel=new QLabel(QStringLiteral("0"),card);(*valueLabel)->setStyleSheet(QStringLiteral("color:#e8edf5;font-size:23px;font-weight:700;"));
+        auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:palette(text);font-size:10px;font-weight:700;"));
+        *valueLabel=new QLabel(QStringLiteral("0"),card);(*valueLabel)->setStyleSheet(QStringLiteral("color:palette(window-text);font-size:23px;font-weight:700;"));
         layout->addWidget(title);layout->addWidget(*valueLabel);summaryRow->addWidget(card,1);
     };
     makeSummaryCard(QStringLiteral("INSTANCES"),&instancesSummaryLabel_);
@@ -469,9 +471,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
 
     auto* instanceCardsHeading=new QHBoxLayout;
     auto* instanceCardsTitle=new QLabel(QStringLiteral("YOUR INSTANCES"),dashboardPage);
-    instanceCardsTitle->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:#9aa5b3;"));
+    instanceCardsTitle->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:palette(text);"));
     auto* instanceCardsHint=new QLabel(QStringLiteral("Manage each independent proxy runtime"),dashboardPage);
-    instanceCardsHint->setStyleSheet(QStringLiteral("font-size:10px;color:#778394;"));
+    instanceCardsHint->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
     instanceCardsHeading->addWidget(instanceCardsTitle);instanceCardsHeading->addStretch();instanceCardsHeading->addWidget(instanceCardsHint);
     dashboardLayout->addLayout(instanceCardsHeading);
     dashboardInstancesScroll_=new QScrollArea(dashboardPage);dashboardInstancesScroll_->setObjectName(QStringLiteral("dashboardInstancesScroll"));
@@ -503,9 +505,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto makeInfoCard=[&](const QString& heading,const QString& objectName,QLabel** value){
         auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));
         auto* layout=new QVBoxLayout(card);layout->setContentsMargins(15,12,15,12);layout->setSpacing(7);
-        auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:#8f9baa;font-size:10px;font-weight:700;"));
+        auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:palette(text);font-size:10px;font-weight:700;"));
         *value=new QLabel(QStringLiteral("—"),card);(*value)->setObjectName(objectName);
-        (*value)->setWordWrap(true);(*value)->setStyleSheet(QStringLiteral("color:#e1e7ef;font-size:12px;font-weight:600;"));
+        (*value)->setWordWrap(true);(*value)->setStyleSheet(QStringLiteral("color:palette(window-text);font-size:12px;font-weight:600;"));
         layout->addWidget(title);layout->addWidget(*value);telemetryRow->addWidget(card,1);
     };
     QLabel* outboundValue=nullptr;QLabel* processValue=nullptr;QLabel* trafficValue=nullptr;
@@ -525,7 +527,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* coreCard=new QFrame(dashboardPage);coreCard->setObjectName(QStringLiteral("summaryCard"));
     auto* coreLayout=new QVBoxLayout(coreCard);coreLayout->setContentsMargins(15,12,15,12);coreLayout->setSpacing(8);
     auto* coreHeading=new QLabel(QStringLiteral("INSTALLED PROXY CORES"),coreCard);
-    coreHeading->setStyleSheet(QStringLiteral("color:#c5ced9;font-size:11px;font-weight:700;"));coreLayout->addWidget(coreHeading);
+    coreHeading->setStyleSheet(QStringLiteral("color:palette(window-text);font-size:11px;font-weight:700;"));coreLayout->addWidget(coreHeading);
     auto addCoreStatus=[&](const QString& name,const QString& executable){
         auto* row=new QHBoxLayout;auto* nameLabel=new QLabel(name,coreCard);
         auto* stateLabel=new QLabel(executable.isEmpty()?QStringLiteral("Not installed"):QStringLiteral("Ready"),coreCard);
@@ -545,7 +547,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* instancesPage=new QWidget(workspaceTabs_);auto* instancesLayout=new QVBoxLayout(instancesPage);
     instancesLayout->setContentsMargins(18,18,18,18);instancesLayout->setSpacing(12);
     auto* instancesHeading=new QHBoxLayout;auto* instancesTitle=new QLabel(QStringLiteral("Instance Manager"),instancesPage);
-    instancesTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));
+    instancesTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));
     instancesHeading->addWidget(instancesTitle);instancesHeading->addStretch();
     auto* instanceSearch=new QLineEdit(instancesPage);instanceSearch->setClearButtonEnabled(true);
     instanceSearch->setMaximumWidth(340);instanceSearch->setPlaceholderText(QStringLiteral("Search name, profile, server, core or port…"));
@@ -585,7 +587,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* profilesPage=new QWidget(workspaceTabs_);auto* profilesLayout=new QVBoxLayout(profilesPage);
     profilesLayout->setContentsMargins(18,18,18,18);profilesLayout->setSpacing(12);
     auto* profilesHeading=new QHBoxLayout;auto* profilesTitle=new QLabel(QStringLiteral("Profile Manager"),profilesPage);
-    profilesTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));
+    profilesTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));
     profilesHeading->addWidget(profilesTitle);profilesHeading->addStretch();
     auto* profileSearch=new QLineEdit(profilesPage);profileSearch->setObjectName(QStringLiteral("profileSearch"));
     profileSearch->setClearButtonEnabled(true);profileSearch->setMaximumWidth(280);profileSearch->setPlaceholderText(QStringLiteral("Search Profiles…"));
@@ -633,7 +635,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* chainPage=new QWidget(workspaceTabs_);auto* chainLayout=new QVBoxLayout(chainPage);
     chainLayout->setContentsMargins(18,18,18,18);chainLayout->setSpacing(12);
     auto* chainTitle=new QLabel(QStringLiteral("Proxy Chain Builder"),chainPage);
-    chainTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));chainLayout->addWidget(chainTitle);
+    chainTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));chainLayout->addWidget(chainTitle);
     auto* chainIntro=new QLabel(QStringLiteral("Create a reusable Chain server entry in the selected Profile. Open this editor from Add → Server → Proxy Chain or edit an existing Chain row."),chainPage);
     chainIntro->setWordWrap(true);chainIntro->setStyleSheet(QStringLiteral("color:#8995a5;"));chainLayout->addWidget(chainIntro);
     chainSummary_=new QLabel(QStringLiteral("Select an Instance to inspect its current route."),chainPage);
@@ -658,7 +660,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* coresPage=new QWidget(workspaceTabs_);auto* coresLayout=new QVBoxLayout(coresPage);
     coresLayout->setContentsMargins(18,18,18,18);coresLayout->setSpacing(12);
     auto* coresTitle=new QLabel(QStringLiteral("Core Manager"),coresPage);
-    coresTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));coresLayout->addWidget(coresTitle);
+    coresTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));coresLayout->addWidget(coresTitle);
     auto addCorePanel=[&](const QString& name,const QString& version,const QString& path){
         auto* card=new QFrame(coresPage);card->setObjectName(QStringLiteral("summaryCard"));
         auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,14,16,14);layout->setSpacing(7);
@@ -684,7 +686,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* trafficPage=new QWidget(workspaceTabs_);auto* trafficLayout=new QVBoxLayout(trafficPage);
     trafficLayout->setContentsMargins(18,18,18,18);trafficLayout->setSpacing(12);
     auto* trafficHeading=new QHBoxLayout;auto* trafficTitle=new QLabel(QStringLiteral("Traffic Monitor"),trafficPage);
-    trafficTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));
+    trafficTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));
     trafficHeading->addWidget(trafficTitle);trafficHeading->addStretch();
     auto* trafficSearch=new QLineEdit(trafficPage);trafficSearch->setObjectName(QStringLiteral("trafficSearch"));trafficSearch->setClearButtonEnabled(true);trafficSearch->setMaximumWidth(260);
     trafficSearch->setPlaceholderText(QStringLiteral("Filter Instances…"));trafficHeading->addWidget(trafficSearch);
@@ -718,7 +720,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* logsPage=new QWidget(workspaceTabs_);auto* logsLayout=new QVBoxLayout(logsPage);
     logsLayout->setContentsMargins(18,18,18,18);logsLayout->setSpacing(12);
     auto* logsHeading=new QHBoxLayout;auto* logsTitle=new QLabel(QStringLiteral("Logs"),logsPage);
-    logsTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));logsHeading->addWidget(logsTitle);logsHeading->addStretch();
+    logsTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));logsHeading->addWidget(logsTitle);logsHeading->addStretch();
     logsInstanceSelector_=new QComboBox(logsPage);logsInstanceSelector_->setMinimumWidth(210);logsHeading->addWidget(logsInstanceSelector_);
     auto* refreshLogsButton=new QPushButton(QStringLiteral("Refresh"),logsPage);
     auto* exportLogsButton=new QPushButton(QStringLiteral("Export…"),logsPage);
@@ -761,7 +763,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* brandVersion=new QLabel(QStringLiteral("v1.4.2  ·  Multi-Instance Engine"),appHeader);brandVersion->setStyleSheet(QStringLiteral("font-size:10px;color:#7f8b9b;background:#1a222e;border:1px solid #2a3543;border-radius:4px;padding:4px 7px;"));
     appHeaderLayout->addWidget(brandMark);appHeaderLayout->addWidget(brandName);appHeaderLayout->addWidget(brandVersion);appHeaderLayout->addStretch();
     focusedInstanceHeader_=new QLabel(QStringLiteral("●  Focused: —"),appHeader);focusedInstanceHeader_->setObjectName(QStringLiteral("focusedInstanceHeader"));
-    focusedInstanceHeader_->setStyleSheet(QStringLiteral("font-size:10px;color:#aab6c5;background:#111720;border:1px solid #293342;border-radius:12px;padding:5px 12px;"));
+    focusedInstanceHeader_->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:#111720;border:1px solid #293342;border-radius:12px;padding:5px 12px;"));
     appHeaderLayout->addWidget(focusedInstanceHeader_);rootLayout->addWidget(appHeader);
     auto* body=new QWidget(shell);auto* shellLayout=new QHBoxLayout(body);
     shellLayout->setContentsMargins(0,0,0,0);shellLayout->setSpacing(12);
@@ -779,7 +781,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     activeInstanceSelector_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);activeInstanceSelector_->setMinimumContentsLength(16);
     activeLayout->addWidget(activeInstanceSelector_);
     activeInstanceMeta_=new QLabel(QStringLiteral("SOCKS: —     HTTP: —"),activeCard);
-    activeInstanceMeta_->setStyleSheet(QStringLiteral("font-size:10px;color:#8f9baa;"));activeLayout->addWidget(activeInstanceMeta_);
+    activeInstanceMeta_->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));activeLayout->addWidget(activeInstanceMeta_);
     auto* activeButtons=new QHBoxLayout;
     auto* activeStart=new QPushButton(QStringLiteral("Start"),activeCard);
     auto* activeStop=new QPushButton(QStringLiteral("Stop"),activeCard);
@@ -939,12 +941,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* settingsPage=new QWidget(workspaceTabs_);auto* settingsLayout=new QVBoxLayout(settingsPage);
     settingsLayout->setContentsMargins(18,18,18,18);settingsLayout->setSpacing(14);
     auto* settingsTitle=new QLabel(QStringLiteral("Settings"),settingsPage);
-    settingsTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));settingsLayout->addWidget(settingsTitle);
+    settingsTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));settingsLayout->addWidget(settingsTitle);
     auto makeSettingsCard=[&](const QString& title,const QString& description){
         auto* card=new QFrame(settingsPage);card->setObjectName(QStringLiteral("summaryCard"));
         auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,14,16,14);layout->setSpacing(8);
-        auto* heading=new QLabel(title,card);heading->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:#e5eaf2;"));
-        auto* detail=new QLabel(description,card);detail->setWordWrap(true);detail->setStyleSheet(QStringLiteral("font-size:10px;color:#8995a5;"));
+        auto* heading=new QLabel(title,card);heading->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:palette(window-text);"));
+        auto* detail=new QLabel(description,card);detail->setWordWrap(true);detail->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
         layout->addWidget(heading);layout->addWidget(detail);settingsLayout->addWidget(card);return layout;
     };
     auto* appearanceLayout=makeSettingsCard(QStringLiteral("Appearance"),QStringLiteral("Choose a light, dark or system-matched application palette. Cards, controls and text inherit the active theme."));
@@ -964,7 +966,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dnsSettingsButton->setObjectName(QStringLiteral("primaryButton"));dnsSettingsLayout->addWidget(dnsSettingsButton);
     connect(dnsSettingsButton,&QPushButton::clicked,this,[this]{editDnsRouting();});
     auto* dataSettingsLayout=makeSettingsCard(QStringLiteral("Application Data"),QStringLiteral("Portable data location, SQLite database, Instance configurations, logs and backup files."));
-    auto* dataPath=new QLabel(StoragePaths::dataDirectory(),settingsPage);dataPath->setTextInteractionFlags(Qt::TextSelectableByMouse);dataPath->setWordWrap(true);dataPath->setStyleSheet(QStringLiteral("font-size:10px;color:#aab6c5;"));
+    auto* dataPath=new QLabel(StoragePaths::dataDirectory(),settingsPage);dataPath->setTextInteractionFlags(Qt::TextSelectableByMouse);dataPath->setWordWrap(true);dataPath->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
     dataSettingsLayout->addWidget(dataPath);
     auto* dataButtons=new QHBoxLayout;auto* backupSettingsButton=new QPushButton(QStringLiteral("Backup Data…"),settingsPage);
     auto* restoreSettingsButton=new QPushButton(QStringLiteral("Restore Backup…"),settingsPage);
