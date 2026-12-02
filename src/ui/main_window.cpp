@@ -659,11 +659,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* chainTitle=new QLabel(QStringLiteral("Proxy Chain Builder"),chainPage);
     chainTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));chainLayout->addWidget(chainTitle);
     auto* chainIntro=new QLabel(QStringLiteral("Create a reusable Chain server entry in the selected Profile. Open this editor from Add → Server → Proxy Chain or edit an existing Chain row."),chainPage);
-    chainIntro->setWordWrap(true);chainIntro->setStyleSheet(QStringLiteral("color:#8995a5;"));chainLayout->addWidget(chainIntro);
+    chainIntro->setWordWrap(true);chainIntro->setStyleSheet(QStringLiteral("color:palette(text);"));chainLayout->addWidget(chainIntro);
     chainSummary_=new QLabel(QStringLiteral("Select an Instance to inspect its current route."),chainPage);
     chainSummary_->setObjectName(QStringLiteral("chainSummary"));chainSummary_->setWordWrap(true);
     chainSummary_->setMinimumHeight(110);chainSummary_->setAlignment(Qt::AlignTop|Qt::AlignLeft);
-    chainSummary_->setStyleSheet(QStringLiteral("background:#111720;border:1px solid #293342;border-radius:8px;padding:14px;"));
+    chainSummary_->setStyleSheet(QStringLiteral("background:palette(base);color:palette(text);border:1px solid palette(mid);border-radius:8px;padding:14px;"));
     chainLayout->addWidget(chainSummary_);chainLayout->addStretch();
     chainNodesList_=new QListWidget(chainPage);chainNodesList_->setDragDropMode(QAbstractItemView::InternalMove);
     chainNodesList_->setDefaultDropAction(Qt::MoveAction);chainNodesList_->setMinimumHeight(260);
@@ -672,11 +672,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* reloadChainButton=new QPushButton(QStringLiteral("Reload available nodes"),chainPage);
     auto* saveChainButton=new QPushButton(QStringLiteral("Save Chain to selected Profile"),chainPage);
     saveChainButton->setObjectName(QStringLiteral("primaryButton"));
-    connect(reloadChainButton,&QPushButton::clicked,this,[this]{buildChain();});
+    connect(reloadChainButton,&QPushButton::clicked,this,[this,chainPage]{buildChain(QUuid(chainPage->property("editingChainId").toString()));});
     connect(saveChainButton,&QPushButton::clicked,this,[this]{saveChainFromPage();});
     chainActions->addWidget(reloadChainButton);chainActions->addStretch();chainActions->addWidget(saveChainButton);
     chainLayout->addLayout(chainActions);
-    workspaceTabs_->addTab(chainPage,QStringLiteral("Proxy Chain"));
+    workspaceTabs_->addTab(chainPage,QStringLiteral("Proxy Chain"));workspaceTabs_->tabBar()->setTabVisible(3,false);
 
     // Core Manager overview with actual detected executable paths and actions.
     auto* coresPage=new QWidget(workspaceTabs_);auto* coresLayout=new QVBoxLayout(coresPage);
