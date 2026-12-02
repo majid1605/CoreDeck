@@ -41,7 +41,7 @@ jobs:
       - name: Start four independent Xray Instances
         env:
           COREDECK_XRAY_EXECUTABLE: ${{ github.workspace }}/xray
-        run: build/test_xray_multi_instance_smoke
+        run: ctest --test-dir build -R xray_multi_instance_smoke --output-on-failure
       - name: Validate generated chain with Xray
         run: |
           build/tests/coredeck_xray_smoke_config build/xray-smoke.json
