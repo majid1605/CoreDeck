@@ -1,4 +1,6 @@
 #include "infrastructure/profile_repository.h"
+#include "infrastructure/instance_repository.h"
+#include "infrastructure/database_connection.h"
 #include <QTemporaryDir>
 #include <QTest>
 #include <QSqlDatabase>
@@ -46,6 +48,25 @@ private slots:
         }
     }
     void storesIndependentProfilesAndServers(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Profile eu;eu.name=QStringLiteral("Europe");Profile as;as.name=QStringLiteral("Asia");QVERIFY(r.saveProfile(eu));QVERIFY(r.saveProfile(as));Server a;a.profileId=eu.id;a.name=QStringLiteral("France 01");a.protocol=QStringLiteral("vless");a.address=QStringLiteral("fr.example.net");a.port=443;a.settingsJson=QStringLiteral(R"({"security":"tls"})");QVERIFY2(r.saveServer(a),qPrintable(r.lastError()));Server b;b.profileId=as.id;b.name=QStringLiteral("Japan 01");b.protocol=QStringLiteral("trojan");b.address=QStringLiteral("jp.example.net");b.port=8443;QVERIFY(r.saveServer(b));QCOMPARE(r.profiles().size(),2);QCOMPARE(r.servers(eu.id).size(),1);QCOMPARE(r.servers(as.id).size(),1);}
+    void preventsDeletingProfileOrServersWithLiveReferences(){
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        DatabaseConnection connection(directory.filePath(QStringLiteral("delete-guards.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
+        InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
+        ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
+        Profile profile;profile.name=QStringLiteral("Protected Profile");QVERIFY(profiles.saveProfile(profile));
+        Server hop;hop.profileId=profile.id;hop.name=QStringLiteral("Protected hop");hop.protocol=QStringLiteral("vless");hop.address=QStringLiteral("hop.example.net");hop.port=443;QVERIFY(profiles.saveServer(hop));
+        Server chain;chain.profileId=profile.id;chain.name=QStringLiteral("Protected chain");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
+        chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{hop.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
+        QVERIFY(profiles.saveServer(chain));
+        Instance instance;instance.name=QStringLiteral("Profile owner");instance.profileId=profile.id;instance.serverId=chain.id;
+        QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
+        QVERIFY(!profiles.removeProfile(profile.id));QVERIFY(profiles.lastError().contains(QStringLiteral("assigned to Instance")));
+        QVERIFY(!profiles.removeServer(chain.id));QVERIFY(profiles.lastError().contains(QStringLiteral("assigned to Instance")));
+        instance.serverId={};QVERIFY(instances.save(instance));
+        QVERIFY(!profiles.removeServer(hop.id));QVERIFY(profiles.lastError().contains(QStringLiteral("Proxy Chain")));
+        QVERIFY(profiles.removeServer(chain.id));QVERIFY(profiles.removeServer(hop.id));
+        QVERIFY(profiles.removeProfile(profile.id));
+    }
     void rejectsServerWithoutProfile(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Server s;s.name=QStringLiteral("Orphan");s.protocol=QStringLiteral("vless");s.address=QStringLiteral("example.net");s.port=443;QVERIFY(!r.saveServer(s));}
     void deletingProfileCascadesItsServers(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Temporary");QVERIFY(r.saveProfile(p));Server s;s.profileId=p.id;s.name=QStringLiteral("Node");s.protocol=QStringLiteral("vmess");s.address=QStringLiteral("node.example.net");s.port=443;QVERIFY(r.saveServer(s));QVERIFY(r.removeProfile(p.id));QVERIFY(r.servers(p.id).isEmpty());}
     void storesAndUpdatesSubscriptionsPerProfile(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Subscriptions");QVERIFY(r.saveProfile(p));Subscription s;s.profileId=p.id;s.name=QStringLiteral("Provider");s.url=QStringLiteral("https://sub.example.net/list");s.updateIntervalMinutes=120;QVERIFY2(r.saveSubscription(s),qPrintable(r.lastError()));QCOMPARE(r.subscriptions(p.id).size(),1);QVERIFY(r.markSubscriptionUpdated(s.id,QStringLiteral("2026-11-29T12:00:00Z")));QCOMPARE(r.subscriptions(p.id).first().lastUpdatedUtc,QStringLiteral("2026-11-29T12:00:00Z"));s.url=QStringLiteral("https://sub.example.net/updated");QVERIFY(r.saveSubscription(s));QVERIFY(r.subscriptions(p.id).first().lastUpdatedUtc.isEmpty());QVERIFY(r.removeSubscription(s.id));QVERIFY(r.subscriptions(p.id).isEmpty());}
