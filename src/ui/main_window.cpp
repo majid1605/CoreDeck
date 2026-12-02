@@ -200,7 +200,7 @@ public:
     void setTraffic(quint64 upload,quint64 download){upload_.append(static_cast<qreal>(upload));download_.append(static_cast<qreal>(download));while(upload_.size()>48){upload_.removeFirst();download_.removeFirst();}update();}
 protected:
     void paintEvent(QPaintEvent*)override{
-        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.fillRect(rect(),palette().color(QPalette::Base));
+        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.fillRect(rect(),palette().color(QPalette::Button));
         const QRectF area=rect().adjusted(12,10,-12,-12);if(area.width()<10||area.height()<10)return;
         p.setPen(QPen(palette().color(QPalette::Mid),1,Qt::DashLine));for(int i=1;i<4;++i){const qreal y=area.top()+area.height()*i/4.0;p.drawLine(QPointF(area.left(),y),QPointF(area.right(),y));}
         qreal maxValue=1;for(qreal v:download_)maxValue=qMax(maxValue,v);for(qreal v:upload_)maxValue=qMax(maxValue,v);
@@ -246,18 +246,18 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QPushButton:pressed{background:palette(mid);}
         QPushButton:disabled{background:palette(alternate-base);color:palette(mid);border-color:palette(mid);}
         QPushButton#primaryButton{background:palette(highlight);border-color:palette(highlight);color:palette(highlighted-text);}
-        QPushButton#successButton{background:palette(button);border-color:#3b9862;color:#21834b;}
-        QPushButton#dangerButton{background:palette(button);border-color:#c45c68;color:#b33442;}
+        QPushButton#successButton{background:palette(button);border-color:#3b9862;color:palette(button-text);}
+        QPushButton#dangerButton{background:palette(button);border-color:#c45c68;color:palette(button-text);}
         QDialogButtonBox QPushButton{min-width:88px;}
         QScrollArea{background:transparent;border:0;}
         QScrollBar:vertical{background:palette(alternate-base);width:9px;margin:2px;border-radius:4px;}
         QScrollBar::handle:vertical{background:palette(mid);min-height:26px;border-radius:4px;}
         QScrollBar::handle:vertical:hover{background:palette(highlight);}
         QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}
-        QFrame#summaryCard{background:palette(base);border:1px solid palette(mid);border-radius:8px;}
+        QFrame#summaryCard{background:palette(button);border:1px solid palette(mid);border-radius:8px;}
         QFrame#appHeader{background:palette(button);border:1px solid palette(mid);border-radius:8px;}
         QFrame#coredeckSidebar{background:palette(alternate-base);border:1px solid palette(mid);border-radius:7px;}
-        QFrame#activeInstanceCard{background:palette(base);border:1px solid palette(mid);border-radius:7px;}
+        QFrame#activeInstanceCard{background:palette(button);border:1px solid palette(mid);border-radius:7px;}
         QPushButton[navButton="true"]{background:transparent;border:1px solid transparent;text-align:left;padding:7px 9px;color:palette(text);border-radius:5px;}
         QPushButton[navButton="true"]:hover{background:palette(button);color:palette(window-text);}
         QPushButton[navButton="true"][active="true"]{background:palette(alternate-base);border:1px solid palette(highlight);color:palette(highlight);}
