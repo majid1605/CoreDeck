@@ -138,7 +138,7 @@ private slots:
                     if (!baselineReceived) {
                         baselineReceived = true;
                         if (activeLoop) activeLoop->quit();
-                    } else if (sample.up > 0 || sample.down > 0) {
+                    } else if (sample.upload > 0 || sample.download > 0) {
                         trafficObserved = true;
                         if (dataDone && activeLoop) activeLoop->quit();
                     }
