@@ -2545,9 +2545,14 @@ void MainWindow::editRawConfig(){
 
 void MainWindow::manageCores(){
     QSettings settings;
-    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Core Manager"));dialog.resize(760,360);
+    QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Core Manager"));dialog.resize(820,500);
     auto* layout=new QVBoxLayout(&dialog);auto* form=new QFormLayout;
-    QLineEdit xrayPath(&dialog),singBoxPath(&dialog);xrayPath.setText(settings.value(QStringLiteral("cores/xrayPath")).toString());singBoxPath.setText(settings.value(QStringLiteral("cores/singBoxPath")).toString());
+    QLineEdit xrayPath(&dialog),singBoxPath(&dialog),externalPath(&dialog),externalRunArgs(&dialog),externalValidationArgs(&dialog);
+    xrayPath.setText(settings.value(QStringLiteral("cores/xrayPath")).toString());
+    singBoxPath.setText(settings.value(QStringLiteral("cores/singBoxPath")).toString());
+    externalPath.setText(settings.value(QStringLiteral("cores/externalPath")).toString());
+    externalRunArgs.setText(settings.value(QStringLiteral("cores/externalRunArguments"),QStringLiteral("run -c \"{config}\"")).toString());
+    externalValidationArgs.setText(settings.value(QStringLiteral("cores/externalValidationArguments"),QStringLiteral("run -test -config \"{config}\"")).toString());
     auto makePathRow=[&](QLineEdit* edit,const QString& title){
         auto* row=new QWidget(&dialog);auto* rowLayout=new QHBoxLayout(row);rowLayout->setContentsMargins(0,0,0,0);rowLayout->addWidget(edit,1);
         auto* browse=new QPushButton(QStringLiteral("Browse…"),row);rowLayout->addWidget(browse);
@@ -2557,6 +2562,12 @@ void MainWindow::manageCores(){
     QLabel status(&dialog);status.setWordWrap(true);
     form->addRow(QStringLiteral("Xray executable"),makePathRow(&xrayPath,QStringLiteral("Select Xray executable")));
     form->addRow(QStringLiteral("sing-box executable"),makePathRow(&singBoxPath,QStringLiteral("Select sing-box executable")));
+    form->addRow(QStringLiteral("External Xray-compatible executable"),makePathRow(&externalPath,QStringLiteral("Select external core executable")));
+    form->addRow(QStringLiteral("External run arguments"),&externalRunArgs);
+    form->addRow(QStringLiteral("External validation arguments"),&externalValidationArgs);
+    auto* externalHint=new QLabel(QStringLiteral("External adapters currently use Xray-compatible JSON. Put {config} in both argument templates; arguments are split safely and are never passed through a shell."),&dialog);
+    externalHint->setWordWrap(true);
+    form->addRow(externalHint);
     form->addRow(QStringLiteral("Detected runtimes"),&status);layout->addLayout(form);
     auto* installRow=new QWidget(&dialog);auto* installLayout=new QHBoxLayout(installRow);installLayout->setContentsMargins(0,0,0,0);
     auto* installXray=new QPushButton(QStringLiteral("Install latest stable Xray…"),installRow);
@@ -2577,6 +2588,14 @@ void MainWindow::manageCores(){
         const QString xrayCandidate=xrayPath.text().trimmed().isEmpty()?XrayAdapter().findExecutable(appDirectory):xrayPath.text();
         const QString singBoxCandidate=singBoxPath.text().trimmed().isEmpty()?SingBoxAdapter().findExecutable(appDirectory):singBoxPath.text();
         QStringList results;results<<validate(xrayCandidate,QStringLiteral("Xray"))<<validate(singBoxCandidate,QStringLiteral("sing-box"));
+        const ExternalCoreAdapter external;
+        const QString externalCandidate=externalPath.text().trimmed().isEmpty()?external.findExecutable():externalPath.text().trimmed();
+        if(externalCandidate.isEmpty())results<<QStringLiteral("External: not configured.");
+        else{
+            const QFileInfo info(externalCandidate);
+            const bool valid=info.exists()&&info.isFile()&&info.isExecutable();
+            results<<QStringLiteral("External: %1 — %2").arg(valid?QStringLiteral("executable found"):QStringLiteral("not executable"),externalCandidate);
+        }
         status.setText(results.join(QLatin1Char('\n')));
     };
     detect();
@@ -2625,10 +2644,29 @@ void MainWindow::manageCores(){
     connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     connect(buttons,&QDialogButtonBox::accepted,&dialog,[&]{
         const QString x=xrayPath.text().trimmed(),s=singBoxPath.text().trimmed();
+        const QString external=externalPath.text().trimmed();
+        const QStringList externalRun=QProcess::splitCommand(externalRunArgs.text());
+        const QStringList externalValidation=QProcess::splitCommand(externalValidationArgs.text());
+        const auto hasConfigPlaceholder=[](const QStringList& arguments){
+            for(const QString& argument:arguments)if(argument.contains(QStringLiteral("{config}")))return true;
+            return false;
+        };
+        if(!external.isEmpty()){
+            const QFileInfo info(external);
+            if(!info.exists()||!info.isFile()||!info.isExecutable()){
+                QMessageBox::warning(&dialog,QStringLiteral("External core invalid"),QStringLiteral("The external core path must point to an executable file."));return;
+            }
+            if(!hasConfigPlaceholder(externalRun)||!hasConfigPlaceholder(externalValidation)){
+                QMessageBox::warning(&dialog,QStringLiteral("External arguments invalid"),QStringLiteral("Both argument templates must contain {config}."));return;
+            }
+        }
         if(!x.isEmpty()&&!validate(x,QStringLiteral("Xray")).contains(QStringLiteral(": OK — "))){QMessageBox::warning(&dialog,QStringLiteral("Xray validation failed"),validate(x,QStringLiteral("Xray")));return;}
         if(!s.isEmpty()&&!validate(s,QStringLiteral("sing-box")).contains(QStringLiteral(": OK — "))){QMessageBox::warning(&dialog,QStringLiteral("sing-box validation failed"),validate(s,QStringLiteral("sing-box")));return;}
         if(x.isEmpty())settings.remove(QStringLiteral("cores/xrayPath"));else settings.setValue(QStringLiteral("cores/xrayPath"),QFileInfo(x).absoluteFilePath());
         if(s.isEmpty())settings.remove(QStringLiteral("cores/singBoxPath"));else settings.setValue(QStringLiteral("cores/singBoxPath"),QFileInfo(s).absoluteFilePath());
+        if(external.isEmpty())settings.remove(QStringLiteral("cores/externalPath"));else settings.setValue(QStringLiteral("cores/externalPath"),QFileInfo(external).absoluteFilePath());
+        settings.setValue(QStringLiteral("cores/externalRunArguments"),externalRun);
+        settings.setValue(QStringLiteral("cores/externalValidationArguments"),externalValidation);
         dialog.accept();
     });
     dialog.exec();
