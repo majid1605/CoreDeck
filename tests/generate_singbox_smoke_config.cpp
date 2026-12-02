@@ -11,7 +11,7 @@ int main(int argc,char* argv[]){
     entry.settingsJson=QStringLiteral(R"({"password":"smoke-entry-secret","sni":"entry.example.net"})");
     Server exit;exit.name=QStringLiteral("Exit");exit.protocol=QStringLiteral("anytls");exit.address=QStringLiteral("exit.example.net");exit.port=443;
     exit.settingsJson=QStringLiteral(R"({"password":"smoke-exit-secret","sni":"exit.example.net"})");
-    const auto result=SingBoxConfigBuilder().build(instance,QList<Server>{entry,exit});
+    const auto result=SingBoxConfigBuilder().build(instance,QList<Server>{entry,exit},QStringLiteral("smoke-api-secret"));
     if(!result.ok){QTextStream(stderr)<<result.error<<Qt::endl;return 1;}
     QFile file(QString::fromLocal8Bit(argv[1]));
     if(!file.open(QIODevice::WriteOnly|QIODevice::Truncate)){QTextStream(stderr)<<file.errorString()<<Qt::endl;return 1;}
