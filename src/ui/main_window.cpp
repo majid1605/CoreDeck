@@ -2309,6 +2309,11 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
         }
         if(instance.coreType==CoreType::External){
             const ExternalCoreAdapter adapter;
+            const auto localValidation=adapter.validateConfig(configBytes);
+            if(!localValidation.valid){
+                QMessageBox::warning(this,QStringLiteral("Invalid external-core configuration"),localValidation.error);
+                return false;
+            }
             executable=adapter.findExecutable();
             arguments=adapter.argumentsForConfig(configPath);
             validationArguments=adapter.validationArgumentsForConfig(configPath);
