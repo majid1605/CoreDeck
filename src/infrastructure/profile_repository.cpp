@@ -81,6 +81,101 @@ bool ProfileRepository::saveProfile(const Profile& x){
     QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO profiles(id,name) VALUES(:id,:name) ON CONFLICT(id) DO UPDATE SET name=excluded.name,updated_at=CURRENT_TIMESTAMP"));
     q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":name"),x.name.trimmed());if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
+bool ProfileRepository::duplicateProfile(const QUuid& sourceId,const QString& newName,Profile* duplicatedProfile){
+    const QString normalizedName=newName.trimmed();
+    if(!database_.isOpen()||sourceId.isNull()||normalizedName.isEmpty()){
+        lastError_=QStringLiteral("Duplicating a Profile requires a valid source and non-empty name.");return false;
+    }
+    if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
+    struct TransactionRollback {QSqlDatabase& database;bool committed{false};~TransactionRollback(){if(!committed)database.rollback();}};
+    TransactionRollback transaction{database_};
+
+    QSqlQuery sourceProfile(database_);
+    sourceProfile.prepare(QStringLiteral("SELECT id FROM profiles WHERE id=:id"));
+    sourceProfile.bindValue(QStringLiteral(":id"),sourceId.toString(QUuid::WithoutBraces));
+    if(!sourceProfile.exec()){lastError_=sourceProfile.lastError().text();return false;}
+    if(!sourceProfile.next()){lastError_=QStringLiteral("Source Profile was not found.");return false;}
+    sourceProfile.finish();
+
+    Profile copy;copy.name=normalizedName;
+    QSqlQuery insertProfile(database_);
+    insertProfile.prepare(QStringLiteral("INSERT INTO profiles(id,name) VALUES(:id,:name)"));
+    insertProfile.bindValue(QStringLiteral(":id"),copy.id.toString(QUuid::WithoutBraces));
+    insertProfile.bindValue(QStringLiteral(":name"),copy.name);
+    if(!insertProfile.exec()){lastError_=insertProfile.lastError().text();return false;}
+    insertProfile.finish();
+
+    lastError_.clear();
+    const auto sourceSubscriptions=subscriptions(sourceId);
+    if(!lastError_.isEmpty())return false;
+    QHash<QUuid,QUuid> subscriptionIds;
+    QSqlQuery insertSubscription(database_);
+    insertSubscription.prepare(QStringLiteral("INSERT INTO subscriptions(id,profile_id,name,url,enabled,update_interval_minutes,last_updated_utc) VALUES(:id,:profile,:name,:url,:enabled,:interval,:updated)"));
+    for(const auto& original:sourceSubscriptions){
+        const QUuid newId=QUuid::createUuid();subscriptionIds.insert(original.id,newId);
+        insertSubscription.bindValue(QStringLiteral(":id"),newId.toString(QUuid::WithoutBraces));
+        insertSubscription.bindValue(QStringLiteral(":profile"),copy.id.toString(QUuid::WithoutBraces));
+        insertSubscription.bindValue(QStringLiteral(":name"),original.name);
+        insertSubscription.bindValue(QStringLiteral(":url"),original.url);
+        insertSubscription.bindValue(QStringLiteral(":enabled"),original.enabled?1:0);
+        insertSubscription.bindValue(QStringLiteral(":interval"),original.updateIntervalMinutes);
+        insertSubscription.bindValue(QStringLiteral(":updated"),original.lastUpdatedUtc);
+        if(!insertSubscription.exec()){lastError_=insertSubscription.lastError().text();return false;}
+        insertSubscription.finish();
+    }
+
+    lastError_.clear();
+    const auto sourceServers=servers(sourceId);
+    if(!lastError_.isEmpty())return false;
+    QHash<QUuid,QUuid> serverIds;
+    for(const auto& original:sourceServers)serverIds.insert(original.id,QUuid::createUuid());
+
+    QSqlQuery insertServer(database_);
+    insertServer.prepare(QStringLiteral("INSERT INTO servers(id,profile_id,subscription_id,name,protocol,address,port,settings_json,enabled,sort_order,is_pinned,pinned_order) VALUES(:id,:profile,:subscription,:name,:protocol,:address,:port,:settings,:enabled,:sort,:pinned,:pinnedOrder)"));
+    for(const auto& original:sourceServers){
+        Server duplicated=original;
+        duplicated.id=serverIds.value(original.id);
+        duplicated.profileId=copy.id;
+        if(!original.subscriptionId.isNull()){
+            const QUuid mappedSubscription=subscriptionIds.value(original.subscriptionId);
+            if(mappedSubscription.isNull()){lastError_=QStringLiteral("A source Server references a missing Subscription; Profile duplication was rolled back.");return false;}
+            duplicated.subscriptionId=mappedSubscription;
+        }
+        if(original.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+            QJsonParseError parseError;
+            const QJsonDocument definition=QJsonDocument::fromJson(original.settingsJson.toUtf8(),&parseError);
+            if(parseError.error!=QJsonParseError::NoError||!definition.isObject()){
+                lastError_=QStringLiteral("A source Chain has invalid JSON; Profile duplication was rolled back.");return false;
+            }
+            QJsonArray mappedIds;
+            for(const auto& value:definition.object().value(QStringLiteral("serverIds")).toArray()){
+                const QUuid mapped=serverIds.value(QUuid(value.toString()));
+                if(!mapped.isNull())mappedIds.append(mapped.toString(QUuid::WithoutBraces));
+            }
+            duplicated.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),mappedIds}}).toJson(QJsonDocument::Compact));
+        }
+        insertServer.bindValue(QStringLiteral(":id"),duplicated.id.toString(QUuid::WithoutBraces));
+        insertServer.bindValue(QStringLiteral(":profile"),copy.id.toString(QUuid::WithoutBraces));
+        insertServer.bindValue(QStringLiteral(":subscription"),duplicated.subscriptionId.isNull()?QVariant():QVariant(duplicated.subscriptionId.toString(QUuid::WithoutBraces)));
+        insertServer.bindValue(QStringLiteral(":name"),duplicated.name);
+        insertServer.bindValue(QStringLiteral(":protocol"),duplicated.protocol);
+        insertServer.bindValue(QStringLiteral(":address"),duplicated.address);
+        insertServer.bindValue(QStringLiteral(":port"),duplicated.port);
+        insertServer.bindValue(QStringLiteral(":settings"),duplicated.settingsJson);
+        insertServer.bindValue(QStringLiteral(":enabled"),duplicated.enabled?1:0);
+        insertServer.bindValue(QStringLiteral(":sort"),duplicated.sortOrder);
+        insertServer.bindValue(QStringLiteral(":pinned"),duplicated.pinned?1:0);
+        insertServer.bindValue(QStringLiteral(":pinnedOrder"),duplicated.pinnedOrder);
+        if(!insertServer.exec()){lastError_=insertServer.lastError().text();return false;}
+        insertServer.finish();
+    }
+
+    if(!database_.commit()){lastError_=database_.lastError().text();return false;}
+    transaction.committed=true;
+    lastError_.clear();
+    if(duplicatedProfile)*duplicatedProfile=copy;
+    return true;
+}
 bool ProfileRepository::removeProfile(const QUuid& id){
     QSqlQuery table(database_);if(!table.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){lastError_=table.lastError().text();return false;}
     if(table.next()){
