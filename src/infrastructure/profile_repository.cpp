@@ -150,9 +150,13 @@ bool ProfileRepository::duplicateProfile(const QUuid& sourceId,const QString& ne
             QJsonArray mappedIds;
             for(const auto& value:definition.object().value(QStringLiteral("serverIds")).toArray()){
                 const QUuid mapped=serverIds.value(QUuid(value.toString()));
-                if(!mapped.isNull())mappedIds.append(mapped.toString(QUuid::WithoutBraces));
+                if(mapped.isNull()){lastError_=QStringLiteral("A source Chain references a missing Server; Profile duplication was rolled back.");return false;}
+                mappedIds.append(mapped.toString(QUuid::WithoutBraces));
             }
-            duplicated.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),mappedIds}}).toJson(QJsonDocument::Compact));
+            if(mappedIds.size()<2){lastError_=QStringLiteral("A source Chain has fewer than two valid Hops; Profile duplication was rolled back.");return false;}
+            QJsonObject mappedDefinition=definition.object();
+            mappedDefinition.insert(QStringLiteral("serverIds"),mappedIds);
+            duplicated.settingsJson=QString::fromUtf8(QJsonDocument(mappedDefinition).toJson(QJsonDocument::Compact));
         }
         insertServer.bindValue(QStringLiteral(":id"),duplicated.id.toString(QUuid::WithoutBraces));
         insertServer.bindValue(QStringLiteral(":profile"),copy.id.toString(QUuid::WithoutBraces));
