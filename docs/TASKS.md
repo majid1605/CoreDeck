@@ -102,18 +102,20 @@
 
 ## 2. Dashboard — یک کارت برای هر Instance
 
-- [ ] DASH-001 — بازبینی و حذف ساختارهای اشتباه یا باقی‌مانده Dashboard که به‌جای Instance، کارت Profile یا Server نشان می‌دهند.
-- [ ] DASH-002 — نمایش دقیقاً یک کارت برای هر Instance ذخیره‌شده.
-- [ ] DASH-003 — نمایش نام Instance، Profile مرتبط، Server/Chain انتخاب‌شده، Core، وضعیت اجرا و اطلاعات عملیاتی قابل اتکا.
-- [ ] DASH-004 — نمایش SOCKS/HTTP Port، Traffic و سایر جزئیات Instance فقط در کارت/جزئیات Instance، نه کارت Profile.
-- [ ] DASH-005 — دکمه‌ها و عملیات Start، Stop، Restart و وضعیت خطا برای هر کارت، با اتصال به Runtime واقعی.
-- [ ] DASH-006 — پشتیبانی از Start All و Stop All بدون قفل‌کردن رابط کاربری.
-- [ ] DASH-007 — کلیک روی کارت، بازکردن/انتخاب صفحه جزئیات همان Instance با استفاده از UUID.
-- [ ] DASH-008 — منوی راست‌کلیک کارت Instance شامل عملیات متناسب: Start، Stop، Restart، Edit، Duplicate، Open Logs و Delete؛ عملیات نامعتبر در وضعیت فعلی غیرفعال باشند.
-- [ ] DASH-009 — به‌روزرسانی کارت‌ها هنگام تغییر تنظیمات، Profile/Server انتخابی، وضعیت Process و Traffic.
-- [ ] DASH-010 — طراحی Empty State برای نبود Instance و خطاهای بارگذاری.
-- [ ] DASH-011 — تست رفتار Dashboard با تعداد کم و زیاد Instance و تغییر وضعیت‌های Runtime.
-- [~] DASH-012 — یکسان‌سازی ابعاد کارت‌ها و چیدمان Responsive: ارتفاع ثابت ۱۸۴px، عرض یکسان در هر ردیف با بازه ۲۷۰ تا ۳۴۰px، محاسبه ستون‌ها با عرض واقعی، Reflow هنگام Resize و سطح رنگ ظریف مبتنی بر Theme. تست واحد محاسبات اضافه و CI پاس شده؛ بازبینی بصری در اجرای واقعی هنوز لازم است (2026-12-02).
+> وضعیت 2026-12-02 روی master: کارت‌ها Instance-centric هستند؛ دکمه‌های Start/Stop/Restart روی هر کارت به Runtime متصل شدند، Context Menu وضعیت جاری را دوباره از Registry می‌خواند، Empty State دکمه ساخت Instance دارد و محاسبات موقعیت Grid تست‌پذیر شدند. CI Linux/Windows و Portable در حال اجراست؛ تا نتیجه موفق، موارد زیر [~] باقی می‌مانند. تأیید بصری نهایی روی سیستم واقعی و هر دو Theme همچنان لازم است.
+
+- [~] DASH-001 — بازبینی و حذف ساختارهای اشتباه یا باقی‌مانده Dashboard که به‌جای Instance، کارت Profile یا Server نشان می‌دهند؛ کارت‌های Dashboard فقط از registry_.all() ساخته می‌شوند.
+- [~] DASH-002 — نمایش دقیقاً یک کارت برای هر Instance ذخیره‌شده.
+- [~] DASH-003 — نمایش نام Instance، Profile مرتبط، Server/Chain انتخاب‌شده، Core، وضعیت اجرا و اطلاعات عملیاتی قابل اتکا.
+- [~] DASH-004 — نمایش SOCKS/HTTP Port، Traffic و سایر جزئیات Instance فقط در کارت/جزئیات Instance، نه کارت Profile.
+- [~] DASH-005 — دکمه‌ها و عملیات Start، Stop، Restart و وضعیت خطا برای هر کارت، با اتصال به Runtime واقعی.
+- [~] DASH-006 — پشتیبانی از Start All و Stop All بدون قفل‌کردن رابط کاربری.
+- [~] DASH-007 — کلیک روی کارت، بازکردن/انتخاب صفحه مدیریت همان Instance با استفاده از UUID.
+- [~] DASH-008 — منوی راست‌کلیک کارت Instance شامل عملیات متناسب: Start، Stop، Restart، Edit، Duplicate، Open Logs و Delete؛ وضعیت Runtime هنگام بازشدن منو از Registry خوانده می‌شود و عملیات نامعتبر غیرفعال‌اند.
+- [~] DASH-009 — به‌روزرسانی کارت‌ها هنگام تغییر تنظیمات، Profile/Server انتخابی، وضعیت Process و Traffic؛ مقادیر Traffic بدون بازسازی کارت به‌روزرسانی می‌شوند.
+- [~] DASH-010 — طراحی Empty State برای نبود Instance همراه با CTA واقعی ساخت Instance.
+- [~] DASH-011 — تست رفتار Dashboard با تعداد کم و زیاد Instance و تغییر وضعیت‌های Runtime؛ تست‌های Grid و state-action افزوده/موجودند.
+- [~] DASH-012 — یکسان‌سازی ابعاد کارت‌ها و چیدمان Responsive: ارتفاع ثابت ۱۸۴px، عرض یکسان در هر ردیف با بازه ۲۷۰ تا ۳۴۰px، محاسبه ستون‌ها با عرض واقعی، Reflow هنگام Resize و سطح رنگ ظریف مبتنی بر Theme. تست واحد محاسبات اضافه؛ بازبینی بصری در اجرای واقعی هنوز لازم است (2026-12-02).
 
 ## 3. صفحه Profile — سرورها، Subscriptionها و Instance مرتبط
 
@@ -335,6 +337,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - اجرای دستی UI، بررسی بصری تم‌ها و اجرای Portable پس از جابه‌جایی روی سیستم واقعی کاربر هنوز تأیید نشده است؛ بنابراین QA-004 فقط نیمه‌تمام ثبت شد.
 
 ### تاریخچه به‌روزرسانی
+- 2026-12-02 — Dashboard: افزودن کنترل‌های مستقیم Start/Stop/Restart به کارت‌های Instance، اصلاح اعتبارسنجی زنده وضعیت Context Menu، افزودن Empty State با Create Instance، و گسترش تست‌های Grid برای تعداد Instance و عرض‌های Responsive؛ CI Linux/Windows و Portable در انتظار نتیجه، QA بصری در تم روشن/تیره باقی است.
 - 2026-12-02 — شاخه `feat/sidebar-profile-navigation-chain-entry`: حذف منوی مستقل Servers از نوار بالا و Sidebar، انتقال Import Links به Add → Server، پایدارسازی وضعیت زیرمنوهای Profiles/Instances، اصلاح Highlight صفحه فعال و افزودن اعتبارسنجی دوباره Hopهای Proxy Chain؛ CI و تست تعاملی UI در انتظار اجرا.
 - 2026-12-02 — ایجاد Master Task Tracker بر اساس Roadmap و Architecture موجود و الزامات جدید Dashboard، Profile، Sidebar، Context Menu، Chain، Pin، Instance Assignment، Settings، JSON Editor و Theme.
 - 2026-12-02 — تأیید MODEL-001..008 و CORE-011/CHAIN-014 با تست‌های Repository، Migration و smoke validation واقعی Xray/sing-box؛ ثبت CI موفق برای Linux/Windows و Portable؛ اصلاح Architecture و Roadmap.
