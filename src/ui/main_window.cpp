@@ -1553,7 +1553,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     auto* profileHeader=new QHBoxLayout;
     auto* profileTitle=new QLabel(profile.name,page);profileTitle->setObjectName(QStringLiteral("profileTitle_%1").arg(profile.id.toString(QUuid::WithoutBraces)));profileTitle->setStyleSheet(QStringLiteral("font-size:19px;font-weight:700;color:palette(window-text);"));
     profileTitle->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(profileTitle,&QWidget::customContextMenuRequested,this,[this,page,profileId=profile.id](const QPoint& point){
+    connect(profileTitle,&QWidget::customContextMenuRequested,this,[this,page,profileTitle,profileId=profile.id](const QPoint& point){
         auto selectProfile=[this,page]{for(int tab=0;tab<workspaceTabs_->count();++tab)if(workspaceTabs_->widget(tab)==page){workspaceTabs_->setCurrentIndex(tab);return true;}return false;};
         QMenu menu(this);auto* open=menu.addAction(QStringLiteral("Open Profile"));auto* rename=menu.addAction(QStringLiteral("Rename Profile…"));
         auto* duplicate=menu.addAction(QStringLiteral("Duplicate Profile"));auto* add=menu.addAction(QStringLiteral("Add Server…"));
