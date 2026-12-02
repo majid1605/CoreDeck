@@ -40,6 +40,16 @@ QByteArray requestBytes(QNetworkAccessManager& manager,const QUrl& url,QString* 
     return bytes;
 }
 QString releaseRepository(CoreType type){return type==CoreType::Xray?QStringLiteral("XTLS/Xray-core"):QStringLiteral("SagerNet/sing-box");}
+bool isTrustedReleaseHost(const QUrl& url, bool allowAssetCdn) {
+    if (!url.isValid() || url.scheme().compare(QStringLiteral("https"), Qt::CaseInsensitive) != 0 ||
+        !url.userInfo().isEmpty() || (url.port(-1) != -1 && url.port(-1) != 443))
+        return false;
+    const QString host = url.host().toLower();
+    if (host == QStringLiteral("github.com")) return true;
+    return allowAssetCdn && (host == QStringLiteral("release-assets.githubusercontent.com") ||
+                             host == QStringLiteral("objects.githubusercontent.com"));
+}
+
 }
 QString CoreReleaseManager::expectedArchiveName(CoreType type,const QString& tag,bool windows){
     if(type==CoreType::Xray)return windows?QStringLiteral("Xray-windows-64.zip"):QStringLiteral("Xray-linux-64.zip");
@@ -70,7 +80,7 @@ bool CoreReleaseManager::selectReleaseAsset(const QByteArray& metadata,CoreType 
     const bool validDigest=selected->sha256.size()==64&&std::all_of(selected->sha256.cbegin(),selected->sha256.cend(),[](char ch){
         return (ch>='0'&&ch<='9')||(ch>='a'&&ch<='f')||(ch>='A'&&ch<='F');
     });
-    if(!selected->downloadUrl.isValid()||selected->downloadUrl.isEmpty()||selected->downloadUrl.scheme()!=QStringLiteral("https")||!validDigest){
+    if(!selected->downloadUrl.isValid()||selected->downloadUrl.isEmpty()||!isTrustedReleaseHost(selected->downloadUrl,false)||!validDigest){
         if(error)*error=QStringLiteral("No compatible HTTPS x86_64 release archive with a valid published SHA-256 digest was found (%1).").arg(wanted);return false;
     }
     if(selected->size<=0||selected->size>250ll*1024*1024){if(error)*error=QStringLiteral("Release archive size is outside the permitted 1–250 MiB range.");return false;}
@@ -101,8 +111,9 @@ bool CoreReleaseManager::installLatest(QWidget* parent,CoreType type,const QStri
     });
     QObject::connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(300000);downloadLoop.exec();
     const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();const auto netError=reply->error();
-    const QString netMessage=reply->errorString();const QByteArray archive=reply->readAll();reply->deleteLater();
+    const QString netMessage=reply->errorString();const QUrl finalDownloadUrl=reply->url();const QByteArray archive=reply->readAll();reply->deleteLater();
     if(progress.wasCanceled()){if(error)*error=QStringLiteral("Core download was cancelled.");return false;}
+    if(!isTrustedReleaseHost(finalDownloadUrl,true)){if(error)*error=QStringLiteral("Core download redirected to an untrusted host; the archive was rejected.");return false;}
     if(netError!=QNetworkReply::NoError||status<200||status>=300){if(error)*error=QStringLiteral("Core download failed (%1): %2").arg(status).arg(netMessage);return false;}
     if(archive.isEmpty()||archive.size()!=selected.size||archive.size()>250ll*1024*1024){if(error)*error=QStringLiteral("Downloaded archive size does not match the official release metadata.");return false;}
     progress.setLabelText(QStringLiteral("Verifying SHA-256…"));progress.setValue(0);QCoreApplication::processEvents();
