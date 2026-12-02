@@ -212,7 +212,7 @@ private:QVector<qreal> download_,upload_;
 };
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
-    setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));resize(1280,820);setMinimumSize(940,650);
+    setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));resize(1280,820);setMinimumSize(760,560);
     QSettings themeSettings;
     const QString startupTheme=themeSettings.value(QStringLiteral("ui/theme"),QStringLiteral("dark")).toString();
     QApplication::setPalette(coreDeckPalette(startupTheme));
@@ -510,14 +510,16 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* cardGrid=dashboardInstancesGrid_;
     instanceCardsHost->widthChanged=[cardGrid](int width){
         const int columns=dashboardCardColumns(width);
+        const int previousColumns=cardGrid->columnCount();
+        for(int column=0;column<previousColumns;++column)cardGrid->setColumnStretch(column,0);
         QList<QWidget*> cards;
         while(QLayoutItem* item=cardGrid->takeAt(0)){
-            if(QWidget* widget=item->widget()) cards.append(widget);
+            if(QWidget* widget=item->widget())cards.append(widget);
             delete item;
         }
         for(qsizetype i=0;i<cards.size();++i)
             cardGrid->addWidget(cards.at(i),static_cast<int>(i/columns),static_cast<int>(i%columns));
-        for(int column=0;column<columns;++column) cardGrid->setColumnStretch(column,1);
+        for(int column=0;column<columns;++column)cardGrid->setColumnStretch(column,1);
     };
     dashboardInstancesScroll_->setWidget(instanceCardsHost);
     dashboardLayout->addWidget(dashboardInstancesScroll_,1);
