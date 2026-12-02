@@ -87,6 +87,22 @@ private slots:
         Instance instance;instance.name=QStringLiteral("Shared database Instance");instance.profileId=profile.id;QVERIFY(instances.save(instance));
         QCOMPARE(profiles.profiles().size(),1);QCOMPARE(instances.all().size(),1);
     }
+    void validatesProfileAndServerOwnershipInSharedDatabase(){
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        DatabaseConnection connection(directory.filePath(QStringLiteral("ownership.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
+        InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
+        ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
+        Profile first;first.name=QStringLiteral("First Profile");QVERIFY(profiles.saveProfile(first));
+        Profile second;second.name=QStringLiteral("Second Profile");QVERIFY(profiles.saveProfile(second));
+        Server node;node.profileId=first.id;node.name=QStringLiteral("First node");node.protocol=QStringLiteral("vless");node.address=QStringLiteral("one.example.net");node.port=443;QVERIFY(profiles.saveServer(node));
+        Instance invalidProfile;invalidProfile.name=QStringLiteral("Invalid Profile reference");invalidProfile.profileId=QUuid::createUuid();
+        QVERIFY(!instances.save(invalidProfile));QVERIFY(instances.lastError().contains(QStringLiteral("Profile does not exist")));
+        Instance invalidServer;invalidServer.name=QStringLiteral("Cross Profile server");invalidServer.profileId=second.id;invalidServer.serverId=node.id;
+        QVERIFY(!instances.save(invalidServer));QVERIFY(instances.lastError().contains(QStringLiteral("does not belong")));
+        Instance valid;valid.name=QStringLiteral("Valid assignment");valid.profileId=first.id;valid.serverId=node.id;
+        QVERIFY2(instances.save(valid),qPrintable(instances.lastError()));
+        const auto loaded=instances.find(valid.id);QVERIFY(loaded.has_value());QCOMPARE(loaded->profileId,first.id);QCOMPARE(loaded->serverId,node.id);
+    }
     void rejectsDuplicateName(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("Office");Instance b;b.name=QStringLiteral("office");QVERIFY(r.save(a));QVERIFY(!r.save(b));}
     void rejectsPortCollisionAcrossSocksAndHttp(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("One");Instance b;b.name=QStringLiteral("Two");b.socksPort=a.httpPort;b.httpPort=13000;QVERIFY(r.save(a));QVERIFY(!r.save(b));}
     void restoresLastActiveInstanceAndPreferencesAfterRestart(){
