@@ -20,7 +20,7 @@ private slots:
             q.bindValue(QStringLiteral(":id"),QUuid::createUuid().toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),profileId);QVERIFY(q.exec());db.close();
         }
         QSqlDatabase::removeDatabase(connection);
-        ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),2);
+        ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),3);
         const auto servers=repository.servers(QUuid(profileId));QCOMPARE(servers.size(),1);QCOMPARE(servers.first().name,QStringLiteral("Legacy node"));QVERIFY(servers.first().subscriptionId.isNull());
     }
     void restoresProfilesServersAndSubscriptionsAfterRestart(){
