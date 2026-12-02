@@ -520,7 +520,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
                 cardGrid->addWidget(card,0,0,1,columns);
             }else{
                 card->setFixedWidth(cardWidth);
-                cardGrid->addWidget(card,static_cast<int>(i/columns),static_cast<int>(i%columns),1,1,Qt::AlignHCenter);
+                cardGrid->addWidget(card,dashboard::rowForIndex(static_cast<int>(i),columns),dashboard::columnForIndex(static_cast<int>(i),columns),1,1,Qt::AlignHCenter);
             }
         }
         for(int column=0;column<columns;++column)cardGrid->setColumnStretch(column,1);
@@ -1263,7 +1263,7 @@ void MainWindow::refreshInstances(){
                 else if(chosen==autoStart)toggleAutoStart();
                 else if(chosen==remove)removeSelectedInstance();
             });
-            dashboardInstancesGrid_->addWidget(card,static_cast<int>(index/columns),static_cast<int>(index%columns),1,1,Qt::AlignHCenter);
+            dashboardInstancesGrid_->addWidget(card,dashboard::rowForIndex(static_cast<int>(index),columns),dashboard::columnForIndex(static_cast<int>(index),columns),1,1,Qt::AlignHCenter);
             dashboardInstancesGrid_->setColumnStretch(static_cast<int>(index%columns),1);
         }
         if(instances.isEmpty()){
