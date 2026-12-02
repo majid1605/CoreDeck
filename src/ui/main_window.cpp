@@ -1132,10 +1132,11 @@ void MainWindow::refreshInstances(){
             const auto totals=trafficCounters_.value(instance.id);
             const auto rates=trafficRates_.value(instance.id);
             auto* card=new QPushButton(dashboardInstancesScroll_);
-            card->setObjectName(QStringLiteral("dashboardInstanceCard"));
+            card->setObjectName(QStringLiteral("dashboardInstanceCard_%1").arg(instance.id.toString(QUuid::WithoutBraces)));
+            card->setProperty("instanceId",instance.id.toString(QUuid::WithoutBraces));
             card->setCursor(Qt::PointingHandCursor);
             card->setFlat(true);
-            card->setFixedSize(dashboard::cardWidthForViewport(dashboardInstancesScroll_->viewport()->width(),columns),184);
+            card->setFixedSize(dashboard::cardWidthForViewport(dashboardInstancesScroll_->viewport()->width(),columns),dashboard::cardHeight);
             card->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
             card->setContextMenuPolicy(Qt::CustomContextMenu);
             card->setStyleSheet(QStringLiteral(
@@ -1144,8 +1145,8 @@ void MainWindow::refreshInstances(){
                 "QPushButton#dashboardInstanceCard:focus{border:1px solid palette(highlight);}"
             ));
             auto* cardLayout=new QVBoxLayout(card);
-            cardLayout->setContentsMargins(15,13,15,13);
-            cardLayout->setSpacing(7);
+            cardLayout->setContentsMargins(12,9,12,9);
+            cardLayout->setSpacing(4);
             auto* titleRow=new QHBoxLayout;
             auto* name=new QLabel(instance.name,card);
             name->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;color:palette(window-text);background:transparent;"));
@@ -1176,17 +1177,53 @@ void MainWindow::refreshInstances(){
             instanceTrafficRateLabels_.insert(instance.id,rateLabel);
             rateLabel->setStyleSheet(QStringLiteral("font-size:9px;color:palette(text);background:transparent;"));
             cardLayout->addWidget(rateLabel);
+            auto* cardActions=new QHBoxLayout;
+            cardActions->setSpacing(5);
+            auto makeCardAction=[&](const QString& text,const QString& objectName){
+                auto* action=new QPushButton(text,card);
+                action->setObjectName(objectName);
+                action->setFixedHeight(22);
+                action->setMinimumWidth(48);
+                action->setMaximumWidth(76);
+                action->setFocusPolicy(Qt::NoFocus);
+                action->setStyleSheet(QStringLiteral("QPushButton{font-size:9px;padding:2px 6px;border:1px solid palette(mid);border-radius:4px;background:palette(button);color:palette(button-text);}QPushButton:disabled{color:palette(mid);background:palette(alternate-base);border-color:palette(alternate-base);}QPushButton:hover:enabled{border-color:palette(highlight);background:palette(alternate-base);}"));
+                cardActions->addWidget(action);
+                return action;
+            };
+            auto* startCardAction=makeCardAction(QStringLiteral("Start"),QStringLiteral("dashboardCardStart"));
+            auto* stopCardAction=makeCardAction(QStringLiteral("Stop"),QStringLiteral("dashboardCardStop"));
+            auto* restartCardAction=makeCardAction(QStringLiteral("Restart"),QStringLiteral("dashboardCardRestart"));
+            startCardAction->setEnabled(instanceActions::canStart(instance.state));
+            stopCardAction->setEnabled(instanceActions::canStop(instance.state));
+            restartCardAction->setEnabled(instanceActions::canRestart(instance.state));
+            cardActions->addStretch();
+            cardLayout->addLayout(cardActions);
             cardLayout->addStretch();
-            for(auto* label:card->findChildren<QLabel*>())label->setAttribute(Qt::WA_TransparentForMouseEvents);
-            connect(card,&QPushButton::clicked,this,[this,id=instance.id]{
+            auto selectInstanceInManager=[this,id=instance.id]{
                 for(int row=0;row<instanceTable_->rowCount();++row){
                     if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
-                        workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);
-                        break;
+                        workspaceTabs_->setCurrentIndex(1);
+                        instanceTable_->setCurrentCell(row,0);
+                        instanceTable_->selectRow(row);
+                        return true;
                     }
                 }
+                return false;
+            };
+            connect(card,&QPushButton::clicked,this,[selectInstanceInManager]{
+                selectInstanceInManager();
             });
-            connect(card,&QWidget::customContextMenuRequested,this,[this,card,id=instance.id,state=instance.state](const QPoint& point){
+            connect(startCardAction,&QPushButton::clicked,this,[this,selectInstanceInManager]{
+                if(selectInstanceInManager())startSelectedInstance();
+            });
+            connect(stopCardAction,&QPushButton::clicked,this,[this,selectInstanceInManager]{
+                if(selectInstanceInManager())stopSelectedInstance();
+            });
+            connect(restartCardAction,&QPushButton::clicked,this,[this,selectInstanceInManager]{
+                if(selectInstanceInManager())restartSelectedInstance();
+            });
+            for(auto* label:card->findChildren<QLabel*>())label->setAttribute(Qt::WA_TransparentForMouseEvents);
+            connect(card,&QWidget::customContextMenuRequested,this,[this,card,id=instance.id](const QPoint& point){
                 auto selectInstance=[this,id]{
                     for(int row=0;row<instanceTable_->rowCount();++row){
                         if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
@@ -1196,19 +1233,24 @@ void MainWindow::refreshInstances(){
                     return false;
                 };
                 QMenu menu(this);
+                const Instance* current=registry_.find(id);
+                if(!current)return;
                 auto* start=menu.addAction(style()->standardIcon(QStyle::SP_MediaPlay),QStringLiteral("Start"));
                 auto* stop=menu.addAction(style()->standardIcon(QStyle::SP_MediaStop),QStringLiteral("Stop"));
                 auto* restart=menu.addAction(style()->standardIcon(QStyle::SP_BrowserReload),QStringLiteral("Restart"));
-                start->setEnabled(instanceActions::canStart(state));
-                stop->setEnabled(instanceActions::canStop(state));
-                restart->setEnabled(instanceActions::canRestart(state));
+                start->setEnabled(instanceActions::canStart(current->state));
+                stop->setEnabled(instanceActions::canStop(current->state));
+                restart->setEnabled(instanceActions::canRestart(current->state));
                 menu.addSeparator();
                 auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));
                 auto* duplicate=menu.addAction(QStringLiteral("Duplicate Instance"));
                 auto* logs=menu.addAction(QStringLiteral("View Logs"));
                 auto* dns=menu.addAction(QStringLiteral("DNS && Routing…"));
-                auto* autoStart=menu.addAction(QStringLiteral("Toggle Auto-start"));
+                auto* autoStart=menu.addAction(current->autoStart?QStringLiteral("Disable Auto-start"):QStringLiteral("Enable Auto-start"));
                 menu.addSeparator();auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove Instance"));
+                const bool inactive=current->state==InstanceState::Stopped||current->state==InstanceState::Failed;
+                edit->setEnabled(inactive);
+                remove->setEnabled(inactive);
                 const auto* chosen=menu.exec(card->mapToGlobal(point));
                 if(!chosen||!selectInstance())return;
                 if(chosen==start)startSelectedInstance();
@@ -1225,11 +1267,27 @@ void MainWindow::refreshInstances(){
             dashboardInstancesGrid_->setColumnStretch(static_cast<int>(index%columns),1);
         }
         if(instances.isEmpty()){
-            auto* empty=new QLabel(QStringLiteral("No Instances yet. Create an Instance to start a separate proxy environment."),dashboardInstancesScroll_);
+            auto* empty=new QFrame(dashboardInstancesScroll_);
             empty->setObjectName(QStringLiteral("dashboardInstancesEmpty"));
-            empty->setAlignment(Qt::AlignCenter);
-            empty->setFixedHeight(184);
-            empty->setStyleSheet(QStringLiteral("color:palette(text);background:palette(alternate-base);border:1px dashed palette(mid);border-radius:8px;"));
+            empty->setMinimumHeight(dashboard::cardHeight);
+            empty->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+            empty->setStyleSheet(QStringLiteral("QFrame#dashboardInstancesEmpty{color:palette(text);background:palette(alternate-base);border:1px dashed palette(mid);border-radius:8px;}"));
+            auto* emptyLayout=new QVBoxLayout(empty);
+            emptyLayout->setContentsMargins(18,16,18,16);
+            emptyLayout->setSpacing(8);
+            auto* emptyTitle=new QLabel(QStringLiteral("No Instances yet"),empty);
+            emptyTitle->setAlignment(Qt::AlignCenter);
+            emptyTitle->setStyleSheet(QStringLiteral("font-size:15px;font-weight:700;color:palette(window-text);background:transparent;border:0;"));
+            auto* emptyHint=new QLabel(QStringLiteral("Create your first independent proxy runtime to get started."),empty);
+            emptyHint->setAlignment(Qt::AlignCenter);
+            emptyHint->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:transparent;border:0;"));
+            auto* createFirst=new QPushButton(QStringLiteral("+ Create Instance"),empty);
+            createFirst->setObjectName(QStringLiteral("dashboardCreateFirstInstance"));
+            createFirst->setMaximumWidth(190);
+            createFirst->setStyleSheet(QStringLiteral("QPushButton{padding:7px 14px;border:1px solid palette(highlight);border-radius:6px;background:palette(button);color:palette(button-text);}QPushButton:hover{background:palette(highlight);color:palette(highlighted-text);}"));
+            auto* actionRow=new QHBoxLayout;actionRow->addStretch();actionRow->addWidget(createFirst);actionRow->addStretch();
+            emptyLayout->addStretch();emptyLayout->addWidget(emptyTitle);emptyLayout->addWidget(emptyHint);emptyLayout->addLayout(actionRow);emptyLayout->addStretch();
+            connect(createFirst,&QPushButton::clicked,this,[this]{addInstance();});
             dashboardInstancesGrid_->addWidget(empty,0,0,1,columns);
         }
     }
