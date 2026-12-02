@@ -243,8 +243,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QPushButton:pressed{background:palette(mid);}
         QPushButton:disabled{background:palette(alternate-base);color:palette(mid);border-color:palette(mid);}
         QPushButton#primaryButton{background:palette(highlight);border-color:palette(highlight);color:palette(highlighted-text);}
-        QPushButton#successButton{background:#dff3e6;border-color:#8bc9a0;color:#17633a;}
-        QPushButton#dangerButton{background:#f8e3e5;border-color:#dda0a7;color:#9d2835;}
+        QPushButton#successButton{background:palette(button);border-color:#3b9862;color:#21834b;}
+        QPushButton#dangerButton{background:palette(button);border-color:#c45c68;color:#b33442;}
         QDialogButtonBox QPushButton{min-width:88px;}
         QScrollArea{background:transparent;border:0;}
         QScrollBar:vertical{background:palette(alternate-base);width:9px;margin:2px;border-radius:4px;}
@@ -817,7 +817,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     };
     auto* dashboardNav=addNavigationButton(QStringLiteral("Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
     auto* instancesNav=addNavigationButton(QStringLiteral("Instances  ▾"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
-    auto* instanceSubmenu=new QListWidget(sidebar);instanceSubmenu->setObjectName(QStringLiteral("instancesSidebarSubmenu"));instanceSubmenu->setMaximumHeight(150);instanceSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);instanceSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:#0d131c;border:1px solid #293342;border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:#b8c4d2;}QListWidget::item:selected{background:#1c2d45;color:#e8edf5;}"));instanceSubmenu->hide();
+    auto* instanceSubmenu=new QListWidget(sidebar);instanceSubmenu->setObjectName(QStringLiteral("instancesSidebarSubmenu"));instanceSubmenu->setMaximumHeight(150);instanceSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);instanceSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));instanceSubmenu->hide();
     sidebarLayout->insertWidget(sidebarLayout->indexOf(instancesNav)+1,instanceSubmenu);
     connect(instancesNav,&QPushButton::clicked,this,[instanceSubmenu]{instanceSubmenu->setVisible(!instanceSubmenu->isVisible());});
     connect(instanceSubmenu,&QListWidget::itemClicked,this,[this](QListWidgetItem* item){const QUuid id(item->data(Qt::UserRole).toString());for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return;}});
@@ -947,6 +947,18 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         auto* detail=new QLabel(description,card);detail->setWordWrap(true);detail->setStyleSheet(QStringLiteral("font-size:10px;color:#8995a5;"));
         layout->addWidget(heading);layout->addWidget(detail);settingsLayout->addWidget(card);return layout;
     };
+    auto* appearanceLayout=makeSettingsCard(QStringLiteral("Appearance"),QStringLiteral("Choose a light, dark or system-matched application palette. Cards, controls and text inherit the active theme."));
+    auto* themeChoice=new QComboBox(settingsPage);
+    themeChoice->addItem(QStringLiteral("System"),QStringLiteral("system"));
+    themeChoice->addItem(QStringLiteral("Light"),QStringLiteral("light"));
+    themeChoice->addItem(QStringLiteral("Dark"),QStringLiteral("dark"));
+    QSettings appearanceSettings;const QString activeTheme=appearanceSettings.value(QStringLiteral("ui/theme"),QStringLiteral("dark")).toString();
+    themeChoice->setCurrentIndex(qMax(0,themeChoice->findData(activeTheme)));
+    appearanceLayout->addWidget(themeChoice);
+    connect(themeChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[themeChoice](int index){
+        const QString theme=themeChoice->itemData(index).toString();QSettings settings;settings.setValue(QStringLiteral("ui/theme"),theme);
+        QApplication::setPalette(coreDeckPalette(theme));
+    });
     auto* dnsSettingsLayout=makeSettingsCard(QStringLiteral("DNS && Routing"),QStringLiteral("Configure DNS servers, routing rules and outbound policy for the selected Instance."));
     auto* dnsSettingsButton=new QPushButton(QStringLiteral("Open DNS && Routing settings…"),settingsPage);
     dnsSettingsButton->setObjectName(QStringLiteral("primaryButton"));dnsSettingsLayout->addWidget(dnsSettingsButton);
@@ -1046,31 +1058,31 @@ void MainWindow::refreshInstances(){
             card->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
             card->setContextMenuPolicy(Qt::CustomContextMenu);
             card->setStyleSheet(QStringLiteral(
-                "QPushButton#dashboardInstanceCard{background-color:#202a37;color:#dce2eb;border:1px solid #39485a;border-radius:10px;text-align:left;padding:0;}"
-                "QPushButton#dashboardInstanceCard:hover{background-color:#263447;border:1px solid #587da8;}"
-                "QPushButton#dashboardInstanceCard:focus{border:1px solid #79aaff;}"
+                "QPushButton#dashboardInstanceCard{background-color:palette(button);color:palette(button-text);border:1px solid palette(mid);border-radius:10px;text-align:left;padding:0;}"
+                "QPushButton#dashboardInstanceCard:hover{background-color:palette(alternate-base);border:1px solid palette(highlight);}"
+                "QPushButton#dashboardInstanceCard:focus{border:1px solid palette(highlight);}"
             ));
             auto* cardLayout=new QVBoxLayout(card);
             cardLayout->setContentsMargins(15,13,15,13);
             cardLayout->setSpacing(7);
             auto* titleRow=new QHBoxLayout;
             auto* name=new QLabel(instance.name,card);
-            name->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;color:#f0f3f8;background:transparent;"));
+            name->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;color:palette(window-text);background:transparent;"));
             auto* state=new QLabel(instanceStateName(instance.state).toUpper(),card);
             const QString stateColor=instance.state==InstanceState::Running?QStringLiteral("#65d18a"):(instance.state==InstanceState::Failed?QStringLiteral("#ef8994"):(instance.state==InstanceState::Starting||instance.state==InstanceState::Stopping?QStringLiteral("#e1bd69"):QStringLiteral("#a3afbf")));
             state->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;background:transparent;").arg(stateColor));
             titleRow->addWidget(name);titleRow->addStretch();titleRow->addWidget(state);cardLayout->addLayout(titleRow);
             auto* profileLabel=new QLabel(QStringLiteral("PROFILE  ·  %1").arg(profileName),card);
-            profileLabel->setStyleSheet(QStringLiteral("font-size:10px;color:#b4c0cf;background:transparent;"));
+            profileLabel->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:transparent;"));
             auto* serverLabel=new QLabel(QStringLiteral("OUTBOUND  ·  %1").arg(serverName),card);
-            serverLabel->setStyleSheet(QStringLiteral("font-size:10px;color:#d0d8e3;background:transparent;"));
+            serverLabel->setStyleSheet(QStringLiteral("font-size:10px;color:palette(window-text);background:transparent;"));
             serverLabel->setWordWrap(true);
             cardLayout->addWidget(profileLabel);cardLayout->addWidget(serverLabel);
             auto* metrics=new QHBoxLayout;
             auto addMetric=[&](const QString& heading,const QString& value){
                 auto* metric=new QVBoxLayout;auto* valueLabel=new QLabel(value,card);
-                valueLabel->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:#edf1f7;background:transparent;"));
-                auto* caption=new QLabel(heading,card);caption->setStyleSheet(QStringLiteral("font-size:8px;color:#9eacbd;background:transparent;"));
+                valueLabel->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:palette(window-text);background:transparent;"));
+                auto* caption=new QLabel(heading,card);caption->setStyleSheet(QStringLiteral("font-size:8px;color:palette(text);background:transparent;"));
                 metric->addWidget(valueLabel);metric->addWidget(caption);metrics->addLayout(metric);
             };
             addMetric(QStringLiteral("CORE"),coreTypeName(instance.coreType));
@@ -1078,7 +1090,7 @@ void MainWindow::refreshInstances(){
             addMetric(QStringLiteral("UP / DOWN"),QStringLiteral("%1 / %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second)));
             cardLayout->addLayout(metrics);
             auto* rateLabel=new QLabel(QStringLiteral("↑ %1/s     ↓ %2/s").arg(formatTrafficBytes(rates.first),formatTrafficBytes(rates.second)),card);
-            rateLabel->setStyleSheet(QStringLiteral("font-size:9px;color:#91a2b7;background:transparent;"));
+            rateLabel->setStyleSheet(QStringLiteral("font-size:9px;color:palette(text);background:transparent;"));
             cardLayout->addWidget(rateLabel);
             cardLayout->addStretch();
             for(auto* label:{name,state,profileLabel,serverLabel,rateLabel})label->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -1478,7 +1490,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     assignedInstanceCard->setObjectName(QStringLiteral("profileAssignedInstanceCard"));
     assignedInstanceCard->setMinimumHeight(64);assignedInstanceCard->setCursor(Qt::PointingHandCursor);
     assignedInstanceCard->setContextMenuPolicy(Qt::CustomContextMenu);
-    assignedInstanceCard->setStyleSheet(QStringLiteral("QPushButton#profileAssignedInstanceCard{text-align:left;padding:12px 15px;background:#202a37;color:#e5eaf2;border:1px solid #39485a;border-radius:8px;font-weight:600;}QPushButton#profileAssignedInstanceCard:hover{background:#263447;border-color:#587da8;}"));
+    assignedInstanceCard->setStyleSheet(QStringLiteral("QPushButton#profileAssignedInstanceCard{text-align:left;padding:12px 15px;background:palette(button);color:palette(button-text);border:1px solid palette(mid);border-radius:8px;font-weight:600;}QPushButton#profileAssignedInstanceCard:hover{background:palette(alternate-base);border-color:palette(highlight);}"));
     assignedInstanceCard->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));
     connect(assignedInstanceCard,&QPushButton::clicked,this,[this,assignedInstanceCard]{
         const QUuid id(assignedInstanceCard->property("instanceId").toString());
@@ -1547,7 +1559,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     pinnedList->setMaximumHeight(118);pinnedList->setMinimumHeight(54);pinnedList->setDragDropMode(QAbstractItemView::InternalMove);
     pinnedList->setDefaultDropAction(Qt::MoveAction);pinnedList->setDragDropOverwriteMode(false);pinnedList->setDropIndicatorShown(true);
     pinnedList->setSelectionMode(QAbstractItemView::SingleSelection);pinnedList->setContextMenuPolicy(Qt::CustomContextMenu);
-    pinnedList->setStyleSheet(QStringLiteral("QListWidget{background:#121a25;border:1px solid #303d4e;border-radius:7px;padding:3px;}QListWidget::item{padding:6px 8px;border-radius:4px;color:#dce4ef;}QListWidget::item:selected{background:#263e60;color:#ffffff;}"));
+    pinnedList->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:7px;padding:3px;}QListWidget::item{padding:6px 8px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));
     serversLayout->addWidget(pinnedHeading);serversLayout->addWidget(pinnedList);
     connect(pinnedList->model(),&QAbstractItemModel::rowsMoved,this,[this,pinnedList,profileId=profile.id](const QModelIndex&,int,int,const QModelIndex&,int){
         if(!profileRepository_)return;QList<QUuid> order;
