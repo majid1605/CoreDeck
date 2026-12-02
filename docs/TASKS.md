@@ -60,13 +60,13 @@
 - [x] PRF-006 — به‌روزرسانی دوره‌ای Subscription.
 - [x] PRF-007 — تست سازگاری Parser برای URIهای پشتیبانی‌شده.
 - [x] PRF-008 — ویرایش، فعال/غیرفعال‌سازی، مرتب‌سازی و منوی زمینه Server.
-- [x] PRF-009 — تکثیر Profile به همراه Subscriptionها و Serverها.
+- [x] PRF-009 — تکثیر Profile به‌صورت تراکنشی؛ ID مستقل برای Profile/Subscription/Server، remap شناسه‌های Chain، حفظ تنظیمات و Rollback کامل در صورت Chain خراب؛ تست Repository در Linux و Windows موفق (2026-12-02).
 - [x] PRF-010 — Chain Builder تصویری Xray با ترتیب Hopها و ذخیره تنظیمات برای Instance.
-- [~] PRF-011 — Refresh یا حذف Subscription در صورت استفاده سرورهای آن توسط Instance مستقیم، Chain قدیمی یا Proxy Chain متوقف می‌شود تا ارجاع‌های پایگاه داده شکسته نشوند؛ تست Repository افزوده شده و CI در انتظار بررسی است (2026-12-02).
+- [x] PRF-011 — حذف Subscription دارای Server یا Chain وابسته در UI و Repository مسدود می‌شود؛ تست حفاظت داده و rollback در Linux و Windows موفق شد (2026-12-02).
 
 ### عملیات، تست و تحویل
 - [x] OPS-001 — تست TCP reachability و latency با برچسب‌گذاری صحیح TCP.
-- [~] OPS-002 — Traffic Counter مستقل برای Xray از StatsService و sing-box از Clash API محلی `/traffic`؛ جریان زنده، شمارنده تجمعی، نرخ لحظه‌ای و به‌روزرسانی in-place رابط اضافه شد. Build و تست Parser/Config موفق‌اند؛ تست اتصال زنده به endpoint sing-box هنوز باقی است (2026-12-02).
+- [x] OPS-002 — Traffic Counter مستقل برای Xray از StatsService و sing-box از Clash API محلی `/traffic`؛ جریان زنده، شمارنده تجمعی، نرخ لحظه‌ای و به‌روزرسانی in-place رابط پیاده‌سازی شد؛ Parser و API زنده sing-box با احراز هویت در Linux و Windows تست شدند (2026-12-02).
 - [x] OPS-003 — بررسی تونل HTTP و اندازه‌گیری قابل تنظیم دانلود/آپلود از SOCKS5.
 - [x] OPS-004 — بررسی SOCKS5 برای سرورهای فعال Profile با Core متناظر، پیشرفت و لغو.
 - [x] OPS-005 — خروجی Backup سازگار SQLite با VACUUM INTO.
@@ -80,8 +80,9 @@
 - [ ] OPS-013 — تست End-to-End طولانی‌مدت، Crash/Restart soak test و Performance profiling.
 - [ ] OPS-014 — تأیید نهایی Artifactهای انتشار با اجرای واقعی روی سیستم‌های هدف.
 - [~] OPS-015 — Test All Tunnels مسیرهای Proxy Chain را با ترتیب Hopها resolve و با Core متناظر اعتبارسنجی می‌کند؛ تست Resolver و اعتبارسنجی کانفیگ‌های Chain با Core واقعی موفق‌اند؛ تست egress انتهابه‌انتها با سرور قابل‌دسترسی هنوز باقی است (2026-12-02).
-- [~] OPS-016 — آمار Upload/Download برای sing-box با Clash API محدود به loopback، پورت API رزروشده هر Instance و Bearer secret تصادفی per-run؛ reconnect محدود و نمودار تجمیعی پیاده‌سازی شده؛ تست زنده احراز هویت و جریان `/traffic` هنوز باقی است (2026-12-02).
+- [x] OPS-016 — آمار Upload/Download برای sing-box با Clash API محدود به loopback، پورت API رزروشده هر Instance و Bearer secret تصادفی per-run؛ reconnect محدود و نمودار تجمیعی پیاده‌سازی و endpoint زنده در Linux و Windows با توکن معتبر/نامعتبر تأیید شد (2026-12-02).
 - [~] OPS-017 — به‌روزرسانی لحظه‌ای Traffic در کارت‌ها، جدول‌ها و نمودار بدون بازسازی کل Dashboard؛ کد Build شده و تست UI/پروفایل هنوز باقی است (2026-12-02).
+- [~] NAV-013 — پس از ساخت یا Duplicate شدن Profile، Sidebar و Overview بدون Restart به‌روز می‌شوند؛ کد پیاده‌سازی شده، تست تعاملی UI هنوز باقی است (2026-12-02).
 
 ---
 
@@ -263,6 +264,8 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - [x] QA-016 — تست Parser جریان ترافیک sing-box برای داده معتبر، صفر، ناقص، fractional و خارج از محدوده و تست Config برای Controller محلی و Bearer secret در Linux و Windows موفق شدند (2026-12-02).
 - [x] QA-017 — تست عدم هم‌پوشانی HTTP با پورت API مشتق‌شده، تداخل API بین Instanceها و Trigger پایگاه داده در Linux و Windows موفق شدند (2026-12-02).
 - [x] QA-018 — تست Integration با چهار Xray واقعی به‌صورت هم‌زمان: شروع Processها، بررسی چهار Inbound مستقل، Stop All و آزادسازی Processها؛ Windows و Linux موفق شدند (2026-12-02).
+- [x] QA-019 — اجرای واقعی sing-box در CI، ردکردن Bearer Token نامعتبر با HTTP 401 و دریافت/Parse نمونه از جریان `/traffic` با Token معتبر؛ Linux و Windows موفق شدند (2026-12-02).
+- [x] QA-020 — Duplicate Profile تراکنشی با remap Subscription/Server/Chain ID و آزمون Rollback در صورت Chain خراب؛ Linux و Windows موفق شدند (2026-12-02).
 
 ---
 
@@ -333,4 +336,4 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - 2026-12-02 — جلوگیری از شکستن Instance/Chain هنگام Refresh یا حذف Subscription؛ افزودن تأیید حذف Subscription و پشتیبانی Test All Tunnels از Proxy Chain با Core متناظر؛ تست‌های Repository و Resolver افزوده شدند، CI تغییرات جدید در انتظار بررسی است.
 - 2026-12-02 — افزودن آمار ترافیک sing-box از جریان Clash API اختصاصی هر Instance، شمارنده تجمعی و نرخ لحظه‌ای؛ تست Parser و تنظیم Controller محلی افزوده شد، CI تغییرات جدید در انتظار بررسی است.
 - 2026-12-02 — محافظت Clash API sing-box با Bearer secret تصادفی per-run، احراز هویت درخواست Traffic و جلوگیری از هم‌پوشانی پورت HTTP با API مشتق‌شده؛ تست‌های Config و Repository افزوده شدند.
-\n- 2026-12-02 — CI run 46889142915 و PR #5 موفق و Merge شد: Build و CTest روی Windows/MSVC و Linux/GCC، اجرای چهار Xray واقعی هم‌زمان، اعتبارسنجی Chain با Xray و sing-box و تست‌های Port/Repository همگی موفق شدند.\n
+\n- 2026-12-02 — CI run 46889142915 و PR #5 موفق و Merge شد: Build و CTest روی Windows/MSVC و Linux/GCC، اجرای چهار Xray واقعی هم‌زمان، اعتبارسنجی Chain با Xray و sing-box و تست‌های Port/Repository همگی موفق شدند.\n\n- 2026-12-02 — CI run 46892423730 و PR #6 موفق و Merge شد: Build و CTest روی Windows/MSVC و Linux/GCC (23 تست در هر دو)، اجرای چهار Xray هم‌زمان، API زنده sing-box با احراز هویت، Duplicate Profile اتمیک و Rollback Chain خراب همگی موفق شدند.\n
