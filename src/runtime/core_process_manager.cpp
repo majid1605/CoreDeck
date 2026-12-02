@@ -22,5 +22,15 @@ bool CoreProcessManager::stop(const QUuid& id,int timeout){
 }
 void CoreProcessManager::stopAll(int timeout){for(auto* process:processes_)if(process)process->stop(timeout);}
 CoreProcess* CoreProcessManager::find(const QUuid& id)const{return processes_.value(id,nullptr);}
+bool CoreProcessManager::remove(const QUuid& id){
+    auto* process=processes_.value(id,nullptr);
+    if(!process)return true;
+    if(process->isRunning()||process->state()==InstanceState::Starting||
+       process->state()==InstanceState::Running||process->state()==InstanceState::Stopping)
+        return false;
+    processes_.remove(id);
+    process->deleteLater();
+    return true;
+}
 qsizetype CoreProcessManager::count()const noexcept{return processes_.size();}
 } // namespace coredeck
