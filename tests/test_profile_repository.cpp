@@ -105,6 +105,59 @@ private slots:
         QVERIFY(std::any_of(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==first.id;}));
         QVERIFY(std::any_of(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==chain.id;}));
     }
+    void subscriptionRefreshProtectsInstanceAssignments(){
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        DatabaseConnection connection(directory.filePath(QStringLiteral("subscription-assignment-refresh.sqlite")));
+        QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
+        InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
+        ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
+        Profile profile;profile.name=QStringLiteral("Assigned subscription");QVERIFY(profiles.saveProfile(profile));
+        Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Provider");subscription.url=QStringLiteral("https://provider.example.net/assigned");QVERIFY(profiles.saveSubscription(subscription));
+        Server oldServer;oldServer.id=QUuid::createUuidV5(subscription.id,QByteArray("old"));oldServer.name=QStringLiteral("Old endpoint");oldServer.protocol=QStringLiteral("vless");oldServer.address=QStringLiteral("old.example.net");oldServer.port=443;
+        QVERIFY(profiles.replaceSubscriptionServers(subscription.id,profile.id,{oldServer}));
+        Instance instance;instance.name=QStringLiteral("Uses subscription server");instance.profileId=profile.id;instance.serverId=oldServer.id;QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
+        Server newServer;newServer.id=QUuid::createUuidV5(subscription.id,QByteArray("new"));newServer.name=QStringLiteral("New endpoint");newServer.protocol=QStringLiteral("vless");newServer.address=QStringLiteral("new.example.net");newServer.port=443;
+        QVERIFY(!profiles.replaceSubscriptionServers(subscription.id,profile.id,{newServer}));
+        QVERIFY(profiles.lastError().contains(QStringLiteral("assigned to Instance")));
+        QCOMPARE(profiles.servers(profile.id).size(),1);
+        QCOMPARE(profiles.servers(profile.id).first().id,oldServer.id);
+        instance.serverId={};instance.chainServerIds={oldServer.id};QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
+        QVERIFY(!profiles.replaceSubscriptionServers(subscription.id,profile.id,{newServer}));
+        QVERIFY(profiles.lastError().contains(QStringLiteral("Chain assigned to Instance")));
+        instance.chainServerIds.clear();QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
+        QVERIFY(profiles.replaceSubscriptionServers(subscription.id,profile.id,{newServer}));
+        QCOMPARE(profiles.servers(profile.id).size(),1);
+        QCOMPARE(profiles.servers(profile.id).first().id,newServer.id);
+    }
+
+    void removingSubscriptionProtectsInstancesAndProxyChains(){
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        DatabaseConnection connection(directory.filePath(QStringLiteral("subscription-assignment-remove.sqlite")));
+        QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
+        InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
+        ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
+        Profile profile;profile.name=QStringLiteral("Protected subscription");QVERIFY(profiles.saveProfile(profile));
+        Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Provider");subscription.url=QStringLiteral("https://provider.example.net/remove");QVERIFY(profiles.saveSubscription(subscription));
+        Server server;server.id=QUuid::createUuidV5(subscription.id,QByteArray("node"));server.name=QStringLiteral("Subscription node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;
+        QVERIFY(profiles.replaceSubscriptionServers(subscription.id,profile.id,{server}));
+        Instance instance;instance.name=QStringLiteral("Direct user");instance.profileId=profile.id;instance.serverId=server.id;QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
+        QVERIFY(!profiles.removeSubscription(subscription.id));
+        QVERIFY(profiles.lastError().contains(QStringLiteral("assigned to Instance")));
+        instance.serverId={};instance.chainServerIds={server.id};QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
+        QVERIFY(!profiles.removeSubscription(subscription.id));
+        QVERIFY(profiles.lastError().contains(QStringLiteral("Chain assigned to Instance")));
+        instance.chainServerIds.clear();QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
+        Server chain;chain.profileId=profile.id;chain.name=QStringLiteral("Dependent route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
+        chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{server.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
+        QVERIFY(profiles.saveServer(chain));
+        QVERIFY(!profiles.removeSubscription(subscription.id));
+        QVERIFY(profiles.lastError().contains(QStringLiteral("Proxy Chain")));
+        QVERIFY(profiles.removeServer(chain.id));
+        QVERIFY(profiles.removeSubscription(subscription.id));
+        QVERIFY(profiles.servers(profile.id).isEmpty());
+        QVERIFY(profiles.subscriptions(profile.id).isEmpty());
+    }
+
     void rollsBackPartialProfileSchemaUpgrade(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("broken-profile.sqlite"));
         const QString connection=QUuid::createUuid().toString(QUuid::WithoutBraces);
