@@ -31,7 +31,7 @@ private:
     void addSubscription();void editSelectedSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshDueSubscriptions();void fetchSubscription(const Subscription&);void refreshProfileSubscriptions(const QUuid&);
     void manageCores();void saveChainFromPage();
     void testSelectedTunnel();void testAllServerTunnels(const QUuid& profileId);
-    void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain();void viewSelectedInstanceLogs();void editRawConfig();void testSelectedLatency();
+    void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain(const QUuid& existingChainId = {});void viewSelectedInstanceLogs();void editRawConfig();void testSelectedLatency();
     bool startInstance(const QUuid& id,bool useCurrentSelection);
     void updateRuntimeState(const QUuid& id,InstanceState state);
     void scheduleCrashRecovery(const QUuid& id);
