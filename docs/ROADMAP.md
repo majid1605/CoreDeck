@@ -41,6 +41,7 @@
 - [x] sing-box adapter and runtime launch path for supported single-server protocols.
 - [x] sing-box config generation for Hysteria2, TUIC, AnyTLS and NaiveProxy, with validation by the selected binary before launch.
 - [x] Modern userspace sing-box WireGuard Endpoint routing and ordered multi-hop sing-box chains using outbound detours.
+- [x] Cross-Core Chain smoke validation with pinned Xray and sing-box binaries on Linux and Windows CI.
 - [ ] External core adapters.
 - [x] Xray and sing-box executable selection, version validation, and persisted custom paths in Core Manager.
 
