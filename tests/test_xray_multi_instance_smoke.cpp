@@ -3,6 +3,8 @@
 #include "runtime/core_process_manager.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QJsonDocument>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QTemporaryDir>
