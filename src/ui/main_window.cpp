@@ -1322,6 +1322,9 @@ void MainWindow::toggleSelectedServerEnabled(){
     auto servers=profileRepository_->servers(pid);QSet<QUuid> selectedIds;for(const int row:rows){const auto* item=table->item(row,0);if(item)selectedIds.insert(QUuid(item->data(Qt::UserRole).toString()));}
     bool enableAll=false;for(const auto& server:servers)if(selectedIds.contains(server.id)&&!server.enabled)enableAll=true;
     if(!enableAll){
+        for(const auto& instance:registry_.all())if(instance.profileId==pid&&(selectedIds.contains(instance.serverId)||std::any_of(instance.chainServerIds.cbegin(),instance.chainServerIds.cend(),[&](const QUuid& hop){return selectedIds.contains(hop);}))){
+            QMessageBox::warning(this,QStringLiteral("Server assigned to an Instance"),QStringLiteral("Change the server assignment for Instance '%1' before disabling this server.").arg(instance.name));return;
+        }
         QStringList dependentChains;
         for(const auto& chain:servers)if(chain.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0&&!selectedIds.contains(chain.id)){
             const auto definition=QJsonDocument::fromJson(chain.settingsJson.toUtf8()).object();
