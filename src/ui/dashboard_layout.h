@@ -24,4 +24,18 @@ inline int cardWidthForViewport(int viewportWidth, int columns) noexcept {
     return qBound(minimumCardWidth, available / safeColumns, maximumCardWidth);
 }
 
+inline int rowForIndex(int index, int columns) noexcept {
+    return qMax(0, index) / qMax(1, columns);
+}
+
+inline int columnForIndex(int index, int columns) noexcept {
+    return qMax(0, index) % qMax(1, columns);
+}
+
+inline int rowsForItemCount(int itemCount, int columns) noexcept {
+    const int count = qMax(0, itemCount);
+    const int safeColumns = qMax(1, columns);
+    return (count + safeColumns - 1) / safeColumns;
+}
+
 } // namespace coredeck::dashboard
