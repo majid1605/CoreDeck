@@ -1268,7 +1268,7 @@ void MainWindow::restoreData(){
     if(!repository_->resetTransientStates()){QMessageBox::warning(this,QStringLiteral("Restore warning"),repository_->lastError());}
     registry_=InstanceRegistry{};for(const auto& item:repository_->all()){QString error;if(!registry_.add(item,&error))QMessageBox::warning(this,QStringLiteral("Invalid restored Instance"),error);}
     for(int i=workspaceTabs_->count()-1;i>0;--i){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();}
-    profileTables_.clear();subscriptionTables_.clear();loadProfiles();refreshInstances();
+    profileTables_.clear();profilePinnedLists_.clear();subscriptionTables_.clear();loadProfiles();refreshInstances();
     QMessageBox::information(this,QStringLiteral("Restore complete"),hasFullFiles?QStringLiteral("Complete backup restored. Previous database and file safety copies: %1").arg(safety):QStringLiteral("Database backup restored. Previous database safety copy: %1").arg(safety));
 }
 void MainWindow::pollTrafficStats(){if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning)return;statsQueue_.clear();for(const auto& instance:registry_.all()){if(instance.state==InstanceState::Running&&instance.coreType==CoreType::Xray)statsQueue_.enqueue(instance.id);else if(instance.coreType==CoreType::Xray)trafficRates_.insert(instance.id,qMakePair(quint64(0),quint64(0)));}runNextTrafficStats();refreshInstances();}
@@ -1501,6 +1501,31 @@ void MainWindow::addProfileTab(const Profile& profile){
     auto* editSubscriptionButton=new QPushButton(QStringLiteral("Edit"),subscriptionsPage);
     auto* refreshSubscriptionButton=new QPushButton(QStringLiteral("Refresh"),subscriptionsPage);
     auto* removeSubscriptionButton=new QPushButton(QStringLiteral("Remove"),subscriptionsPage);
+    auto* pinnedHeading=new QLabel(QStringLiteral("PINNED SERVERS  ·  DRAG TO REORDER"),serversPage);
+    pinnedHeading->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:#9aa5b3;"));
+    auto* pinnedList=new QListWidget(serversPage);pinnedList->setObjectName(QStringLiteral("pinnedServers_%1").arg(profile.id.toString(QUuid::WithoutBraces)));
+    pinnedList->setMaximumHeight(118);pinnedList->setMinimumHeight(54);pinnedList->setDragDropMode(QAbstractItemView::InternalMove);
+    pinnedList->setDefaultDropAction(Qt::MoveAction);pinnedList->setDragDropOverwriteMode(false);pinnedList->setDropIndicatorShown(true);
+    pinnedList->setSelectionMode(QAbstractItemView::SingleSelection);pinnedList->setContextMenuPolicy(Qt::CustomContextMenu);
+    pinnedList->setStyleSheet(QStringLiteral("QListWidget{background:#121a25;border:1px solid #303d4e;border-radius:7px;padding:3px;}QListWidget::item{padding:6px 8px;border-radius:4px;color:#dce4ef;}QListWidget::item:selected{background:#263e60;color:#ffffff;}"));
+    serversLayout->addWidget(pinnedHeading);serversLayout->addWidget(pinnedList);
+    connect(pinnedList->model(),&QAbstractItemModel::rowsMoved,this,[this,pinnedList,profileId=profile.id](const QModelIndex&,int,int,const QModelIndex&,int){
+        if(!profileRepository_)return;QList<QUuid> order;
+        for(int row=0;row<pinnedList->count();++row)order.append(QUuid(pinnedList->item(row)->data(Qt::UserRole).toString()));
+        if(!profileRepository_->reorderPinnedServers(profileId,order)){QMessageBox::warning(this,QStringLiteral("Reorder pinned servers"),profileRepository_->lastError());refreshProfileServers(profileId);}
+    });
+    connect(pinnedList,&QWidget::customContextMenuRequested,this,[this,pinnedList,profileId=profile.id](const QPoint& point){
+        auto* item=pinnedList->itemAt(point);if(!item)return;const QUuid id(item->data(Qt::UserRole).toString());
+        QMenu menu(this);auto* unpin=menu.addAction(QStringLiteral("Unpin server"));auto* edit=menu.addAction(QStringLiteral("Edit server…"));auto* remove=menu.addAction(QStringLiteral("Remove server"));
+        const auto* chosen=menu.exec(pinnedList->mapToGlobal(point));
+        if(chosen==unpin){if(profileRepository_&&profileRepository_->setServerPinned(id,false))refreshProfileServers(profileId);else if(profileRepository_)QMessageBox::warning(this,QStringLiteral("Unpin server"),profileRepository_->lastError());return;}
+        if(chosen==edit||chosen==remove){
+            auto* table=profileTables_.value(profileId.toString(QUuid::WithoutBraces),nullptr);
+            if(table)for(int row=0;row<table->rowCount();++row)if(table->item(row,0)&&QUuid(table->item(row,0)->data(Qt::UserRole).toString())==id){table->setCurrentCell(row,0);table->selectRow(row);break;}
+            for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==profileId){workspaceTabs_->setCurrentIndex(tab);break;}
+            if(chosen==edit)editSelectedServer();else removeSelectedServer();
+        }
+    });
     subscriptionToolbar->addWidget(addSubscriptionButton);subscriptionToolbar->addWidget(editSubscriptionButton);
     subscriptionToolbar->addWidget(refreshSubscriptionButton);subscriptionToolbar->addWidget(removeSubscriptionButton);subscriptionToolbar->addStretch();
     auto* subscriptionSearch=new QLineEdit(subscriptionsPage);subscriptionSearch->setClearButtonEnabled(true);subscriptionSearch->setMaximumWidth(320);subscriptionSearch->setPlaceholderText(QStringLiteral("Search subscription name, URL or status…"));
@@ -1512,7 +1537,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     connect(subscriptionSearch,&QLineEdit::textChanged,subs,[subs](const QString& query){applyTableFilter(subs,query);});
     tabs->addTab(serversPage,QStringLiteral("Servers"));tabs->addTab(subscriptionsPage,QStringLiteral("Subscriptions"));outer->addWidget(tabs);
     page->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));const QString key=profile.id.toString(QUuid::WithoutBraces);
-    profileTables_.insert(key,servers);subscriptionTables_.insert(key,subs);profileServerSearches_.insert(key,serverSearch);profileSubscriptionSearches_.insert(key,subscriptionSearch);
+    profileTables_.insert(key,servers);profilePinnedLists_.insert(key,pinnedList);subscriptionTables_.insert(key,subs);profileServerSearches_.insert(key,serverSearch);profileSubscriptionSearches_.insert(key,subscriptionSearch);
     workspaceTabs_->addTab(page,profile.name);refreshProfileServers(profile.id);refreshProfileSubscriptions(profile.id);refreshInstances();}
 void MainWindow::addProfile(){if(!profileRepository_)return;bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("New Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,{},&ok);if(!ok)return;Profile x;x.name=name;if(!profileRepository_->saveProfile(x)){QMessageBox::warning(this,QStringLiteral("Cannot create Profile"),profileRepository_->lastError());return;}addProfileTab(x);workspaceTabs_->setCurrentIndex(workspaceTabs_->count()-1);}
 QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->currentIndex()==0)return {};return QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());}
@@ -1520,6 +1545,14 @@ void MainWindow::refreshProfileServers(const QUuid& id){
     if(!profileRepository_)return;const QString key=id.toString(QUuid::WithoutBraces);
     auto* t=profileTables_.value(key,nullptr);if(!t)return;const auto list=profileRepository_->servers(id);
     t->setRowCount(list.size());
+    if(auto* pinnedList=profilePinnedLists_.value(key,nullptr)){
+        pinnedList->clear();
+        for(const auto& server:list)if(server.pinned){
+            auto* item=new QListWidgetItem(server.name+QStringLiteral("  ·  ")+server.protocol.toUpper(),pinnedList);
+            item->setData(Qt::UserRole,server.id.toString(QUuid::WithoutBraces));
+        }
+        pinnedList->setVisible(!list.isEmpty());
+    }
     for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);
         const bool chain=x.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;
         t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(chain?QStringLiteral("CHAIN"):x.protocol.toUpper()));
