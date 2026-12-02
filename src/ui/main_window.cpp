@@ -567,6 +567,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     };
     addCoreStatus(QStringLiteral("Xray-core"),XrayAdapter().findExecutable(QCoreApplication::applicationDirPath()));
     addCoreStatus(QStringLiteral("sing-box"),SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath()));
+    addCoreStatus(QStringLiteral("External"),ExternalCoreAdapter().findExecutable());
     auto* coreManagerButton=new QPushButton(QStringLiteral("Open Core Manager"),coreCard);
     connect(coreManagerButton,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(4);});coreLayout->addWidget(coreManagerButton);
     dashboardLayout->addWidget(coreCard);
@@ -698,16 +699,17 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         auto* title=new QLabel(name,card);title->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;"));
         const bool installed=!path.isEmpty();
         auto* versionLabel=new QLabel(installed?QStringLiteral("Detected"):QStringLiteral("Not installed"),card);
-        versionLabel->setObjectName(name.startsWith(QStringLiteral("Xray"))?QStringLiteral("coreXrayState"):QStringLiteral("coreSingBoxState"));
+        versionLabel->setObjectName(name.startsWith(QStringLiteral("Xray"))?QStringLiteral("coreXrayState"):(name.startsWith(QStringLiteral("External"))?QStringLiteral("coreExternalState"):QStringLiteral("coreSingBoxState")));
         versionLabel->setStyleSheet(installed?QStringLiteral("color:#72c98d;"):QStringLiteral("color:#d5a85a;"));
         auto* pathLabel=new QLabel(installed?path:QStringLiteral("Executable not detected"),card);
-        pathLabel->setObjectName(name.startsWith(QStringLiteral("Xray"))?QStringLiteral("coreXrayPath"):QStringLiteral("coreSingBoxPath"));
+        pathLabel->setObjectName(name.startsWith(QStringLiteral("Xray"))?QStringLiteral("coreXrayPath"):(name.startsWith(QStringLiteral("External"))?QStringLiteral("coreExternalPath"):QStringLiteral("coreSingBoxPath")));
         pathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);pathLabel->setWordWrap(true);pathLabel->setStyleSheet(QStringLiteral("color:palette(text);font-size:10px;"));
         layout->addWidget(title);layout->addWidget(versionLabel);layout->addWidget(pathLabel);coresLayout->addWidget(card);
     };
     const QString appDir=QCoreApplication::applicationDirPath();
     addCorePanel(QStringLiteral("Xray-core"),QStringLiteral("Primary runtime"),XrayAdapter().findExecutable(appDir));
     addCorePanel(QStringLiteral("sing-box"),QStringLiteral("Additional runtime"),SingBoxAdapter().findExecutable(appDir));
+    addCorePanel(QStringLiteral("External core"),QStringLiteral("Xray-compatible custom runtime"),ExternalCoreAdapter().findExecutable());
     auto* manageCoreButton=new QPushButton(QStringLiteral("Manage, install or validate cores…"),coresPage);
     manageCoreButton->setObjectName(QStringLiteral("primaryButton"));
     connect(manageCoreButton,&QPushButton::clicked,this,[this]{manageCores();});coresLayout->addWidget(manageCoreButton,0,Qt::AlignLeft);
@@ -2676,6 +2678,9 @@ void MainWindow::manageCores(){
     if(auto* path=findChild<QLabel*>(QStringLiteral("coreSingBoxPath")))path->setText(singBox.isEmpty()?QStringLiteral("Executable not detected"):singBox);
     if(auto* state=findChild<QLabel*>(QStringLiteral("coreXrayState")))state->setText(xray.isEmpty()?QStringLiteral("Not installed"):QStringLiteral("Detected"));
     if(auto* state=findChild<QLabel*>(QStringLiteral("coreSingBoxState")))state->setText(singBox.isEmpty()?QStringLiteral("Not installed"):QStringLiteral("Detected"));
+    const QString external=ExternalCoreAdapter().findExecutable();
+    if(auto* path=findChild<QLabel*>(QStringLiteral("coreExternalPath")))path->setText(external.isEmpty()?QStringLiteral("Executable not detected"):external);
+    if(auto* state=findChild<QLabel*>(QStringLiteral("coreExternalState")))state->setText(external.isEmpty()?QStringLiteral("Not configured"):QStringLiteral("Detected"));
 }
 void MainWindow::testSelectedTunnel(){
     const int row=instanceTable_->currentRow();
