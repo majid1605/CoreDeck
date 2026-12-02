@@ -101,3 +101,8 @@ qt_add_executable(test_subscription_payload_decoder test_subscription_payload_de
 target_include_directories(test_subscription_payload_decoder PRIVATE ../src)
 target_link_libraries(test_subscription_payload_decoder PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME subscription_payload_decoder COMMAND test_subscription_payload_decoder)
+
+qt_add_executable(test_external_core_adapter test_external_core_adapter.cpp ../src/core/external_core_adapter.cpp ../src/core/external_core_adapter.h ../src/core/xray_adapter.cpp)
+target_include_directories(test_external_core_adapter PRIVATE ../src)
+target_link_libraries(test_external_core_adapter PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME external_core_adapter COMMAND test_external_core_adapter)

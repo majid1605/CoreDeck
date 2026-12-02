@@ -20,6 +20,6 @@ struct Instance {
     QString routingRulesJson{QStringLiteral("[]")};
     [[nodiscard]] bool hasValidIdentity() const noexcept { return !id.isNull()&&!name.trimmed().isEmpty(); }
 };
-inline QString coreTypeName(CoreType type){switch(type){case CoreType::Xray:return QStringLiteral("Xray");case CoreType::SingBox:return QStringLiteral("sing-box");case CoreType::External:return QStringLiteral("External");}return QStringLiteral("Unknown");}
+inline QString coreTypeName(CoreType type){switch(type){case CoreType::Xray:return QStringLiteral("Xray");case CoreType::SingBox:return QStringLiteral("sing-box");case CoreType::External:return QStringLiteral("External (Xray-compatible)");}return QStringLiteral("Unknown");}
 inline QString instanceStateName(InstanceState state){switch(state){case InstanceState::Stopped:return QStringLiteral("Stopped");case InstanceState::Starting:return QStringLiteral("Starting");case InstanceState::Running:return QStringLiteral("Running");case InstanceState::Stopping:return QStringLiteral("Stopping");case InstanceState::Failed:return QStringLiteral("Failed");}return QStringLiteral("Unknown");}
 } // namespace coredeck

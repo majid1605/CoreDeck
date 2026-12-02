@@ -48,6 +48,8 @@ add_library(coredeck_domain
     src/core/xray_config_builder.cpp
     src/core/singbox_adapter.h
     src/core/singbox_adapter.cpp
+    src/core/external_core_adapter.h
+    src/core/external_core_adapter.cpp
     src/core/singbox_config_builder.h
     src/core/singbox_config_builder.cpp
     src/core/share_link_parser.h
