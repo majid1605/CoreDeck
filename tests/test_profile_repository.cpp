@@ -50,6 +50,15 @@ private slots:
         QVERIFY(!repository.duplicateProfile(source.id,QStringLiteral("Source workspace Copy"),&collision));
         QCOMPARE(repository.profiles().size(),2);
         QCOMPARE(repository.servers(duplicate.id).size(),3);
+        Server brokenChain;brokenChain.profileId=source.id;brokenChain.name=QStringLiteral("Broken chain");brokenChain.protocol=QStringLiteral("chain");brokenChain.address=QStringLiteral("chain");brokenChain.port=1;brokenChain.sortOrder=99;
+        brokenChain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
+        QVERIFY(repository.saveServer(brokenChain));
+        Profile failedCopy;
+        QVERIFY(!repository.duplicateProfile(source.id,QStringLiteral("Broken Copy"),&failedCopy));
+        QVERIFY(repository.lastError().contains(QStringLiteral("fewer than two")));
+        QCOMPARE(repository.profiles().size(),2);
+        QCOMPARE(repository.subscriptions(duplicate.id).size(),1);
+        QCOMPARE(repository.servers(duplicate.id).size(),3);
     }
 
     void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),3);}
