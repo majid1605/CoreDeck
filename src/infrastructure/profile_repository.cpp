@@ -82,6 +82,13 @@ bool ProfileRepository::saveProfile(const Profile& x){
     q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":name"),x.name.trimmed());if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
 bool ProfileRepository::removeProfile(const QUuid& id){
+    QSqlQuery table(database_);if(!table.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){lastError_=table.lastError().text();return false;}
+    if(table.next()){
+        QSqlQuery assigned(database_);assigned.prepare(QStringLiteral("SELECT name FROM instances WHERE profile_id=:profile LIMIT 1"));
+        assigned.bindValue(QStringLiteral(":profile"),id.toString(QUuid::WithoutBraces));
+        if(!assigned.exec()){lastError_=assigned.lastError().text();return false;}
+        if(assigned.next()){lastError_=QStringLiteral("Profile is assigned to Instance '%1'. Reassign or remove that Instance before deleting the Profile.").arg(assigned.value(0).toString());return false;}
+    }
     QSqlQuery q(database_);q.prepare(QStringLiteral("DELETE FROM profiles WHERE id=:id"));q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
     if(!q.exec()){lastError_=q.lastError().text();return false;}if(q.numRowsAffected()==0){lastError_=QStringLiteral("Profile was not found.");return false;}return true;
 }
@@ -94,6 +101,30 @@ bool ProfileRepository::saveServer(const Server& x){
     if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
 bool ProfileRepository::removeServer(const QUuid& id){
+    QSqlQuery target(database_);target.prepare(QStringLiteral("SELECT profile_id FROM servers WHERE id=:id"));target.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+    if(!target.exec()){lastError_=target.lastError().text();return false;}if(!target.next()){lastError_=QStringLiteral("Server was not found.");return false;}
+    const QString profileId=target.value(0).toString();
+    QSqlQuery instanceTable(database_);if(!instanceTable.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){lastError_=instanceTable.lastError().text();return false;}
+    if(instanceTable.next()){
+        QSqlQuery assigned(database_);assigned.prepare(QStringLiteral("SELECT name,server_id,chain_json FROM instances WHERE profile_id=:profile"));
+        assigned.bindValue(QStringLiteral(":profile"),profileId);
+        if(!assigned.exec()){lastError_=assigned.lastError().text();return false;}
+        while(assigned.next()){
+            bool referenced=assigned.value(1).toString()==id.toString(QUuid::WithoutBraces);
+            const auto chain=QJsonDocument::fromJson(assigned.value(2).toString().toUtf8()).array();
+            for(const auto& hop:chain)if(hop.toString()==id.toString(QUuid::WithoutBraces))referenced=true;
+            if(referenced){lastError_=QStringLiteral("Server is assigned to Instance '%1'. Reassign that Instance before deleting it.").arg(assigned.value(0).toString());return false;}
+        }
+    }
+    QSqlQuery chains(database_);chains.prepare(QStringLiteral("SELECT name,settings_json FROM servers WHERE profile_id=:profile AND lower(protocol)='chain' AND id<>:id"));
+    chains.bindValue(QStringLiteral(":profile"),profileId);chains.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+    if(!chains.exec()){lastError_=chains.lastError().text();return false;}
+    while(chains.next()){
+        const auto definition=QJsonDocument::fromJson(chains.value(1).toString().toUtf8()).object();
+        for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray())if(hop.toString()==id.toString(QUuid::WithoutBraces)){
+            lastError_=QStringLiteral("Server is a hop in Proxy Chain '%1'. Edit or remove that Chain first.").arg(chains.value(0).toString());return false;
+        }
+    }
     QSqlQuery q(database_);q.prepare(QStringLiteral("DELETE FROM servers WHERE id=:id"));q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
     if(!q.exec()){lastError_=q.lastError().text();return false;}if(q.numRowsAffected()==0){lastError_=QStringLiteral("Server was not found.");return false;}return true;
 }
