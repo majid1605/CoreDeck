@@ -1,3 +1,7 @@
+qt_add_executable(test_dashboard_layout test_dashboard_layout.cpp)
+target_include_directories(test_dashboard_layout PRIVATE ../src)
+target_link_libraries(test_dashboard_layout PRIVATE Qt6::Test)
+add_test(NAME dashboard_layout COMMAND test_dashboard_layout)
 qt_add_executable(test_instance_registry test_instance_registry.cpp)
 target_link_libraries(test_instance_registry PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME instance_registry COMMAND test_instance_registry)
