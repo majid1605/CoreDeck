@@ -209,6 +209,35 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
         }
     }
     chains.finish();
+    QSqlQuery instanceTable(database_);
+    if(!instanceTable.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){
+        lastError_=instanceTable.lastError().text();database_.rollback();return false;
+    }
+    if(instanceTable.next()){
+        QSqlQuery assigned(database_);
+        assigned.prepare(QStringLiteral("SELECT name,server_id,chain_json FROM instances WHERE profile_id=:profile"));
+        assigned.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
+        if(!assigned.exec()){lastError_=assigned.lastError().text();database_.rollback();return false;}
+        while(assigned.next()){
+            const QString instanceName=assigned.value(0).toString();
+            const QUuid serverId(assigned.value(1).toString());
+            if(pinnedState.contains(serverId)&&!incomingIds.contains(serverId)){
+                lastError_=QStringLiteral("Subscription refresh was not applied because server '%1' is assigned to Instance '%2'. Reassign that Instance first.")
+                    .arg(serverId.toString(QUuid::WithoutBraces),instanceName);
+                assigned.finish();database_.rollback();return false;
+            }
+            const auto instanceHops=QJsonDocument::fromJson(assigned.value(2).toString().toUtf8()).array();
+            for(const auto& hop:instanceHops){
+                const QUuid hopId(hop.toString());
+                if(pinnedState.contains(hopId)&&!incomingIds.contains(hopId)){
+                    lastError_=QStringLiteral("Subscription refresh was not applied because server '%1' is used by the Chain assigned to Instance '%2'. Reassign that Instance first.")
+                        .arg(hopId.toString(QUuid::WithoutBraces),instanceName);
+                    assigned.finish();database_.rollback();return false;
+                }
+            }
+        }
+        assigned.finish();
+    }
     QSqlQuery remove(database_);remove.prepare(QStringLiteral("DELETE FROM servers WHERE subscription_id=:id"));remove.bindValue(QStringLiteral(":id"),subscriptionId.toString(QUuid::WithoutBraces));
     if(!remove.exec()){lastError_=remove.lastError().text();database_.rollback();return false;}
     for(auto server:list){
@@ -227,12 +256,80 @@ bool ProfileRepository::saveSubscription(const Subscription& x){
     if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
 bool ProfileRepository::removeSubscription(const QUuid& id){
+    if(id.isNull()){lastError_=QStringLiteral("Subscription ID is invalid.");return false;}
     if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
-    QSqlQuery removeServers(database_);removeServers.prepare(QStringLiteral("DELETE FROM servers WHERE subscription_id=:id"));removeServers.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+    QSqlQuery subscription(database_);
+    subscription.prepare(QStringLiteral("SELECT profile_id FROM subscriptions WHERE id=:id"));
+    subscription.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+    if(!subscription.exec()){lastError_=subscription.lastError().text();database_.rollback();return false;}
+    if(!subscription.next()){lastError_=QStringLiteral("Subscription was not found.");database_.rollback();return false;}
+    const QUuid profileId(subscription.value(0).toString());
+    subscription.finish();
+
+    QSet<QUuid> ownedServerIds;
+    QSqlQuery servers(database_);
+    servers.prepare(QStringLiteral("SELECT id FROM servers WHERE subscription_id=:id"));
+    servers.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+    if(!servers.exec()){lastError_=servers.lastError().text();database_.rollback();return false;}
+    while(servers.next())ownedServerIds.insert(QUuid(servers.value(0).toString()));
+    servers.finish();
+
+    QSqlQuery instanceTable(database_);
+    if(!instanceTable.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){
+        lastError_=instanceTable.lastError().text();database_.rollback();return false;
+    }
+    if(instanceTable.next()){
+        QSqlQuery assigned(database_);
+        assigned.prepare(QStringLiteral("SELECT name,server_id,chain_json FROM instances WHERE profile_id=:profile"));
+        assigned.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
+        if(!assigned.exec()){lastError_=assigned.lastError().text();database_.rollback();return false;}
+        while(assigned.next()){
+            const QString instanceName=assigned.value(0).toString();
+            const QUuid serverId(assigned.value(1).toString());
+            if(ownedServerIds.contains(serverId)){
+                lastError_=QStringLiteral("Cannot remove Subscription because server '%1' is assigned to Instance '%2'. Reassign that Instance first.")
+                    .arg(serverId.toString(QUuid::WithoutBraces),instanceName);
+                assigned.finish();database_.rollback();return false;
+            }
+            const auto instanceHops=QJsonDocument::fromJson(assigned.value(2).toString().toUtf8()).array();
+            for(const auto& hop:instanceHops){
+                const QUuid hopId(hop.toString());
+                if(ownedServerIds.contains(hopId)){
+                    lastError_=QStringLiteral("Cannot remove Subscription because server '%1' is used by the Chain assigned to Instance '%2'. Reassign that Instance first.")
+                        .arg(hopId.toString(QUuid::WithoutBraces),instanceName);
+                    assigned.finish();database_.rollback();return false;
+                }
+            }
+        }
+        assigned.finish();
+    }
+
+    QSqlQuery chains(database_);
+    chains.prepare(QStringLiteral("SELECT name,settings_json FROM servers WHERE profile_id=:profile AND lower(protocol)='chain'"));
+    chains.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
+    if(!chains.exec()){lastError_=chains.lastError().text();database_.rollback();return false;}
+    while(chains.next()){
+        const auto definition=QJsonDocument::fromJson(chains.value(1).toString().toUtf8()).object();
+        for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray()){
+            const QUuid hopId(hop.toString());
+            if(ownedServerIds.contains(hopId)){
+                lastError_=QStringLiteral("Cannot remove Subscription because one of its servers is a hop in Proxy Chain '%1'. Edit or remove that Chain first.")
+                    .arg(chains.value(0).toString());
+                chains.finish();database_.rollback();return false;
+            }
+        }
+    }
+    chains.finish();
+
+    QSqlQuery removeServers(database_);
+    removeServers.prepare(QStringLiteral("DELETE FROM servers WHERE subscription_id=:id"));
+    removeServers.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
     if(!removeServers.exec()){lastError_=removeServers.lastError().text();database_.rollback();return false;}
-    QSqlQuery q(database_);q.prepare(QStringLiteral("DELETE FROM subscriptions WHERE id=:id"));q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
-    if(!q.exec()){lastError_=q.lastError().text();database_.rollback();return false;}
-    if(q.numRowsAffected()==0){lastError_=QStringLiteral("Subscription was not found.");database_.rollback();return false;}
+    QSqlQuery removeSubscription(database_);
+    removeSubscription.prepare(QStringLiteral("DELETE FROM subscriptions WHERE id=:id"));
+    removeSubscription.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+    if(!removeSubscription.exec()){lastError_=removeSubscription.lastError().text();database_.rollback();return false;}
+    if(removeSubscription.numRowsAffected()==0){lastError_=QStringLiteral("Subscription was not found.");database_.rollback();return false;}
     if(!database_.commit()){lastError_=database_.lastError().text();database_.rollback();return false;}
     return true;
 }
