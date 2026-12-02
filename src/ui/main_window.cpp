@@ -1617,6 +1617,7 @@ void MainWindow::pasteServers(){
 void MainWindow::editSelectedServer(){
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table||table->currentRow()<0)return;
     const QUuid id(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());const auto servers=profileRepository_->servers(pid);const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==id;});if(it==servers.cend())return;
+    if(it->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){buildChain();return;}
     if(!it->subscriptionId.isNull()){QMessageBox::information(this,QStringLiteral("Subscription-managed server"),QStringLiteral("Edit the source subscription instead. This server will be replaced on the next refresh."));return;}
     Server updated=*it;if(!editServerDialog(updated,false))return;if(!profileRepository_->saveServer(updated)){QMessageBox::warning(this,QStringLiteral("Cannot update Server"),profileRepository_->lastError());return;}refreshProfileServers(pid);
 }
@@ -1718,8 +1719,24 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     if(useCurrentSelection&&instance.chainServerIds.isEmpty()){const QUuid pid=activeProfileId();auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!pid.isNull()&&table&&table->currentRow()>=0){const QUuid serverId(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());instance.profileId=pid;instance.serverId=serverId;}}
     if(instance.profileId.isNull()||(instance.serverId.isNull()&&instance.chainServerIds.isEmpty())){statusBar()->showMessage(instance.name+QStringLiteral(": choose a server or build a chain in a Profile tab first."),8000);return false;}
     const auto available=profileRepository_->servers(instance.profileId);QList<Server> selectedServers;
-    if(!instance.chainServerIds.isEmpty()){for(const auto& nodeId:instance.chainServerIds){const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==nodeId;});if(it==available.cend()||!it->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": a chain node is missing or disabled."),8000);return false;}selectedServers.append(*it);}}
-    else{const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==instance.serverId;});if(it==available.cend()||!it->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": selected server is missing or disabled."),8000);return false;}selectedServers.append(*it);}
+    if(!instance.chainServerIds.isEmpty()){
+        for(const auto& nodeId:instance.chainServerIds){const auto it=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==nodeId;});if(it==available.cend()||!it->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": a legacy chain node is missing or disabled."),8000);return false;}selectedServers.append(*it);}
+    }else{
+        const auto selected=std::find_if(available.cbegin(),available.cend(),[&](const Server& s){return s.id==instance.serverId;});
+        if(selected==available.cend()||!selected->enabled){statusBar()->showMessage(instance.name+QStringLiteral(": selected server is missing or disabled."),8000);return false;}
+        if(selected->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+            QJsonParseError chainError;const auto chainDocument=QJsonDocument::fromJson(selected->settingsJson.toUtf8(),&chainError);
+            if(chainError.error!=QJsonParseError::NoError||!chainDocument.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("The saved Chain definition is not valid JSON."));return false;}
+            const auto ids=chainDocument.object().value(QStringLiteral("serverIds")).toArray();
+            for(const auto& value:ids){
+                const QUuid nodeId(value.toString());
+                const auto node=std::find_if(available.cbegin(),available.cend(),[&](const Server& server){return server.id==nodeId;});
+                if(nodeId.isNull()||node==available.cend()||!node->enabled){QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("A Chain hop is missing or disabled. Edit the Chain in its Profile before starting this Instance."));return false;}
+                selectedServers.append(*node);
+            }
+            if(selectedServers.size()<2){QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("A Proxy Chain must contain at least two valid hops."));return false;}
+        }else selectedServers.append(*selected);
+    }
     for(const auto& server:selectedServers){
         const QString protocol=server.protocol.toLower();
         const bool xrayProtocol=protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")||protocol==QStringLiteral("shadowsocks")||protocol==QStringLiteral("socks")||protocol==QStringLiteral("http");
@@ -1844,9 +1861,10 @@ void MainWindow::buildChain(){
     }
     QWidget* chainPage=chainNodesList_->parentWidget();
     if(chainPage){chainPage->setProperty("profileId",profileId.toString(QUuid::WithoutBraces));chainPage->setProperty("editingChainId",editingChainId.toString(QUuid::WithoutBraces));}
+    QString profileName=QStringLiteral("Selected Profile");
+    for(const auto& profile:profileRepository_->profiles())if(profile.id==profileId){profileName=profile.name;break;}
     if(chainSummary_)chainSummary_->setText(QStringLiteral("Profile: %1\n%2\nSelect at least two enabled servers. Drag rows to set entry-to-exit order. This Chain will be saved as a Server in this Profile.")
-        .arg(std::find_if(profileRepository_->profiles().cbegin(),profileRepository_->profiles().cend(),[&](const Profile& p){return p.id==profileId;})!=profileRepository_->profiles().cend()?QStringLiteral("Selected Profile"):QStringLiteral("Selected Profile"))
-        .arg(editingChainId.isNull()?QStringLiteral("Create a new Proxy Chain."):QStringLiteral("Edit the selected Proxy Chain.")));
+        .arg(profileName,editingChainId.isNull()?QStringLiteral("Create a new Proxy Chain."):QStringLiteral("Edit the selected Proxy Chain.")));
     workspaceTabs_->setCurrentIndex(3);
 }
 void MainWindow::saveChainFromPage(){
