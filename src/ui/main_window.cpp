@@ -915,6 +915,34 @@ void MainWindow::refreshInstances(){
     if(selectedRow>=0&&!instanceTable_->isRowHidden(selectedRow))instanceTable_->setCurrentCell(selectedRow,0);
     else{instanceTable_->clearSelection();instanceTable_->setCurrentCell(-1,0);}
     if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(profiles.size()));if(serversSummaryLabel_)serversSummaryLabel_->setText(QString::number(serverCount));
+
+    if(workspaceTabs_){
+        for(int tab=0;tab<workspaceTabs_->count();++tab){
+            QWidget* page=workspaceTabs_->widget(tab);if(!page)continue;
+            const QUuid profileId(page->property("profileId").toString());if(profileId.isNull())continue;
+            auto* assignedCard=page->findChild<QPushButton*>(QStringLiteral("profileAssignedInstanceCard"));if(!assignedCard)continue;
+            QList<Instance> assigned;
+            for(const auto& instance:list)if(instance.profileId==profileId)assigned.append(instance);
+            if(assigned.isEmpty()){
+                assignedCard->setProperty("instanceId",QString());
+                assignedCard->setText(QStringLiteral("NO INSTANCE ASSIGNED  ·  Click to create an Instance for this Profile"));
+            }else{
+                const Instance& instance=assigned.first();
+                assignedCard->setProperty("instanceId",instance.id.toString(QUuid::WithoutBraces));
+                QString outbound=QStringLiteral("No server selected");
+                if(!instance.chainServerIds.isEmpty())outbound=QStringLiteral("Chain · %1 hops").arg(instance.chainServerIds.size());
+                else if(!instance.serverId.isNull()&&profileRepository_){
+                    const auto nodes=profileRepository_->servers(profileId);
+                    const auto server=std::find_if(nodes.cbegin(),nodes.cend(),[&](const Server& item){return item.id==instance.serverId;});
+                    if(server!=nodes.cend())outbound=server->name+QStringLiteral(" · ")+server->protocol.toUpper();
+                }
+                QString summary=QStringLiteral("INSTANCE  ·  %1     |     %2  ·  %3     |     %4")
+                    .arg(instance.name,coreTypeName(instance.coreType),instanceStateName(instance.state),outbound);
+                if(assigned.size()>1)summary+=QStringLiteral("     |     WARNING: %1 additional Instances share this Profile").arg(assigned.size()-1);
+                assignedCard->setText(summary);
+            }
+        }
+    }
     if(dashboardInstancesGrid_){
         while(QLayoutItem* item=dashboardInstancesGrid_->takeAt(0)){
             if(QWidget* widget=item->widget())widget->deleteLater();
@@ -1275,7 +1303,7 @@ void MainWindow::editInstanceSettings(Instance value,bool creating){
         for(const auto& existing:registry_.all()){
             if(existing.id!=value.id&&existing.profileId==value.profileId){
                 QMessageBox::warning(this,QStringLiteral("Profile already has an Instance"),
-                    QStringLiteral("Profile '%1' already has Instance '%2'. Each Profile can be assigned to only one Instance.").arg(profileRepository_->profiles().isEmpty()?QStringLiteral("Selected"):QStringLiteral("Selected"),existing.name));
+                    QStringLiteral("The selected Profile already has Instance '%1'. Each Profile can be assigned to only one Instance.").arg(existing.name));
                 return;
             }
         }
