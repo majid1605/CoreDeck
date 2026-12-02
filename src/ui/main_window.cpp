@@ -2320,12 +2320,14 @@ void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){
     QString error;if(!registry_.setState(id,state,&error))return;
     if(state==InstanceState::Running)crashRestartAttempts_.remove(id);
     const Instance* item=registry_.find(id);
+    if(state==InstanceState::Starting){
+        trafficCounters_.insert(id,qMakePair(quint64(0),quint64(0)));
+        trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
+        trafficSampleTimes_.remove(id);
+    }
     if(item&&item->coreType==CoreType::SingBox){
         if(state==InstanceState::Starting){
             stopSingBoxTrafficStream(id);
-            trafficCounters_.insert(id,qMakePair(quint64(0),quint64(0)));
-            trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
-            trafficSampleTimes_.remove(id);
             trafficStreamFailures_.remove(id);
         }else if(state==InstanceState::Running){
             startSingBoxTrafficStream(*item);
