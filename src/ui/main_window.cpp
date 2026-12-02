@@ -843,7 +843,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         button->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(button,&QWidget::customContextMenuRequested,this,[this,button](const QPoint& point){
             const QString section=button->objectName();QMenu menu(this);
-            QAction* add=nullptr;QAction* startAll=nullptr;QAction* stopAll=nullptr;QAction* open=nullptr;QAction* import=nullptr;QAction* settings=nullptr;
+            QAction* add=nullptr;QAction* startAll=nullptr;QAction* stopAll=nullptr;QAction* open=nullptr;QAction* settings=nullptr;
             if(section==QStringLiteral("navDashboard")||section==QStringLiteral("navInstances")){
                 add=menu.addAction(QStringLiteral("New Instance…"));menu.addSeparator();startAll=menu.addAction(QStringLiteral("Start All"));stopAll=menu.addAction(QStringLiteral("Stop All"));
             }else if(section==QStringLiteral("navProfiles")){
@@ -854,7 +854,6 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
             const auto* chosen=menu.exec(button->mapToGlobal(point));if(!chosen)return;
             if(chosen==add){if(section==QStringLiteral("navDashboard")||section==QStringLiteral("navInstances"))addInstance();else if(section==QStringLiteral("navProfiles"))addProfile();}
             else if(chosen==startAll)startAllInstances();else if(chosen==stopAll)stopAllInstances();
-            else if(chosen==import)importServerLinks();
             else if(chosen==settings)workspaceTabs_->setCurrentIndex(7);
             else if(chosen==open)workspaceTabs_->setCurrentIndex(section==QStringLiteral("navSettings")?4:2);
         });
@@ -923,8 +922,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
                 (activeIndex==4&&name==QStringLiteral("navCoreManager"))||
                 (activeIndex==5&&name==QStringLiteral("navTraffic"))||
                 (activeIndex==6&&name==QStringLiteral("navLogs"))||
-                (activeIndex==7&&name==QStringLiteral("navSettings"))||
-                false;
+                (activeIndex==7&&name==QStringLiteral("navSettings"));
             item->setProperty("active",active);item->style()->unpolish(item);item->style()->polish(item);item->update();
         }
     });
