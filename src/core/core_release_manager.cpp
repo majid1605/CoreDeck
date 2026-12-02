@@ -49,6 +49,64 @@ bool isTrustedReleaseHost(const QUrl& url, bool allowAssetCdn) {
     return allowAssetCdn && (host == QStringLiteral("release-assets.githubusercontent.com") ||
                              host == QStringLiteral("objects.githubusercontent.com"));
 }
+QByteArray downloadReleaseArchive(QNetworkAccessManager& manager, QUrl url,
+                                  QProgressDialog& progress, qint64 expectedSize, QString* error) {
+    for (int redirectCount = 0; redirectCount <= 5; ++redirectCount) {
+        if (!isTrustedReleaseHost(url, true)) {
+            if (error) *error = QStringLiteral("Release download redirected to an untrusted host.");
+            return {};
+        }
+        QNetworkRequest request(url);
+        request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CoreDeck-CoreManager/1.0"));
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+        QEventLoop loop;
+        QNetworkReply* reply = manager.get(request);
+        QTimer timeout;
+        timeout.setSingleShot(true);
+        QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+        QObject::connect(&progress, &QProgressDialog::canceled, reply, &QNetworkReply::abort);
+        QObject::connect(reply, &QNetworkReply::downloadProgress, &progress,
+            [&](qint64 received, qint64 total) {
+                if (received > expectedSize || received > 250ll * 1024 * 1024) {
+                    reply->abort();
+                    return;
+                }
+                if (total > 0) progress.setValue(static_cast<int>(received * 100 / total));
+            });
+        QObject::connect(&timeout, &QTimer::timeout, reply, &QNetworkReply::abort);
+        timeout.start(300000);
+        loop.exec();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QUrl redirect = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
+        const auto networkError = reply->error();
+        const QString networkMessage = reply->errorString();
+        const QByteArray bytes = reply->readAll();
+        reply->deleteLater();
+        if (progress.wasCanceled()) {
+            if (error) *error = QStringLiteral("Core download was cancelled.");
+            return {};
+        }
+        if (status >= 300 && status < 400) {
+            if (redirect.isEmpty() || redirectCount == 5) {
+                if (error) *error = QStringLiteral("Release download returned an invalid or excessive redirect.");
+                return {};
+            }
+            url = url.resolved(redirect);
+            continue;
+        }
+        if (networkError != QNetworkReply::NoError || status < 200 || status >= 300) {
+            if (error) *error = QStringLiteral("Core download failed (%1): %2").arg(status).arg(networkMessage);
+            return {};
+        }
+        if (bytes.size() > expectedSize || bytes.size() > 250ll * 1024 * 1024) {
+            if (error) *error = QStringLiteral("Downloaded archive exceeded the official release size.");
+            return {};
+        }
+        return bytes;
+    }
+    if (error) *error = QStringLiteral("Release download exceeded the redirect limit.");
+    return {};
+}
 
 }
 QString CoreReleaseManager::expectedArchiveName(CoreType type,const QString& tag,bool windows){
@@ -100,21 +158,10 @@ bool CoreReleaseManager::installLatest(QWidget* parent,CoreType type,const QStri
     if(!selectReleaseAsset(metadata,type,windows,&tag,&selected,error))return false;
     QProgressDialog progress(QStringLiteral("Downloading %1 %2…").arg(coreTypeName(type),tag),QStringLiteral("Cancel"),0,100,parent);
     progress.setWindowTitle(QStringLiteral("Core Manager — verified download"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.show();
-    QNetworkRequest downloadRequest(selected.downloadUrl);downloadRequest.setHeader(QNetworkRequest::UserAgentHeader,QStringLiteral("CoreDeck-CoreManager/1.0"));
-    downloadRequest.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);
-    QNetworkReply* reply=manager.get(downloadRequest);QEventLoop downloadLoop;QTimer timeout;timeout.setSingleShot(true);
-    QObject::connect(reply,&QNetworkReply::finished,&downloadLoop,&QEventLoop::quit);
-    QObject::connect(&progress,&QProgressDialog::canceled,reply,&QNetworkReply::abort);
-    QObject::connect(reply,&QNetworkReply::downloadProgress,&progress,[&](qint64 received,qint64 total){
-        if(received>selected.size||received>250ll*1024*1024){reply->abort();return;}
-        if(total>0)progress.setValue(static_cast<int>(received*100/total));
-    });
-    QObject::connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(300000);downloadLoop.exec();
-    const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();const auto netError=reply->error();
-    const QString netMessage=reply->errorString();const QUrl finalDownloadUrl=reply->url();const QByteArray archive=reply->readAll();reply->deleteLater();
-    if(progress.wasCanceled()){if(error)*error=QStringLiteral("Core download was cancelled.");return false;}
-    if(!isTrustedReleaseHost(finalDownloadUrl,true)){if(error)*error=QStringLiteral("Core download redirected to an untrusted host; the archive was rejected.");return false;}
-    if(netError!=QNetworkReply::NoError||status<200||status>=300){if(error)*error=QStringLiteral("Core download failed (%1): %2").arg(status).arg(netMessage);return false;}
+    QString downloadError;
+    const QByteArray archive = downloadReleaseArchive(manager, selected.downloadUrl, progress, selected.size, &downloadError);
+    if (progress.wasCanceled()) { if (error) *error = QStringLiteral("Core download was cancelled."); return false; }
+    if (archive.isEmpty()) { if (error) *error = downloadError.isEmpty() ? QStringLiteral("Core download returned an empty archive.") : downloadError; return false; }
     if(archive.isEmpty()||archive.size()!=selected.size||archive.size()>250ll*1024*1024){if(error)*error=QStringLiteral("Downloaded archive size does not match the official release metadata.");return false;}
     progress.setLabelText(QStringLiteral("Verifying SHA-256…"));progress.setValue(0);QCoreApplication::processEvents();
     const QByteArray actual=QCryptographicHash::hash(archive,QCryptographicHash::Sha256).toHex();
