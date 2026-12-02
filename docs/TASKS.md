@@ -239,8 +239,8 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 
 - [ ] QA-001 — افزودن تست واحد برای هر تغییر Domain/Repository و Migration.
 - [ ] QA-002 — افزودن تست UI/Integration برای Navigation، Context Menu، Drag & Drop و Refresh.
-- [ ] QA-003 — اجرای کامل Build و Test suite روی محیط لینوکس هدف.
-- [ ] QA-004 — اجرای Portable build و تست اجرای برنامه از پوشه جابه‌جاشده.
+- [x] QA-003 — اجرای کامل Build و Test suite روی Linux و Windows CI. شواهد: commit `3311dc3`؛ هر دو Job در run `46838442396` موفق شدند (2026-12-02).
+- [~] QA-004 — خروجی‌های Portable لینوکس و ویندوز با موفقیت ساخته و بررسی شدند؛ تست دستی اجرای پوشه جابه‌جاشده روی سیستم واقعی کاربر هنوز باقی است. شواهد Build: runهای `46838442542` و `46838442411` (2026-12-02).
 - [ ] QA-005 — تست باز و بسته‌کردن برنامه و ماندگاری Profile، Instance، Server، Pin، Chain و Settings.
 - [ ] QA-006 — تست چند Instance هم‌زمان و عدم تداخل پورت/فایل/Process.
 - [ ] QA-007 — تست خطاهای شبکه، Core ناموجود، کانفیگ نامعتبر، DB خطادار و قطع ناگهانی برنامه.
@@ -303,6 +303,14 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
   - تست: <دستور و نتیجه واقعی>
   - بررسی UI (در صورت نیاز): <تم/اندازه پنجره/نتیجه>
 ```
+
+### شواهد CI — 2026-12-02
+- Commit: `3311dc3a4046222e3fa8fd31e7e383420eb1b2b3`.
+- اصلاح Includeهای JSON در `profile_repository.cpp` برای بررسی وابستگی Hopهای Chain هنگام Refresh اشتراک.
+- Linux و Windows CI: Configure، Build، Test و اعتبارسنجی کانفیگ Chain با باینری Xray همگی موفق؛ run `46838442396`.
+- Portable Linux: ساخت و بررسی خروجی موفق؛ run `46838442542`.
+- Portable Windows: ساخت خروجی موفق؛ run `46838442411`.
+- اجرای دستی UI، بررسی بصری تم‌ها و اجرای Portable پس از جابه‌جایی روی سیستم واقعی کاربر هنوز تأیید نشده است؛ بنابراین QA-004 فقط نیمه‌تمام ثبت شد.
 
 ### تاریخچه به‌روزرسانی
 - 2026-12-02 — ایجاد Master Task Tracker بر اساس Roadmap و Architecture موجود و الزامات جدید Dashboard، Profile، Sidebar، Context Menu، Chain، Pin، Instance Assignment، Settings، JSON Editor و Theme.
