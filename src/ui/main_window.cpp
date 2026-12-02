@@ -1891,9 +1891,9 @@ void MainWindow::removeSelectedServer(){
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table)return;
     QSet<int> rows;for(const auto* item:table->selectedItems())rows.insert(item->row());if(rows.isEmpty()&&table->currentRow()>=0)rows.insert(table->currentRow());if(rows.isEmpty())return;
     QList<QUuid> ids;for(const int row:rows){const auto* item=table->item(row,0);if(item)ids.append(QUuid(item->data(Qt::UserRole).toString()));}
-    const QSet<QUuid> selectedIds(ids.cbegin(),ids.cend());
-    for(const auto& instance:registry_.all())if(instance.profileId==pid&&selectedIds.contains(instance.serverId)){
-        QMessageBox::warning(this,QStringLiteral("Server assigned to an Instance"),QStringLiteral("%1 is assigned to Instance '%2'. Reassign that Instance before deleting this server.").arg(instance.serverId.toString(QUuid::WithoutBraces),instance.name));return;
+    QSet<QUuid> selectedIds;for(const auto& selectedId:ids)selectedIds.insert(selectedId);
+    for(const auto& instance:registry_.all())if(instance.profileId==pid&&(selectedIds.contains(instance.serverId)||std::any_of(instance.chainServerIds.cbegin(),instance.chainServerIds.cend(),[&](const QUuid& hop){return selectedIds.contains(hop);}))){
+        QMessageBox::warning(this,QStringLiteral("Server assigned to an Instance"),QStringLiteral("Reassign Instance '%1' before deleting its selected Server or Chain hop.").arg(instance.name));return;
     }
     QStringList dependentChains;
     for(const auto& chain:profileRepository_->servers(pid))if(chain.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0&&!selectedIds.contains(chain.id)){
