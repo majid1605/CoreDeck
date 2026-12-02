@@ -1955,7 +1955,25 @@ void MainWindow::editSelectedSubscription(){
     if(!profileRepository_->saveSubscription(updated)){QMessageBox::warning(this,QStringLiteral("Cannot update Subscription"),profileRepository_->lastError());return;}refreshProfileSubscriptions(pid);
 }
 
-void MainWindow::removeSelectedSubscription(){const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* t=subscriptionTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!t||t->currentRow()<0)return;const QUuid id(t->item(t->currentRow(),0)->data(Qt::UserRole).toString());if(!profileRepository_->removeSubscription(id)){QMessageBox::warning(this,QStringLiteral("Cannot remove Subscription"),profileRepository_->lastError());return;}refreshProfileSubscriptions(pid);}
+void MainWindow::removeSelectedSubscription(){
+    const QUuid profileId=activeProfileId();if(profileId.isNull()||!profileRepository_)return;
+    auto* table=subscriptionTables_.value(profileId.toString(QUuid::WithoutBraces),nullptr);
+    if(!table||table->currentRow()<0)return;
+    const QUuid id(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());
+    const auto records=profileRepository_->subscriptions(profileId);
+    const auto selected=std::find_if(records.cbegin(),records.cend(),[&](const Subscription& item){return item.id==id;});
+    if(selected==records.cend())return;
+    const auto servers=profileRepository_->servers(profileId);
+    const auto ownedCount=std::count_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.subscriptionId==id;});
+    const QString prompt=QStringLiteral("Remove subscription '%1' and its %2 managed server(s)? This cannot be undone.")
+        .arg(selected->name).arg(ownedCount);
+    if(QMessageBox::question(this,QStringLiteral("Remove Subscription"),prompt,
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+    if(!profileRepository_->removeSubscription(id)){
+        QMessageBox::warning(this,QStringLiteral("Cannot remove Subscription"),profileRepository_->lastError());return;
+    }
+    refreshProfileServers(profileId);refreshProfileSubscriptions(profileId);
+}
 void MainWindow::refreshSubscriptions(){
     const QUuid profileId=activeProfileId();
     if(profileId.isNull()||!profileRepository_||!networkManager_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}
