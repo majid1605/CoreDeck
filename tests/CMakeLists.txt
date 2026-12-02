@@ -31,6 +31,8 @@ add_test(NAME share_link_parser COMMAND test_share_link_parser)
 
 add_executable(coredeck_xray_smoke_config generate_xray_smoke_config.cpp)
 target_link_libraries(coredeck_xray_smoke_config PRIVATE coredeck_domain Qt6::Core)
+add_executable(coredeck_singbox_smoke_config generate_singbox_smoke_config.cpp)
+target_link_libraries(coredeck_singbox_smoke_config PRIVATE coredeck_domain Qt6::Core)
 if(COREDECK_XRAY_EXECUTABLE)
     set(COREDECK_XRAY_SMOKE_CONFIG "${CMAKE_BINARY_DIR}/xray-smoke.json")
     add_test(NAME xray_smoke_generate
