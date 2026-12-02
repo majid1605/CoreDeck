@@ -1366,7 +1366,44 @@ void MainWindow::toggleAutoStart(){
 void MainWindow::editSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* current=registry_.find(id);if(!current)return;if(current->state==InstanceState::Running||current->state==InstanceState::Starting||current->state==InstanceState::Stopping){QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before editing its runtime settings."));return;}editInstanceSettings(*current,false);}
 void MainWindow::removeSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* x=registry_.find(id);if(!x)return;if(x->state!=InstanceState::Stopped&&x->state!=InstanceState::Failed){QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before removing it."));return;}if(!repository_||!repository_->remove(id)){QMessageBox::critical(this,QStringLiteral("Database error"),repository_?repository_->lastError():QStringLiteral("Database unavailable."));return;}QString error;if(!registry_.remove(id,&error)){QMessageBox::warning(this,QStringLiteral("Cannot remove"),error);return;}const auto left=registry_.all();repository_->setSetting(QStringLiteral("last_active_instance"),left.isEmpty()?QString():left.first().id.toString());refreshInstances();}
 void MainWindow::loadProfiles(){if(!profileRepository_||!profileRepository_->isOpen())return;auto list=profileRepository_->profiles();if(list.isEmpty()){Profile x;x.name=QStringLiteral("Default");if(profileRepository_->saveProfile(x))list.append(x);}for(const auto& x:list)addProfileTab(x);}
-void MainWindow::duplicateSelectedProfile(){const QUuid sourceId=activeProfileId();if(sourceId.isNull()||!profileRepository_)return;const auto profiles=profileRepository_->profiles();const auto profileIt=std::find_if(profiles.cbegin(),profiles.cend(),[&](const Profile& p){return p.id==sourceId;});if(profileIt==profiles.cend())return;Profile copy;copy.name=profileIt->name+QStringLiteral(" Copy");if(!profileRepository_->saveProfile(copy)){QMessageBox::warning(this,QStringLiteral("Duplicate Profile failed"),profileRepository_->lastError());return;}QHash<QUuid,QUuid> subscriptionIds;for(auto sub:profileRepository_->subscriptions(sourceId)){const QUuid oldId=sub.id;sub.id=QUuid::createUuid();sub.profileId=copy.id;if(!profileRepository_->saveSubscription(sub)){QMessageBox::warning(this,QStringLiteral("Duplicate subscription failed"),profileRepository_->lastError());return;}subscriptionIds.insert(oldId,sub.id);}for(auto server:profileRepository_->servers(sourceId)){server.id=QUuid::createUuid();server.profileId=copy.id;if(!server.subscriptionId.isNull())server.subscriptionId=subscriptionIds.value(server.subscriptionId);if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Duplicate server failed"),profileRepository_->lastError());return;}}addProfileTab(copy);workspaceTabs_->setCurrentIndex(workspaceTabs_->count()-1);}
+void MainWindow::duplicateSelectedProfile(){
+    const QUuid sourceId=activeProfileId();if(sourceId.isNull()||!profileRepository_)return;
+    const auto profiles=profileRepository_->profiles();
+    const auto profileIt=std::find_if(profiles.cbegin(),profiles.cend(),[&](const Profile& p){return p.id==sourceId;});
+    if(profileIt==profiles.cend())return;
+    Profile copy;copy.name=profileIt->name+QStringLiteral(" Copy");
+    if(!profileRepository_->saveProfile(copy)){QMessageBox::warning(this,QStringLiteral("Duplicate Profile failed"),profileRepository_->lastError());return;}
+    QHash<QUuid,QUuid> subscriptionIds;
+    for(auto subscription:profileRepository_->subscriptions(sourceId)){
+        const QUuid oldId=subscription.id;subscription.id=QUuid::createUuid();subscription.profileId=copy.id;
+        if(!profileRepository_->saveSubscription(subscription)){QMessageBox::warning(this,QStringLiteral("Duplicate subscription failed"),profileRepository_->lastError());return;}
+        subscriptionIds.insert(oldId,subscription.id);
+    }
+    const auto sourceServers=profileRepository_->servers(sourceId);
+    QHash<QUuid,QUuid> serverIds;
+    for(const auto& server:sourceServers)serverIds.insert(server.id,QUuid::createUuid());
+    for(const auto& original:sourceServers){
+        Server duplicated=original;duplicated.id=serverIds.value(original.id);duplicated.profileId=copy.id;
+        if(!duplicated.subscriptionId.isNull())duplicated.subscriptionId=subscriptionIds.value(duplicated.subscriptionId);
+        if(duplicated.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0)
+            duplicated.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{}}}).toJson(QJsonDocument::Compact));
+        if(!profileRepository_->saveServer(duplicated)){QMessageBox::warning(this,QStringLiteral("Duplicate server failed"),profileRepository_->lastError());return;}
+    }
+    for(const auto& original:sourceServers){
+        if(original.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0)continue;
+        QJsonParseError parseError;const auto definition=QJsonDocument::fromJson(original.settingsJson.toUtf8(),&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!definition.isObject())continue;
+        QJsonArray mappedIds;
+        for(const auto& value:definition.object().value(QStringLiteral("serverIds")).toArray()){
+            const QUuid oldId(value.toString());const QUuid mapped=serverIds.value(oldId);
+            if(!mapped.isNull())mappedIds.append(mapped.toString(QUuid::WithoutBraces));
+        }
+        Server duplicated=original;duplicated.id=serverIds.value(original.id);duplicated.profileId=copy.id;
+        duplicated.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),mappedIds}}).toJson(QJsonDocument::Compact));
+        if(!profileRepository_->saveServer(duplicated)){QMessageBox::warning(this,QStringLiteral("Duplicate Chain failed"),profileRepository_->lastError());return;}
+    }
+    addProfileTab(copy);workspaceTabs_->setCurrentIndex(workspaceTabs_->count()-1);
+}
 void MainWindow::editSelectedProfile(){
     const QUuid id=activeProfileId();if(id.isNull()||!profileRepository_)return;
     const auto list=profileRepository_->profiles();const auto it=std::find_if(list.cbegin(),list.cend(),[&](const Profile& p){return p.id==id;});if(it==list.cend())return;
@@ -2194,13 +2231,13 @@ void MainWindow::testSelectedLatency(){
 void MainWindow::testServerLatency(const QUuid& profileId,const QUuid& serverId){
     if(latencyBatchActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
     if(!profileRepository_)return;const auto servers=profileRepository_->servers(profileId);
-    const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==serverId;});if(it==servers.cend())return;
+    const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==serverId;});if(it==servers.cend())return;if(it->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){statusBar()->showMessage(QStringLiteral("A Chain is a logical multi-hop route; test its component servers instead."),7000);return;}
     latencyQueue_.clear();latencyQueue_.enqueue(*it);latencyProfileId_=profileId;latencyTotal_=1;latencyCompleted_=0;latencyBatchActive_=true;runNextServerLatency();
 }
 void MainWindow::testAllServerLatencies(const QUuid& profileId){
     if(latencyBatchActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
     if(!profileRepository_)return;latencyQueue_.clear();const auto servers=profileRepository_->servers(profileId);
-    for(const auto& server:servers)if(server.enabled)latencyQueue_.enqueue(server);
+    for(const auto& server:servers)if(server.enabled&&server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0)latencyQueue_.enqueue(server);
     if(latencyQueue_.isEmpty()){QMessageBox::information(this,QStringLiteral("No servers to test"),QStringLiteral("This Profile has no enabled servers."));return;}
     latencyProfileId_=profileId;latencyTotal_=latencyQueue_.size();latencyCompleted_=0;latencyBatchActive_=true;
     statusBar()->showMessage(QStringLiteral("Starting TCP tests for %1 servers…").arg(latencyTotal_),5000);runNextServerLatency();
