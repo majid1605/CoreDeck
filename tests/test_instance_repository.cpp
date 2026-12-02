@@ -1,4 +1,6 @@
 #include "infrastructure/instance_repository.h"
+#include "infrastructure/profile_repository.h"
+#include "infrastructure/database_connection.h"
 #include <QTemporaryDir>
 #include <QTest>
 #include <QFileInfo>
@@ -70,6 +72,20 @@ private slots:
             db.close();db=QSqlDatabase();
         }
         QSqlDatabase::removeDatabase(verifyConnection);
+    }
+    void sharedDatabaseKeepsIndependentMigrationHistories(){
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        DatabaseConnection connection(directory.filePath(QStringLiteral("shared.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
+        InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
+        ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
+        QCOMPARE(instances.schemaVersion(),4);QCOMPARE(profiles.schemaVersion(),3);
+        QSqlQuery query(connection.database());
+        QVERIFY(query.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('instance_schema_migrations','profile_schema_migrations') ORDER BY name")));
+        QStringList tables;while(query.next())tables.append(query.value(0).toString());
+        QCOMPARE(tables,QStringList({QStringLiteral("instance_schema_migrations"),QStringLiteral("profile_schema_migrations")}));
+        Profile profile;profile.name=QStringLiteral("Shared database Profile");QVERIFY(profiles.saveProfile(profile));
+        Instance instance;instance.name=QStringLiteral("Shared database Instance");instance.profileId=profile.id;QVERIFY(instances.save(instance));
+        QCOMPARE(profiles.profiles().size(),1);QCOMPARE(instances.all().size(),1);
     }
     void rejectsDuplicateName(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("Office");Instance b;b.name=QStringLiteral("office");QVERIFY(r.save(a));QVERIFY(!r.save(b));}
     void rejectsPortCollisionAcrossSocksAndHttp(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("One");Instance b;b.name=QStringLiteral("Two");b.socksPort=a.httpPort;b.httpPort=13000;QVERIFY(r.save(a));QVERIFY(!r.save(b));}
