@@ -778,9 +778,36 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         });sidebarLayout->addWidget(button);return button;
     };
     auto* dashboardNav=addNavigationButton(QStringLiteral("Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
-    addNavigationButton(QStringLiteral("Instances"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
+    auto* instancesNav=addNavigationButton(QStringLiteral("Instances  ▾"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
+    auto* instanceSubmenu=new QListWidget(sidebar);instanceSubmenu->setObjectName(QStringLiteral("instancesSidebarSubmenu"));instanceSubmenu->setMaximumHeight(150);instanceSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);instanceSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:#0d131c;border:1px solid #293342;border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:#b8c4d2;}QListWidget::item:selected{background:#1c2d45;color:#e8edf5;}"));instanceSubmenu->hide();
+    sidebarLayout->insertWidget(sidebarLayout->indexOf(instancesNav)+1,instanceSubmenu);
+    connect(instancesNav,&QPushButton::clicked,this,[instanceSubmenu]{instanceSubmenu->setVisible(!instanceSubmenu->isVisible());});
+    connect(instanceSubmenu,&QListWidget::itemClicked,this,[this](QListWidgetItem* item){const QUuid id(item->data(Qt::UserRole).toString());for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return;}});
+    instanceSubmenu->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(instanceSubmenu,&QWidget::customContextMenuRequested,this,[this,instanceSubmenu](const QPoint& point){
+        auto* item=instanceSubmenu->itemAt(point);if(!item)return;const QUuid id(item->data(Qt::UserRole).toString());
+        auto select=[this,id]{for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return true;}return false;};
+        const Instance* instance=registry_.find(id);if(!instance)return;QMenu menu(this);
+        auto* start=menu.addAction(QStringLiteral("Start"));auto* stop=menu.addAction(QStringLiteral("Stop"));auto* restart=menu.addAction(QStringLiteral("Restart"));menu.addSeparator();
+        auto* edit=menu.addAction(QStringLiteral("Edit"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate"));auto* logs=menu.addAction(QStringLiteral("Logs"));auto* remove=menu.addAction(QStringLiteral("Delete"));
+        start->setEnabled(instance->state==InstanceState::Stopped||instance->state==InstanceState::Failed);stop->setEnabled(instance->state==InstanceState::Running||instance->state==InstanceState::Starting);
+        const auto* chosen=menu.exec(instanceSubmenu->mapToGlobal(point));if(!chosen||!select())return;
+        if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==remove)removeSelectedInstance();
+    });
     addNavigationButton(QStringLiteral("Servers"),QStringLiteral("navServers"),[this]{QString target;if(workspaceTabs_->currentIndex()>=8)target=workspaceTabs_->currentWidget()->property("profileId").toString();if(target.isEmpty()&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0)target=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();if(target.isEmpty()&&instanceTable_&&instanceTable_->currentRow()>=0){const QUuid id(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString());const Instance* item=registry_.find(id);if(item)target=item->profileId.toString(QUuid::WithoutBraces);}for(int i=8;i<workspaceTabs_->count();++i)if((!target.isEmpty()&&workspaceTabs_->widget(i)->property("profileId").toString()==target)||(target.isEmpty()&&i==8)){workspaceTabs_->setCurrentIndex(i);return;}workspaceTabs_->setCurrentIndex(2);statusBar()->showMessage(QStringLiteral("Create or select a Profile to manage its servers."),5000);});
-    addNavigationButton(QStringLiteral("Profiles"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
+    auto* profilesNav=addNavigationButton(QStringLiteral("Profiles  ▾"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
+    auto* profileSubmenu=new QListWidget(sidebar);profileSubmenu->setObjectName(QStringLiteral("profilesSidebarSubmenu"));profileSubmenu->setMaximumHeight(150);profileSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);profileSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:#0d131c;border:1px solid #293342;border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:#b8c4d2;}QListWidget::item:selected{background:#1c2d45;color:#e8edf5;}"));profileSubmenu->hide();
+    sidebarLayout->insertWidget(sidebarLayout->indexOf(profilesNav)+1,profileSubmenu);
+    connect(profilesNav,&QPushButton::clicked,this,[profileSubmenu]{profileSubmenu->setVisible(!profileSubmenu->isVisible());});
+    auto openProfileById=[this](const QUuid& id){for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==id){workspaceTabs_->setCurrentIndex(tab);return true;}return false;};
+    connect(profileSubmenu,&QListWidget::itemClicked,this,[this,openProfileById](QListWidgetItem* item){openProfileById(QUuid(item->data(Qt::UserRole).toString()));});
+    profileSubmenu->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(profileSubmenu,&QWidget::customContextMenuRequested,this,[this,profileSubmenu,openProfileById](const QPoint& point){
+        auto* item=profileSubmenu->itemAt(point);if(!item)return;const QUuid id(item->data(Qt::UserRole).toString());QMenu menu(this);
+        auto* open=menu.addAction(QStringLiteral("Open Profile"));auto* rename=menu.addAction(QStringLiteral("Rename"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate"));auto* add=menu.addAction(QStringLiteral("Add Server"));auto* refresh=menu.addAction(QStringLiteral("Refresh Subscriptions"));menu.addSeparator();auto* remove=menu.addAction(QStringLiteral("Delete"));
+        const auto* chosen=menu.exec(profileSubmenu->mapToGlobal(point));if(!chosen||!openProfileById(id))return;
+        if(chosen==open)return;else if(chosen==rename)editSelectedProfile();else if(chosen==duplicate)duplicateSelectedProfile();else if(chosen==add)addServer();else if(chosen==refresh)refreshSubscriptions();else if(chosen==remove)deleteSelectedProfile();
+    });
     addNavigationButton(QStringLiteral("Proxy Chain"),QStringLiteral("navProxyChain"),[this]{workspaceTabs_->setCurrentIndex(3);if(instanceTable_&&instanceTable_->currentRow()>=0)buildChain();});
     addNavigationButton(QStringLiteral("Core Manager"),QStringLiteral("navCoreManager"),[this]{workspaceTabs_->setCurrentIndex(4);});
     addNavigationButton(QStringLiteral("Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(5);pollTrafficStats();});
@@ -915,6 +942,14 @@ void MainWindow::refreshInstances(){
     if(selectedRow>=0&&!instanceTable_->isRowHidden(selectedRow))instanceTable_->setCurrentCell(selectedRow,0);
     else{instanceTable_->clearSelection();instanceTable_->setCurrentCell(-1,0);}
     if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(profiles.size()));if(serversSummaryLabel_)serversSummaryLabel_->setText(QString::number(serverCount));
+    if(auto* submenu=findChild<QListWidget*>(QStringLiteral("instancesSidebarSubmenu"))){
+        submenu->clear();
+        for(const auto& instance:list){auto* item=new QListWidgetItem(instance.name+QStringLiteral("  ·  ")+instanceStateName(instance.state),submenu);item->setData(Qt::UserRole,instance.id.toString(QUuid::WithoutBraces));}
+    }
+    if(auto* submenu=findChild<QListWidget*>(QStringLiteral("profilesSidebarSubmenu"))){
+        submenu->clear();
+        for(const auto& profile:profiles){auto* item=new QListWidgetItem(profile.name,submenu);item->setData(Qt::UserRole,profile.id.toString(QUuid::WithoutBraces));}
+    }
 
     if(workspaceTabs_){
         for(int tab=0;tab<workspaceTabs_->count();++tab){
