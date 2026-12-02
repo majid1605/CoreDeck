@@ -1119,7 +1119,7 @@ void MainWindow::refreshInstances(){
             delete item;
         }
         const auto instances=registry_.all();
-        const int columns=dashboardCardColumns(dashboardInstancesScroll_->viewport()->width());
+        const int columns=dashboard::columnsForWidth(dashboardInstancesScroll_->viewport()->width());
         for(qsizetype index=0;index<instances.size();++index){
             const Instance instance=instances.at(index);
             const QString profileName=profileNames.value(instance.profileId.toString(QUuid::WithoutBraces),QStringLiteral("No Profile assigned"));
