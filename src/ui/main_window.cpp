@@ -80,12 +80,29 @@
 #include <QSignalBlocker>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPaintEvent>
+#include <QPaintEvent>\n#include <QResizeEvent>
 #include <QVector>
 #include <QTextCursor>
 
 namespace coredeck {
 namespace {
+class ResponsiveDashboardHost final : public QWidget {
+public:
+    using QWidget::QWidget;
+    std::function<void(int)> widthChanged;
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QWidget::resizeEvent(event);
+        if (widthChanged) widthChanged(event->size().width());
+    }
+};
+
+int dashboardCardColumns(int width) {
+    if (width < 620) return 1;
+    if (width < 960) return 2;
+    if (width < 1300) return 3;
+    return 4;
+}
 bool validateLocalInboundPorts(const QJsonDocument& document,const Instance& instance,QString* error){
     const auto inbounds=document.object().value(QStringLiteral("inbounds")).toArray();
     bool socksFound=false,httpFound=false;
@@ -419,10 +436,29 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardLayout->addLayout(instanceCardsHeading);
     dashboardInstancesScroll_=new QScrollArea(dashboardPage);dashboardInstancesScroll_->setObjectName(QStringLiteral("dashboardInstancesScroll"));
     dashboardInstancesScroll_->setWidgetResizable(true);dashboardInstancesScroll_->setFrameShape(QFrame::NoFrame);
-    dashboardInstancesScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);dashboardInstancesScroll_->setMinimumHeight(190);dashboardInstancesScroll_->setMaximumHeight(340);
-    auto* instanceCardsHost=new QWidget(dashboardInstancesScroll_);dashboardInstancesGrid_=new QGridLayout(instanceCardsHost);
-    dashboardInstancesGrid_->setContentsMargins(0,0,4,0);dashboardInstancesGrid_->setSpacing(10);
-    dashboardInstancesScroll_->setWidget(instanceCardsHost);dashboardLayout->addWidget(dashboardInstancesScroll_);
+    dashboardInstancesScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    dashboardInstancesScroll_->setMinimumHeight(190);
+    dashboardInstancesScroll_->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+    auto* instanceCardsHost=new ResponsiveDashboardHost(dashboardInstancesScroll_);
+    instanceCardsHost->setObjectName(QStringLiteral("dashboardInstancesHost"));
+    dashboardInstancesGrid_=new QGridLayout(instanceCardsHost);
+    dashboardInstancesGrid_->setContentsMargins(1,1,6,1);
+    dashboardInstancesGrid_->setHorizontalSpacing(12);
+    dashboardInstancesGrid_->setVerticalSpacing(12);
+    auto* cardGrid=dashboardInstancesGrid_;
+    instanceCardsHost->widthChanged=[cardGrid](int width){
+        const int columns=dashboardCardColumns(width);
+        QList<QWidget*> cards;
+        while(QLayoutItem* item=cardGrid->takeAt(0)){
+            if(QWidget* widget=item->widget()) cards.append(widget);
+            delete item;
+        }
+        for(qsizetype i=0;i<cards.size();++i)
+            cardGrid->addWidget(cards.at(i),static_cast<int>(i/columns),static_cast<int>(i%columns));
+        for(int column=0;column<columns;++column) cardGrid->setColumnStretch(column,1);
+    };
+    dashboardInstancesScroll_->setWidget(instanceCardsHost);
+    dashboardLayout->addWidget(dashboardInstancesScroll_,1);
     auto* telemetryRow=new QHBoxLayout;telemetryRow->setSpacing(12);
     auto makeInfoCard=[&](const QString& heading,const QString& objectName,QLabel** value){
         auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));
@@ -880,7 +916,7 @@ void MainWindow::refreshInstances(){
     if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(profiles.size()));if(serversSummaryLabel_)serversSummaryLabel_->setText(QString::number(serverCount));
     if(dashboardInstancesGrid_){
         while(QLayoutItem* item=dashboardInstancesGrid_->takeAt(0)){if(QWidget* widget=item->widget())widget->deleteLater();delete item;}
-        const int columns=2;
+        const int columns=dashboardCardColumns(dashboardInstancesScroll_->viewport()->width());
         for(qsizetype index=0;index<list.size();++index){
             const Instance item=list.at(index);
             QString profileName=profileNames.value(item.profileId.toString(QUuid::WithoutBraces),QStringLiteral("No Profile"));
@@ -897,9 +933,15 @@ void MainWindow::refreshInstances(){
                 :QStringLiteral("Traffic statistics unavailable for this core");
             const QString egress=egressInfo_.value(item.id, item.state==InstanceState::Running?QStringLiteral("Checking through this Instance…"):QStringLiteral("Start Instance to check IP and country"));
             auto* card=new QPushButton(dashboardInstancesScroll_);card->setObjectName(QStringLiteral("dashboardInstanceCard"));
-            card->setCursor(Qt::PointingHandCursor);card->setFlat(true);card->setMinimumHeight(154);
-            card->setStyleSheet(QStringLiteral("QPushButton#dashboardInstanceCard{background:#151c26;border:1px solid #303b49;border-radius:9px;text-align:left;padding:0;}QPushButton#dashboardInstanceCard:hover{background:#1b2737;border:1px solid #6699f5;}"));
-            auto* cardLayout=new QVBoxLayout(card);cardLayout->setContentsMargins(14,11,14,11);cardLayout->setSpacing(6);
+            card->setCursor(Qt::PointingHandCursor);card->setFlat(true);
+            card->setFixedHeight(184);
+            card->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+            card->setStyleSheet(QStringLiteral(
+                "QPushButton#dashboardInstanceCard{background:#171e28;border:1px solid #283342;border-radius:10px;text-align:left;padding:0;}"
+                "QPushButton#dashboardInstanceCard:hover{background:#1a2431;border:1px solid #3b5068;}"
+                "QPushButton#dashboardInstanceCard:focus{border:1px solid #587da8;}"
+            ));
+            auto* cardLayout=new QVBoxLayout(card);cardLayout->setContentsMargins(15,13,15,13);cardLayout->setSpacing(8);
             auto* cardTop=new QHBoxLayout;auto* name=new QLabel(item.name,card);name->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:#e8edf5;"));
             auto* state=new QLabel(instanceStateName(item.state).toUpper(),card);
             const QString stateColor=item.state==InstanceState::Running?QStringLiteral("#55c77a"):(item.state==InstanceState::Failed?QStringLiteral("#e06b6b"):(item.state==InstanceState::Starting||item.state==InstanceState::Stopping?QStringLiteral("#d6ad52"):QStringLiteral("#8995a5")));
@@ -920,6 +962,7 @@ void MainWindow::refreshInstances(){
                 }
             });
             dashboardInstancesGrid_->addWidget(card,static_cast<int>(index/columns),static_cast<int>(index%columns));
+            dashboardInstancesGrid_->setColumnStretch(static_cast<int>(index%columns),1);
             if(item.state==InstanceState::Running&&!egressInfo_.contains(item.id)&&!egressRequests_.contains(item.id)){
                 egressRequests_.insert(item.id);
                 auto* proxyManager=new QNetworkAccessManager(this);
@@ -941,7 +984,7 @@ void MainWindow::refreshInstances(){
         }
         if(list.isEmpty()){
             auto* empty=new QLabel(QStringLiteral("No Instances yet. Select “New Instance” to create your first proxy workspace."),dashboardInstancesScroll_);
-            empty->setAlignment(Qt::AlignCenter);empty->setMinimumHeight(100);empty->setStyleSheet(QStringLiteral("color:#8995a5;border:1px dashed #303b49;border-radius:8px;"));
+            empty->setAlignment(Qt::AlignCenter);empty->setFixedHeight(184);empty->setStyleSheet(QStringLiteral("color:#8995a5;border:1px dashed #303b49;border-radius:8px;"));
             dashboardInstancesGrid_->addWidget(empty,0,0,1,2);
         }
     }
