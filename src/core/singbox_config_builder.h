@@ -10,7 +10,7 @@ struct SingBoxConfigBuildResult {
 };
 class SingBoxConfigBuilder final {
 public:
-    [[nodiscard]] SingBoxConfigBuildResult build(const Instance& instance,const Server& server) const;
-    [[nodiscard]] SingBoxConfigBuildResult build(const Instance& instance,const QList<Server>& chain) const;
+    [[nodiscard]] SingBoxConfigBuildResult build(const Instance& instance,const Server& server,const QString& apiSecret = {}) const;
+    [[nodiscard]] SingBoxConfigBuildResult build(const Instance& instance,const QList<Server>& chain,const QString& apiSecret = {}) const;
 };
 } // namespace coredeck
