@@ -1281,7 +1281,7 @@ void MainWindow::refreshInstances(){
         }
     }
 }
-void MainWindow::duplicateSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* source=registry_.find(id);if(!source)return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::warning(this,QStringLiteral("No free ports"),QStringLiteral("No available port pair."));return;}Instance copy=*source;copy.id=QUuid::createUuid();copy.name=source->name+QStringLiteral(" Copy");copy.socksPort=pair->socks;copy.httpPort=pair->http;copy.state=InstanceState::Stopped;copy.autoStart=false;QString error;if(!registry_.add(copy,&error)||!repository_->save(copy)){registry_.remove(copy.id);QMessageBox::warning(this,QStringLiteral("Duplicate failed"),error.isEmpty()?repository_->lastError():error);return;}refreshInstances();}
+void MainWindow::duplicateSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* source=registry_.find(id);if(!source)return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::warning(this,QStringLiteral("No free ports"),QStringLiteral("No available port pair."));return;}Instance copy=*source;copy.id=QUuid::createUuid();copy.name=source->name+QStringLiteral(" Copy");copy.socksPort=pair->socks;copy.httpPort=pair->http;copy.state=InstanceState::Stopped;copy.autoStart=false;copy.profileId={};copy.serverId={};copy.chainServerIds.clear();QString error;if(!registry_.add(copy,&error)||!repository_->save(copy)){registry_.remove(copy.id);QMessageBox::warning(this,QStringLiteral("Duplicate failed"),error.isEmpty()?repository_->lastError():error);return;}refreshInstances();}
 void MainWindow::editDnsRouting(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* current=registry_.find(id);if(!current)return;QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("DNS & Routing — ")+current->name);dialog.resize(760,620);auto* layout=new QVBoxLayout(&dialog);layout->addWidget(new QLabel(QStringLiteral("DNS JSON object (Xray format)"),&dialog));auto* dns=new QPlainTextEdit(&dialog);dns->setLineWrapMode(QPlainTextEdit::NoWrap);dns->setPlainText(current->dnsJson);layout->addWidget(dns,1);layout->addWidget(new QLabel(QStringLiteral("Additional routing rules JSON array (default proxy rule remains active)"),&dialog));auto* routing=new QPlainTextEdit(&dialog);routing->setLineWrapMode(QPlainTextEdit::NoWrap);routing->setPlainText(current->routingRulesJson);layout->addWidget(routing,2);QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);layout->addWidget(&buttons);connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);if(dialog.exec()!=QDialog::Accepted)return;QJsonParseError de,re;const auto dd=QJsonDocument::fromJson(dns->toPlainText().toUtf8(),&de);const auto rd=QJsonDocument::fromJson(routing->toPlainText().toUtf8(),&re);if(de.error!=QJsonParseError::NoError||!dd.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid DNS JSON"),de.errorString());return;}if(re.error!=QJsonParseError::NoError||!rd.isArray()){QMessageBox::warning(this,QStringLiteral("Invalid routing JSON"),re.errorString());return;}Instance updated=*current;updated.dnsJson=QString::fromUtf8(dd.toJson(QJsonDocument::Compact));updated.routingRulesJson=QString::fromUtf8(rd.toJson(QJsonDocument::Compact));QString error;if(!registry_.update(updated,&error)||!repository_->save(updated)){QMessageBox::warning(this,QStringLiteral("Save failed"),error.isEmpty()?repository_->lastError():error);return;}statusBar()->showMessage(QStringLiteral("DNS/routing saved. Restart Instance to apply."),7000);}
 void MainWindow::toggleSelectedServerEnabled(){
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table)return;
@@ -1820,7 +1820,7 @@ void MainWindow::pasteServers(){
 void MainWindow::editSelectedServer(){
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table||table->currentRow()<0)return;
     const QUuid id(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());const auto servers=profileRepository_->servers(pid);const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==id;});if(it==servers.cend())return;
-    if(it->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){buildChain();return;}
+    if(it->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){buildChain(it->id);return;}
     if(!it->subscriptionId.isNull()){QMessageBox::information(this,QStringLiteral("Subscription-managed server"),QStringLiteral("Edit the source subscription instead. This server will be replaced on the next refresh."));return;}
     Server updated=*it;if(!editServerDialog(updated,false))return;if(!profileRepository_->saveServer(updated)){QMessageBox::warning(this,QStringLiteral("Cannot update Server"),profileRepository_->lastError());return;}refreshProfileServers(pid);
 }
@@ -2023,7 +2023,7 @@ void MainWindow::scheduleCrashRecovery(const QUuid& id){
         });
     });
 }
-void MainWindow::buildChain(){
+void MainWindow::buildChain(const QUuid& existingChainId){
     if(!profileRepository_||!chainNodesList_){QMessageBox::information(this,QStringLiteral("Add Server"),QStringLiteral("The Profile server workspace is not available."));return;}
     QUuid profileId=activeProfileId();
     if(profileId.isNull()&&instanceTable_&&instanceTable_->currentRow()>=0){
@@ -2034,18 +2034,14 @@ void MainWindow::buildChain(){
     const auto servers=profileRepository_->servers(profileId);
     QList<Server> eligible;for(const auto& server:servers)if(server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0)eligible.append(server);
     if(eligible.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A Proxy Chain requires at least two server entries in this Profile."));return;}
-    QUuid editingChainId;
+    const QUuid editingChainId=existingChainId;
     QHash<QUuid,int> selectedOrder;
-    auto* serverTable=profileTables_.value(profileId.toString(QUuid::WithoutBraces),nullptr);
-    if(serverTable&&serverTable->currentRow()>=0&&serverTable->item(serverTable->currentRow(),0)){
-        const QUuid candidate(serverTable->item(serverTable->currentRow(),0)->data(Qt::UserRole).toString());
-        const auto existing=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==candidate&&server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;});
-        if(existing!=servers.cend()){
-            editingChainId=existing->id;
-            const auto json=QJsonDocument::fromJson(existing->settingsJson.toUtf8()).object();
-            const auto ids=json.value(QStringLiteral("serverIds")).toArray();
-            for(int i=0;i<ids.size();++i)if(ids.at(i).isString())selectedOrder.insert(QUuid(ids.at(i).toString()),i);
-        }
+    if(!editingChainId.isNull()){
+        const auto existing=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==editingChainId&&server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;});
+        if(existing==servers.cend()){QMessageBox::warning(this,QStringLiteral("Chain not found"),QStringLiteral("The selected Chain no longer exists in this Profile."));return;}
+        const auto json=QJsonDocument::fromJson(existing->settingsJson.toUtf8()).object();
+        const auto ids=json.value(QStringLiteral("serverIds")).toArray();
+        for(int i=0;i<ids.size();++i)if(ids.at(i).isString())selectedOrder.insert(QUuid(ids.at(i).toString()),i);
     }
     QList<Server> ordered=eligible;
     std::stable_sort(ordered.begin(),ordered.end(),[&](const Server& left,const Server& right){
