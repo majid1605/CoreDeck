@@ -1535,7 +1535,34 @@ void MainWindow::toggleAutoStart(){
 }
 
 void MainWindow::editSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0||!repository_)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* current=registry_.find(id);if(!current)return;if(current->state==InstanceState::Running||current->state==InstanceState::Starting||current->state==InstanceState::Stopping){QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before editing its runtime settings."));return;}editInstanceSettings(*current,false);}
-void MainWindow::removeSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());const Instance* x=registry_.find(id);if(!x)return;if(x->state!=InstanceState::Stopped&&x->state!=InstanceState::Failed){QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before removing it."));return;}if(!repository_||!repository_->remove(id)){QMessageBox::critical(this,QStringLiteral("Database error"),repository_?repository_->lastError():QStringLiteral("Database unavailable."));return;}QString error;if(!registry_.remove(id,&error)){QMessageBox::warning(this,QStringLiteral("Cannot remove"),error);return;}const auto left=registry_.all();repository_->setSetting(QStringLiteral("last_active_instance"),left.isEmpty()?QString():left.first().id.toString());refreshInstances();}
+void MainWindow::removeSelectedInstance(){
+    const int row=instanceTable_->currentRow();if(row<0)return;
+    const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
+    const Instance* current=registry_.find(id);if(!current)return;
+    const Instance instance=*current;
+    if(instance.state!=InstanceState::Stopped&&instance.state!=InstanceState::Failed){
+        QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before removing it."));return;
+    }
+    const QString prompt=QStringLiteral("Remove Instance '%1'? Its generated configurations and local logs will also be deleted. This cannot be undone.").arg(instance.name);
+    if(QMessageBox::question(this,QStringLiteral("Remove Instance"),prompt,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+    if(!processManager_.remove(id)){
+        QMessageBox::warning(this,QStringLiteral("Instance process is active"),QStringLiteral("The runtime process has not fully stopped yet. Try again after it exits."));return;
+    }
+    if(!repository_||!repository_->remove(id)){
+        QMessageBox::critical(this,QStringLiteral("Database error"),repository_?repository_->lastError():QStringLiteral("Database unavailable."));return;
+    }
+    QString error;
+    if(!registry_.remove(id,&error)){QMessageBox::warning(this,QStringLiteral("Cannot remove"),error);return;}
+    trafficCounters_.remove(id);trafficRates_.remove(id);trafficSampleTimes_.remove(id);
+    crashRestartAttempts_.remove(id);egressInfo_.remove(id);egressRequests_.remove(id);
+    const QString instanceDirectory=StoragePaths::instanceDirectory(id);
+    QDir files(instanceDirectory);
+    if(files.exists()&&!files.removeRecursively())
+        statusBar()->showMessage(QStringLiteral("Instance removed, but its local files could not be fully deleted: ")+instanceDirectory,12000);
+    const auto left=registry_.all();
+    repository_->setSetting(QStringLiteral("last_active_instance"),left.isEmpty()?QString():left.first().id.toString());
+    refreshInstances();
+}
 void MainWindow::loadProfiles(){if(!profileRepository_||!profileRepository_->isOpen())return;auto list=profileRepository_->profiles();if(list.isEmpty()){Profile x;x.name=QStringLiteral("Default");if(profileRepository_->saveProfile(x))list.append(x);}for(const auto& x:list)addProfileTab(x);}
 void MainWindow::duplicateSelectedProfile(){
     const QUuid sourceId=activeProfileId();if(sourceId.isNull()||!profileRepository_)return;
