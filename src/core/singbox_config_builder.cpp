@@ -124,10 +124,10 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
     return out;
 }
 }
-SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,const Server& server) const {
-    return build(instance,QList<Server>{server});
+SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,const Server& server,const QString& apiSecret) const {
+    return build(instance,QList<Server>{server},apiSecret);
 }
-SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,const QList<Server>& chain) const {
+SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,const QList<Server>& chain,const QString& apiSecret) const {
     if(!instance.hasValidIdentity())return {false,{},QStringLiteral("Instance identity is invalid.")};
     if(instance.socksPort==0||instance.socksPort>45535||instance.httpPort==0||instance.socksPort==instance.httpPort)
         return {false,{},QStringLiteral("Instance local SOCKS/HTTP ports are invalid.")};
