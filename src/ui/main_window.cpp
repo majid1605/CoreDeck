@@ -377,10 +377,10 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         if(supported)connect(item,&QAction::triggered,this,[this,protocol=type.second]{addServer(protocol);});
         else item->setToolTip(QStringLiteral("Protocol adapter is not implemented."));
     }
-    addMenu->addAction(importAction);
-    addMenu->addAction(addSubscriptionAction);
+    addServerMenu->addAction(importAction);
     addServerMenu->addSeparator();
     addServerMenu->addAction(buildChainAction);
+    addMenu->addAction(addSubscriptionAction);
     auto* fileMenu=menuBar()->addMenu(QStringLiteral("File"));
     fileMenu->addAction(addInstanceAction);fileMenu->addAction(duplicateInstanceAction);fileMenu->addAction(editInstanceAction);fileMenu->addAction(removeInstanceAction);fileMenu->addAction(autoStartAction);fileMenu->addSeparator();fileMenu->addAction(startAction);fileMenu->addAction(stopAction);fileMenu->addAction(restartAction);fileMenu->addSeparator();fileMenu->addAction(startAllAction);fileMenu->addAction(stopAllAction);fileMenu->addSeparator();
     auto* backupMenuAction=fileMenu->addAction(QStringLiteral("Backup Data…"));connect(backupMenuAction,&QAction::triggered,this,[this]{backupData();});
@@ -389,11 +389,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* profileMenu=menuBar()->addMenu(QStringLiteral("Profiles"));
     profileMenu->addAction(addProfileAction);profileMenu->addAction(editProfileAction);profileMenu->addAction(deleteProfileAction);
     profileMenu->addSeparator();auto* duplicateProfileAction=profileMenu->addAction(QStringLiteral("Duplicate Active Profile"));connect(duplicateProfileAction,&QAction::triggered,this,[this]{duplicateSelectedProfile();});
-    auto* serverMenu=menuBar()->addMenu(QStringLiteral("Servers"));
-    serverMenu->addAction(addServerAction);serverMenu->addAction(editServerAction);serverMenu->addAction(removeServerAction);serverMenu->addAction(importAction);
-    serverMenu->addSeparator();serverMenu->addAction(latencyAction);
-    serverMenu->addSeparator();auto* copyServerAction=serverMenu->addAction(QStringLiteral("Copy Server"));copyServerAction->setShortcut(QKeySequence::Copy);connect(copyServerAction,&QAction::triggered,this,[this]{copySelectedServer();});
-    auto* pasteServerAction=serverMenu->addAction(QStringLiteral("Paste Server"));pasteServerAction->setShortcut(QKeySequence::Paste);connect(pasteServerAction,&QAction::triggered,this,[this]{pasteServers();});
+    auto* copyServerAction=new QAction(QStringLiteral("Copy Server"),this);copyServerAction->setShortcut(QKeySequence::Copy);connect(copyServerAction,&QAction::triggered,this,[this]{copySelectedServer();});
+    auto* pasteServerAction=new QAction(QStringLiteral("Paste Server"),this);pasteServerAction->setShortcut(QKeySequence::Paste);connect(pasteServerAction,&QAction::triggered,this,[this]{pasteServers();});
     auto* subscriptionMenu=menuBar()->addMenu(QStringLiteral("Subscriptions"));
     subscriptionMenu->addAction(addSubscriptionAction);subscriptionMenu->addAction(editSubscriptionAction);subscriptionMenu->addAction(removeSubscriptionAction);subscriptionMenu->addSeparator();subscriptionMenu->addAction(refreshSubscriptionsAction);
     auto* viewMenu=menuBar()->addMenu(QStringLiteral("View"));
@@ -421,7 +418,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     menuBar()->removeAction(subscriptionMenu->menuAction());
     auto* editMenu=menuBar()->addMenu(QStringLiteral("Edit"));
     editMenu->addAction(copyServerAction);editMenu->addAction(pasteServerAction);
-    editMenu->addSeparator();editMenu->addAction(editInstanceAction);editMenu->addAction(editServerAction);
+    editMenu->addSeparator();editMenu->addAction(editInstanceAction);editMenu->addAction(editServerAction);editMenu->addAction(removeServerAction);
     auto* instancesMenu=menuBar()->addMenu(QStringLiteral("Instances"));
     instancesMenu->addAction(addInstanceAction);instancesMenu->addAction(duplicateInstanceAction);
     instancesMenu->addAction(editInstanceAction);instancesMenu->addAction(removeInstanceAction);
@@ -429,7 +426,6 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     instancesMenu->addSeparator();instancesMenu->addAction(startAllAction);instancesMenu->addAction(stopAllAction);instancesMenu->addAction(autoStartAction);
     profileMenu->addSeparator();profileMenu->addAction(addSubscriptionAction);profileMenu->addAction(editSubscriptionAction);
     profileMenu->addAction(removeSubscriptionAction);profileMenu->addAction(refreshSubscriptionsAction);
-    serverMenu->addMenu(addServerMenu);
     auto* settingsMenu=menuBar()->addMenu(QStringLiteral("Settings"));
     auto* appearanceSubmenu=settingsMenu->addMenu(QStringLiteral("Appearance"));
     for(const auto& option:QList<QPair<QString,QString>>{{QStringLiteral("Follow System"),QStringLiteral("system")},{QStringLiteral("Light Theme"),QStringLiteral("light")},{QStringLiteral("Dark Theme"),QStringLiteral("dark")}}){
@@ -452,7 +448,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* generalSettingsAction=settingsMenu->addAction(QStringLiteral("General Settings…"));
     connect(generalSettingsAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(7);});
     // Keep the visible menu order predictable and consistent across platforms.
-    const QList<QMenu*> orderedMenus{addMenu,fileMenu,editMenu,viewMenu,serverMenu,profileMenu,instancesMenu,toolsMenu,settingsMenu,helpMenu};
+    const QList<QMenu*> orderedMenus{addMenu,fileMenu,editMenu,viewMenu,profileMenu,instancesMenu,toolsMenu,settingsMenu,helpMenu};
     for(auto* menu:orderedMenus)menuBar()->removeAction(menu->menuAction());
     for(auto* menu:orderedMenus)menuBar()->addMenu(menu);
 
@@ -797,7 +793,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     appHeaderLayout->addWidget(focusedInstanceHeader_);rootLayout->addWidget(appHeader);
     auto* body=new QWidget(shell);auto* shellLayout=new QHBoxLayout(body);
     shellLayout->setContentsMargins(0,0,0,0);shellLayout->setSpacing(12);
-    auto* sidebar=new QFrame(body);sidebar->setObjectName(QStringLiteral("coredeckSidebar"));sidebar->setFixedWidth(224);
+    auto* sidebar=new QFrame(body);sidebar->setObjectName(QStringLiteral("coredeckSidebar"));sidebar->setMinimumWidth(184);sidebar->setMaximumWidth(244);sidebar->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
     auto* sidebarLayout=new QVBoxLayout(sidebar);sidebarLayout->setContentsMargins(10,12,10,12);sidebarLayout->setSpacing(8);
     auto* activeCard=new QFrame(sidebar);activeCard->setObjectName(QStringLiteral("activeInstanceCard"));
     auto* activeLayout=new QVBoxLayout(activeCard);activeLayout->setContentsMargins(11,10,11,11);activeLayout->setSpacing(8);
@@ -830,9 +826,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QStyle::StandardPixmap icon=QStyle::SP_FileIcon;
         if(objectName==QStringLiteral("navDashboard"))icon=QStyle::SP_ComputerIcon;
         else if(objectName==QStringLiteral("navInstances"))icon=QStyle::SP_FileDialogListView;
-        else if(objectName==QStringLiteral("navServers"))icon=QStyle::SP_DriveNetIcon;
         else if(objectName==QStringLiteral("navProfiles"))icon=QStyle::SP_DirIcon;
-        else if(objectName==QStringLiteral("navProxyChain"))icon=QStyle::SP_ArrowRight;
         else if(objectName==QStringLiteral("navCoreManager"))icon=QStyle::SP_DriveHDIcon;
         else if(objectName==QStringLiteral("navTraffic"))icon=QStyle::SP_ComputerIcon;
         else if(objectName==QStringLiteral("navLogs"))icon=QStyle::SP_FileDialogContentsView;
@@ -854,13 +848,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
                 add=menu.addAction(QStringLiteral("New Instance…"));menu.addSeparator();startAll=menu.addAction(QStringLiteral("Start All"));stopAll=menu.addAction(QStringLiteral("Stop All"));
             }else if(section==QStringLiteral("navProfiles")){
                 add=menu.addAction(QStringLiteral("New Profile…"));open=menu.addAction(QStringLiteral("Open Profile Manager"));
-            }else if(section==QStringLiteral("navServers")){
-                add=menu.addAction(QStringLiteral("Add Server…"));import=menu.addAction(QStringLiteral("Import Links…"));
             }else if(section==QStringLiteral("navSettings")){
                 settings=menu.addAction(QStringLiteral("Open Settings"));open=menu.addAction(QStringLiteral("Open Core Manager"));
             }
             const auto* chosen=menu.exec(button->mapToGlobal(point));if(!chosen)return;
-            if(chosen==add){if(section==QStringLiteral("navDashboard")||section==QStringLiteral("navInstances"))addInstance();else if(section==QStringLiteral("navProfiles"))addProfile();else if(section==QStringLiteral("navServers"))addServer();}
+            if(chosen==add){if(section==QStringLiteral("navDashboard")||section==QStringLiteral("navInstances"))addInstance();else if(section==QStringLiteral("navProfiles"))addProfile();}
             else if(chosen==startAll)startAllInstances();else if(chosen==stopAll)stopAllInstances();
             else if(chosen==import)importServerLinks();
             else if(chosen==settings)workspaceTabs_->setCurrentIndex(7);
@@ -872,7 +864,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* instancesNav=addNavigationButton(QStringLiteral("Instances  ▾"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
     auto* instanceSubmenu=new QListWidget(sidebar);instanceSubmenu->setObjectName(QStringLiteral("instancesSidebarSubmenu"));instanceSubmenu->setMaximumHeight(150);instanceSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);instanceSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));instanceSubmenu->hide();
     sidebarLayout->insertWidget(sidebarLayout->indexOf(instancesNav)+1,instanceSubmenu);
-    connect(instancesNav,&QPushButton::clicked,this,[instanceSubmenu]{instanceSubmenu->setVisible(!instanceSubmenu->isVisible());});
+    QSettings sidebarState;
+    instanceSubmenu->setVisible(sidebarState.value(QStringLiteral("ui/sidebar/instancesExpanded"),false).toBool());
+    connect(instancesNav,&QPushButton::clicked,this,[instanceSubmenu]{const bool expanded=!instanceSubmenu->isVisible();instanceSubmenu->setVisible(expanded);QSettings settings;settings.setValue(QStringLiteral("ui/sidebar/instancesExpanded"),expanded);});
     connect(instanceSubmenu,&QListWidget::itemClicked,this,[this](QListWidgetItem* item){const QUuid id(item->data(Qt::UserRole).toString());for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return;}});
     instanceSubmenu->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(instanceSubmenu,&QWidget::customContextMenuRequested,this,[this,instanceSubmenu](const QPoint& point){
@@ -885,11 +879,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const auto* chosen=menu.exec(instanceSubmenu->mapToGlobal(point));if(!chosen||!select())return;
         if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==remove)removeSelectedInstance();
     });
-    addNavigationButton(QStringLiteral("Servers"),QStringLiteral("navServers"),[this]{QString target;if(workspaceTabs_->currentIndex()>=8)target=workspaceTabs_->currentWidget()->property("profileId").toString();if(target.isEmpty()&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0)target=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();if(target.isEmpty()&&instanceTable_&&instanceTable_->currentRow()>=0){const QUuid id(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString());const Instance* item=registry_.find(id);if(item)target=item->profileId.toString(QUuid::WithoutBraces);}for(int i=8;i<workspaceTabs_->count();++i)if((!target.isEmpty()&&workspaceTabs_->widget(i)->property("profileId").toString()==target)||(target.isEmpty()&&i==8)){workspaceTabs_->setCurrentIndex(i);return;}workspaceTabs_->setCurrentIndex(2);statusBar()->showMessage(QStringLiteral("Create or select a Profile to manage its servers."),5000);});
     auto* profilesNav=addNavigationButton(QStringLiteral("Profiles  ▾"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
     auto* profileSubmenu=new QListWidget(sidebar);profileSubmenu->setObjectName(QStringLiteral("profilesSidebarSubmenu"));profileSubmenu->setMaximumHeight(150);profileSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);profileSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));profileSubmenu->hide();
     sidebarLayout->insertWidget(sidebarLayout->indexOf(profilesNav)+1,profileSubmenu);
-    connect(profilesNav,&QPushButton::clicked,this,[profileSubmenu]{profileSubmenu->setVisible(!profileSubmenu->isVisible());});
+    profileSubmenu->setVisible(sidebarState.value(QStringLiteral("ui/sidebar/profilesExpanded"),false).toBool());
+    connect(profilesNav,&QPushButton::clicked,this,[profileSubmenu]{const bool expanded=!profileSubmenu->isVisible();profileSubmenu->setVisible(expanded);QSettings settings;settings.setValue(QStringLiteral("ui/sidebar/profilesExpanded"),expanded);});
     auto openProfileById=[this](const QUuid& id){for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==id){workspaceTabs_->setCurrentIndex(tab);return true;}return false;};
     connect(profileSubmenu,&QListWidget::itemClicked,this,[this,openProfileById](QListWidgetItem* item){openProfileById(QUuid(item->data(Qt::UserRole).toString()));});
     profileSubmenu->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -919,19 +913,18 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);if(auto* mainTabBar=workspaceTabs_->findChild<QTabBar*>())mainTabBar->hide();
     connect(workspaceTabs_,&QTabWidget::currentChanged,this,[sidebar](int index){
         int activeIndex=index;
-        if(index>=8)activeIndex=8;
+        if(index==3||index>=8)activeIndex=2;
         for(auto* item:sidebar->findChildren<QPushButton*>()){
             if(!item->property("navButton").toBool())continue;
             const QString name=item->objectName();
             const bool active=(activeIndex==0&&name==QStringLiteral("navDashboard"))||
                 (activeIndex==1&&name==QStringLiteral("navInstances"))||
                 (activeIndex==2&&name==QStringLiteral("navProfiles"))||
-                (activeIndex==3&&name==QStringLiteral("navProxyChain"))||
                 (activeIndex==4&&name==QStringLiteral("navCoreManager"))||
                 (activeIndex==5&&name==QStringLiteral("navTraffic"))||
                 (activeIndex==6&&name==QStringLiteral("navLogs"))||
                 (activeIndex==7&&name==QStringLiteral("navSettings"))||
-                (activeIndex==8&&name==QStringLiteral("navServers"));
+                false;
             item->setProperty("active",active);item->style()->unpolish(item);item->style()->polish(item);item->update();
         }
     });
@@ -2436,7 +2429,8 @@ void MainWindow::buildChain(const QUuid& existingChainId){
     if(profileId.isNull()){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open the Profile that should contain this Chain, then choose Add → Server → Proxy Chain."));return;}
     const auto servers=profileRepository_->servers(profileId);
     QList<Server> eligible;for(const auto& server:servers)if(server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0)eligible.append(server);
-    if(eligible.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A Proxy Chain requires at least two server entries in this Profile."));return;}
+    eligible.erase(std::remove_if(eligible.begin(),eligible.end(),[](const Server& server){return !server.enabled;}),eligible.end());
+    if(eligible.size()<2){QMessageBox::information(this,QStringLiteral("Not enough servers"),QStringLiteral("A Proxy Chain requires at least two enabled server entries in this Profile."));return;}
     const QUuid editingChainId=existingChainId;
     QHash<QUuid,int> selectedOrder;
     if(!editingChainId.isNull()){
@@ -2476,9 +2470,18 @@ void MainWindow::saveChainFromPage(){
     const QUuid editingChainId(chainPage->property("editingChainId").toString());
     if(profileId.isNull())return;
     QJsonArray ids;
+    QSet<QUuid> selectedIds;
+    const auto availableServers=profileRepository_->servers(profileId);
     for(int i=0;i<chainNodesList_->count();++i){
         const auto* item=chainNodesList_->item(i);
-        if(item->checkState()==Qt::Checked)ids.append(item->data(Qt::UserRole).toString());
+        if(item->checkState()!=Qt::Checked)continue;
+        const QUuid id(item->data(Qt::UserRole).toString());
+        const auto server=std::find_if(availableServers.cbegin(),availableServers.cend(),[&](const Server& candidate){return candidate.id==id;});
+        if(id.isNull()||selectedIds.contains(id)||server==availableServers.cend()||!server->enabled||server->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+            QMessageBox::warning(this,QStringLiteral("Chain not saved"),QStringLiteral("A selected Hop is duplicated, missing, disabled or is itself a Chain. Reload the Profile server list and try again."));return;
+        }
+        selectedIds.insert(id);
+        ids.append(id.toString(QUuid::WithoutBraces));
     }
     if(ids.size()<2){QMessageBox::warning(this,QStringLiteral("Chain not saved"),QStringLiteral("Select at least two enabled servers."));return;}
     QString chainName;
@@ -2486,7 +2489,7 @@ void MainWindow::saveChainFromPage(){
     if(!editingChainId.isNull()){
         const auto existing=profileRepository_->servers(profileId);
         const auto it=std::find_if(existing.cbegin(),existing.cend(),[&](const Server& server){return server.id==editingChainId;});
-        if(it==existing.cend()){QMessageBox::warning(this,QStringLiteral("Chain not found"),QStringLiteral("The selected Chain no longer exists in this Profile."));return;}
+        if(it==existing.cend()||it->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0){QMessageBox::warning(this,QStringLiteral("Chain not found"),QStringLiteral("The selected Proxy Chain no longer exists in this Profile."));return;}
         chain=*it;chainName=chain.name;
     }else chainName=QStringLiteral("New Proxy Chain");
     bool nameAccepted=false;
