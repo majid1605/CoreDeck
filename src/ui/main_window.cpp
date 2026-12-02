@@ -374,7 +374,6 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* toolsMenu=menuBar()->addMenu(QStringLiteral("Tools"));auto* coreManagerAction=toolsMenu->addAction(QStringLiteral("Core Manager…"));connect(coreManagerAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(4);});toolsMenu->addSeparator();toolsMenu->addAction(editJsonAction);toolsMenu->addAction(viewLogsAction);toolsMenu->addAction(latencyAction);toolsMenu->addAction(tunnelTestAction);auto* batchTunnelAction=toolsMenu->addAction(QStringLiteral("Test all tunnels in Active Profile"));connect(batchTunnelAction,&QAction::triggered,this,[this]{testAllServerTunnels(activeProfileId());});toolsMenu->addSeparator();auto* dnsRoutingAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DriveNetIcon),QStringLiteral("DNS && Routing…"));connect(dnsRoutingAction,&QAction::triggered,this,[this]{editDnsRouting();});auto* backupAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogSaveButton),QStringLiteral("Backup Data…"));connect(backupAction,&QAction::triggered,this,[this]{backupData();});auto* restoreAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogOpenButton),QStringLiteral("Restore Backup…"));connect(restoreAction,&QAction::triggered,this,[this]{restoreData();});
     auto* helpMenu=menuBar()->addMenu(QStringLiteral("Help"));auto* aboutAction=helpMenu->addAction(QStringLiteral("About CoreDeck"));connect(aboutAction,&QAction::triggered,this,[this]{QMessageBox::about(this,QStringLiteral("About CoreDeck"),QStringLiteral("CoreDeck — independent multi-Instance proxy client\nC++20 · Qt 6 · Xray runtime"));});
     // Consolidate the command menus into the navigation model used by the new shell.
-    menuBar()->removeAction(addMenu->menuAction());
     menuBar()->removeAction(subscriptionMenu->menuAction());
     auto* editMenu=menuBar()->addMenu(QStringLiteral("Edit"));
     editMenu->addAction(copyServerAction);editMenu->addAction(pasteServerAction);
@@ -390,7 +389,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* settingsMenu=menuBar()->addMenu(QStringLiteral("Settings"));
     settingsMenu->addAction(dnsRoutingAction);settingsMenu->addAction(backupAction);settingsMenu->addAction(restoreAction);
     // Keep the visible menu order predictable and consistent across platforms.
-    const QList<QMenu*> orderedMenus{fileMenu,editMenu,viewMenu,serverMenu,profileMenu,instancesMenu,toolsMenu,settingsMenu,helpMenu};
+    const QList<QMenu*> orderedMenus{addMenu,fileMenu,editMenu,viewMenu,serverMenu,profileMenu,instancesMenu,toolsMenu,settingsMenu,helpMenu};
     for(auto* menu:orderedMenus)menuBar()->removeAction(menu->menuAction());
     for(auto* menu:orderedMenus)menuBar()->addMenu(menu);
 
