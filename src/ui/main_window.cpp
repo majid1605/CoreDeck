@@ -12,6 +12,7 @@
 #include "infrastructure/storage_paths.h"
 #include "application/port_allocator.h"
 #include "core/core_validation_command.h"
+#include "core/chain_server_resolver.h"
 #include "application/instance_actions.h"
 #include <QAction>
 #include <QActionGroup>
@@ -2444,8 +2445,9 @@ void MainWindow::testSelectedTunnel(){
 
 void MainWindow::testAllServerTunnels(const QUuid& profileId){
     if(profileId.isNull()||!profileRepository_)return;
+    const QList<Server> profileServers=profileRepository_->servers(profileId);
     QList<Server> servers;
-    for(const auto& server:profileRepository_->servers(profileId))if(server.enabled)servers.append(server);
+    for(const auto& server:profileServers)if(server.enabled)servers.append(server);
     if(servers.isEmpty()){QMessageBox::information(this,QStringLiteral("No enabled servers"),QStringLiteral("This Profile has no enabled servers to test."));return;}
     const auto ports=PortAllocator().findAvailable(registry_.all());
     if(!ports){QMessageBox::warning(this,QStringLiteral("No free ports"),QStringLiteral("Could not reserve a temporary SOCKS/HTTP port pair for batch tunnel testing."));return;}
@@ -2468,24 +2470,39 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
     int passed=0,failed=0,completed=0;
     for(const auto& server:servers){
         if(progress.wasCanceled())break;
-        progress.setLabelText(QStringLiteral("Testing %1 (%2) — %3:%4")
-            .arg(server.name,server.protocol,server.address).arg(server.port));
+        const bool chainSelection=server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;
+        progress.setLabelText(chainSelection
+            ?QStringLiteral("Testing %1 (Proxy Chain)").arg(server.name)
+            :QStringLiteral("Testing %1 (%2) — %3:%4").arg(server.name,server.protocol,server.address).arg(server.port));
         progress.setValue(completed);QCoreApplication::processEvents();
-        const QString protocol=server.protocol.toLower();
-        const bool xrayProtocol=protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")||protocol==QStringLiteral("shadowsocks")||protocol==QStringLiteral("socks")||protocol==QStringLiteral("http");
-        const bool singBoxProtocol=protocol==QStringLiteral("hysteria2")||protocol==QStringLiteral("tuic")||protocol==QStringLiteral("anytls")||protocol==QStringLiteral("naive")||protocol==QStringLiteral("wireguard");
-        if(!xrayProtocol&&!singBoxProtocol){report.append(QStringLiteral("SKIP  %1 — unsupported protocol %2").arg(server.name,protocol));++failed;++completed;continue;}
-        Instance probe;probe.name=QStringLiteral("CoreDeck batch tunnel test");probe.coreType=singBoxProtocol?CoreType::SingBox:CoreType::Xray;
+        const ChainServerResolution resolution=resolveChainServers(profileServers,server);
+        if(!resolution.ok()){
+            report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,resolution.error));++failed;++completed;continue;
+        }
+        const QList<Server> selectedServers=resolution.servers;
+        bool xrayProtocol=false,singBoxProtocol=false,unsupportedProtocol=false;
+        for(const auto& hop:selectedServers){
+            const QString protocol=hop.protocol.toLower();
+            const bool xray=protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")||protocol==QStringLiteral("shadowsocks")||protocol==QStringLiteral("socks")||protocol==QStringLiteral("http");
+            const bool singBox=protocol==QStringLiteral("hysteria2")||protocol==QStringLiteral("tuic")||protocol==QStringLiteral("anytls")||protocol==QStringLiteral("naive")||protocol==QStringLiteral("wireguard");
+            if(xray)xrayProtocol=true;else if(singBox)singBoxProtocol=true;else unsupportedProtocol=true;
+        }
+        if(unsupportedProtocol||(xrayProtocol&&singBoxProtocol)||(!xrayProtocol&&!singBoxProtocol)){
+            report.append(QStringLiteral("SKIP  %1 — unsupported or mixed Core protocols in this route").arg(server.name));++failed;++completed;continue;
+        }
+        const bool useSingBox=singBoxProtocol;
+        Instance probe;probe.name=QStringLiteral("CoreDeck batch tunnel test");probe.coreType=useSingBox?CoreType::SingBox:CoreType::Xray;
         probe.socksPort=ports->socks;probe.httpPort=ports->http;probe.profileId=profileId;probe.serverId=server.id;
-        const QString configPath=temporary.filePath(singBoxProtocol?QStringLiteral("probe.singbox.json"):QStringLiteral("probe.xray.json"));
+        if(chainSelection)for(const auto& hop:selectedServers)probe.chainServerIds.append(hop.id);
+        const QString configPath=temporary.filePath(useSingBox?QStringLiteral("probe.singbox.json"):QStringLiteral("probe.xray.json"));
         QByteArray configBytes;QString executable;QStringList arguments;
-        if(singBoxProtocol){
-            const auto built=SingBoxConfigBuilder().build(probe,server);
+        if(useSingBox){
+            const auto built=SingBoxConfigBuilder().build(probe,selectedServers);
             if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));++failed;++completed;continue;}
             configBytes=built.document.toJson(QJsonDocument::Indented);
             const SingBoxAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
         }else{
-            const auto built=XrayConfigBuilder().build(probe,server);
+            const auto built=XrayConfigBuilder().build(probe,selectedServers);
             if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));++failed;++completed;continue;}
             configBytes=built.document.toJson(QJsonDocument::Indented);
             const XrayAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
@@ -2496,13 +2513,11 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
             report.append(QStringLiteral("FAIL  %1 — cannot write temporary config: %2").arg(server.name,configFile.errorString()));++failed;++completed;continue;
         }
         configFile.close();
-        if(singBoxProtocol){
-            QProcess check;check.start(executable,{QStringLiteral("check"),QStringLiteral("-c"),configPath});
-            if(!check.waitForStarted(3000)||!check.waitForFinished(12000)||check.exitStatus()!=QProcess::NormalExit||check.exitCode()!=0){
-                if(check.state()!=QProcess::NotRunning){check.kill();check.waitForFinished();}
-                const QString detail=QString::fromLocal8Bit(check.readAllStandardOutput()+check.readAllStandardError()).trimmed();
-                report.append(QStringLiteral("FAIL  %1 — sing-box rejected config: %2").arg(server.name,detail));++failed;++completed;continue;
-            }
+        QProcess check;check.start(executable,coreValidationArguments(probe.coreType,configPath));
+        if(!check.waitForStarted(3000)||!check.waitForFinished(12000)||check.exitStatus()!=QProcess::NormalExit||check.exitCode()!=0){
+            if(check.state()!=QProcess::NotRunning){check.kill();check.waitForFinished();}
+            const QString detail=QString::fromLocal8Bit(check.readAllStandardOutput()+check.readAllStandardError()).trimmed();
+            report.append(QStringLiteral("FAIL  %1 — %2 rejected config: %3").arg(server.name,coreTypeName(probe.coreType),detail));++failed;++completed;continue;
         }
         QProcess core;core.setProcessChannelMode(QProcess::MergedChannels);core.start(executable,arguments);
         if(!core.waitForStarted(3000)){
