@@ -1,4 +1,5 @@
 #include "ui/main_window.h"
+#include "ui/dashboard_layout.h"
 #include "core/share_link_parser.h"
 #include "core/subscription_payload_decoder.h"
 #include "core/xray_adapter.h"
@@ -101,22 +102,6 @@ protected:
     }
 };
 
-int dashboardCardColumns(int width) {
-    constexpr int minimumCardWidth = 270;
-    constexpr int spacing = 12;
-    constexpr int maximumColumns = 4;
-    return qBound(1, (qMax(1, width) + spacing) / (minimumCardWidth + spacing), maximumColumns);
-}
-int dashboardCardWidth(int viewportWidth, int columns) {
-    constexpr int minimumCardWidth = 270;
-    constexpr int maximumCardWidth = 340;
-    constexpr int spacing = 12;
-    constexpr int horizontalMargins = 8;
-    const int safeColumns = qMax(1, columns);
-    const int available = qMax(minimumCardWidth,
-        qMax(1, viewportWidth) - spacing * (safeColumns - 1) - horizontalMargins);
-    return qBound(minimumCardWidth, available / safeColumns, maximumCardWidth);
-}
 QPalette coreDeckPalette(const QString& theme) {
     if(theme.compare(QStringLiteral("system"),Qt::CaseInsensitive)==0)
         return QApplication::style()->standardPalette();
@@ -519,8 +504,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardInstancesGrid_->setVerticalSpacing(12);
     auto* cardGrid=dashboardInstancesGrid_;
     instanceCardsHost->widthChanged=[cardGrid](int width){
-        const int columns=dashboardCardColumns(width);
-        const int cardWidth=dashboardCardWidth(width,columns);
+        const int columns=dashboard::columnsForWidth(width);
+        const int cardWidth=dashboard::cardWidthForViewport(width,columns);
         const int previousColumns=cardGrid->columnCount();
         for(int column=0;column<previousColumns;++column)cardGrid->setColumnStretch(column,0);
         QList<QWidget*> cards;
@@ -1153,7 +1138,7 @@ void MainWindow::refreshInstances(){
             card->setObjectName(QStringLiteral("dashboardInstanceCard"));
             card->setCursor(Qt::PointingHandCursor);
             card->setFlat(true);
-            card->setFixedSize(dashboardCardWidth(dashboardInstancesScroll_->viewport()->width(),columns),184);
+            card->setFixedSize(dashboard::cardWidthForViewport(dashboardInstancesScroll_->viewport()->width(),columns),184);
             card->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
             card->setContextMenuPolicy(Qt::CustomContextMenu);
             card->setStyleSheet(QStringLiteral(
