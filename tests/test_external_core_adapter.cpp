@@ -37,6 +37,14 @@ private slots:
         QVERIFY(!adapter.isConfigured());
     }
 
+    void recognizesAnExecutableWithCompleteTemplates() {
+        const ExternalCoreAdapter adapter(QCoreApplication::applicationFilePath(),
+            {QStringLiteral("run"), QStringLiteral("-c"), QStringLiteral("{config}")},
+            {QStringLiteral("run"), QStringLiteral("-test"), QStringLiteral("-config"), QStringLiteral("{config}")});
+        QVERIFY(!adapter.findExecutable().isEmpty());
+        QVERIFY(adapter.isConfigured());
+    }
+
     void validatesUsingXrayCompatibilityContract() {
         const ExternalCoreAdapter adapter(QStringLiteral("/bin/true"),
             {QStringLiteral("run"), QStringLiteral("-c"), QStringLiteral("{config}")},
