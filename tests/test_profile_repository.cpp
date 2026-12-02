@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
+#include <QHash>
 #include <algorithm>
 using namespace coredeck;
 class ProfileRepositoryTests final : public QObject {
