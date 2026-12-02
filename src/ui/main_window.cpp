@@ -1649,7 +1649,7 @@ void MainWindow::runNextTrafficStats(){
                 trafficSampleTimes_.insert(id,now);
                 trafficRates_.insert(id,qMakePair(upRate,downRate));
                 trafficCounters_.insert(id,qMakePair(up,down));
-                refreshInstances();updateTrafficChart();
+                updateTrafficPresentation();
             }
         }
         if(statsProcess_==process)statsProcess_=nullptr;
