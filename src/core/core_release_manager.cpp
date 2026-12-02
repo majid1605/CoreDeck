@@ -25,7 +25,7 @@ namespace {
 QByteArray requestBytes(QNetworkAccessManager& manager,const QUrl& url,QString* error){
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader,QStringLiteral("CoreDeck-CoreManager/1.0"));
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
     QEventLoop loop;QNetworkReply* reply=manager.get(request);QTimer timeout;timeout.setSingleShot(true);
     QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
     QObject::connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);
