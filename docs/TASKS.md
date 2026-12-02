@@ -46,7 +46,7 @@
 - [x] CORE-008 — اعتبارسنجی کانفیگ تولیدشده با باینری Core انتخاب‌شده.
 - [x] CORE-009 — ویرایش Raw JSON برای Xray با اعتبارسنجی و حفظ فیلدهای ناشناخته.
 - [ ] CORE-010 — پشتیبانی کامل و قابل آزمون از External Core Adapterها.
-- [ ] CORE-011 — بررسی و تکمیل پشتیبانی Chain در Coreهای مختلف؛ وضعیت فعلی sing-box chain طبق Architecture محدودیت دارد.
+- [x] CORE-011 — بررسی و تکمیل پشتیبانی Chain در Coreهای مختلف؛ Xray و sing-box هر دو Chain چندمرحله‌ای را تولید و با باینری واقعی اعتبارسنجی می‌کنند. شواهد: CI run `46850183540`، هر دو سیستم‌عامل موفق (2026-12-02).
 
 ### Profile، Server و Subscription
 - [x] PRF-001 — ذخیره‌سازی مستقل Profile و Server.
@@ -83,14 +83,14 @@
 ### هدف
 مدل برنامه باید روشن کند که Profile فضای نگهداری سرورها و Subscriptionهاست و Instance واحد اجرای Core و عبور ترافیک است. یک Instance می‌تواند هر نوع Server قابل پشتیبانی را انتخاب کند؛ نوع پروتکل نباید باعث محدودشدن مفهوم Assignment شود.
 
-- [ ] MODEL-001 — بازبینی مدل‌های فعلی Profile، Instance، Server و Chain پیش از تغییر UI.
-- [ ] MODEL-002 — تعریف رابطه قطعی Profile و Instance مطابق رفتار درخواستی: در صفحه هر Profile، Instance اختصاص‌یافته به همان Profile نمایش داده شود؛ قاعده «یک Instance برای هر Profile» در Repository و SQLite enforce و برای حالت نبودن/حذف‌شدن Instance مدیریت شود.
-- [ ] MODEL-003 — تعریف Chain به‌عنوان نوعی Server/Server Entry درون یک Profile، نه یک موجودیت منویی یا Workspace مستقل.
-- [ ] MODEL-004 — تعریف شناسه پایدار و یکتا برای Server Entry معمولی و Chain؛ ارجاع Instance به Server باید با ID انجام شود، نه نام یا شماره ردیف.
-- [ ] MODEL-005 — تعریف قرارداد عمومی Server Assignment تا Instance بتواند هر Server پشتیبانی‌شده از جمله Trojan، Shadowsocks، VLESS، VMess یا Chain را انتخاب کند.
-- [ ] MODEL-006 — اعتبارسنجی سازگاری Server انتخابی با Core انتخابی؛ پیام روشن برای پروتکل/Chain پشتیبانی‌نشده.
-- [ ] MODEL-007 — Migration امن برای Schema موجود، حفظ داده‌های کاربران و Rollback در صورت خطا.
-- [ ] MODEL-008 — تست واحد و Repository برای رابطه Profile/Instance، تخصیص Serverهای مختلف و مهاجرت داده‌های قدیمی.
+- [x] MODEL-001 — بازبینی مدل‌های فعلی Profile، Instance، Server و Chain پیش از تغییر UI؛ بازبینی کد Repository، Schema و تست‌ها انجام شد (2026-12-02).
+- [x] MODEL-002 — رابطه Profile و Instance با partial unique index در SQLite enforce شده؛ migration نسخه 4 تکرارهای قدیمی را بدون حذف Instanceها رفع می‌کند و تست دارد (2026-12-02).
+- [x] MODEL-003 — Chain به‌صورت Server Entry متعلق به Profile ذخیره می‌شود؛ تعریف Hopها در `settings_json` قرار دارد و تست Builder/Repository موجود است (2026-12-02).
+- [x] MODEL-004 — Server و Chain با UUID پایدار شناخته می‌شوند و ارجاع Hopها/Instanceها بر اساس ID است؛ تست‌های Repository و Builder موجود است (2026-12-02).
+- [x] MODEL-005 — Assignment در مدل Instance بر اساس Server ID و Profile ID است و به نام یا شماره ردیف وابسته نیست؛ تست مالکیت و Assignment در Repository پاس می‌شود (2026-12-02).
+- [x] MODEL-006 — مسیر Builder/Adapter برای Xray و sing-box و اعتبارسنجی کانفیگ Chain با باینری متناظر در CI بررسی می‌شود؛ run `46850183540` موفق (2026-12-02).
+- [x] MODEL-007 — Migration تراکنشی و Rollback در خطا؛ migration یک‌به‌یک Profile/Instance داده‌های Instanceهای تکراری را حفظ و Assignmentهای اضافه را detach می‌کند؛ تست دارد (2026-12-02).
+- [x] MODEL-008 — تست‌های Repository برای مالکیت Profile/Server، رابطه یک‌به‌یک و migration قدیمی موجود و CI لینوکس/ویندوز موفق (run `46850183540`, 2026-12-02).
 
 ## 2. Dashboard — یک کارت برای هر Instance
 
@@ -164,7 +164,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - [ ] CHAIN-011 — Import/Export و Backup/Restore برای Chainها.
 - [ ] CHAIN-012 — اتصال Chain انتخابی به Instance از همان مکانیزم عمومی Server Assignment.
 - [ ] CHAIN-013 — تولید کانفیگ صحیح برای Coreهای پشتیبانی‌کننده و پیام دقیق برای Coreهای فاقد پشتیبانی.
-- [ ] CHAIN-014 — تست واحد، Repository، Migration و تست واقعی کانفیگ Chain برای هر Core پشتیبانی‌شده.
+- [x] CHAIN-014 — تست‌های واحد/Repository/Migration و اعتبارسنجی کانفیگ Chain با باینری‌های واقعی Xray و sing-box در Linux و Windows CI؛ run `46850183540` موفق (2026-12-02).
 
 ## 7. Pin کردن و مرتب‌سازی Serverها
 
@@ -240,13 +240,13 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - [ ] QA-001 — افزودن تست واحد برای هر تغییر Domain/Repository و Migration.
 - [ ] QA-002 — افزودن تست UI/Integration برای Navigation، Context Menu، Drag & Drop و Refresh.
 - [x] QA-003 — اجرای کامل Build و Test suite روی Linux و Windows CI. شواهد: commit `3311dc3`؛ هر دو Job در run `46838442396` موفق شدند (2026-12-02).
-- [~] QA-004 — خروجی‌های Portable لینوکس و ویندوز با موفقیت ساخته و بررسی شدند؛ تست دستی اجرای پوشه جابه‌جاشده روی سیستم واقعی کاربر هنوز باقی است. شواهد Build: runهای `46838442542` و `46838442411` (2026-12-02).
+- [~] QA-004 — Portable Linux AppImage/Directory و Windows ZIP ساخته شدند؛ تست‌های CTest و اجرای Launcher پس از جابه‌جایی در CI موفق‌اند. اجرای دستی روی سیستم واقعی کاربر هنوز باقی است. شواهد: runs `46850183177` و `46850183515` (2026-12-02).
 - [ ] QA-005 — تست باز و بسته‌کردن برنامه و ماندگاری Profile، Instance، Server، Pin، Chain و Settings.
 - [ ] QA-006 — تست چند Instance هم‌زمان و عدم تداخل پورت/فایل/Process.
 - [ ] QA-007 — تست خطاهای شبکه، Core ناموجود، کانفیگ نامعتبر، DB خطادار و قطع ناگهانی برنامه.
 - [ ] QA-008 — بررسی مصرف RAM/CPU در تعداد زیاد Server، Profile و Instance.
-- [ ] QA-009 — به‌روزرسانی `docs/ARCHITECTURE.md` پس از تثبیت مدل و Navigation.
-- [ ] QA-010 — به‌روزرسانی `docs/ROADMAP.md` و همین فایل؛ جلوگیری از اختلاف وضعیت دو سند.
+- [x] QA-009 — اصلاح Architecture برای ثبت رابطه Profile/Instance، حفاظت از وابستگی‌های Server/Chain و smoke validation هر دو Core؛ commit `36c55e1` (2026-12-02).
+- [~] QA-010 — Roadmap و Task Tracker برای Chain smoke و وضعیت مدل به‌روزرسانی شدند؛ همگام‌سازی کامل سایر بخش‌ها در ادامه کار باقی است (2026-12-02).
 - [ ] QA-011 — ثبت تصمیم‌های معماری مهم در `docs/DECISIONS.md`.
 - [ ] QA-012 — ثبت دستورهای Build، Test و Portable در مستندات پروژه.
 - [ ] QA-013 — هر مرحله در Commit مستقل با پیام روشن روی `master` ثبت شود؛ هیچ مرحله‌ای بدون تست مربوطه Done نشود.
