@@ -418,11 +418,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     instanceCardsHeading->addWidget(instanceCardsTitle);instanceCardsHeading->addStretch();instanceCardsHeading->addWidget(instanceCardsHint);
     dashboardLayout->addLayout(instanceCardsHeading);
     dashboardInstancesScroll_=new QScrollArea(dashboardPage);dashboardInstancesScroll_->setObjectName(QStringLiteral("dashboardInstancesScroll"));
-    dashboardInstancesScroll_->setWidgetResizable(true);instanceCardsScroll->setFrameShape(QFrame::NoFrame);
-    instanceCardsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);instanceCardsScroll->setMinimumHeight(190);instanceCardsScroll->setMaximumHeight(340);
+    dashboardInstancesScroll_->setWidgetResizable(true);dashboardInstancesScroll_->setFrameShape(QFrame::NoFrame);
+    dashboardInstancesScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);dashboardInstancesScroll_->setMinimumHeight(190);dashboardInstancesScroll_->setMaximumHeight(340);
     auto* instanceCardsHost=new QWidget(dashboardInstancesScroll_);dashboardInstancesGrid_=new QGridLayout(instanceCardsHost);
     dashboardInstancesGrid_->setContentsMargins(0,0,4,0);dashboardInstancesGrid_->setSpacing(10);
-    instanceCardsScroll->setWidget(instanceCardsHost);dashboardLayout->addWidget(instanceCardsScroll);
+    dashboardInstancesScroll_->setWidget(instanceCardsHost);dashboardLayout->addWidget(dashboardInstancesScroll_);
     auto* telemetryRow=new QHBoxLayout;telemetryRow->setSpacing(12);
     auto makeInfoCard=[&](const QString& heading,const QString& objectName,QLabel** value){
         auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));
