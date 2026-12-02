@@ -26,18 +26,14 @@ ExternalCoreAdapter::ExternalCoreAdapter(QString executablePath, QStringList run
             executablePath_ = settings.value(QStringLiteral("cores/externalPath")).toString().trimmed();
     }
     if (runArguments_.isEmpty()) {
-        runArguments_ = settings.value(QStringLiteral("cores/externalRunArguments")).toStringList();
-        if (runArguments_.isEmpty())
-            runArguments_ = QProcess::splitCommand(
-                settings.value(QStringLiteral("cores/externalRunArguments"),
-                               QStringLiteral("run -c \"{config}\"")).toString());
+        runArguments_ = QProcess::splitCommand(
+            settings.value(QStringLiteral("cores/externalRunArguments"),
+                           QStringLiteral("run -c \"{config}\"")).toString());
     }
     if (validationArguments_.isEmpty()) {
-        validationArguments_ = settings.value(QStringLiteral("cores/externalValidationArguments")).toStringList();
-        if (validationArguments_.isEmpty())
-            validationArguments_ = QProcess::splitCommand(
-                settings.value(QStringLiteral("cores/externalValidationArguments"),
-                               QStringLiteral("run -test -config \"{config}\"")).toString());
+        validationArguments_ = QProcess::splitCommand(
+            settings.value(QStringLiteral("cores/externalValidationArguments"),
+                           QStringLiteral("run -test -config \"{config}\"")).toString());
     }
 }
 
