@@ -16,7 +16,7 @@ private:
         server.protocol = QStringLiteral("vless");
         server.address = name.toLower() + QStringLiteral(".example.net");
         server.port = 443;
-        server.settingsJson = QStringLiteral(R"({"user":"00000000-0000-0000-0000-000000000001"})");
+        server.settingsJson = QStringLiteral("{}");
         return server;
     }
 
