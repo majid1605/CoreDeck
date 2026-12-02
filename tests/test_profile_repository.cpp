@@ -55,7 +55,7 @@ private slots:
         ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
         Profile profile;profile.name=QStringLiteral("Disable guard");QVERIFY(profiles.saveProfile(profile));
         Server node;node.profileId=profile.id;node.name=QStringLiteral("Referenced node");node.protocol=QStringLiteral("vless");node.address=QStringLiteral("node.example.net");node.port=443;QVERIFY(profiles.saveServer(node));
-        Instance instance;instance.name=QStringLiteral("Assigned instance");instance.profileId=profile.id;instance.serverId=node.id;QVERIFY(instances.save(instance));
+        Instance instance;instance.name=QStringLiteral("Assigned instance");instance.profileId=profile.id;instance.serverId=node.id;QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
         Server disabled=node;disabled.enabled=false;QVERIFY(!profiles.saveServer(disabled));QVERIFY(profiles.lastError().contains(QStringLiteral("assigned to Instance")));
         instance.serverId={};QVERIFY(instances.save(instance));
         Server chain;chain.profileId=profile.id;chain.name=QStringLiteral("Node route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
