@@ -1321,6 +1321,15 @@ void MainWindow::toggleSelectedServerEnabled(){
     QSet<int> rows;for(const auto* item:table->selectedItems())rows.insert(item->row());if(rows.isEmpty()&&table->currentRow()>=0)rows.insert(table->currentRow());if(rows.isEmpty())return;
     auto servers=profileRepository_->servers(pid);QSet<QUuid> selectedIds;for(const int row:rows){const auto* item=table->item(row,0);if(item)selectedIds.insert(QUuid(item->data(Qt::UserRole).toString()));}
     bool enableAll=false;for(const auto& server:servers)if(selectedIds.contains(server.id)&&!server.enabled)enableAll=true;
+    if(!enableAll){
+        QStringList dependentChains;
+        for(const auto& chain:servers)if(chain.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0&&!selectedIds.contains(chain.id)){
+            const auto definition=QJsonDocument::fromJson(chain.settingsJson.toUtf8()).object();
+            for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray())if(selectedIds.contains(QUuid(hop.toString()))){dependentChains.append(chain.name);break;}
+        }
+        if(!dependentChains.isEmpty()){QMessageBox::warning(this,QStringLiteral("Server is used by a Proxy Chain"),
+            QStringLiteral("Cannot disable these servers while they are used by: %1. Edit those Chains first.").arg(dependentChains.join(QStringLiteral(", "))));return;}
+    }
     int changed=0;for(auto server:servers)if(selectedIds.contains(server.id)){server.enabled=enableAll;if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Update failed"),profileRepository_->lastError());return;}++changed;}
     refreshProfileServers(pid);statusBar()->showMessage(QStringLiteral("%1 selected server(s) %2.").arg(changed).arg(enableAll?QStringLiteral("enabled"):QStringLiteral("disabled")),5000);
 }
@@ -1882,6 +1891,16 @@ void MainWindow::removeSelectedServer(){
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table)return;
     QSet<int> rows;for(const auto* item:table->selectedItems())rows.insert(item->row());if(rows.isEmpty()&&table->currentRow()>=0)rows.insert(table->currentRow());if(rows.isEmpty())return;
     QList<QUuid> ids;for(const int row:rows){const auto* item=table->item(row,0);if(item)ids.append(QUuid(item->data(Qt::UserRole).toString()));}
+    const QSet<QUuid> selectedIds(ids.cbegin(),ids.cend());
+    for(const auto& instance:registry_.all())if(instance.profileId==pid&&selectedIds.contains(instance.serverId)){
+        QMessageBox::warning(this,QStringLiteral("Server assigned to an Instance"),QStringLiteral("%1 is assigned to Instance '%2'. Reassign that Instance before deleting this server.").arg(instance.serverId.toString(QUuid::WithoutBraces),instance.name));return;
+    }
+    QStringList dependentChains;
+    for(const auto& chain:profileRepository_->servers(pid))if(chain.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0&&!selectedIds.contains(chain.id)){
+        const auto definition=QJsonDocument::fromJson(chain.settingsJson.toUtf8()).object();
+        for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray())if(selectedIds.contains(QUuid(hop.toString()))){dependentChains.append(chain.name);break;}
+    }
+    if(!dependentChains.isEmpty()){QMessageBox::warning(this,QStringLiteral("Server is used by a Proxy Chain"),QStringLiteral("Remove or edit these Chains before deleting their hop servers: %1").arg(dependentChains.join(QStringLiteral(", "))));return;}
     if(QMessageBox::question(this,QStringLiteral("Remove servers"),QStringLiteral("Remove %1 selected server(s)? Instances using these servers will need a new selection.").arg(ids.size()),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
     for(const auto& id:ids)if(!profileRepository_->removeServer(id)){QMessageBox::warning(this,QStringLiteral("Cannot remove Server"),profileRepository_->lastError());return;}
     refreshProfileServers(pid);statusBar()->showMessage(QStringLiteral("Removed %1 server(s).").arg(ids.size()),5000);
