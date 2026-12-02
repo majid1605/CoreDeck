@@ -1040,7 +1040,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     networkPageLayout->addStretch();
 
     auto [coresSettingsSectionPage,coresSettingsSectionLayout]=makeSection(QStringLiteral("Cores"));
-    auto* coreSettingsLayout=makeSettingsCard(coresSettingsSectionPage,coresSettingsSectionLayout,QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray and sing-box versions, executable paths, installation and validation."));
+    auto* coreSettingsLayout=makeSettingsCard(coresSettingsSectionPage,coresSettingsSectionLayout,QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray, sing-box and Xray-compatible external runtimes, executable paths, installation and validation."));
     auto* defaultCoreChoice=new QComboBox(coresSettingsSectionPage);defaultCoreChoice->setObjectName(QStringLiteral("defaultCoreChoice"));
     defaultCoreChoice->addItem(QStringLiteral("Xray"),static_cast<int>(CoreType::Xray));defaultCoreChoice->addItem(QStringLiteral("sing-box"),static_cast<int>(CoreType::SingBox));
     QSettings corePreferences;const int preferredCore=corePreferences.value(QStringLiteral("cores/defaultType"),static_cast<int>(CoreType::Xray)).toInt();
