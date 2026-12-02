@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QSqlError>
 using namespace coredeck;
 class InstanceRepositoryTests final:public QObject{
     Q_OBJECT
