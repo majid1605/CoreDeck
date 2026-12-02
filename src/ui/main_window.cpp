@@ -456,7 +456,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     for(auto* menu:orderedMenus)menuBar()->removeAction(menu->menuAction());
     for(auto* menu:orderedMenus)menuBar()->addMenu(menu);
 
-    workspaceTabs_=new QTabWidget(this);if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<=0)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);auto* rename=menu.addAction(QStringLiteral("Rename Profile…"));auto* remove=menu.addAction(QStringLiteral("Delete Profile"));menu.addSeparator();auto* test=menu.addAction(QStringLiteral("Test all servers"));auto* duplicate=menu.addAction(style()->standardIcon(QStyle::SP_FileDialogNewFolder),QStringLiteral("Duplicate Profile"));auto* tunnelTest=menu.addAction(QStringLiteral("Test all server tunnels"));const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==rename)editSelectedProfile();else if(selected==remove)deleteSelectedProfile();else if(selected==test)testAllServerLatencies(activeProfileId());else if(selected==tunnelTest)testAllServerTunnels(activeProfileId());else if(selected==duplicate)duplicateSelectedProfile();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);auto* start=menu.addAction(style()->standardIcon(QStyle::SP_MediaPlay),QStringLiteral("Start"));auto* stop=menu.addAction(style()->standardIcon(QStyle::SP_MediaStop),QStringLiteral("Stop"));auto* restart=menu.addAction(style()->standardIcon(QStyle::SP_BrowserReload),QStringLiteral("Restart"));menu.addSeparator();auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate Instance"));auto* dns=menu.addAction(QStringLiteral("DNS && Routing…"));auto* autoStart=menu.addAction(QStringLiteral("Toggle Auto-start"));menu.addSeparator();auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove Instance"));const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
+    workspaceTabs_=new QTabWidget(this);if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<8)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);auto* rename=menu.addAction(QStringLiteral("Rename Profile…"));auto* remove=menu.addAction(QStringLiteral("Delete Profile"));menu.addSeparator();auto* test=menu.addAction(QStringLiteral("Test all servers"));auto* duplicate=menu.addAction(style()->standardIcon(QStyle::SP_FileDialogNewFolder),QStringLiteral("Duplicate Profile"));auto* tunnelTest=menu.addAction(QStringLiteral("Test all server tunnels"));const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==rename)editSelectedProfile();else if(selected==remove)deleteSelectedProfile();else if(selected==test)testAllServerLatencies(activeProfileId());else if(selected==tunnelTest)testAllServerTunnels(activeProfileId());else if(selected==duplicate)duplicateSelectedProfile();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);auto* start=menu.addAction(style()->standardIcon(QStyle::SP_MediaPlay),QStringLiteral("Start"));auto* stop=menu.addAction(style()->standardIcon(QStyle::SP_MediaStop),QStringLiteral("Stop"));auto* restart=menu.addAction(style()->standardIcon(QStyle::SP_BrowserReload),QStringLiteral("Restart"));menu.addSeparator();auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate Instance"));auto* dns=menu.addAction(QStringLiteral("DNS && Routing…"));auto* autoStart=menu.addAction(QStringLiteral("Toggle Auto-start"));menu.addSeparator();auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove Instance"));const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
     auto* dashboardLayout=new QVBoxLayout(dashboardPage);
     dashboardLayout->setContentsMargins(18,18,18,18);
     dashboardLayout->setSpacing(16);
@@ -981,19 +981,22 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
 
     // Settings is a workspace for per-Instance DNS/routing and portable data
     // maintenance, while detailed core paths live in Core Manager.
-    auto* settingsPage=new QWidget(workspaceTabs_);auto* settingsLayout=new QVBoxLayout(settingsPage);
+    auto* settingsPage=new QWidget(workspaceTabs_);
+    auto* settingsPageLayout=new QVBoxLayout(settingsPage);settingsPageLayout->setContentsMargins(0,0,0,0);
+    auto* settingsScroll=new QScrollArea(settingsPage);settingsScroll->setWidgetResizable(true);settingsScroll->setFrameShape(QFrame::NoFrame);
+    auto* settingsContent=new QWidget(settingsScroll);auto* settingsLayout=new QVBoxLayout(settingsContent);
     settingsLayout->setContentsMargins(18,18,18,18);settingsLayout->setSpacing(14);
-    auto* settingsTitle=new QLabel(QStringLiteral("Settings"),settingsPage);
+    auto* settingsTitle=new QLabel(QStringLiteral("Settings"),settingsContent);
     settingsTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));settingsLayout->addWidget(settingsTitle);
     auto makeSettingsCard=[&](const QString& title,const QString& description){
-        auto* card=new QFrame(settingsPage);card->setObjectName(QStringLiteral("summaryCard"));
+        auto* card=new QFrame(settingsContent);card->setObjectName(QStringLiteral("summaryCard"));
         auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,14,16,14);layout->setSpacing(8);
         auto* heading=new QLabel(title,card);heading->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:palette(window-text);"));
         auto* detail=new QLabel(description,card);detail->setWordWrap(true);detail->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
         layout->addWidget(heading);layout->addWidget(detail);settingsLayout->addWidget(card);return layout;
     };
     auto* appearanceLayout=makeSettingsCard(QStringLiteral("Appearance"),QStringLiteral("Choose a light, dark or system-matched application palette. Cards, controls and text inherit the active theme."));
-    auto* themeChoice=new QComboBox(settingsPage);themeChoice->setObjectName(QStringLiteral("themeChoice"));
+    auto* themeChoice=new QComboBox(settingsContent);themeChoice->setObjectName(QStringLiteral("themeChoice"));
     themeChoice->addItem(QStringLiteral("System"),QStringLiteral("system"));
     themeChoice->addItem(QStringLiteral("Light"),QStringLiteral("light"));
     themeChoice->addItem(QStringLiteral("Dark"),QStringLiteral("dark"));
@@ -1005,28 +1008,28 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QApplication::setPalette(coreDeckPalette(theme));
     });
     auto* dnsSettingsLayout=makeSettingsCard(QStringLiteral("DNS && Routing"),QStringLiteral("Configure DNS servers, routing rules and outbound policy for the selected Instance."));
-    auto* dnsSettingsButton=new QPushButton(QStringLiteral("Open DNS && Routing settings…"),settingsPage);
+    auto* dnsSettingsButton=new QPushButton(QStringLiteral("Open DNS && Routing settings…"),settingsContent);
     dnsSettingsButton->setObjectName(QStringLiteral("primaryButton"));dnsSettingsLayout->addWidget(dnsSettingsButton);
     connect(dnsSettingsButton,&QPushButton::clicked,this,[this]{editDnsRouting();});
     auto* dataSettingsLayout=makeSettingsCard(QStringLiteral("Application Data"),QStringLiteral("Portable data location, SQLite database, Instance configurations, logs and backup files."));
-    auto* dataPath=new QLabel(StoragePaths::dataDirectory(),settingsPage);dataPath->setTextInteractionFlags(Qt::TextSelectableByMouse);dataPath->setWordWrap(true);dataPath->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
+    auto* dataPath=new QLabel(StoragePaths::dataDirectory(),settingsContent);dataPath->setTextInteractionFlags(Qt::TextSelectableByMouse);dataPath->setWordWrap(true);dataPath->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
     dataSettingsLayout->addWidget(dataPath);
-    auto* dataButtons=new QHBoxLayout;auto* backupSettingsButton=new QPushButton(QStringLiteral("Backup Data…"),settingsPage);
-    auto* restoreSettingsButton=new QPushButton(QStringLiteral("Restore Backup…"),settingsPage);
+    auto* dataButtons=new QHBoxLayout;auto* backupSettingsButton=new QPushButton(QStringLiteral("Backup Data…"),settingsContent);
+    auto* restoreSettingsButton=new QPushButton(QStringLiteral("Restore Backup…"),settingsContent);
     dataButtons->addWidget(backupSettingsButton);dataButtons->addWidget(restoreSettingsButton);dataButtons->addStretch();
     dataSettingsLayout->addLayout(dataButtons);
     connect(backupSettingsButton,&QPushButton::clicked,this,[this]{backupData();});
     connect(restoreSettingsButton,&QPushButton::clicked,this,[this]{restoreData();});
     auto* coreSettingsLayout=makeSettingsCard(QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray and sing-box versions, executable paths and installation state."));
     auto* advancedJsonLayout=makeSettingsCard(QStringLiteral("Advanced JSON"),QStringLiteral("Inspect or edit the selected Instance's raw core configuration and DNS/routing overrides. Unknown JSON fields are preserved by the editor."));
-    auto* jsonButtons=new QHBoxLayout;auto* rawJsonButton=new QPushButton(QStringLiteral("Edit Core JSON…"),settingsPage);auto* routingJsonButton=new QPushButton(QStringLiteral("Edit DNS / Routing JSON…"),settingsPage);
+    auto* jsonButtons=new QHBoxLayout;auto* rawJsonButton=new QPushButton(QStringLiteral("Edit Core JSON…"),settingsContent);auto* routingJsonButton=new QPushButton(QStringLiteral("Edit DNS / Routing JSON…"),settingsContent);
     jsonButtons->addWidget(rawJsonButton);jsonButtons->addWidget(routingJsonButton);jsonButtons->addStretch();advancedJsonLayout->addLayout(jsonButtons);
     connect(rawJsonButton,&QPushButton::clicked,this,[this]{editRawConfig();});
     connect(routingJsonButton,&QPushButton::clicked,this,[this]{editDnsRouting();});
-    auto* openCoreSettingsButton=new QPushButton(QStringLiteral("Open Core Manager"),settingsPage);
+    auto* openCoreSettingsButton=new QPushButton(QStringLiteral("Open Core Manager"),settingsContent);
     connect(openCoreSettingsButton,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(4);});
     coreSettingsLayout->addWidget(openCoreSettingsButton);
-    settingsLayout->addStretch();workspaceTabs_->addTab(settingsPage,QStringLiteral("Settings"));
+    settingsLayout->addStretch();settingsScroll->setWidget(settingsContent);settingsPageLayout->addWidget(settingsScroll);workspaceTabs_->addTab(settingsPage,QStringLiteral("Settings"));
 }
 void MainWindow::refreshInstances(){
     const QUuid selected=instanceTable_->currentRow()>=0?QUuid(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString()):QUuid();
@@ -1070,10 +1073,11 @@ void MainWindow::refreshInstances(){
                     const auto server=std::find_if(nodes.cbegin(),nodes.cend(),[&](const Server& item){return item.id==instance.serverId;});
                     if(server!=nodes.cend())outbound=server->name+QStringLiteral(" · ")+server->protocol.toUpper();
                 }
-                QString summary=QStringLiteral("INSTANCE  ·  %1     |     %2  ·  %3     |     %4")
-                    .arg(instance.name,coreTypeName(instance.coreType),instanceStateName(instance.state),outbound);
+                QString summary=QStringLiteral("INSTANCE  ·  %1     |     %2  ·  %3")
+                    .arg(instance.name,coreTypeName(instance.coreType),instanceStateName(instance.state));
                 if(assigned.size()>1)summary+=QStringLiteral("     |     WARNING: %1 additional Instances share this Profile").arg(assigned.size()-1);
                 assignedCard->setText(summary);
+                assignedCard->setToolTip(QStringLiteral("Profile: %1\nOutbound: %2\nSOCKS: %3  ·  HTTP: %4").arg(profileNames.value(profileId.toString(QUuid::WithoutBraces)),outbound).arg(instance.socksPort).arg(instance.httpPort));
             }
         }
     }
@@ -1143,11 +1147,11 @@ void MainWindow::refreshInstances(){
             rateLabel->setStyleSheet(QStringLiteral("font-size:9px;color:palette(text);background:transparent;"));
             cardLayout->addWidget(rateLabel);
             cardLayout->addStretch();
-            for(auto* label:{name,state,profileLabel,serverLabel,rateLabel})label->setAttribute(Qt::WA_TransparentForMouseEvents);
+            for(auto* label:card->findChildren<QLabel*>())label->setAttribute(Qt::WA_TransparentForMouseEvents);
             connect(card,&QPushButton::clicked,this,[this,id=instance.id]{
                 for(int row=0;row<instanceTable_->rowCount();++row){
                     if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
-                        instanceTable_->setCurrentCell(row,0);
+                        workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);
                         break;
                     }
                 }
@@ -1194,7 +1198,7 @@ void MainWindow::refreshInstances(){
             auto* empty=new QLabel(QStringLiteral("No Instances yet. Create an Instance to start a separate proxy environment."),dashboardInstancesScroll_);
             empty->setAlignment(Qt::AlignCenter);
             empty->setFixedHeight(184);
-            empty->setStyleSheet(QStringLiteral("color:#aab5c3;background:#171f2b;border:1px dashed #39485a;border-radius:8px;"));
+            empty->setStyleSheet(QStringLiteral("color:palette(text);background:palette(base);border:1px dashed palette(mid);border-radius:8px;"));
             dashboardInstancesGrid_->addWidget(empty,0,0,1,columns);
         }
     }
@@ -1798,7 +1802,7 @@ void MainWindow::copySelectedServer(){
     const auto servers=profileRepository_->servers(pid);QJsonArray array;
     QList<int> orderedRows=rows.values();std::sort(orderedRows.begin(),orderedRows.end());
     for(const int row:orderedRows){const auto* cell=table->item(row,0);if(!cell)continue;const QUuid id(cell->data(Qt::UserRole).toString());const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& s){return s.id==id;});if(it==servers.cend())continue;
-        QJsonObject object{{QStringLiteral("name"),it->name},{QStringLiteral("protocol"),it->protocol},{QStringLiteral("address"),it->address},{QStringLiteral("port"),static_cast<int>(it->port)},{QStringLiteral("settings"),QJsonDocument::fromJson(it->settingsJson.toUtf8()).object()}};
+        QJsonObject object{{QStringLiteral("name"),it->name},{QStringLiteral("protocol"),it->protocol},{QStringLiteral("sourceProfileId"),pid.toString(QUuid::WithoutBraces)},{QStringLiteral("address"),it->address},{QStringLiteral("port"),static_cast<int>(it->port)},{QStringLiteral("settings"),QJsonDocument::fromJson(it->settingsJson.toUtf8()).object()}};
         array.append(object);
     }
     if(array.isEmpty())return;QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
@@ -1809,7 +1813,16 @@ void MainWindow::pasteServers(){
     const QString clipboard=QApplication::clipboard()->text().trimmed();if(clipboard.isEmpty())return;
     QJsonParseError jsonError;const auto document=QJsonDocument::fromJson(clipboard.toUtf8(),&jsonError);QList<Server> imported;QStringList failures;
     if(jsonError.error==QJsonParseError::NoError&&document.isArray()){
-        for(const auto& value:document.array()){if(!value.isObject())continue;const auto object=value.toObject();Server server;server.profileId=pid;server.name=object.value(QStringLiteral("name")).toString();server.protocol=object.value(QStringLiteral("protocol")).toString().toLower();server.address=object.value(QStringLiteral("address")).toString();const int port=object.value(QStringLiteral("port")).toInt();if(port<1||port>65535||server.name.isEmpty()||server.address.isEmpty()){failures.append(QStringLiteral("Skipped an invalid copied server entry."));continue;}server.port=static_cast<quint16>(port);server.settingsJson=QString::fromUtf8(QJsonDocument(object.value(QStringLiteral("settings")).toObject()).toJson(QJsonDocument::Compact));server.id=QUuid::createUuid();imported.append(server);}
+        for(const auto& value:document.array()){if(!value.isObject())continue;const auto object=value.toObject();Server server;server.profileId=pid;server.name=object.value(QStringLiteral("name")).toString();server.protocol=object.value(QStringLiteral("protocol")).toString().toLower();server.address=object.value(QStringLiteral("address")).toString();const int port=object.value(QStringLiteral("port")).toInt();if(port<1||port>65535||server.name.isEmpty()||server.address.isEmpty()){failures.append(QStringLiteral("Skipped an invalid copied server entry."));continue;}server.port=static_cast<quint16>(port);server.settingsJson=QString::fromUtf8(QJsonDocument(object.value(QStringLiteral("settings")).toObject()).toJson(QJsonDocument::Compact));
+            if(server.protocol==QStringLiteral("chain")){
+                if(QUuid(object.value(QStringLiteral("sourceProfileId")).toString())!=pid){failures.append(server.name+QStringLiteral(": Chains can only be pasted into their source Profile; duplicate the whole Profile to copy its routes."));continue;}
+                const auto hopIds=QJsonDocument::fromJson(server.settingsJson.toUtf8()).object().value(QStringLiteral("serverIds")).toArray();
+                const auto available=profileRepository_->servers(pid);bool valid=hopIds.size()>=2;
+                for(const auto& hop:hopIds){const QUuid hopId(hop.toString());const auto found=std::find_if(available.cbegin(),available.cend(),[&](const Server& candidate){return candidate.id==hopId&&candidate.protocol!=QStringLiteral("chain")&&candidate.enabled;});if(found==available.cend())valid=false;}
+                if(!valid){failures.append(server.name+QStringLiteral(": one or more Chain hops are missing or disabled."));continue;}
+                server.name+=QStringLiteral(" Copy");
+            }
+            server.id=QUuid::createUuid();imported.append(server);}
     }else{
         ShareLinkParser parser;const auto results=parser.parseMany(clipboard,pid);for(qsizetype i=0;i<results.size();++i){if(!results.at(i).server){failures.append(QStringLiteral("Line %1: %2").arg(i+1).arg(results.at(i).error));continue;}imported.append(*results.at(i).server);}
     }
@@ -2085,10 +2098,11 @@ void MainWindow::saveChainFromPage(){
         const auto it=std::find_if(existing.cbegin(),existing.cend(),[&](const Server& server){return server.id==editingChainId;});
         if(it==existing.cend()){QMessageBox::warning(this,QStringLiteral("Chain not found"),QStringLiteral("The selected Chain no longer exists in this Profile."));return;}
         chain=*it;chainName=chain.name;
-    }else{
-        bool ok=false;chainName=QInputDialog::getText(this,QStringLiteral("Save Proxy Chain"),QStringLiteral("Chain name:"),QLineEdit::Normal,QStringLiteral("New Proxy Chain"),&ok);
-        if(!ok)return;
-    }
+    }else chainName=QStringLiteral("New Proxy Chain");
+    bool nameAccepted=false;
+    chainName=QInputDialog::getText(this,editingChainId.isNull()?QStringLiteral("Save Proxy Chain"):QStringLiteral("Rename / Save Proxy Chain"),
+        QStringLiteral("Chain name:"),QLineEdit::Normal,chainName,&nameAccepted);
+    if(!nameAccepted)return;
     if(chainName.trimmed().isEmpty()){QMessageBox::warning(this,QStringLiteral("Invalid Chain name"),QStringLiteral("Enter a name for this Chain."));return;}
     chain.profileId=profileId;chain.name=chainName.trimmed();chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
     chain.subscriptionId={};chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),ids}}).toJson(QJsonDocument::Compact));
