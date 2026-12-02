@@ -129,7 +129,7 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
 }
 SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,const QList<Server>& chain) const {
     if(!instance.hasValidIdentity())return {false,{},QStringLiteral("Instance identity is invalid.")};
-    if(instance.socksPort==0||instance.httpPort==0||instance.socksPort==instance.httpPort)
+    if(instance.socksPort==0||instance.socksPort>45535||instance.httpPort==0||instance.socksPort==instance.httpPort)
         return {false,{},QStringLiteral("Instance local SOCKS/HTTP ports are invalid.")};
     if(chain.isEmpty())return {false,{},QStringLiteral("At least one server is required.")};
     const bool isWireGuard=chain.size()==1&&chain.first().protocol.compare(QStringLiteral("wireguard"),Qt::CaseInsensitive)==0;
@@ -167,7 +167,10 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         {QStringLiteral("log"),QJsonObject{{QStringLiteral("level"),QStringLiteral("warn")}}},
         {QStringLiteral("inbounds"),inbounds},
         {QStringLiteral("outbounds"),outbounds},
-        {QStringLiteral("route"),QJsonObject{{QStringLiteral("final"),isWireGuard?QStringLiteral("wg-endpoint"):QStringLiteral("proxy")},{QStringLiteral("auto_detect_interface"),true}}}
+        {QStringLiteral("route"),QJsonObject{{QStringLiteral("final"),isWireGuard?QStringLiteral("wg-endpoint"):QStringLiteral("proxy")},{QStringLiteral("auto_detect_interface"),true}}},
+        {QStringLiteral("experimental"),QJsonObject{{QStringLiteral("clash_api"),QJsonObject{
+            {QStringLiteral("external_controller"),QStringLiteral("127.0.0.1:%1").arg(static_cast<int>(instance.socksPort)+20000)}
+        }}}}
     };
     if(isWireGuard)config.insert(QStringLiteral("endpoints"),endpoints);
     const auto document=QJsonDocument(config);
