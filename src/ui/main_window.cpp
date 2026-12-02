@@ -1955,6 +1955,14 @@ void MainWindow::addProfile(){
         if(page&&QUuid(page->property("profileId").toString())==profile.id){workspaceTabs_->setCurrentIndex(tab);break;}
     }
 }
+void MainWindow::editSelectedProfile(){
+    const QUuid id=activeProfileId();if(id.isNull()||!profileRepository_)return;
+    const auto list=profileRepository_->profiles();const auto it=std::find_if(list.cbegin(),list.cend(),[&](const Profile& p){return p.id==id;});if(it==list.cend())return;
+    bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("Rename Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,it->name,&ok);if(!ok)return;
+    Profile updated=*it;updated.name=name;if(!profileRepository_->saveProfile(updated)){QMessageBox::warning(this,QStringLiteral("Cannot rename Profile"),profileRepository_->lastError());return;}
+    for(int i=8;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){workspaceTabs_->setTabText(i,updated.name);if(auto* title=findChild<QLabel*>(QStringLiteral("profileTitle_%1").arg(id.toString(QUuid::WithoutBraces))))title->setText(updated.name);break;}refreshInstances();
+}
+
 QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->currentIndex()==0)return {};return QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());}
 void MainWindow::refreshProfileServers(const QUuid& id){
     if(!profileRepository_)return;const QString key=id.toString(QUuid::WithoutBraces);
