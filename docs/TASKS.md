@@ -105,6 +105,7 @@
 - [ ] DASH-009 — به‌روزرسانی کارت‌ها هنگام تغییر تنظیمات، Profile/Server انتخابی، وضعیت Process و Traffic.
 - [ ] DASH-010 — طراحی Empty State برای نبود Instance و خطاهای بارگذاری.
 - [ ] DASH-011 — تست رفتار Dashboard با تعداد کم و زیاد Instance و تغییر وضعیت‌های Runtime.
+- [~] DASH-012 — یکسان‌سازی ابعاد کارت‌ها و چیدمان Responsive: ارتفاع ثابت ۱۸۴px، عرض یکسان در هر ردیف با بازه ۲۷۰ تا ۳۴۰px، محاسبه ستون‌ها با عرض واقعی، Reflow هنگام Resize و سطح رنگ ظریف مبتنی بر Theme. تست واحد محاسبات اضافه و CI پاس شده؛ بازبینی بصری در اجرای واقعی هنوز لازم است (2026-12-02).
 
 ## 3. صفحه Profile — سرورها، Subscriptionها و Instance مرتبط
 
@@ -239,8 +240,8 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 
 - [ ] QA-001 — افزودن تست واحد برای هر تغییر Domain/Repository و Migration.
 - [ ] QA-002 — افزودن تست UI/Integration برای Navigation، Context Menu، Drag & Drop و Refresh.
-- [x] QA-003 — Build و Test suite روی Linux و Windows CI موفق؛ هر دو Core chain smoke نیز پاس شدند. شواهد: commit `47281d8d`؛ run `46850183540` (2026-12-02).
-- [~] QA-004 — Portable Linux AppImage/Directory و Windows ZIP ساخته شدند؛ تست‌های CTest و اجرای Launcher پس از جابه‌جایی در CI موفق‌اند. اجرای دستی روی سیستم واقعی کاربر هنوز باقی است. شواهد: runs `46850183177` و `46850183515` (2026-12-02).
+- [x] QA-003 — Build و Test suite روی Linux و Windows CI موفق؛ هر دو Core chain smoke نیز پاس شدند. شواهد: commit `7ddeaa8f`؛ run `46858976217` (2026-12-02).
+- [~] QA-004 — Portable Linux AppImage/Directory و Windows ZIP ساخته شدند؛ CTest و اجرای Launcher پس از جابه‌جایی در CI موفق‌اند. اجرای دستی روی سیستم واقعی کاربر هنوز باقی است. شواهد: runs `46858976306` و `46858976255` (2026-12-02).
 - [ ] QA-005 — تست باز و بسته‌کردن برنامه و ماندگاری Profile، Instance، Server، Pin، Chain و Settings.
 - [ ] QA-006 — تست چند Instance هم‌زمان و عدم تداخل پورت/فایل/Process.
 - [ ] QA-007 — تست خطاهای شبکه، Core ناموجود، کانفیگ نامعتبر، DB خطادار و قطع ناگهانی برنامه.
@@ -315,3 +316,4 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 ### تاریخچه به‌روزرسانی
 - 2026-12-02 — ایجاد Master Task Tracker بر اساس Roadmap و Architecture موجود و الزامات جدید Dashboard، Profile، Sidebar، Context Menu، Chain، Pin، Instance Assignment، Settings، JSON Editor و Theme.
 - 2026-12-02 — تأیید MODEL-001..008 و CORE-011/CHAIN-014 با تست‌های Repository، Migration و smoke validation واقعی Xray/sing-box؛ ثبت CI موفق برای Linux/Windows و Portable؛ اصلاح Architecture و Roadmap.
+- 2026-12-02 — افزودن DASH-012 برای ابعاد ثابت و Responsive کارت‌ها، رنگ وابسته به Theme و تست واحد `dashboard_layout`؛ Linux/Windows CI، 17/17 تست و هر دو Portable Workflow موفق. تأیید بصری Dashboard همچنان در انتظار اجرای واقعی کاربر است.
