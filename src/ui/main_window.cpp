@@ -2664,7 +2664,8 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
         const QString configPath=temporary.filePath(useSingBox?QStringLiteral("probe.singbox.json"):QStringLiteral("probe.xray.json"));
         QByteArray configBytes;QString executable;QStringList arguments;
         if(useSingBox){
-            const auto built=SingBoxConfigBuilder().build(probe,selectedServers);
+            const QString testApiSecret=QUuid::createUuid().toString(QUuid::WithoutBraces)+QUuid::createUuid().toString(QUuid::WithoutBraces);
+            const auto built=SingBoxConfigBuilder().build(probe,selectedServers,testApiSecret);
             if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));++failed;++completed;continue;}
             configBytes=built.document.toJson(QJsonDocument::Indented);
             const SingBoxAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
