@@ -979,57 +979,79 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     });
     logsTimer->start(2000);
 
-    // Settings is a workspace for per-Instance DNS/routing and portable data
-    // maintenance, while detailed core paths live in Core Manager.
+    // Settings uses dedicated sections so appearance, runtime, network and data
+    // controls remain discoverable as the application grows.
     auto* settingsPage=new QWidget(workspaceTabs_);
     auto* settingsPageLayout=new QVBoxLayout(settingsPage);settingsPageLayout->setContentsMargins(0,0,0,0);
     auto* settingsScroll=new QScrollArea(settingsPage);settingsScroll->setWidgetResizable(true);settingsScroll->setFrameShape(QFrame::NoFrame);
     auto* settingsContent=new QWidget(settingsScroll);auto* settingsLayout=new QVBoxLayout(settingsContent);
-    settingsLayout->setContentsMargins(18,18,18,18);settingsLayout->setSpacing(14);
+    settingsLayout->setContentsMargins(18,18,18,18);settingsLayout->setSpacing(12);
     auto* settingsTitle=new QLabel(QStringLiteral("Settings"),settingsContent);
     settingsTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));settingsLayout->addWidget(settingsTitle);
-    auto makeSettingsCard=[&](const QString& title,const QString& description){
-        auto* card=new QFrame(settingsContent);card->setObjectName(QStringLiteral("summaryCard"));
+    auto* settingsSections=new QTabWidget(settingsContent);settingsSections->setObjectName(QStringLiteral("settingsSections"));
+    auto makeSection=[&](const QString& title){
+        auto* page=new QWidget(settingsSections);auto* layout=new QVBoxLayout(page);
+        layout->setContentsMargins(10,12,10,12);layout->setSpacing(12);settingsSections->addTab(page,title);
+        return qMakePair(page,layout);
+    };
+    auto makeSettingsCard=[&](QWidget* parent,QVBoxLayout* target,const QString& title,const QString& description){
+        auto* card=new QFrame(parent);card->setObjectName(QStringLiteral("summaryCard"));
         auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,14,16,14);layout->setSpacing(8);
         auto* heading=new QLabel(title,card);heading->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:palette(window-text);"));
         auto* detail=new QLabel(description,card);detail->setWordWrap(true);detail->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
-        layout->addWidget(heading);layout->addWidget(detail);settingsLayout->addWidget(card);return layout;
+        layout->addWidget(heading);layout->addWidget(detail);target->addWidget(card);return layout;
     };
-    auto* appearanceLayout=makeSettingsCard(QStringLiteral("Appearance"),QStringLiteral("Choose a light, dark or system-matched application palette. Cards, controls and text inherit the active theme."));
-    auto* themeChoice=new QComboBox(settingsContent);themeChoice->setObjectName(QStringLiteral("themeChoice"));
-    themeChoice->addItem(QStringLiteral("System"),QStringLiteral("system"));
-    themeChoice->addItem(QStringLiteral("Light"),QStringLiteral("light"));
-    themeChoice->addItem(QStringLiteral("Dark"),QStringLiteral("dark"));
+    auto [appearancePage,appearancePageLayout]=makeSection(QStringLiteral("Appearance"));
+    auto* appearanceLayout=makeSettingsCard(appearancePage,appearancePageLayout,QStringLiteral("Application Theme"),QStringLiteral("Choose a light, dark or system-matched palette. Text, cards, borders and controls follow the active theme."));
+    auto* themeChoice=new QComboBox(appearancePage);themeChoice->setObjectName(QStringLiteral("themeChoice"));
+    themeChoice->addItem(QStringLiteral("System"),QStringLiteral("system"));themeChoice->addItem(QStringLiteral("Light"),QStringLiteral("light"));themeChoice->addItem(QStringLiteral("Dark"),QStringLiteral("dark"));
     QSettings appearanceSettings;const QString activeTheme=appearanceSettings.value(QStringLiteral("ui/theme"),QStringLiteral("dark")).toString();
-    themeChoice->setCurrentIndex(qMax(0,themeChoice->findData(activeTheme)));
-    appearanceLayout->addWidget(themeChoice);
+    themeChoice->setCurrentIndex(qMax(0,themeChoice->findData(activeTheme)));appearanceLayout->addWidget(themeChoice);
     connect(themeChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[themeChoice](int index){
         const QString theme=themeChoice->itemData(index).toString();QSettings settings;settings.setValue(QStringLiteral("ui/theme"),theme);
         QApplication::setPalette(coreDeckPalette(theme));
     });
-    auto* dnsSettingsLayout=makeSettingsCard(QStringLiteral("DNS && Routing"),QStringLiteral("Configure DNS servers, routing rules and outbound policy for the selected Instance."));
-    auto* dnsSettingsButton=new QPushButton(QStringLiteral("Open DNS && Routing settings…"),settingsContent);
+    appearancePageLayout->addStretch();
+
+    auto [generalPage,generalPageLayout]=makeSection(QStringLiteral("General"));
+    auto* generalLayout=makeSettingsCard(generalPage,generalPageLayout,QStringLiteral("Application Behavior"),QStringLiteral("Instance auto-start is configured individually in Edit Instance. Bulk stop can require confirmation."));
+    auto* confirmStopAll=new QCheckBox(QStringLiteral("Ask before stopping all Instances"),generalPage);
+    QSettings generalSettings;confirmStopAll->setChecked(generalSettings.value(QStringLiteral("general/confirmStopAll"),true).toBool());
+    generalLayout->addWidget(confirmStopAll);
+    connect(confirmStopAll,&QCheckBox::toggled,this,[](bool checked){QSettings settings;settings.setValue(QStringLiteral("general/confirmStopAll"),checked);});
+    generalPageLayout->addStretch();
+
+    auto [networkPage,networkPageLayout]=makeSection(QStringLiteral("Network"));
+    auto* dnsSettingsLayout=makeSettingsCard(networkPage,networkPageLayout,QStringLiteral("DNS && Routing"),QStringLiteral("Configure DNS servers, routing rules and outbound policy for the selected Instance."));
+    auto* dnsSettingsButton=new QPushButton(QStringLiteral("Open DNS && Routing settings…"),networkPage);
     dnsSettingsButton->setObjectName(QStringLiteral("primaryButton"));dnsSettingsLayout->addWidget(dnsSettingsButton);
     connect(dnsSettingsButton,&QPushButton::clicked,this,[this]{editDnsRouting();});
-    auto* dataSettingsLayout=makeSettingsCard(QStringLiteral("Application Data"),QStringLiteral("Portable data location, SQLite database, Instance configurations, logs and backup files."));
-    auto* dataPath=new QLabel(StoragePaths::dataDirectory(),settingsContent);dataPath->setTextInteractionFlags(Qt::TextSelectableByMouse);dataPath->setWordWrap(true);dataPath->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
-    dataSettingsLayout->addWidget(dataPath);
-    auto* dataButtons=new QHBoxLayout;auto* backupSettingsButton=new QPushButton(QStringLiteral("Backup Data…"),settingsContent);
-    auto* restoreSettingsButton=new QPushButton(QStringLiteral("Restore Backup…"),settingsContent);
-    dataButtons->addWidget(backupSettingsButton);dataButtons->addWidget(restoreSettingsButton);dataButtons->addStretch();
-    dataSettingsLayout->addLayout(dataButtons);
-    connect(backupSettingsButton,&QPushButton::clicked,this,[this]{backupData();});
-    connect(restoreSettingsButton,&QPushButton::clicked,this,[this]{restoreData();});
-    auto* coreSettingsLayout=makeSettingsCard(QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray and sing-box versions, executable paths and installation state."));
-    auto* advancedJsonLayout=makeSettingsCard(QStringLiteral("Advanced JSON"),QStringLiteral("Inspect or edit the selected Instance's raw core configuration and DNS/routing overrides. Unknown JSON fields are preserved by the editor."));
-    auto* jsonButtons=new QHBoxLayout;auto* rawJsonButton=new QPushButton(QStringLiteral("Edit Core JSON…"),settingsContent);auto* routingJsonButton=new QPushButton(QStringLiteral("Edit DNS / Routing JSON…"),settingsContent);
-    jsonButtons->addWidget(rawJsonButton);jsonButtons->addWidget(routingJsonButton);jsonButtons->addStretch();advancedJsonLayout->addLayout(jsonButtons);
-    connect(rawJsonButton,&QPushButton::clicked,this,[this]{editRawConfig();});
-    connect(routingJsonButton,&QPushButton::clicked,this,[this]{editDnsRouting();});
-    auto* openCoreSettingsButton=new QPushButton(QStringLiteral("Open Core Manager"),settingsContent);
+    networkPageLayout->addStretch();
+
+    auto [coresPage,coresPageLayout]=makeSection(QStringLiteral("Cores"));
+    auto* coreSettingsLayout=makeSettingsCard(coresPage,coresPageLayout,QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray and sing-box versions, executable paths, installation and validation."));
+    auto* openCoreSettingsButton=new QPushButton(QStringLiteral("Open Core Manager"),coresPage);
     connect(openCoreSettingsButton,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(4);});
-    coreSettingsLayout->addWidget(openCoreSettingsButton);
-    settingsLayout->addStretch();settingsScroll->setWidget(settingsContent);settingsPageLayout->addWidget(settingsScroll);workspaceTabs_->addTab(settingsPage,QStringLiteral("Settings"));
+    coreSettingsLayout->addWidget(openCoreSettingsButton);coresPageLayout->addStretch();
+
+    auto [storagePage,storagePageLayout]=makeSection(QStringLiteral("Storage"));
+    auto* dataSettingsLayout=makeSettingsCard(storagePage,storagePageLayout,QStringLiteral("Application Data"),QStringLiteral("Portable data location, SQLite database, Instance configurations, logs and backup files."));
+    auto* dataPath=new QLabel(StoragePaths::dataDirectory(),storagePage);dataPath->setTextInteractionFlags(Qt::TextSelectableByMouse);dataPath->setWordWrap(true);dataPath->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
+    dataSettingsLayout->addWidget(dataPath);
+    auto* dataButtons=new QHBoxLayout;auto* backupSettingsButton=new QPushButton(QStringLiteral("Backup Data…"),storagePage);auto* restoreSettingsButton=new QPushButton(QStringLiteral("Restore Backup…"),storagePage);
+    dataButtons->addWidget(backupSettingsButton);dataButtons->addWidget(restoreSettingsButton);dataButtons->addStretch();dataSettingsLayout->addLayout(dataButtons);
+    connect(backupSettingsButton,&QPushButton::clicked,this,[this]{backupData();});connect(restoreSettingsButton,&QPushButton::clicked,this,[this]{restoreData();});
+    storagePageLayout->addStretch();
+
+    auto [advancedPage,advancedPageLayout]=makeSection(QStringLiteral("Advanced"));
+    auto* advancedJsonLayout=makeSettingsCard(advancedPage,advancedPageLayout,QStringLiteral("JSON Configuration"),QStringLiteral("Inspect or edit the selected Instance's raw Xray JSON and DNS/routing overrides. Unknown JSON fields are preserved by the editor."));
+    auto* jsonButtons=new QHBoxLayout;auto* rawJsonButton=new QPushButton(QStringLiteral("Edit Core JSON…"),advancedPage);auto* routingJsonButton=new QPushButton(QStringLiteral("Edit DNS / Routing JSON…"),advancedPage);
+    jsonButtons->addWidget(rawJsonButton);jsonButtons->addWidget(routingJsonButton);jsonButtons->addStretch();advancedJsonLayout->addLayout(jsonButtons);
+    connect(rawJsonButton,&QPushButton::clicked,this,[this]{editRawConfig();});connect(routingJsonButton,&QPushButton::clicked,this,[this]{editDnsRouting();});
+    advancedPageLayout->addStretch();
+
+    settingsLayout->addWidget(settingsSections,1);settingsScroll->setWidget(settingsContent);settingsPageLayout->addWidget(settingsScroll);
+    workspaceTabs_->addTab(settingsPage,QStringLiteral("Settings"));
 }
 void MainWindow::refreshInstances(){
     const QUuid selected=instanceTable_->currentRow()>=0?QUuid(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString()):QUuid();
@@ -1936,7 +1958,7 @@ void MainWindow::restartSelectedInstance(){
 }
 
 void MainWindow::startAllInstances(){for(const auto& x:registry_.all())startInstance(x.id,false);}
-void MainWindow::stopAllInstances(){processManager_.stopAll();}
+void MainWindow::stopAllInstances(){QSettings settings;if(settings.value(QStringLiteral("general/confirmStopAll"),true).toBool()&&QMessageBox::question(this,QStringLiteral("Stop all Instances"),QStringLiteral("Stop every running Instance?"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;processManager_.stopAll();}
 bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     const Instance* current=registry_.find(id);if(!current||!repository_||!profileRepository_)return false;
     Instance instance=*current;
