@@ -1646,8 +1646,9 @@ void MainWindow::addProfileTab(const Profile& profile){
         auto select=[this,id]{for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return true;}return false;};
         auto* start=menu.addAction(QStringLiteral("Start"));auto* stop=menu.addAction(QStringLiteral("Stop"));auto* restart=menu.addAction(QStringLiteral("Restart"));menu.addSeparator();
         auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));auto* logs=menu.addAction(QStringLiteral("View Logs"));auto* remove=menu.addAction(QStringLiteral("Remove Instance"));
-        start->setEnabled(instance->state==InstanceState::Stopped||instance->state==InstanceState::Failed);
-        stop->setEnabled(instance->state==InstanceState::Running||instance->state==InstanceState::Starting);
+        start->setEnabled(instanceActions::canStart(instance->state));
+        stop->setEnabled(instanceActions::canStop(instance->state));
+        restart->setEnabled(instanceActions::canRestart(instance->state));
         const auto* chosen=menu.exec(assignedInstanceCard->mapToGlobal(point));if(!chosen||!select())return;
         if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==remove)removeSelectedInstance();
     });
@@ -2114,7 +2115,7 @@ void MainWindow::launchValidatedInstance(const QUuid& id,const QString& executab
     }
     connect(process,&CoreProcess::stateChanged,this,[this,id](InstanceState state){updateRuntimeState(id,state);});
     connect(process,&CoreProcess::logMessage,this,[this,id,dataDir](const QString& message){
-        const QString record=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)+QStringLiteral("  ")+message+QStringLiteral("\\n");
+        const QString record=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)+QStringLiteral("  ")+message+QStringLiteral("\n");
         QString logError;
         if(!RotatingLog::append(dataDir+QStringLiteral("/core.log"),record,5*1024*1024,3,&logError))
             statusBar()->showMessage(QStringLiteral("Could not write Instance log: ")+logError,10000);
