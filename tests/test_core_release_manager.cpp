@@ -11,7 +11,7 @@ class CoreReleaseManagerTest final:public QObject{
 private:
     static QByteArray metadata(const QString& tag,const QString& assetName,const QString& digest=QStringLiteral("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),bool draft=false,bool prerelease=false,qint64 size=1024){
         QJsonObject asset{{QStringLiteral("name"),assetName},
-            {QStringLiteral("browser_download_url"),QStringLiteral("https://example.invalid/release/archive")},
+            {QStringLiteral("browser_download_url"),QStringLiteral("https://github.com/example/core/releases/download/v1/archive.zip")},
             {QStringLiteral("digest"),digest},{QStringLiteral("size"),static_cast<double>(size)}};
         QJsonObject root{{QStringLiteral("tag_name"),tag},{QStringLiteral("draft"),draft},
             {QStringLiteral("prerelease"),prerelease},{QStringLiteral("assets"),QJsonArray{asset}}};
@@ -32,6 +32,19 @@ private slots:
         QCOMPARE(tag,QStringLiteral("v26.11.9"));QCOMPARE(asset.name,QStringLiteral("Xray-linux-64.zip"));
         QCOMPARE(asset.sha256,QByteArray("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
         QCOMPARE(asset.size,1024);QVERIFY(asset.downloadUrl.isValid());
+    }
+    void rejectsUntrustedReleaseDownloadHosts() {
+        QString tag, error;
+        CoreReleaseAssetInfo asset;
+        const auto untrusted = metadata(QStringLiteral("v1"), QStringLiteral("Xray-linux-64.zip"))
+            .replace("https://github.com/example/core/releases/download/v1/archive.zip",
+                     "https://attacker.example/core/archive.zip");
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(untrusted, CoreType::Xray, false, &tag, &asset, &error));
+        QVERIFY(error.contains(QStringLiteral("No compatible")));
+        const auto userInfo = metadata(QStringLiteral("v1"), QStringLiteral("Xray-linux-64.zip"))
+            .replace("https://github.com/example/core/releases/download/v1/archive.zip",
+                     "https://github.com@attacker.example/core/archive.zip");
+        QVERIFY(!CoreReleaseManager::selectReleaseAsset(userInfo, CoreType::Xray, false, &tag, &asset, &error));
     }
     void rejectsWrongPlatformAsset(){
         QString tag,error;CoreReleaseAssetInfo asset;
