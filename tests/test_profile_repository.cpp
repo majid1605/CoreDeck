@@ -48,6 +48,23 @@ private slots:
         }
     }
     void storesIndependentProfilesAndServers(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Profile eu;eu.name=QStringLiteral("Europe");Profile as;as.name=QStringLiteral("Asia");QVERIFY(r.saveProfile(eu));QVERIFY(r.saveProfile(as));Server a;a.profileId=eu.id;a.name=QStringLiteral("France 01");a.protocol=QStringLiteral("vless");a.address=QStringLiteral("fr.example.net");a.port=443;a.settingsJson=QStringLiteral(R"({"security":"tls"})");QVERIFY2(r.saveServer(a),qPrintable(r.lastError()));Server b;b.profileId=as.id;b.name=QStringLiteral("Japan 01");b.protocol=QStringLiteral("trojan");b.address=QStringLiteral("jp.example.net");b.port=8443;QVERIFY(r.saveServer(b));QCOMPARE(r.profiles().size(),2);QCOMPARE(r.servers(eu.id).size(),1);QCOMPARE(r.servers(as.id).size(),1);}
+    void preventsDisablingServersUsedByInstancesOrChains(){
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        DatabaseConnection connection(directory.filePath(QStringLiteral("disable-guards.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
+        InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
+        ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
+        Profile profile;profile.name=QStringLiteral("Disable guard");QVERIFY(profiles.saveProfile(profile));
+        Server node;node.profileId=profile.id;node.name=QStringLiteral("Referenced node");node.protocol=QStringLiteral("vless");node.address=QStringLiteral("node.example.net");node.port=443;QVERIFY(profiles.saveServer(node));
+        Instance instance;instance.name=QStringLiteral("Assigned instance");instance.profileId=profile.id;instance.serverId=node.id;QVERIFY(instances.save(instance));
+        Server disabled=node;disabled.enabled=false;QVERIFY(!profiles.saveServer(disabled));QVERIFY(profiles.lastError().contains(QStringLiteral("assigned to Instance")));
+        instance.serverId={};QVERIFY(instances.save(instance));
+        Server chain;chain.profileId=profile.id;chain.name=QStringLiteral("Node route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
+        chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{node.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
+        QVERIFY(profiles.saveServer(chain));QVERIFY(!profiles.saveServer(disabled));QVERIFY(profiles.lastError().contains(QStringLiteral("Proxy Chain")));
+        QVERIFY(profiles.removeServer(chain.id));QVERIFY(profiles.saveServer(disabled));
+        const auto stored=profiles.servers(profile.id);const auto found=std::find_if(stored.cbegin(),stored.cend(),[&](const Server& server){return server.id==node.id;});
+        QVERIFY(found!=stored.cend());QVERIFY(!found->enabled);
+    }
     void preventsDeletingProfileOrServersWithLiveReferences(){
         QTemporaryDir directory;QVERIFY(directory.isValid());
         DatabaseConnection connection(directory.filePath(QStringLiteral("delete-guards.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
