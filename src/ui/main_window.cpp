@@ -2002,11 +2002,14 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
             QJsonParseError chainError;const auto chainDocument=QJsonDocument::fromJson(selected->settingsJson.toUtf8(),&chainError);
             if(chainError.error!=QJsonParseError::NoError||!chainDocument.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("The saved Chain definition is not valid JSON."));return false;}
             const auto ids=chainDocument.object().value(QStringLiteral("serverIds")).toArray();
+            QSet<QUuid> seenHops;
             for(const auto& value:ids){
                 const QUuid nodeId(value.toString());
                 const auto node=std::find_if(available.cbegin(),available.cend(),[&](const Server& server){return server.id==nodeId;});
-                if(nodeId.isNull()||node==available.cend()||!node->enabled){QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("A Chain hop is missing or disabled. Edit the Chain in its Profile before starting this Instance."));return false;}
-                selectedServers.append(*node);
+                if(nodeId.isNull()||seenHops.contains(nodeId)||node==available.cend()||!node->enabled||node->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+                    QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("A Chain contains a duplicate, nested, missing or disabled hop. Edit the Chain in its Profile before starting this Instance."));return false;
+                }
+                seenHops.insert(nodeId);selectedServers.append(*node);
             }
             if(selectedServers.size()<2){QMessageBox::warning(this,QStringLiteral("Invalid Proxy Chain"),QStringLiteral("A Proxy Chain must contain at least two valid hops."));return false;}
         }else selectedServers.append(*selected);
