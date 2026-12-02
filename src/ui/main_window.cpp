@@ -2667,8 +2667,8 @@ void MainWindow::manageCores(){
         if(x.isEmpty())settings.remove(QStringLiteral("cores/xrayPath"));else settings.setValue(QStringLiteral("cores/xrayPath"),QFileInfo(x).absoluteFilePath());
         if(s.isEmpty())settings.remove(QStringLiteral("cores/singBoxPath"));else settings.setValue(QStringLiteral("cores/singBoxPath"),QFileInfo(s).absoluteFilePath());
         if(external.isEmpty())settings.remove(QStringLiteral("cores/externalPath"));else settings.setValue(QStringLiteral("cores/externalPath"),QFileInfo(external).absoluteFilePath());
-        settings.setValue(QStringLiteral("cores/externalRunArguments"),externalRun);
-        settings.setValue(QStringLiteral("cores/externalValidationArguments"),externalValidation);
+        settings.setValue(QStringLiteral("cores/externalRunArguments"),externalRunArgs.text());
+        settings.setValue(QStringLiteral("cores/externalValidationArguments"),externalValidationArgs.text());
         dialog.accept();
     });
     dialog.exec();
