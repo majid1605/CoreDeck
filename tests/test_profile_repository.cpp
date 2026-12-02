@@ -57,7 +57,7 @@ private slots:
         Server node;node.profileId=profile.id;node.name=QStringLiteral("Referenced node");node.protocol=QStringLiteral("vless");node.address=QStringLiteral("node.example.net");node.port=443;QVERIFY(profiles.saveServer(node));
         Instance instance;instance.name=QStringLiteral("Assigned instance");instance.profileId=profile.id;instance.serverId=node.id;QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
         Server disabled=node;disabled.enabled=false;QVERIFY(!profiles.saveServer(disabled));QVERIFY(profiles.lastError().contains(QStringLiteral("assigned to Instance")));
-        instance.serverId={};QVERIFY(instances.save(instance));
+        instance.serverId={};QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
         Server chain;chain.profileId=profile.id;chain.name=QStringLiteral("Node route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
         chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{node.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
         QVERIFY(profiles.saveServer(chain));QVERIFY(!profiles.saveServer(disabled));QVERIFY(profiles.lastError().contains(QStringLiteral("Proxy Chain")));
@@ -79,7 +79,7 @@ private slots:
         QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
         QVERIFY(!profiles.removeProfile(profile.id));QVERIFY(profiles.lastError().contains(QStringLiteral("assigned to Instance")));
         QVERIFY(!profiles.removeServer(chain.id));QVERIFY(profiles.lastError().contains(QStringLiteral("assigned to Instance")));
-        instance.serverId={};QVERIFY(instances.save(instance));
+        instance.serverId={};QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
         QVERIFY(!profiles.removeServer(hop.id));QVERIFY(profiles.lastError().contains(QStringLiteral("Proxy Chain")));
         QVERIFY(profiles.removeServer(chain.id));QVERIFY(profiles.removeServer(hop.id));
         QVERIFY(profiles.removeProfile(profile.id));
