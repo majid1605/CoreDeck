@@ -1274,7 +1274,7 @@ void MainWindow::refreshInstances(){
         label->setText(active?instanceStateName(active->state):QStringLiteral("No active Instance"));
     if(auto* label=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
         const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
-        label->setText(!active?QStringLiteral("No active Instance"):(active->coreType==CoreType::Xray?QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second):QStringLiteral("Traffic statistics unavailable for this core")));
+        label->setText(!active?QStringLiteral("No active Instance"):QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second));
     }
     if(profilesOverviewTable_){
         const QString selectedProfileId=profilesOverviewTable_->currentRow()>=0&&profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)
@@ -1475,6 +1475,11 @@ void MainWindow::updateTrafficChart(){
 
 void MainWindow::updateTrafficPresentation(){
     const auto instances=registry_.all();
+    auto setCell=[](QTableWidget* table,int row,int column,const QString& value){
+        if(auto* cell=table->item(row,column)){
+            if(cell->text()!=value)cell->setText(value);
+        }else table->setItem(row,column,new QTableWidgetItem(value));
+    };
     for(const auto& instance:instances){
         const auto totals=trafficCounters_.value(instance.id);
         const auto rates=trafficRates_.value(instance.id);
@@ -1488,8 +1493,8 @@ void MainWindow::updateTrafficPresentation(){
             if(!instanceTable_->item(row,0))continue;
             const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
             const auto totals=trafficCounters_.value(id);
-            instanceTable_->setItem(row,8,new QTableWidgetItem(QString::number(totals.first)));
-            instanceTable_->setItem(row,9,new QTableWidgetItem(QString::number(totals.second)));
+            setCell(instanceTable_,row,8,QString::number(totals.first));
+            setCell(instanceTable_,row,9,QString::number(totals.second));
         }
     }
     if(trafficTable_){
@@ -1500,9 +1505,9 @@ void MainWindow::updateTrafficPresentation(){
             const auto totals=trafficCounters_.value(id);
             const auto rates=trafficRates_.value(id);
             const bool hasStats=instance->coreType==CoreType::Xray||instance->coreType==CoreType::SingBox;
-            trafficTable_->setItem(row,2,new QTableWidgetItem(hasStats?QString::number(rates.first/1024.0,'f',1):QStringLiteral("N/A")));
-            trafficTable_->setItem(row,3,new QTableWidgetItem(hasStats?QString::number(rates.second/1024.0,'f',1):QStringLiteral("N/A")));
-            trafficTable_->setItem(row,4,new QTableWidgetItem(hasStats?QString::number((totals.first+totals.second)/1024.0/1024.0,'f',2)+QStringLiteral(" MB"):QStringLiteral("N/A")));
+            setCell(trafficTable_,row,2,hasStats?QString::number(rates.first/1024.0,'f',1):QStringLiteral("N/A"));
+            setCell(trafficTable_,row,3,hasStats?QString::number(rates.second/1024.0,'f',1):QStringLiteral("N/A"));
+            setCell(trafficTable_,row,4,hasStats?QString::number((totals.first+totals.second)/1024.0/1024.0,'f',2)+QStringLiteral(" MB"):QStringLiteral("N/A"));
         }
     }
     const int activeRow=instanceTable_?instanceTable_->currentRow():-1;
@@ -1522,7 +1527,6 @@ void MainWindow::updateTrafficPresentation(){
         label->setText(QStringLiteral("↑ %1 KB/s   ↓ %2 KB/s").arg(aggregateUp/1024.0,0,'f',1).arg(aggregateDown/1024.0,0,'f',1));
     updateTrafficChart();
 }
-
 
 void MainWindow::startSingBoxTrafficStream(const Instance& instance){
     if(!trafficNetworkManager_||instance.coreType!=CoreType::SingBox||
@@ -1576,7 +1580,7 @@ void MainWindow::startSingBoxTrafficStream(const Instance& instance){
             trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
             failures=trafficStreamFailures_.value(id)+1;
             trafficStreamFailures_.insert(id,failures);
-            refreshInstances();updateTrafficChart();
+            updateTrafficPresentation();
         }
         const int httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QString networkError=reply->errorString();
