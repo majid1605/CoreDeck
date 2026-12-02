@@ -13,6 +13,7 @@
 #include "application/port_allocator.h"
 #include "core/core_validation_command.h"
 #include "core/chain_server_resolver.h"
+#include "core/singbox_traffic_parser.h"
 #include "application/instance_actions.h"
 #include <QAction>
 #include <QActionGroup>
@@ -296,6 +297,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         }
     }
     networkManager_=new QNetworkAccessManager(this);
+    trafficNetworkManager_=new QNetworkAccessManager(this);trafficNetworkManager_->setProxy(QNetworkProxy::NoProxy);
     auto* toolbar=addToolBar(QStringLiteral("CoreDeck"));
     toolbar->setObjectName(QStringLiteral("primaryToolBar"));
     toolbar->setMovable(false);
