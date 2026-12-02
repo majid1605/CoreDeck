@@ -1485,12 +1485,14 @@ void MainWindow::updateTrafficPresentation(){
     for(const auto& instance:instances){
         const auto totals=trafficCounters_.value(instance.id);
         const auto rates=trafficRates_.value(instance.id);
-        if(auto* label=instanceTrafficTotalsLabels_.value(instance.id,nullptr))
+        if(auto* label=instanceTrafficTotalsLabels_.value(instance.id,nullptr)){
             const bool hasTrafficStats=instance.coreType==CoreType::Xray||instance.coreType==CoreType::SingBox;
             label->setText(hasTrafficStats?QStringLiteral("%1 / %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second)):QStringLiteral("N/A"));
-        if(auto* label=instanceTrafficRateLabels_.value(instance.id,nullptr))
+        }
+        if(auto* label=instanceTrafficRateLabels_.value(instance.id,nullptr)){
             const bool hasTrafficStats=instance.coreType==CoreType::Xray||instance.coreType==CoreType::SingBox;
             label->setText(hasTrafficStats?QStringLiteral("↑ %1/s     ↓ %2/s").arg(formatTrafficBytes(rates.first),formatTrafficBytes(rates.second)):QStringLiteral("N/A"));
+        }
     }
     if(instanceTable_){
         for(int row=0;row<instanceTable_->rowCount();++row){
