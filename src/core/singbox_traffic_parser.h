@@ -7,6 +7,7 @@
 #include <QtGlobal>
 
 #include <limits>
+#include <cmath>
 
 namespace coredeck {
 
@@ -25,7 +26,7 @@ struct SingBoxTrafficSample {
     if (!upload.isDouble() || !download.isDouble()) return {};
     const double up = upload.toDouble(-1);
     const double down = download.toDouble(-1);
-    if (up < 0 || down < 0 ||
+    if (up < 0 || down < 0 || std::floor(up) != up || std::floor(down) != down ||
         up >= static_cast<double>(std::numeric_limits<qint64>::max()) ||
         down >= static_cast<double>(std::numeric_limits<qint64>::max()))
         return {};
