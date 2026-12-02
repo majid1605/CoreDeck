@@ -12,6 +12,7 @@ public:
     CoreProcess* start(const QUuid& instanceId,const QString& program,
                        const QStringList& arguments,const QString& workingDirectory = {});
     bool stop(const QUuid& instanceId,int gracefulTimeoutMs = 3000);
+    bool remove(const QUuid& instanceId);
     void stopAll(int gracefulTimeoutMs = 3000);
     [[nodiscard]] CoreProcess* find(const QUuid& instanceId) const;
     [[nodiscard]] qsizetype count() const noexcept;
