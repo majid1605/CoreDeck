@@ -1018,6 +1018,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(backupSettingsButton,&QPushButton::clicked,this,[this]{backupData();});
     connect(restoreSettingsButton,&QPushButton::clicked,this,[this]{restoreData();});
     auto* coreSettingsLayout=makeSettingsCard(QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray and sing-box versions, executable paths and installation state."));
+    auto* advancedJsonLayout=makeSettingsCard(QStringLiteral("Advanced JSON"),QStringLiteral("Inspect or edit the selected Instance's raw core configuration and DNS/routing overrides. Unknown JSON fields are preserved by the editor."));
+    auto* jsonButtons=new QHBoxLayout;auto* rawJsonButton=new QPushButton(QStringLiteral("Edit Core JSON…"),settingsPage);auto* routingJsonButton=new QPushButton(QStringLiteral("Edit DNS / Routing JSON…"),settingsPage);
+    jsonButtons->addWidget(rawJsonButton);jsonButtons->addWidget(routingJsonButton);jsonButtons->addStretch();advancedJsonLayout->addLayout(jsonButtons);
+    connect(rawJsonButton,&QPushButton::clicked,this,[this]{editRawConfig();});
+    connect(routingJsonButton,&QPushButton::clicked,this,[this]{editDnsRouting();});
     auto* openCoreSettingsButton=new QPushButton(QStringLiteral("Open Core Manager"),settingsPage);
     connect(openCoreSettingsButton,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(4);});
     coreSettingsLayout->addWidget(openCoreSettingsButton);
@@ -1534,7 +1539,7 @@ void MainWindow::deleteSelectedProfile(){
     for(const auto& instance:registry_.all())if(instance.profileId==id){QMessageBox::warning(this,QStringLiteral("Profile in use"),instance.name+QStringLiteral(" still uses this Profile. Assign another Profile before deleting it."));return;}
     if(QMessageBox::question(this,QStringLiteral("Delete Profile"),QStringLiteral("Delete this Profile and all of its servers and subscriptions?"))!=QMessageBox::Yes)return;
     if(!profileRepository_->removeProfile(id)){QMessageBox::warning(this,QStringLiteral("Cannot delete Profile"),profileRepository_->lastError());return;}
-    const QString key=id.toString(QUuid::WithoutBraces);profileTables_.remove(key);subscriptionTables_.remove(key);
+    const QString key=id.toString(QUuid::WithoutBraces);profileTables_.remove(key);profilePinnedLists_.remove(key);subscriptionTables_.remove(key);
     for(int i=8;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();break;}refreshInstances();
 }
 
