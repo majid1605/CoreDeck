@@ -8,6 +8,8 @@
 #include <QSet>
 #include <QQueue>
 #include <QMainWindow>
+#include <QStringList>
+class QProcess;
 #include <memory>
 class QNetworkAccessManager;
 class QComboBox;
@@ -33,6 +35,7 @@ private:
     void testSelectedTunnel();void testAllServerTunnels(const QUuid& profileId);
     void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain(const QUuid& existingChainId = {});void viewSelectedInstanceLogs();void editRawConfig();void testSelectedLatency();
     bool startInstance(const QUuid& id,bool useCurrentSelection);
+    void launchValidatedInstance(const QUuid& id,const QString& executable,const QStringList& arguments,const QString& dataDirectory);
     void updateRuntimeState(const QUuid& id,InstanceState state);
     void scheduleCrashRecovery(const QUuid& id);
     [[nodiscard]] QUuid activeProfileId()const;
@@ -41,6 +44,7 @@ private:
     std::unique_ptr<InstanceRepository> repository_;
     std::unique_ptr<ProfileRepository> profileRepository_;
     CoreProcessManager processManager_;
+    QHash<QUuid,QProcess*> validationProcesses_;
     QNetworkAccessManager* networkManager_{nullptr};QString databasePath_;
     QGridLayout* dashboardInstancesGrid_{nullptr};QScrollArea* dashboardInstancesScroll_{nullptr};QHash<QUuid,QString> egressInfo_;QSet<QUuid> egressRequests_;
     QTabWidget* workspaceTabs_{nullptr};QTableWidget* instanceTable_{nullptr};QLabel* instancesSummaryLabel_{nullptr};QLabel* runningSummaryLabel_{nullptr};QLabel* profilesSummaryLabel_{nullptr};QLabel* serversSummaryLabel_{nullptr};
