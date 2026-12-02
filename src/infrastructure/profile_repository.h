@@ -17,6 +17,7 @@ public:
     [[nodiscard]] QList<Server> servers(const QUuid& profileId) const;
     [[nodiscard]] QList<Subscription> subscriptions(const QUuid& profileId) const;
     bool saveProfile(const Profile& profile);
+    bool duplicateProfile(const QUuid& sourceId,const QString& newName,Profile* duplicatedProfile = nullptr);
     bool removeProfile(const QUuid& profileId);
     bool saveServer(const Server& server);
     bool removeServer(const QUuid& serverId);

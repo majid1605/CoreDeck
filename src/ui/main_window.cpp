@@ -1178,9 +1178,10 @@ void MainWindow::refreshInstances(){
             };
             addMetric(QStringLiteral("CORE"),coreTypeName(instance.coreType));
             addMetric(QStringLiteral("SOCKS / HTTP"),QStringLiteral("%1 / %2").arg(instance.socksPort).arg(instance.httpPort));
-            addMetric(QStringLiteral("UP / DOWN"),QStringLiteral("%1 / %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second)));
+            const bool hasTrafficStats=instance.coreType==CoreType::Xray||instance.coreType==CoreType::SingBox;
+            addMetric(QStringLiteral("UP / DOWN"),hasTrafficStats?QStringLiteral("%1 / %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second)):QStringLiteral("N/A"));
             cardLayout->addLayout(metrics);
-            auto* rateLabel=new QLabel(QStringLiteral("↑ %1/s     ↓ %2/s").arg(formatTrafficBytes(rates.first),formatTrafficBytes(rates.second)),card);
+            auto* rateLabel=new QLabel(hasTrafficStats?QStringLiteral("↑ %1/s     ↓ %2/s").arg(formatTrafficBytes(rates.first),formatTrafficBytes(rates.second)):QStringLiteral("N/A"),card);
             instanceTrafficRateLabels_.insert(instance.id,rateLabel);
             rateLabel->setStyleSheet(QStringLiteral("font-size:9px;color:palette(text);background:transparent;"));
             cardLayout->addWidget(rateLabel);
@@ -1274,7 +1275,8 @@ void MainWindow::refreshInstances(){
         label->setText(active?instanceStateName(active->state):QStringLiteral("No active Instance"));
     if(auto* label=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
         const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
-        label->setText(!active?QStringLiteral("No active Instance"):QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second));
+        const bool hasStats=active&&(active->coreType==CoreType::Xray||active->coreType==CoreType::SingBox);
+        label->setText(!active?QStringLiteral("No active Instance"):(hasStats?QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second):QStringLiteral("Traffic statistics unavailable for this core")));
     }
     if(profilesOverviewTable_){
         const QString selectedProfileId=profilesOverviewTable_->currentRow()>=0&&profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)
@@ -1483,10 +1485,14 @@ void MainWindow::updateTrafficPresentation(){
     for(const auto& instance:instances){
         const auto totals=trafficCounters_.value(instance.id);
         const auto rates=trafficRates_.value(instance.id);
-        if(auto* label=instanceTrafficTotalsLabels_.value(instance.id,nullptr))
-            label->setText(QStringLiteral("%1 / %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second)));
-        if(auto* label=instanceTrafficRateLabels_.value(instance.id,nullptr))
-            label->setText(QStringLiteral("↑ %1/s     ↓ %2/s").arg(formatTrafficBytes(rates.first),formatTrafficBytes(rates.second)));
+        if(auto* label=instanceTrafficTotalsLabels_.value(instance.id,nullptr)){
+            const bool hasTrafficStats=instance.coreType==CoreType::Xray||instance.coreType==CoreType::SingBox;
+            label->setText(hasTrafficStats?QStringLiteral("%1 / %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second)):QStringLiteral("N/A"));
+        }
+        if(auto* label=instanceTrafficRateLabels_.value(instance.id,nullptr)){
+            const bool hasTrafficStats=instance.coreType==CoreType::Xray||instance.coreType==CoreType::SingBox;
+            label->setText(hasTrafficStats?QStringLiteral("↑ %1/s     ↓ %2/s").arg(formatTrafficBytes(rates.first),formatTrafficBytes(rates.second)):QStringLiteral("N/A"));
+        }
     }
     if(instanceTable_){
         for(int row=0;row<instanceTable_->rowCount();++row){
@@ -1515,8 +1521,9 @@ void MainWindow::updateTrafficPresentation(){
         ?registry_.find(QUuid(instanceTable_->item(activeRow,0)->data(Qt::UserRole).toString())):nullptr;
     if(auto* label=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
         const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
+        const bool hasStats=active&&(active->coreType==CoreType::Xray||active->coreType==CoreType::SingBox);
         label->setText(!active?QStringLiteral("No active Instance")
-            :QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second));
+            :(hasStats?QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second):QStringLiteral("Traffic statistics unavailable for this core")));
     }
     quint64 aggregateUp=0,aggregateDown=0;
     for(const auto& instance:instances){
@@ -1781,47 +1788,19 @@ void MainWindow::loadProfiles(){if(!profileRepository_||!profileRepository_->isO
 void MainWindow::duplicateSelectedProfile(){
     const QUuid sourceId=activeProfileId();if(sourceId.isNull()||!profileRepository_)return;
     const auto profiles=profileRepository_->profiles();
-    const auto profileIt=std::find_if(profiles.cbegin(),profiles.cend(),[&](const Profile& p){return p.id==sourceId;});
+    const auto profileIt=std::find_if(profiles.cbegin(),profiles.cend(),[&](const Profile& profile){return profile.id==sourceId;});
     if(profileIt==profiles.cend())return;
-    Profile copy;copy.name=profileIt->name+QStringLiteral(" Copy");
-    if(!profileRepository_->saveProfile(copy)){QMessageBox::warning(this,QStringLiteral("Duplicate Profile failed"),profileRepository_->lastError());return;}
-    QHash<QUuid,QUuid> subscriptionIds;
-    for(auto subscription:profileRepository_->subscriptions(sourceId)){
-        const QUuid oldId=subscription.id;subscription.id=QUuid::createUuid();subscription.profileId=copy.id;
-        if(!profileRepository_->saveSubscription(subscription)){QMessageBox::warning(this,QStringLiteral("Duplicate subscription failed"),profileRepository_->lastError());return;}
-        subscriptionIds.insert(oldId,subscription.id);
+    Profile copy;
+    const QString copyName=profileIt->name+QStringLiteral(" Copy");
+    if(!profileRepository_->duplicateProfile(sourceId,copyName,&copy)){
+        QMessageBox::warning(this,QStringLiteral("Duplicate Profile failed"),profileRepository_->lastError());return;
     }
-    const auto sourceServers=profileRepository_->servers(sourceId);
-    QHash<QUuid,QUuid> serverIds;
-    for(const auto& server:sourceServers)serverIds.insert(server.id,QUuid::createUuid());
-    for(const auto& original:sourceServers){
-        Server duplicated=original;duplicated.id=serverIds.value(original.id);duplicated.profileId=copy.id;
-        if(!duplicated.subscriptionId.isNull())duplicated.subscriptionId=subscriptionIds.value(duplicated.subscriptionId);
-        if(duplicated.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0)
-            duplicated.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{}}}).toJson(QJsonDocument::Compact));
-        if(!profileRepository_->saveServer(duplicated)){QMessageBox::warning(this,QStringLiteral("Duplicate server failed"),profileRepository_->lastError());return;}
+    addProfileTab(copy);
+    refreshInstances();
+    for(int tab=0;workspaceTabs_&&tab<workspaceTabs_->count();++tab){
+        QWidget* page=workspaceTabs_->widget(tab);
+        if(page&&QUuid(page->property("profileId").toString())==copy.id){workspaceTabs_->setCurrentIndex(tab);break;}
     }
-    for(const auto& original:sourceServers){
-        if(original.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0)continue;
-        QJsonParseError parseError;const auto definition=QJsonDocument::fromJson(original.settingsJson.toUtf8(),&parseError);
-        if(parseError.error!=QJsonParseError::NoError||!definition.isObject())continue;
-        QJsonArray mappedIds;
-        for(const auto& value:definition.object().value(QStringLiteral("serverIds")).toArray()){
-            const QUuid oldId(value.toString());const QUuid mapped=serverIds.value(oldId);
-            if(!mapped.isNull())mappedIds.append(mapped.toString(QUuid::WithoutBraces));
-        }
-        Server duplicated=original;duplicated.id=serverIds.value(original.id);duplicated.profileId=copy.id;
-        duplicated.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),mappedIds}}).toJson(QJsonDocument::Compact));
-        if(!profileRepository_->saveServer(duplicated)){QMessageBox::warning(this,QStringLiteral("Duplicate Chain failed"),profileRepository_->lastError());return;}
-    }
-    addProfileTab(copy);workspaceTabs_->setCurrentIndex(workspaceTabs_->count()-1);
-}
-void MainWindow::editSelectedProfile(){
-    const QUuid id=activeProfileId();if(id.isNull()||!profileRepository_)return;
-    const auto list=profileRepository_->profiles();const auto it=std::find_if(list.cbegin(),list.cend(),[&](const Profile& p){return p.id==id;});if(it==list.cend())return;
-    bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("Rename Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,it->name,&ok);if(!ok)return;
-    Profile updated=*it;updated.name=name;if(!profileRepository_->saveProfile(updated)){QMessageBox::warning(this,QStringLiteral("Cannot rename Profile"),profileRepository_->lastError());return;}
-    for(int i=8;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){workspaceTabs_->setTabText(i,updated.name);if(auto* title=findChild<QLabel*>(QStringLiteral("profileTitle_%1").arg(id.toString(QUuid::WithoutBraces))))title->setText(updated.name);break;}refreshInstances();
 }
 void MainWindow::deleteSelectedProfile(){
     const QUuid id=activeProfileId();if(id.isNull()||!profileRepository_)return;
@@ -1962,7 +1941,28 @@ void MainWindow::addProfileTab(const Profile& profile){
     page->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));const QString key=profile.id.toString(QUuid::WithoutBraces);
     subs->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));profileTables_.insert(key,servers);profilePinnedLists_.insert(key,pinnedList);subscriptionTables_.insert(key,subs);profileServerSearches_.insert(key,serverSearch);profileSubscriptionSearches_.insert(key,subscriptionSearch);
     workspaceTabs_->addTab(page,profile.name);refreshProfileServers(profile.id);refreshProfileSubscriptions(profile.id);refreshInstances();}
-void MainWindow::addProfile(){if(!profileRepository_)return;bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("New Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,{},&ok);if(!ok)return;Profile x;x.name=name;if(!profileRepository_->saveProfile(x)){QMessageBox::warning(this,QStringLiteral("Cannot create Profile"),profileRepository_->lastError());return;}addProfileTab(x);workspaceTabs_->setCurrentIndex(workspaceTabs_->count()-1);}
+void MainWindow::addProfile(){
+    if(!profileRepository_)return;
+    bool ok=false;
+    const QString name=QInputDialog::getText(this,QStringLiteral("New Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,{},&ok);
+    if(!ok)return;
+    Profile profile;profile.name=name;
+    if(!profileRepository_->saveProfile(profile)){QMessageBox::warning(this,QStringLiteral("Cannot create Profile"),profileRepository_->lastError());return;}
+    addProfileTab(profile);
+    refreshInstances();
+    for(int tab=0;workspaceTabs_&&tab<workspaceTabs_->count();++tab){
+        QWidget* page=workspaceTabs_->widget(tab);
+        if(page&&QUuid(page->property("profileId").toString())==profile.id){workspaceTabs_->setCurrentIndex(tab);break;}
+    }
+}
+void MainWindow::editSelectedProfile(){
+    const QUuid id=activeProfileId();if(id.isNull()||!profileRepository_)return;
+    const auto list=profileRepository_->profiles();const auto it=std::find_if(list.cbegin(),list.cend(),[&](const Profile& p){return p.id==id;});if(it==list.cend())return;
+    bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("Rename Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,it->name,&ok);if(!ok)return;
+    Profile updated=*it;updated.name=name;if(!profileRepository_->saveProfile(updated)){QMessageBox::warning(this,QStringLiteral("Cannot rename Profile"),profileRepository_->lastError());return;}
+    for(int i=8;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){workspaceTabs_->setTabText(i,updated.name);if(auto* title=findChild<QLabel*>(QStringLiteral("profileTitle_%1").arg(id.toString(QUuid::WithoutBraces))))title->setText(updated.name);break;}refreshInstances();
+}
+
 QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->currentIndex()==0)return {};return QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());}
 void MainWindow::refreshProfileServers(const QUuid& id){
     if(!profileRepository_)return;const QString key=id.toString(QUuid::WithoutBraces);
