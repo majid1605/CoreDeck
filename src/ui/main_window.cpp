@@ -5,6 +5,7 @@
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
 #include "core/singbox_adapter.h"
+#include "core/external_core_adapter.h"
 #include "core/singbox_config_builder.h"
 #include "core/core_release_manager.h"
 #include "runtime/latency_probe.h"
@@ -1703,7 +1704,7 @@ void MainWindow::editInstanceSettings(Instance value,bool creating){
     QDialog dialog(this);dialog.setWindowTitle(creating?QStringLiteral("Create Instance"):QStringLiteral("Edit Instance"));dialog.resize(620,560);
     auto* outer=new QVBoxLayout(&dialog);auto* form=new QFormLayout;outer->addLayout(form);
     QLineEdit name(&dialog);name.setText(creating?QString():value.name);
-    QComboBox core(&dialog);core.addItem(QStringLiteral("Xray"),static_cast<int>(CoreType::Xray));core.addItem(QStringLiteral("sing-box"),static_cast<int>(CoreType::SingBox));core.addItem(QStringLiteral("External"),static_cast<int>(CoreType::External));core.setCurrentIndex(core.findData(static_cast<int>(value.coreType)));
+    QComboBox core(&dialog);core.addItem(QStringLiteral("Xray"),static_cast<int>(CoreType::Xray));core.addItem(QStringLiteral("sing-box"),static_cast<int>(CoreType::SingBox));core.addItem(QStringLiteral("External (Xray-compatible)"),static_cast<int>(CoreType::External));core.setCurrentIndex(core.findData(static_cast<int>(value.coreType)));
     QSpinBox socks(&dialog),http(&dialog);socks.setRange(1,45535);http.setRange(1,65535);socks.setValue(value.socksPort);http.setValue(value.httpPort);
     QComboBox profiles(&dialog),servers(&dialog);profiles.addItem(QStringLiteral("No Profile selected"),QString());
     for(const auto& p:profileRepository_->profiles())profiles.addItem(p.name,p.id.toString(QUuid::WithoutBraces));
@@ -2260,7 +2261,6 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     const Instance* current=registry_.find(id);if(!current||!repository_||!profileRepository_)return false;
     Instance instance=*current;
     if(instance.state==InstanceState::Running||instance.state==InstanceState::Starting){statusBar()->showMessage(instance.name+QStringLiteral(" is already active."),5000);return false;}
-    if(instance.coreType==CoreType::External){statusBar()->showMessage(QStringLiteral("External core runtime is not configured for this Instance."),7000);return false;}
     if(useCurrentSelection&&instance.chainServerIds.isEmpty()){const QUuid pid=activeProfileId();auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!pid.isNull()&&table&&table->currentRow()>=0){const QUuid serverId(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());instance.profileId=pid;instance.serverId=serverId;}}
     if(instance.profileId.isNull()||(instance.serverId.isNull()&&instance.chainServerIds.isEmpty())){statusBar()->showMessage(instance.name+QStringLiteral(": choose a server or build a chain in a Profile tab first."),8000);return false;}
     const auto available=profileRepository_->servers(instance.profileId);
@@ -2288,13 +2288,13 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
         const QString protocol=server.protocol.toLower();
         const bool xrayProtocol=protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")||protocol==QStringLiteral("shadowsocks")||protocol==QStringLiteral("socks")||protocol==QStringLiteral("http");
         const bool singBoxProtocol=protocol==QStringLiteral("hysteria2")||protocol==QStringLiteral("tuic")||protocol==QStringLiteral("anytls")||protocol==QStringLiteral("naive")||protocol==QStringLiteral("wireguard");
-        if(instance.coreType==CoreType::Xray&&singBoxProtocol){statusBar()->showMessage(instance.name+QStringLiteral(": ")+protocol+QStringLiteral(" requires the sing-box core. Change this Instance's Core in Edit Instance."),10000);return false;}
+        if((instance.coreType==CoreType::Xray||instance.coreType==CoreType::External)&&singBoxProtocol){statusBar()->showMessage(instance.name+QStringLiteral(": ")+protocol+QStringLiteral(" requires the sing-box core. Change this Instance's Core in Edit Instance."),10000);return false;}
         if(instance.coreType==CoreType::SingBox&&xrayProtocol){statusBar()->showMessage(instance.name+QStringLiteral(": ")+protocol+QStringLiteral(" currently requires the Xray core. Change this Instance's Core in Edit Instance."),10000);return false;}
     }
     const QString dataDir=StoragePaths::instanceDirectory(id);
     if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
     QString configPath,executable;QStringList arguments;QStringList validationArguments;QByteArray configBytes;QString apiSecret;bool configWritten=false;
-    if(instance.coreType==CoreType::Xray){
+    if(instance.coreType==CoreType::Xray||instance.coreType==CoreType::External){
         const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
         configPath=dataDir+QStringLiteral("/config.json");configBytes=built.document.toJson(QJsonDocument::Indented);
         const QString overridePath=dataDir+QStringLiteral("/config.override.json");QFile overrideFile(overridePath);
@@ -2305,8 +2305,25 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
             const auto validation=XrayAdapter().validateConfig(configBytes);QString localError;
             if(!validation.valid||!validateLocalInboundPorts(overrideDocument,instance,&localError)){QMessageBox::warning(this,QStringLiteral("Invalid JSON override"),validation.valid?localError:validation.error);return false;}
         }
-        const XrayAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);validationArguments=coreValidationArguments(CoreType::Xray,configPath);
-        if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("Xray not found"),QStringLiteral("Install Xray, place it in PATH, or set COREDECK_XRAY_PATH."));return false;}
+        if(instance.coreType==CoreType::External){
+            const ExternalCoreAdapter adapter;
+            executable=adapter.findExecutable();
+            arguments=adapter.argumentsForConfig(configPath);
+            validationArguments=adapter.validationArgumentsForConfig(configPath);
+            if(executable.isEmpty()){
+                QMessageBox::warning(this,QStringLiteral("External core not configured"),
+                    QStringLiteral("Configure an executable and argument templates in Core Manager. The external runtime must accept Xray-compatible JSON."));
+                return false;
+            }
+            if(arguments.isEmpty()||validationArguments.isEmpty()){
+                QMessageBox::warning(this,QStringLiteral("External core arguments invalid"),
+                    QStringLiteral("Both Run and Validation arguments must contain the {config} placeholder."));
+                return false;
+            }
+        }else{
+            const XrayAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);validationArguments=coreValidationArguments(CoreType::Xray,configPath);
+            if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("Xray not found"),QStringLiteral("Install Xray, place it in PATH, or set COREDECK_XRAY_PATH."));return false;}
+        }
     } else {
         apiSecret=QUuid::createUuid().toString(QUuid::WithoutBraces)+QUuid::createUuid().toString(QUuid::WithoutBraces);
         const auto built=SingBoxConfigBuilder().build(instance,selectedServers,apiSecret);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid sing-box configuration"),built.error);return false;}
