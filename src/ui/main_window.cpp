@@ -430,7 +430,26 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     profileMenu->addAction(removeSubscriptionAction);profileMenu->addAction(refreshSubscriptionsAction);
     serverMenu->addMenu(addServerMenu);
     auto* settingsMenu=menuBar()->addMenu(QStringLiteral("Settings"));
-    settingsMenu->addAction(dnsRoutingAction);settingsMenu->addAction(backupAction);settingsMenu->addAction(restoreAction);
+    auto* appearanceSubmenu=settingsMenu->addMenu(QStringLiteral("Appearance"));
+    for(const auto& option:QList<QPair<QString,QString>>{{QStringLiteral("Follow System"),QStringLiteral("system")},{QStringLiteral("Light Theme"),QStringLiteral("light")},{QStringLiteral("Dark Theme"),QStringLiteral("dark")}}){
+        auto* themeAction=appearanceSubmenu->addAction(option.first);themeAction->setCheckable(true);themeAction->setData(option.second);
+        themeAction->setChecked(startupTheme==option.second);
+        connect(themeAction,&QAction::triggered,this,[this,option]{
+            if(auto* choice=findChild<QComboBox*>(QStringLiteral("themeChoice")))choice->setCurrentIndex(choice->findData(option.second));
+            else{QSettings settings;settings.setValue(QStringLiteral("ui/theme"),option.second);QApplication::setPalette(coreDeckPalette(option.second));}
+        });
+    }
+    auto* coreSettingsSubmenu=settingsMenu->addMenu(QStringLiteral("Cores"));
+    auto* openCoreSettings=coreSettingsSubmenu->addAction(QStringLiteral("Manage Xray / sing-box…"));
+    connect(openCoreSettings,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(4);});
+    auto* networkSettingsSubmenu=settingsMenu->addMenu(QStringLiteral("Network"));
+    networkSettingsSubmenu->addAction(dnsRoutingAction);
+    auto* storageSettingsSubmenu=settingsMenu->addMenu(QStringLiteral("Storage"));
+    storageSettingsSubmenu->addAction(backupAction);storageSettingsSubmenu->addAction(restoreAction);
+    auto* advancedSettingsSubmenu=settingsMenu->addMenu(QStringLiteral("Advanced"));
+    advancedSettingsSubmenu->addAction(editJsonAction);
+    auto* generalSettingsAction=settingsMenu->addAction(QStringLiteral("General Settings…"));
+    connect(generalSettingsAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(7);});
     // Keep the visible menu order predictable and consistent across platforms.
     const QList<QMenu*> orderedMenus{addMenu,fileMenu,editMenu,viewMenu,serverMenu,profileMenu,instancesMenu,toolsMenu,settingsMenu,helpMenu};
     for(auto* menu:orderedMenus)menuBar()->removeAction(menu->menuAction());
@@ -950,7 +969,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         layout->addWidget(heading);layout->addWidget(detail);settingsLayout->addWidget(card);return layout;
     };
     auto* appearanceLayout=makeSettingsCard(QStringLiteral("Appearance"),QStringLiteral("Choose a light, dark or system-matched application palette. Cards, controls and text inherit the active theme."));
-    auto* themeChoice=new QComboBox(settingsPage);
+    auto* themeChoice=new QComboBox(settingsPage);themeChoice->setObjectName(QStringLiteral("themeChoice"));
     themeChoice->addItem(QStringLiteral("System"),QStringLiteral("system"));
     themeChoice->addItem(QStringLiteral("Light"),QStringLiteral("light"));
     themeChoice->addItem(QStringLiteral("Dark"),QStringLiteral("dark"));
