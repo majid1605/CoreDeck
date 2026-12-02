@@ -86,11 +86,14 @@ private slots:
         Instance instance;instance.name=QStringLiteral("Traffic API");instance.socksPort=18080;instance.httpPort=18081;
         Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("traffic.example.org");server.port=443;
         server.settingsJson=QStringLiteral(R"({"password":"secret","sni":"traffic.example.org"})");
-        const auto result=SingBoxConfigBuilder().build(instance,server);
+        const auto result=SingBoxConfigBuilder().build(instance,server,QStringLiteral("unit-test-secret"));
         QVERIFY2(result.ok,qPrintable(result.error));
         const auto controller=result.document.object().value(QStringLiteral("experimental")).toObject()
             .value(QStringLiteral("clash_api")).toObject().value(QStringLiteral("external_controller")).toString();
         QCOMPARE(controller,QStringLiteral("127.0.0.1:38080"));
+        const auto secret=result.document.object().value(QStringLiteral("experimental")).toObject()
+            .value(QStringLiteral("clash_api")).toObject().value(QStringLiteral("secret")).toString();
+        QCOMPARE(secret,QStringLiteral("unit-test-secret"));
     }
 
     void rejectsPortsWithoutRoomForControllerApi() {
