@@ -371,7 +371,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     };
     for(const auto& item:toolbarStyles){auto* choice=toolbarStyleMenu->addAction(item.first);choice->setCheckable(true);styleGroup->addAction(choice);choice->setChecked(savedToolbarStyle==static_cast<int>(item.second));connect(choice,&QAction::triggered,this,[toolbar,style=item.second]{toolbar->setToolButtonStyle(style);QSettings settings;settings.setValue(QStringLiteral("ui/toolbarStyle"),static_cast<int>(style));});}
     auto* hideToolbarAction=toolbarStyleMenu->addAction(QStringLiteral("Hide Toolbar"));connect(hideToolbarAction,&QAction::triggered,this,[toolbar,showToolbarAction]{toolbar->hide();showToolbarAction->setChecked(false);QSettings settings;settings.setValue(QStringLiteral("ui/toolbarVisible"),false);});
-    auto* toolsMenu=menuBar()->addMenu(QStringLiteral("Tools"));auto* coreManagerAction=toolsMenu->addAction(QStringLiteral("Core Manager…"));connect(coreManagerAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(4);});toolsMenu->addSeparator();toolsMenu->addAction(buildChainAction);toolsMenu->addAction(editJsonAction);toolsMenu->addAction(viewLogsAction);toolsMenu->addAction(latencyAction);toolsMenu->addAction(tunnelTestAction);auto* batchTunnelAction=toolsMenu->addAction(QStringLiteral("Test all tunnels in Active Profile"));connect(batchTunnelAction,&QAction::triggered,this,[this]{testAllServerTunnels(activeProfileId());});toolsMenu->addSeparator();auto* dnsRoutingAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DriveNetIcon),QStringLiteral("DNS && Routing…"));connect(dnsRoutingAction,&QAction::triggered,this,[this]{editDnsRouting();});auto* backupAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogSaveButton),QStringLiteral("Backup Data…"));connect(backupAction,&QAction::triggered,this,[this]{backupData();});auto* restoreAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogOpenButton),QStringLiteral("Restore Backup…"));connect(restoreAction,&QAction::triggered,this,[this]{restoreData();});
+    auto* toolsMenu=menuBar()->addMenu(QStringLiteral("Tools"));auto* coreManagerAction=toolsMenu->addAction(QStringLiteral("Core Manager…"));connect(coreManagerAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(4);});toolsMenu->addSeparator();toolsMenu->addAction(editJsonAction);toolsMenu->addAction(viewLogsAction);toolsMenu->addAction(latencyAction);toolsMenu->addAction(tunnelTestAction);auto* batchTunnelAction=toolsMenu->addAction(QStringLiteral("Test all tunnels in Active Profile"));connect(batchTunnelAction,&QAction::triggered,this,[this]{testAllServerTunnels(activeProfileId());});toolsMenu->addSeparator();auto* dnsRoutingAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DriveNetIcon),QStringLiteral("DNS && Routing…"));connect(dnsRoutingAction,&QAction::triggered,this,[this]{editDnsRouting();});auto* backupAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogSaveButton),QStringLiteral("Backup Data…"));connect(backupAction,&QAction::triggered,this,[this]{backupData();});auto* restoreAction=toolsMenu->addAction(style()->standardIcon(QStyle::SP_DialogOpenButton),QStringLiteral("Restore Backup…"));connect(restoreAction,&QAction::triggered,this,[this]{restoreData();});
     auto* helpMenu=menuBar()->addMenu(QStringLiteral("Help"));auto* aboutAction=helpMenu->addAction(QStringLiteral("About CoreDeck"));connect(aboutAction,&QAction::triggered,this,[this]{QMessageBox::about(this,QStringLiteral("About CoreDeck"),QStringLiteral("CoreDeck — independent multi-Instance proxy client\nC++20 · Qt 6 · Xray runtime"));});
     // Consolidate the command menus into the navigation model used by the new shell.
     menuBar()->removeAction(addMenu->menuAction());
@@ -594,7 +594,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     chainLayout->setContentsMargins(18,18,18,18);chainLayout->setSpacing(12);
     auto* chainTitle=new QLabel(QStringLiteral("Proxy Chain Builder"),chainPage);
     chainTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:#e8edf5;"));chainLayout->addWidget(chainTitle);
-    auto* chainIntro=new QLabel(QStringLiteral("Compose an ordered route from multiple enabled servers in the selected Instance's Profile. Drag-and-drop ordering and per-hop selection are available in the chain editor."),chainPage);
+    auto* chainIntro=new QLabel(QStringLiteral("Create a reusable Chain server entry in the selected Profile. Open this editor from Add → Server → Proxy Chain or edit an existing Chain row."),chainPage);
     chainIntro->setWordWrap(true);chainIntro->setStyleSheet(QStringLiteral("color:#8995a5;"));chainLayout->addWidget(chainIntro);
     chainSummary_=new QLabel(QStringLiteral("Select an Instance to inspect its current route."),chainPage);
     chainSummary_->setObjectName(QStringLiteral("chainSummary"));chainSummary_->setWordWrap(true);
@@ -606,7 +606,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     chainLayout->addWidget(chainNodesList_,1);
     auto* chainActions=new QHBoxLayout;
     auto* reloadChainButton=new QPushButton(QStringLiteral("Reload available nodes"),chainPage);
-    auto* saveChainButton=new QPushButton(QStringLiteral("Save chain to selected Instance"),chainPage);
+    auto* saveChainButton=new QPushButton(QStringLiteral("Save Chain to selected Profile"),chainPage);
     saveChainButton->setObjectName(QStringLiteral("primaryButton"));
     connect(reloadChainButton,&QPushButton::clicked,this,[this]{buildChain();});
     connect(saveChainButton,&QPushButton::clicked,this,[this]{saveChainFromPage();});
@@ -1484,10 +1484,11 @@ void MainWindow::refreshProfileServers(const QUuid& id){
     auto* t=profileTables_.value(key,nullptr);if(!t)return;const auto list=profileRepository_->servers(id);
     t->setRowCount(list.size());
     for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);
-        t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.protocol));
-        t->setItem(r,2,new QTableWidgetItem(x.address));t->setItem(r,3,new QTableWidgetItem(QString::number(x.port)));
+        const bool chain=x.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;
+        t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(chain?QStringLiteral("CHAIN"):x.protocol.toUpper()));
+        t->setItem(r,2,new QTableWidgetItem(chain?QStringLiteral("Multi-hop route"):x.address));t->setItem(r,3,new QTableWidgetItem(chain?QStringLiteral("—"):QString::number(x.port)));
         t->setItem(r,4,new QTableWidgetItem(x.enabled?QStringLiteral("Yes"):QStringLiteral("No")));
-        t->setItem(r,5,new QTableWidgetItem(latencyResults_.value(x.id,QStringLiteral("Not tested"))));
+        t->setItem(r,5,new QTableWidgetItem(chain?QStringLiteral("—"):latencyResults_.value(x.id,QStringLiteral("Not tested"))));
         t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));
     }
     if(auto* search=profileServerSearches_.value(key,nullptr))applyTableFilter(t,search->text());
