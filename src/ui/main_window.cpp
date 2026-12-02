@@ -107,6 +107,16 @@ int dashboardCardColumns(int width) {
     constexpr int maximumColumns = 4;
     return qBound(1, (qMax(1, width) + spacing) / (minimumCardWidth + spacing), maximumColumns);
 }
+int dashboardCardWidth(int viewportWidth, int columns) {
+    constexpr int minimumCardWidth = 270;
+    constexpr int maximumCardWidth = 340;
+    constexpr int spacing = 12;
+    constexpr int horizontalMargins = 8;
+    const int safeColumns = qMax(1, columns);
+    const int available = qMax(minimumCardWidth,
+        qMax(1, viewportWidth) - spacing * (safeColumns - 1) - horizontalMargins);
+    return qBound(minimumCardWidth, available / safeColumns, maximumCardWidth);
+}
 QPalette coreDeckPalette(const QString& theme) {
     if(theme.compare(QStringLiteral("system"),Qt::CaseInsensitive)==0)
         return QApplication::style()->standardPalette();
@@ -510,6 +520,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* cardGrid=dashboardInstancesGrid_;
     instanceCardsHost->widthChanged=[cardGrid](int width){
         const int columns=dashboardCardColumns(width);
+        const int cardWidth=dashboardCardWidth(width,columns);
         const int previousColumns=cardGrid->columnCount();
         for(int column=0;column<previousColumns;++column)cardGrid->setColumnStretch(column,0);
         QList<QWidget*> cards;
@@ -517,8 +528,15 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
             if(QWidget* widget=item->widget())cards.append(widget);
             delete item;
         }
-        for(qsizetype i=0;i<cards.size();++i)
-            cardGrid->addWidget(cards.at(i),static_cast<int>(i/columns),static_cast<int>(i%columns));
+        for(qsizetype i=0;i<cards.size();++i){
+            QWidget* card=cards.at(i);
+            if(card->objectName()==QStringLiteral("dashboardInstancesEmpty")){
+                cardGrid->addWidget(card,0,0,1,columns);
+            }else{
+                card->setFixedWidth(cardWidth);
+                cardGrid->addWidget(card,static_cast<int>(i/columns),static_cast<int>(i%columns),1,1,Qt::AlignHCenter);
+            }
+        }
         for(int column=0;column<columns;++column)cardGrid->setColumnStretch(column,1);
     };
     dashboardInstancesScroll_->setWidget(instanceCardsHost);
@@ -1135,14 +1153,12 @@ void MainWindow::refreshInstances(){
             card->setObjectName(QStringLiteral("dashboardInstanceCard"));
             card->setCursor(Qt::PointingHandCursor);
             card->setFlat(true);
-            card->setFixedHeight(184);
-            card->setMinimumWidth(250);
-            card->setMaximumWidth(420);
-            card->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+            card->setFixedSize(dashboardCardWidth(dashboardInstancesScroll_->viewport()->width(),columns),184);
+            card->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
             card->setContextMenuPolicy(Qt::CustomContextMenu);
             card->setStyleSheet(QStringLiteral(
-                "QPushButton#dashboardInstanceCard{background-color:palette(button);color:palette(button-text);border:1px solid palette(mid);border-radius:10px;text-align:left;padding:0;}"
-                "QPushButton#dashboardInstanceCard:hover{background-color:palette(alternate-base);border:1px solid palette(highlight);}"
+                "QPushButton#dashboardInstanceCard{background-color:palette(alternate-base);color:palette(button-text);border:1px solid palette(mid);border-radius:10px;text-align:left;padding:0;}"
+                "QPushButton#dashboardInstanceCard:hover{background-color:palette(button);border:1px solid palette(highlight);}"
                 "QPushButton#dashboardInstanceCard:focus{border:1px solid palette(highlight);}"
             ));
             auto* cardLayout=new QVBoxLayout(card);
@@ -1220,14 +1236,15 @@ void MainWindow::refreshInstances(){
                 else if(chosen==autoStart)toggleAutoStart();
                 else if(chosen==remove)removeSelectedInstance();
             });
-            dashboardInstancesGrid_->addWidget(card,static_cast<int>(index/columns),static_cast<int>(index%columns));
+            dashboardInstancesGrid_->addWidget(card,static_cast<int>(index/columns),static_cast<int>(index%columns),1,1,Qt::AlignHCenter);
             dashboardInstancesGrid_->setColumnStretch(static_cast<int>(index%columns),1);
         }
         if(instances.isEmpty()){
             auto* empty=new QLabel(QStringLiteral("No Instances yet. Create an Instance to start a separate proxy environment."),dashboardInstancesScroll_);
+            empty->setObjectName(QStringLiteral("dashboardInstancesEmpty"));
             empty->setAlignment(Qt::AlignCenter);
             empty->setFixedHeight(184);
-            empty->setStyleSheet(QStringLiteral("color:palette(text);background:palette(base);border:1px dashed palette(mid);border-radius:8px;"));
+            empty->setStyleSheet(QStringLiteral("color:palette(text);background:palette(alternate-base);border:1px dashed palette(mid);border-radius:8px;"));
             dashboardInstancesGrid_->addWidget(empty,0,0,1,columns);
         }
     }
