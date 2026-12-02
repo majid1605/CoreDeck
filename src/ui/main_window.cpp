@@ -297,7 +297,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         }
     }
     networkManager_=new QNetworkAccessManager(this);
-    trafficNetworkManager_=new QNetworkAccessManager(this);trafficNetworkManager_->setProxy(QNetworkProxy::NoProxy);
+    trafficNetworkManager_=new QNetworkAccessManager(this);trafficNetworkManager_->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
     auto* toolbar=addToolBar(QStringLiteral("CoreDeck"));
     toolbar->setObjectName(QStringLiteral("primaryToolBar"));
     toolbar->setMovable(false);
@@ -1479,7 +1479,7 @@ void MainWindow::startSingBoxTrafficStream(const Instance& instance){
     request.setRawHeader("Accept","application/json");
     QNetworkReply* reply=trafficNetworkManager_->get(request);
     trafficReplies_.insert(instance.id,reply);
-    trafficBuffers_.insert(instance.id,{});
+    trafficBuffers_.insert(instance.id,QByteArray{});
     connect(reply,&QNetworkReply::readyRead,this,[this,id=instance.id,reply]{
         if(trafficReplies_.value(id)!=reply)return;
         auto buffer=trafficBuffers_.find(id);
