@@ -72,6 +72,37 @@ private slots:
         QVERIFY(second != first);
     }
 
+    void removesStoppedProcessAndReleasesInstanceEntry() {
+        const QString fixture = qEnvironmentVariable("COREDECK_PROCESS_FIXTURE");
+        QVERIFY2(!fixture.isEmpty(), "Process fixture path was not provided by CTest.");
+        CoreProcessManager manager;
+        const QUuid id = QUuid::createUuid();
+        auto* process = manager.start(id, fixture, {});
+        QVERIFY(process);
+        QTRY_COMPARE_WITH_TIMEOUT(process->state(), InstanceState::Running, 5000);
+        QVERIFY(manager.stop(id, 100));
+        QTRY_COMPARE_WITH_TIMEOUT(process->state(), InstanceState::Stopped, 5000);
+        QVERIFY(manager.remove(id));
+        QCOMPARE(manager.count(), 0);
+        QVERIFY(manager.find(id) == nullptr);
+    }
+
+    void refusesToRemoveLiveProcess() {
+        const QString fixture = qEnvironmentVariable("COREDECK_PROCESS_FIXTURE");
+        QVERIFY2(!fixture.isEmpty(), "Process fixture path was not provided by CTest.");
+        CoreProcessManager manager;
+        const QUuid id = QUuid::createUuid();
+        auto* process = manager.start(id, fixture, {});
+        QVERIFY(process);
+        QTRY_COMPARE_WITH_TIMEOUT(process->state(), InstanceState::Running, 5000);
+        QVERIFY(!manager.remove(id));
+        QCOMPARE(manager.count(), 1);
+        QVERIFY(manager.stop(id, 100));
+        QTRY_COMPARE_WITH_TIMEOUT(process->state(), InstanceState::Stopped, 5000);
+        QVERIFY(manager.remove(id));
+        QCOMPARE(manager.count(), 0);
+    }
+
     void userStopIsNotReportedAsCrash() {
         const QString fixture = qEnvironmentVariable("COREDECK_PROCESS_FIXTURE");
         QVERIFY2(!fixture.isEmpty(), "Process fixture path was not provided by CTest.");
