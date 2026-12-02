@@ -2513,11 +2513,25 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
             report.append(QStringLiteral("FAIL  %1 — cannot write temporary config: %2").arg(server.name,configFile.errorString()));++failed;++completed;continue;
         }
         configFile.close();
-        QProcess check;check.start(executable,coreValidationArguments(probe.coreType,configPath));
-        if(!check.waitForStarted(3000)||!check.waitForFinished(12000)||check.exitStatus()!=QProcess::NormalExit||check.exitCode()!=0){
-            if(check.state()!=QProcess::NotRunning){check.kill();check.waitForFinished();}
-            const QString detail=QString::fromLocal8Bit(check.readAllStandardOutput()+check.readAllStandardError()).trimmed();
-            report.append(QStringLiteral("FAIL  %1 — %2 rejected config: %3").arg(server.name,coreTypeName(probe.coreType),detail));++failed;++completed;continue;
+        QProcess check;check.setProcessChannelMode(QProcess::MergedChannels);
+        check.start(executable,coreValidationArguments(probe.coreType,configPath));
+        const bool checkStarted=check.waitForStarted(3000);
+        bool checkFinished=false;
+        if(checkStarted){
+            QElapsedTimer validationTimer;validationTimer.start();
+            while(check.state()!=QProcess::NotRunning&&validationTimer.elapsed()<12000&&!progress.wasCanceled()){
+                check.waitForFinished(100);
+                QCoreApplication::processEvents();
+            }
+            checkFinished=check.state()==QProcess::NotRunning;
+        }
+        if(!checkStarted||!checkFinished||check.exitStatus()!=QProcess::NormalExit||check.exitCode()!=0||progress.wasCanceled()){
+            if(check.state()!=QProcess::NotRunning){check.kill();check.waitForFinished(1000);}
+            QString detail=QString::fromLocal8Bit(check.readAll()).trimmed();
+            if(detail.isEmpty())detail=progress.wasCanceled()?QStringLiteral("cancelled"):check.errorString();
+            report.append(QStringLiteral("%1  %2 — %3 config validation: %4")
+                .arg(progress.wasCanceled()?QStringLiteral("CANCEL"):QStringLiteral("FAIL"),server.name,coreTypeName(probe.coreType),detail));
+            ++failed;++completed;progress.setValue(completed);continue;
         }
         QProcess core;core.setProcessChannelMode(QProcess::MergedChannels);core.start(executable,arguments);
         if(!core.waitForStarted(3000)){
