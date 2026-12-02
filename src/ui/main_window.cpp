@@ -837,7 +837,28 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
                 item->style()->unpolish(item);item->style()->polish(item);item->update();
             }
             callback();
-        });sidebarLayout->addWidget(button);return button;
+        });
+        button->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(button,&QWidget::customContextMenuRequested,this,[this,button](const QPoint& point){
+            const QString section=button->objectName();QMenu menu(this);
+            QAction* add=nullptr;QAction* startAll=nullptr;QAction* stopAll=nullptr;QAction* open=nullptr;QAction* import=nullptr;QAction* settings=nullptr;
+            if(section==QStringLiteral("navDashboard")||section==QStringLiteral("navInstances")){
+                add=menu.addAction(QStringLiteral("New Instance…"));menu.addSeparator();startAll=menu.addAction(QStringLiteral("Start All"));stopAll=menu.addAction(QStringLiteral("Stop All"));
+            }else if(section==QStringLiteral("navProfiles")){
+                add=menu.addAction(QStringLiteral("New Profile…"));open=menu.addAction(QStringLiteral("Open Profile Manager"));
+            }else if(section==QStringLiteral("navServers")){
+                add=menu.addAction(QStringLiteral("Add Server…"));import=menu.addAction(QStringLiteral("Import Links…"));
+            }else if(section==QStringLiteral("navSettings")){
+                settings=menu.addAction(QStringLiteral("Open Settings"));open=menu.addAction(QStringLiteral("Open Core Manager"));
+            }
+            const auto* chosen=menu.exec(button->mapToGlobal(point));if(!chosen)return;
+            if(chosen==add){if(section==QStringLiteral("navDashboard")||section==QStringLiteral("navInstances"))addInstance();else if(section==QStringLiteral("navProfiles"))addProfile();else if(section==QStringLiteral("navServers"))addServer();}
+            else if(chosen==startAll)startAllInstances();else if(chosen==stopAll)stopAllInstances();
+            else if(chosen==import)importServerLinks();
+            else if(chosen==settings)workspaceTabs_->setCurrentIndex(7);
+            else if(chosen==open)workspaceTabs_->setCurrentIndex(section==QStringLiteral("navSettings")?4:2);
+        });
+        sidebarLayout->addWidget(button);return button;
     };
     auto* dashboardNav=addNavigationButton(QStringLiteral("Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
     auto* instancesNav=addNavigationButton(QStringLiteral("Instances  ▾"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
@@ -1093,7 +1114,7 @@ void MainWindow::refreshInstances(){
             auto* name=new QLabel(instance.name,card);
             name->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;color:palette(window-text);background:transparent;"));
             auto* state=new QLabel(instanceStateName(instance.state).toUpper(),card);
-            const QString stateColor=instance.state==InstanceState::Running?QStringLiteral("#65d18a"):(instance.state==InstanceState::Failed?QStringLiteral("#ef8994"):(instance.state==InstanceState::Starting||instance.state==InstanceState::Stopping?QStringLiteral("#e1bd69"):QStringLiteral("#a3afbf")));
+            const bool darkTheme=QApplication::palette().color(QPalette::Window).lightness()<128;const QString stateColor=instance.state==InstanceState::Running?(darkTheme?QStringLiteral("#65d18a"):QStringLiteral("#21834b")):(instance.state==InstanceState::Failed?(darkTheme?QStringLiteral("#ef8994"):QStringLiteral("#b33442")):((instance.state==InstanceState::Starting||instance.state==InstanceState::Stopping)?(darkTheme?QStringLiteral("#e1bd69"):QStringLiteral("#95640f")):QStringLiteral("palette(text)")));
             state->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;background:transparent;").arg(stateColor));
             titleRow->addWidget(name);titleRow->addStretch();titleRow->addWidget(state);cardLayout->addLayout(titleRow);
             auto* profileLabel=new QLabel(QStringLiteral("PROFILE  ·  %1").arg(profileName),card);
