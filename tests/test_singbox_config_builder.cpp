@@ -82,6 +82,24 @@ private slots:
         QCOMPARE(second.value(QStringLiteral("detour")).toString(),QStringLiteral("chain-0"));
         QCOMPARE(result.document.object().value(QStringLiteral("route")).toObject().value(QStringLiteral("final")).toString(),QStringLiteral("proxy"));
     }
+    void exposesLoopbackTrafficControllerOnReservedApiPort() {
+        Instance instance;instance.name=QStringLiteral("Traffic API");instance.socksPort=18080;instance.httpPort=18081;
+        Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("traffic.example.org");server.port=443;
+        server.settingsJson=QStringLiteral(R"({"password":"secret","sni":"traffic.example.org"})");
+        const auto result=SingBoxConfigBuilder().build(instance,server);
+        QVERIFY2(result.ok,qPrintable(result.error));
+        const auto controller=result.document.object().value(QStringLiteral("experimental")).toObject()
+            .value(QStringLiteral("clash_api")).toObject().value(QStringLiteral("external_controller")).toString();
+        QCOMPARE(controller,QStringLiteral("127.0.0.1:38080"));
+    }
+
+    void rejectsPortsWithoutRoomForControllerApi() {
+        Instance instance;instance.name=QStringLiteral("Invalid API port");instance.socksPort=45536;instance.httpPort=45537;
+        Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("traffic.example.org");server.port=443;
+        server.settingsJson=QStringLiteral(R"({"password":"secret"})");
+        QVERIFY(!SingBoxConfigBuilder().build(instance,server).ok);
+    }
+
     void validatesRequiredInboundAndProxyRoute() {
         const QByteArray valid=R"({"inbounds":[{"type":"socks"}],"outbounds":[{"type":"hysteria2","tag":"proxy"}],"route":{"final":"proxy"}})";
         QVERIFY(SingBoxAdapter().validateConfig(valid).valid);
