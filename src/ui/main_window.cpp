@@ -1030,11 +1030,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
 
     auto [coresSettingsSectionPage,coresSettingsSectionLayout]=makeSection(QStringLiteral("Cores"));
     auto* coreSettingsLayout=makeSettingsCard(coresSettingsSectionPage,coresSettingsSectionLayout,QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray and sing-box versions, executable paths, installation and validation."));
-    auto* defaultCoreChoice=new QComboBox(coresPage);defaultCoreChoice->setObjectName(QStringLiteral("defaultCoreChoice"));
+    auto* defaultCoreChoice=new QComboBox(coresSettingsSectionPage);defaultCoreChoice->setObjectName(QStringLiteral("defaultCoreChoice"));
     defaultCoreChoice->addItem(QStringLiteral("Xray"),static_cast<int>(CoreType::Xray));defaultCoreChoice->addItem(QStringLiteral("sing-box"),static_cast<int>(CoreType::SingBox));
     QSettings corePreferences;const int preferredCore=corePreferences.value(QStringLiteral("cores/defaultType"),static_cast<int>(CoreType::Xray)).toInt();
     defaultCoreChoice->setCurrentIndex(qMax(0,defaultCoreChoice->findData(preferredCore)));
-    coreSettingsLayout->addWidget(new QLabel(QStringLiteral("Default Core for new Instances"),coresPage));coreSettingsLayout->addWidget(defaultCoreChoice);
+    coreSettingsLayout->addWidget(new QLabel(QStringLiteral("Default Core for new Instances"),coresSettingsSectionPage));coreSettingsLayout->addWidget(defaultCoreChoice);
     connect(defaultCoreChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[defaultCoreChoice](int index){QSettings settings;settings.setValue(QStringLiteral("cores/defaultType"),defaultCoreChoice->itemData(index).toInt());});
 
     auto* openCoreSettingsButton=new QPushButton(QStringLiteral("Open Core Manager"),coresSettingsSectionPage);
