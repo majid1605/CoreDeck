@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QHostAddress>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -153,7 +154,7 @@ private slots:
         QVERIFY(!apiReply->isFinished());
 
         QTcpServer localHttpServer;
-        QVERIFY(localHttpServer.listen(QStringLiteral("127.0.0.1"), 0));
+        QVERIFY(localHttpServer.listen(QHostAddress::LocalHost, 0));
         const QByteArray payload(512 * 1024, 'x');
         connect(&localHttpServer, &QTcpServer::newConnection, &localHttpServer, [&] {
             while (localHttpServer.hasPendingConnections()) {
