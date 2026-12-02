@@ -2530,7 +2530,8 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
             QString detail=QString::fromLocal8Bit(check.readAll()).trimmed();
             if(detail.isEmpty())detail=progress.wasCanceled()?QStringLiteral("cancelled"):check.errorString();
             report.append(QStringLiteral("%1  %2 — %3 config validation: %4")
-                .arg(progress.wasCanceled()?QStringLiteral("CANCEL"):QStringLiteral("FAIL"),server.name,coreTypeName(probe.coreType),detail));
+                .arg(progress.wasCanceled()?QStringLiteral("CANCEL"):QStringLiteral("FAIL"))
+                .arg(server.name).arg(coreTypeName(probe.coreType)).arg(detail));
             ++failed;++completed;progress.setValue(completed);continue;
         }
         QProcess core;core.setProcessChannelMode(QProcess::MergedChannels);core.start(executable,arguments);
