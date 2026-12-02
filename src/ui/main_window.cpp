@@ -1269,6 +1269,17 @@ void MainWindow::editInstanceSettings(Instance value,bool creating){
     if(dialog.exec()!=QDialog::Accepted)return;
     value.name=name.text().trimmed();value.coreType=static_cast<CoreType>(core.currentData().toInt());value.socksPort=static_cast<quint16>(socks.value());value.httpPort=static_cast<quint16>(http.value());value.autoStart=autoStart.isChecked();value.profileId=selectedProfile();value.serverId=QUuid(servers.currentData().toString());value.chainServerIds.clear();for(int i=0;i<chainList->count();++i)if(chainList->item(i)->checkState()==Qt::Checked)value.chainServerIds.append(QUuid(chainList->item(i)->data(Qt::UserRole).toString()));
     if(value.profileId.isNull()){value.serverId={};value.chainServerIds.clear();}else if(!value.chainServerIds.isEmpty())value.serverId=value.chainServerIds.last();
+    const Instance* previousInstance=creating?nullptr:registry_.find(value.id);
+    const bool profileAssignmentChanged=creating||!previousInstance||previousInstance->profileId!=value.profileId;
+    if(profileAssignmentChanged&&!value.profileId.isNull()){
+        for(const auto& existing:registry_.all()){
+            if(existing.id!=value.id&&existing.profileId==value.profileId){
+                QMessageBox::warning(this,QStringLiteral("Profile already has an Instance"),
+                    QStringLiteral("Profile '%1' already has Instance '%2'. Each Profile can be assigned to only one Instance.").arg(profileRepository_->profiles().isEmpty()?QStringLiteral("Selected"):QStringLiteral("Selected"),existing.name));
+                return;
+            }
+        }
+    }
     if(creating){QString error;if(!registry_.add(value,&error)){QMessageBox::warning(this,QStringLiteral("Invalid Instance"),error);return;}if(!repository_->save(value)){registry_.remove(value.id);QMessageBox::critical(this,QStringLiteral("Database error"),repository_->lastError());return;}}
     else{const Instance* old=registry_.find(value.id);if(!old)return;const Instance previous=*old;QString error;if(!registry_.update(value,&error)){QMessageBox::warning(this,QStringLiteral("Invalid Instance settings"),error);return;}if(!repository_->save(value)){registry_.update(previous);QMessageBox::critical(this,QStringLiteral("Cannot save Instance"),repository_->lastError());return;}}
     refreshInstances();
@@ -1316,6 +1327,43 @@ void MainWindow::addProfileTab(const Profile& profile){
     auto* deleteProfileButton=new QPushButton(QStringLiteral("Delete"),page);deleteProfileButton->setObjectName(QStringLiteral("dangerButton"));
     profileHeader->addWidget(renameProfileButton);profileHeader->addWidget(duplicateProfileButton);profileHeader->addWidget(deleteProfileButton);
     outer->addLayout(profileHeader);
+    auto* assignedInstanceCard=new QPushButton(QStringLiteral("No Instance assigned — click to create one"),page);
+    assignedInstanceCard->setObjectName(QStringLiteral("profileAssignedInstanceCard"));
+    assignedInstanceCard->setMinimumHeight(64);assignedInstanceCard->setCursor(Qt::PointingHandCursor);
+    assignedInstanceCard->setContextMenuPolicy(Qt::CustomContextMenu);
+    assignedInstanceCard->setStyleSheet(QStringLiteral("QPushButton#profileAssignedInstanceCard{text-align:left;padding:12px 15px;background:#202a37;color:#e5eaf2;border:1px solid #39485a;border-radius:8px;font-weight:600;}QPushButton#profileAssignedInstanceCard:hover{background:#263447;border-color:#587da8;}"));
+    assignedInstanceCard->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));
+    connect(assignedInstanceCard,&QPushButton::clicked,this,[this,assignedInstanceCard]{
+        const QUuid id(assignedInstanceCard->property("instanceId").toString());
+        if(id.isNull()){
+            const QUuid profileId(assignedInstanceCard->property("profileId").toString());
+            for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==profileId){workspaceTabs_->setCurrentIndex(tab);break;}
+            addInstance();return;
+        }
+        for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return;}
+    });
+    connect(assignedInstanceCard,&QWidget::customContextMenuRequested,this,[this,assignedInstanceCard](const QPoint& point){
+        const QUuid id(assignedInstanceCard->property("instanceId").toString());
+        const QUuid profileId(assignedInstanceCard->property("profileId").toString());
+        QMenu menu(this);
+        if(id.isNull()){
+            auto* create=menu.addAction(QStringLiteral("Create Instance for this Profile…"));
+            if(menu.exec(assignedInstanceCard->mapToGlobal(point))==create){
+                for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==profileId){workspaceTabs_->setCurrentIndex(tab);break;}
+                addInstance();
+            }
+            return;
+        }
+        const Instance* instance=registry_.find(id);if(!instance)return;
+        auto select=[this,id]{for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return true;}return false;};
+        auto* start=menu.addAction(QStringLiteral("Start"));auto* stop=menu.addAction(QStringLiteral("Stop"));auto* restart=menu.addAction(QStringLiteral("Restart"));menu.addSeparator();
+        auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));auto* logs=menu.addAction(QStringLiteral("View Logs"));auto* remove=menu.addAction(QStringLiteral("Remove Instance"));
+        start->setEnabled(instance->state==InstanceState::Stopped||instance->state==InstanceState::Failed);
+        stop->setEnabled(instance->state==InstanceState::Running||instance->state==InstanceState::Starting);
+        const auto* chosen=menu.exec(assignedInstanceCard->mapToGlobal(point));if(!chosen||!select())return;
+        if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==remove)removeSelectedInstance();
+    });
+    outer->addWidget(assignedInstanceCard);
     connect(renameProfileButton,&QPushButton::clicked,this,[this]{editSelectedProfile();});
     connect(duplicateProfileButton,&QPushButton::clicked,this,[this]{duplicateSelectedProfile();});
     connect(deleteProfileButton,&QPushButton::clicked,this,[this]{deleteSelectedProfile();});
