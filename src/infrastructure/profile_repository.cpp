@@ -99,7 +99,7 @@ bool ProfileRepository::setServerPinned(const QUuid& id,bool pinned){
     if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
     QSqlQuery query(database_);
     if(pinned){
-        query.prepare(QStringLiteral("UPDATE servers SET is_pinned=1,pinned_order=(SELECT COALESCE(MAX(pinned_order),-1)+1 FROM servers WHERE profile_id=(SELECT profile_id FROM servers WHERE id=:id)),updated_at=CURRENT_TIMESTAMP WHERE id=:id"));
+        query.prepare(QStringLiteral("UPDATE servers SET is_pinned=1,pinned_order=(SELECT COALESCE(MAX(pinned_order),-1)+1 FROM servers WHERE is_pinned=1 AND profile_id=(SELECT profile_id FROM servers WHERE id=:id)),updated_at=CURRENT_TIMESTAMP WHERE id=:id"));
     }else{
         query.prepare(QStringLiteral("UPDATE servers SET is_pinned=0,pinned_order=0,updated_at=CURRENT_TIMESTAMP WHERE id=:id"));
     }
@@ -136,6 +136,7 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
     existing.bindValue(QStringLiteral(":id"),subscriptionId.toString(QUuid::WithoutBraces));
     if(!existing.exec()){lastError_=existing.lastError().text();database_.rollback();return false;}
     while(existing.next())pinnedState.insert(QUuid(existing.value(0).toString()),qMakePair(existing.value(1).toBool(),existing.value(2).toInt()));
+    existing.finish();
     QSqlQuery remove(database_);remove.prepare(QStringLiteral("DELETE FROM servers WHERE subscription_id=:id"));remove.bindValue(QStringLiteral(":id"),subscriptionId.toString(QUuid::WithoutBraces));
     if(!remove.exec()){lastError_=remove.lastError().text();database_.rollback();return false;}
     for(auto server:list){
