@@ -3,6 +3,10 @@
 #include <QTest>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <algorithm>
 using namespace coredeck;
 class ProfileRepositoryTests final : public QObject {
     Q_OBJECT
@@ -67,6 +71,18 @@ private slots:
         QSqlDatabase::removeDatabase(verifyConnection);
     }
     void rejectsUnsafeSubscriptionUrl(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Test");QVERIFY(r.saveProfile(p));Subscription s;s.profileId=p.id;s.name=QStringLiteral("Bad");s.url=QStringLiteral("file:///etc/passwd");QVERIFY(!r.saveSubscription(s));}
+
+    void storesProxyChainAsAProfileServerEntry(){
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("chain-entry.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        Profile profile;profile.name=QStringLiteral("Chain workspace");QVERIFY(repository.saveProfile(profile));
+        Server first;first.profileId=profile.id;first.name=QStringLiteral("Hop one");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("one.example.net");first.port=443;QVERIFY(repository.saveServer(first));
+        Server second;second.profileId=profile.id;second.name=QStringLiteral("Hop two");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("two.example.net");second.port=443;QVERIFY(repository.saveServer(second));
+        Server chain;chain.profileId=profile.id;chain.name=QStringLiteral("Office route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
+        chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces),second.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
+        QVERIFY2(repository.saveServer(chain),qPrintable(repository.lastError()));
+        const auto entries=repository.servers(profile.id);QCOMPARE(entries.size(),3);const auto saved=std::find_if(entries.cbegin(),entries.cend(),[&](const Server& item){return item.id==chain.id;});
+        QVERIFY(saved!=entries.cend());QCOMPARE(saved->protocol,QStringLiteral("chain"));QCOMPARE(QJsonDocument::fromJson(saved->settingsJson.toUtf8()).object().value(QStringLiteral("serverIds")).toArray().size(),2);
+    }
 
     void persistsPinnedServersAndTheirOrder(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("pinned.sqlite"));
