@@ -34,6 +34,7 @@
 - [x] INS-008 — Start/Stop و Start All/Stop All.
 - [x] INS-009 — مدیریت مستقل فرایند Core و گزارش خطا.
 - [x] INS-010 — نمایش و نگهداری Log اختصاصی Instance.
+- [~] INS-011 — حذف Instance با تأیید کاربر، آزادسازی ورودی ProcessManager و پاک‌سازی پوشه مستقل Config/Log؛ تست‌های حذف Process افزوده شده‌اند و CI تغییرات جدید هنوز تأیید نشده است (2026-12-02).
 
 ### Coreها و ساخت کانفیگ
 - [x] CORE-001 — قرارداد Core Adapter و کشف فایل اجرایی Xray.
@@ -47,6 +48,7 @@
 - [x] CORE-009 — ویرایش Raw JSON برای Xray با اعتبارسنجی و حفظ فیلدهای ناشناخته.
 - [ ] CORE-010 — پشتیبانی کامل و قابل آزمون از External Core Adapterها.
 - [x] CORE-011 — بررسی و تکمیل پشتیبانی Chain در Coreهای مختلف؛ Xray و sing-box هر دو Chain چندمرحله‌ای را تولید و با باینری واقعی اعتبارسنجی می‌کنند. شواهد: CI run `46850183540`، هر دو سیستم‌عامل موفق (2026-12-02).
+- [~] CORE-012 — اعتبارسنجی واقعی کانفیگ تولیدشده Xray و sing-box با Process غیرهم‌زمان پیش از Launch؛ Start All رابط کاربری را برای اعتبارسنجی متوقف نمی‌کند، Timeout پانزده‌ثانیه‌ای و لغو Validation با Stop/Restart پیاده‌سازی شده؛ تست انتخاب آرگومان‌ها افزوده شده و CI هنوز تأیید نشده است (2026-12-02).
 
 ### Profile، Server و Subscription
 - [x] PRF-001 — ذخیره‌سازی مستقل Profile و Server.
@@ -251,6 +253,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - [ ] QA-011 — ثبت تصمیم‌های معماری مهم در `docs/DECISIONS.md`.
 - [ ] QA-012 — ثبت دستورهای Build، Test و Portable در مستندات پروژه.
 - [ ] QA-013 — هر مرحله در Commit مستقل با پیام روشن روی `master` ثبت شود؛ هیچ مرحله‌ای بدون تست مربوطه Done نشود.
+- [~] QA-014 — تست واحد وضعیت مجاز Start/Stop/Restart، انتخاب فرمان Validation برای هر Core و حذف امن Process متوقف‌شده افزوده شد؛ اجرای Linux/Windows CI برای این Commitها هنوز بررسی نشده است (2026-12-02).
 
 ---
 
@@ -317,3 +320,4 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - 2026-12-02 — ایجاد Master Task Tracker بر اساس Roadmap و Architecture موجود و الزامات جدید Dashboard، Profile، Sidebar، Context Menu، Chain، Pin، Instance Assignment، Settings، JSON Editor و Theme.
 - 2026-12-02 — تأیید MODEL-001..008 و CORE-011/CHAIN-014 با تست‌های Repository، Migration و smoke validation واقعی Xray/sing-box؛ ثبت CI موفق برای Linux/Windows و Portable؛ اصلاح Architecture و Roadmap.
 - 2026-12-02 — افزودن DASH-012 برای ابعاد ثابت و Responsive کارت‌ها، رنگ وابسته به Theme و تست واحد `dashboard_layout`؛ Linux/Windows CI، 17/17 تست و هر دو Portable Workflow موفق. تأیید بصری Dashboard همچنان در انتظار اجرای واقعی کاربر است.
+- 2026-12-02 — اصلاح Refresh تکی Subscription، یکپارچه‌سازی وضعیت Actionهای Instance، اعتبارسنجی غیرهم‌زمان کانفیگ Xray/sing-box پیش از اجرا، لغو Validation با Stop/Restart، و حذف امن Process/فایل‌های Instance؛ تست‌های واحد جدید ثبت شدند، CI تغییرات جدید در انتظار بررسی است.
