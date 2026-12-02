@@ -1042,7 +1042,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto [coresSettingsSectionPage,coresSettingsSectionLayout]=makeSection(QStringLiteral("Cores"));
     auto* coreSettingsLayout=makeSettingsCard(coresSettingsSectionPage,coresSettingsSectionLayout,QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray, sing-box and Xray-compatible external runtimes, executable paths, installation and validation."));
     auto* defaultCoreChoice=new QComboBox(coresSettingsSectionPage);defaultCoreChoice->setObjectName(QStringLiteral("defaultCoreChoice"));
-    defaultCoreChoice->addItem(QStringLiteral("Xray"),static_cast<int>(CoreType::Xray));defaultCoreChoice->addItem(QStringLiteral("sing-box"),static_cast<int>(CoreType::SingBox));
+    defaultCoreChoice->addItem(QStringLiteral("Xray"),static_cast<int>(CoreType::Xray));defaultCoreChoice->addItem(QStringLiteral("sing-box"),static_cast<int>(CoreType::SingBox));defaultCoreChoice->addItem(QStringLiteral("External (Xray-compatible)"),static_cast<int>(CoreType::External));
     QSettings corePreferences;const int preferredCore=corePreferences.value(QStringLiteral("cores/defaultType"),static_cast<int>(CoreType::Xray)).toInt();
     defaultCoreChoice->setCurrentIndex(qMax(0,defaultCoreChoice->findData(preferredCore)));
     coreSettingsLayout->addWidget(new QLabel(QStringLiteral("Default Core for new Instances"),coresSettingsSectionPage));coreSettingsLayout->addWidget(defaultCoreChoice);
@@ -1700,7 +1700,7 @@ void MainWindow::backupData(){
     }
     QMessageBox::information(this,QStringLiteral("Backup complete"),QStringLiteral("Complete backup saved:\n%1\nIncludes the SQLite database, per-Instance configs/logs and application settings. Keep the .files folder beside the .sqlite file.").arg(path));
 }
-void MainWindow::addInstance(){if(!repository_||!repository_->isOpen())return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::critical(this,QStringLiteral("No free ports"),QStringLiteral("No available adjacent port pair found."));return;}Instance x;x.name=QStringLiteral("New Instance");x.socksPort=pair->socks;x.httpPort=pair->http;QSettings preferences;const int defaultCore=preferences.value(QStringLiteral("cores/defaultType"),static_cast<int>(CoreType::Xray)).toInt();if(defaultCore==static_cast<int>(CoreType::SingBox))x.coreType=CoreType::SingBox;editInstanceSettings(x,true);}
+void MainWindow::addInstance(){if(!repository_||!repository_->isOpen())return;PortAllocator allocator;const auto pair=allocator.findAvailable(registry_.all());if(!pair){QMessageBox::critical(this,QStringLiteral("No free ports"),QStringLiteral("No available adjacent port pair found."));return;}Instance x;x.name=QStringLiteral("New Instance");x.socksPort=pair->socks;x.httpPort=pair->http;QSettings preferences;const int defaultCore=preferences.value(QStringLiteral("cores/defaultType"),static_cast<int>(CoreType::Xray)).toInt();if(defaultCore==static_cast<int>(CoreType::SingBox))x.coreType=CoreType::SingBox;else if(defaultCore==static_cast<int>(CoreType::External))x.coreType=CoreType::External;editInstanceSettings(x,true);}
 void MainWindow::editInstanceSettings(Instance value,bool creating){
     if(!repository_||!profileRepository_)return;
     QDialog dialog(this);dialog.setWindowTitle(creating?QStringLiteral("Create Instance"):QStringLiteral("Edit Instance"));dialog.resize(620,560);
