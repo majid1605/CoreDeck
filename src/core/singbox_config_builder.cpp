@@ -169,7 +169,8 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         {QStringLiteral("outbounds"),outbounds},
         {QStringLiteral("route"),QJsonObject{{QStringLiteral("final"),isWireGuard?QStringLiteral("wg-endpoint"):QStringLiteral("proxy")},{QStringLiteral("auto_detect_interface"),true}}},
         {QStringLiteral("experimental"),QJsonObject{{QStringLiteral("clash_api"),QJsonObject{
-            {QStringLiteral("external_controller"),QStringLiteral("127.0.0.1:%1").arg(static_cast<int>(instance.socksPort)+20000)}
+            {QStringLiteral("external_controller"),QStringLiteral("127.0.0.1:%1").arg(static_cast<int>(instance.socksPort)+20000)},
+            {QStringLiteral("secret"),apiSecret}
         }}}}
     };
     if(isWireGuard)config.insert(QStringLiteral("endpoints"),endpoints);
