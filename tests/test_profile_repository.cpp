@@ -82,7 +82,7 @@ private slots:
         instance.serverId={};QVERIFY2(instances.save(instance),qPrintable(instances.lastError()));
         QVERIFY(!profiles.removeServer(hop.id));QVERIFY(profiles.lastError().contains(QStringLiteral("Proxy Chain")));
         QVERIFY(profiles.removeServer(chain.id));QVERIFY(profiles.removeServer(hop.id));
-        QVERIFY(profiles.removeProfile(profile.id));
+        QVERIFY(instances.remove(instance.id));QVERIFY(profiles.removeProfile(profile.id));
     }
     void rejectsServerWithoutProfile(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Server s;s.name=QStringLiteral("Orphan");s.protocol=QStringLiteral("vless");s.address=QStringLiteral("example.net");s.port=443;QVERIFY(!r.saveServer(s));}
     void deletingProfileCascadesItsServers(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Temporary");QVERIFY(r.saveProfile(p));Server s;s.profileId=p.id;s.name=QStringLiteral("Node");s.protocol=QStringLiteral("vmess");s.address=QStringLiteral("node.example.net");s.port=443;QVERIFY(r.saveServer(s));QVERIFY(r.removeProfile(p.id));QVERIFY(r.servers(p.id).isEmpty());}
