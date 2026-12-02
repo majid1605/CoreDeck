@@ -61,7 +61,7 @@ private slots:
         server.profileId = instance.profileId;
         server.name = QStringLiteral("Local Hysteria2 smoke endpoint");
         server.protocol = QStringLiteral("hysteria2");
-        server.address = QStringLiteral("hy.example.org");
+        server.address = QStringLiteral("127.0.0.1");
         server.port = 443;
         server.settingsJson = QStringLiteral(R"({"password":"smoke-password","sni":"traffic.example.org"})");
 
