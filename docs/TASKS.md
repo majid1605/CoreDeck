@@ -61,6 +61,7 @@
 - [x] PRF-008 — ویرایش، فعال/غیرفعال‌سازی، مرتب‌سازی و منوی زمینه Server.
 - [x] PRF-009 — تکثیر Profile به همراه Subscriptionها و Serverها.
 - [x] PRF-010 — Chain Builder تصویری Xray با ترتیب Hopها و ذخیره تنظیمات برای Instance.
+- [~] PRF-011 — Refresh یا حذف Subscription در صورت استفاده سرورهای آن توسط Instance مستقیم، Chain قدیمی یا Proxy Chain متوقف می‌شود تا ارجاع‌های پایگاه داده شکسته نشوند؛ تست Repository افزوده شده و CI در انتظار بررسی است (2026-12-02).
 
 ### عملیات، تست و تحویل
 - [x] OPS-001 — تست TCP reachability و latency با برچسب‌گذاری صحیح TCP.
@@ -77,6 +78,7 @@
 - [x] OPS-012 — Migration نسخه‌بندی‌شده و تراکنشی Schema.
 - [ ] OPS-013 — تست End-to-End طولانی‌مدت، Crash/Restart soak test و Performance profiling.
 - [ ] OPS-014 — تأیید نهایی Artifactهای انتشار با اجرای واقعی روی سیستم‌های هدف.
+- [~] OPS-015 — Test All Tunnels مسیرهای Proxy Chain را با ترتیب Hopها resolve و با Core متناظر اعتبارسنجی و اجرا می‌کند؛ تست مستقل Resolver افزوده شده و CI در انتظار بررسی است (2026-12-02).
 
 ---
 
@@ -254,6 +256,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - [ ] QA-012 — ثبت دستورهای Build، Test و Portable در مستندات پروژه.
 - [ ] QA-013 — هر مرحله در Commit مستقل با پیام روشن روی `master` ثبت شود؛ هیچ مرحله‌ای بدون تست مربوطه Done نشود.
 - [~] QA-014 — تست واحد وضعیت مجاز Start/Stop/Restart، انتخاب فرمان Validation برای هر Core و حذف امن Process متوقف‌شده افزوده شد؛ اجرای Linux/Windows CI برای این Commitها هنوز بررسی نشده است (2026-12-02).
+- [~] QA-015 — تست‌های Chain Resolver برای مسیر معتبر، Hop گمشده/تکراری/غیرفعال/تودرتو و Profile اشتباه، به‌علاوه تست‌های حفاظت Subscription افزوده شدند؛ CI لینوکس/ویندوز هنوز بررسی نشده است (2026-12-02).
 
 ---
 
@@ -321,3 +324,4 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - 2026-12-02 — تأیید MODEL-001..008 و CORE-011/CHAIN-014 با تست‌های Repository، Migration و smoke validation واقعی Xray/sing-box؛ ثبت CI موفق برای Linux/Windows و Portable؛ اصلاح Architecture و Roadmap.
 - 2026-12-02 — افزودن DASH-012 برای ابعاد ثابت و Responsive کارت‌ها، رنگ وابسته به Theme و تست واحد `dashboard_layout`؛ Linux/Windows CI، 17/17 تست و هر دو Portable Workflow موفق. تأیید بصری Dashboard همچنان در انتظار اجرای واقعی کاربر است.
 - 2026-12-02 — اصلاح Refresh تکی Subscription، یکپارچه‌سازی وضعیت Actionهای Instance، اعتبارسنجی غیرهم‌زمان کانفیگ Xray/sing-box پیش از اجرا، لغو Validation با Stop/Restart، و حذف امن Process/فایل‌های Instance؛ تست‌های واحد جدید ثبت شدند، CI تغییرات جدید در انتظار بررسی است.
+- 2026-12-02 — جلوگیری از شکستن Instance/Chain هنگام Refresh یا حذف Subscription؛ افزودن تأیید حذف Subscription و پشتیبانی Test All Tunnels از Proxy Chain با Core متناظر؛ تست‌های Repository و Resolver افزوده شدند، CI تغییرات جدید در انتظار بررسی است.
