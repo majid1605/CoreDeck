@@ -1028,8 +1028,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(dnsSettingsButton,&QPushButton::clicked,this,[this]{editDnsRouting();});
     networkPageLayout->addStretch();
 
-    auto [coresPage,coresPageLayout]=makeSection(QStringLiteral("Cores"));
-    auto* coreSettingsLayout=makeSettingsCard(coresPage,coresPageLayout,QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray and sing-box versions, executable paths, installation and validation."));
+    auto [coresSettingsSectionPage,coresSettingsSectionLayout]=makeSection(QStringLiteral("Cores"));
+    auto* coreSettingsLayout=makeSettingsCard(coresSettingsSectionPage,coresSettingsSectionLayout,QStringLiteral("Proxy Cores"),QStringLiteral("Manage Xray and sing-box versions, executable paths, installation and validation."));
     auto* defaultCoreChoice=new QComboBox(coresPage);defaultCoreChoice->setObjectName(QStringLiteral("defaultCoreChoice"));
     defaultCoreChoice->addItem(QStringLiteral("Xray"),static_cast<int>(CoreType::Xray));defaultCoreChoice->addItem(QStringLiteral("sing-box"),static_cast<int>(CoreType::SingBox));
     QSettings corePreferences;const int preferredCore=corePreferences.value(QStringLiteral("cores/defaultType"),static_cast<int>(CoreType::Xray)).toInt();
@@ -1037,9 +1037,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     coreSettingsLayout->addWidget(new QLabel(QStringLiteral("Default Core for new Instances"),coresPage));coreSettingsLayout->addWidget(defaultCoreChoice);
     connect(defaultCoreChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[defaultCoreChoice](int index){QSettings settings;settings.setValue(QStringLiteral("cores/defaultType"),defaultCoreChoice->itemData(index).toInt());});
 
-    auto* openCoreSettingsButton=new QPushButton(QStringLiteral("Open Core Manager"),coresPage);
+    auto* openCoreSettingsButton=new QPushButton(QStringLiteral("Open Core Manager"),coresSettingsSectionPage);
     connect(openCoreSettingsButton,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(4);});
-    coreSettingsLayout->addWidget(openCoreSettingsButton);coresPageLayout->addStretch();
+    coreSettingsLayout->addWidget(openCoreSettingsButton);coresSettingsSectionLayout->addStretch();
 
     auto [storagePage,storagePageLayout]=makeSection(QStringLiteral("Storage"));
     auto* dataSettingsLayout=makeSettingsCard(storagePage,storagePageLayout,QStringLiteral("Application Data"),QStringLiteral("Portable data location, SQLite database, Instance configurations, logs and backup files."));
