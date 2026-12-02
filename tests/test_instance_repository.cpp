@@ -13,6 +13,26 @@ private slots:
     void createsDatabaseAndPersistsInstance(){QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("coredeck.sqlite"));QUuid id,profileId,serverId;QList<QUuid> chainIds;bool autoStart=false;{
         InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Instance x;x.name=QStringLiteral("Default");x.socksPort=12080;x.httpPort=12081;x.profileId=profileId=QUuid::createUuid();x.serverId=serverId=QUuid::createUuid();chainIds={QUuid::createUuid(),QUuid::createUuid()};x.chainServerIds=chainIds;x.autoStart=autoStart=true;id=x.id;QVERIFY2(r.save(x),qPrintable(r.lastError()));QCOMPARE(r.all().size(),1);const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->name,QStringLiteral("Default"));QCOMPARE(loaded->coreType,CoreType::Xray);QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);}
         {InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->socksPort,quint16(12080));QCOMPARE(loaded->httpPort,quint16(12081));QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);QCOMPARE(loaded->chainServerIds,chainIds);QCOMPARE(loaded->autoStart,autoStart);QCOMPARE(loaded->dnsJson,QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})"));QCOMPARE(loaded->routingRulesJson,QStringLiteral("[]"));}}
+    void rejectsHttpPortCollidingWithDerivedCoreApiPort(){
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        DatabaseConnection connection(directory.filePath(QStringLiteral("api-port-overlap.sqlite")));
+        QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
+        QSqlQuery create(connection.database());
+        QVERIFY(create.exec(QStringLiteral("CREATE TABLE instances(id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL COLLATE NOCASE UNIQUE,core_type INTEGER NOT NULL DEFAULT 0,socks_port INTEGER NOT NULL,http_port INTEGER NOT NULL,state INTEGER NOT NULL DEFAULT 0,profile_id TEXT NULL,server_id TEXT NULL,chain_json TEXT NOT NULL DEFAULT '[]',auto_start INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,CHECK(socks_port BETWEEN 1 AND 45535),CHECK(http_port BETWEEN 1 AND 65535),CHECK(socks_port <> http_port))")));
+        InstanceRepository repository(connection.database());QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        Instance invalid;invalid.name=QStringLiteral("Overlapping API");invalid.socksPort=18080;invalid.httpPort=38080;
+        QVERIFY(!repository.save(invalid));
+        QSqlQuery directInsert(connection.database());
+        directInsert.prepare(QStringLiteral("INSERT INTO instances(id,name,socks_port,http_port) VALUES(:id,:name,:socks,:http)"));
+        directInsert.bindValue(QStringLiteral(":id"),QUuid::createUuid().toString(QUuid::WithoutBraces));
+        directInsert.bindValue(QStringLiteral(":name"),QStringLiteral("Direct SQL overlap"));
+        directInsert.bindValue(QStringLiteral(":socks"),18080);
+        directInsert.bindValue(QStringLiteral(":http"),38080);
+        QVERIFY(!directInsert.exec());
+        QVERIFY(directInsert.lastError().text().contains(QStringLiteral("Instance API port overlaps"))||
+                directInsert.lastError().text().contains(QStringLiteral("Instance ports overlap")));
+    }
+
     void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);}
     void upgradesLegacyInstanceSchema(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("legacy.sqlite"));
