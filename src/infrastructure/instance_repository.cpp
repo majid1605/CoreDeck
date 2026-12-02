@@ -47,6 +47,14 @@ bool InstanceRepository::initializeSchema(){
     q.bindValue(QStringLiteral(":name"),QStringLiteral("instance_storage_and_runtime_settings"));
     if(!q.exec()){lastError_=q.lastError().text();return false;}
     q.finish();
+    // Keep every existing Instance, but detach duplicate Profile assignments before enforcing 1:1.
+    // The lexicographically first stable ID remains assigned; other Instances retain their own settings/ports.
+    if(!q.exec(QStringLiteral("UPDATE instances SET profile_id=NULL,server_id=NULL,chain_json='[]' WHERE profile_id IS NOT NULL AND id NOT IN (SELECT MIN(id) FROM instances WHERE profile_id IS NOT NULL GROUP BY profile_id)"))){lastError_=q.lastError().text();return false;}
+    if(!q.exec(QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_instances_profile_unique ON instances(profile_id) WHERE profile_id IS NOT NULL"))){lastError_=q.lastError().text();return false;}
+    q.prepare(QStringLiteral("INSERT OR IGNORE INTO schema_migrations(version,name) VALUES(4,:name)"));
+    q.bindValue(QStringLiteral(":name"),QStringLiteral("one_instance_per_profile"));
+    if(!q.exec()){lastError_=q.lastError().text();return false;}
+    q.finish();
     if(!database_.commit()){lastError_=database_.lastError().text();return false;}
     transaction.committed=true;
     return true;
