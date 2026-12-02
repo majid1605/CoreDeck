@@ -962,7 +962,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         if(auto* process=findChild<QLabel*>(QStringLiteral("activeProcessValue")))process->setText(active?instanceStateName(active->state):QStringLiteral("No active Instance"));
         if(auto* traffic=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
             const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
-            traffic->setText(!active?QStringLiteral("No active Instance"):(active->coreType==CoreType::Xray?QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second):QStringLiteral("Traffic statistics unavailable for this core")));
+            traffic->setText(!active?QStringLiteral("No active Instance"):QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second));
         }
         if(chainSummary_){
             if(!active)chainSummary_->setText(QStringLiteral("Select an Instance to inspect its current route."));
@@ -1119,6 +1119,7 @@ void MainWindow::refreshInstances(){
         }
     }
     if(dashboardInstancesGrid_){
+        instanceTrafficTotalsLabels_.clear();instanceTrafficRateLabels_.clear();
         while(QLayoutItem* item=dashboardInstancesGrid_->takeAt(0)){
             if(QWidget* widget=item->widget())widget->deleteLater();
             delete item;
@@ -1170,6 +1171,7 @@ void MainWindow::refreshInstances(){
             auto* metrics=new QHBoxLayout;
             auto addMetric=[&](const QString& heading,const QString& value){
                 auto* metric=new QVBoxLayout;auto* valueLabel=new QLabel(value,card);
+                if(heading==QStringLiteral("UP / DOWN"))instanceTrafficTotalsLabels_.insert(instance.id,valueLabel);
                 valueLabel->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:palette(window-text);background:transparent;"));
                 auto* caption=new QLabel(heading,card);caption->setStyleSheet(QStringLiteral("font-size:8px;color:palette(text);background:transparent;"));
                 metric->addWidget(valueLabel);metric->addWidget(caption);metrics->addLayout(metric);
@@ -1179,6 +1181,7 @@ void MainWindow::refreshInstances(){
             addMetric(QStringLiteral("UP / DOWN"),QStringLiteral("%1 / %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second)));
             cardLayout->addLayout(metrics);
             auto* rateLabel=new QLabel(QStringLiteral("↑ %1/s     ↓ %2/s").arg(formatTrafficBytes(rates.first),formatTrafficBytes(rates.second)),card);
+            instanceTrafficRateLabels_.insert(instance.id,rateLabel);
             rateLabel->setStyleSheet(QStringLiteral("font-size:9px;color:palette(text);background:transparent;"));
             cardLayout->addWidget(rateLabel);
             cardLayout->addStretch();
@@ -1295,7 +1298,7 @@ void MainWindow::refreshInstances(){
             trafficTable_->setItem(row,0,new QTableWidgetItem(item.name));trafficTable_->item(row,0)->setData(Qt::UserRole,item.id.toString(QUuid::WithoutBraces));
             trafficTable_->setItem(row,1,new QTableWidgetItem(instanceStateName(item.state)));
             const auto rates=trafficRates_.value(item.id);
-            const bool hasStats=item.coreType==CoreType::Xray;
+            const bool hasStats=item.coreType==CoreType::Xray||item.coreType==CoreType::SingBox;
             trafficTable_->setItem(row,2,new QTableWidgetItem(hasStats?QString::number(rates.first/1024.0,'f',1):QStringLiteral("N/A")));
             trafficTable_->setItem(row,3,new QTableWidgetItem(hasStats?QString::number(rates.second/1024.0,'f',1):QStringLiteral("N/A")));
             trafficTable_->setItem(row,4,new QTableWidgetItem(hasStats?QString::number((totals.first+totals.second)/1024.0/1024.0,'f',2)+QStringLiteral(" MB"):QStringLiteral("N/A")));
@@ -1454,11 +1457,11 @@ void MainWindow::pollTrafficStats(){
             trafficRates_.insert(instance.id,qMakePair(quint64(0),quint64(0)));
         }
     }
-    if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning){refreshInstances();return;}
+    if(statsProcess_&&statsProcess_->state()!=QProcess::NotRunning){updateTrafficPresentation();return;}
     statsQueue_.clear();
     for(const auto& instance:registry_.all())
         if(instance.state==InstanceState::Running&&instance.coreType==CoreType::Xray)statsQueue_.enqueue(instance.id);
-    runNextTrafficStats();refreshInstances();
+    runNextTrafficStats();updateTrafficPresentation();
 }
 void MainWindow::updateTrafficChart(){
     quint64 upload=0,download=0;
@@ -1469,6 +1472,57 @@ void MainWindow::updateTrafficChart(){
     for(auto* child:findChildren<QWidget*>())
         if(auto* chart=dynamic_cast<BandwidthChart*>(child))chart->setTraffic(upload,download);
 }
+
+void MainWindow::updateTrafficPresentation(){
+    const auto instances=registry_.all();
+    for(const auto& instance:instances){
+        const auto totals=trafficCounters_.value(instance.id);
+        const auto rates=trafficRates_.value(instance.id);
+        if(auto* label=instanceTrafficTotalsLabels_.value(instance.id,nullptr))
+            label->setText(QStringLiteral("%1 / %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second)));
+        if(auto* label=instanceTrafficRateLabels_.value(instance.id,nullptr))
+            label->setText(QStringLiteral("↑ %1/s     ↓ %2/s").arg(formatTrafficBytes(rates.first),formatTrafficBytes(rates.second)));
+    }
+    if(instanceTable_){
+        for(int row=0;row<instanceTable_->rowCount();++row){
+            if(!instanceTable_->item(row,0))continue;
+            const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
+            const auto totals=trafficCounters_.value(id);
+            instanceTable_->setItem(row,8,new QTableWidgetItem(QString::number(totals.first)));
+            instanceTable_->setItem(row,9,new QTableWidgetItem(QString::number(totals.second)));
+        }
+    }
+    if(trafficTable_){
+        for(int row=0;row<trafficTable_->rowCount();++row){
+            if(!trafficTable_->item(row,0))continue;
+            const QUuid id(trafficTable_->item(row,0)->data(Qt::UserRole).toString());
+            const Instance* instance=registry_.find(id);if(!instance)continue;
+            const auto totals=trafficCounters_.value(id);
+            const auto rates=trafficRates_.value(id);
+            const bool hasStats=instance->coreType==CoreType::Xray||instance->coreType==CoreType::SingBox;
+            trafficTable_->setItem(row,2,new QTableWidgetItem(hasStats?QString::number(rates.first/1024.0,'f',1):QStringLiteral("N/A")));
+            trafficTable_->setItem(row,3,new QTableWidgetItem(hasStats?QString::number(rates.second/1024.0,'f',1):QStringLiteral("N/A")));
+            trafficTable_->setItem(row,4,new QTableWidgetItem(hasStats?QString::number((totals.first+totals.second)/1024.0/1024.0,'f',2)+QStringLiteral(" MB"):QStringLiteral("N/A")));
+        }
+    }
+    const int activeRow=instanceTable_?instanceTable_->currentRow():-1;
+    const Instance* active=activeRow>=0&&instanceTable_->item(activeRow,0)
+        ?registry_.find(QUuid(instanceTable_->item(activeRow,0)->data(Qt::UserRole).toString())):nullptr;
+    if(auto* label=findChild<QLabel*>(QStringLiteral("activeTrafficValue"))){
+        const auto totals=active?trafficCounters_.value(active->id):QPair<quint64,quint64>{0,0};
+        label->setText(!active?QStringLiteral("No active Instance")
+            :QStringLiteral("↑ %1 B     ↓ %2 B").arg(totals.first).arg(totals.second));
+    }
+    quint64 aggregateUp=0,aggregateDown=0;
+    for(const auto& instance:instances){
+        const auto rates=trafficRates_.value(instance.id);
+        aggregateUp+=rates.first;aggregateDown+=rates.second;
+    }
+    if(auto* label=findChild<QLabel*>(QStringLiteral("statusTraffic")))
+        label->setText(QStringLiteral("↑ %1 KB/s   ↓ %2 KB/s").arg(aggregateUp/1024.0,0,'f',1).arg(aggregateDown/1024.0,0,'f',1));
+    updateTrafficChart();
+}
+
 
 void MainWindow::startSingBoxTrafficStream(const Instance& instance){
     if(!trafficNetworkManager_||instance.coreType!=CoreType::SingBox||
@@ -1506,7 +1560,7 @@ void MainWindow::startSingBoxTrafficStream(const Instance& instance){
             const quint64 downRate=elapsed>0?sample.download*1000/static_cast<quint64>(elapsed):sample.download;
             trafficSampleTimes_.insert(id,now);
             trafficRates_.insert(id,qMakePair(upRate,downRate));
-            refreshInstances();updateTrafficChart();
+            updateTrafficPresentation();
         }
     });
     const qint64 lastSampleBeforeRequest=trafficSampleTimes_.value(instance.id,0);
@@ -1555,7 +1609,7 @@ void MainWindow::stopSingBoxTrafficStream(const QUuid& id){
     const auto previous=trafficRates_.value(id);
     trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
     if(reply){reply->abort();reply->deleteLater();}
-    if(previous.first||previous.second)updateTrafficChart();
+    if(previous.first||previous.second)updateTrafficPresentation();
 }
 
 void MainWindow::runNextTrafficStats(){
