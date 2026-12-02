@@ -1132,7 +1132,7 @@ void MainWindow::refreshInstances(){
             const auto totals=trafficCounters_.value(instance.id);
             const auto rates=trafficRates_.value(instance.id);
             auto* card=new QPushButton(dashboardInstancesScroll_);
-            card->setObjectName(QStringLiteral("dashboardInstanceCard_%1").arg(instance.id.toString(QUuid::WithoutBraces)));
+            card->setObjectName(QStringLiteral("dashboardInstanceCard"));
             card->setProperty("instanceId",instance.id.toString(QUuid::WithoutBraces));
             card->setCursor(Qt::PointingHandCursor);
             card->setFlat(true);
