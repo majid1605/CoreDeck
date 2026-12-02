@@ -63,7 +63,7 @@ private slots:
         const QString verifyConnection=QUuid::createUuid().toString(QUuid::WithoutBraces);
         {
             QSqlDatabase db=QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),verifyConnection);db.setDatabaseName(path);QVERIFY(db.open());
-            QSqlQuery q(db);QVERIFY(q.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'")));QVERIFY(!q.next());
+            QSqlQuery q(db);QVERIFY(q.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='profile_schema_migrations'")));QVERIFY(!q.next());
             QVERIFY(q.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='profiles'")));QVERIFY(!q.next());
             QVERIFY(q.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='subscriptions'")));QVERIFY(!q.next());
             db.close();db=QSqlDatabase();
