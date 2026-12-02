@@ -429,9 +429,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardLayout->addLayout(summaryRow);
 
     auto* instanceCardsHeading=new QHBoxLayout;
-    auto* instanceCardsTitle=new QLabel(QStringLiteral("YOUR INSTANCES"),dashboardPage);
+    auto* instanceCardsTitle=new QLabel(QStringLiteral("YOUR PROFILES"),dashboardPage);
     instanceCardsTitle->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:#9aa5b3;"));
-    auto* instanceCardsHint=new QLabel(QStringLiteral("Select a card to open its settings"),dashboardPage);
+    auto* instanceCardsHint=new QLabel(QStringLiteral("Select a profile to view its servers"),dashboardPage);
     instanceCardsHint->setStyleSheet(QStringLiteral("font-size:10px;color:#778394;"));
     instanceCardsHeading->addWidget(instanceCardsTitle);instanceCardsHeading->addStretch();instanceCardsHeading->addWidget(instanceCardsHint);
     dashboardLayout->addLayout(instanceCardsHeading);
@@ -916,76 +916,99 @@ void MainWindow::refreshInstances(){
     else{instanceTable_->clearSelection();instanceTable_->setCurrentCell(-1,0);}
     if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(profiles.size()));if(serversSummaryLabel_)serversSummaryLabel_->setText(QString::number(serverCount));
     if(dashboardInstancesGrid_){
-        while(QLayoutItem* item=dashboardInstancesGrid_->takeAt(0)){if(QWidget* widget=item->widget())widget->deleteLater();delete item;}
+        while(QLayoutItem* item=dashboardInstancesGrid_->takeAt(0)){
+            if(QWidget* widget=item->widget())widget->deleteLater();
+            delete item;
+        }
         const int columns=dashboardCardColumns(dashboardInstancesScroll_->viewport()->width());
-        for(qsizetype index=0;index<list.size();++index){
-            const Instance item=list.at(index);
-            QString profileName=profileNames.value(item.profileId.toString(QUuid::WithoutBraces),QStringLiteral("No Profile"));
-            QString serverName=QStringLiteral("No outbound selected");
-            if(!item.chainServerIds.isEmpty())serverName=QStringLiteral("Proxy Chain · %1 hops").arg(item.chainServerIds.size());
-            else if(profileRepository_&&!item.serverId.isNull()){
-                const auto nodes=profileRepository_->servers(item.profileId);
-                const auto found=std::find_if(nodes.cbegin(),nodes.cend(),[&](const Server& server){return server.id==item.serverId;});
-                if(found!=nodes.cend())serverName=found->name+QStringLiteral(" · ")+found->protocol;
+        for(qsizetype index=0;index<profiles.size();++index){
+            const Profile profile=profiles.at(index);
+            const auto profileServers=profileRepository_->servers(profile.id);
+            const auto profileSubscriptions=profileRepository_->subscriptions(profile.id);
+            int enabledServers=0;
+            QSet<QString> protocols;
+            for(const auto& server:profileServers){
+                if(server.enabled)++enabledServers;
+                if(!server.protocol.trimmed().isEmpty())protocols.insert(server.protocol.toUpper());
             }
-            const auto totals=trafficCounters_.value(item.id);
-            const QString trafficText=item.coreType==CoreType::Xray
-                ?QStringLiteral("↑ %1   ↓ %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second))
-                :QStringLiteral("Traffic statistics unavailable for this core");
-            const QString egress=egressInfo_.value(item.id, item.state==InstanceState::Running?QStringLiteral("Checking through this Instance…"):QStringLiteral("Start Instance to check IP and country"));
-            auto* card=new QPushButton(dashboardInstancesScroll_);card->setObjectName(QStringLiteral("dashboardInstanceCard"));
-            card->setCursor(Qt::PointingHandCursor);card->setFlat(true);
+            QString protocolSummary=protocols.values().join(QStringLiteral(" · "));
+            if(protocolSummary.isEmpty())protocolSummary=QStringLiteral("No protocols yet");
+            else if(protocolSummary.size()>62)protocolSummary=protocolSummary.left(59)+QStringLiteral("…");
+
+            auto* card=new QPushButton(dashboardInstancesScroll_);
+            card->setObjectName(QStringLiteral("dashboardProfileCard"));
+            card->setCursor(Qt::PointingHandCursor);
+            card->setFlat(true);
             card->setFixedHeight(184);
             card->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
             card->setStyleSheet(QStringLiteral(
-                "QPushButton#dashboardInstanceCard{background:#171e28;border:1px solid #283342;border-radius:10px;text-align:left;padding:0;}"
-                "QPushButton#dashboardInstanceCard:hover{background:#1a2431;border:1px solid #3b5068;}"
-                "QPushButton#dashboardInstanceCard:focus{border:1px solid #587da8;}"
+                "QPushButton#dashboardProfileCard{background-color:#171e28;color:#dce2eb;border:1px solid #293342;border-radius:10px;text-align:left;padding:0;}"
+                "QPushButton#dashboardProfileCard:hover{background-color:#1a2431;border:1px solid #3b5068;}"
+                "QPushButton#dashboardProfileCard:focus{border:1px solid #587da8;}"
             ));
-            auto* cardLayout=new QVBoxLayout(card);cardLayout->setContentsMargins(15,13,15,13);cardLayout->setSpacing(8);
-            auto* cardTop=new QHBoxLayout;auto* name=new QLabel(item.name,card);name->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:#e8edf5;"));
-            auto* state=new QLabel(instanceStateName(item.state).toUpper(),card);
-            const QString stateColor=item.state==InstanceState::Running?QStringLiteral("#55c77a"):(item.state==InstanceState::Failed?QStringLiteral("#e06b6b"):(item.state==InstanceState::Starting||item.state==InstanceState::Stopping?QStringLiteral("#d6ad52"):QStringLiteral("#8995a5")));
-            state->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;").arg(stateColor));
-            cardTop->addWidget(name);cardTop->addStretch();cardTop->addWidget(state);cardLayout->addLayout(cardTop);
-            auto* coreLine=new QLabel(coreTypeName(item.coreType)+QStringLiteral("  ·  ")+profileName,card);
-            coreLine->setStyleSheet(QStringLiteral("font-size:10px;color:#9aa5b3;"));cardLayout->addWidget(coreLine);
-            auto* outboundLine=new QLabel(serverName,card);outboundLine->setStyleSheet(QStringLiteral("font-size:10px;color:#dce2eb;"));outboundLine->setWordWrap(true);cardLayout->addWidget(outboundLine);
-            auto* egressLine=new QLabel(QStringLiteral("IP / Country: ")+egress,card);egressLine->setObjectName(QStringLiteral("instanceEgress"));egressLine->setWordWrap(true);
-            egressLine->setStyleSheet(QStringLiteral("font-size:10px;color:#8fb4e8;"));cardLayout->addWidget(egressLine);
-            auto* portsLine=new QLabel(QStringLiteral("SOCKS  %1     HTTP  %2").arg(item.socksPort).arg(item.httpPort),card);
-            portsLine->setStyleSheet(QStringLiteral("font-size:10px;color:#9aa5b3;"));cardLayout->addWidget(portsLine);
-            auto* usageLine=new QLabel(trafficText,card);usageLine->setStyleSheet(QStringLiteral("font-size:10px;font-weight:600;color:#c5ced9;"));cardLayout->addWidget(usageLine);
-            name->setAttribute(Qt::WA_TransparentForMouseEvents);state->setAttribute(Qt::WA_TransparentForMouseEvents);coreLine->setAttribute(Qt::WA_TransparentForMouseEvents);outboundLine->setAttribute(Qt::WA_TransparentForMouseEvents);egressLine->setAttribute(Qt::WA_TransparentForMouseEvents);portsLine->setAttribute(Qt::WA_TransparentForMouseEvents);usageLine->setAttribute(Qt::WA_TransparentForMouseEvents);
-            connect(card,&QPushButton::clicked,this,[this,id=item.id]{
-                for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&instanceTable_->item(row,0)->data(Qt::UserRole).toString()==id.toString(QUuid::WithoutBraces)){
-                    instanceTable_->setCurrentCell(row,0);workspaceTabs_->setCurrentIndex(1);editSelectedInstance();return;
+            auto* cardLayout=new QVBoxLayout(card);
+            cardLayout->setContentsMargins(16,14,16,14);
+            cardLayout->setSpacing(9);
+
+            auto* titleRow=new QHBoxLayout;
+            auto* name=new QLabel(profile.name,card);
+            name->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;color:#e8edf5;background:transparent;"));
+            auto* profileTag=new QLabel(QStringLiteral("PROFILE"),card);
+            profileTag->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;letter-spacing:1px;color:#8298b4;background:transparent;"));
+            titleRow->addWidget(name);
+            titleRow->addStretch();
+            titleRow->addWidget(profileTag);
+            cardLayout->addLayout(titleRow);
+
+            auto* description=new QLabel(QStringLiteral("%1 server%2 available")
+                .arg(profileServers.size()).arg(profileServers.size()==1?QString():QStringLiteral("s")),card);
+            description->setStyleSheet(QStringLiteral("font-size:11px;color:#aab5c3;background:transparent;"));
+            cardLayout->addWidget(description);
+
+            auto* counts=new QHBoxLayout;
+            auto makeMetric=[&](const QString& value,const QString& caption){
+                auto* metric=new QVBoxLayout;
+                auto* number=new QLabel(value,card);
+                number->setStyleSheet(QStringLiteral("font-size:17px;font-weight:700;color:#e1e7ef;background:transparent;"));
+                auto* label=new QLabel(caption,card);
+                label->setStyleSheet(QStringLiteral("font-size:9px;color:#7f8c9d;background:transparent;"));
+                metric->addWidget(number);
+                metric->addWidget(label);
+                counts->addLayout(metric);
+            };
+            makeMetric(QString::number(enabledServers),QStringLiteral("ENABLED"));
+            makeMetric(QString::number(profileSubscriptions.size()),QStringLiteral("SUBSCRIPTIONS"));
+            makeMetric(QString::number(profileServers.size()-enabledServers),QStringLiteral("DISABLED"));
+            counts->addStretch();
+            cardLayout->addLayout(counts);
+
+            auto* protocolsLabel=new QLabel(protocolSummary,card);
+            protocolsLabel->setStyleSheet(QStringLiteral("font-size:10px;color:#91a0b2;background:transparent;"));
+            protocolsLabel->setWordWrap(true);
+            cardLayout->addWidget(protocolsLabel);
+            cardLayout->addStretch();
+
+            name->setAttribute(Qt::WA_TransparentForMouseEvents);
+            profileTag->setAttribute(Qt::WA_TransparentForMouseEvents);
+            description->setAttribute(Qt::WA_TransparentForMouseEvents);
+            protocolsLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
+            connect(card,&QPushButton::clicked,this,[this,id=profile.id]{
+                for(int tab=0;tab<workspaceTabs_->count();++tab){
+                    QWidget* page=workspaceTabs_->widget(tab);
+                    if(page&&QUuid(page->property("profileId").toString())==id){
+                        workspaceTabs_->setCurrentIndex(tab);
+                        return;
+                    }
                 }
             });
             dashboardInstancesGrid_->addWidget(card,static_cast<int>(index/columns),static_cast<int>(index%columns));
             dashboardInstancesGrid_->setColumnStretch(static_cast<int>(index%columns),1);
-            if(item.state==InstanceState::Running&&!egressInfo_.contains(item.id)&&!egressRequests_.contains(item.id)){
-                egressRequests_.insert(item.id);
-                auto* proxyManager=new QNetworkAccessManager(this);
-                proxyManager->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy,QStringLiteral("127.0.0.1"),item.socksPort));
-                QNetworkRequest request(QUrl(QStringLiteral("http://ip-api.com/json/?fields=status,message,query,country,countryCode")));
-                auto* reply=proxyManager->get(request);
-                QTimer::singleShot(7000,reply,[reply]{if(reply->isRunning())reply->abort();});
-                connect(reply,&QNetworkReply::finished,this,[this,reply,proxyManager,id=item.id]{
-                    QString result=QStringLiteral("Unavailable");
-                    if(reply->error()==QNetworkReply::NoError){
-                        const auto json=QJsonDocument::fromJson(reply->readAll()).object();
-                        if(json.value(QStringLiteral("status")).toString()==QStringLiteral("success")){
-                            result=json.value(QStringLiteral("query")).toString()+QStringLiteral(" · ")+json.value(QStringLiteral("country")).toString();
-                        }else if(!json.value(QStringLiteral("message")).toString().isEmpty())result=json.value(QStringLiteral("message")).toString();
-                    }
-                    egressInfo_.insert(id,result);egressRequests_.remove(id);reply->deleteLater();proxyManager->deleteLater();refreshInstances();
-                });
-            }
         }
-        if(list.isEmpty()){
-            auto* empty=new QLabel(QStringLiteral("No Instances yet. Select “New Instance” to create your first proxy workspace."),dashboardInstancesScroll_);
-            empty->setAlignment(Qt::AlignCenter);empty->setFixedHeight(184);empty->setStyleSheet(QStringLiteral("color:#8995a5;border:1px dashed #303b49;border-radius:8px;"));
+        if(profiles.isEmpty()){
+            auto* empty=new QLabel(QStringLiteral("No profiles yet. Create a profile to manage its servers."),dashboardInstancesScroll_);
+            empty->setAlignment(Qt::AlignCenter);
+            empty->setFixedHeight(184);
+            empty->setStyleSheet(QStringLiteral("color:#8995a5;background:#121923;border:1px dashed #303b49;border-radius:8px;"));
             dashboardInstancesGrid_->addWidget(empty,0,0,1,2);
         }
     }
