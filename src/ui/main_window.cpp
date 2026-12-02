@@ -200,13 +200,13 @@ public:
     void setTraffic(quint64 upload,quint64 download){upload_.append(static_cast<qreal>(upload));download_.append(static_cast<qreal>(download));while(upload_.size()>48){upload_.removeFirst();download_.removeFirst();}update();}
 protected:
     void paintEvent(QPaintEvent*)override{
-        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.fillRect(rect(),QColor("#111720"));
+        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);p.fillRect(rect(),palette().color(QPalette::Base));
         const QRectF area=rect().adjusted(12,10,-12,-12);if(area.width()<10||area.height()<10)return;
-        p.setPen(QPen(QColor("#26313e"),1,Qt::DashLine));for(int i=1;i<4;++i){const qreal y=area.top()+area.height()*i/4.0;p.drawLine(QPointF(area.left(),y),QPointF(area.right(),y));}
+        p.setPen(QPen(palette().color(QPalette::Mid),1,Qt::DashLine));for(int i=1;i<4;++i){const qreal y=area.top()+area.height()*i/4.0;p.drawLine(QPointF(area.left(),y),QPointF(area.right(),y));}
         qreal maxValue=1;for(qreal v:download_)maxValue=qMax(maxValue,v);for(qreal v:upload_)maxValue=qMax(maxValue,v);
         auto makePath=[&](const QVector<qreal>& values){QPainterPath path;for(int i=0;i<values.size();++i){const qreal x=area.left()+area.width()*i/qMax(1,static_cast<int>(values.size())-1);const qreal y=area.bottom()-(values.at(i)/maxValue)*(area.height()*0.88);if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}return path;};
         const QPainterPath downPath=makePath(download_),upPath=makePath(upload_);QPainterPath fill=downPath;fill.lineTo(area.bottomRight());fill.lineTo(area.bottomLeft());fill.closeSubpath();
-        p.fillPath(fill,QColor(65,180,105,35));p.setPen(QPen(QColor("#48b96b"),2));p.drawPath(downPath);p.setPen(QPen(QColor("#63a7f5"),2));p.drawPath(upPath);
+        p.fillPath(fill,QColor(65,180,105,35));p.setPen(QPen(palette().color(QPalette::Link),2));p.drawPath(downPath);p.setPen(QPen(palette().color(QPalette::Highlight),2));p.drawPath(upPath);
     }
 private:QVector<qreal> download_,upload_;
 };
@@ -464,7 +464,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* dashboardTitle=new QLabel(QStringLiteral("Dashboard"),dashboardPage);
     dashboardTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));
     auto* dashboardSubtitle=new QLabel(QStringLiteral("Overview of your independent proxy instances"),dashboardPage);
-    dashboardSubtitle->setStyleSheet(QStringLiteral("color:#8995a5;font-size:11px;"));
+    dashboardSubtitle->setStyleSheet(QStringLiteral("color:palette(text);font-size:11px;"));
     auto* headingText=new QVBoxLayout;headingText->setSpacing(3);headingText->addWidget(dashboardTitle);headingText->addWidget(dashboardSubtitle);
     dashboardHeading->addLayout(headingText);dashboardHeading->addStretch();
     auto* dashboardStartAll=new QPushButton(QStringLiteral("Start All"),dashboardPage);dashboardStartAll->setObjectName(QStringLiteral("successButton"));
@@ -539,13 +539,13 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardLayout->addLayout(telemetryRow);
     auto* dashboardChartHeading=new QHBoxLayout;
     auto* dashboardChartTitle=new QLabel(QStringLiteral("REAL-TIME BANDWIDTH TELEMETRY (KB/S)"),dashboardPage);
-    dashboardChartTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:#9aa5b3;"));
+    dashboardChartTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
     auto* downloadLegend=new QLabel(QStringLiteral("● Download"),dashboardPage);downloadLegend->setStyleSheet(QStringLiteral("color:#55c77a;font-size:10px;"));
     auto* uploadLegend=new QLabel(QStringLiteral("● Upload"),dashboardPage);uploadLegend->setStyleSheet(QStringLiteral("color:#63a7f5;font-size:10px;"));
     dashboardChartHeading->addWidget(dashboardChartTitle);dashboardChartHeading->addStretch();dashboardChartHeading->addWidget(downloadLegend);dashboardChartHeading->addWidget(uploadLegend);
     dashboardLayout->addLayout(dashboardChartHeading);
     auto* dashboardChart=new BandwidthChart(dashboardPage);dashboardChart->setObjectName(QStringLiteral("dashboardTrafficChart"));
-    dashboardChart->setStyleSheet(QStringLiteral("border:1px solid #293342;border-radius:8px;"));dashboardLayout->addWidget(dashboardChart);
+    dashboardChart->setStyleSheet(QStringLiteral("border:1px solid palette(mid);border-radius:8px;"));dashboardLayout->addWidget(dashboardChart);
     auto* coreCard=new QFrame(dashboardPage);coreCard->setObjectName(QStringLiteral("summaryCard"));
     auto* coreLayout=new QVBoxLayout(coreCard);coreLayout->setContentsMargins(15,12,15,12);coreLayout->setSpacing(8);
     auto* coreHeading=new QLabel(QStringLiteral("INSTALLED PROXY CORES"),coreCard);
@@ -693,7 +693,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         versionLabel->setStyleSheet(installed?QStringLiteral("color:#72c98d;"):QStringLiteral("color:#d5a85a;"));
         auto* pathLabel=new QLabel(installed?path:QStringLiteral("Executable not detected"),card);
         pathLabel->setObjectName(name.startsWith(QStringLiteral("Xray"))?QStringLiteral("coreXrayPath"):QStringLiteral("coreSingBoxPath"));
-        pathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);pathLabel->setWordWrap(true);pathLabel->setStyleSheet(QStringLiteral("color:#8995a5;font-size:10px;"));
+        pathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);pathLabel->setWordWrap(true);pathLabel->setStyleSheet(QStringLiteral("color:palette(text);font-size:10px;"));
         layout->addWidget(title);layout->addWidget(versionLabel);layout->addWidget(pathLabel);coresLayout->addWidget(card);
     };
     const QString appDir=QCoreApplication::applicationDirPath();
@@ -716,16 +716,16 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(trafficRefreshButton,&QPushButton::clicked,this,[this]{pollTrafficStats();});trafficHeading->addWidget(trafficRefreshButton);
     trafficLayout->addLayout(trafficHeading);
     auto* trafficInfo=new QLabel(QStringLiteral("Live Xray statistics API throughput, sampled every three seconds and shown per Instance."),trafficPage);
-    trafficInfo->setStyleSheet(QStringLiteral("color:#8995a5;"));trafficLayout->addWidget(trafficInfo);
+    trafficInfo->setStyleSheet(QStringLiteral("color:palette(text);"));trafficLayout->addWidget(trafficInfo);
     auto* trafficLegend=new QHBoxLayout;
     auto* trafficChartTitle=new QLabel(QStringLiteral("LIVE BANDWIDTH · KB/S"),trafficPage);
-    trafficChartTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:#9aa5b3;"));
+    trafficChartTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
     auto* trafficDownloadLegend=new QLabel(QStringLiteral("● Download"),trafficPage);trafficDownloadLegend->setStyleSheet(QStringLiteral("color:#55c77a;font-size:10px;"));
     auto* trafficUploadLegend=new QLabel(QStringLiteral("● Upload"),trafficPage);trafficUploadLegend->setStyleSheet(QStringLiteral("color:#63a7f5;font-size:10px;"));
     trafficLegend->addWidget(trafficChartTitle);trafficLegend->addStretch();trafficLegend->addWidget(trafficDownloadLegend);trafficLegend->addWidget(trafficUploadLegend);
     trafficLayout->addLayout(trafficLegend);
     auto* trafficChart=new BandwidthChart(trafficPage);trafficChart->setObjectName(QStringLiteral("trafficChart"));
-    trafficChart->setStyleSheet(QStringLiteral("border:1px solid #293342;border-radius:8px;"));trafficLayout->addWidget(trafficChart);
+    trafficChart->setStyleSheet(QStringLiteral("border:1px solid palette(mid);border-radius:8px;"));trafficLayout->addWidget(trafficChart);
     trafficTable_=new QTableWidget(trafficPage);trafficTable_->setColumnCount(5);
     trafficTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("State"),QStringLiteral("Upload KB/s"),QStringLiteral("Download KB/s"),QStringLiteral("Session total")});
     trafficTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);trafficTable_->verticalHeader()->hide();
@@ -781,11 +781,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* appHeaderLayout=new QHBoxLayout(appHeader);appHeaderLayout->setContentsMargins(12,7,12,7);appHeaderLayout->setSpacing(10);
     auto* brandMark=new QLabel(QStringLiteral("◆"),appHeader);brandMark->setAlignment(Qt::AlignCenter);
     brandMark->setFixedSize(28,28);brandMark->setStyleSheet(QStringLiteral("background:#315f9e;color:#ffffff;border-radius:7px;font-size:16px;font-weight:800;"));
-    auto* brandName=new QLabel(QStringLiteral("CoreDeck"),appHeader);brandName->setStyleSheet(QStringLiteral("font-size:13px;font-weight:750;color:#e8edf5;"));
-    auto* brandVersion=new QLabel(QStringLiteral("v1.4.2  ·  Multi-Instance Engine"),appHeader);brandVersion->setStyleSheet(QStringLiteral("font-size:10px;color:#7f8b9b;background:#1a222e;border:1px solid #2a3543;border-radius:4px;padding:4px 7px;"));
+    auto* brandName=new QLabel(QStringLiteral("CoreDeck"),appHeader);brandName->setStyleSheet(QStringLiteral("font-size:13px;font-weight:750;color:palette(window-text);"));
+    auto* brandVersion=new QLabel(QStringLiteral("v1.4.2  ·  Multi-Instance Engine"),appHeader);brandVersion->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:palette(alternate-base);border:1px solid palette(mid);border-radius:4px;padding:4px 7px;"));
     appHeaderLayout->addWidget(brandMark);appHeaderLayout->addWidget(brandName);appHeaderLayout->addWidget(brandVersion);appHeaderLayout->addStretch();
     focusedInstanceHeader_=new QLabel(QStringLiteral("●  Focused: —"),appHeader);focusedInstanceHeader_->setObjectName(QStringLiteral("focusedInstanceHeader"));
-    focusedInstanceHeader_->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:#111720;border:1px solid #293342;border-radius:12px;padding:5px 12px;"));
+    focusedInstanceHeader_->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:palette(base);border:1px solid palette(mid);border-radius:12px;padding:5px 12px;"));
     appHeaderLayout->addWidget(focusedInstanceHeader_);rootLayout->addWidget(appHeader);
     auto* body=new QWidget(shell);auto* shellLayout=new QHBoxLayout(body);
     shellLayout->setContentsMargins(0,0,0,0);shellLayout->setSpacing(12);
@@ -795,9 +795,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* activeLayout=new QVBoxLayout(activeCard);activeLayout->setContentsMargins(11,10,11,11);activeLayout->setSpacing(8);
     auto* activeHeading=new QHBoxLayout;
     auto* activeCaption=new QLabel(QStringLiteral("ACTIVE INSTANCE"),activeCard);
-    activeCaption->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:#9aa5b3;"));
+    activeCaption->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
     activeInstanceStatus_=new QLabel(QStringLiteral("STOPPED"),activeCard);activeInstanceStatus_->setObjectName(QStringLiteral("activeInstanceStatus"));
-    activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:#d4a84e;"));
+    activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:palette(text);"));
     activeHeading->addWidget(activeCaption);activeHeading->addStretch();activeHeading->addWidget(activeInstanceStatus_);activeLayout->addLayout(activeHeading);
     activeInstanceSelector_=new QComboBox(activeCard);activeInstanceSelector_->setObjectName(QStringLiteral("activeInstanceSelector"));
     activeInstanceSelector_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);activeInstanceSelector_->setMinimumContentsLength(16);
@@ -873,7 +873,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const Instance* instance=registry_.find(id);if(!instance)return;QMenu menu(this);
         auto* start=menu.addAction(QStringLiteral("Start"));auto* stop=menu.addAction(QStringLiteral("Stop"));auto* restart=menu.addAction(QStringLiteral("Restart"));menu.addSeparator();
         auto* edit=menu.addAction(QStringLiteral("Edit"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate"));auto* logs=menu.addAction(QStringLiteral("Logs"));auto* remove=menu.addAction(QStringLiteral("Delete"));
-        start->setEnabled(instance->state==InstanceState::Stopped||instance->state==InstanceState::Failed);stop->setEnabled(instance->state==InstanceState::Running||instance->state==InstanceState::Starting);
+        start->setEnabled(instance->state==InstanceState::Stopped||instance->state==InstanceState::Failed);stop->setEnabled(instance->state==InstanceState::Running||instance->state==InstanceState::Starting);restart->setEnabled(instance->state==InstanceState::Running||instance->state==InstanceState::Stopped||instance->state==InstanceState::Failed);
         const auto* chosen=menu.exec(instanceSubmenu->mapToGlobal(point));if(!chosen||!select())return;
         if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==remove)removeSelectedInstance();
     });
@@ -1216,7 +1216,7 @@ void MainWindow::refreshInstances(){
     if(activeInstanceMeta_)activeInstanceMeta_->setText(active?QStringLiteral("SOCKS:%1   HTTP:%2").arg(active->socksPort).arg(active->httpPort):QStringLiteral("SOCKS: —     HTTP: —"));
     if(activeInstanceStatus_){
         activeInstanceStatus_->setText(active?instanceStateName(active->state).toUpper():QStringLiteral("NO INSTANCE"));
-        const QString statusColor=active&&active->state==InstanceState::Running?QStringLiteral("#55c77a"):(active&&active->state==InstanceState::Starting?QStringLiteral("#d6ad52"):QStringLiteral("#9aa5b3"));
+        const bool darkStatusTheme=QApplication::palette().color(QPalette::Window).lightness()<128;const QString statusColor=active&&active->state==InstanceState::Running?(darkStatusTheme?QStringLiteral("#65d18a"):QStringLiteral("#21834b")):(active&&active->state==InstanceState::Starting?(darkStatusTheme?QStringLiteral("#e1bd69"):QStringLiteral("#95640f")):QStringLiteral("palette(text)"));
         activeInstanceStatus_->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;").arg(statusColor));
     }
     if(auto* label=findChild<QLabel*>(QStringLiteral("activeOutboundValue"))){
@@ -1551,8 +1551,8 @@ void MainWindow::addProfileTab(const Profile& profile){
     auto* page=new QWidget(workspaceTabs_);auto* outer=new QVBoxLayout(page);
     outer->setContentsMargins(16,14,16,14);outer->setSpacing(12);
     auto* profileHeader=new QHBoxLayout;
-    auto* profileTitle=new QLabel(profile.name,page);profileTitle->setObjectName(QStringLiteral("profileTitle_%1").arg(profile.id.toString(QUuid::WithoutBraces)));profileTitle->setStyleSheet(QStringLiteral("font-size:19px;font-weight:700;color:#e8edf5;"));
-    auto* profileCaption=new QLabel(QStringLiteral("PROFILE WORKSPACE"),page);profileCaption->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:#8290a2;"));
+    auto* profileTitle=new QLabel(profile.name,page);profileTitle->setObjectName(QStringLiteral("profileTitle_%1").arg(profile.id.toString(QUuid::WithoutBraces)));profileTitle->setStyleSheet(QStringLiteral("font-size:19px;font-weight:700;color:palette(window-text);"));
+    auto* profileCaption=new QLabel(QStringLiteral("PROFILE WORKSPACE"),page);profileCaption->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:palette(text);"));
     auto* profileHeadingText=new QVBoxLayout;profileHeadingText->setSpacing(2);profileHeadingText->addWidget(profileTitle);profileHeadingText->addWidget(profileCaption);
     profileHeader->addLayout(profileHeadingText);profileHeader->addStretch();
     auto* renameProfileButton=new QPushButton(QStringLiteral("Rename"),page);
@@ -1770,7 +1770,7 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     };
     auto updateFields=[&](const QString& selected){const QStringList active=visible.value(selected);for(auto it=fields.cbegin();it!=fields.cend();++it){const bool show=active.contains(it.key());it.value()->setVisible(show);if(labels.value(it.key()))labels.value(it.key())->setVisible(show);}};
     QObject::connect(&protocol,&QComboBox::currentTextChanged,&dialog,updateFields);updateFields(protocol.currentText());
-    auto* note=new QLabel(QStringLiteral("VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP use Xray. Hysteria2, TUIC, AnyTLS and NaiveProxy require a sing-box Instance. Choose the protocol first; only its relevant settings are shown."),&dialog);note->setWordWrap(true);note->setStyleSheet(QStringLiteral("color:#8fa4ba;"));outer->addWidget(note);
+    auto* note=new QLabel(QStringLiteral("VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP use Xray. Hysteria2, TUIC, AnyTLS and NaiveProxy require a sing-box Instance. Choose the protocol first; only its relevant settings are shown."),&dialog);note->setWordWrap(true);note->setStyleSheet(QStringLiteral("color:palette(text);"));outer->addWidget(note);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);outer->addWidget(buttons);QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     if(dialog.exec()!=QDialog::Accepted)return false;
     const QString selectedProtocol=protocol.currentText();const QString host=address.text().trimmed();const QString serverName=name.text().trimmed();
