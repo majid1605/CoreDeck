@@ -417,10 +417,10 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     instanceCardsHint->setStyleSheet(QStringLiteral("font-size:10px;color:#778394;"));
     instanceCardsHeading->addWidget(instanceCardsTitle);instanceCardsHeading->addStretch();instanceCardsHeading->addWidget(instanceCardsHint);
     dashboardLayout->addLayout(instanceCardsHeading);
-    auto* instanceCardsScroll=new QScrollArea(dashboardPage);instanceCardsScroll->setObjectName(QStringLiteral("dashboardInstancesScroll"));
-    instanceCardsScroll->setWidgetResizable(true);instanceCardsScroll->setFrameShape(QFrame::NoFrame);
+    dashboardInstancesScroll_=new QScrollArea(dashboardPage);dashboardInstancesScroll_->setObjectName(QStringLiteral("dashboardInstancesScroll"));
+    dashboardInstancesScroll_->setWidgetResizable(true);instanceCardsScroll->setFrameShape(QFrame::NoFrame);
     instanceCardsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);instanceCardsScroll->setMinimumHeight(190);instanceCardsScroll->setMaximumHeight(340);
-    auto* instanceCardsHost=new QWidget(instanceCardsScroll);dashboardInstancesGrid_=new QGridLayout(instanceCardsHost);
+    auto* instanceCardsHost=new QWidget(dashboardInstancesScroll_);dashboardInstancesGrid_=new QGridLayout(instanceCardsHost);
     dashboardInstancesGrid_->setContentsMargins(0,0,4,0);dashboardInstancesGrid_->setSpacing(10);
     instanceCardsScroll->setWidget(instanceCardsHost);dashboardLayout->addWidget(instanceCardsScroll);
     auto* telemetryRow=new QHBoxLayout;telemetryRow->setSpacing(12);
@@ -896,7 +896,7 @@ void MainWindow::refreshInstances(){
                 ?QStringLiteral("↑ %1   ↓ %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second))
                 :QStringLiteral("Traffic statistics unavailable for this core");
             const QString egress=egressInfo_.value(item.id, item.state==InstanceState::Running?QStringLiteral("Checking through this Instance…"):QStringLiteral("Start Instance to check IP and country"));
-            auto* card=new QPushButton(instanceCardsScroll);card->setObjectName(QStringLiteral("dashboardInstanceCard"));
+            auto* card=new QPushButton(dashboardInstancesScroll_);card->setObjectName(QStringLiteral("dashboardInstanceCard"));
             card->setCursor(Qt::PointingHandCursor);card->setFlat(true);card->setMinimumHeight(154);
             card->setStyleSheet(QStringLiteral("QPushButton#dashboardInstanceCard{background:#151c26;border:1px solid #303b49;border-radius:9px;text-align:left;padding:0;}QPushButton#dashboardInstanceCard:hover{background:#1b2737;border:1px solid #6699f5;}"));
             auto* cardLayout=new QVBoxLayout(card);cardLayout->setContentsMargins(14,11,14,11);cardLayout->setSpacing(6);
@@ -913,7 +913,7 @@ void MainWindow::refreshInstances(){
             auto* portsLine=new QLabel(QStringLiteral("SOCKS  %1     HTTP  %2").arg(item.socksPort).arg(item.httpPort),card);
             portsLine->setStyleSheet(QStringLiteral("font-size:10px;color:#9aa5b3;"));cardLayout->addWidget(portsLine);
             auto* usageLine=new QLabel(trafficText,card);usageLine->setStyleSheet(QStringLiteral("font-size:10px;font-weight:600;color:#c5ced9;"));cardLayout->addWidget(usageLine);
-            for(auto* label:card->findChildren<QLabel*>())label->setAttribute(Qt::WA_TransparentForMouseEvents);
+            name->setAttribute(Qt::WA_TransparentForMouseEvents);state->setAttribute(Qt::WA_TransparentForMouseEvents);coreLine->setAttribute(Qt::WA_TransparentForMouseEvents);outboundLine->setAttribute(Qt::WA_TransparentForMouseEvents);egressLine->setAttribute(Qt::WA_TransparentForMouseEvents);portsLine->setAttribute(Qt::WA_TransparentForMouseEvents);usageLine->setAttribute(Qt::WA_TransparentForMouseEvents);
             connect(card,&QPushButton::clicked,this,[this,id=item.id]{
                 for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&instanceTable_->item(row,0)->data(Qt::UserRole).toString()==id.toString(QUuid::WithoutBraces)){
                     instanceTable_->setCurrentCell(row,0);workspaceTabs_->setCurrentIndex(1);editSelectedInstance();return;
@@ -940,7 +940,7 @@ void MainWindow::refreshInstances(){
             }
         }
         if(list.isEmpty()){
-            auto* empty=new QLabel(QStringLiteral("No Instances yet. Select “New Instance” to create your first proxy workspace."),instanceCardsScroll);
+            auto* empty=new QLabel(QStringLiteral("No Instances yet. Select “New Instance” to create your first proxy workspace."),dashboardInstancesScroll_);
             empty->setAlignment(Qt::AlignCenter);empty->setMinimumHeight(100);empty->setStyleSheet(QStringLiteral("color:#8995a5;border:1px dashed #303b49;border-radius:8px;"));
             dashboardInstancesGrid_->addWidget(empty,0,0,1,2);
         }
