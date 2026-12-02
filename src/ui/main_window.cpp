@@ -925,8 +925,8 @@ void MainWindow::refreshInstances(){
                 auto* proxyManager=new QNetworkAccessManager(this);
                 proxyManager->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy,QStringLiteral("127.0.0.1"),item.socksPort));
                 QNetworkRequest request(QUrl(QStringLiteral("http://ip-api.com/json/?fields=status,message,query,country,countryCode")));
-                request.setTransferTimeout(7000);
                 auto* reply=proxyManager->get(request);
+                QTimer::singleShot(7000,reply,[reply]{if(reply->isRunning())reply->abort();});
                 connect(reply,&QNetworkReply::finished,this,[this,reply,proxyManager,id=item.id]{
                     QString result=QStringLiteral("Unavailable");
                     if(reply->error()==QNetworkReply::NoError){
