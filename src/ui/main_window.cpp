@@ -99,10 +99,10 @@ protected:
 };
 
 int dashboardCardColumns(int width) {
-    if (width < 620) return 1;
-    if (width < 960) return 2;
-    if (width < 1300) return 3;
-    return 4;
+    constexpr int minimumCardWidth = 270;
+    constexpr int spacing = 12;
+    constexpr int maximumColumns = 4;
+    return qBound(1, (qMax(1, width) + spacing) / (minimumCardWidth + spacing), maximumColumns);
 }
 bool validateLocalInboundPorts(const QJsonDocument& document,const Instance& instance,QString* error){
     const auto inbounds=document.object().value(QStringLiteral("inbounds")).toArray();
@@ -920,96 +920,120 @@ void MainWindow::refreshInstances(){
             if(QWidget* widget=item->widget())widget->deleteLater();
             delete item;
         }
+        const auto instances=registry_.all();
         const int columns=dashboardCardColumns(dashboardInstancesScroll_->viewport()->width());
-        for(qsizetype index=0;index<profiles.size();++index){
-            const Profile profile=profiles.at(index);
-            const auto profileServers=profileRepository_->servers(profile.id);
-            const auto profileSubscriptions=profileRepository_->subscriptions(profile.id);
-            int enabledServers=0;
-            QSet<QString> protocols;
-            for(const auto& server:profileServers){
-                if(server.enabled)++enabledServers;
-                if(!server.protocol.trimmed().isEmpty())protocols.insert(server.protocol.toUpper());
+        for(qsizetype index=0;index<instances.size();++index){
+            const Instance instance=instances.at(index);
+            const QString profileName=profileNames.value(instance.profileId.toString(QUuid::WithoutBraces),QStringLiteral("No Profile assigned"));
+            QString serverName=QStringLiteral("No server selected");
+            if(!instance.chainServerIds.isEmpty()){
+                serverName=QStringLiteral("Proxy Chain · %1 hops").arg(instance.chainServerIds.size());
+            }else if(profileRepository_&&!instance.serverId.isNull()){
+                const auto nodes=profileRepository_->servers(instance.profileId);
+                const auto server=std::find_if(nodes.cbegin(),nodes.cend(),[&](const Server& value){return value.id==instance.serverId;});
+                if(server!=nodes.cend())serverName=server->name+QStringLiteral(" · ")+server->protocol.toUpper();
+                else serverName=QStringLiteral("Selected server is unavailable");
             }
-            QString protocolSummary=protocols.values().join(QStringLiteral(" · "));
-            if(protocolSummary.isEmpty())protocolSummary=QStringLiteral("No protocols yet");
-            else if(protocolSummary.size()>62)protocolSummary=protocolSummary.left(59)+QStringLiteral("…");
-
+            const auto totals=trafficCounters_.value(instance.id);
+            const auto rates=trafficRates_.value(instance.id);
             auto* card=new QPushButton(dashboardInstancesScroll_);
-            card->setObjectName(QStringLiteral("dashboardProfileCard"));
+            card->setObjectName(QStringLiteral("dashboardInstanceCard"));
             card->setCursor(Qt::PointingHandCursor);
             card->setFlat(true);
             card->setFixedHeight(184);
+            card->setMinimumWidth(250);
+            card->setMaximumWidth(420);
             card->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+            card->setContextMenuPolicy(Qt::CustomContextMenu);
             card->setStyleSheet(QStringLiteral(
-                "QPushButton#dashboardProfileCard{background-color:#171e28;color:#dce2eb;border:1px solid #293342;border-radius:10px;text-align:left;padding:0;}"
-                "QPushButton#dashboardProfileCard:hover{background-color:#1a2431;border:1px solid #3b5068;}"
-                "QPushButton#dashboardProfileCard:focus{border:1px solid #587da8;}"
+                "QPushButton#dashboardInstanceCard{background-color:#202a37;color:#dce2eb;border:1px solid #39485a;border-radius:10px;text-align:left;padding:0;}"
+                "QPushButton#dashboardInstanceCard:hover{background-color:#263447;border:1px solid #587da8;}"
+                "QPushButton#dashboardInstanceCard:focus{border:1px solid #79aaff;}"
             ));
             auto* cardLayout=new QVBoxLayout(card);
-            cardLayout->setContentsMargins(16,14,16,14);
-            cardLayout->setSpacing(9);
-
+            cardLayout->setContentsMargins(15,13,15,13);
+            cardLayout->setSpacing(7);
             auto* titleRow=new QHBoxLayout;
-            auto* name=new QLabel(profile.name,card);
-            name->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;color:#e8edf5;background:transparent;"));
-            auto* profileTag=new QLabel(QStringLiteral("PROFILE"),card);
-            profileTag->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;letter-spacing:1px;color:#8298b4;background:transparent;"));
-            titleRow->addWidget(name);
-            titleRow->addStretch();
-            titleRow->addWidget(profileTag);
-            cardLayout->addLayout(titleRow);
-
-            auto* description=new QLabel(QStringLiteral("%1 server%2 available")
-                .arg(profileServers.size()).arg(profileServers.size()==1?QString():QStringLiteral("s")),card);
-            description->setStyleSheet(QStringLiteral("font-size:11px;color:#aab5c3;background:transparent;"));
-            cardLayout->addWidget(description);
-
-            auto* counts=new QHBoxLayout;
-            auto makeMetric=[&](const QString& value,const QString& caption){
-                auto* metric=new QVBoxLayout;
-                auto* number=new QLabel(value,card);
-                number->setStyleSheet(QStringLiteral("font-size:17px;font-weight:700;color:#e1e7ef;background:transparent;"));
-                auto* label=new QLabel(caption,card);
-                label->setStyleSheet(QStringLiteral("font-size:9px;color:#7f8c9d;background:transparent;"));
-                metric->addWidget(number);
-                metric->addWidget(label);
-                counts->addLayout(metric);
+            auto* name=new QLabel(instance.name,card);
+            name->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;color:#f0f3f8;background:transparent;"));
+            auto* state=new QLabel(instanceStateName(instance.state).toUpper(),card);
+            const QString stateColor=instance.state==InstanceState::Running?QStringLiteral("#65d18a"):(instance.state==InstanceState::Failed?QStringLiteral("#ef8994"):(instance.state==InstanceState::Starting||instance.state==InstanceState::Stopping?QStringLiteral("#e1bd69"):QStringLiteral("#a3afbf")));
+            state->setStyleSheet(QStringLiteral("font-size:9px;font-weight:700;color:%1;background:transparent;").arg(stateColor));
+            titleRow->addWidget(name);titleRow->addStretch();titleRow->addWidget(state);cardLayout->addLayout(titleRow);
+            auto* profileLabel=new QLabel(QStringLiteral("PROFILE  ·  %1").arg(profileName),card);
+            profileLabel->setStyleSheet(QStringLiteral("font-size:10px;color:#b4c0cf;background:transparent;"));
+            auto* serverLabel=new QLabel(QStringLiteral("OUTBOUND  ·  %1").arg(serverName),card);
+            serverLabel->setStyleSheet(QStringLiteral("font-size:10px;color:#d0d8e3;background:transparent;"));
+            serverLabel->setWordWrap(true);
+            cardLayout->addWidget(profileLabel);cardLayout->addWidget(serverLabel);
+            auto* metrics=new QHBoxLayout;
+            auto addMetric=[&](const QString& heading,const QString& value){
+                auto* metric=new QVBoxLayout;auto* valueLabel=new QLabel(value,card);
+                valueLabel->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:#edf1f7;background:transparent;"));
+                auto* caption=new QLabel(heading,card);caption->setStyleSheet(QStringLiteral("font-size:8px;color:#9eacbd;background:transparent;"));
+                metric->addWidget(valueLabel);metric->addWidget(caption);metrics->addLayout(metric);
             };
-            makeMetric(QString::number(enabledServers),QStringLiteral("ENABLED"));
-            makeMetric(QString::number(profileSubscriptions.size()),QStringLiteral("SUBSCRIPTIONS"));
-            makeMetric(QString::number(profileServers.size()-enabledServers),QStringLiteral("DISABLED"));
-            counts->addStretch();
-            cardLayout->addLayout(counts);
-
-            auto* protocolsLabel=new QLabel(protocolSummary,card);
-            protocolsLabel->setStyleSheet(QStringLiteral("font-size:10px;color:#91a0b2;background:transparent;"));
-            protocolsLabel->setWordWrap(true);
-            cardLayout->addWidget(protocolsLabel);
+            addMetric(QStringLiteral("CORE"),coreTypeName(instance.coreType));
+            addMetric(QStringLiteral("SOCKS / HTTP"),QStringLiteral("%1 / %2").arg(instance.socksPort).arg(instance.httpPort));
+            addMetric(QStringLiteral("UP / DOWN"),QStringLiteral("%1 / %2").arg(formatTrafficBytes(totals.first),formatTrafficBytes(totals.second)));
+            cardLayout->addLayout(metrics);
+            auto* rateLabel=new QLabel(QStringLiteral("↑ %1/s     ↓ %2/s").arg(formatTrafficBytes(rates.first),formatTrafficBytes(rates.second)),card);
+            rateLabel->setStyleSheet(QStringLiteral("font-size:9px;color:#91a2b7;background:transparent;"));
+            cardLayout->addWidget(rateLabel);
             cardLayout->addStretch();
-
-            name->setAttribute(Qt::WA_TransparentForMouseEvents);
-            profileTag->setAttribute(Qt::WA_TransparentForMouseEvents);
-            description->setAttribute(Qt::WA_TransparentForMouseEvents);
-            protocolsLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
-            connect(card,&QPushButton::clicked,this,[this,id=profile.id]{
-                for(int tab=0;tab<workspaceTabs_->count();++tab){
-                    QWidget* page=workspaceTabs_->widget(tab);
-                    if(page&&QUuid(page->property("profileId").toString())==id){
-                        workspaceTabs_->setCurrentIndex(tab);
-                        return;
+            for(auto* label:{name,state,profileLabel,serverLabel,rateLabel})label->setAttribute(Qt::WA_TransparentForMouseEvents);
+            connect(card,&QPushButton::clicked,this,[this,id=instance.id]{
+                for(int row=0;row<instanceTable_->rowCount();++row){
+                    if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
+                        instanceTable_->setCurrentCell(row,0);
+                        break;
                     }
                 }
+            });
+            connect(card,&QWidget::customContextMenuRequested,this,[this,card,id=instance.id,state=instance.state](const QPoint& point){
+                auto selectInstance=[this,id]{
+                    for(int row=0;row<instanceTable_->rowCount();++row){
+                        if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
+                            instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return true;
+                        }
+                    }
+                    return false;
+                };
+                QMenu menu(this);
+                auto* start=menu.addAction(style()->standardIcon(QStyle::SP_MediaPlay),QStringLiteral("Start"));
+                auto* stop=menu.addAction(style()->standardIcon(QStyle::SP_MediaStop),QStringLiteral("Stop"));
+                auto* restart=menu.addAction(style()->standardIcon(QStyle::SP_BrowserReload),QStringLiteral("Restart"));
+                start->setEnabled(state==InstanceState::Stopped||state==InstanceState::Failed);
+                stop->setEnabled(state==InstanceState::Running||state==InstanceState::Starting);
+                restart->setEnabled(state==InstanceState::Running||state==InstanceState::Stopped||state==InstanceState::Failed);
+                menu.addSeparator();
+                auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));
+                auto* duplicate=menu.addAction(QStringLiteral("Duplicate Instance"));
+                auto* logs=menu.addAction(QStringLiteral("View Logs"));
+                auto* dns=menu.addAction(QStringLiteral("DNS && Routing…"));
+                auto* autoStart=menu.addAction(QStringLiteral("Toggle Auto-start"));
+                menu.addSeparator();auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove Instance"));
+                const auto* chosen=menu.exec(card->mapToGlobal(point));
+                if(!chosen||!selectInstance())return;
+                if(chosen==start)startSelectedInstance();
+                else if(chosen==stop)stopSelectedInstance();
+                else if(chosen==restart)restartSelectedInstance();
+                else if(chosen==edit)editSelectedInstance();
+                else if(chosen==duplicate)duplicateSelectedInstance();
+                else if(chosen==logs)viewSelectedInstanceLogs();
+                else if(chosen==dns)editDnsRouting();
+                else if(chosen==autoStart)toggleAutoStart();
+                else if(chosen==remove)removeSelectedInstance();
             });
             dashboardInstancesGrid_->addWidget(card,static_cast<int>(index/columns),static_cast<int>(index%columns));
             dashboardInstancesGrid_->setColumnStretch(static_cast<int>(index%columns),1);
         }
-        if(profiles.isEmpty()){
-            auto* empty=new QLabel(QStringLiteral("No profiles yet. Create a profile to manage its servers."),dashboardInstancesScroll_);
+        if(instances.isEmpty()){
+            auto* empty=new QLabel(QStringLiteral("No Instances yet. Create an Instance to start a separate proxy environment."),dashboardInstancesScroll_);
             empty->setAlignment(Qt::AlignCenter);
             empty->setFixedHeight(184);
-            empty->setStyleSheet(QStringLiteral("color:#8995a5;background:#121923;border:1px dashed #303b49;border-radius:8px;"));
-            dashboardInstancesGrid_->addWidget(empty,0,0,1,2);
+            empty->setStyleSheet(QStringLiteral("color:#aab5c3;background:#171f2b;border:1px dashed #39485a;border-radius:8px;"));
+            dashboardInstancesGrid_->addWidget(empty,0,0,1,columns);
         }
     }
     if(activeInstanceSelector_){
@@ -1297,7 +1321,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     connect(deleteProfileButton,&QPushButton::clicked,this,[this]{deleteSelectedProfile();});
     auto* tabs=new QTabWidget(page);auto make=[tabs](const QStringList& headers){auto* t=new QTableWidget(tabs);t->setColumnCount(headers.size());t->setHorizontalHeaderLabels(headers);t->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);t->setSelectionBehavior(QAbstractItemView::SelectRows);t->setSelectionMode(QAbstractItemView::SingleSelection);t->setEditTriggers(QAbstractItemView::NoEditTriggers);return t;};auto* servers=make({QStringLiteral("Server"),QStringLiteral("Protocol"),QStringLiteral("Address"),QStringLiteral("Port"),QStringLiteral("Enabled"),QStringLiteral("TCP latency")});connect(servers,&QTableWidget::cellDoubleClicked,this,[this](int,int){editSelectedServer();});
     servers->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(servers,&QWidget::customContextMenuRequested,this,[this,servers,profileId=profile.id](const QPoint& point){const int row=servers->rowAt(point.y());if(row<0)return;if(!servers->item(row,0)->isSelected())servers->selectRow(row);QMenu menu(this);auto* edit=menu.addAction(style()->standardIcon(QStyle::SP_FileDialogDetailedView),QStringLiteral("Edit server…"));auto* enabled=menu.addAction(QStringLiteral("Enable / Disable"));auto* test=menu.addAction(style()->standardIcon(QStyle::SP_ArrowRight),QStringLiteral("Test TCP latency"));auto* up=menu.addAction(QStringLiteral("Move up"));auto* down=menu.addAction(QStringLiteral("Move down"));auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove selected server(s)"));menu.addSeparator();auto* copy=menu.addAction(QStringLiteral("Copy selected server(s)"));auto* paste=menu.addAction(QStringLiteral("Paste server(s)"));menu.addSeparator();auto* all=menu.addAction(QStringLiteral("Test all servers in this Profile"));const auto* chosen=menu.exec(servers->viewport()->mapToGlobal(point));if(chosen==edit)editSelectedServer();else if(chosen==enabled)toggleSelectedServerEnabled();else if(chosen==test){const auto* item=servers->item(row,0);if(item)testServerLatency(profileId,QUuid(item->data(Qt::UserRole).toString()));}else if(chosen==up)moveSelectedServer(-1);else if(chosen==down)moveSelectedServer(1);else if(chosen==remove)removeSelectedServer();else if(chosen==copy)copySelectedServer();else if(chosen==paste)pasteServers();else if(chosen==all)testAllServerLatencies(profileId);});servers->setSelectionMode(QAbstractItemView::ExtendedSelection);auto* subs=make({QStringLiteral("Subscription"),QStringLiteral("URL"),QStringLiteral("Enabled"),QStringLiteral("Interval (min)"),QStringLiteral("Last updated")});subs->setContextMenuPolicy(Qt::CustomContextMenu);connect(subs,&QWidget::customContextMenuRequested,this,[this,subs](const QPoint& point){const int row=subs->rowAt(point.y());if(row<0)return;subs->selectRow(row);QMenu menu(this);auto* edit=menu.addAction(QStringLiteral("Edit subscription…"));auto* refresh=menu.addAction(QStringLiteral("Refresh subscriptions"));auto* remove=menu.addAction(QStringLiteral("Remove subscription"));const auto* chosen=menu.exec(subs->viewport()->mapToGlobal(point));if(chosen==edit)editSelectedSubscription();else if(chosen==refresh)refreshSubscriptions();else if(chosen==remove)removeSelectedSubscription();});auto* serversPage=new QWidget(tabs);auto* serversLayout=new QVBoxLayout(serversPage);serversLayout->setContentsMargins(8,8,8,8);
+    connect(servers,&QWidget::customContextMenuRequested,this,[this,servers,profileId=profile.id](const QPoint& point){const int row=servers->rowAt(point.y());if(row<0)return;if(!servers->item(row,0)->isSelected())servers->selectRow(row);const QUuid contextServerId(servers->item(row,0)->data(Qt::UserRole).toString());const auto profileServers=profileRepository_?profileRepository_->servers(profileId):QList<Server>{};const auto contextServer=std::find_if(profileServers.cbegin(),profileServers.cend(),[&](const Server& server){return server.id==contextServerId;});const bool isPinned=contextServer!=profileServers.cend()&&contextServer->pinned;QMenu menu(this);auto* edit=menu.addAction(style()->standardIcon(QStyle::SP_FileDialogDetailedView),QStringLiteral("Edit server…"));auto* enabled=menu.addAction(QStringLiteral("Enable / Disable"));auto* pin=menu.addAction(isPinned?QStringLiteral("Unpin server"):QStringLiteral("Pin server to top"));auto* test=menu.addAction(style()->standardIcon(QStyle::SP_ArrowRight),QStringLiteral("Test TCP latency"));auto* up=menu.addAction(QStringLiteral("Move up"));auto* down=menu.addAction(QStringLiteral("Move down"));auto* remove=menu.addAction(style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove selected server(s)"));menu.addSeparator();auto* copy=menu.addAction(QStringLiteral("Copy selected server(s)"));auto* paste=menu.addAction(QStringLiteral("Paste server(s)"));menu.addSeparator();auto* all=menu.addAction(QStringLiteral("Test all servers in this Profile"));const auto* chosen=menu.exec(servers->viewport()->mapToGlobal(point));if(chosen==edit)editSelectedServer();else if(chosen==enabled)toggleSelectedServerEnabled();else if(chosen==pin){if(profileRepository_&&profileRepository_->setServerPinned(contextServerId,!isPinned))refreshProfileServers(profileId);else if(profileRepository_)QMessageBox::warning(this,QStringLiteral("Pin server"),profileRepository_->lastError());}else if(chosen==test){const auto* item=servers->item(row,0);if(item)testServerLatency(profileId,QUuid(item->data(Qt::UserRole).toString()));}else if(chosen==up)moveSelectedServer(-1);else if(chosen==down)moveSelectedServer(1);else if(chosen==remove)removeSelectedServer();else if(chosen==copy)copySelectedServer();else if(chosen==paste)pasteServers();else if(chosen==all)testAllServerLatencies(profileId);});servers->setSelectionMode(QAbstractItemView::ExtendedSelection);auto* subs=make({QStringLiteral("Subscription"),QStringLiteral("URL"),QStringLiteral("Enabled"),QStringLiteral("Interval (min)"),QStringLiteral("Last updated")});subs->setContextMenuPolicy(Qt::CustomContextMenu);connect(subs,&QWidget::customContextMenuRequested,this,[this,subs](const QPoint& point){const int row=subs->rowAt(point.y());if(row<0)return;subs->selectRow(row);QMenu menu(this);auto* edit=menu.addAction(QStringLiteral("Edit subscription…"));auto* refresh=menu.addAction(QStringLiteral("Refresh subscriptions"));auto* remove=menu.addAction(QStringLiteral("Remove subscription"));const auto* chosen=menu.exec(subs->viewport()->mapToGlobal(point));if(chosen==edit)editSelectedSubscription();else if(chosen==refresh)refreshSubscriptions();else if(chosen==remove)removeSelectedSubscription();});auto* serversPage=new QWidget(tabs);auto* serversLayout=new QVBoxLayout(serversPage);serversLayout->setContentsMargins(8,8,8,8);
     auto* serverToolbar=new QHBoxLayout;
     auto* addNodeButton=new QPushButton(QStringLiteral("+ Add Server"),serversPage);addNodeButton->setObjectName(QStringLiteral("primaryButton"));
     auto* importNodesButton=new QPushButton(QStringLiteral("Import Links"),serversPage);
