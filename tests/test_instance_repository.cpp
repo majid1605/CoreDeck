@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QSqlError>
 using namespace coredeck;
 class InstanceRepositoryTests final:public QObject{
     Q_OBJECT
@@ -31,6 +32,23 @@ private slots:
         QVERIFY(!directInsert.exec());
         QVERIFY(directInsert.lastError().text().contains(QStringLiteral("Instance API port overlaps"))||
                 directInsert.lastError().text().contains(QStringLiteral("Instance ports overlap")));
+    }
+
+    void preventsApiPortFromCollidingWithOtherInstances(){
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        InstanceRepository repository(directory.filePath(QStringLiteral("cross-instance-api-port.sqlite")));
+        QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        Instance first;first.name=QStringLiteral("API owner");first.socksPort=18080;first.httpPort=18081;
+        QVERIFY2(repository.save(first),qPrintable(repository.lastError()));
+        Instance second;second.name=QStringLiteral("SOCKS overlaps first API");second.socksPort=38080;second.httpPort=38081;
+        QVERIFY(!repository.save(second));
+        QVERIFY(repository.lastError().contains(QStringLiteral("Instance API port overlaps")));
+        Instance third;third.name=QStringLiteral("HTTP overlaps first API");third.socksPort=20000;third.httpPort=38080;
+        QVERIFY(!repository.save(third));
+        QVERIFY(repository.lastError().contains(QStringLiteral("Instance API port overlaps")));
+        Instance update=first;update.httpPort=38080;
+        QVERIFY(!repository.save(update));
+        QCOMPARE(repository.all().size(),1);
     }
 
     void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);}

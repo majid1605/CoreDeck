@@ -38,6 +38,10 @@ jobs:
           echo "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  xray.zip" | sha256sum -c -
           unzip -o xray.zip
           chmod +x xray
+      - name: Start four independent Xray Instances
+        env:
+          COREDECK_XRAY_EXECUTABLE: ${{ github.workspace }}/xray
+        run: ctest --test-dir build -R xray_multi_instance_smoke --output-on-failure
       - name: Validate generated chain with Xray
         run: |
           build/tests/coredeck_xray_smoke_config build/xray-smoke.json
@@ -82,6 +86,10 @@ jobs:
           $actual = (Get-FileHash xray.zip -Algorithm SHA256).Hash.ToLower()
           if ($actual -ne "df87ef380c58d3e2286b4e49834f4b6a4819a8155ebf9124b4610b0d8148af7e") { throw "Xray archive checksum mismatch: $actual" }
           Expand-Archive xray.zip -DestinationPath xray -Force
+      - name: Start four independent Xray Instances
+        env:
+          COREDECK_XRAY_EXECUTABLE: ${{ github.workspace }}\xray\xray.exe
+        run: .\build\test_xray_multi_instance_smoke.exe
       - name: Validate generated chain with Xray
         shell: pwsh
         run: |

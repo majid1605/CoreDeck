@@ -39,6 +39,10 @@ target_link_libraries(test_xray_config_builder PRIVATE coredeck_domain Qt6::Test
 add_test(NAME xray_config_builder COMMAND test_xray_config_builder)
 qt_add_executable(coredeck_process_fixture process_fixture.cpp)
 target_link_libraries(coredeck_process_fixture PRIVATE Qt6::Core)
+qt_add_executable(test_xray_multi_instance_smoke test_xray_multi_instance_smoke.cpp)
+target_link_libraries(test_xray_multi_instance_smoke PRIVATE coredeck_domain Qt6::Test Qt6::Network)
+add_test(NAME xray_multi_instance_smoke COMMAND test_xray_multi_instance_smoke)
+
 qt_add_executable(test_core_process_manager test_core_process_manager.cpp)
 target_link_libraries(test_core_process_manager PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME core_process_manager COMMAND test_core_process_manager)
