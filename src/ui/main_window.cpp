@@ -80,7 +80,8 @@
 #include <QSignalBlocker>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPaintEvent>\n#include <QResizeEvent>
+#include <QPaintEvent>
+#include <QResizeEvent>
 #include <QVector>
 #include <QTextCursor>
 
