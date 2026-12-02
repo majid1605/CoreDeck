@@ -8,6 +8,9 @@
 #include <QSettings>
 #include <QStandardPaths>
 
+#include <algorithm>
+#include <utility>
+
 namespace coredeck {
 
 ExternalCoreAdapter::ExternalCoreAdapter(QString executablePath, QStringList runArguments,
