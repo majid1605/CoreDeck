@@ -19,6 +19,11 @@ private slots:
         QVERIFY(!coredeck::parseSingBoxTrafficSample(R"({"up":-1,"down":20})").valid);
     }
 
+    void rejectsFractionalAndOutOfRangeCounters() {
+        QVERIFY(!coredeck::parseSingBoxTrafficSample(R"({"up":1.5,"down":2})").valid);
+        QVERIFY(!coredeck::parseSingBoxTrafficSample(R"({"up":9223372036854775808,"down":0})").valid);
+    }
+
     void acceptsZeroTraffic() {
         const auto sample = coredeck::parseSingBoxTrafficSample(R"({"up":0,"down":0})");
         QVERIFY(sample.valid);
