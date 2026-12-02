@@ -213,7 +213,9 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
     if(!instanceTable.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){
         lastError_=instanceTable.lastError().text();database_.rollback();return false;
     }
-    if(instanceTable.next()){
+    const bool hasInstanceTable=instanceTable.next();
+    instanceTable.finish();
+    if(hasInstanceTable){
         QSqlQuery assigned(database_);
         assigned.prepare(QStringLiteral("SELECT name,server_id,chain_json FROM instances WHERE profile_id=:profile"));
         assigned.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
@@ -278,7 +280,9 @@ bool ProfileRepository::removeSubscription(const QUuid& id){
     if(!instanceTable.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){
         lastError_=instanceTable.lastError().text();database_.rollback();return false;
     }
-    if(instanceTable.next()){
+    const bool hasInstanceTable=instanceTable.next();
+    instanceTable.finish();
+    if(hasInstanceTable){
         QSqlQuery assigned(database_);
         assigned.prepare(QStringLiteral("SELECT name,server_id,chain_json FROM instances WHERE profile_id=:profile"));
         assigned.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
