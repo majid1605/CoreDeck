@@ -347,7 +347,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     profileMenu->addSeparator();auto* duplicateProfileAction=profileMenu->addAction(QStringLiteral("Duplicate Active Profile"));connect(duplicateProfileAction,&QAction::triggered,this,[this]{duplicateSelectedProfile();});
     auto* serverMenu=menuBar()->addMenu(QStringLiteral("Servers"));
     serverMenu->addAction(addServerAction);serverMenu->addAction(editServerAction);serverMenu->addAction(removeServerAction);serverMenu->addAction(importAction);
-    serverMenu->addSeparator();serverMenu->addAction(latencyAction);serverMenu->addAction(buildChainAction);
+    serverMenu->addSeparator();serverMenu->addAction(latencyAction);
     serverMenu->addSeparator();auto* copyServerAction=serverMenu->addAction(QStringLiteral("Copy Server"));copyServerAction->setShortcut(QKeySequence::Copy);connect(copyServerAction,&QAction::triggered,this,[this]{copySelectedServer();});
     auto* pasteServerAction=serverMenu->addAction(QStringLiteral("Paste Server"));pasteServerAction->setShortcut(QKeySequence::Paste);connect(pasteServerAction,&QAction::triggered,this,[this]{pasteServers();});
     auto* subscriptionMenu=menuBar()->addMenu(QStringLiteral("Subscriptions"));
@@ -387,7 +387,6 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     profileMenu->addSeparator();profileMenu->addAction(addSubscriptionAction);profileMenu->addAction(editSubscriptionAction);
     profileMenu->addAction(removeSubscriptionAction);profileMenu->addAction(refreshSubscriptionsAction);
     serverMenu->addMenu(addServerMenu);
-    addServerMenu->removeAction(buildChainAction);
     auto* settingsMenu=menuBar()->addMenu(QStringLiteral("Settings"));
     settingsMenu->addAction(dnsRoutingAction);settingsMenu->addAction(backupAction);settingsMenu->addAction(restoreAction);
     // Keep the visible menu order predictable and consistent across platforms.
@@ -523,7 +522,6 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     addInstanceActionButton(QStringLiteral("Restart"),QString(),[this]{restartSelectedInstance();});
     addInstanceActionButton(QStringLiteral("Edit"),QString(),[this]{editSelectedInstance();});
     addInstanceActionButton(QStringLiteral("Duplicate"),QString(),[this]{duplicateSelectedInstance();});
-    addInstanceActionButton(QStringLiteral("Proxy Chain"),QString(),[this]{buildChain();});
     addInstanceActionButton(QStringLiteral("DNS && Routing"),QString(),[this]{editDnsRouting();});
     addInstanceActionButton(QStringLiteral("Auto-start"),QString(),[this]{toggleAutoStart();});
     addInstanceActionButton(QStringLiteral("Remove"),QStringLiteral("dangerButton"),[this]{removeSelectedInstance();});
@@ -808,7 +806,6 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const auto* chosen=menu.exec(profileSubmenu->mapToGlobal(point));if(!chosen||!openProfileById(id))return;
         if(chosen==open)return;else if(chosen==rename)editSelectedProfile();else if(chosen==duplicate)duplicateSelectedProfile();else if(chosen==add)addServer();else if(chosen==refresh)refreshSubscriptions();else if(chosen==remove)deleteSelectedProfile();
     });
-    addNavigationButton(QStringLiteral("Proxy Chain"),QStringLiteral("navProxyChain"),[this]{workspaceTabs_->setCurrentIndex(3);if(instanceTable_&&instanceTable_->currentRow()>=0)buildChain();});
     addNavigationButton(QStringLiteral("Core Manager"),QStringLiteral("navCoreManager"),[this]{workspaceTabs_->setCurrentIndex(4);});
     addNavigationButton(QStringLiteral("Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(5);pollTrafficStats();});
     addNavigationButton(QStringLiteral("Logs"),QStringLiteral("navLogs"),[this]{viewSelectedInstanceLogs();});
