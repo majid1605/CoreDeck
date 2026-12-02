@@ -8,7 +8,7 @@ private slots:
     void selectsResponsiveColumnCount() {
         QCOMPARE(coredeck::dashboard::columnsForWidth(1), 1);
         QCOMPARE(coredeck::dashboard::columnsForWidth(280), 1);
-        QCOMPARE(coredeck::dashboard::columnsForWidth(560), 1);
+        QCOMPARE(coredeck::dashboard::columnsForWidth(560), 2);
         QCOMPARE(coredeck::dashboard::columnsForWidth(600), 2);
         QCOMPARE(coredeck::dashboard::columnsForWidth(900), 3);
         QCOMPARE(coredeck::dashboard::columnsForWidth(1200), 4);
@@ -19,9 +19,9 @@ private slots:
         using namespace coredeck::dashboard;
         QCOMPARE(cardWidthForViewport(280, 1), 270);
         QCOMPARE(cardWidthForViewport(320, 1), 312);
-        QCOMPARE(cardWidthForViewport(600, 2), 284);
-        QCOMPARE(cardWidthForViewport(900, 3), 284);
-        QCOMPARE(cardWidthForViewport(1200, 4), 286);
+        QCOMPARE(cardWidthForViewport(600, 2), 290);
+        QCOMPARE(cardWidthForViewport(900, 3), 289);
+        QCOMPARE(cardWidthForViewport(1200, 4), 289);
         QCOMPARE(cardWidthForViewport(2400, 4), maximumCardWidth);
     }
 
