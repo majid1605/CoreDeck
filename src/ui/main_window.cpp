@@ -1474,9 +1474,12 @@ void MainWindow::startSingBoxTrafficStream(const Instance& instance){
     if(!trafficNetworkManager_||instance.coreType!=CoreType::SingBox||
        instance.state!=InstanceState::Running||trafficReplies_.contains(instance.id)||
        trafficStreamFailures_.value(instance.id)>=5)return;
+    const QString apiSecret=singBoxApiSecrets_.value(instance.id);
+    if(apiSecret.isEmpty())return;
     const quint16 controllerPort=static_cast<quint16>(instance.socksPort+20000);
     QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/traffic").arg(controllerPort)));
     request.setRawHeader("Accept","application/json");
+    request.setRawHeader("Authorization",QByteArray("Bearer ")+apiSecret.toUtf8());
     QNetworkReply* reply=trafficNetworkManager_->get(request);
     trafficReplies_.insert(instance.id,reply);
     trafficBuffers_.insert(instance.id,QByteArray{});
@@ -1701,7 +1704,7 @@ void MainWindow::removeSelectedInstance(){
     }
     QString error;
     if(!registry_.remove(id,&error)){QMessageBox::warning(this,QStringLiteral("Cannot remove"),error);return;}
-    stopSingBoxTrafficStream(id);trafficReplies_.remove(id);trafficBuffers_.remove(id);trafficStreamFailures_.remove(id);trafficCounters_.remove(id);trafficRates_.remove(id);trafficSampleTimes_.remove(id);
+    stopSingBoxTrafficStream(id);trafficReplies_.remove(id);trafficBuffers_.remove(id);trafficStreamFailures_.remove(id);singBoxApiSecrets_.remove(id);trafficCounters_.remove(id);trafficRates_.remove(id);trafficSampleTimes_.remove(id);
     crashRestartAttempts_.remove(id);egressInfo_.remove(id);egressRequests_.remove(id);
     const QString instanceDirectory=StoragePaths::instanceDirectory(id);
     QDir files(instanceDirectory);
@@ -2227,7 +2230,7 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     }
     const QString dataDir=StoragePaths::instanceDirectory(id);
     if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
-    QString configPath,executable;QStringList arguments;QStringList validationArguments;QByteArray configBytes;bool configWritten=false;
+    QString configPath,executable;QStringList arguments;QStringList validationArguments;QByteArray configBytes;QString apiSecret;bool configWritten=false;
     if(instance.coreType==CoreType::Xray){
         const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
         configPath=dataDir+QStringLiteral("/config.json");configBytes=built.document.toJson(QJsonDocument::Indented);
@@ -2242,7 +2245,8 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
         const XrayAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);validationArguments=coreValidationArguments(CoreType::Xray,configPath);
         if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("Xray not found"),QStringLiteral("Install Xray, place it in PATH, or set COREDECK_XRAY_PATH."));return false;}
     } else {
-        const auto built=SingBoxConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid sing-box configuration"),built.error);return false;}
+        apiSecret=QUuid::createUuid().toString(QUuid::WithoutBraces)+QUuid::createUuid().toString(QUuid::WithoutBraces);
+        const auto built=SingBoxConfigBuilder().build(instance,selectedServers,apiSecret);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid sing-box configuration"),built.error);return false;}
         configPath=dataDir+QStringLiteral("/config.singbox.json");configBytes=built.document.toJson(QJsonDocument::Indented);
         QSaveFile configFile(configPath);
         if(!configFile.open(QIODevice::WriteOnly)||configFile.write(configBytes)!=configBytes.size()||!configFile.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),configFile.errorString());return false;}
@@ -2257,6 +2261,7 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     }
     QString error;if(!registry_.update(instance,&error)||!repository_->save(instance)){QMessageBox::critical(this,QStringLiteral("Instance save failed"),error.isEmpty()?repository_->lastError():error);return false;}
     if(validationArguments.isEmpty()){statusBar()->showMessage(QStringLiteral("No validator is available for the selected Core."),7000);return false;}
+    if(instance.coreType==CoreType::SingBox)singBoxApiSecrets_.insert(id,apiSecret);
     updateRuntimeState(id,InstanceState::Starting);
     auto* validator=new QProcess(this);
     validator->setProcessChannelMode(QProcess::MergedChannels);
@@ -2333,6 +2338,7 @@ void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){
             startSingBoxTrafficStream(*item);
         }else{
             stopSingBoxTrafficStream(id);
+            singBoxApiSecrets_.remove(id);
         }
     }
     if(repository_&&item&&!repository_->save(*item))statusBar()->showMessage(repository_->lastError(),10000);
