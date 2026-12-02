@@ -1317,18 +1317,28 @@ void MainWindow::editInstanceSettings(Instance value,bool creating){
     for(const auto& p:profileRepository_->profiles())profiles.addItem(p.name,p.id.toString(QUuid::WithoutBraces));
     int pi=profiles.findData(value.profileId.toString(QUuid::WithoutBraces));if(pi<0&&!activeProfileId().isNull())pi=profiles.findData(activeProfileId().toString(QUuid::WithoutBraces));profiles.setCurrentIndex(qMax(0,pi));
     auto selectedProfile=[&](){return QUuid(profiles.currentData().toString());};
-    auto populateServers=[&](){servers.clear();servers.addItem(QStringLiteral("No server selected"),QString());const auto pid=selectedProfile();if(pid.isNull())return;for(const auto& server:profileRepository_->servers(pid))if(server.enabled)servers.addItem(server.name+QStringLiteral("  ·  ")+server.protocol+QStringLiteral("  ·  ")+server.address+QLatin1Char(':')+QString::number(server.port),server.id.toString(QUuid::WithoutBraces));};
+    auto populateServers=[&](){
+        servers.clear();servers.addItem(QStringLiteral("No server selected"),QString());
+        const auto pid=selectedProfile();if(pid.isNull())return;
+        for(const auto& server:profileRepository_->servers(pid))if(server.enabled){
+            QString label=server.name+QStringLiteral("  ·  ")+server.protocol.toUpper();
+            if(server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+                const auto definition=QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+                label+=QStringLiteral("  ·  %1 hops").arg(definition.value(QStringLiteral("serverIds")).toArray().size());
+            }else label+=QStringLiteral("  ·  ")+server.address+QLatin1Char(':')+QString::number(server.port);
+            servers.addItem(label,server.id.toString(QUuid::WithoutBraces));
+        }
+    };
     populateServers();int si=servers.findData(value.serverId.toString(QUuid::WithoutBraces));servers.setCurrentIndex(qMax(0,si));
-    auto* chainList=new QListWidget(&dialog);chainList->setMinimumHeight(130);chainList->setDragDropMode(QAbstractItemView::InternalMove);chainList->setDefaultDropAction(Qt::MoveAction);
-    auto populateChain=[&](){chainList->clear();const auto pid=selectedProfile();if(pid.isNull())return;for(const auto& server:profileRepository_->servers(pid)){if(!server.enabled)continue;auto* item=new QListWidgetItem(server.name+QStringLiteral("  ·  ")+server.protocol+QStringLiteral("  ·  ")+server.address+QLatin1Char(':')+QString::number(server.port),chainList);item->setData(Qt::UserRole,server.id.toString(QUuid::WithoutBraces));item->setFlags(item->flags()|Qt::ItemIsUserCheckable);item->setCheckState(value.chainServerIds.contains(server.id)?Qt::Checked:Qt::Unchecked);}};
-    populateChain();QObject::connect(&profiles,qOverload<int>(&QComboBox::currentIndexChanged),&dialog,[&](int){populateServers();populateChain();});
+    QObject::connect(&profiles,qOverload<int>(&QComboBox::currentIndexChanged),&dialog,[&](int){populateServers();});
     QCheckBox autoStart(&dialog);autoStart.setChecked(value.autoStart);
-    form->addRow(QStringLiteral("Instance name"),&name);form->addRow(QStringLiteral("Core"),&core);form->addRow(QStringLiteral("Profile"),&profiles);form->addRow(QStringLiteral("Server from selected Profile"),&servers);form->addRow(QStringLiteral("SOCKS port"),&socks);form->addRow(QStringLiteral("HTTP port"),&http);form->addRow(QStringLiteral("Start when CoreDeck launches"),&autoStart);
-    outer->addWidget(new QLabel(QStringLiteral("Optional proxy chain — check two or more servers and arrange their order:"),&dialog));outer->addWidget(chainList);
+    form->addRow(QStringLiteral("Instance name"),&name);form->addRow(QStringLiteral("Core"),&core);form->addRow(QStringLiteral("Profile"),&profiles);form->addRow(QStringLiteral("Server or Proxy Chain from selected Profile"),&servers);form->addRow(QStringLiteral("SOCKS port"),&socks);form->addRow(QStringLiteral("HTTP port"),&http);form->addRow(QStringLiteral("Start when CoreDeck launches"),&autoStart);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);outer->addWidget(buttons);QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     if(dialog.exec()!=QDialog::Accepted)return;
-    value.name=name.text().trimmed();value.coreType=static_cast<CoreType>(core.currentData().toInt());value.socksPort=static_cast<quint16>(socks.value());value.httpPort=static_cast<quint16>(http.value());value.autoStart=autoStart.isChecked();value.profileId=selectedProfile();value.serverId=QUuid(servers.currentData().toString());value.chainServerIds.clear();for(int i=0;i<chainList->count();++i)if(chainList->item(i)->checkState()==Qt::Checked)value.chainServerIds.append(QUuid(chainList->item(i)->data(Qt::UserRole).toString()));
-    if(value.profileId.isNull()){value.serverId={};value.chainServerIds.clear();}else if(!value.chainServerIds.isEmpty())value.serverId=value.chainServerIds.last();
+    const QUuid previousProfileId=value.profileId;const QUuid previousServerId=value.serverId;
+    value.name=name.text().trimmed();value.coreType=static_cast<CoreType>(core.currentData().toInt());value.socksPort=static_cast<quint16>(socks.value());value.httpPort=static_cast<quint16>(http.value());value.autoStart=autoStart.isChecked();value.profileId=selectedProfile();value.serverId=QUuid(servers.currentData().toString());
+    if(value.profileId.isNull()){value.serverId={};value.chainServerIds.clear();}
+    else if(value.profileId!=previousProfileId||value.serverId!=previousServerId)value.chainServerIds.clear();
     const Instance* previousInstance=creating?nullptr:registry_.find(value.id);
     const bool profileAssignmentChanged=creating||!previousInstance||previousInstance->profileId!=value.profileId;
     if(profileAssignmentChanged&&!value.profileId.isNull()){
