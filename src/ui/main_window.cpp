@@ -11,6 +11,7 @@
 #include "runtime/rotating_log.h"
 #include "infrastructure/storage_paths.h"
 #include "application/port_allocator.h"
+#include "core/core_validation_command.h"
 #include "application/instance_actions.h"
 #include <QAction>
 #include <QActionGroup>
@@ -1976,10 +1977,14 @@ void MainWindow::fetchSubscription(const Subscription& subscription){
     });
 }
 void MainWindow::startSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance in the Instances tab first."));return;}const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());if(!startInstance(id,false))return;}
-void MainWindow::stopSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());if(!processManager_.stop(id))statusBar()->showMessage(QStringLiteral("Instance is not running."),5000);}
+void MainWindow::stopSelectedInstance(){const int row=instanceTable_->currentRow();if(row<0)return;const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());if(auto* validator=validationProcesses_.take(id)){validator->kill();validator->deleteLater();updateRuntimeState(id,InstanceState::Stopped);return;}if(!processManager_.stop(id))statusBar()->showMessage(QStringLiteral("Instance is not running."),5000);}
 void MainWindow::restartSelectedInstance(){
     const int row=instanceTable_->currentRow();if(row<0)return;
     const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
+    if(auto* validator=validationProcesses_.take(id)){
+        validator->kill();validator->deleteLater();updateRuntimeState(id,InstanceState::Stopped);
+        QTimer::singleShot(0,this,[this,id]{startInstance(id,false);});return;
+    }
     auto* process=processManager_.find(id);
     if(process&&process->isRunning()){
         connect(process,&CoreProcess::finished,this,[this,id](int,QProcess::ExitStatus){QTimer::singleShot(0,this,[this,id]{startInstance(id,false);});},Qt::SingleShotConnection);
@@ -1990,7 +1995,7 @@ void MainWindow::restartSelectedInstance(){
 }
 
 void MainWindow::startAllInstances(){for(const auto& x:registry_.all())startInstance(x.id,false);}
-void MainWindow::stopAllInstances(){QSettings settings;if(settings.value(QStringLiteral("general/confirmStopAll"),true).toBool()&&QMessageBox::question(this,QStringLiteral("Stop all Instances"),QStringLiteral("Stop every running Instance?"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;processManager_.stopAll();}
+void MainWindow::stopAllInstances(){QSettings settings;if(settings.value(QStringLiteral("general/confirmStopAll"),true).toBool()&&QMessageBox::question(this,QStringLiteral("Stop all Instances"),QStringLiteral("Stop every running Instance?"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;const auto pending=validationProcesses_.keys();for(const auto& id:pending){if(auto* validator=validationProcesses_.take(id)){validator->kill();validator->deleteLater();updateRuntimeState(id,InstanceState::Stopped);}}processManager_.stopAll();}
 bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     const Instance* current=registry_.find(id);if(!current||!repository_||!profileRepository_)return false;
     Instance instance=*current;
@@ -2029,7 +2034,7 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
     }
     const QString dataDir=StoragePaths::instanceDirectory(id);
     if(!QDir().mkpath(dataDir)){QMessageBox::critical(this,QStringLiteral("Storage error"),QStringLiteral("Could not create Instance directory."));return false;}
-    QString configPath,executable;QStringList arguments;QByteArray configBytes;bool configWritten=false;
+    QString configPath,executable;QStringList arguments;QStringList validationArguments;QByteArray configBytes;bool configWritten=false;
     if(instance.coreType==CoreType::Xray){
         const auto built=XrayConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid Xray configuration"),built.error);return false;}
         configPath=dataDir+QStringLiteral("/config.json");configBytes=built.document.toJson(QJsonDocument::Indented);
@@ -2041,7 +2046,7 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
             const auto validation=XrayAdapter().validateConfig(configBytes);QString localError;
             if(!validation.valid||!validateLocalInboundPorts(overrideDocument,instance,&localError)){QMessageBox::warning(this,QStringLiteral("Invalid JSON override"),validation.valid?localError:validation.error);return false;}
         }
-        const XrayAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
+        const XrayAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);validationArguments=coreValidationArguments(CoreType::Xray,configPath);
         if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("Xray not found"),QStringLiteral("Install Xray, place it in PATH, or set COREDECK_XRAY_PATH."));return false;}
     } else {
         const auto built=SingBoxConfigBuilder().build(instance,selectedServers);if(!built.ok){QMessageBox::warning(this,QStringLiteral("Invalid sing-box configuration"),built.error);return false;}
@@ -2051,31 +2056,72 @@ bool MainWindow::startInstance(const QUuid& id,bool useCurrentSelection){
         configWritten=true;
         const SingBoxAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
         if(executable.isEmpty()){QMessageBox::warning(this,QStringLiteral("sing-box not found"),QStringLiteral("Install sing-box, place it in PATH or the portable cores directory, or set COREDECK_SINGBOX_PATH."));return false;}
-        QProcess configCheck;configCheck.start(executable,{QStringLiteral("check"),QStringLiteral("-c"),configPath});
-        if(!configCheck.waitForStarted(3000)){QMessageBox::warning(this,QStringLiteral("sing-box could not start"),configCheck.errorString());return false;}
-        if(!configCheck.waitForFinished(12000)){configCheck.kill();configCheck.waitForFinished();QMessageBox::warning(this,QStringLiteral("sing-box validation timeout"),QStringLiteral("The core did not finish validating the generated configuration within 12 seconds."));return false;}
-        if(configCheck.exitStatus()!=QProcess::NormalExit||configCheck.exitCode()!=0){const QString output=QString::fromLocal8Bit(configCheck.readAllStandardOutput()+configCheck.readAllStandardError()).trimmed();QMessageBox::warning(this,QStringLiteral("sing-box rejected configuration"),output.isEmpty()?QStringLiteral("The installed sing-box build does not accept this configuration or protocol."):output);return false;}
+        validationArguments=coreValidationArguments(CoreType::SingBox,configPath);
     }
     if(!configWritten){
         QSaveFile file(configPath);
         if(!file.open(QIODevice::WriteOnly)||file.write(configBytes)!=configBytes.size()||!file.commit()){QMessageBox::critical(this,QStringLiteral("Configuration write failed"),file.errorString());return false;}
     }
     QString error;if(!registry_.update(instance,&error)||!repository_->save(instance)){QMessageBox::critical(this,QStringLiteral("Instance save failed"),error.isEmpty()?repository_->lastError():error);return false;}
+    if(validationArguments.isEmpty()){statusBar()->showMessage(QStringLiteral("No validator is available for the selected Core."),7000);return false;}
+    updateRuntimeState(id,InstanceState::Starting);
+    auto* validator=new QProcess(this);
+    validator->setProcessChannelMode(QProcess::MergedChannels);
+    validationProcesses_.insert(id,validator);
+    connect(validator,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,
+        [this,id,validator,executable,arguments,dataDir](int exitCode,QProcess::ExitStatus exitStatus){
+            if(validationProcesses_.value(id)!=validator){validator->deleteLater();return;}
+            validationProcesses_.remove(id);
+            const bool timedOut=validator->property("validationTimedOut").toBool();
+            const QString output=QString::fromLocal8Bit(validator->readAll()).trimmed();
+            validator->deleteLater();
+            if(!timedOut&&exitStatus==QProcess::NormalExit&&exitCode==0){
+                launchValidatedInstance(id,executable,arguments,dataDir);
+                return;
+            }
+            updateRuntimeState(id,InstanceState::Failed);
+            const QString detail=timedOut?QStringLiteral("Core configuration validation timed out.")
+                :(output.isEmpty()?QStringLiteral("The selected Core rejected the generated configuration."):output);
+            const Instance* failed=registry_.find(id);
+            statusBar()->showMessage(failed?failed->name+QStringLiteral(": ")+detail:detail,12000);
+        });
+    connect(validator,&QProcess::errorOccurred,this,[this,id,validator](QProcess::ProcessError processError){
+        if(processError!=QProcess::FailedToStart||validationProcesses_.value(id)!=validator)return;
+        validationProcesses_.remove(id);
+        const QString detail=validator->errorString();
+        validator->deleteLater();
+        updateRuntimeState(id,InstanceState::Failed);
+        statusBar()->showMessage(QStringLiteral("Core configuration validator could not start: ")+detail,10000);
+    });
+    QTimer::singleShot(15000,validator,[validator]{
+        if(validator->state()!=QProcess::NotRunning){
+            validator->setProperty("validationTimedOut",true);
+            validator->kill();
+        }
+    });
+    validator->start(executable,validationArguments);
+    return true;
+}
+
+void MainWindow::launchValidatedInstance(const QUuid& id,const QString& executable,const QStringList& arguments,const QString& dataDir){
+    const Instance* instance=registry_.find(id);
+    if(!instance||instance->state!=InstanceState::Starting)return;
     auto* process=processManager_.start(id,executable,arguments,dataDir);
-    if(!process){statusBar()->showMessage(instance.name+QStringLiteral(": could not start process supervisor."),7000);return false;}
+    if(!process){
+        updateRuntimeState(id,InstanceState::Failed);
+        statusBar()->showMessage(instance->name+QStringLiteral(": could not start process supervisor."),7000);
+        return;
+    }
     connect(process,&CoreProcess::stateChanged,this,[this,id](InstanceState state){updateRuntimeState(id,state);});
     connect(process,&CoreProcess::logMessage,this,[this,id,dataDir](const QString& message){
-        const QString record=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)+QStringLiteral("  ")+message+QStringLiteral("\n");
+        const QString record=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)+QStringLiteral("  ")+message+QStringLiteral("\\n");
         QString logError;
         if(!RotatingLog::append(dataDir+QStringLiteral("/core.log"),record,5*1024*1024,3,&logError))
             statusBar()->showMessage(QStringLiteral("Could not write Instance log: ")+logError,10000);
         statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message.trimmed(),6000);
     });
     connect(process,&CoreProcess::processError,this,[this,id](const QString& message){statusBar()->showMessage(id.toString(QUuid::WithoutBraces).left(8)+QStringLiteral(": ")+message,10000);});
-    connect(process,&CoreProcess::finished,this,[this,id](int,QProcess::ExitStatus){
-        scheduleCrashRecovery(id);
-    });
-    updateRuntimeState(id,InstanceState::Starting);return true;
+    connect(process,&CoreProcess::finished,this,[this,id](int,QProcess::ExitStatus){scheduleCrashRecovery(id);});
 }
 void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){
     QString error;if(!registry_.setState(id,state,&error))return;
