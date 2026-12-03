@@ -8,6 +8,11 @@ target_include_directories(test_instance_actions PRIVATE ../src)
 target_link_libraries(test_instance_actions PRIVATE Qt6::Test)
 add_test(NAME instance_actions COMMAND test_instance_actions)
 
+qt_add_executable(test_context_menu_actions test_context_menu_actions.cpp)
+target_include_directories(test_context_menu_actions PRIVATE ../src)
+target_link_libraries(test_context_menu_actions PRIVATE Qt6::Widgets Qt6::Test)
+add_test(NAME context_menu_actions COMMAND test_context_menu_actions)
+
 qt_add_executable(test_core_validation_command test_core_validation_command.cpp)
 target_include_directories(test_core_validation_command PRIVATE ../src)
 target_link_libraries(test_core_validation_command PRIVATE Qt6::Test)
