@@ -1,5 +1,6 @@
 #pragma once
 #include "domain/profile.h"
+#include <QJsonDocument>
 #include <QSqlDatabase>
 #include <QString>
 namespace coredeck {
@@ -27,6 +28,8 @@ public:
     bool saveSubscription(const Subscription& subscription);
     bool removeSubscription(const QUuid& subscriptionId);
     bool markSubscriptionUpdated(const QUuid& subscriptionId, const QString& utcTimestamp);
+    [[nodiscard]] QJsonDocument exportChain(const QUuid& profileId,const QUuid& chainId) const;
+    bool importChain(const QUuid& profileId,const QJsonDocument& archive,QUuid* importedChainId = nullptr);
 private:
     bool initializeSchema();
     QString connectionName_;
