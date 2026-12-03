@@ -570,9 +570,13 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
         const QString protocol=definition.value(QStringLiteral("protocol")).toString().toLower();
         const QString address=definition.value(QStringLiteral("address")).toString();
         const quint16 port=static_cast<quint16>(definition.value(QStringLiteral("port")).toInt());
-        const QString settingsJson=QString::fromUtf8(QJsonDocument(definition.value(QStringLiteral("settings")).toObject()).toJson(QJsonDocument::Compact));
+        const QJsonObject settingsObject=definition.value(QStringLiteral("settings")).toObject();
+        const QString settingsJson=QString::fromUtf8(QJsonDocument(settingsObject).toJson(QJsonDocument::Compact));
         auto match=std::find_if(existingServers.cbegin(),existingServers.cend(),[&](const Server& candidate){
-            return candidate.enabled&&candidate.protocol.compare(protocol,Qt::CaseInsensitive)==0&&candidate.address==address&&candidate.port==port&&candidate.settingsJson==settingsJson;
+            if(!candidate.enabled||candidate.protocol.compare(protocol,Qt::CaseInsensitive)!=0||candidate.address!=address||candidate.port!=port)return false;
+            QJsonParseError existingSettingsError;
+            const auto existingSettings=QJsonDocument::fromJson(candidate.settingsJson.toUtf8(),&existingSettingsError);
+            return existingSettingsError.error==QJsonParseError::NoError&&existingSettings.isObject()&&existingSettings.object()==settingsObject;
         });
         if(match!=existingServers.cend()){mappedIds.insert(sourceId,match->id);continue;}
         Server dependency;dependency.profileId=profileId;dependency.name=definition.value(QStringLiteral("name")).toString().trimmed();
