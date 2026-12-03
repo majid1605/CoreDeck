@@ -76,20 +76,25 @@ bool InstanceRepository::save(const Instance& x){
     // Standalone legacy InstanceRepository databases remain readable for migration tools.
     QSqlQuery schema(database_);
     if(!schema.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profiles'"))){lastError_=schema.lastError().text();return false;}
-    if(schema.next()&&!x.profileId.isNull()){
-        QSqlQuery profile(database_);profile.prepare(QStringLiteral("SELECT 1 FROM profiles WHERE id=:id"));
-        profile.bindValue(QStringLiteral(":id"),x.profileId.toString(QUuid::WithoutBraces));
-        if(!profile.exec()){lastError_=profile.lastError().text();return false;}
-        if(!profile.next()){lastError_=QStringLiteral("The selected Profile does not exist.");return false;}
-        if(!x.serverId.isNull()){
-            QSqlQuery server(database_);server.prepare(QStringLiteral("SELECT 1 FROM servers WHERE id=:id AND profile_id=:profile"));
-            server.bindValue(QStringLiteral(":id"),x.serverId.toString(QUuid::WithoutBraces));
-            server.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));
-            if(!server.exec()){lastError_=server.lastError().text();return false;}
-            if(!server.next()){lastError_=QStringLiteral("The selected Server does not belong to the Instance Profile.");return false;}
+    const bool hasProfileSchema=schema.next();
+    if(hasProfileSchema){
+        if(x.profileId.isNull()&&!x.serverId.isNull()){
+            lastError_=QStringLiteral("An Instance cannot select a Server without a Profile.");return false;
         }
-    }else if(!x.profileId.isNull()&&schema.next()){
-        lastError_=QStringLiteral("An Instance cannot select a Server without an existing Profile.");return false;
+        if(!x.profileId.isNull()){
+            QSqlQuery profile(database_);profile.prepare(QStringLiteral("SELECT 1 FROM profiles WHERE id=:id"));
+            profile.bindValue(QStringLiteral(":id"),x.profileId.toString(QUuid::WithoutBraces));
+            if(!profile.exec()){lastError_=profile.lastError().text();return false;}
+            if(!profile.next()){lastError_=QStringLiteral("The selected Profile does not exist.");return false;}
+            if(!x.serverId.isNull()){
+                QSqlQuery server(database_);server.prepare(QStringLiteral("SELECT enabled FROM servers WHERE id=:id AND profile_id=:profile"));
+                server.bindValue(QStringLiteral(":id"),x.serverId.toString(QUuid::WithoutBraces));
+                server.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));
+                if(!server.exec()){lastError_=server.lastError().text();return false;}
+                if(!server.next()){lastError_=QStringLiteral("The selected Server does not belong to the Instance Profile.");return false;}
+                if(!server.value(0).toBool()){lastError_=QStringLiteral("The selected Server is disabled and cannot be assigned to an Instance.");return false;}
+            }
+        }
     }
     QJsonArray chain;for(const auto& id:x.chainServerIds)if(!id.isNull())chain.append(id.toString(QUuid::WithoutBraces));
     QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO instances(id,name,core_type,socks_port,http_port,state,profile_id,server_id,chain_json,auto_start,dns_json,routing_rules_json) VALUES(:id,:name,:core,:socks,:http,:state,:profile,:server,:chain,:auto_start,:dns,:routing) ON CONFLICT(id) DO UPDATE SET name=excluded.name,core_type=excluded.core_type,socks_port=excluded.socks_port,http_port=excluded.http_port,state=excluded.state,profile_id=excluded.profile_id,server_id=excluded.server_id,chain_json=excluded.chain_json,auto_start=excluded.auto_start,dns_json=excluded.dns_json,routing_rules_json=excluded.routing_rules_json,updated_at=CURRENT_TIMESTAMP"));
