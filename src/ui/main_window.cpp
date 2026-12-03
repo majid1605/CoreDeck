@@ -67,7 +67,7 @@
 #include <QSet>
 #include <QTextStream>
 #include <QRegularExpression>
-#include <QSaveFile>
+
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -2285,7 +2285,7 @@ void MainWindow::exportProxyChain(const QUuid& profileId,const QUuid& chainId){
     if(!archive.isObject()){QMessageBox::warning(this,QStringLiteral("Export Proxy Chain"),profileRepository_->lastError());return;}
     QString chainName=QStringLiteral("proxy-chain");
     for(const auto& server:profileRepository_->servers(profileId))if(server.id==chainId){chainName=server.name;break;}
-    QString safeName=chainName;for(QChar& character:safeName)if(!character.isLetterOrNumber()&&character!=QLatin1Char('-')&&character!=QLatin1Char('_'))character=QLatin1Char('-');
+    QString safeName=chainName;for(qsizetype i=0;i<safeName.size();++i){const QChar character=safeName.at(i);if(!character.isLetterOrNumber()&&character!=QLatin1Char('-')&&character!=QLatin1Char('_'))safeName[i]=QLatin1Char('-');}
     const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Export Proxy Chain"),safeName+QStringLiteral(".coredeck-chain.json"),QStringLiteral("CoreDeck Proxy Chain (*.coredeck-chain.json);;JSON files (*.json)"));
     if(path.isEmpty())return;
     QSaveFile file(path);
