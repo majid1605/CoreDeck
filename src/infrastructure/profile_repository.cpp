@@ -463,6 +463,7 @@ bool ProfileRepository::markSubscriptionUpdated(const QUuid& id,const QString& t
 }
 
 QJsonDocument ProfileRepository::exportChain(const QUuid& profileId,const QUuid& chainId)const{
+    lastError_.clear();
     if(profileId.isNull()||chainId.isNull()){lastError_=QStringLiteral("A Profile and Chain ID are required.");return {};}
     const auto allServers=servers(profileId);
     if(!lastError_.isEmpty())return {};
@@ -511,6 +512,7 @@ QJsonDocument ProfileRepository::exportChain(const QUuid& profileId,const QUuid&
 }
 
 bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& archive,QUuid* importedChainId){
+    lastError_.clear();
     if(importedChainId)*importedChainId={};
     if(!database_.isOpen()||profileId.isNull()||!archive.isObject()){
         lastError_=QStringLiteral("Import requires an open database, a target Profile, and a JSON object.");return false;
@@ -555,6 +557,7 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
     if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
     struct TransactionRollback {QSqlDatabase& database;bool committed{false};~TransactionRollback(){if(!committed)database.rollback();}} transaction{database_};
 
+    lastError_.clear();
     const auto existingServers=servers(profileId);
     if(!lastError_.isEmpty())return false;
     QHash<QUuid,QUuid> mappedIds;
