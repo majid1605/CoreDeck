@@ -48,7 +48,7 @@ struct ProfileContextActions {
     QAction* addServer{nullptr};QAction* refreshSubscriptions{nullptr};
     QAction* testServers{nullptr};QAction* testTunnels{nullptr};QAction* remove{nullptr};
 };
-inline ProfileContextActions addProfileContextActions(QMenu& menu){
+inline ProfileContextActions addProfileContextActions(QMenu& menu,bool hasServers,bool hasEnabledSubscriptions){
     ProfileContextActions actions;
     actions.open=menu.addAction(QStringLiteral("Open Profile"));
     actions.rename=menu.addAction(QStringLiteral("Rename Profile…"));
@@ -59,6 +59,8 @@ inline ProfileContextActions addProfileContextActions(QMenu& menu){
     menu.addSeparator();
     actions.testServers=menu.addAction(QStringLiteral("Test all servers"));
     actions.testTunnels=menu.addAction(QStringLiteral("Test all server tunnels"));
+    actions.testServers->setEnabled(hasServers);actions.testTunnels->setEnabled(hasServers);
+    actions.refreshSubscriptions->setEnabled(hasEnabledSubscriptions);
     menu.addSeparator();
     actions.remove=menu.addAction(menu.style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Delete Profile"));
     return actions;
