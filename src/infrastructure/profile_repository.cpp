@@ -554,6 +554,7 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
     QSqlQuery profileQuery(database_);profileQuery.prepare(QStringLiteral("SELECT 1 FROM profiles WHERE id=:id"));
     profileQuery.bindValue(QStringLiteral(":id"),profileId.toString(QUuid::WithoutBraces));
     if(!profileQuery.exec()||!profileQuery.next()){lastError_=profileQuery.lastError().text().isEmpty()?QStringLiteral("Target Profile was not found."):profileQuery.lastError().text();return false;}
+    profileQuery.finish();
     if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
     struct TransactionRollback {QSqlDatabase& database;bool committed{false};~TransactionRollback(){if(!committed)database.rollback();}} transaction{database_};
 
@@ -562,8 +563,8 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
     if(!lastError_.isEmpty())return false;
     QHash<QUuid,QUuid> mappedIds;
     QSet<QString> usedNames;
-    int nextOrder=0;
-    for(const auto& server:existingServers){usedNames.insert(server.name.toCaseFolded());nextOrder=qMax(nextOrder,server.sortOrder+1);}
+    int nextOrder=0;int nextPinnedOrder=0;
+    for(const auto& server:existingServers){usedNames.insert(server.name.toCaseFolded());nextOrder=qMax(nextOrder,server.sortOrder+1);if(server.pinned)nextPinnedOrder=qMax(nextPinnedOrder,server.pinnedOrder+1);}
     for(const auto& sourceValue:sourceIds){
         const QUuid sourceId(sourceValue.toString());const auto definition=hopDefinitions.value(sourceId);
         const QString protocol=definition.value(QStringLiteral("protocol")).toString().toLower();
@@ -589,7 +590,7 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
     while(usedNames.contains(chainName.toCaseFolded()))chainName=QStringLiteral("%1 (Imported %2)").arg(baseChainName).arg(chainSuffix++);
     Server chain;chain.profileId=profileId;chain.name=chainName;chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
     chain.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
-    chain.enabled=true;chain.sortOrder=nextOrder;chain.pinned=chainObject.value(QStringLiteral("pinned")).toBool();
+    chain.enabled=true;chain.sortOrder=nextOrder;chain.pinned=chainObject.value(QStringLiteral("pinned")).toBool();if(chain.pinned)chain.pinnedOrder=nextPinnedOrder;
     if(!saveServer(chain)){lastError_=QStringLiteral("Cannot import Proxy Chain: %1").arg(lastError_);return false;}
     if(!database_.commit()){lastError_=database_.lastError().text();database_.rollback();return false;}
     transaction.committed=true;if(importedChainId)*importedChainId=chain.id;lastError_.clear();return true;
