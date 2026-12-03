@@ -910,7 +910,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* trafficStatus=new QLabel(QStringLiteral("↑ 0 KB/s   ↓ 0 KB/s"),statusBar());
     trafficStatus->setObjectName(QStringLiteral("statusTraffic"));statusBar()->addPermanentWidget(trafficStatus);
     dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);if(auto* mainTabBar=workspaceTabs_->findChild<QTabBar*>())mainTabBar->hide();
-    connect(workspaceTabs_,&QTabWidget::currentChanged,this,[sidebar](int index){
+    connect(workspaceTabs_,&QTabWidget::currentChanged,this,[this,sidebar](int index){
         int activeIndex=index;
         if(index==3||index>=8)activeIndex=2;
         for(auto* item:sidebar->findChildren<QPushButton*>()){
@@ -924,6 +924,20 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
                 (activeIndex==6&&name==QStringLiteral("navLogs"))||
                 (activeIndex==7&&name==QStringLiteral("navSettings"));
             item->setProperty("active",active);item->style()->unpolish(item);item->style()->polish(item);item->update();
+        }
+        if(auto* submenu=sidebar->findChild<QListWidget*>(QStringLiteral("instancesSidebarSubmenu"))){
+            submenu->clearSelection();
+            if(index==1&&instanceTable_&&instanceTable_->currentRow()>=0&&instanceTable_->item(instanceTable_->currentRow(),0)){
+                const QString selectedId=instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString();
+                for(int row=0;row<submenu->count();++row)if(submenu->item(row)->data(Qt::UserRole).toString()==selectedId){submenu->setCurrentRow(row);break;}
+            }
+        }
+        if(auto* submenu=sidebar->findChild<QListWidget*>(QStringLiteral("profilesSidebarSubmenu"))){
+            submenu->clearSelection();
+            QUuid selectedProfile;
+            if(index>=8&&workspaceTabs_->currentWidget())selectedProfile=QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());
+            else if(index==3&&workspaceTabs_->currentWidget())selectedProfile=QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());
+            if(!selectedProfile.isNull())for(int row=0;row<submenu->count();++row)if(submenu->item(row)->data(Qt::UserRole).toString()==selectedProfile.toString(QUuid::WithoutBraces)){submenu->setCurrentRow(row);break;}
         }
     });
     statusBar()->showMessage(QStringLiteral("Select a Profile server, then start the selected Instance."));
