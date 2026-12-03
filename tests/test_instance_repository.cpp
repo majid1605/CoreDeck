@@ -140,6 +140,16 @@ private slots:
         Instance valid;valid.name=QStringLiteral("Valid assignment");valid.profileId=first.id;valid.serverId=node.id;
         QVERIFY2(instances.save(valid),qPrintable(instances.lastError()));
         const auto loaded=instances.find(valid.id);QVERIFY(loaded.has_value());QCOMPARE(loaded->profileId,first.id);QCOMPARE(loaded->serverId,node.id);
+
+        Server disabled=node;disabled.id=QUuid::createUuid();disabled.name=QStringLiteral("Disabled node");disabled.enabled=false;
+        QVERIFY2(profiles.saveServer(disabled),qPrintable(profiles.lastError()));
+        Instance disabledAssignment;disabledAssignment.name=QStringLiteral("Disabled assignment");disabledAssignment.profileId=first.id;disabledAssignment.serverId=disabled.id;
+        QVERIFY(!instances.save(disabledAssignment));
+        QVERIFY(instances.lastError().contains(QStringLiteral("Server is disabled")));
+
+        Instance profilelessAssignment;profilelessAssignment.name=QStringLiteral("Profile-less assignment");profilelessAssignment.serverId=node.id;
+        QVERIFY(!instances.save(profilelessAssignment));
+        QVERIFY(instances.lastError().contains(QStringLiteral("without a Profile")));
     }
     void rejectsDuplicateName(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("Office");Instance b;b.name=QStringLiteral("office");QVERIFY(r.save(a));QVERIFY(!r.save(b));}
     void rejectsPortCollisionAcrossSocksAndHttp(){QTemporaryDir d;InstanceRepository r(d.filePath(QStringLiteral("db.sqlite")));QVERIFY(r.isOpen());Instance a;a.name=QStringLiteral("One");Instance b;b.name=QStringLiteral("Two");b.socksPort=a.httpPort;b.httpPort=13000;QVERIFY(r.save(a));QVERIFY(!r.save(b));}
