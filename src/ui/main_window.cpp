@@ -1859,7 +1859,7 @@ void MainWindow::deleteSelectedProfile(){
     for(const auto& instance:registry_.all())if(instance.profileId==id){QMessageBox::warning(this,QStringLiteral("Profile in use"),instance.name+QStringLiteral(" still uses this Profile. Assign another Profile before deleting it."));return;}
     if(QMessageBox::question(this,QStringLiteral("Delete Profile"),QStringLiteral("Delete this Profile and all of its servers and subscriptions?"))!=QMessageBox::Yes)return;
     if(!profileRepository_->removeProfile(id)){QMessageBox::warning(this,QStringLiteral("Cannot delete Profile"),profileRepository_->lastError());return;}
-    const QString key=id.toString(QUuid::WithoutBraces);profileTables_.remove(key);profilePinnedLists_.remove(key);subscriptionTables_.remove(key);
+    const QString key=id.toString(QUuid::WithoutBraces);profileTables_.remove(key);profilePinnedLists_.remove(key);subscriptionTables_.remove(key);profileServerEmptyStates_.remove(key);profileSubscriptionEmptyStates_.remove(key);profileServerSearches_.remove(key);profileSubscriptionSearches_.remove(key);
     for(int i=8;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();break;}refreshInstances();
 }
 
@@ -2044,6 +2044,12 @@ void MainWindow::refreshProfileServers(const QUuid& id){
         t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));
     }
     if(auto* search=profileServerSearches_.value(key,nullptr))applyTableFilter(t,search->text());
+    int visibleRows=0;for(int row=0;row<t->rowCount();++row)if(!t->isRowHidden(row))++visibleRows;
+    if(auto* empty=profileServerEmptyStates_.value(key,nullptr)){
+        empty->setText(list.isEmpty()?QStringLiteral("No servers in this Profile yet. Use Add Server or Import Links to add your first connection."):QStringLiteral("No servers match the current search."));
+        empty->setVisible(visibleRows==0);
+    }
+    t->setVisible(visibleRows>0);
     refreshInstances();
 }
 void MainWindow::refreshProfileSubscriptions(const QUuid& id){
@@ -2059,6 +2065,12 @@ void MainWindow::refreshProfileSubscriptions(const QUuid& id){
         t->item(r,0)->setData(Qt::UserRole,x.id.toString(QUuid::WithoutBraces));
     }
     if(auto* search=profileSubscriptionSearches_.value(key,nullptr))applyTableFilter(t,search->text());
+    int visibleRows=0;for(int row=0;row<t->rowCount();++row)if(!t->isRowHidden(row))++visibleRows;
+    if(auto* empty=profileSubscriptionEmptyStates_.value(key,nullptr)){
+        empty->setText(list.isEmpty()?QStringLiteral("No subscriptions in this Profile. Add a subscription to keep its server list updated."):QStringLiteral("No subscriptions match the current search."));
+        empty->setVisible(visibleRows==0);
+    }
+    t->setVisible(visibleRows>0);
     refreshInstances();
 }
 bool MainWindow::editServerDialog(Server& server,bool creating){
