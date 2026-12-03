@@ -1,6 +1,7 @@
 #pragma once
 #include "domain/profile.h"
 #include <QJsonDocument>
+#include <QList>
 #include <QSqlDatabase>
 #include <QString>
 namespace coredeck {
