@@ -97,6 +97,32 @@ private slots:
         }
     }
     void storesIndependentProfilesAndServers(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Profile eu;eu.name=QStringLiteral("Europe");Profile as;as.name=QStringLiteral("Asia");QVERIFY(r.saveProfile(eu));QVERIFY(r.saveProfile(as));Server a;a.profileId=eu.id;a.name=QStringLiteral("France 01");a.protocol=QStringLiteral("vless");a.address=QStringLiteral("fr.example.net");a.port=443;a.settingsJson=QStringLiteral(R"({"security":"tls"})");QVERIFY2(r.saveServer(a),qPrintable(r.lastError()));Server b;b.profileId=as.id;b.name=QStringLiteral("Japan 01");b.protocol=QStringLiteral("trojan");b.address=QStringLiteral("jp.example.net");b.port=8443;QVERIFY(r.saveServer(b));QCOMPARE(r.profiles().size(),2);QCOMPARE(r.servers(eu.id).size(),1);QCOMPARE(r.servers(as.id).size(),1);}
+    void isolatesServersAndSubscriptionsAcrossProfileWorkspaces(){
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("profile-isolation.sqlite")));
+        QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        Profile europe;europe.name=QStringLiteral("Europe");QVERIFY(repository.saveProfile(europe));
+        Profile asia;asia.name=QStringLiteral("Asia");QVERIFY(repository.saveProfile(asia));
+        Subscription europeFeed;europeFeed.profileId=europe.id;europeFeed.name=QStringLiteral("Europe feed");europeFeed.url=QStringLiteral("https://eu.example.net/feed");
+        Subscription asiaFeed;asiaFeed.profileId=asia.id;asiaFeed.name=QStringLiteral("Asia feed");asiaFeed.url=QStringLiteral("https://asia.example.net/feed");
+        QVERIFY2(repository.saveSubscription(europeFeed),qPrintable(repository.lastError()));
+        QVERIFY2(repository.saveSubscription(asiaFeed),qPrintable(repository.lastError()));
+        Server europeNode;europeNode.profileId=europe.id;europeNode.name=QStringLiteral("Paris");europeNode.protocol=QStringLiteral("vless");europeNode.address=QStringLiteral("paris.example.net");europeNode.port=443;
+        Server asiaNode;asiaNode.profileId=asia.id;asiaNode.name=QStringLiteral("Tokyo");asiaNode.protocol=QStringLiteral("trojan");asiaNode.address=QStringLiteral("tokyo.example.net");asiaNode.port=8443;
+        QVERIFY2(repository.saveServer(europeNode),qPrintable(repository.lastError()));
+        QVERIFY2(repository.saveServer(asiaNode),qPrintable(repository.lastError()));
+        const auto europeServers=repository.servers(europe.id);
+        const auto asiaServers=repository.servers(asia.id);
+        const auto europeSubscriptions=repository.subscriptions(europe.id);
+        const auto asiaSubscriptions=repository.subscriptions(asia.id);
+        QCOMPARE(europeServers.size(),1);QCOMPARE(europeServers.first().id,europeNode.id);
+        QCOMPARE(asiaServers.size(),1);QCOMPARE(asiaServers.first().id,asiaNode.id);
+        QCOMPARE(europeSubscriptions.size(),1);QCOMPARE(europeSubscriptions.first().id,europeFeed.id);
+        QCOMPARE(asiaSubscriptions.size(),1);QCOMPARE(asiaSubscriptions.first().id,asiaFeed.id);
+        QVERIFY(repository.setServerPinned(europeNode.id,true));
+        QVERIFY(!repository.servers(asia.id).first().pinned);
+    }
+
     void preventsDisablingServersUsedByInstancesOrChains(){
         QTemporaryDir directory;QVERIFY(directory.isValid());
         DatabaseConnection connection(directory.filePath(QStringLiteral("disable-guards.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
