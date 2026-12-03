@@ -64,7 +64,7 @@ private slots:
         QMenu activeMenu;const auto active=ui::addSubscriptionContextActions(activeMenu,&subscription,false);
         QVERIFY(active.edit->isEnabled());QCOMPARE(active.toggleEnabled->text(),QStringLiteral("Disable subscription"));QVERIFY(active.refresh->isEnabled());QVERIFY(active.remove->isEnabled());
         QMenu busyMenu;const auto busy=ui::addSubscriptionContextActions(busyMenu,&subscription,true);
-        QVERIFY(!busy.refresh->isEnabled());
+        QVERIFY(!busy.edit->isEnabled());QVERIFY(!busy.toggleEnabled->isEnabled());QVERIFY(!busy.refresh->isEnabled());QVERIFY(!busy.remove->isEnabled());
         subscription.enabled=false;
         QMenu disabledMenu;const auto disabled=ui::addSubscriptionContextActions(disabledMenu,&subscription,false);
         QCOMPARE(disabled.toggleEnabled->text(),QStringLiteral("Enable subscription"));QVERIFY(!disabled.refresh->isEnabled());
