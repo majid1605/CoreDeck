@@ -167,7 +167,7 @@
 
 ## 6. افزودن Server و ساخت Proxy Chain
 
-> وضعیت شاخه `feat/sidebar-profile-navigation-chain-entry` (2026-12-02): مسیر اصلی ساخت Chain در `Add → Server → Proxy Chain` نگه داشته شده و منوی مستقل Servers حذف شده است. ذخیره Chain اکنون مالکیت/فعال‌بودن/تکراری‌نبودن Hopها را دوباره بررسی می‌کند. تست CI و QA تعاملی هنوز انجام نشده؛ Import/Export مستقل Chain نیز همچنان باقی است.
+> وضعیت 2026-12-03: مسیر ساخت/ویرایش Chain در `Add → Server → Proxy Chain` قرار دارد و Chain به‌عنوان Server Entry در Profile ذخیره می‌شود. CHAIN-010 و CHAIN-011 تکمیل شده‌اند: آرشیو نسخه‌دار مستقل Chain همراه Hopها، remap شناسه‌ها هنگام Import به Profile دیگر، reuse وابستگی‌های همسان، و حذف اتمیک و محافظت‌شده از Chain/Hop/Subscription. اعتبارسنجی باینری واقعی Xray و sing-box و CI Linux/Windows موفق است؛ تست بصری دستی همچنان Gate جداگانه است.
 
 ### اصل طراحی
 Chain خودش یک Server Entry محسوب می‌شود که از چند Server/Hop تشکیل شده است. کاربر باید آن را از مسیر **Add Server** بسازد و بعد مثل سایر Serverها در فهرست همان Profile ببیند، Pin کند و به Instance تخصیص دهد. منوی مستقل Chain در Sidebar یا منوی اصلی لازم نیست.
