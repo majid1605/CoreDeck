@@ -1940,7 +1940,10 @@ void MainWindow::addProfileTab(const Profile& profile){
     serverToolbar->addWidget(addNodeButton);serverToolbar->addWidget(importNodesButton);serverToolbar->addWidget(pasteNodesButton);
     serverToolbar->addWidget(testNodesButton);serverToolbar->addWidget(editNodeButton);serverToolbar->addWidget(removeNodeButton);serverToolbar->addStretch();
     auto* serverSearch=new QLineEdit(serversPage);serverSearch->setClearButtonEnabled(true);serverSearch->setMaximumWidth(320);serverSearch->setPlaceholderText(QStringLiteral("Search name, protocol, address or port…"));
-    serverToolbar->addWidget(serverSearch);serversLayout->addLayout(serverToolbar);serversLayout->addWidget(servers,1);
+    serverToolbar->addWidget(serverSearch);serversLayout->addLayout(serverToolbar);
+    auto* serverEmptyState=new QLabel(QStringLiteral("No servers in this Profile yet. Use Add Server or Import Links to add your first connection."),serversPage);
+    serverEmptyState->setObjectName(QStringLiteral("profileServerEmptyState"));serverEmptyState->setWordWrap(true);serverEmptyState->setAlignment(Qt::AlignCenter);serverEmptyState->setMinimumHeight(92);serverEmptyState->setStyleSheet(QStringLiteral("QLabel{padding:18px;color:palette(text);background:palette(alternate-base);border:1px dashed palette(mid);border-radius:8px;}"));
+    serversLayout->addWidget(serverEmptyState);serversLayout->addWidget(servers,1);
     connect(addNodeButton,&QPushButton::clicked,this,[this]{addServer();});
     connect(importNodesButton,&QPushButton::clicked,this,[this]{importServerLinks();});
     connect(pasteNodesButton,&QPushButton::clicked,this,[this]{pasteServers();});
@@ -1982,7 +1985,10 @@ void MainWindow::addProfileTab(const Profile& profile){
     subscriptionToolbar->addWidget(addSubscriptionButton);subscriptionToolbar->addWidget(editSubscriptionButton);
     subscriptionToolbar->addWidget(refreshSubscriptionButton);subscriptionToolbar->addWidget(removeSubscriptionButton);subscriptionToolbar->addStretch();
     auto* subscriptionSearch=new QLineEdit(subscriptionsPage);subscriptionSearch->setClearButtonEnabled(true);subscriptionSearch->setMaximumWidth(320);subscriptionSearch->setPlaceholderText(QStringLiteral("Search subscription name, URL or status…"));
-    subscriptionToolbar->addWidget(subscriptionSearch);subscriptionsLayout->addLayout(subscriptionToolbar);subscriptionsLayout->addWidget(subs,1);
+    subscriptionToolbar->addWidget(subscriptionSearch);subscriptionsLayout->addLayout(subscriptionToolbar);
+    auto* subscriptionEmptyState=new QLabel(QStringLiteral("No subscriptions in this Profile. Add a subscription to keep its server list updated."),subscriptionsPage);
+    subscriptionEmptyState->setObjectName(QStringLiteral("profileSubscriptionEmptyState"));subscriptionEmptyState->setWordWrap(true);subscriptionEmptyState->setAlignment(Qt::AlignCenter);subscriptionEmptyState->setMinimumHeight(92);subscriptionEmptyState->setStyleSheet(QStringLiteral("QLabel{padding:18px;color:palette(text);background:palette(alternate-base);border:1px dashed palette(mid);border-radius:8px;}"));
+    subscriptionsLayout->addWidget(subscriptionEmptyState);subscriptionsLayout->addWidget(subs,1);
     connect(addSubscriptionButton,&QPushButton::clicked,this,[this]{addSubscription();});
     connect(editSubscriptionButton,&QPushButton::clicked,this,[this]{editSelectedSubscription();});
     connect(refreshSubscriptionButton,&QPushButton::clicked,this,[this]{refreshSubscriptions();});
@@ -1990,7 +1996,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     connect(subscriptionSearch,&QLineEdit::textChanged,subs,[subs](const QString& query){applyTableFilter(subs,query);});
     tabs->addTab(serversPage,QStringLiteral("Servers"));tabs->addTab(subscriptionsPage,QStringLiteral("Subscriptions"));outer->addWidget(tabs);
     page->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));const QString key=profile.id.toString(QUuid::WithoutBraces);
-    subs->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));profileTables_.insert(key,servers);profilePinnedLists_.insert(key,pinnedList);subscriptionTables_.insert(key,subs);profileServerSearches_.insert(key,serverSearch);profileSubscriptionSearches_.insert(key,subscriptionSearch);
+    subs->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));profileTables_.insert(key,servers);profilePinnedLists_.insert(key,pinnedList);subscriptionTables_.insert(key,subs);profileServerEmptyStates_.insert(key,serverEmptyState);profileSubscriptionEmptyStates_.insert(key,subscriptionEmptyState);profileServerSearches_.insert(key,serverSearch);profileSubscriptionSearches_.insert(key,subscriptionSearch);
     workspaceTabs_->addTab(page,profile.name);refreshProfileServers(profile.id);refreshProfileSubscriptions(profile.id);refreshInstances();}
 void MainWindow::addProfile(){
     if(!profileRepository_)return;
@@ -2018,6 +2024,8 @@ QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->cur
 void MainWindow::refreshProfileServers(const QUuid& id){
     if(!profileRepository_)return;const QString key=id.toString(QUuid::WithoutBraces);
     auto* t=profileTables_.value(key,nullptr);if(!t)return;const auto list=profileRepository_->servers(id);
+    if(auto* empty=profileServerEmptyStates_.value(key,nullptr))empty->setVisible(list.isEmpty());
+    t->setVisible(!list.isEmpty());
     t->setRowCount(list.size());
     if(auto* pinnedList=profilePinnedLists_.value(key,nullptr)){
         pinnedList->clear();
@@ -2041,6 +2049,8 @@ void MainWindow::refreshProfileServers(const QUuid& id){
 void MainWindow::refreshProfileSubscriptions(const QUuid& id){
     if(!profileRepository_)return;const QString key=id.toString(QUuid::WithoutBraces);
     auto* t=subscriptionTables_.value(key,nullptr);if(!t)return;const auto list=profileRepository_->subscriptions(id);
+    if(auto* empty=profileSubscriptionEmptyStates_.value(key,nullptr))empty->setVisible(list.isEmpty());
+    t->setVisible(!list.isEmpty());
     t->setRowCount(list.size());
     for(qsizetype i=0;i<list.size();++i){const auto& x=list.at(i);const int r=static_cast<int>(i);
         t->setItem(r,0,new QTableWidgetItem(x.name));t->setItem(r,1,new QTableWidgetItem(x.url));
