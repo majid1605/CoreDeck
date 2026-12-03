@@ -866,11 +866,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     QSettings sidebarState;
     instanceSubmenu->setVisible(sidebarState.value(QStringLiteral("ui/sidebar/instancesExpanded"),false).toBool());
     connect(instancesNav,&QPushButton::clicked,this,[instanceSubmenu]{const bool expanded=!instanceSubmenu->isVisible();instanceSubmenu->setVisible(expanded);QSettings settings;settings.setValue(QStringLiteral("ui/sidebar/instancesExpanded"),expanded);});
-    connect(instanceSubmenu,&QListWidget::itemClicked,this,[this](QListWidgetItem* item){const QUuid id(item->data(Qt::UserRole).toString());for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return;}});
+    connect(instanceSubmenu,&QListWidget::itemClicked,this,[this](QListWidgetItem* item){const QUuid id(item->data(Qt::UserRole).toString());if(instanceSearch_&&!instanceSearch_->text().isEmpty())instanceSearch_->clear();for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return;}});
     instanceSubmenu->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(instanceSubmenu,&QWidget::customContextMenuRequested,this,[this,instanceSubmenu](const QPoint& point){
         auto* item=instanceSubmenu->itemAt(point);if(!item)return;const QUuid id(item->data(Qt::UserRole).toString());
-        auto select=[this,id]{for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return true;}return false;};
+        auto select=[this,id]{if(instanceSearch_&&!instanceSearch_->text().isEmpty())instanceSearch_->clear();for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return true;}return false;};
         const Instance* instance=registry_.find(id);if(!instance)return;QMenu menu(this);
         auto* start=menu.addAction(QStringLiteral("Start"));auto* stop=menu.addAction(QStringLiteral("Stop"));auto* restart=menu.addAction(QStringLiteral("Restart"));menu.addSeparator();
         auto* edit=menu.addAction(QStringLiteral("Edit"));auto* duplicate=menu.addAction(QStringLiteral("Duplicate"));auto* logs=menu.addAction(QStringLiteral("Logs"));auto* remove=menu.addAction(QStringLiteral("Delete"));
@@ -1894,6 +1894,7 @@ void MainWindow::addProfileTab(const Profile& profile){
     assignedInstanceCard->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));
     connect(assignedInstanceCard,&QPushButton::clicked,this,[this,assignedInstanceCard]{
         const QUuid id(assignedInstanceCard->property("instanceId").toString());
+        if(!id.isNull()&&instanceSearch_&&!instanceSearch_->text().isEmpty())instanceSearch_->clear();
         if(id.isNull()){
             const QUuid profileId(assignedInstanceCard->property("profileId").toString());
             for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==profileId){workspaceTabs_->setCurrentIndex(tab);break;}
@@ -1914,7 +1915,7 @@ void MainWindow::addProfileTab(const Profile& profile){
             return;
         }
         const Instance* instance=registry_.find(id);if(!instance)return;
-        auto select=[this,id]{for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return true;}return false;};
+        auto select=[this,id]{if(instanceSearch_&&!instanceSearch_->text().isEmpty())instanceSearch_->clear();for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return true;}return false;};
         auto* start=menu.addAction(QStringLiteral("Start"));auto* stop=menu.addAction(QStringLiteral("Stop"));auto* restart=menu.addAction(QStringLiteral("Restart"));menu.addSeparator();
         auto* edit=menu.addAction(QStringLiteral("Edit Instance…"));auto* logs=menu.addAction(QStringLiteral("View Logs"));auto* remove=menu.addAction(QStringLiteral("Remove Instance"));
         start->setEnabled(instanceActions::canStart(instance->state));
