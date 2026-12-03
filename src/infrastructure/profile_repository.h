@@ -22,6 +22,7 @@ public:
     bool removeProfile(const QUuid& profileId);
     bool saveServer(const Server& server);
     bool removeServer(const QUuid& serverId);
+    bool removeServers(const QList<QUuid>& serverIds);
     bool setServerPinned(const QUuid& serverId, bool pinned);
     bool reorderPinnedServers(const QUuid& profileId, const QList<QUuid>& orderedServerIds);
     bool replaceSubscriptionServers(const QUuid& subscriptionId, const QUuid& profileId, const QList<Server>& servers);
