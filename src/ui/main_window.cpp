@@ -89,6 +89,7 @@
 #include <QSignalBlocker>
 #include <QPainter>
 #include <QPalette>
+#include <QPair>
 #include <QColor>
 #include <QPainterPath>
 #include <QPaintEvent>
