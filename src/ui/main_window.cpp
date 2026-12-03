@@ -2038,8 +2038,12 @@ void MainWindow::addProfileTab(const Profile& profile){
     });
     connect(pinnedList,&QWidget::customContextMenuRequested,this,[this,pinnedList,profileId=profile.id](const QPoint& point){
         auto* item=pinnedList->itemAt(point);if(!item)return;const QUuid id(item->data(Qt::UserRole).toString());
-        QMenu menu(this);auto* unpin=menu.addAction(QStringLiteral("Unpin server"));auto* edit=menu.addAction(QStringLiteral("Edit server…"));auto* remove=menu.addAction(QStringLiteral("Remove server"));
+        const auto profileServers=profileRepository_?profileRepository_->servers(profileId):QList<Server>{};
+        const auto selectedServer=std::find_if(profileServers.cbegin(),profileServers.cend(),[&](const Server& server){return server.id==id;});
+        const bool isChain=selectedServer!=profileServers.cend()&&selectedServer->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;
+        QMenu menu(this);auto* unpin=menu.addAction(QStringLiteral("Unpin server"));auto* edit=menu.addAction(QStringLiteral("Edit server…"));auto* exportChain=menu.addAction(QStringLiteral("Export Proxy Chain Archive…"));exportChain->setEnabled(isChain);auto* remove=menu.addAction(QStringLiteral("Remove server"));
         const auto* chosen=menu.exec(pinnedList->mapToGlobal(point));
+        if(chosen==exportChain){exportProxyChain(profileId,id);return;}
         if(chosen==unpin){if(profileRepository_&&profileRepository_->setServerPinned(id,false))refreshProfileServers(profileId);else if(profileRepository_)QMessageBox::warning(this,QStringLiteral("Unpin server"),profileRepository_->lastError());return;}
         if(chosen==edit||chosen==remove){
             auto* table=profileTables_.value(profileId.toString(QUuid::WithoutBraces),nullptr);
