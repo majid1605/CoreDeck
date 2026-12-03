@@ -24,6 +24,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -215,7 +216,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     QSettings themeSettings;
     const QString startupTheme=themeSettings.value(QStringLiteral("ui/theme"),QStringLiteral("dark")).toString();
     QApplication::setPalette(coreDeckPalette(startupTheme));
-    setStyleSheet(QString::fromUtf8(R"STYLE(
+    const QString baseStyleSheet=QString::fromUtf8(R"STYLE(
         QMainWindow,QDialog{background:palette(window);color:palette(window-text);}
         QWidget{font-family:"Inter","Noto Sans","Segoe UI",sans-serif;font-size:9pt;color:palette(window-text);}
         QMenuBar{background:palette(window);color:palette(window-text);border-bottom:1px solid palette(mid);padding:2px 8px;}
@@ -260,7 +261,23 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QPushButton[navButton="true"]{background:transparent;border:1px solid transparent;text-align:left;padding:7px 9px;color:palette(text);border-radius:5px;}
         QPushButton[navButton="true"]:hover{background:palette(button);color:palette(window-text);}
         QPushButton[navButton="true"][active="true"]{background:palette(alternate-base);border:1px solid palette(highlight);color:palette(highlight);}
-    )STYLE"));
+    )STYLE");
+    const auto applyUiAppearance=[this,baseStyleSheet](const QString& density,int fontScale){
+        QString style=baseStyleSheet;fontScale=qBound(80,fontScale,130);
+        style.replace(QStringLiteral("font-size:9pt"),QStringLiteral("font-size:%1pt").arg(9.0*fontScale/100.0,0,'f',1));
+        style.replace(QStringLiteral("font-size:8pt"),QStringLiteral("font-size:%1pt").arg(8.0*fontScale/100.0,0,'f',1));
+        if(density==QStringLiteral("compact")){
+            style.replace(QStringLiteral("padding:7px 12px"),QStringLiteral("padding:4px 8px"));
+            style.replace(QStringLiteral("padding:7px 8px"),QStringLiteral("padding:4px 6px"));
+            style.replace(QStringLiteral("padding:7px;"),QStringLiteral("padding:4px;"));
+            style.replace(QStringLiteral("padding:8px 14px"),QStringLiteral("padding:5px 10px"));
+            style.replace(QStringLiteral("padding:6px 9px"),QStringLiteral("padding:4px 6px"));
+            style.replace(QStringLiteral("padding:9px 8px"),QStringLiteral("padding:6px 6px"));
+            style.replace(QStringLiteral("padding:7px 9px"),QStringLiteral("padding:5px 7px"));
+        }
+        setStyleSheet(style);
+    };
+    applyUiAppearance(themeSettings.value(QStringLiteral("ui/density"),QStringLiteral("comfortable")).toString(),themeSettings.value(QStringLiteral("ui/fontScale"),100).toInt());
 
     const QString dataDirectory=StoragePaths::dataDirectory();
     if(!QDir().mkpath(dataDirectory)) {
@@ -786,7 +803,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* brandMark=new QLabel(QStringLiteral("◆"),appHeader);brandMark->setAlignment(Qt::AlignCenter);
     brandMark->setFixedSize(28,28);brandMark->setStyleSheet(QStringLiteral("background:#315f9e;color:#ffffff;border-radius:7px;font-size:16px;font-weight:800;"));
     auto* brandName=new QLabel(QStringLiteral("CoreDeck"),appHeader);brandName->setStyleSheet(QStringLiteral("font-size:13px;font-weight:750;color:palette(window-text);"));
-    auto* brandVersion=new QLabel(QStringLiteral("v1.4.2  ·  Multi-Instance Engine"),appHeader);brandVersion->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:palette(alternate-base);border:1px solid palette(mid);border-radius:4px;padding:4px 7px;"));
+    auto* brandVersion=new QLabel(QStringLiteral("v%1  ·  Multi-Instance Engine").arg(QCoreApplication::applicationVersion()),appHeader);brandVersion->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:palette(alternate-base);border:1px solid palette(mid);border-radius:4px;padding:4px 7px;"));
     appHeaderLayout->addWidget(brandMark);appHeaderLayout->addWidget(brandName);appHeaderLayout->addWidget(brandVersion);appHeaderLayout->addStretch();
     focusedInstanceHeader_=new QLabel(QStringLiteral("●  Focused: —"),appHeader);focusedInstanceHeader_->setObjectName(QStringLiteral("focusedInstanceHeader"));
     focusedInstanceHeader_->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:palette(base);border:1px solid palette(mid);border-radius:12px;padding:5px 12px;"));
@@ -1024,6 +1041,21 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const QString theme=themeChoice->itemData(index).toString();QSettings settings;settings.setValue(QStringLiteral("ui/theme"),theme);
         QApplication::setPalette(coreDeckPalette(theme));
     });
+    auto* densityChoice=new QComboBox(appearancePage);densityChoice->setObjectName(QStringLiteral("uiDensityChoice"));
+    densityChoice->addItem(QStringLiteral("Comfortable"),QStringLiteral("comfortable"));densityChoice->addItem(QStringLiteral("Compact"),QStringLiteral("compact"));
+    QSettings densitySettings;densityChoice->setCurrentIndex(qMax(0,densityChoice->findData(densitySettings.value(QStringLiteral("ui/density"),QStringLiteral("comfortable")).toString())));
+    appearanceLayout->addWidget(new QLabel(QStringLiteral("Interface density"),appearancePage));appearanceLayout->addWidget(densityChoice);
+    auto* fontScaleChoice=new QComboBox(appearancePage);fontScaleChoice->setObjectName(QStringLiteral("uiFontScaleChoice"));
+    for(const int scale:{80,90,100,110,120,130})fontScaleChoice->addItem(QStringLiteral("%1%").arg(scale),scale);
+    QSettings fontSettings;fontScaleChoice->setCurrentIndex(qMax(0,fontScaleChoice->findData(fontSettings.value(QStringLiteral("ui/fontScale"),100).toInt())));
+    appearanceLayout->addWidget(new QLabel(QStringLiteral("Base interface text size"),appearancePage));appearanceLayout->addWidget(fontScaleChoice);
+    const auto persistAppearance=[densityChoice,fontScaleChoice,applyUiAppearance]{
+        QSettings settings;settings.setValue(QStringLiteral("ui/density"),densityChoice->currentData().toString());
+        settings.setValue(QStringLiteral("ui/fontScale"),fontScaleChoice->currentData().toInt());
+        applyUiAppearance(densityChoice->currentData().toString(),fontScaleChoice->currentData().toInt());
+    };
+    connect(densityChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[persistAppearance](int){persistAppearance();});
+    connect(fontScaleChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[persistAppearance](int){persistAppearance();});
     appearancePageLayout->addStretch();
 
     auto [generalPage,generalPageLayout]=makeSection(QStringLiteral("General"));
@@ -1062,6 +1094,18 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dataButtons->addWidget(backupSettingsButton);dataButtons->addWidget(restoreSettingsButton);dataButtons->addStretch();dataSettingsLayout->addLayout(dataButtons);
     connect(backupSettingsButton,&QPushButton::clicked,this,[this]{backupData();});connect(restoreSettingsButton,&QPushButton::clicked,this,[this]{restoreData();});
     storagePageLayout->addStretch();
+
+    auto [updatesPage,updatesPageLayout]=makeSection(QStringLiteral("Updates"));
+    auto* updatesLayout=makeSettingsCard(updatesPage,updatesPageLayout,QStringLiteral("CoreDeck Releases"),QStringLiteral("Review published application releases and release notes. Core binaries are managed separately in Core Manager."));
+    auto* currentVersion=new QLabel(QStringLiteral("Installed application version: %1").arg(QCoreApplication::applicationVersion().isEmpty()?QStringLiteral("Unknown"):QCoreApplication::applicationVersion()),updatesPage);
+    currentVersion->setObjectName(QStringLiteral("installedApplicationVersion"));currentVersion->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    updatesLayout->addWidget(currentVersion);
+    auto* releaseButtons=new QHBoxLayout;auto* openReleases=new QPushButton(QStringLiteral("Open CoreDeck Releases"),updatesPage);
+    auto* manageCoreUpdates=new QPushButton(QStringLiteral("Manage Core Updates"),updatesPage);
+    releaseButtons->addWidget(openReleases);releaseButtons->addWidget(manageCoreUpdates);releaseButtons->addStretch();updatesLayout->addLayout(releaseButtons);
+    connect(openReleases,&QPushButton::clicked,this,[]{QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/majid1605/CoreDeck/releases")));});
+    connect(manageCoreUpdates,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(4);});
+    updatesPageLayout->addStretch();
 
     auto [advancedPage,advancedPageLayout]=makeSection(QStringLiteral("Advanced"));
     auto* advancedJsonLayout=makeSettingsCard(advancedPage,advancedPageLayout,QStringLiteral("JSON Configuration"),QStringLiteral("Inspect or edit the selected Instance's raw Xray JSON and DNS/routing overrides. Unknown JSON fields are preserved by the editor."));
