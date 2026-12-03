@@ -111,9 +111,9 @@ inline SubscriptionContextActions addSubscriptionContextActions(QMenu& menu,cons
     actions.refresh=menu.addAction(QStringLiteral("Refresh subscription"));
     actions.remove=menu.addAction(menu.style()->standardIcon(QStyle::SP_TrashIcon),QStringLiteral("Remove subscription"));
     const bool exists=subscription!=nullptr;
-    actions.edit->setEnabled(exists);actions.toggleEnabled->setEnabled(exists);
+    actions.edit->setEnabled(exists&&!inFlight);actions.toggleEnabled->setEnabled(exists&&!inFlight);
     actions.refresh->setEnabled(exists&&subscription->enabled&&!inFlight);
-    actions.remove->setEnabled(exists);
+    actions.remove->setEnabled(exists&&!inFlight);
     return actions;
 }
 
