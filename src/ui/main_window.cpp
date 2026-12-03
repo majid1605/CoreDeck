@@ -2029,7 +2029,7 @@ void MainWindow::addProfileTab(const Profile& profile){
         const auto profileServers=profileRepository_?profileRepository_->servers(profileId):QList<Server>{};
         const auto selectedServer=std::find_if(profileServers.cbegin(),profileServers.cend(),[&](const Server& server){return server.id==id;});
         const bool isChain=selectedServer!=profileServers.cend()&&selectedServer->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;
-        QMenu menu(this);const auto actions=ui::addServerContextActions(menu,true,isChain,false);auto* unpin=actions.pin;auto* edit=actions.edit;auto* exportChain=actions.exportChain;auto* remove=actions.remove;
+        QMenu menu(this);const auto actions=ui::addServerContextActions(menu,true,isChain,false);actions.edit->setEnabled(selectedServer->subscriptionId.isNull()||isChain);auto* unpin=actions.pin;auto* edit=actions.edit;auto* exportChain=actions.exportChain;auto* remove=actions.remove;
         const auto* chosen=menu.exec(pinnedList->mapToGlobal(point));
         if(chosen==exportChain){exportProxyChain(profileId,id);return;}
         if(chosen==unpin){if(profileRepository_&&profileRepository_->setServerPinned(id,false))refreshProfileServers(profileId);else if(profileRepository_)QMessageBox::warning(this,QStringLiteral("Unpin server"),profileRepository_->lastError());return;}
