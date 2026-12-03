@@ -362,6 +362,21 @@ private slots:
         QVERIFY(repository.lastError().contains(QStringLiteral("incomplete")));
     }
 
+        void removesChainsAndTheirHopsAtomicallyOrRejectsBrokenDependencies(){
+        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("bulk-chain-delete.sqlite")));QVERIFY(repository.isOpen());
+        Profile profile;profile.name=QStringLiteral("Workspace");QVERIFY(repository.saveProfile(profile));
+        Server first;first.profileId=profile.id;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;QVERIFY(repository.saveServer(first));
+        Server second;second.profileId=profile.id;second.name=QStringLiteral("Second");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=443;QVERIFY(repository.saveServer(second));
+        Server chain;chain.profileId=profile.id;chain.name=QStringLiteral("Route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
+        chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces),second.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(chain));
+        QVERIFY(!repository.removeServers({first.id}));
+        QCOMPARE(repository.servers(profile.id).size(),3);
+        QVERIFY(!repository.removeServers({first.id,chain.id,QUuid::createUuid()}));
+        QCOMPARE(repository.servers(profile.id).size(),3);
+        QVERIFY2(repository.removeServers({first.id,second.id,chain.id}),qPrintable(repository.lastError()));
+        QVERIFY(repository.servers(profile.id).isEmpty());
+    }
+
     void removingSubscriptionRemovesOwnedServers(){
         QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("subscriptions.sqlite")));QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Subscription profile");QVERIFY(repository.saveProfile(profile));
