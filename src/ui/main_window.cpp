@@ -2271,9 +2271,14 @@ void MainWindow::exportProxyChain(const QUuid& profileId,const QUuid& chainId){
     QString safeName=chainName;for(qsizetype i=0;i<safeName.size();++i){const QChar character=safeName.at(i);if(!character.isLetterOrNumber()&&character!=QLatin1Char('-')&&character!=QLatin1Char('_'))safeName[i]=QLatin1Char('-');}
     const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Export Proxy Chain"),safeName+QStringLiteral(".coredeck-chain.json"),QStringLiteral("CoreDeck Proxy Chain (*.coredeck-chain.json);;JSON files (*.json)"));
     if(path.isEmpty())return;
+    const QByteArray payload=archive.toJson(QJsonDocument::Indented);
     QSaveFile file(path);
-    if(!file.open(QIODevice::WriteOnly)||file.write(archive.toJson(QJsonDocument::Indented))<0||!file.commit()){
+    if(!file.open(QIODevice::WriteOnly)){
         QMessageBox::warning(this,QStringLiteral("Export Proxy Chain"),file.errorString());return;
+    }
+    if(file.write(payload)!=payload.size()||!file.commit()){
+        const QString error=file.errorString();file.cancelWriting();
+        QMessageBox::warning(this,QStringLiteral("Export Proxy Chain"),error);return;
     }
     statusBar()->showMessage(QStringLiteral("Proxy Chain '%1' and its %2 Hop dependencies were exported.").arg(chainName).arg(archive.object().value(QStringLiteral("hops")).toArray().size()),7000);
 }
@@ -2283,8 +2288,10 @@ void MainWindow::importProxyChain(){
     const QString path=QFileDialog::getOpenFileName(this,QStringLiteral("Import Proxy Chain"),QString(),QStringLiteral("CoreDeck Proxy Chain (*.coredeck-chain.json *.json);;All files (*)"));
     if(path.isEmpty())return;
     QFile file(path);
+    if(QFileInfo(path).size()>4*1024*1024){QMessageBox::warning(this,QStringLiteral("Import Proxy Chain"),QStringLiteral("Proxy Chain archives must be smaller than 4 MiB."));return;}
     if(!file.open(QIODevice::ReadOnly)){QMessageBox::warning(this,QStringLiteral("Import Proxy Chain"),file.errorString());return;}
-    QJsonParseError parseError;const auto archive=QJsonDocument::fromJson(file.readAll(),&parseError);file.close();
+    const QByteArray payload=file.readAll();file.close();
+    QJsonParseError parseError;const auto archive=QJsonDocument::fromJson(payload,&parseError);
     if(parseError.error!=QJsonParseError::NoError||!archive.isObject()){
         QMessageBox::warning(this,QStringLiteral("Import Proxy Chain"),QStringLiteral("The selected file is not a valid JSON Proxy Chain archive: %1").arg(parseError.errorString()));return;
     }
