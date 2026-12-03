@@ -1,4 +1,5 @@
 #include "infrastructure/profile_repository.h"
+#include <algorithm>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QJsonArray>
