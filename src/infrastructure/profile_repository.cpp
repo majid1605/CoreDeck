@@ -223,33 +223,53 @@ bool ProfileRepository::saveServer(const Server& x){
     q.bindValue(QStringLiteral(":name"),x.name.trimmed());q.bindValue(QStringLiteral(":protocol"),x.protocol.trimmed().toLower());q.bindValue(QStringLiteral(":address"),x.address.trimmed());q.bindValue(QStringLiteral(":port"),x.port);q.bindValue(QStringLiteral(":settings"),x.settingsJson.isEmpty()?QStringLiteral("{}"):x.settingsJson);q.bindValue(QStringLiteral(":enabled"),x.enabled?1:0);q.bindValue(QStringLiteral(":order"),x.sortOrder);q.bindValue(QStringLiteral(":pinned"),x.pinned?1:0);q.bindValue(QStringLiteral(":pinned_order"),x.pinnedOrder);
     if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
-bool ProfileRepository::removeServer(const QUuid& id){
-    QSqlQuery target(database_);target.prepare(QStringLiteral("SELECT profile_id FROM servers WHERE id=:id"));target.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
-    if(!target.exec()){lastError_=target.lastError().text();return false;}if(!target.next()){lastError_=QStringLiteral("Server was not found.");return false;}
-    const QString profileId=target.value(0).toString();
-    QSqlQuery instanceTable(database_);if(!instanceTable.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){lastError_=instanceTable.lastError().text();return false;}
+bool ProfileRepository::removeServer(const QUuid& id){return removeServers({id});}
+bool ProfileRepository::removeServers(const QList<QUuid>& ids){
+    if(ids.isEmpty()){lastError_=QStringLiteral("No Servers were selected for removal.");return false;}
+    QSet<QUuid> selectedIds;
+    for(const auto& id:ids)if(id.isNull()||selectedIds.contains(id)){lastError_=QStringLiteral("Server removal contains an invalid or duplicate ID.");return false;}else selectedIds.insert(id);
+    if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
+    struct TransactionRollback {QSqlDatabase& database;bool committed{false};~TransactionRollback(){if(!committed)database.rollback();}} transaction{database_};
+    QUuid profileId;
+    for(const auto& id:ids){
+        QSqlQuery target(database_);target.prepare(QStringLiteral("SELECT profile_id FROM servers WHERE id=:id"));target.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+        if(!target.exec()||!target.next()){lastError_=target.lastError().text().isEmpty()?QStringLiteral("A selected Server no longer exists."):target.lastError().text();return false;}
+        const QUuid owner(target.value(0).toString());
+        if(profileId.isNull())profileId=owner;else if(owner!=profileId){lastError_=QStringLiteral("Servers from different Profiles cannot be removed in one operation.");return false;}
+    }
+    QSqlQuery instanceTable(database_);
+    if(!instanceTable.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){lastError_=instanceTable.lastError().text();return false;}
     if(instanceTable.next()){
         QSqlQuery assigned(database_);assigned.prepare(QStringLiteral("SELECT name,server_id,chain_json FROM instances WHERE profile_id=:profile"));
-        assigned.bindValue(QStringLiteral(":profile"),profileId);
+        assigned.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
         if(!assigned.exec()){lastError_=assigned.lastError().text();return false;}
         while(assigned.next()){
-            bool referenced=assigned.value(1).toString()==id.toString(QUuid::WithoutBraces);
-            const auto chain=QJsonDocument::fromJson(assigned.value(2).toString().toUtf8()).array();
-            for(const auto& hop:chain)if(hop.toString()==id.toString(QUuid::WithoutBraces))referenced=true;
-            if(referenced){lastError_=QStringLiteral("Server is assigned to Instance '%1'. Reassign that Instance before deleting it.").arg(assigned.value(0).toString());return false;}
+            bool referenced=selectedIds.contains(QUuid(assigned.value(1).toString()));
+            const auto instanceHops=QJsonDocument::fromJson(assigned.value(2).toString().toUtf8()).array();
+            for(const auto& hop:instanceHops)if(selectedIds.contains(QUuid(hop.toString())))referenced=true;
+            if(referenced){lastError_=QStringLiteral("Cannot remove selected Servers because one is assigned to Instance '%1'. Reassign that Instance first.").arg(assigned.value(0).toString());assigned.finish();return false;}
         }
     }
-    QSqlQuery chains(database_);chains.prepare(QStringLiteral("SELECT name,settings_json FROM servers WHERE profile_id=:profile AND lower(protocol)='chain' AND id<>:id"));
-    chains.bindValue(QStringLiteral(":profile"),profileId);chains.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+    QSqlQuery chains(database_);chains.prepare(QStringLiteral("SELECT id,name,settings_json FROM servers WHERE profile_id=:profile AND lower(protocol)='chain'"));
+    chains.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
     if(!chains.exec()){lastError_=chains.lastError().text();return false;}
     while(chains.next()){
-        const auto definition=QJsonDocument::fromJson(chains.value(1).toString().toUtf8()).object();
-        for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray())if(hop.toString()==id.toString(QUuid::WithoutBraces)){
-            lastError_=QStringLiteral("Server is a hop in Proxy Chain '%1'. Edit or remove that Chain first.").arg(chains.value(0).toString());return false;
+        const QUuid chainId(chains.value(0).toString());
+        if(selectedIds.contains(chainId))continue;
+        QJsonParseError parseError;const auto definition=QJsonDocument::fromJson(chains.value(2).toString().toUtf8(),&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!definition.isObject()){lastError_=QStringLiteral("Cannot safely remove Servers because Proxy Chain '%1' has malformed dependencies.").arg(chains.value(1).toString());chains.finish();return false;}
+        for(const auto& hop:definition.object().value(QStringLiteral("serverIds")).toArray())if(selectedIds.contains(QUuid(hop.toString()))){
+            lastError_=QStringLiteral("Cannot remove selected Servers because one is a Hop in Proxy Chain '%1'. Include that Chain in the same removal or edit it first.").arg(chains.value(1).toString());
+            chains.finish();return false;
         }
     }
-    QSqlQuery q(database_);q.prepare(QStringLiteral("DELETE FROM servers WHERE id=:id"));q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
-    if(!q.exec()){lastError_=q.lastError().text();return false;}if(q.numRowsAffected()==0){lastError_=QStringLiteral("Server was not found.");return false;}return true;
+    chains.finish();
+    for(const auto& id:ids){
+        QSqlQuery remove(database_);remove.prepare(QStringLiteral("DELETE FROM servers WHERE id=:id"));remove.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
+        if(!remove.exec()||remove.numRowsAffected()!=1){lastError_=remove.lastError().text().isEmpty()?QStringLiteral("A selected Server could not be removed."):remove.lastError().text();return false;}
+    }
+    if(!database_.commit()){lastError_=database_.lastError().text();database_.rollback();return false;}
+    transaction.committed=true;lastError_.clear();return true;
 }
 bool ProfileRepository::setServerPinned(const QUuid& id,bool pinned){
     if(id.isNull()){lastError_=QStringLiteral("Server ID is invalid.");return false;}
