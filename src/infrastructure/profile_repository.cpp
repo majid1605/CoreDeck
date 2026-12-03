@@ -440,4 +440,135 @@ bool ProfileRepository::markSubscriptionUpdated(const QUuid& id,const QString& t
     QSqlQuery q(database_);q.prepare(QStringLiteral("UPDATE subscriptions SET last_updated_utc=:time,updated_at=CURRENT_TIMESTAMP WHERE id=:id"));q.bindValue(QStringLiteral(":time"),time);q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
     if(!q.exec()){lastError_=q.lastError().text();return false;}if(q.numRowsAffected()==0){lastError_=QStringLiteral("Subscription was not found.");return false;}return true;
 }
+
+QJsonDocument ProfileRepository::exportChain(const QUuid& profileId,const QUuid& chainId)const{
+    if(profileId.isNull()||chainId.isNull()){lastError_=QStringLiteral("A Profile and Chain ID are required.");return {};}
+    const auto allServers=servers(profileId);
+    if(!lastError_.isEmpty())return {};
+    const auto chainIt=std::find_if(allServers.cbegin(),allServers.cend(),[&](const Server& server){return server.id==chainId&&server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;});
+    if(chainIt==allServers.cend()){lastError_=QStringLiteral("Proxy Chain was not found in the selected Profile.");return {};}
+    QJsonParseError parseError;
+    const auto settingsDocument=QJsonDocument::fromJson(chainIt->settingsJson.toUtf8(),&parseError);
+    if(parseError.error!=QJsonParseError::NoError||!settingsDocument.isObject()){lastError_=QStringLiteral("Proxy Chain settings are malformed.");return {};}
+    const auto ids=settingsDocument.object().value(QStringLiteral("serverIds")).toArray();
+    if(ids.size()<2){lastError_=QStringLiteral("A Proxy Chain must contain at least two Hops.");return {};}
+    QJsonArray hops;
+    QSet<QUuid> seen;
+    for(const auto& value:ids){
+        if(!value.isString()){lastError_=QStringLiteral("A Proxy Chain contains an invalid Hop reference.");return {};}
+        const QUuid id(value.toString());
+        if(id.isNull()||seen.contains(id)){lastError_=QStringLiteral("A Proxy Chain contains an invalid or duplicate Hop.");return {};}
+        seen.insert(id);
+        const auto hop=std::find_if(allServers.cbegin(),allServers.cend(),[&](const Server& server){return server.id==id;});
+        if(hop==allServers.cend()||!hop->enabled||hop->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0||hop->address.trimmed().isEmpty()||hop->port==0){
+            lastError_=QStringLiteral("Proxy Chain '%1' has a missing, disabled, nested, or invalid Hop.").arg(chainIt->name);return {};
+        }
+        QJsonParseError hopError;
+        const auto hopSettings=QJsonDocument::fromJson(hop->settingsJson.toUtf8(),&hopError);
+        if(hopError.error!=QJsonParseError::NoError||!hopSettings.isObject()){lastError_=QStringLiteral("A Proxy Chain Hop has malformed settings.");return {};}
+        hops.append(QJsonObject{
+            {QStringLiteral("sourceId"),id.toString(QUuid::WithoutBraces)},
+            {QStringLiteral("name"),hop->name},
+            {QStringLiteral("protocol"),hop->protocol},
+            {QStringLiteral("address"),hop->address},
+            {QStringLiteral("port"),static_cast<int>(hop->port)},
+            {QStringLiteral("settings"),hopSettings.object()},
+            {QStringLiteral("enabled"),hop->enabled}
+        });
+    }
+    lastError_.clear();
+    return QJsonDocument(QJsonObject{
+        {QStringLiteral("format"),QStringLiteral("coredeck.proxy-chain")},
+        {QStringLiteral("version"),1},
+        {QStringLiteral("chain"),QJsonObject{
+            {QStringLiteral("name"),chainIt->name},
+            {QStringLiteral("settings"),settingsDocument.object()},
+            {QStringLiteral("pinned"),chainIt->pinned}
+        }},
+        {QStringLiteral("hops"),hops}
+    });
+}
+
+bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& archive,QUuid* importedChainId){
+    if(importedChainId)*importedChainId={};
+    if(!database_.isOpen()||profileId.isNull()||!archive.isObject()){
+        lastError_=QStringLiteral("Import requires an open database, a target Profile, and a JSON object.");return false;
+    }
+    const auto root=archive.object();
+    if(root.value(QStringLiteral("format")).toString()!=QStringLiteral("coredeck.proxy-chain")||root.value(QStringLiteral("version")).toInt()!=1){
+        lastError_=QStringLiteral("Unsupported Proxy Chain archive format or version.");return false;
+    }
+    const auto chainObject=root.value(QStringLiteral("chain")).toObject();
+    const QString requestedName=chainObject.value(QStringLiteral("name")).toString().trimmed();
+    const auto originalSettings=chainObject.value(QStringLiteral("settings")).toObject();
+    const auto hopArray=root.value(QStringLiteral("hops")).toArray();
+    const auto sourceIds=originalSettings.value(QStringLiteral("serverIds")).toArray();
+    if(requestedName.isEmpty()||sourceIds.size()<2||hopArray.size()!=sourceIds.size()){
+        lastError_=QStringLiteral("Proxy Chain archive is incomplete: its name and every ordered Hop are required.");return false;
+    }
+    QSet<QUuid> sourceIdSet;
+    for(const auto& value:sourceIds){
+        const QUuid id(value.toString());
+        if(!value.isString()||id.isNull()||sourceIdSet.contains(id)){lastError_=QStringLiteral("Proxy Chain archive contains an invalid or duplicate Hop ID.");return false;}
+        sourceIdSet.insert(id);
+    }
+    QHash<QUuid,QJsonObject> hopDefinitions;
+    for(const auto& value:hopArray){
+        if(!value.isObject()){lastError_=QStringLiteral("Proxy Chain archive contains a malformed Hop.");return false;}
+        const auto object=value.toObject();const QUuid sourceId(object.value(QStringLiteral("sourceId")).toString());
+        const QString name=object.value(QStringLiteral("name")).toString().trimmed();
+        const QString protocol=object.value(QStringLiteral("protocol")).toString().trimmed().toLower();
+        const QString address=object.value(QStringLiteral("address")).toString().trimmed();
+        const int port=object.value(QStringLiteral("port")).toInt();
+        const auto settings=object.value(QStringLiteral("settings"));
+        if(sourceId.isNull()||!sourceIdSet.contains(sourceId)||hopDefinitions.contains(sourceId)||name.isEmpty()||protocol.isEmpty()||protocol==QStringLiteral("chain")||address.isEmpty()||port<1||port>65535||!object.value(QStringLiteral("enabled")).toBool()||!settings.isObject()){
+            lastError_=QStringLiteral("Proxy Chain archive contains an invalid, disabled, or unsupported Hop definition.");return false;
+        }
+        hopDefinitions.insert(sourceId,object);
+    }
+    for(const auto& value:sourceIds)if(!hopDefinitions.contains(QUuid(value.toString()))){lastError_=QStringLiteral("Proxy Chain archive is missing a referenced Hop definition.");return false;}
+
+    QSqlQuery profileQuery(database_);profileQuery.prepare(QStringLiteral("SELECT 1 FROM profiles WHERE id=:id"));
+    profileQuery.bindValue(QStringLiteral(":id"),profileId.toString(QUuid::WithoutBraces));
+    if(!profileQuery.exec()||!profileQuery.next()){lastError_=profileQuery.lastError().text().isEmpty()?QStringLiteral("Target Profile was not found."):profileQuery.lastError().text();return false;}
+    if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
+    struct TransactionRollback {QSqlDatabase& database;bool committed{false};~TransactionRollback(){if(!committed)database.rollback();}} transaction{database_};
+
+    const auto existingServers=servers(profileId);
+    if(!lastError_.isEmpty())return false;
+    QHash<QUuid,QUuid> mappedIds;
+    QSet<QString> usedNames;
+    int nextOrder=0;
+    for(const auto& server:existingServers){usedNames.insert(server.name.toCaseFolded());nextOrder=qMax(nextOrder,server.sortOrder+1);}
+    for(const auto& sourceValue:sourceIds){
+        const QUuid sourceId(sourceValue.toString());const auto definition=hopDefinitions.value(sourceId);
+        const QString protocol=definition.value(QStringLiteral("protocol")).toString().toLower();
+        const QString address=definition.value(QStringLiteral("address")).toString();
+        const quint16 port=static_cast<quint16>(definition.value(QStringLiteral("port")).toInt());
+        const QString settingsJson=QString::fromUtf8(QJsonDocument(definition.value(QStringLiteral("settings")).toObject()).toJson(QJsonDocument::Compact));
+        auto match=std::find_if(existingServers.cbegin(),existingServers.cend(),[&](const Server& candidate){
+            return candidate.enabled&&candidate.protocol.compare(protocol,Qt::CaseInsensitive)==0&&candidate.address==address&&candidate.port==port&&candidate.settingsJson==settingsJson;
+        });
+        if(match!=existingServers.cend()){mappedIds.insert(sourceId,match->id);continue;}
+        Server dependency;dependency.profileId=profileId;dependency.name=definition.value(QStringLiteral("name")).toString().trimmed();
+        QString baseName=dependency.name;int suffix=1;
+        while(usedNames.contains(dependency.name.toCaseFolded()))dependency.name=QStringLiteral("%1 (Imported %2)").arg(baseName).arg(suffix++);
+        usedNames.insert(dependency.name.toCaseFolded());
+        dependency.protocol=protocol;dependency.address=address;dependency.port=port;dependency.settingsJson=settingsJson;dependency.enabled=true;dependency.sortOrder=nextOrder++;
+        if(!saveServer(dependency)){lastError_=QStringLiteral("Cannot import Chain dependency '%1': %2").arg(dependency.name,lastError_);return false;}
+        mappedIds.insert(sourceId,dependency.id);
+    }
+    QJsonArray remappedIds;
+    for(const auto& value:sourceIds){const QUuid mapped=mappedIds.value(QUuid(value.toString()));if(mapped.isNull()){lastError_=QStringLiteral("A Proxy Chain dependency could not be resolved.");return false;}remappedIds.append(mapped.toString(QUuid::WithoutBraces));}
+    QJsonObject settings=originalSettings;settings.insert(QStringLiteral("serverIds"),remappedIds);
+    QString chainName=requestedName;const QString baseChainName=requestedName;int chainSuffix=1;
+    while(usedNames.contains(chainName.toCaseFolded()))chainName=QStringLiteral("%1 (Imported %2)").arg(baseChainName).arg(chainSuffix++);
+    Server chain;chain.profileId=profileId;chain.name=chainName;chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
+    chain.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+    chain.enabled=true;chain.sortOrder=nextOrder;chain.pinned=chainObject.value(QStringLiteral("pinned")).toBool();
+    if(!saveServer(chain)){lastError_=QStringLiteral("Cannot import Proxy Chain: %1").arg(lastError_);return false;}
+    if(!database_.commit()){lastError_=database_.lastError().text();database_.rollback();return false;}
+    transaction.committed=true;if(importedChainId)*importedChainId=chain.id;lastError_.clear();return true;
+}
+
 } // namespace coredeck
