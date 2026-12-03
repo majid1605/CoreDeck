@@ -154,14 +154,16 @@
 - [~] NAV-012 — تست Navigation با UUIDهای واقعی و جلوگیری از اتکا به نام یا index تب.
 
 ## 5. Context Menu یکپارچه و عملیات راست‌کلیک
+> تکمیل 2026-12-03: Context Menuهای Instance/Profile/Server/Subscription با Factoryهای مشترک ساخته شدند؛ وضعیت Runtime، حالت‌های خالی، in-flight بودن Subscription، نوع Chain، مرز جابه‌جایی ردیف و قابلیت‌های واقعی هر Profile در فعال/غیرفعال‌سازی Actionها اعمال می‌شود. تست‌های Factory برای حالت‌های Stopped/Starting/Running/Stopping/Failed و Profile/Server/Subscription اضافه شدند. تأیید بصری/تعامل نهایی در اجرای دستی همچنان Gate جداگانه است.
 
-- [ ] CTX-001 — ایجاد الگوی مشترک برای ساخت Context Menu بر اساس نوع Entity و وضعیت آن.
-- [ ] CTX-002 — کارت‌های Dashboard، کارت/عنوان Profile، ردیف Server، ردیف Subscription و آیتم‌های Sidebar منوی زمینه مناسب داشته باشند.
-- [ ] CTX-003 — برای منوهای اصلی و زیرمنوهای Sidebar، فقط Actionهای مرتبط با نوع آیتم نمایش داده شود.
-- [ ] CTX-004 — وضعیت Runtime در لحظه منو بررسی شود؛ مثلاً Start برای Instance در حال اجرا غیرفعال و Stop برای Instance متوقف غیرفعال باشد.
-- [ ] CTX-005 — عملیات مخرب مانند Delete تأیید بگیرند و حذف آبشاری/وابستگی‌ها شفاف باشد.
-- [ ] CTX-006 — Shortcutها و Actionهای مشترک از یک منبع تعریف شوند تا Toolbar، منو و راست‌کلیک رفتار متناقض نداشته باشند.
-- [ ] CTX-007 — تست Actionها، وضعیت‌های فعال/غیرفعال و جلوگیری از اجرای دوباره عملیات هم‌زمان.
+
+- [x] CTX-001 — ایجاد الگوی مشترک برای ساخت Context Menu بر اساس نوع Entity و وضعیت آن.
+- [x] CTX-002 — کارت‌های Dashboard، کارت/عنوان Profile، ردیف Server، ردیف Subscription و آیتم‌های Sidebar منوی زمینه مناسب داشته باشند.
+- [x] CTX-003 — برای منوهای اصلی و زیرمنوهای Sidebar، فقط Actionهای مرتبط با نوع آیتم نمایش داده شود.
+- [x] CTX-004 — وضعیت Runtime در لحظه منو بررسی شود؛ مثلاً Start برای Instance در حال اجرا غیرفعال و Stop برای Instance متوقف غیرفعال باشد.
+- [x] CTX-005 — عملیات مخرب مانند Delete تأیید بگیرند و حذف آبشاری/وابستگی‌ها شفاف باشد.
+- [x] CTX-006 — Shortcutها و Actionهای مشترک از یک منبع تعریف شوند تا Toolbar، منو و راست‌کلیک رفتار متناقض نداشته باشند.
+- [x] CTX-007 — تست Actionها، وضعیت‌های فعال/غیرفعال و جلوگیری از اجرای دوباره عملیات هم‌زمان.
 
 ## 6. افزودن Server و ساخت Proxy Chain
 
@@ -179,11 +181,13 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - [~] CHAIN-007 — ذخیره‌سازی پایدار Chain و اعضای آن با ID، ترتیب و ارجاع معتبر؛ جلوگیری از وابستگی به نام یا شماره ردیف.
 - [~] CHAIN-008 — ویرایش Chain موجود از همان فهرست Serverها و منوی راست‌کلیک آن.
 - [~] CHAIN-009 — اعتبارسنجی Chain خالی، Hop تکراری، ارجاع حذف‌شده، ترتیب نامعتبر و چرخه/ساختار غیرمجاز.
-- [~] CHAIN-010 — تعیین رفتار هنگام حذف یا غیرفعال‌کردن Hop مورد استفاده در Chain؛ هشدار و جلوگیری از خرابی خاموش.
-- [ ] CHAIN-011 — Import/Export و Backup/Restore برای Chainها.
+- [x] CHAIN-010 — تعیین رفتار هنگام حذف یا غیرفعال‌کردن Hop مورد استفاده در Chain؛ هشدار و جلوگیری از خرابی خاموش.
+- [x] CHAIN-011 — Import/Export و Backup/Restore برای Chainها.
 - [~] CHAIN-012 — اتصال Chain انتخابی به Instance از همان مکانیزم عمومی Server Assignment.
 - [~] CHAIN-013 — تولید کانفیگ صحیح برای Coreهای پشتیبانی‌کننده و پیام دقیق برای Coreهای فاقد پشتیبانی.
 - [x] CHAIN-014 — تست‌های واحد/Repository/Migration و اعتبارسنجی کانفیگ Chain با باینری‌های واقعی Xray و sing-box در Linux و Windows CI؛ run `46850183540` موفق (2026-12-02).
+> تکمیل 2026-12-03: فرمت نسخه‌دار `coredeck.proxy-chain` برای Export/Import اضافه شد؛ آرشیو شامل تعریف Chain و تمام Hopهاست. هنگام Import، Hopهای همسان در Profile مقصد با مقایسه معنایی JSON بازیابی/استفاده می‌شوند و Hopهای مفقود با IDهای جدید ایجاد و ارجاع‌های مرتب Chain بازنگاشت می‌شوند. نام‌های تکراری به‌صورت امن حل می‌شوند. حذف گروهی Server/Chain تراکنشی و اتمیک شد؛ حذف Hop بدون حذف/ویرایش Chain وابسته، حذف Chain متصل به Instance، Disable Hop وابسته و Subscription refresh/delete ناسازگار مسدود می‌شوند.
+
 
 ## 7. Pin کردن و مرتب‌سازی Serverها
 
@@ -257,7 +261,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 ## 12. تست، کیفیت و مستندسازی
 
 - [ ] QA-001 — افزودن تست واحد برای هر تغییر Domain/Repository و Migration.
-- [ ] QA-002 — افزودن تست UI/Integration برای Navigation، Context Menu، Drag & Drop و Refresh.
+- [~] QA-002 — تست Factoryهای Context Menu برای Entityها اضافه شد؛ تست تعاملی واقعی کلیک/Navigation/Drag & Drop/Refresh در UI و بررسی دستی دو Theme همچنان باقی است.
 - [x] QA-003 — Build و Test suite روی Linux و Windows CI موفق؛ هر دو Core chain smoke نیز پاس شدند. شواهد: commit `7ddeaa8f`؛ run `46858976217` (2026-12-02).
 - [~] QA-004 — Portable Linux AppImage/Directory و Windows ZIP ساخته شدند؛ CTest و اجرای Launcher پس از جابه‌جایی در CI موفق‌اند. اجرای دستی روی سیستم واقعی کاربر هنوز باقی است. شواهد: runs `46858976306` و `46858976255` (2026-12-02).
 - [ ] QA-005 — تست باز و بسته‌کردن برنامه و ماندگاری Profile، Instance، Server، Pin، Chain و Settings.
@@ -341,6 +345,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - اجرای دستی UI، بررسی بصری تم‌ها و اجرای Portable پس از جابه‌جایی روی سیستم واقعی کاربر هنوز تأیید نشده است؛ بنابراین QA-004 فقط نیمه‌تمام ثبت شد.
 
 ### تاریخچه به‌روزرسانی
+- 2026-12-03 — Context Menu و Proxy Chain: Factoryهای مشترک Instance/Profile/Server/Subscription، وضعیت‌سنجی زنده Actionها، تست‌های Context Menu، آرشیو نسخه‌دار Chain با remap وابستگی‌ها، حذف اتمیک Chain/Hop و محافظت از Instance/Subscription dependency اضافه شد. Linux/Windows build و tests و Xray/sing-box integration موفق؛ Portable Linux AppImage/Directory و Windows ZIP و smoke-test relocation موفق. CI `47043934867`, Portable Linux `47043934908`, Portable Windows `47043935534`, commit `a4aba3b4c627b58a3abbbef8d673e010461d4578`. QA تعاملی دستی و Gate تأیید بصری هنوز باز است.
 - 2026-12-03 — Profile/Navigation: افزودن Empty State مستقل برای Server و Subscription، مدیریت حالت جست‌وجوی بدون نتیجه، پاک‌سازی ارجاع ویجت‌های Profile هنگام حذف، تست جداسازی Server/Subscription بین Profileها و اصلاح ناوبری Sidebar برای نمایش Instance فیلترشده؛ CI Linux و Windows و هر دو Portable موفق (commit `a02acce20e490fd6064f73532304dc806d89b263`; runs `47037513039`, `47037512088`, `47037512022`). QA بصری و تعاملی کاربر هنوز باقی است.
 - 2026-12-02 — Dashboard: افزودن کنترل‌های مستقیم Start/Stop/Restart به کارت‌های Instance، اصلاح اعتبارسنجی زنده وضعیت Context Menu، افزودن Empty State با Create Instance، و گسترش تست‌های Grid برای تعداد Instance و عرض‌های Responsive؛ CI Linux/Windows و Portable در انتظار نتیجه، QA بصری در تم روشن/تیره باقی است.
 - 2026-12-02 — شاخه `feat/sidebar-profile-navigation-chain-entry`: حذف منوی مستقل Servers از نوار بالا و Sidebar، انتقال Import Links به Add → Server، پایدارسازی وضعیت زیرمنوهای Profiles/Instances، اصلاح Highlight صفحه فعال و افزودن اعتبارسنجی دوباره Hopهای Proxy Chain؛ CI و تست تعاملی UI در انتظار اجرا.
