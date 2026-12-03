@@ -33,7 +33,7 @@ private:
     bool editServerDialog(Server& server,bool creating);void addServer();void addServer(const QString& protocol);void copySelectedServer();void pasteServers();void editSelectedServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
     void testServerLatency(const QUuid& profileId,const QUuid& serverId);void testAllServerLatencies(const QUuid& profileId);void runNextServerLatency();
     void addSubscription();void editSelectedSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshDueSubscriptions();void fetchSubscription(const Subscription&);void refreshProfileSubscriptions(const QUuid&);
-    void manageCores();void saveChainFromPage();
+    void manageCores();void saveChainFromPage();void importProxyChain();void exportProxyChain(const QUuid& profileId,const QUuid& chainId);
     void testSelectedTunnel();void testAllServerTunnels(const QUuid& profileId);
     void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain(const QUuid& existingChainId = {});void viewSelectedInstanceLogs();void editRawConfig();void testSelectedLatency();
     bool startInstance(const QUuid& id,bool useCurrentSelection);
