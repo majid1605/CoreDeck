@@ -41,11 +41,13 @@ private slots:
     }
 
     void profileContextFactoryProvidesConsistentWorkspaceActions(){
-        QMenu menu;const auto actions=ui::addProfileContextActions(menu);
+        QMenu menu;const auto actions=ui::addProfileContextActions(menu,true,true);
         QVERIFY(actions.open&&actions.rename&&actions.duplicate&&actions.addServer&&actions.refreshSubscriptions&&actions.testServers&&actions.testTunnels&&actions.remove);
         QCOMPARE(actions.open->text(),QStringLiteral("Open Profile"));
         QCOMPARE(actions.rename->text(),QStringLiteral("Rename Profile…"));
         QCOMPARE(actions.remove->text(),QStringLiteral("Delete Profile"));
+        QMenu emptyMenu;const auto empty=ui::addProfileContextActions(emptyMenu,false,false);
+        QVERIFY(!empty.testServers->isEnabled());QVERIFY(!empty.testTunnels->isEnabled());QVERIFY(!empty.refreshSubscriptions->isEnabled());
     }
 
     void serverContextFactoryFiltersChainAndPinnedActions(){
