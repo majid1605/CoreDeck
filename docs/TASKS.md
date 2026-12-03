@@ -119,35 +119,39 @@
 
 ## 3. صفحه Profile — سرورها، Subscriptionها و Instance مرتبط
 
-- [ ] PRFUI-001 — هر Profile صفحه/تب اختصاصی داشته باشد و شناسه Profile در تمام مسیرهای Navigation، Refresh و عملیات استفاده شود.
-- [ ] PRFUI-002 — صفحه Profile فقط Serverها و Subscriptionهای متعلق به همان Profile را نشان دهد.
-- [ ] PRFUI-003 — نمایش کارت یا بخش Instance اختصاص‌یافته به همان Profile؛ هیچ Instance نامرتبطی در صفحه نشان داده نشود.
-- [ ] PRFUI-004 — نمایش فهرست Serverهای Profile، شامل Serverهای معمولی و Chainها در یک فهرست واحد.
-- [ ] PRFUI-005 — نمایش وضعیت فعال/غیرفعال، پروتکل، نام، آدرس و اطلاعات مرتبط Server بدون مخلوط‌شدن داده‌های Profileهای دیگر.
-- [ ] PRFUI-006 — نمایش و مدیریت Subscriptionهای همان Profile.
-- [ ] PRFUI-007 — عملیات افزودن، ویرایش، حذف، فعال/غیرفعال‌سازی، Import/Export و Refresh متناسب با مدل موجود.
-- [ ] PRFUI-008 — منوی راست‌کلیک کارت/عنوان Profile شامل Rename، Edit، Duplicate، Refresh Subscriptions، Add Server و Delete طبق امکان و مجوز.
-- [ ] PRFUI-009 — منوی راست‌کلیک Server شامل Edit، Enable/Disable، Pin/Unpin، Copy، Duplicate، Test، Assign to Instance و Delete.
-- [ ] PRFUI-010 — منوی راست‌کلیک Subscription شامل Edit، Refresh، Enable/Disable و Delete.
-- [ ] PRFUI-011 — Empty State مستقل برای Profile بدون Server، بدون Subscription یا بدون Instance مرتبط.
-- [ ] PRFUI-012 — تست جداسازی داده‌ها و عملیات بین چند Profile.
+> بازبینی 2026-12-03: کد موجود برای Profile workspaces، Sidebar/زیرمنوهای پویا، Server/Subscription context menus، Chain Server entries، Pin/Drag & Drop و انتخاب Server/Chain برای Instance تأیید شد. Empty Stateهای Profile و تست جداسازی داده‌ها اضافه شدند. این گروه‌ها [~] هستند، نه [x]؛ تست تعاملی UI/Visual QA هنوز اجرا نشده و Export مستقل Profile/Chain و egress واقعی نیز در تسک‌های مربوط باقی است.
+
+- [~] PRFUI-001 — هر Profile صفحه/تب اختصاصی داشته باشد و شناسه Profile در تمام مسیرهای Navigation، Refresh و عملیات استفاده شود.
+- [~] PRFUI-002 — صفحه Profile فقط Serverها و Subscriptionهای متعلق به همان Profile را نشان دهد.
+- [~] PRFUI-003 — نمایش کارت یا بخش Instance اختصاص‌یافته به همان Profile؛ هیچ Instance نامرتبطی در صفحه نشان داده نشود.
+- [~] PRFUI-004 — نمایش فهرست Serverهای Profile، شامل Serverهای معمولی و Chainها در یک فهرست واحد.
+- [~] PRFUI-005 — نمایش وضعیت فعال/غیرفعال، پروتکل، نام، آدرس و اطلاعات مرتبط Server بدون مخلوط‌شدن داده‌های Profileهای دیگر.
+- [~] PRFUI-006 — نمایش و مدیریت Subscriptionهای همان Profile.
+- [~] PRFUI-007 — عملیات افزودن، ویرایش، حذف، فعال/غیرفعال‌سازی، Import/Export و Refresh متناسب با مدل موجود.
+- [~] PRFUI-008 — منوی راست‌کلیک کارت/عنوان Profile شامل Rename، Edit، Duplicate، Refresh Subscriptions، Add Server و Delete طبق امکان و مجوز.
+- [~] PRFUI-009 — منوی راست‌کلیک Server شامل Edit، Enable/Disable، Pin/Unpin، Copy، Duplicate، Test، Assign to Instance و Delete.
+- [~] PRFUI-010 — منوی راست‌کلیک Subscription شامل Edit، Refresh، Enable/Disable و Delete.
+- [~] PRFUI-011 — Empty State مستقل برای Profile بدون Server، بدون Subscription یا بدون Instance مرتبط.
+- [~] PRFUI-012 — تست جداسازی داده‌ها و عملیات بین چند Profile.
 
 ## 4. Sidebar و Navigation کشویی
 
+> بازبینی 2026-12-03: زیرمنوهای پویا، Expand/Collapse پایدار، انتخاب بر اساس UUID، Context Menu و Refresh بدون Restart در کد موجودند؛ انتخاب Instance از Sidebar اکنون فیلتر جست‌وجو را پاک می‌کند. تست UI در DPI/پنجره‌های مختلف و بررسی واقعی Themeها همچنان لازم است.
+
 > وضعیت شاخه `feat/sidebar-profile-navigation-chain-entry` (2026-12-02): کد حذف Servers مستقل، بازشدن/بسته‌شدن پایدار زیرمنوها، انتخاب بر اساس UUID و عرض منعطف Sidebar ثبت شده است. هیچ مورد NAV تا عبور CI و تست تعاملی در اندازه‌های مختلف پنجره و هر دو Theme به‌عنوان انجام‌شده علامت نمی‌خورد.
 
-- [ ] NAV-001 — بازطراحی Sidebar با گروه‌های اصلی و زیرمنوهای Expand/Collapse.
-- [ ] NAV-002 — بخش Profiles دارای زیرمنوی پویا شامل فهرست تمام Profileها باشد.
-- [ ] NAV-003 — انتخاب Profile از زیرمنو، تب/صفحه همان Profile را بر اساس UUID باز کند یا به آن برود.
-- [ ] NAV-004 — بخش Instances دارای زیرمنوی پویا شامل فهرست تمام Instanceها باشد.
-- [ ] NAV-005 — انتخاب Instance از زیرمنو، جزئیات همان Instance را باز کند.
-- [ ] NAV-006 — وضعیت باز/بسته بودن گروه‌ها و آیتم انتخاب‌شده واضح و پایدار باشد؛ در صورت مناسب‌بودن در تنظیمات ذخیره شود.
-- [ ] NAV-007 — اضافه/حذف/تغییرنام Profile یا Instance باید زیرمنوها را بدون Restart به‌روز کند.
-- [ ] NAV-008 — منوی راست‌کلیک برای آیتم‌های اصلی Sidebar و زیرمنوها با Actionهای مخصوص همان نوع آیتم.
-- [ ] NAV-009 — منوی راست‌کلیک Profile در Sidebar شامل Rename/Edit، Duplicate، Add Server، Refresh و Delete طبق شرایط.
-- [ ] NAV-010 — منوی راست‌کلیک Instance در Sidebar شامل Start/Stop/Restart، Edit، Duplicate، Logs و Delete طبق شرایط.
-- [ ] NAV-011 — Navigation با پنجره کوچک، DPI متفاوت و تعداد زیاد Profile/Instance بدون Clip یا اسکرول افقی کار کند.
-- [ ] NAV-012 — تست Navigation با UUIDهای واقعی و جلوگیری از اتکا به نام یا index تب.
+- [~] NAV-001 — بازطراحی Sidebar با گروه‌های اصلی و زیرمنوهای Expand/Collapse.
+- [~] NAV-002 — بخش Profiles دارای زیرمنوی پویا شامل فهرست تمام Profileها باشد.
+- [~] NAV-003 — انتخاب Profile از زیرمنو، تب/صفحه همان Profile را بر اساس UUID باز کند یا به آن برود.
+- [~] NAV-004 — بخش Instances دارای زیرمنوی پویا شامل فهرست تمام Instanceها باشد.
+- [~] NAV-005 — انتخاب Instance از زیرمنو، جزئیات همان Instance را باز کند.
+- [~] NAV-006 — وضعیت باز/بسته بودن گروه‌ها و آیتم انتخاب‌شده واضح و پایدار باشد؛ در صورت مناسب‌بودن در تنظیمات ذخیره شود.
+- [~] NAV-007 — اضافه/حذف/تغییرنام Profile یا Instance باید زیرمنوها را بدون Restart به‌روز کند.
+- [~] NAV-008 — منوی راست‌کلیک برای آیتم‌های اصلی Sidebar و زیرمنوها با Actionهای مخصوص همان نوع آیتم.
+- [~] NAV-009 — منوی راست‌کلیک Profile در Sidebar شامل Rename/Edit، Duplicate، Add Server، Refresh و Delete طبق شرایط.
+- [~] NAV-010 — منوی راست‌کلیک Instance در Sidebar شامل Start/Stop/Restart، Edit، Duplicate، Logs و Delete طبق شرایط.
+- [~] NAV-011 — Navigation با پنجره کوچک، DPI متفاوت و تعداد زیاد Profile/Instance بدون Clip یا اسکرول افقی کار کند.
+- [~] NAV-012 — تست Navigation با UUIDهای واقعی و جلوگیری از اتکا به نام یا index تب.
 
 ## 5. Context Menu یکپارچه و عملیات راست‌کلیک
 
@@ -166,43 +170,43 @@
 ### اصل طراحی
 Chain خودش یک Server Entry محسوب می‌شود که از چند Server/Hop تشکیل شده است. کاربر باید آن را از مسیر **Add Server** بسازد و بعد مثل سایر Serverها در فهرست همان Profile ببیند، Pin کند و به Instance تخصیص دهد. منوی مستقل Chain در Sidebar یا منوی اصلی لازم نیست.
 
-- [ ] CHAIN-001 — انتقال مسیر دسترسی Chain Builder به منوی/فرم Add Server.
-- [ ] CHAIN-002 — حذف منوی مستقل Chain از Navigation و منوهای اصلی، بدون حذف قابلیت ساخت/ویرایش Chain.
-- [ ] CHAIN-003 — ساخت Chain به‌صورت Server Entry متعلق به Profile انتخاب‌شده.
-- [ ] CHAIN-004 — انتخاب چند Hop از Serverهای همان Profile با ترتیب قابل تغییر.
-- [ ] CHAIN-005 — امکان جابه‌جایی Hopها با Drag & Drop و کنترل ترتیب نهایی.
-- [ ] CHAIN-006 — امکان نام‌گذاری Chain و نمایش نوع آن در ستون/Badge پروتکل یا نوع Server.
-- [ ] CHAIN-007 — ذخیره‌سازی پایدار Chain و اعضای آن با ID، ترتیب و ارجاع معتبر؛ جلوگیری از وابستگی به نام یا شماره ردیف.
-- [ ] CHAIN-008 — ویرایش Chain موجود از همان فهرست Serverها و منوی راست‌کلیک آن.
-- [ ] CHAIN-009 — اعتبارسنجی Chain خالی، Hop تکراری، ارجاع حذف‌شده، ترتیب نامعتبر و چرخه/ساختار غیرمجاز.
-- [ ] CHAIN-010 — تعیین رفتار هنگام حذف یا غیرفعال‌کردن Hop مورد استفاده در Chain؛ هشدار و جلوگیری از خرابی خاموش.
+- [~] CHAIN-001 — انتقال مسیر دسترسی Chain Builder به منوی/فرم Add Server.
+- [~] CHAIN-002 — حذف منوی مستقل Chain از Navigation و منوهای اصلی، بدون حذف قابلیت ساخت/ویرایش Chain.
+- [~] CHAIN-003 — ساخت Chain به‌صورت Server Entry متعلق به Profile انتخاب‌شده.
+- [~] CHAIN-004 — انتخاب چند Hop از Serverهای همان Profile با ترتیب قابل تغییر.
+- [~] CHAIN-005 — امکان جابه‌جایی Hopها با Drag & Drop و کنترل ترتیب نهایی.
+- [~] CHAIN-006 — امکان نام‌گذاری Chain و نمایش نوع آن در ستون/Badge پروتکل یا نوع Server.
+- [~] CHAIN-007 — ذخیره‌سازی پایدار Chain و اعضای آن با ID، ترتیب و ارجاع معتبر؛ جلوگیری از وابستگی به نام یا شماره ردیف.
+- [~] CHAIN-008 — ویرایش Chain موجود از همان فهرست Serverها و منوی راست‌کلیک آن.
+- [~] CHAIN-009 — اعتبارسنجی Chain خالی، Hop تکراری، ارجاع حذف‌شده، ترتیب نامعتبر و چرخه/ساختار غیرمجاز.
+- [~] CHAIN-010 — تعیین رفتار هنگام حذف یا غیرفعال‌کردن Hop مورد استفاده در Chain؛ هشدار و جلوگیری از خرابی خاموش.
 - [ ] CHAIN-011 — Import/Export و Backup/Restore برای Chainها.
-- [ ] CHAIN-012 — اتصال Chain انتخابی به Instance از همان مکانیزم عمومی Server Assignment.
-- [ ] CHAIN-013 — تولید کانفیگ صحیح برای Coreهای پشتیبانی‌کننده و پیام دقیق برای Coreهای فاقد پشتیبانی.
+- [~] CHAIN-012 — اتصال Chain انتخابی به Instance از همان مکانیزم عمومی Server Assignment.
+- [~] CHAIN-013 — تولید کانفیگ صحیح برای Coreهای پشتیبانی‌کننده و پیام دقیق برای Coreهای فاقد پشتیبانی.
 - [x] CHAIN-014 — تست‌های واحد/Repository/Migration و اعتبارسنجی کانفیگ Chain با باینری‌های واقعی Xray و sing-box در Linux و Windows CI؛ run `46850183540` موفق (2026-12-02).
 
 ## 7. Pin کردن و مرتب‌سازی Serverها
 
-- [ ] PIN-001 — افزودن فیلد پایدار `is_pinned` و `pinned_order` برای Server Entry در محدوده هر Profile.
-- [ ] PIN-002 — امکان Pin کردن هر تعداد Server از منوی راست‌کلیک.
-- [ ] PIN-003 — امکان Unpin از منوی راست‌کلیک.
-- [ ] PIN-004 — نمایش Serverهای Pin‌شده در بخش/گروه مشخص و مرتب در ابتدای فهرست؛ Serverهای عادی همچنان قابل دسترسی باشند.
-- [ ] PIN-005 — Drag & Drop برای تغییر ترتیب Serverهای Pin‌شده.
-- [ ] PIN-006 — ذخیره فوری و پایدار ترتیب جدید و بازیابی آن پس از Restart.
-- [ ] PIN-007 — محدودکردن جابه‌جایی به محدوده Profile جاری؛ هیچ تغییری در Profile دیگر ایجاد نشود.
-- [ ] PIN-008 — تعریف رفتار Pin هنگام حذف، Duplicate یا Import سرور و Subscription refresh.
-- [ ] PIN-009 — تست تعداد زیاد Pin، جابه‌جایی، Unpin، Refresh و ماندگاری ترتیب.
+- [~] PIN-001 — افزودن فیلد پایدار `is_pinned` و `pinned_order` برای Server Entry در محدوده هر Profile.
+- [~] PIN-002 — امکان Pin کردن هر تعداد Server از منوی راست‌کلیک.
+- [~] PIN-003 — امکان Unpin از منوی راست‌کلیک.
+- [~] PIN-004 — نمایش Serverهای Pin‌شده در بخش/گروه مشخص و مرتب در ابتدای فهرست؛ Serverهای عادی همچنان قابل دسترسی باشند.
+- [~] PIN-005 — Drag & Drop برای تغییر ترتیب Serverهای Pin‌شده.
+- [~] PIN-006 — ذخیره فوری و پایدار ترتیب جدید و بازیابی آن پس از Restart.
+- [~] PIN-007 — محدودکردن جابه‌جایی به محدوده Profile جاری؛ هیچ تغییری در Profile دیگر ایجاد نشود.
+- [~] PIN-008 — تعریف رفتار Pin هنگام حذف، Duplicate یا Import سرور و Subscription refresh.
+- [~] PIN-009 — تست تعداد زیاد Pin، جابه‌جایی، Unpin، Refresh و ماندگاری ترتیب.
 
 ## 8. تخصیص Server به Instance و مسیر عبور ترافیک
 
-- [ ] ASN-001 — انتخاب Server برای Instance از تمام Server Entryهای همان Profile، شامل پروتکل‌های منفرد و Chain.
-- [ ] ASN-002 — عدم محدودسازی Assignment به Trojan یا هر پروتکل خاص؛ نوع Server باید از مدل و Adapter تعیین شود.
-- [ ] ASN-003 — نمایش Server/Chain انتخاب‌شده در کارت Dashboard و صفحه Instance.
-- [ ] ASN-004 — ذخیره انتخاب بر اساس Server ID و Profile ID و اعتبارسنجی مالکیت Server.
-- [ ] ASN-005 — هنگام تغییر Profile یک Instance، Server انتخاب‌شده باید از Profile قبلی پاک/بازاعتبارسنجی شود؛ انتخاب ناسازگار نباید باقی بماند.
-- [ ] ASN-006 — تولید Outbound و مسیر ترافیک از Server یا Chain انتخاب‌شده برای Core فعال.
-- [ ] ASN-007 — نمایش خطای واضح برای Server حذف‌شده، غیرفعال، ناسازگار یا غیرقابل اجرا.
-- [ ] ASN-008 — تست اتصال Instance با Trojan، Shadowsocks، سایر پروتکل‌های پشتیبانی‌شده و Chain.
+- [~] ASN-001 — انتخاب Server برای Instance از تمام Server Entryهای همان Profile، شامل پروتکل‌های منفرد و Chain.
+- [~] ASN-002 — عدم محدودسازی Assignment به Trojan یا هر پروتکل خاص؛ نوع Server باید از مدل و Adapter تعیین شود.
+- [~] ASN-003 — نمایش Server/Chain انتخاب‌شده در کارت Dashboard و صفحه Instance.
+- [~] ASN-004 — ذخیره انتخاب بر اساس Server ID و Profile ID و اعتبارسنجی مالکیت Server.
+- [~] ASN-005 — هنگام تغییر Profile یک Instance، Server انتخاب‌شده باید از Profile قبلی پاک/بازاعتبارسنجی شود؛ انتخاب ناسازگار نباید باقی بماند.
+- [~] ASN-006 — تولید Outbound و مسیر ترافیک از Server یا Chain انتخاب‌شده برای Core فعال.
+- [~] ASN-007 — نمایش خطای واضح برای Server حذف‌شده، غیرفعال، ناسازگار یا غیرقابل اجرا.
+- [~] ASN-008 — تست اتصال Instance با Trojan، Shadowsocks، سایر پروتکل‌های پشتیبانی‌شده و Chain.
 - [ ] ASN-009 — تست اطمینان از اینکه ترافیک Instance واقعاً از Outbound انتخاب‌شده عبور می‌کند، نه صرفاً اینکه Process اجرا شده باشد.
 
 ## 9. Settings کامل و ساختار زیرمنوها
@@ -337,6 +341,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - اجرای دستی UI، بررسی بصری تم‌ها و اجرای Portable پس از جابه‌جایی روی سیستم واقعی کاربر هنوز تأیید نشده است؛ بنابراین QA-004 فقط نیمه‌تمام ثبت شد.
 
 ### تاریخچه به‌روزرسانی
+- 2026-12-03 — Profile/Navigation: افزودن Empty State مستقل برای Server و Subscription، مدیریت حالت جست‌وجوی بدون نتیجه، پاک‌سازی ارجاع ویجت‌های Profile هنگام حذف، تست جداسازی Server/Subscription بین Profileها و اصلاح ناوبری Sidebar برای نمایش Instance فیلترشده؛ CI Linux و Windows و هر دو Portable موفق (commit `a02acce20e490fd6064f73532304dc806d89b263`; runs `47037513039`, `47037512088`, `47037512022`). QA بصری و تعاملی کاربر هنوز باقی است.
 - 2026-12-02 — Dashboard: افزودن کنترل‌های مستقیم Start/Stop/Restart به کارت‌های Instance، اصلاح اعتبارسنجی زنده وضعیت Context Menu، افزودن Empty State با Create Instance، و گسترش تست‌های Grid برای تعداد Instance و عرض‌های Responsive؛ CI Linux/Windows و Portable در انتظار نتیجه، QA بصری در تم روشن/تیره باقی است.
 - 2026-12-02 — شاخه `feat/sidebar-profile-navigation-chain-entry`: حذف منوی مستقل Servers از نوار بالا و Sidebar، انتقال Import Links به Add → Server، پایدارسازی وضعیت زیرمنوهای Profiles/Instances، اصلاح Highlight صفحه فعال و افزودن اعتبارسنجی دوباره Hopهای Proxy Chain؛ CI و تست تعاملی UI در انتظار اجرا.
 - 2026-12-02 — ایجاد Master Task Tracker بر اساس Roadmap و Architecture موجود و الزامات جدید Dashboard، Profile، Sidebar، Context Menu، Chain، Pin، Instance Assignment، Settings، JSON Editor و Theme.
