@@ -1302,15 +1302,21 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     connect(quickSurface, &QQuickWidget::statusChanged, this, [this, quickSurface, legacySurface](QQuickWidget::Status status) {
         if (status != QQuickWidget::Error || centralWidget() != quickSurface) return;
         quickSurface->hide();
+        menuBar()->show();
+        statusBar()->show();
         setCentralWidget(legacySurface);
         legacySurface->show();
         statusBar()->showMessage(QStringLiteral("Qt Quick interface failed to load; restored the built-in fallback interface."), 10000);
     });
     if (quickSurface->status() == QQuickWidget::Error) {
         quickSurface->deleteLater();
+        menuBar()->show();
+        statusBar()->show();
         shell->setParent(nullptr);
         setCentralWidget(shell);
     } else {
+        menuBar()->hide();
+        statusBar()->hide();
         setCentralWidget(quickSurface);
     }
     auto* runningStatus=new QLabel(QStringLiteral("0/0 Instances Running"),statusBar());
