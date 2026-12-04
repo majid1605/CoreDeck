@@ -40,6 +40,7 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QString recentEvents READ recentEvents NOTIFY uiDataChanged)
     Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY uiDataChanged)
     Q_PROPERTY(QString currentAccent READ currentAccent NOTIFY uiDataChanged)
+    Q_PROPERTY(bool systemPrefersLight READ systemPrefersLight NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedProfileName READ selectedProfileName NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedProfileId READ selectedProfileId NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedInstanceId READ selectedInstanceId NOTIFY uiDataChanged)
@@ -58,6 +59,7 @@ public:
     QString recentEvents() const;
     QString currentTheme() const;
     QString currentAccent() const;
+    bool systemPrefersLight() const;
     Q_INVOKABLE void setAccentFromUi(const QString& accent);
     Q_INVOKABLE void setThemeFromUi(const QString& theme);
     Q_INVOKABLE void openCoreManagerDialogFromUi();
