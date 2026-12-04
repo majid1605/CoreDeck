@@ -5,6 +5,10 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     property var instanceData: ({})
+    property color cardColor: "#151e28"
+    property color borderColor: "#354655"
+    property color primaryText: "#e7edf5"
+    property color secondaryText: "#a7b3c1"
     signal startRequested()
     signal stopRequested()
     signal restartRequested()
@@ -15,8 +19,8 @@ Rectangle {
     signal autoStartRequested()
     signal logsRequested()
     signal dnsRequested()
-    color: "#151e28"
-    border.color: "#354655"
+    color: root.cardColor
+    border.color: root.borderColor
     radius: 7
     ColumnLayout {
         anchors.fill: parent
@@ -24,11 +28,11 @@ Rectangle {
         spacing: 6
         RowLayout {
             Layout.fillWidth: true
-            Text { text: root.instanceData.name || "Instance"; color: "#e7edf5"; font.bold: true; font.pixelSize: 13 }
+            Text { text: root.instanceData.name || "Instance"; color: root.primaryText; font.bold: true; font.pixelSize: 13 }
             Item { Layout.fillWidth: true }
             Text { text: (root.instanceData.state || "Stopped").toUpperCase(); color: root.instanceData.running ? "#55c78a" : "#b5bdc8"; font.bold: true; font.pixelSize: 8 }
         }
-        Text { text: "PROFILE  ·  " + (root.instanceData.profile || "No Profile"); color: "#a7b3c1"; font.pixelSize: 9 }
+        Text { text: "PROFILE  ·  " + (root.instanceData.profile || "No Profile"); color: root.secondaryText; font.pixelSize: 9 }
         Text { text: "OUTBOUND  ·  " + (root.instanceData.server || "No server selected"); color: "#a7b3c1"; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
         RowLayout {
             Layout.fillWidth: true

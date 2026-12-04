@@ -6,13 +6,14 @@ Item {
     id: window
     width: 1200
     height: 800
-    property color page: "#0b0e13"
-    property color panel: "#151d27"
-    property color card: "#202c38"
-    property color line: "#344454"
-    property color textPrimary: "#e7edf5"
-    property color textMuted: "#a7b3c1"
-    property color accent: "#4b8ee8"
+    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
+    property color page: lightTheme ? "#f2f5f8" : "#0b0e13"
+    property color panel: lightTheme ? "#e8edf2" : "#151d27"
+    property color card: lightTheme ? "#f8fafc" : "#202c38"
+    property color line: lightTheme ? "#d1dae4" : "#344454"
+    property color textPrimary: lightTheme ? "#1c2835" : "#e7edf5"
+    property color textMuted: lightTheme ? "#5e6d7c" : "#a7b3c1"
+    property color accent: lightTheme ? "#2869ae" : "#4b8ee8"
     property string pageName: "Dashboard"
     property var bandwidthHistory: []
     function formatBytes(value) {
@@ -54,7 +55,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 44
-            color: "#1d2a37"
+            color: panel
             border.color: line
             RowLayout {
                 anchors.fill: parent
@@ -65,7 +66,7 @@ Item {
                     Text { anchors.centerIn: parent; text: "◆"; color: "white"; font.pixelSize: 14 }
                 }
                 Text { text: "CoreDeck"; color: textPrimary; font.bold: true; font.pixelSize: 13 }
-                Rectangle { radius: 4; color: "#111923"; border.color: line; height: 24; width: 150
+                Rectangle { radius: 4; color: card; border.color: line; height: 24; width: 150
                     Text { anchors.centerIn: parent; text: "v0.1.0  ·  Multi-Instance Engine"; color: textMuted; font.pixelSize: 10 }
                 }
                 Item {
@@ -128,7 +129,7 @@ Item {
                                 else if (modelData === "Settings") coreDeck.openPageFromUi(7)
                             }
                             contentItem: Text { text: modelData; color: highlighted ? accent : textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { radius: 4; color: highlighted ? "#1b2b3c" : "transparent"; border.color: highlighted ? accent : "transparent" }
+                            background: Rectangle { radius: 4; color: highlighted ? (lightTheme ? "#dce8f4" : "#1b2b3c") : "transparent"; border.color: highlighted ? accent : "transparent" }
                         }
                     }
                     Label { text: "INSTANCES"; color: textMuted; font.bold: true; font.pixelSize: 9; Layout.topMargin: 8 }
@@ -230,6 +231,10 @@ Item {
                             width: instancesGrid.cellWidth - 10
                             height: 158
                             instanceData: modelData
+                            cardColor: card
+                            borderColor: line
+                            primaryText: textPrimary
+                            secondaryText: textMuted
                             onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
                             onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
                             onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
@@ -347,7 +352,7 @@ Item {
                             width: pinnedServerList.width
                             height: 32
                             radius: 4
-                            color: "#182330"
+                            color: card
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 10
