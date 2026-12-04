@@ -39,7 +39,7 @@ Item {
         MenuBar {
             Layout.fillWidth: true
         Menu { title: "Add"; Action { text: "Instance"; onTriggered: coreDeck.addInstanceFromUi() } Action { text: "Server"; onTriggered: serverTypeDialog.open() } }
-        Menu { title: "File"; Action { text: "Backup Data…"; onTriggered: coreDeck.backupDataFromUi() } Action { text: "Restore Backup…"; onTriggered: coreDeck.restoreDataFromUi() } MenuSeparator{} Action { text: "Exit"; onTriggered: Qt.quit() } }
+        Menu { title: "File"; Action { text: "Import Proxy Chain…"; onTriggered: coreDeck.importProxyChainFromUi() } Action { text: "Backup Data…"; onTriggered: coreDeck.backupDataFromUi() } Action { text: "Restore Backup…"; onTriggered: coreDeck.restoreDataFromUi() } MenuSeparator{} Action { text: "Exit"; onTriggered: coreDeck.closeWindow() } }
         Menu { title: "Edit"; Action { text: "Copy"; onTriggered: coreDeck.copySelectedServerFromUi() } Action { text: "Paste"; onTriggered: coreDeck.pasteServersFromUi() } }
         Menu { title: "View"; Action { text: "Dashboard"; onTriggered: pageName = "Dashboard" } }
         Menu { title: "Profiles"; Action { text: "Add Profile"; onTriggered: coreDeck.addProfileFromUi() } }
@@ -341,6 +341,7 @@ Item {
                         Item { Layout.fillWidth: true }
                         Button { text: "← Back"; visible: profileServersVisible; onClicked: profileServersVisible = false }
                         Button { text: "View Servers"; visible: !profileServersVisible; onClicked: profileServersVisible = true }
+                        Button { text: "Import Chain…"; visible: profileServersVisible; onClicked: coreDeck.importProxyChainFromUi() }
                         Button { text: "+ Add Server"; visible: profileServersVisible; onClicked: serverTypeDialog.open() }
                     }
                     ListView {
