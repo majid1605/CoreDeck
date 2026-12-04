@@ -288,7 +288,8 @@ private:
 };
 void refreshJsonHighlighters(QWidget* root){
     if(!root)return;
-    for(auto* highlighter:root->findChildren<JsonSyntaxHighlighter*>()){highlighter->updateTheme();highlighter->rehighlight();}
+    for(QObject* child:root->findChildren<QObject*>())
+        if(auto* highlighter=dynamic_cast<JsonSyntaxHighlighter*>(child)){highlighter->updateTheme();highlighter->rehighlight();}
 }
 class BandwidthChart final:public QWidget{
 public:
@@ -1361,7 +1362,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
         };
         themeTokensView->setPlainText(QString::fromUtf8(QJsonDocument(tokens).toJson(QJsonDocument::Indented)));
     };
-    connect(themeChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[themeChoice,themeCardButtons,refreshThemeTokens](int index){
+    connect(themeChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[this,themeChoice,themeCardButtons,refreshThemeTokens](int index){
         const QString theme=themeChoice->itemData(index).toString();QSettings settings;
         settings.setValue(QStringLiteral("ui/theme"),theme);
         if(theme==QStringLiteral("paper-light")||theme==QStringLiteral("sand-light"))settings.setValue(QStringLiteral("ui/lightPreset"),theme);
@@ -1381,7 +1382,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     for(const auto& choice:accentChoices){
         auto* swatch=new QPushButton(appearancePage);swatch->setFixedSize(44,44);swatch->setToolTip(choice.first);
         swatch->setStyleSheet(QStringLiteral("QPushButton{background:%1;border:2px solid palette(mid);border-radius:22px;padding:0;}QPushButton:focus{border:3px solid palette(window-text);}").arg(choice.second));
-        connect(swatch,&QPushButton::clicked,this,[themeChoice,accent=choice.first,refreshThemeTokens]{
+        connect(swatch,&QPushButton::clicked,this,[this,themeChoice,accent=choice.first,refreshThemeTokens]{
             QSettings settings;settings.setValue(QStringLiteral("ui/accent"),accent);
             QApplication::setPalette(coreDeckPalette(themeChoice->currentData().toString()));refreshJsonHighlighters(this);
             refreshThemeTokens();
