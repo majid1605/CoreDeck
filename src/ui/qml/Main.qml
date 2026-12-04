@@ -16,6 +16,8 @@ Item {
     property color accent: lightTheme ? "#2869ae" : "#4b8ee8"
     property string pageName: "Dashboard"
     property bool profileServersVisible: false
+    property bool instancesExpanded: true
+    property bool profilesExpanded: true
     property var bandwidthHistory: []
     function formatBytes(value) {
         if (value >= 1073741824) return (value / 1073741824).toFixed(2) + " GB"
@@ -114,7 +116,7 @@ Item {
                         }
                     }
                     Repeater {
-                        model: ["Dashboard", "Instances", "Core Manager", "Traffic Monitor", "Logs", "Settings"]
+                        model: ["Dashboard"]
                         delegate: ItemDelegate {
                             Layout.fillWidth: true
                             height: 34
@@ -133,9 +135,15 @@ Item {
                             background: Rectangle { radius: 4; color: highlighted ? (lightTheme ? "#dce8f4" : "#1b2b3c") : "transparent"; border.color: highlighted ? accent : "transparent" }
                         }
                     }
-                    Label { text: "INSTANCES"; color: textMuted; font.bold: true; font.pixelSize: 9; Layout.topMargin: 8 }
+                    ItemDelegate {
+                        Layout.fillWidth: true
+                        height: 32
+                        text: "▦  Instances  " + (instancesExpanded ? "▾" : "▸")
+                        onClicked: { instancesExpanded = !instancesExpanded; pageName = "Instances"; coreDeck.openPageFromUi(1) }
+                        contentItem: Text { text: parent.text; color: textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
+                    }
                     Repeater {
-                        model: coreDeck.instances
+                        model: instancesExpanded ? coreDeck.instances : []
                         delegate: ItemDelegate {
                             Layout.fillWidth: true
                             height: 30
@@ -143,9 +151,15 @@ Item {
                             contentItem: Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
                         }
                     }
-                    Label { text: "PROFILES"; color: textMuted; font.bold: true; font.pixelSize: 9; Layout.topMargin: 8 }
+                    ItemDelegate {
+                        Layout.fillWidth: true
+                        height: 32
+                        text: "▰  Profiles  " + (profilesExpanded ? "▾" : "▸")
+                        onClicked: profilesExpanded = !profilesExpanded
+                        contentItem: Text { text: parent.text; color: textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
+                    }
                     Repeater {
-                        model: coreDeck.profiles
+                        model: profilesExpanded ? coreDeck.profiles : []
                         delegate: ItemDelegate {
                             Layout.fillWidth: true
                             height: 30
@@ -171,6 +185,24 @@ Item {
                         }
                     }
                     RowLayout { Button { text: "+ Profile"; Layout.fillWidth: true; onClicked: coreDeck.addProfileFromUi() } }
+                    Repeater {
+                        model: ["Core Manager", "Traffic Monitor", "Logs", "Settings"]
+                        delegate: ItemDelegate {
+                            Layout.fillWidth: true
+                            height: 34
+                            highlighted: pageName === modelData
+                            onClicked: {
+                                pageName = modelData
+                                if (modelData === "Core Manager") coreDeck.openPageFromUi(4)
+                                else if (modelData === "Traffic Monitor") coreDeck.openPageFromUi(5)
+                                else if (modelData === "Logs") coreDeck.openPageFromUi(6)
+                                else if (modelData === "Settings") coreDeck.openPageFromUi(7)
+                            }
+                            contentItem: Text { text: modelData; color: highlighted ? accent : textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
+                            background: Rectangle { radius: 4; color: highlighted ? (lightTheme ? "#dce8f4" : "#1b2b3c") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        }
+                    }
+
                     Item { Layout.fillHeight: true }
                     RowLayout {
                         Button { text: "▶ Start All"; Layout.fillWidth: true; onClicked: coreDeck.startAllFromUi() }
