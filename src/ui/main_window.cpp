@@ -4199,6 +4199,45 @@ QVariantList MainWindow::selectedProfileServers() const {
     }
     return result;
 }
+QString MainWindow::selectedProfileId() const { return qmlSelectedProfileId_.toString(QUuid::WithoutBraces); }
+void MainWindow::editServerFromUi(const QString& profileValue, const QString& serverValue) {
+    const QUuid profileId(profileValue), serverId(serverValue);
+    auto* table = profileTables_.value(profileId.toString(QUuid::WithoutBraces), nullptr);
+    if (!table || serverId.isNull()) return;
+    for (int row = 0; row < table->rowCount(); ++row)
+        if (table->item(row, 0) && QUuid(table->item(row, 0)->data(Qt::UserRole).toString()) == serverId) {
+            table->setCurrentCell(row, 0); table->selectRow(row); break;
+        }
+    for (int i = 0; i < workspaceTabs_->count(); ++i)
+        if (QUuid(workspaceTabs_->widget(i)->property("profileId").toString()) == profileId) { workspaceTabs_->setCurrentIndex(i); break; }
+    editSelectedServer();
+    emit uiDataChanged();
+}
+void MainWindow::removeServerFromUi(const QString& profileValue, const QString& serverValue) {
+    const QUuid profileId(profileValue), serverId(serverValue);
+    auto* table = profileTables_.value(profileId.toString(QUuid::WithoutBraces), nullptr);
+    if (!table || serverId.isNull()) return;
+    for (int row = 0; row < table->rowCount(); ++row)
+        if (table->item(row, 0) && QUuid(table->item(row, 0)->data(Qt::UserRole).toString()) == serverId) {
+            table->setCurrentCell(row, 0); table->selectRow(row); break;
+        }
+    for (int i = 0; i < workspaceTabs_->count(); ++i)
+        if (QUuid(workspaceTabs_->widget(i)->property("profileId").toString()) == profileId) { workspaceTabs_->setCurrentIndex(i); break; }
+    removeSelectedServer();
+    emit uiDataChanged();
+}
+void MainWindow::toggleServerPinnedFromUi(const QString& profileValue, const QString& serverValue) {
+    const QUuid profileId(profileValue), serverId(serverValue);
+    if (!profileRepository_ || profileId.isNull() || serverId.isNull()) return;
+    bool pinned = false;
+    for (const auto& server : profileRepository_->servers(profileId)) if (server.id == serverId) { pinned = server.pinned; break; }
+    if (profileRepository_->setServerPinned(serverId, !pinned)) refreshProfileServers(profileId);
+    else QMessageBox::warning(this, QStringLiteral("Pin server"), profileRepository_->lastError());
+    emit uiDataChanged();
+}
+void MainWindow::testServerFromUi(const QString& profileValue, const QString& serverValue) {
+    testServerLatency(QUuid(profileValue), QUuid(serverValue));
+}
 QString MainWindow::selectedProfileName() const {
     if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return {};
     for (const auto& profile : profileRepository_->profiles())
