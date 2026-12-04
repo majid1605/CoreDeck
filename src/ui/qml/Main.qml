@@ -1,0 +1,182 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Window
+
+ApplicationWindow {
+    id: window
+    visible: true
+    color: "#0b0e13"
+    title: "CoreDeck — Multi-Instance Engine"
+    minimumWidth: 980
+    minimumHeight: 640
+    property color page: "#0b0e13"
+    property color panel: "#151d27"
+    property color card: "#202c38"
+    property color line: "#344454"
+    property color textPrimary: "#e7edf5"
+    property color textMuted: "#a7b3c1"
+    property color accent: "#4b8ee8"
+    property string pageName: "Dashboard"
+
+    menuBar: MenuBar {
+        Menu { title: "Add"; Action { text: "Instance"; onTriggered: coreDeck.addInstanceFromUi() } Action { text: "Server"; onTriggered: serverTypeDialog.open() } }
+        Menu { title: "File"; Action { text: "Backup Data…" } Action { text: "Restore Backup…" } MenuSeparator{} Action { text: "Exit"; onTriggered: Qt.quit() } }
+        Menu { title: "Edit"; Action { text: "Copy" } Action { text: "Paste" } }
+        Menu { title: "View"; Action { text: "Dashboard"; onTriggered: pageName = "Dashboard" } }
+        Menu { title: "Profiles"; Action { text: "Add Profile" } }
+        Menu { title: "Instances"; Action { text: "Start All"; onTriggered: coreDeck.startAllFromUi() } Action { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() } }
+        Menu { title: "Tools"; Action { text: "Core Manager" } Action { text: "Traffic Monitor" } }
+        Menu { title: "Settings"; Action { text: "Preferences…" } }
+        Menu { title: "Help"; Action { text: "About CoreDeck" } }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 44
+            color: "#1d2a37"
+            border.color: line
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                spacing: 10
+                Rectangle { width: 25; height: 25; radius: 5; color: accent
+                    Text { anchors.centerIn: parent; text: "◆"; color: "white"; font.pixelSize: 14 }
+                }
+                Text { text: "CoreDeck"; color: textPrimary; font.bold: true; font.pixelSize: 13 }
+                Rectangle { radius: 4; color: "#111923"; border.color: line; height: 24; width: 150
+                    Text { anchors.centerIn: parent; text: "v0.1.0  ·  Multi-Instance Engine"; color: textMuted; font.pixelSize: 10 }
+                }
+                Item { Layout.fillWidth: true }
+                Rectangle { radius: 12; color: "#111923"; border.color: line; height: 25; width: 245
+                    Text { anchors.centerIn: parent; text: "●  Focused: CoreDeck"; color: textMuted; font.pixelSize: 10 }
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+            Rectangle {
+                Layout.preferredWidth: 218
+                Layout.fillHeight: true
+                color: panel
+                border.color: line
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 9
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 126
+                        radius: 6
+                        color: "#101720"
+                        border.color: line
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            RowLayout { Text { text: "ACTIVE INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 9 } Item { Layout.fillWidth: true } Text { text: "RUNTIME"; color: textMuted; font.pixelSize: 8 } }
+                            ComboBox { Layout.fillWidth: true; model: coreDeck.instances; textRole: "name"; displayText: currentIndex >= 0 ? currentText : "No instances" }
+                            Text { text: "SOCKS / HTTP local endpoints"; color: textMuted; font.pixelSize: 9 }
+                            RowLayout {
+                                Button { text: "Start"; Layout.fillWidth: true; onClicked: if (coreDeck.instances.length) coreDeck.startInstanceFromUi(coreDeck.instances[0].id) }
+                                Button { text: "Stop"; Layout.fillWidth: true; onClicked: if (coreDeck.instances.length) coreDeck.stopInstanceFromUi(coreDeck.instances[0].id) }
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: ["Dashboard", "Instances", "Profiles", "Core Manager", "Traffic Monitor", "Logs", "Settings"]
+                        delegate: ItemDelegate {
+                            Layout.fillWidth: true
+                            height: 34
+                            highlighted: pageName === modelData
+                            text: modelData
+                            onClicked: pageName = modelData
+                            contentItem: Text { text: modelData; color: highlighted ? accent : textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
+                            background: Rectangle { radius: 4; color: highlighted ? "#1b2b3c" : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                    RowLayout {
+                        Button { text: "▶ Start All"; Layout.fillWidth: true; onClicked: coreDeck.startAllFromUi() }
+                        Button { text: "■ Stop All"; Layout.fillWidth: true; onClicked: coreDeck.stopAllFromUi() }
+                    }
+                }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                color: page
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 14
+                    RowLayout {
+                        Layout.fillWidth: true
+                        ColumnLayout { spacing: 2; Text { text: pageName; color: textPrimary; font.pixelSize: 24; font.bold: true } Text { text: "Overview of your independent proxy instances"; color: textMuted; font.pixelSize: 10 } }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "Start All"; onClicked: coreDeck.startAllFromUi() }
+                        Button { text: "Stop All"; onClicked: coreDeck.stopAllFromUi() }
+                        Button { text: "+ New Instance"; onClicked: coreDeck.addInstanceFromUi() }
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width > 1100 ? 4 : 2
+                        columnSpacing: 10
+                        rowSpacing: 10
+                        Repeater {
+                            model: [
+                                { label: "INSTANCES", value: coreDeck.instances.length },
+                                { label: "RUNNING", value: coreDeck.instances.filter(function(i) { return i.running }).length },
+                                { label: "PROFILES", value: coreDeck.profiles.length },
+                                { label: "SAVED SERVERS", value: coreDeck.profiles.reduce(function(n,p) { return n+p.serverCount }, 0) }
+                            ]
+                            delegate: Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 66
+                                color: card; border.color: line; radius: 6
+                                Column { anchors.fill: parent; anchors.margins: 12; spacing: 5
+                                    Text { text: modelData.label; color: textMuted; font.pixelSize: 9; font.bold: true }
+                                    Text { text: modelData.value; color: textPrimary; font.pixelSize: 20; font.bold: true }
+                                }
+                            }
+                        }
+                    }
+                    RowLayout { Layout.fillWidth: true; Text { text: "YOUR INSTANCES"; color: textPrimary; font.pixelSize: 10; font.bold: true } Item { Layout.fillWidth: true } Text { text: "Manage each independent proxy runtime"; color: textMuted; font.pixelSize: 9 } }
+                    GridView {
+                        id: instancesGrid
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        cellWidth: Math.max(270, Math.min(360, width / Math.max(1, Math.floor(width / 330))))
+                        cellHeight: 174
+                        model: coreDeck.instances
+                        delegate: InstanceCard {
+                            width: instancesGrid.cellWidth - 10
+                            height: 158
+                            instanceData: modelData
+                            onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
+                            onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
+                            onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
+                            onEditRequested: coreDeck.openProfileFromUi(instanceData.id)
+                            onAddServerRequested: serverTypeDialog.open()
+                        }
+                    }
+                }
+            }
+        }
+    }
+    ServerTypeDialog {
+        id: serverTypeDialog
+        onTypeSelected: function(type) { coreDeck.addServerFromUi(type) }
+    }
+    Connections {
+        target: coreDeck
+        function onUiDataChanged() { }
+    }
+    Timer { interval: 1000; running: true; repeat: true; onTriggered: coreDeck.refreshUiData() }
+}

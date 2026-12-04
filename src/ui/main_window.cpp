@@ -86,6 +86,9 @@
 #include <QToolBar>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QQuickWidget>
+#include <QQmlContext>
+#include <QQmlEngine>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QPainter>
@@ -1286,6 +1289,22 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     connect(startAllButton,&QPushButton::clicked,this,[this]{startAllInstances();});
     connect(stopAllButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
     shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);rootLayout->addWidget(body,1);setCentralWidget(shell);
+    // Keep the mature C++ runtime widgets alive as an off-screen backend while
+    // the production surface is rendered by Qt Quick. All runtime operations
+    // remain owned by MainWindow; QML is presentation-only.
+    shell->setParent(this);
+    shell->hide();
+    auto* quickSurface = new QQuickWidget(this);
+    quickSurface->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    quickSurface->rootContext()->setContextProperty(QStringLiteral("coreDeck"), this);
+    quickSurface->setSource(QUrl(QStringLiteral("qrc:/qt/qml/CoreDeck/Main.qml")));
+    if (quickSurface->status() == QQuickWidget::Error) {
+        quickSurface->deleteLater();
+        shell->setParent(nullptr);
+        setCentralWidget(shell);
+    } else {
+        setCentralWidget(quickSurface);
+    }
     auto* runningStatus=new QLabel(QStringLiteral("0/0 Instances Running"),statusBar());
     runningStatus->setObjectName(QStringLiteral("statusRunning"));statusBar()->addPermanentWidget(runningStatus);
     auto* trafficStatus=new QLabel(QStringLiteral("↑ 0 KB/s   ↓ 0 KB/s"),statusBar());
@@ -4123,4 +4142,83 @@ void MainWindow::viewSelectedInstanceLogs(){
     workspaceTabs_->setCurrentIndex(6);
 }
 
+} // namespace coredeck
+
+namespace coredeck {
+QVariantList MainWindow::dashboardInstances() const {
+    QVariantList result;
+    const auto all = registry_.all();
+    const auto allProfiles = profileRepository_ ? profileRepository_->profiles() : QList<Profile>{};
+    for (const auto& instance : all) {
+        QString profileName = QStringLiteral("No Profile assigned");
+        for (const auto& profile : allProfiles)
+            if (profile.id == instance.profileId) { profileName = profile.name; break; }
+        QString serverName = QStringLiteral("No server selected");
+        if (profileRepository_ && !instance.profileId.isNull()) {
+            const auto servers = profileRepository_->servers(instance.profileId);
+            for (const auto& server : servers)
+                if (server.id == instance.serverId) { serverName = server.name; break; }
+            if (!instance.chainServerIds.isEmpty()) serverName = QStringLiteral("Proxy Chain · %1 hops").arg(instance.chainServerIds.size());
+        }
+        QVariantMap item;
+        item.insert(QStringLiteral("id"), instance.id.toString(QUuid::WithoutBraces));
+        item.insert(QStringLiteral("name"), instance.name);
+        item.insert(QStringLiteral("core"), coreTypeName(instance.coreType));
+        item.insert(QStringLiteral("state"), instanceStateName(instance.state));
+        item.insert(QStringLiteral("running"), instance.state == InstanceState::Running);
+        item.insert(QStringLiteral("profile"), profileName);
+        item.insert(QStringLiteral("server"), serverName);
+        item.insert(QStringLiteral("socksPort"), instance.socksPort);
+        item.insert(QStringLiteral("httpPort"), instance.httpPort);
+        item.insert(QStringLiteral("autoStart"), instance.autoStart);
+        result.append(item);
+    }
+    return result;
+}
+QVariantList MainWindow::dashboardProfiles() const {
+    QVariantList result;
+    if (!profileRepository_) return result;
+    for (const auto& profile : profileRepository_->profiles()) {
+        QVariantMap item;
+        item.insert(QStringLiteral("id"), profile.id.toString(QUuid::WithoutBraces));
+        item.insert(QStringLiteral("name"), profile.name);
+        item.insert(QStringLiteral("serverCount"), profileRepository_->servers(profile.id).size());
+        result.append(item);
+    }
+    return result;
+}
+void MainWindow::refreshUiData() { emit uiDataChanged(); }
+void MainWindow::startInstanceFromUi(const QString& value) {
+    const QUuid id(value);
+    if (!id.isNull()) startInstance(id, false);
+    emit uiDataChanged();
+}
+void MainWindow::stopInstanceFromUi(const QString& value) {
+    const QUuid id(value);
+    if (!id.isNull()) processManager_.stop(id);
+    emit uiDataChanged();
+}
+void MainWindow::restartInstanceFromUi(const QString& value) {
+    const QUuid id(value);
+    if (id.isNull()) return;
+    processManager_.stop(id);
+    QTimer::singleShot(350, this, [this, id] { startInstance(id, false); emit uiDataChanged(); });
+}
+void MainWindow::startAllFromUi() { startAllInstances(); emit uiDataChanged(); }
+void MainWindow::stopAllFromUi() { stopAllInstances(); emit uiDataChanged(); }
+void MainWindow::addInstanceFromUi() { addInstance(); emit uiDataChanged(); }
+void MainWindow::openProfileFromUi(const QString& value) {
+    const QUuid id(value);
+    if (id.isNull() || !workspaceTabs_) return;
+    for (int i = 0; i < workspaceTabs_->count(); ++i)
+        if (QUuid(workspaceTabs_->widget(i)->property("profileId").toString()) == id) {
+            workspaceTabs_->setCurrentIndex(i);
+            break;
+        }
+}
+void MainWindow::addServerFromUi(const QString& type) {
+    if (type.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) addServer(QStringLiteral("chain"));
+    else addServer(type);
+    emit uiDataChanged();
+}
 } // namespace coredeck

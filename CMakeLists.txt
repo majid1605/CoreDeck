@@ -27,7 +27,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Sql Network Test)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Sql Network Test Quick QuickControls2 QuickWidgets)
 # Wayland shell integrations are separate Qt plugins. Load the optional module
 # when present so the deployment tool can import and bundle xdg-shell alongside
 # the Wayland QPA platform plugin. Windows and X11-only builds remain supported.
@@ -78,10 +78,20 @@ qt_add_executable(coredeck
     src/main.cpp
     src/ui/main_window.h
     src/ui/main_window.cpp
+    src/ui/main_window.h
     src/core/core_release_manager.h
     src/core/core_release_manager.cpp
 )
-target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets)
+target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::QuickWidgets)
+
+qt_add_qml_module(coredeck
+    URI CoreDeck
+    VERSION 1.0
+    QML_FILES
+        src/ui/qml/Main.qml
+        src/ui/qml/InstanceCard.qml
+        src/ui/qml/ServerTypeDialog.qml
+)
 
 # The application loads the SQLite driver and platform integration dynamically.
 # Make these plugins explicit so Qt's install-time deployment script copies them.

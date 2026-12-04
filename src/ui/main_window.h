@@ -28,6 +28,23 @@ class QListWidget;
 class QPlainTextEdit;
 namespace coredeck {
 class MainWindow final:public QMainWindow{
+    Q_OBJECT
+    Q_PROPERTY(QVariantList instances READ dashboardInstances NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantList profiles READ dashboardProfiles NOTIFY uiDataChanged)
+public:
+    Q_INVOKABLE QVariantList dashboardInstances() const;
+    Q_INVOKABLE QVariantList dashboardProfiles() const;
+    Q_INVOKABLE void refreshUiData();
+    Q_INVOKABLE void startInstanceFromUi(const QString& id);
+    Q_INVOKABLE void stopInstanceFromUi(const QString& id);
+    Q_INVOKABLE void restartInstanceFromUi(const QString& id);
+    Q_INVOKABLE void startAllFromUi();
+    Q_INVOKABLE void stopAllFromUi();
+    Q_INVOKABLE void addInstanceFromUi();
+    Q_INVOKABLE void openProfileFromUi(const QString& id);
+    Q_INVOKABLE void addServerFromUi(const QString& type);
+signals:
+    void uiDataChanged();
 public:
     explicit MainWindow(QWidget* parent=nullptr);
 protected:

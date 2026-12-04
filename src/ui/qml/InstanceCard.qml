@@ -1,0 +1,52 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Rectangle {
+    id: root
+    property var instanceData: ({})
+    signal startRequested()
+    signal stopRequested()
+    signal restartRequested()
+    signal editRequested()
+    signal addServerRequested()
+    color: "#151e28"
+    border.color: "#354655"
+    radius: 7
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 11
+        spacing: 6
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: root.instanceData.name || "Instance"; color: "#e7edf5"; font.bold: true; font.pixelSize: 13 }
+            Item { Layout.fillWidth: true }
+            Text { text: (root.instanceData.state || "Stopped").toUpperCase(); color: root.instanceData.running ? "#55c78a" : "#b5bdc8"; font.bold: true; font.pixelSize: 8 }
+        }
+        Text { text: "PROFILE  ·  " + (root.instanceData.profile || "No Profile"); color: "#a7b3c1"; font.pixelSize: 9 }
+        Text { text: "OUTBOUND  ·  " + (root.instanceData.server || "No server selected"); color: "#a7b3c1"; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: root.instanceData.core || "Xray"; color: "#e7edf5"; font.bold: true; font.pixelSize: 10 }
+            Item { Layout.fillWidth: true }
+            Text { text: "SOCKS " + (root.instanceData.socksPort || "—") + " / HTTP " + (root.instanceData.httpPort || "—"); color: "#a7b3c1"; font.pixelSize: 9 }
+        }
+        Item { Layout.fillHeight: true }
+        RowLayout {
+            Button { text: "Start"; enabled: !root.instanceData.running; onClicked: root.startRequested() }
+            Button { text: "Stop"; enabled: root.instanceData.running; onClicked: root.stopRequested() }
+            Button { text: "Restart"; onClicked: root.restartRequested() }
+            Item { Layout.fillWidth: true }
+            ToolButton { text: "⋮"; onClicked: contextMenu.popup() }
+        }
+    }
+    Menu {
+        id: contextMenu
+        MenuItem { text: "Add Server"; onTriggered: root.addServerRequested() }
+        MenuItem { text: "Edit Instance"; onTriggered: root.editRequested() }
+        MenuSeparator {}
+        MenuItem { text: "Start Instance"; enabled: !root.instanceData.running; onTriggered: root.startRequested() }
+        MenuItem { text: "Stop Instance"; enabled: root.instanceData.running; onTriggered: root.stopRequested() }
+        MenuItem { text: "Restart Instance"; onTriggered: root.restartRequested() }
+    }
+}
