@@ -27,6 +27,7 @@ Rectangle {
     signal autoStartRequested()
     signal logsRequested()
     signal dnsRequested()
+    signal testRequested()
 
     color: root.cardColor
     border.color: root.borderColor
@@ -47,7 +48,9 @@ Rectangle {
 
     TapHandler {
         acceptedButtons: Qt.LeftButton
-        onTapped: root.editRequested()
+        onTapped: function(point) {
+            if (point.position.y < root.height - 54) root.editRequested()
+        }
     }
 
     ColumnLayout {
@@ -140,7 +143,7 @@ Rectangle {
             spacing: 6
             Button { text: root.instanceData.running ? "Stop" : "Start"; Layout.fillWidth: true; onClicked: root.instanceData.running ? root.stopRequested() : root.startRequested() }
             Button { text: "Restart"; Layout.fillWidth: true; onClicked: root.restartRequested() }
-            ToolButton { text: "⋯"; onClicked: { var point = mapToItem(root, width / 2, height / 2); contextMenu.popup(point.x, point.y) } }
+            Button { text: "Test"; Layout.fillWidth: true; enabled: !!root.instanceData.serverId; onClicked: root.testRequested() }
         }
     }
 
