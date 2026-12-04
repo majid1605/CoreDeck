@@ -501,7 +501,7 @@ Item {
                                     readOnly: true
                                     selectByMouse: true
                                     wrapMode: TextEdit.WordWrap
-                                    text: window.logText
+                                    text: coreDeck.recentEvents
                                     color: textMuted
                                     font.pixelSize: 9
                                     background: Rectangle { color: "transparent" }
@@ -521,7 +521,7 @@ Item {
                             spacing: 6
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "INSTALLED PROXY CORES"; color: textPrimary; font.pixelSize: 9; font.bold: true }
+                                Text { text: "PROXY CORES"; color: textPrimary; font.pixelSize: 9; font.bold: true }
                                 Item { Layout.fillWidth: true }
                                 Button { text: "Open Core Manager"; onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
                             }
