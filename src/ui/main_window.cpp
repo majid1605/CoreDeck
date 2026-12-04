@@ -228,6 +228,27 @@ void applyTableFilter(QTableWidget* table,const QString& query){
         table->setRowHidden(row,!visible);
     }
 }
+QJsonValue redactConfigSecrets(const QJsonValue& value){
+    if(value.isObject()){
+        QJsonObject result;
+        const QJsonObject object=value.toObject();
+        for(auto it=object.begin();it!=object.end();++it){
+            const QString key=it.key().toLower();
+            const bool secret=key.contains(QStringLiteral("password"))||key.contains(QStringLiteral("uuid"))||
+                key.contains(QStringLiteral("privatekey"))||key.contains(QStringLiteral("publickey"))||
+                key.contains(QStringLiteral("shortid"))||key.contains(QStringLiteral("secret"))||
+                key.contains(QStringLiteral("token"));
+            result.insert(it.key(),secret?QJsonValue(QStringLiteral("********")):redactConfigSecrets(it.value()));
+        }
+        return result;
+    }
+    if(value.isArray()){
+        QJsonArray result;
+        for(const auto& item:value.toArray())result.append(redactConfigSecrets(item));
+        return result;
+    }
+    return value;
+}
 QString formatTrafficBytes(quint64 bytes){
     static const QStringList units{QStringLiteral("B"),QStringLiteral("KB"),QStringLiteral("MB"),QStringLiteral("GB"),QStringLiteral("TB")};
     double value=static_cast<double>(bytes);int unit=0;while(value>=1024.0&&unit<units.size()-1){value/=1024.0;++unit;}
@@ -301,7 +322,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QLineEdit:focus,QSpinBox:focus,QComboBox:focus,QPlainTextEdit:focus{border:1px solid palette(highlight);}
         QComboBox::drop-down{border:0;width:24px;}
         QCheckBox{spacing:8px;color:palette(text);}
-        QPushButton{background:palette(button);color:palette(button-text);border:1px solid palette(mid);border-radius:7px;padding:8px 14px;min-height:32px;font-weight:600;}
+        QPushButton{background:palette(alternate-base);color:palette(button-text);border:1px solid palette(mid);border-radius:7px;padding:8px 14px;min-height:32px;font-weight:600;}
         QPushButton:hover{background:palette(alternate-base);border-color:palette(highlight);}
         QPushButton:pressed{background:palette(mid);}
         QPushButton:disabled{background:palette(alternate-base);color:palette(mid);border-color:palette(mid);}
@@ -720,7 +741,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     profilesOverviewTable_->verticalHeader()->hide();profilesOverviewTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     profilesOverviewTable_->setSelectionMode(QAbstractItemView::SingleSelection);profilesOverviewTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     profilesOverviewTable_->hide();
-    connect(profileSearch,&QLineEdit::textChanged,this,[this](const QString& query){applyTableFilter(profilesOverviewTable_,query);});
+    connect(profileSearch,&QLineEdit::textChanged,this,[this](const QString& query){applyTableFilter(profilesOverviewTable_,query);refreshInstances();});
     connect(profilesOverviewTable_,&QTableWidget::cellDoubleClicked,this,[this](int row,int){
         if(row<0||!profilesOverviewTable_->item(row,0))return;
         const QString id=profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString();
@@ -1296,7 +1317,15 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     configLayout->addLayout(configBody,1);
     workspaceTabs_->addTab(configPage,QStringLiteral("Config Editor"));
     connect(configEditorInstanceSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){refreshConfigEditor();});
-    connect(configEditorModeSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){refreshConfigEditor();});
+    connect(configEditorModeSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){
+        if(configEditorModeSelector_&&configEditorModeSelector_->currentData().toString()==QStringLiteral("raw")){
+            if(QMessageBox::question(this,QStringLiteral("Reveal raw configuration"),
+                QStringLiteral("Raw configuration may contain passwords, UUIDs and private keys. Reveal these secrets in the editor?"))!=QMessageBox::Yes){
+                const QSignalBlocker blocker(configEditorModeSelector_);configEditorModeSelector_->setCurrentIndex(0);
+            }
+        }
+        refreshConfigEditor();
+    });
     connect(formatConfigButton,&QPushButton::clicked,this,[this]{
         if(!configEditorText_)return;
         QJsonParseError error;const auto doc=QJsonDocument::fromJson(configEditorText_->toPlainText().toUtf8(),&error);
@@ -1611,13 +1640,18 @@ void MainWindow::refreshInstances(){
             if(QWidget* widget=item->widget())widget->deleteLater();
             delete item;
         }
+        auto* profileSearch=findChild<QLineEdit*>(QStringLiteral("profileSearch"));
+        const QString query=profileSearch?profileSearch->text().trimmed():QString();
+        const QString selectedId=profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0&&profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)
+            ?profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString():QString();
         const int viewportWidth=findChild<QScrollArea*>(QStringLiteral("profileCardsScroll"))
             ?findChild<QScrollArea*>(QStringLiteral("profileCardsScroll"))->viewport()->width():900;
         const int columns=qBound(1,(viewportWidth+12)/(300+12),3);
+        int visibleIndex=0;
         for(int index=0;index<profiles.size();++index){
             const Profile profile=profiles.at(index);
+            if(!profile.name.contains(query,Qt::CaseInsensitive))continue;
             const auto profileServers=profileRepository_?profileRepository_->servers(profile.id):QList<Server>{};
-            const auto profileSubscriptions=profileRepository_?profileRepository_->subscriptions(profile.id):QList<Subscription>{};
             int manualCount=0,subscriptionCount=0;
             for(const auto& server:profileServers){
                 if(server.subscriptionId.isNull())++manualCount;
@@ -1632,9 +1666,11 @@ void MainWindow::refreshInstances(){
             card->setMinimumSize(260,104);
             card->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
             card->setContextMenuPolicy(Qt::CustomContextMenu);
+            card->setProperty("selected",profile.id.toString(QUuid::WithoutBraces)==selectedId);
             card->setStyleSheet(QStringLiteral(
-                "QPushButton#profileOverviewCard{background:palette(button);color:palette(button-text);border:1px solid palette(mid);border-radius:12px;text-align:left;padding:14px;}"
-                "QPushButton#profileOverviewCard:hover{background:palette(alternate-base);border-color:palette(highlight);}"
+                "QPushButton#profileOverviewCard{background:palette(alternate-base);color:palette(button-text);border:1px solid palette(mid);border-radius:12px;text-align:left;padding:14px;}"
+                "QPushButton#profileOverviewCard:hover{background:palette(button);border-color:palette(mid);}"
+                "QPushButton#profileOverviewCard[selected=\"true\"]{background:rgba(91,140,255,0.14);border:1.5px solid palette(highlight);}"
             ));
             auto* cardLayout=new QVBoxLayout(card);cardLayout->setContentsMargins(2,2,2,2);cardLayout->setSpacing(8);
             auto* titleRow=new QHBoxLayout;
@@ -1642,7 +1678,7 @@ void MainWindow::refreshInstances(){
             auto* status=new QLabel(running?QStringLiteral("● RUNNING"):QStringLiteral("○ STOPPED"),card);
             status->setStyleSheet(running?QStringLiteral("font-size:10px;font-weight:700;color:#3FCF8E;background:transparent;"):QStringLiteral("font-size:10px;font-weight:700;color:palette(text);background:transparent;"));
             titleRow->addWidget(title);titleRow->addStretch();titleRow->addWidget(status);cardLayout->addLayout(titleRow);
-            auto* counts=new QLabel(QStringLiteral("%1 manual  ·  %2 from subscription").arg(manualCount).arg(subscriptionCount),card);
+            auto* counts=new QLabel(QStringLiteral("%1 manual  ·  %2 from subscription  ·  Manual selection").arg(manualCount).arg(subscriptionCount),card);
             counts->setStyleSheet(QStringLiteral("font-size:11px;color:palette(text);background:transparent;"));
             auto* instanceName=new QLabel(assigned==list.cend()?QStringLiteral("No Instance assigned"):QStringLiteral("Instance  ·  %1").arg(assigned->name),card);
             instanceName->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:transparent;"));
@@ -1675,7 +1711,8 @@ void MainWindow::refreshInstances(){
                 else if(chosen==actions.testTunnels)testAllServerTunnels(id);
                 else if(chosen==actions.remove)deleteSelectedProfile();
             });
-            profilesCardsGrid_->addWidget(card,index/columns,index%columns);
+            profilesCardsGrid_->addWidget(card,visibleIndex/columns,visibleIndex%columns);
+            ++visibleIndex;
         }
     }
     if(trafficTable_){
@@ -2987,10 +3024,18 @@ void MainWindow::refreshConfigEditor(){
         if(configEditorStatus_)configEditorStatus_->setText(QStringLiteral("No generated config exists yet. Start this Instance once to create its first configuration."));
         return;
     }
-    configEditorText_->setPlainText(QString::fromUtf8(file.readAll()));
+    const QByteArray contents=file.readAll();
+    if(raw){
+        configEditorText_->setPlainText(QString::fromUtf8(contents));
+    }else{
+        QJsonParseError parseError;const auto document=QJsonDocument::fromJson(contents,&parseError);
+        configEditorText_->setPlainText(parseError.error==QJsonParseError::NoError&&document.isObject()
+            ?QString::fromUtf8(QJsonDocument(redactConfigSecrets(document.object()).toObject()).toJson(QJsonDocument::Indented))
+            :QString::fromUtf8(contents));
+    }
     if(configEditorStatus_)configEditorStatus_->setText(raw
-        ?QStringLiteral("RAW OVERRIDE · editable\nChanges are checked before being written atomically.")
-        :QStringLiteral("GENERATED · read-only\nThis view is generated from the Instance and Profile settings."));
+        ?QStringLiteral("RAW OVERRIDE · editable\nSecrets are visible in this mode. Changes are validated before saving.")
+        :QStringLiteral("GENERATED · read-only\nPasswords, UUIDs and keys are masked in this view."));
 }
 void MainWindow::saveConfigEditor(bool restart){
     if(!configEditorInstanceSelector_||!configEditorText_||!configEditorModeSelector_)return;
