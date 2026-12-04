@@ -4923,7 +4923,15 @@ void MainWindow::selectProfileForInstanceFromUi(const QString& profileValue) {
 }
 void MainWindow::editInstanceFromUi(const QString& value) { selectInstanceFromUi(value); }
 void MainWindow::duplicateInstanceFromUi(const QString& value) { selectInstanceFromUi(value); duplicateSelectedInstance(); emit uiDataChanged(); }
-void MainWindow::removeInstanceFromUi(const QString& value) { selectInstanceFromUi(value); removeSelectedInstance(); emit uiDataChanged(); }
+void MainWindow::removeInstanceFromUi(const QString& value) {
+    selectInstanceFromUi(value);
+    QSettings settings;
+    const QVariant previous = settings.value(QStringLiteral("general/confirmDestructive"), true);
+    settings.setValue(QStringLiteral("general/confirmDestructive"), false);
+    removeSelectedInstance();
+    settings.setValue(QStringLiteral("general/confirmDestructive"), previous);
+    emit uiDataChanged();
+}
 void MainWindow::toggleInstanceAutoStartFromUi(const QString& value) { selectInstanceFromUi(value); toggleAutoStart(); emit uiDataChanged(); }
 void MainWindow::viewInstanceLogsFromUi(const QString& value) { selectInstanceFromUi(value); viewSelectedInstanceLogs(); }
 void MainWindow::editInstanceDnsFromUi(const QString& value) { selectInstanceFromUi(value); editDnsRouting(); emit uiDataChanged(); }
