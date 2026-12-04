@@ -330,7 +330,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QLineEdit:focus,QSpinBox:focus,QComboBox:focus,QPlainTextEdit:focus{border:1px solid palette(highlight);}
         QComboBox::drop-down{border:0;width:24px;}
         QCheckBox{spacing:8px;color:palette(text);}
-        QPushButton{background:palette(alternate-base);color:palette(button-text);border:1px solid palette(mid);border-radius:7px;padding:8px 14px;min-height:32px;font-weight:600;}
+        QPushButton{background:palette(alternate-base);color:palette(button-text);border:1px solid palette(mid);border-radius:7px;padding:8px 14px;min-height:40px;font-weight:600;}
+QPushButton#sidebarStartAllButton{background:rgba(63,207,142,0.12);border-color:#3FCF8E;color:#3FCF8E;}
+QPushButton#sidebarStopAllButton{background:rgba(242,109,109,0.12);border-color:#F26D6D;color:#F26D6D;}
         QPushButton:hover{background:palette(alternate-base);border-color:palette(highlight);}
         QPushButton:pressed{background:palette(mid);}
         QPushButton:disabled{background:palette(alternate-base);color:palette(mid);border-color:palette(mid);}
@@ -345,9 +347,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}
         QFrame#summaryCard{background:palette(button);border:1px solid palette(mid);border-radius:12px;}
         QFrame#appHeader{background:palette(dark);border:0;border-bottom:1px solid palette(mid);border-radius:0;}
+QFrame#instanceEditorPanel,QFrame#instanceListPanel{background:palette(button);border:1px solid palette(mid);border-radius:12px;}
+QTabWidget::pane{border:0;background:palette(window);top:0;}
         QFrame#coredeckSidebar{background:palette(dark);border:0;border-right:1px solid palette(mid);border-radius:0;}
         QFrame#activeInstanceCard{background:palette(button);border:1px solid palette(mid);border-radius:7px;}
-        QPushButton[navButton="true"]{background:transparent;border:1px solid transparent;text-align:left;padding:8px 10px;color:palette(text);border-radius:7px;}
+        QPushButton[navButton="true"]{background:transparent;border:1px solid transparent;text-align:left;padding:8px 10px;color:palette(text);border-radius:7px;min-height:38px;}
+QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
         QPushButton[navButton="true"]:hover{background:palette(button);color:palette(window-text);}
         QPushButton[navButton="true"][active="true"]{background:palette(alternate-base);border:1px solid palette(highlight);color:palette(highlight);}
     )STYLE");
@@ -1048,7 +1053,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* activeButtons=new QHBoxLayout;
     auto* activeStart=new QPushButton(QStringLiteral("Start"),activeCard);
     auto* activeStop=new QPushButton(QStringLiteral("Stop"),activeCard);
-    auto* activeRestart=new QPushButton(QStringLiteral("↻"),activeCard);activeRestart->setMaximumWidth(36);
+    auto* activeRestart=new QPushButton(activeCard);activeRestart->setObjectName(QStringLiteral("focusedRestartButton"));
+    activeRestart->setIcon(style()->standardIcon(QStyle::SP_BrowserReload));activeRestart->setMaximumWidth(36);
+    activeRestart->setToolTip(QStringLiteral("Restart focused Instance"));activeRestart->setAccessibleName(QStringLiteral("Restart focused Instance"));
     activeButtons->addWidget(activeStart,1);activeButtons->addWidget(activeStop,1);activeButtons->addWidget(activeRestart);activeLayout->addLayout(activeButtons);
     sidebarLayout->addWidget(activeCard);
     connect(activeInstanceSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int index){
@@ -1059,7 +1066,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(activeStop,&QPushButton::clicked,this,[this]{stopSelectedInstance();});
     connect(activeRestart,&QPushButton::clicked,this,[this]{restartSelectedInstance();});
     auto addNavigationButton=[&](const QString& label,const QString& objectName,auto callback){
-        auto* button=new QPushButton(label,sidebar);button->setObjectName(objectName);button->setProperty("navButton",true);
+        auto* button=new QPushButton(label,sidebar);button->setObjectName(objectName);button->setProperty("navButton",true);button->setProperty("fullLabel",label);
         QStyle::StandardPixmap icon=QStyle::SP_FileIcon;
         if(objectName==QStringLiteral("navDashboard"))icon=QStyle::SP_ComputerIcon;
         else if(objectName==QStringLiteral("navInstances"))icon=QStyle::SP_FileDialogListView;
@@ -1096,8 +1103,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         });
         sidebarLayout->addWidget(button);return button;
     };
-    auto* runtimeHeading=new QLabel(QStringLiteral("RUNTIME"),sidebar);
-    runtimeHeading->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;letter-spacing:1px;color:palette(text);padding:4px 8px 2px;"));
+    auto* runtimeHeading=new QLabel(QStringLiteral("RUNTIME"),sidebar);runtimeHeading->setObjectName(QStringLiteral("sidebarRuntimeHeading"));
+    runtimeHeading->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;letter-spacing:1px;color:palette(text);padding:4px 8px 2px;"));
     sidebarLayout->addWidget(runtimeHeading);
     auto* dashboardNav=addNavigationButton(QStringLiteral("Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
     auto* instancesNav=addNavigationButton(QStringLiteral("Instances  ▾"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
@@ -1120,8 +1127,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
 
     addNavigationButton(QStringLiteral("Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(5);pollTrafficStats();});
     addNavigationButton(QStringLiteral("Logs"),QStringLiteral("navLogs"),[this]{viewSelectedInstanceLogs();});
-    auto* configureHeading=new QLabel(QStringLiteral("CONFIGURE"),sidebar);
-    configureHeading->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;letter-spacing:1px;color:palette(text);padding:10px 8px 2px;"));
+    auto* configureHeading=new QLabel(QStringLiteral("CONFIGURE"),sidebar);configureHeading->setObjectName(QStringLiteral("sidebarConfigureHeading"));
+    configureHeading->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;letter-spacing:1px;color:palette(text);padding:10px 8px 2px;"));
     sidebarLayout->addWidget(configureHeading);
     auto* profilesNav=addNavigationButton(QStringLiteral("Profiles  ▾"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
     auto* profileSubmenu=new QListWidget(sidebar);profileSubmenu->setObjectName(QStringLiteral("profilesSidebarSubmenu"));profileSubmenu->setMaximumHeight(150);profileSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);profileSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));profileSubmenu->hide();
@@ -1139,18 +1146,23 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
 
     addNavigationButton(QStringLiteral("Config Editor"),QStringLiteral("navConfigEditor"),[this]{workspaceTabs_->setCurrentIndex(8);refreshConfigEditor();});
     addNavigationButton(QStringLiteral("Core Manager"),QStringLiteral("navCoreManager"),[this]{workspaceTabs_->setCurrentIndex(4);});
-    auto* appHeading=new QLabel(QStringLiteral("APP"),sidebar);
-    appHeading->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;letter-spacing:1px;color:palette(text);padding:10px 8px 2px;"));
+    auto* appHeading=new QLabel(QStringLiteral("APP"),sidebar);appHeading->setObjectName(QStringLiteral("sidebarAppHeading"));
+    appHeading->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;letter-spacing:1px;color:palette(text);padding:10px 8px 2px;"));
     sidebarLayout->addWidget(appHeading);
     addNavigationButton(QStringLiteral("Settings"),QStringLiteral("navSettings"),[this]{workspaceTabs_->setCurrentIndex(7);});
     addNavigationButton(QStringLiteral("Appearance"),QStringLiteral("navAppearance"),[this]{workspaceTabs_->setCurrentIndex(9);});
 
     sidebarLayout->addStretch();
     auto* bulkButtons=new QHBoxLayout;
-    auto* startAllButton=new QPushButton(QStringLiteral("▶ Start All"),sidebar);
-    auto* stopAllButton=new QPushButton(QStringLiteral("■ Stop All"),sidebar);
-    startAllButton->setMinimumHeight(34);stopAllButton->setMinimumHeight(34);
+    auto* startAllButton=new QPushButton(QStringLiteral("Start All"),sidebar);startAllButton->setObjectName(QStringLiteral("sidebarStartAllButton"));
+    auto* stopAllButton=new QPushButton(QStringLiteral("Stop All"),sidebar);stopAllButton->setObjectName(QStringLiteral("sidebarStopAllButton"));
+    startAllButton->setIcon(style()->standardIcon(QStyle::SP_MediaPlay));stopAllButton->setIcon(style()->standardIcon(QStyle::SP_MediaStop));
+    startAllButton->setMinimumHeight(36);stopAllButton->setMinimumHeight(36);
     bulkButtons->addWidget(startAllButton);bulkButtons->addWidget(stopAllButton);sidebarLayout->addLayout(bulkButtons);
+    auto* sidebarRunningCaption=new QLabel(QStringLiteral("0 / 0 instances running"),sidebar);
+    sidebarRunningCaption->setObjectName(QStringLiteral("sidebarRunningCaption"));
+    sidebarRunningCaption->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);padding:2px 4px;"));
+    sidebarLayout->addWidget(sidebarRunningCaption);
     connect(startAllButton,&QPushButton::clicked,this,[this]{startAllInstances();});
     connect(stopAllButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
     shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);rootLayout->addWidget(body,1);setCentralWidget(shell);
@@ -1161,7 +1173,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     dashboardNav->setProperty("active",true);workspaceTabs_->setDocumentMode(true);if(auto* mainTabBar=workspaceTabs_->findChild<QTabBar*>())mainTabBar->hide();
     connect(workspaceTabs_,&QTabWidget::currentChanged,this,[this,sidebar](int index){
         int activeIndex=index;
-        if(index==3||index>=8)activeIndex=2;
+        if(index==3||index>=10)activeIndex=2;
         for(auto* item:sidebar->findChildren<QPushButton*>()){
             if(!item->property("navButton").toBool())continue;
             const QString name=item->objectName();
@@ -1171,7 +1183,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
                 (activeIndex==4&&name==QStringLiteral("navCoreManager"))||
                 (activeIndex==5&&name==QStringLiteral("navTraffic"))||
                 (activeIndex==6&&name==QStringLiteral("navLogs"))||
-                (activeIndex==7&&name==QStringLiteral("navSettings"));
+                (activeIndex==7&&name==QStringLiteral("navSettings"))||
+                (activeIndex==8&&name==QStringLiteral("navConfigEditor"))||
+                (activeIndex==9&&name==QStringLiteral("navAppearance"));
             item->setProperty("active",active);item->style()->unpolish(item);item->style()->polish(item);item->update();
         }
         if(auto* submenu=sidebar->findChild<QListWidget*>(QStringLiteral("instancesSidebarSubmenu"))){
@@ -1630,6 +1644,7 @@ void MainWindow::refreshInstances(){
         if(!instanceListWidget_->currentItem()&&instanceListWidget_->count()>0)instanceListWidget_->setCurrentRow(0);
     }
     refreshInstanceDetails();
+    if(auto* caption=findChild<QLabel*>(QStringLiteral("sidebarRunningCaption")))caption->setText(QStringLiteral("%1 / %2 instances running").arg(runningCount).arg(list.size()));
     if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(profiles.size()));if(serversSummaryLabel_)serversSummaryLabel_->setText(QString::number(serverCount));
     if(configEditorInstanceSelector_){
         const QString previous=configEditorInstanceSelector_->currentData().toString();
@@ -3270,6 +3285,49 @@ void MainWindow::saveChainFromPage(){
     refreshProfileServers(profileId);
     for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==profileId){workspaceTabs_->setCurrentIndex(tab);break;}
     statusBar()->showMessage(QStringLiteral("Saved Proxy Chain '%1' as a Server in this Profile. Assign it to an Instance from Edit Instance.").arg(chain.name),8000);
+}
+void MainWindow::resizeEvent(QResizeEvent* event){
+    QMainWindow::resizeEvent(event);
+    const bool compact=width()<1100;
+    if(auto* sidebar=findChild<QFrame*>(QStringLiteral("coredeckSidebar"))){
+        sidebar->setFixedWidth(compact?64:240);
+        if(auto* active=findChild<QFrame*>(QStringLiteral("activeInstanceCard")))active->setVisible(!compact);
+        for(const QString& name:{QStringLiteral("sidebarRuntimeHeading"),QStringLiteral("sidebarConfigureHeading"),QStringLiteral("sidebarAppHeading"),QStringLiteral("sidebarRunningCaption")}){
+            if(auto* label=findChild<QLabel*>(name))label->setVisible(!compact);
+        }
+        for(const QString& name:{QStringLiteral("instancesSidebarSubmenu"),QStringLiteral("profilesSidebarSubmenu")}){
+            if(auto* list=findChild<QListWidget*>(name)){
+                if(compact)list->hide();
+                else{
+                    QSettings settings;
+                    const QString key=name==QStringLiteral("instancesSidebarSubmenu")?QStringLiteral("ui/sidebar/instancesExpanded"):QStringLiteral("ui/sidebar/profilesExpanded");
+                    list->setVisible(settings.value(key,false).toBool());
+                }
+            }
+        }
+        for(auto* button:sidebar->findChildren<QPushButton*>()){
+            if(!button->property("navButton").toBool())continue;
+            const QString label=button->property("fullLabel").toString();
+            button->setText(compact?QString():label);
+            button->setToolTip(compact?label:QString());
+            button->setProperty("compact",compact);
+            button->setMinimumWidth(compact?42:0);
+            button->setMaximumWidth(compact?42:QWIDGETSIZE_MAX);
+            button->style()->unpolish(button);button->style()->polish(button);
+        }
+        if(auto* start=findChild<QPushButton*>(QStringLiteral("sidebarStartAllButton"))){
+            start->setText(compact?QString():QStringLiteral("Start All"));
+            start->setToolTip(compact?QStringLiteral("Start All"):QString());
+            start->setMinimumWidth(compact?42:0);start->setMaximumWidth(compact?42:QWIDGETSIZE_MAX);
+        }
+        if(auto* stop=findChild<QPushButton*>(QStringLiteral("sidebarStopAllButton"))){
+            stop->setText(compact?QString():QStringLiteral("Stop All"));
+            stop->setToolTip(compact?QStringLiteral("Stop All"):QString());
+            stop->setMinimumWidth(compact?42:0);stop->setMaximumWidth(compact?42:QWIDGETSIZE_MAX);
+        }
+    }
+    if(auto* layout=findChild<QHBoxLayout*>(QStringLiteral("instanceWorkspaceLayout")))
+        layout->setDirection(width()<760?QBoxLayout::TopToBottom:QBoxLayout::LeftToRight);
 }
 void MainWindow::refreshInstanceDetails(){
     auto setValue=[this](const QString& objectName,const QString& value){

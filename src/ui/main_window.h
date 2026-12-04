@@ -11,6 +11,7 @@
 #include <QMainWindow>
 #include <QStringList>
 class QProcess;
+class QResizeEvent;
 #include <memory>
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -27,6 +28,8 @@ namespace coredeck {
 class MainWindow final:public QMainWindow{
 public:
     explicit MainWindow(QWidget* parent=nullptr);
+protected:
+    void resizeEvent(QResizeEvent* event) override;
 private:
     void refreshInstances();void refreshInstanceDetails();void refreshConfigEditor();void saveConfigEditor(bool restart);void exportConfigEditor();void restoreData();void editInstanceSettings(Instance instance,bool creating);void pollTrafficStats();void runNextTrafficStats();void startSingBoxTrafficStream(const Instance& instance);void stopSingBoxTrafficStream(const QUuid& id);void updateTrafficChart();void updateTrafficPresentation();void addInstance();void backupData();void duplicateSelectedInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();void editDnsRouting();void toggleSelectedServerEnabled();void moveSelectedServer(int direction);
     void loadProfiles();void addProfile();void duplicateSelectedProfile();void editSelectedProfile();void deleteSelectedProfile();void addProfileTab(const Profile&);
