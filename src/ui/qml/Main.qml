@@ -1029,19 +1029,270 @@ Item {
                 }
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 24
-                    spacing: 14
-                    visible: pageName === "Settings"
-                    Text { text: "Settings"; color: textPrimary; font.pixelSize: 24; font.bold: true }
-                    Text { text: "Appearance"; color: textPrimary; font.pixelSize: 13; font.bold: true }
-                    Text { text: "Choose the application color palette."; color: textMuted; font.pixelSize: 10 }
+                    anchors.leftMargin: 28
+                    anchors.rightMargin: 28
+                    anchors.topMargin: 28
+                    anchors.bottomMargin: 28
+                    spacing: 16
+                    visible: pageName === "Appearance"
                     RowLayout {
-                        Button { text: "Graphite Dark"; highlighted: coreDeck.currentTheme === "graphite"; onClicked: coreDeck.setThemeFromUi("graphite") }
-                        Button { text: "Midnight Navy"; highlighted: coreDeck.currentTheme === "midnight-navy"; onClicked: coreDeck.setThemeFromUi("midnight-navy") }
-                        Button { text: "Light"; highlighted: coreDeck.currentTheme === "light"; onClicked: coreDeck.setThemeFromUi("light") }
-                        Button { text: "System"; highlighted: coreDeck.currentTheme === "system"; onClicked: coreDeck.setThemeFromUi("system") }
+                        Layout.fillWidth: true
+                        ColumnLayout {
+                            spacing: 4
+                            Text { text: "Appearance"; color: textPrimary; font.pixelSize: 26; font.bold: true }
+                            Text { text: "Pick a theme and accent. The preview updates live and applies across CoreDeck."; color: textMuted; font.pixelSize: 13 }
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "Apply"; highlighted: true; onClicked: coreDeck.setThemeFromUi(coreDeck.currentTheme) }
                     }
-                    Item { Layout.fillHeight: true }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 20
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            spacing: 14
+                            Text { text: "THEME"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: width > 620 ? 3 : 2
+                                columnSpacing: 10
+                                rowSpacing: 10
+                                Repeater {
+                                    model: [
+                                        {name:"Graphite",value:"graphite",bg:"#0B0E13",surface:"#12161D"},
+                                        {name:"Midnight Navy",value:"midnight-navy",bg:"#0B1422",surface:"#18263F"},
+                                        {name:"OLED Black",value:"oled-black",bg:"#000000",surface:"#0D0D0F"},
+                                        {name:"Paper Light",value:"paper-light",bg:"#F4F6F9",surface:"#FFFFFF"},
+                                        {name:"Sand Light",value:"sand-light",bg:"#F5F1EA",surface:"#FFFDF9"}
+                                    ]
+                                    delegate: Button {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 100
+                                        highlighted: coreDeck.currentTheme === modelData.value
+                                        onClicked: coreDeck.setThemeFromUi(modelData.value)
+                                        contentItem: ColumnLayout {
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            spacing: 6
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                radius: 7
+                                                color: modelData.bg
+                                                border.color: line
+                                                Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8; height: 7; radius: 3; color: accent }
+                                                Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 8; height: 20; radius: 4; color: modelData.surface }
+                                            }
+                                            Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
+                                        }
+                                    }
+                                }
+                            }
+                            Text { text: "ACCENT"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
+                            RowLayout {
+                                spacing: 12
+                                Repeater {
+                                    model: [
+                                        {name:"blue",color:"#5B8CFF"},
+                                        {name:"teal",color:"#22B8A6"},
+                                        {name:"violet",color:"#9B7BFF"},
+                                        {name:"amber",color:"#F5A524"},
+                                        {name:"rose",color:"#F06A8D"}
+                                    ]
+                                    delegate: Button {
+                                        Layout.preferredWidth: 42
+                                        Layout.preferredHeight: 42
+                                        onClicked: coreDeck.setAccentFromUi(modelData.name)
+                                        background: Rectangle { radius: width / 2; color: modelData.color; border.width: coreDeck.currentAccent === modelData.name ? 3 : 1; border.color: coreDeck.currentAccent === modelData.name ? textPrimary : line }
+                                    }
+                                }
+                            }
+                            Text { text: "The active accent updates controls, selection states and focus indicators."; color: textMuted; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            spacing: 12
+                            Text { text: "LIVE PREVIEW"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 270
+                                color: panel
+                                border.color: line
+                                radius: 12
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    spacing: 0
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 48
+                                        Layout.leftMargin: 14
+                                        Layout.rightMargin: 14
+                                        Rectangle { width: 26; height: 26; radius: 7; color: accent; Text { anchors.centerIn: parent; text: "◇"; color: "#FFFFFF"; font.bold: true } }
+                                        Text { text: "CoreDeck"; color: textPrimary; font.pixelSize: 14; font.bold: true }
+                                        Item { Layout.fillWidth: true }
+                                        Text { text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " running"; color: textMuted; font.pixelSize: 10 }
+                                    }
+                                    Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        spacing: 0
+                                        Rectangle {
+                                            Layout.preferredWidth: 118
+                                            Layout.fillHeight: true
+                                            color: panel
+                                            ColumnLayout {
+                                                anchors.fill: parent
+                                                anchors.margins: 8
+                                                Text { text: "Dashboard"; color: accent; font.pixelSize: 11; font.bold: true }
+                                                Text { text: "Instances"; color: textMuted; font.pixelSize: 10 }
+                                                Text { text: "Profiles"; color: textMuted; font.pixelSize: 10 }
+                                                Text { text: "Logs"; color: textMuted; font.pixelSize: 10 }
+                                            }
+                                        }
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            color: page
+                                            ColumnLayout {
+                                                anchors.fill: parent
+                                                anchors.margins: 12
+                                                spacing: 8
+                                                RowLayout { Text { text: coreDeck.selectedInstanceData.name || "Brave"; color: textPrimary; font.pixelSize: 14; font.bold: true } Item { Layout.fillWidth: true } Text { text: "RUNNING"; color: "#3FCF8E"; font.pixelSize: 9; font.bold: true } }
+                                                Text { text: coreDeck.selectedInstanceData.server || "DE-Frankfurt · VLESS Reality"; color: textMuted; font.pixelSize: 10 }
+                                                Rectangle { Layout.fillWidth: true; height: 2; color: accent }
+                                                RowLayout {
+                                                    Button { text: "Start"; highlighted: true }
+                                                    Button { text: "Restart" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                color: card
+                                border.color: line
+                                radius: 12
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 14
+                                    spacing: 8
+                                    Text { text: "THEME TOKENS"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                    TextArea {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        readOnly: true
+                                        wrapMode: TextEdit.NoWrap
+                                        color: textMuted
+                                        font.family: "monospace"
+                                        font.pixelSize: 10
+                                        text: "{\n  \"theme\": \"" + coreDeck.currentTheme + "\",\n  \"accent\": \"" + coreDeck.currentAccent + "\",\n  \"background\": \"" + page + "\",\n  \"surface\": \"" + card + "\",\n  \"text\": \"" + textPrimary + "\"\n}"
+                                        background: Rectangle { color: "transparent" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 28
+                    anchors.rightMargin: 28
+                    anchors.topMargin: 28
+                    anchors.bottomMargin: 28
+                    spacing: 16
+                    visible: pageName === "Settings"
+                    RowLayout {
+                        Layout.fillWidth: true
+                        ColumnLayout {
+                            spacing: 4
+                            Text { text: "Settings"; color: textPrimary; font.pixelSize: 26; font.bold: true }
+                            Text { text: "App-wide actions and data management. Per-instance options live on the Instances page."; color: textMuted; font.pixelSize: 13 }
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width > 760 ? 2 : 1
+                        columnSpacing: 14
+                        rowSpacing: 14
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 150
+                            color: card
+                            border.color: line
+                            radius: 12
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 8
+                                Text { text: "BACKUP & DATA"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                Text { text: "Create a portable backup of Profiles, Instances and application settings, or restore a previous backup."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                Item { Layout.fillHeight: true }
+                                RowLayout {
+                                    Button { text: "Backup data…"; highlighted: true; onClicked: coreDeck.backupDataFromUi() }
+                                    Button { text: "Restore backup…"; onClicked: coreDeck.restoreDataFromUi() }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 150
+                            color: card
+                            border.color: line
+                            radius: 12
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 8
+                                Text { text: "PROXY CORES"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                Text { text: "Install, update and verify Xray and sing-box binaries. Core files are managed separately from the app."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                Item { Layout.fillHeight: true }
+                                Button { text: "Open Core Manager"; highlighted: true; onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 150
+                            color: card
+                            border.color: line
+                            radius: 12
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 8
+                                Text { text: "RUNTIME CONTROL"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                Text { text: "Start or stop every independent proxy runtime from one place."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                Item { Layout.fillHeight: true }
+                                RowLayout {
+                                    Button { text: "Start all"; onClicked: coreDeck.startAllFromUi() }
+                                    Button { text: "Stop all"; onClicked: coreDeck.stopAllFromUi() }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 150
+                            color: card
+                            border.color: line
+                            radius: 12
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 8
+                                Text { text: "ABOUT COREDECK"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                Text { text: "CoreDeck · Multi-Instance Proxy Client"; color: textPrimary; font.pixelSize: 13 }
+                                Item { Layout.fillHeight: true }
+                                Button { text: "About"; onClicked: coreDeck.showAboutFromUi() }
+                            }
+                        }
+                    }
                 }
             }
         }
