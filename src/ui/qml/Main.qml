@@ -41,6 +41,7 @@ Item {
     property string editingSubscriptionId: ""
     property string logText: ""
     property string pendingDeleteSubscriptionId: ""
+    property string pendingDeleteServerId: ""
     property string exportingChainProfileId: ""
     property string exportingChainId: ""
     function movePinnedServer(serverId, offset) {
@@ -118,6 +119,10 @@ Item {
         routingJsonField.text = data.routingJson
         
         dnsRoutingDialog.open()
+    }
+    function confirmDeleteServer(id) {
+        pendingDeleteServerId = id
+        serverDeleteDialog.open()
     }
     function confirmDeleteInstance(id) {
         pendingDeleteInstanceId = id
@@ -810,7 +815,7 @@ Item {
                                         MenuItem { text: "Test latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuSeparator {}
                                         MenuItem { text: "Export proxy chain…"; visible: modelData.chain; onTriggered: window.exportProxyChainArchive(coreDeck.selectedProfileId, modelData.id) }
-                                        MenuItem { text: "Remove server"; onTriggered: coreDeck.removeServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Remove server"; onTriggered: window.confirmDeleteServer(modelData.id) }
                                     }
                                 }
                             }
@@ -1702,6 +1707,21 @@ Item {
                 onClicked: if (coreDeck.saveSubscriptionFromUi(editingSubscriptionId, subscriptionNameField.text, subscriptionUrlField.text, subscriptionIntervalField.value, subscriptionEnabledField.checked)) subscriptionEditorDialog.accept()
             }
             onRejected: subscriptionEditorDialog.reject()
+        }
+    }
+    Dialog {
+        id: serverDeleteDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(440, parent ? parent.width - 32 : 440)
+        title: "Remove Server"
+        standardButtons: Dialog.Cancel
+        background: Rectangle { color: card; border.color: line; radius: 12 }
+        contentItem: Text { text: "Remove this server? If it is assigned to an Instance or used by a Proxy Chain, CoreDeck will prevent deletion until those dependencies are resolved."; color: textPrimary; wrapMode: Text.WordWrap }
+        footer: DialogButtonBox {
+            standardButtons: DialogButtonBox.Cancel
+            Button { text: "Remove"; highlighted: true; onClicked: { coreDeck.removeServerFromUi(coreDeck.selectedProfileId, pendingDeleteServerId); serverDeleteDialog.accept() } }
+            onRejected: serverDeleteDialog.reject()
         }
     }
     Dialog {
