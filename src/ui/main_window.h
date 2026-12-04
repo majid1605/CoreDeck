@@ -105,6 +105,7 @@ public:
     Q_INVOKABLE void showAboutFromUi();
     Q_INVOKABLE void openProfileFromUi(const QString& id);
     Q_INVOKABLE void addServerFromUi(const QString& type);
+    Q_INVOKABLE QString importServerLinksFromUi(const QString& text);
     QString configEditorJson() const;
     QString configEditorStatus() const;
     QString configEditorMode() const;
