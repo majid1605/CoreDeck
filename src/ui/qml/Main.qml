@@ -31,6 +31,7 @@ Item {
     property string configEditorSelectedInstance: ""
     property string configEditorSelectedMode: "generated"
     property string coreManagerStatus: coreDeck.coreManagerStatus
+    property string editingProfileId: ""
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -40,6 +41,21 @@ Item {
         ids[index] = ids[target]
         ids[target] = value
         coreDeck.reorderPinnedServersFromUi(ids)
+    }
+
+    function createProfile() {
+        editingProfileId = ""
+        profileNameField.text = ""
+        profileEditorDialog.title = "Create Profile"
+        profileEditorDialog.open()
+    }
+    function renameProfile(id) {
+        var profile = coreDeck.profiles.find(function(item) { return item.id === id })
+        if (!profile) return
+        editingProfileId = id
+        profileNameField.text = profile.name
+        profileEditorDialog.title = "Rename Profile"
+        profileEditorDialog.open()
     }
 
     function editInstance(id) {
@@ -1515,6 +1531,30 @@ Item {
             if (type === "chain") Qt.callLater(function() { chainBuilderDialog.openForCreate() })
             else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
             else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
+        }
+    }
+    Dialog {
+        id: profileEditorDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(440, parent ? parent.width - 32 : 440)
+        title: "Create Profile"
+        standardButtons: Dialog.Cancel
+        background: Rectangle { color: card; border.color: line; radius: 12 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            Text { text: profileEditorDialog.title; color: textPrimary; font.pixelSize: 18; font.bold: true }
+            TextField { id: profileNameField; Layout.fillWidth: true; placeholderText: "Profile name"; onAccepted: profileEditorDialog.accept() }
+        }
+        footer: DialogButtonBox {
+            standardButtons: DialogButtonBox.Cancel
+            Button {
+                text: editingProfileId.length ? "Save changes" : "Create Profile"
+                highlighted: true
+                enabled: profileNameField.text.trim().length > 0
+                onClicked: if (coreDeck.saveProfileFromUi(profileNameField.text, editingProfileId)) profileEditorDialog.accept()
+            }
+            onRejected: profileEditorDialog.reject()
         }
     }
     LocalHopDialog { id: localHopPopup }
