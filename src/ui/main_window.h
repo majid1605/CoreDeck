@@ -51,6 +51,7 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QString configEditorMode READ configEditorMode NOTIFY uiDataChanged)
     Q_PROPERTY(QString coreManagerStatus READ coreManagerStatus NOTIFY uiDataChanged)
     Q_PROPERTY(QString dnsRoutingStatus READ dnsRoutingStatus NOTIFY uiDataChanged)
+    Q_PROPERTY(QString proxyChainStatus READ proxyChainStatus NOTIFY uiDataChanged)
 public:
     Q_INVOKABLE QVariantList dashboardInstances() const;
     Q_INVOKABLE QVariantList dashboardProfiles() const;
@@ -86,6 +87,8 @@ public:
     Q_INVOKABLE bool saveChainFromUi(const QString& name, const QVariantList& orderedHopIds, const QString& chainId);
     Q_INVOKABLE void exportProxyChainFromUi(const QString& profileId, const QString& chainId);
     Q_INVOKABLE void importProxyChainFromUi();
+    Q_INVOKABLE bool importProxyChainFromFile(const QString& urlOrPath);
+    Q_INVOKABLE bool exportProxyChainToFile(const QString& profileId, const QString& chainId, const QString& urlOrPath);
     Q_INVOKABLE QVariantMap serverEditorData(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE bool saveServerFromUi(const QString& name, const QString& protocol, const QString& address, int port, const QString& settingsJson, const QString& serverId);
     Q_INVOKABLE void refreshUiData();
@@ -129,6 +132,7 @@ public:
     QString configEditorMode() const;
     QString coreManagerStatus() const { return coreManagerStatus_; }
     QString dnsRoutingStatus() const { return dnsRoutingStatus_; }
+    QString proxyChainStatus() const { return proxyChainStatus_; }
     Q_INVOKABLE void openConfigEditorFromUi(const QString& instanceId, const QString& mode);
     Q_INVOKABLE void setConfigEditorTextFromUi(const QString& text);
     Q_INVOKABLE void formatConfigEditorFromUi();
@@ -158,6 +162,7 @@ private:
     [[nodiscard]] QUuid activeProfileId()const;
     QString coreManagerStatus_;
     QString dnsRoutingStatus_;
+    QString proxyChainStatus_;
     QUuid qmlSelectedProfileId_;
     QUuid qmlSelectedInstanceId_;
     InstanceRegistry registry_;
