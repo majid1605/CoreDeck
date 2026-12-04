@@ -137,6 +137,11 @@ Dialog {
         }
         RowLayout {
             Layout.fillWidth: true
+            Button { text: "+ Local SOCKS / HTTP hop…"; onClicked: localHopDialog.openForCreate() }
+            Item { Layout.fillWidth: true }
+        }
+        RowLayout {
+            Layout.fillWidth: true
             Label { text: "ROUTE ORDER · " + root.selectedHops.length + " HOPS"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
             Item { Layout.fillWidth: true }
             Label { text: "Use arrows to reorder"; color: root.mutedText; font.pixelSize: 10 }
