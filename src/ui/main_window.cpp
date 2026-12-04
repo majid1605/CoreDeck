@@ -264,11 +264,14 @@ QString formatTrafficBytes(quint64 bytes){
 }
 class JsonSyntaxHighlighter final : public QSyntaxHighlighter {
 public:
-    explicit JsonSyntaxHighlighter(QTextDocument* document):QSyntaxHighlighter(document){
-        keyFormat_.setForeground(QColor("#7aa2f7"));keyFormat_.setFontWeight(QFont::DemiBold);
-        stringFormat_.setForeground(QColor("#9ece6a"));
-        numberFormat_.setForeground(QColor("#e0af68"));
-        literalFormat_.setForeground(QColor("#bb9af7"));punctuationFormat_.setForeground(QColor("#a9b1d6"));
+    explicit JsonSyntaxHighlighter(QTextDocument* document):QSyntaxHighlighter(document){updateTheme();}
+    void updateTheme(){
+        const bool light=QApplication::palette().color(QPalette::Window).lightness()>=128;
+        keyFormat_.setForeground(QColor(light?"#2556CC":"#8FB0FF"));keyFormat_.setFontWeight(QFont::DemiBold);
+        stringFormat_.setForeground(QColor(light?"#1F7A3A":"#9DD49A"));
+        numberFormat_.setForeground(QColor(light?"#A15C00":"#F5B86A"));
+        literalFormat_.setForeground(QColor(light?"#8A3FB8":"#D99BF0"));
+        punctuationFormat_.setForeground(QColor(light?"#5E6875":"#8B95A3"));
     }
 protected:
     void highlightBlock(const QString& text) override {
@@ -283,6 +286,10 @@ protected:
 private:
     QTextCharFormat keyFormat_,stringFormat_,numberFormat_,literalFormat_,punctuationFormat_;
 };
+void refreshJsonHighlighters(QWidget* root){
+    if(!root)return;
+    for(auto* highlighter:root->findChildren<JsonSyntaxHighlighter*>()){highlighter->updateTheme();highlighter->rehighlight();}
+}
 class BandwidthChart final:public QWidget{
 public:
     explicit BandwidthChart(QWidget* parent=nullptr):QWidget(parent){setMinimumHeight(210);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);for(int i=0;i<48;++i){download_.append(0);upload_.append(0);}}
@@ -610,8 +617,8 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     };
     makeSummaryCard(QStringLiteral("INSTANCES"),&instancesSummaryLabel_);
     makeSummaryCard(QStringLiteral("RUNNING"),&runningSummaryLabel_);
-    makeSummaryCard(QStringLiteral("PROFILES"),&profilesSummaryLabel_);
-    makeSummaryCard(QStringLiteral("SAVED SERVERS"),&serversSummaryLabel_);
+    makeSummaryCard(QStringLiteral("SAVED SERVERS"),&profilesSummaryLabel_);
+    makeSummaryCard(QStringLiteral("TRAFFIC TODAY"),&serversSummaryLabel_);
     dashboardLayout->addLayout(summaryRow);
 
     auto* instanceCardsHeading=new QHBoxLayout;
@@ -1359,7 +1366,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
         settings.setValue(QStringLiteral("ui/theme"),theme);
         if(theme==QStringLiteral("paper-light")||theme==QStringLiteral("sand-light"))settings.setValue(QStringLiteral("ui/lightPreset"),theme);
         else if(theme!=QStringLiteral("system"))settings.setValue(QStringLiteral("ui/darkPreset"),theme);
-        QApplication::setPalette(coreDeckPalette(theme));
+        QApplication::setPalette(coreDeckPalette(theme));refreshJsonHighlighters(this);
         for(auto* card:themeCardButtons)card->setChecked(card->property("themeValue").toString()==theme);
         refreshThemeTokens();
     });
@@ -1376,7 +1383,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
         swatch->setStyleSheet(QStringLiteral("QPushButton{background:%1;border:2px solid palette(mid);border-radius:22px;padding:0;}QPushButton:focus{border:3px solid palette(window-text);}").arg(choice.second));
         connect(swatch,&QPushButton::clicked,this,[themeChoice,accent=choice.first,refreshThemeTokens]{
             QSettings settings;settings.setValue(QStringLiteral("ui/accent"),accent);
-            QApplication::setPalette(coreDeckPalette(themeChoice->currentData().toString()));
+            QApplication::setPalette(coreDeckPalette(themeChoice->currentData().toString()));refreshJsonHighlighters(this);
             refreshThemeTokens();
         });
         accentRow->addWidget(swatch);
@@ -1446,7 +1453,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
         if(!validThemes.contains(theme)||!validAccents.contains(accent)){QMessageBox::warning(this,QStringLiteral("Invalid theme"),QStringLiteral("Theme or accent value is not supported."));return;}
         QSettings settings;settings.setValue(QStringLiteral("ui/accent"),accent);settings.setValue(QStringLiteral("ui/theme"),theme);
         themeChoice->setCurrentIndex(themeChoice->findData(theme));
-        QApplication::setPalette(coreDeckPalette(theme));refreshThemeTokens();
+        QApplication::setPalette(coreDeckPalette(theme));refreshJsonHighlighters(this);refreshThemeTokens();
     });
     appearancePageLayout->addStretch();
 
@@ -1612,6 +1619,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
         QSettings().value(QStringLiteral("ui/codeFont"),QStringLiteral("JetBrains Mono")).toString(),
         QSettings().value(QStringLiteral("ui/cornerRadius"),12).toInt());
     refreshThemeTokens();
+    addDailyTraffic(0,0);
     refreshInstances();
     loadProfiles();
 }
@@ -1663,7 +1671,7 @@ void MainWindow::refreshInstances(){
     }
     refreshInstanceDetails();
     if(auto* caption=findChild<QLabel*>(QStringLiteral("sidebarRunningCaption")))caption->setText(QStringLiteral("%1 / %2 instances running").arg(runningCount).arg(list.size()));
-    if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(profiles.size()));if(serversSummaryLabel_)serversSummaryLabel_->setText(QString::number(serverCount));
+    if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(serverCount));if(serversSummaryLabel_)serversSummaryLabel_->setText(formatTrafficBytes(dailyTrafficTotals_.first+dailyTrafficTotals_.second));
     if(configEditorInstanceSelector_){
         const QString previous=configEditorInstanceSelector_->currentData().toString();
         const QSignalBlocker blocker(configEditorInstanceSelector_);
@@ -2199,6 +2207,7 @@ void MainWindow::updateTrafficChart(){
 }
 
 void MainWindow::updateTrafficPresentation(){
+    addDailyTraffic(0,0);
     const auto instances=registry_.all();
     auto setCell=[](QTableWidget* table,int row,int column,const QString& value){
         if(auto* cell=table->item(row,column)){
@@ -2288,6 +2297,7 @@ void MainWindow::startSingBoxTrafficStream(const Instance& instance){
             trafficStreamFailures_.remove(id);
             const auto previous=trafficCounters_.value(id);
             trafficCounters_.insert(id,qMakePair(previous.first+sample.upload,previous.second+sample.download));
+            addDailyTraffic(sample.upload,sample.download);
             const qint64 now=QDateTime::currentMSecsSinceEpoch();
             const qint64 elapsed=now-trafficSampleTimes_.value(id,now);
             const quint64 upRate=elapsed>0?sample.upload*1000/static_cast<quint64>(elapsed):sample.upload;
@@ -2372,6 +2382,9 @@ void MainWindow::runNextTrafficStats(){
             }
             if(foundCounter){
                 const auto previous=trafficCounters_.value(id);
+                const quint64 uploadDelta=up>=previous.first?up-previous.first:up;
+                const quint64 downloadDelta=down>=previous.second?down-previous.second:down;
+                addDailyTraffic(uploadDelta,downloadDelta);
                 const qint64 now=QDateTime::currentMSecsSinceEpoch();
                 const qint64 elapsed=now-trafficSampleTimes_.value(id,now);
                 const quint64 upRate=elapsed>0&&up>=previous.first?(up-previous.first)*1000/static_cast<quint64>(elapsed):0;
@@ -2898,8 +2911,36 @@ void MainWindow::addServer(const QString& protocol){
     if(protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){buildChain();return;}
     if(protocol.compare(QStringLiteral("import"),Qt::CaseInsensitive)==0){importServerLinks();return;}
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}
-    Server server;server.profileId=pid;server.protocol=protocol;server.port=443;
-    if(!editServerDialog(server,true))return;
+    Server server;server.profileId=pid;server.protocol=protocol;
+    server.port=protocol==QStringLiteral("socks")?1080:protocol==QStringLiteral("http")?8080:protocol==QStringLiteral("shadowsocks")?8388:protocol==QStringLiteral("wireguard")?51820:443;
+    for(;;){
+        if(!editServerDialog(server,true))return;
+        QDialog review(this);review.setWindowTitle(QStringLiteral("Add Server · Step 3 of 3"));review.setMinimumSize(520,360);
+        auto* reviewLayout=new QVBoxLayout(&review);reviewLayout->setContentsMargins(22,20,22,18);reviewLayout->setSpacing(12);
+        auto* step=new QLabel(QStringLiteral("STEP 3 OF 3  ·  REVIEW & SAVE"),&review);
+        step->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(link);"));
+        auto* heading=new QLabel(QStringLiteral("Review server details"),&review);
+        heading->setStyleSheet(QStringLiteral("font-size:21px;font-weight:700;color:palette(window-text);"));
+        reviewLayout->addWidget(step);reviewLayout->addWidget(heading);
+        auto* summary=new QFrame(&review);summary->setObjectName(QStringLiteral("summaryCard"));
+        auto* summaryLayout=new QFormLayout(summary);summaryLayout->setContentsMargins(14,12,14,12);summaryLayout->setSpacing(10);
+        summaryLayout->addRow(QStringLiteral("Name"),new QLabel(server.name,summary));
+        summaryLayout->addRow(QStringLiteral("Protocol"),new QLabel(server.protocol.toUpper(),summary));
+        summaryLayout->addRow(QStringLiteral("Address"),new QLabel(server.address,summary));
+        summaryLayout->addRow(QStringLiteral("Port"),new QLabel(QString::number(server.port),summary));
+        reviewLayout->addWidget(summary,1);
+        auto* actions=new QHBoxLayout;actions->addStretch();
+        auto* back=new QPushButton(QStringLiteral("Back to details"),&review);
+        auto* cancel=new QPushButton(QStringLiteral("Cancel"),&review);
+        auto* save=new QPushButton(QStringLiteral("Save server"),&review);save->setObjectName(QStringLiteral("primaryButton"));
+        actions->addWidget(back);actions->addWidget(cancel);actions->addWidget(save);reviewLayout->addLayout(actions);
+        bool returnToDetails=false;
+        connect(back,&QPushButton::clicked,&review,[&review,&returnToDetails]{returnToDetails=true;review.reject();});
+        connect(cancel,&QPushButton::clicked,&review,&QDialog::reject);
+        connect(save,&QPushButton::clicked,&review,&QDialog::accept);
+        if(review.exec()==QDialog::Accepted)break;
+        if(!returnToDetails)return;
+    }
     if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Cannot save Server"),profileRepository_->lastError());return;}refreshProfileServers(pid);
 }
 void MainWindow::copySelectedServer(){
@@ -3450,6 +3491,28 @@ void MainWindow::refreshInstanceDetails(){
     setValue(QStringLiteral("instanceDetailPorts"),QStringLiteral("SOCKS :%1  ·  HTTP :%2").arg(instance->socksPort).arg(instance->httpPort));
     setValue(QStringLiteral("instanceDetailAutoStart"),instance->autoStart?QStringLiteral("Enabled"):QStringLiteral("Disabled"));
     setValue(QStringLiteral("instanceDetailTraffic"),QStringLiteral("↑ %1  ·  ↓ %2").arg(formatTrafficBytes(traffic.first),formatTrafficBytes(traffic.second)));
+}
+void MainWindow::addDailyTraffic(quint64 upload,quint64 download){
+    const QDate today=QDate::currentDate();
+    QSettings settings;
+    bool changed=false;
+    if(dailyTrafficDate_!=today){
+        dailyTrafficDate_=today;changed=true;
+        const QString storedDate=settings.value(QStringLiteral("traffic/daily/date")).toString();
+        if(storedDate==today.toString(Qt::ISODate)){
+            dailyTrafficTotals_.first=settings.value(QStringLiteral("traffic/daily/upload"),0).toULongLong();
+            dailyTrafficTotals_.second=settings.value(QStringLiteral("traffic/daily/download"),0).toULongLong();
+        }else dailyTrafficTotals_=qMakePair(quint64(0),quint64(0));
+    }
+    if(upload||download){
+        dailyTrafficTotals_.first+=upload;dailyTrafficTotals_.second+=download;changed=true;
+    }
+    if(changed){
+        settings.setValue(QStringLiteral("traffic/daily/date"),today.toString(Qt::ISODate));
+        settings.setValue(QStringLiteral("traffic/daily/upload"),QVariant::fromValue<qulonglong>(dailyTrafficTotals_.first));
+        settings.setValue(QStringLiteral("traffic/daily/download"),QVariant::fromValue<qulonglong>(dailyTrafficTotals_.second));
+    }
+    if(serversSummaryLabel_)serversSummaryLabel_->setText(formatTrafficBytes(dailyTrafficTotals_.first+dailyTrafficTotals_.second));
 }
 void MainWindow::refreshConfigEditor(){
     if(!configEditorInstanceSelector_||!configEditorText_||!configEditorModeSelector_)return;
