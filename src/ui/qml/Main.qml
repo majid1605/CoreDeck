@@ -231,7 +231,7 @@ Item {
                 MenuItem { text: "Config Editor"; onTriggered: { pageName = "Config Editor"; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(coreDeck.selectedInstanceId, "generated") } }
                 MenuItem { text: "DNS & Routing"; onTriggered: window.openDnsRouting(coreDeck.selectedInstanceId) }
                 MenuItem { text: "Open Releases"; onTriggered: coreDeck.openReleasesFromUi() }
-                MenuItem { text: "About CoreDeck"; onTriggered: coreDeck.showAboutFromUi() }
+                MenuItem { text: "About CoreDeck"; onTriggered: window.showAbout() }
             }
             Menu {
                 title: "Settings"
@@ -1597,6 +1597,31 @@ Item {
             if (type === "chain") Qt.callLater(function() { chainBuilderDialog.openForCreate() })
             else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
             else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
+        }
+    }
+    Dialog {
+        id: aboutDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(500, parent ? parent.width - 32 : 500)
+        title: "About CoreDeck"
+        standardButtons: Dialog.Ok
+        background: Rectangle { color: card; border.color: line; radius: 12 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            RowLayout {
+                Layout.fillWidth: true
+                Rectangle { width: 44; height: 44; radius: 10; color: accent
+                    Text { anchors.centerIn: parent; text: "◇"; color: "#FFFFFF"; font.pixelSize: 26; font.bold: true }
+                }
+                ColumnLayout {
+                    Text { text: "CoreDeck"; color: textPrimary; font.pixelSize: 20; font.bold: true }
+                    Text { text: "Multi-Instance Proxy Manager"; color: textMuted; font.pixelSize: 11 }
+                }
+            }
+            Rectangle { Layout.fillWidth: true; height: 1; color: line }
+            Text { text: "A lightweight Linux-first proxy client with independent Instances, Profiles, Xray and sing-box runtime support."; color: textPrimary; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Text { text: "C++20 · Qt 6 · Qt Quick"; color: textMuted; font.pixelSize: 10 }
         }
     }
     FileDialog {
