@@ -257,6 +257,21 @@ QJsonValue redactConfigSecrets(const QJsonValue& value){
     }
     return value;
 }
+void appendCoreDeckEvent(const QString& message){
+    const QString directory=StoragePaths::dataDirectory();
+    QDir().mkpath(directory);
+    const QString path=directory+QStringLiteral("/coredeck.log");
+    const QFileInfo info(path);
+    if(info.exists()&&info.size()>5*1024*1024){
+        QFile::remove(path+QStringLiteral(".1"));
+        QFile::rename(path,path+QStringLiteral(".1"));
+    }
+    QFile file(path);
+    if(file.open(QIODevice::WriteOnly|QIODevice::Append|QIODevice::Text)){
+        QTextStream stream(&file);
+        stream<<QDateTime::currentDateTime().toString(Qt::ISODateWithMs)<<QStringLiteral(" [INFO] ")<<message<<Qt::endl;
+    }
+}
 QString formatTrafficBytes(quint64 bytes){
     static const QStringList units{QStringLiteral("B"),QStringLiteral("KB"),QStringLiteral("MB"),QStringLiteral("GB"),QStringLiteral("TB")};
     double value=static_cast<double>(bytes);int unit=0;while(value>=1024.0&&unit<units.size()-1){value/=1024.0;++unit;}
@@ -1005,27 +1020,78 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     auto* logsSearch=new QLineEdit(logsPage);logsSearch->setClearButtonEnabled(true);logsSearch->setMaximumWidth(220);
     logsSearch->setPlaceholderText(QStringLiteral("Find in logs…"));
     auto* findLogButton=new QPushButton(QStringLiteral("Find next"),logsPage);
+    auto* pauseLogs=new QCheckBox(QStringLiteral("Pause"),logsPage);
     logsHeading->addWidget(logsSearch);logsHeading->addWidget(findLogButton);
-    logsHeading->addWidget(refreshLogsButton);logsHeading->addWidget(exportLogsButton);logsHeading->addWidget(clearLogsButton);
+    logsHeading->addWidget(pauseLogs);logsHeading->addWidget(refreshLogsButton);logsHeading->addWidget(exportLogsButton);logsHeading->addWidget(clearLogsButton);
     logsLayout->addLayout(logsHeading);
-    logsViewer_=new QPlainTextEdit(logsPage);logsViewer_->setReadOnly(true);logsViewer_->setLineWrapMode(QPlainTextEdit::NoWrap);
-    logsLayout->addWidget(logsViewer_,1);workspaceTabs_->addTab(logsPage,QStringLiteral("Logs"));
-    const auto refreshLogView=[this]{
-        if(!logsViewer_||!logsInstanceSelector_)return;
-        const QUuid id(logsInstanceSelector_->currentData().toString());if(id.isNull())return;
-        const QString path=StoragePaths::instanceDirectory(id)+QStringLiteral("/core.log");
-        QFile file(path);if(file.open(QIODevice::ReadOnly|QIODevice::Text)){
-            const QByteArray bytes=file.readAll();logsViewer_->setPlainText(QString::fromUtf8(bytes.right(2*1024*1024)));
-            auto cursor=logsViewer_->textCursor();cursor.movePosition(QTextCursor::End);logsViewer_->setTextCursor(cursor);
-        }else logsViewer_->setPlainText(QStringLiteral("No log output has been recorded for this Instance yet."));
+    auto* levelFiltersRow=new QHBoxLayout;
+    levelFiltersRow->addWidget(new QLabel(QStringLiteral("LEVELS"),logsPage));
+    QList<QCheckBox*> logLevelFilters;
+    for(const QString& level:{QStringLiteral("TRACE"),QStringLiteral("DEBUG"),QStringLiteral("INFO"),QStringLiteral("WARN"),QStringLiteral("ERROR")}){
+        auto* filter=new QCheckBox(level,logsPage);filter->setChecked(true);logLevelFilters.append(filter);levelFiltersRow->addWidget(filter);
+    }
+    levelFiltersRow->addStretch();logsLayout->addLayout(levelFiltersRow);
+    logsTabs_=new QTabWidget(logsPage);logsTabs_->setObjectName(QStringLiteral("logsTabs"));
+    logsViewer_=new QPlainTextEdit(logsTabs_);logsViewer_->setReadOnly(true);logsViewer_->setLineWrapMode(QPlainTextEdit::NoWrap);
+    accessLogsViewer_=new QPlainTextEdit(logsTabs_);accessLogsViewer_->setReadOnly(true);accessLogsViewer_->setLineWrapMode(QPlainTextEdit::NoWrap);
+    appLogsViewer_=new QPlainTextEdit(logsTabs_);appLogsViewer_->setReadOnly(true);appLogsViewer_->setLineWrapMode(QPlainTextEdit::NoWrap);
+    logsTabs_->addTab(logsViewer_,QStringLiteral("Core output"));
+    logsTabs_->addTab(accessLogsViewer_,QStringLiteral("Access log"));
+    logsTabs_->addTab(appLogsViewer_,QStringLiteral("CoreDeck events"));
+    logsLayout->addWidget(logsTabs_,1);workspaceTabs_->addTab(logsPage,QStringLiteral("Logs"));
+    const auto currentLogViewer=[this]()->QPlainTextEdit*{
+        return logsTabs_?qobject_cast<QPlainTextEdit*>(logsTabs_->currentWidget()):logsViewer_;
     };
+    const auto refreshLogView=[this,logLevelFilters]{
+        if(!logsTabs_)return;
+        const int tab=logsTabs_->currentIndex();
+        const QUuid id=logsInstanceSelector_?QUuid(logsInstanceSelector_->currentData().toString()):QUuid();
+        QString path;
+        if(tab==0||tab==1){
+            if(id.isNull()){
+                if(auto* viewer=qobject_cast<QPlainTextEdit*>(logsTabs_->currentWidget()))viewer->setPlainText(QStringLiteral("Select an Instance to view its logs."));
+                return;
+            }
+            path=StoragePaths::instanceDirectory(id)+(tab==0?QStringLiteral("/core.log"):QStringLiteral("/access.log"));
+        }else path=StoragePaths::dataDirectory()+QStringLiteral("/coredeck.log");
+        auto* viewer=qobject_cast<QPlainTextEdit*>(logsTabs_->currentWidget());if(!viewer)return;
+        QFile file(path);
+        if(!file.open(QIODevice::ReadOnly|QIODevice::Text)){
+            viewer->setPlainText(tab==1?QStringLiteral("No access log file exists for this Instance. Enable access logging in its core configuration to populate this view.")
+                :tab==2?QStringLiteral("No CoreDeck events have been recorded yet."):QStringLiteral("No log output has been recorded for this Instance yet."));
+            return;
+        }
+        QByteArray bytes=file.readAll();if(bytes.size()>2*1024*1024)bytes=bytes.right(2*1024*1024);
+        const QString raw=QString::fromUtf8(bytes);
+        QStringList filtered;
+        for(const QString& line:raw.split(QLatin1Char('\n'))){
+            bool hasLevel=false,accepted=true;
+            for(auto* filter:logLevelFilters){
+                const QString marker=QStringLiteral("[")+filter->text()+QStringLiteral("]");
+                if(line.contains(marker,Qt::CaseInsensitive)){hasLevel=true;accepted=filter->isChecked();break;}
+            }
+            if(!hasLevel||accepted)filtered.append(line);
+        }
+        viewer->setPlainText(filtered.join(QLatin1Char('\n')));
+        auto cursor=viewer->textCursor();cursor.movePosition(QTextCursor::End);viewer->setTextCursor(cursor);
+    };
+    auto* logsRefreshTimer=new QTimer(this);logsRefreshTimer->setInterval(2000);
+    connect(logsRefreshTimer,&QTimer::timeout,this,refreshLogView);logsRefreshTimer->start();
+    connect(pauseLogs,&QCheckBox::toggled,this,[logsRefreshTimer](bool paused){if(paused)logsRefreshTimer->stop();else logsRefreshTimer->start();});
     connect(refreshLogsButton,&QPushButton::clicked,this,refreshLogView);
+    connect(logsTabs_,&QTabWidget::currentChanged,this,[refreshLogView](int){refreshLogView();});
     connect(logsInstanceSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[refreshLogView](int){refreshLogView();});
-    connect(exportLogsButton,&QPushButton::clicked,this,[this]{if(!logsViewer_)return;const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Export logs"),QStringLiteral("CoreDeck-logs.txt"),QStringLiteral("Text files (*.txt)"));if(path.isEmpty())return;QFile file(path);if(file.open(QIODevice::WriteOnly|QIODevice::Text))file.write(logsViewer_->toPlainText().toUtf8());});
-    connect(clearLogsButton,&QPushButton::clicked,this,[this]{if(logsViewer_)logsViewer_->clear();});
-    connect(findLogButton,&QPushButton::clicked,this,[this,logsSearch]{
-        if(!logsViewer_||logsSearch->text().isEmpty())return;
-        if(!logsViewer_->find(logsSearch->text())){auto cursor=logsViewer_->textCursor();cursor.movePosition(QTextCursor::Start);logsViewer_->setTextCursor(cursor);logsViewer_->find(logsSearch->text());}
+    for(auto* filter:logLevelFilters)connect(filter,&QCheckBox::toggled,this,[refreshLogView](bool){refreshLogView();});
+    connect(exportLogsButton,&QPushButton::clicked,this,[this,currentLogViewer]{
+        auto* viewer=currentLogViewer();if(!viewer)return;
+        const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Export logs"),QStringLiteral("CoreDeck-logs.txt"),QStringLiteral("Text files (*.txt)"));
+        if(path.isEmpty())return;QSaveFile file(path);const QByteArray bytes=viewer->toPlainText().toUtf8();
+        if(!file.open(QIODevice::WriteOnly|QIODevice::Text)||file.write(bytes)!=bytes.size()||!file.commit())QMessageBox::warning(this,QStringLiteral("Export failed"),file.errorString());
+    });
+    connect(clearLogsButton,&QPushButton::clicked,this,[currentLogViewer]{if(auto* viewer=currentLogViewer())viewer->clear();});
+    connect(findLogButton,&QPushButton::clicked,this,[currentLogViewer,logsSearch]{
+        auto* viewer=currentLogViewer();if(!viewer||logsSearch->text().isEmpty())return;
+        if(!viewer->find(logsSearch->text())){auto cursor=viewer->textCursor();cursor.movePosition(QTextCursor::Start);viewer->setTextCursor(cursor);viewer->find(logsSearch->text());}
     });
     connect(logsSearch,&QLineEdit::returnPressed,findLogButton,&QPushButton::click);
 
@@ -2942,7 +3008,9 @@ void MainWindow::addServer(const QString& protocol){
         if(review.exec()==QDialog::Accepted)break;
         if(!returnToDetails)return;
     }
-    if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Cannot save Server"),profileRepository_->lastError());return;}refreshProfileServers(pid);
+    if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Cannot save Server"),profileRepository_->lastError());return;}
+    appendCoreDeckEvent(QStringLiteral("Server '%1' added to Profile %2").arg(server.name).arg(pid.toString(QUuid::WithoutBraces)));
+    refreshProfileServers(pid);
 }
 void MainWindow::copySelectedServer(){
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table)return;
@@ -3283,6 +3351,7 @@ void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){
     QString error;if(!registry_.setState(id,state,&error))return;
     if(state==InstanceState::Running)crashRestartAttempts_.remove(id);
     const Instance* item=registry_.find(id);
+    if(item)appendCoreDeckEvent(QStringLiteral("Instance '%1' changed state to %2").arg(item->name,instanceStateName(state)));
     if(state==InstanceState::Starting){
         trafficCounters_.insert(id,qMakePair(quint64(0),quint64(0)));
         trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
