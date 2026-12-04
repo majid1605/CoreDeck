@@ -4752,8 +4752,14 @@ void MainWindow::selectServerForInstanceFromUi(const QString& instanceValue, con
     updated.serverId = serverId;
     updated.chainServerIds.clear();
     QString error;
-    if (!registry_.update(updated, &error) || !repository_->save(updated)) {
-        appendCoreDeckEvent(QStringLiteral("Could not select server: %1").arg(error.isEmpty() ? repository_->lastError() : error));
+    const Instance original = *current;
+    if (!registry_.update(updated, &error)) {
+        appendCoreDeckEvent(QStringLiteral("Could not select server: %1").arg(error));
+        return;
+    }
+    if (!repository_->save(updated)) {
+        registry_.update(original, nullptr);
+        appendCoreDeckEvent(QStringLiteral("Could not select server: %1").arg(repository_->lastError()));
         return;
     }
     qmlSelectedInstanceId_ = instanceId;
