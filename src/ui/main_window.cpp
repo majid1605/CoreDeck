@@ -4671,6 +4671,62 @@ bool MainWindow::reorderPinnedServersFromUi(const QVariantList& orderedIds) {
     emit uiDataChanged();
     return true;
 }
+QVariantList MainWindow::selectedProfileSubscriptions() const {
+    QVariantList result;
+    if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return result;
+    for (const auto& subscription : profileRepository_->subscriptions(qmlSelectedProfileId_)) {
+        QVariantMap item;
+        item.insert(QStringLiteral("id"), subscription.id.toString(QUuid::WithoutBraces));
+        item.insert(QStringLiteral("name"), subscription.name);
+        item.insert(QStringLiteral("url"), subscription.url);
+        item.insert(QStringLiteral("enabled"), subscription.enabled);
+        item.insert(QStringLiteral("intervalMinutes"), subscription.updateIntervalMinutes);
+        item.insert(QStringLiteral("lastUpdatedUtc"), subscription.lastUpdatedUtc);
+        result.append(item);
+    }
+    return result;
+}
+bool MainWindow::saveSubscriptionFromUi(const QString& subscriptionId, const QString& nameValue, const QString& urlValue, int intervalMinutes, bool enabled) {
+    if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return false;
+    const QString name = nameValue.trimmed();
+    const QUrl url(urlValue.trimmed());
+    if (name.isEmpty() || (url.scheme() != QStringLiteral("http") && url.scheme() != QStringLiteral("https")) || url.host().isEmpty()) {
+        proxyChainStatus_ = QStringLiteral("Enter a name and a valid HTTP(S) subscription URL.");
+        emit uiDataChanged(); return false;
+    }
+    Subscription subscription;
+    const QUuid id(subscriptionId);
+    if (!id.isNull()) {
+        const auto items = profileRepository_->subscriptions(qmlSelectedProfileId_);
+        const auto found = std::find_if(items.cbegin(), items.cend(), [&](const Subscription& item) { return item.id == id; });
+        if (found == items.cend()) return false;
+        subscription = *found;
+    }
+    subscription.profileId = qmlSelectedProfileId_;
+    subscription.name = name;
+    subscription.url = url.toString(QUrl::FullyEncoded);
+    subscription.updateIntervalMinutes = qBound(5, intervalMinutes, 10080);
+    subscription.enabled = enabled;
+    if (!profileRepository_->saveSubscription(subscription)) {
+        proxyChainStatus_ = profileRepository_->lastError(); emit uiDataChanged(); return false;
+    }
+    if (enabled) fetchSubscription(subscription);
+    emit uiDataChanged();
+    return true;
+}
+bool MainWindow::removeSubscriptionFromUi(const QString& subscriptionId) {
+    if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return false;
+    const QUuid id(subscriptionId);
+    if (id.isNull() || !profileRepository_->removeSubscription(id)) {
+        proxyChainStatus_ = profileRepository_->lastError(); emit uiDataChanged(); return false;
+    }
+    emit uiDataChanged();
+    return true;
+}
+void MainWindow::refreshProfileSubscriptionsFromUi() {
+    if (!qmlSelectedProfileId_.isNull()) refreshProfileSubscriptions(qmlSelectedProfileId_);
+    emit uiDataChanged();
+}
 QVariantList MainWindow::selectedProfileServers() const {
     QVariantList result;
     if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return result;
