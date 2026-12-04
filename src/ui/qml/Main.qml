@@ -619,7 +619,8 @@ Item {
                                     }
                                 }
                                 Item { Layout.fillWidth: true }
-                                Button { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+                                Button { text: "Routing & DNS"; onClicked: window.openDnsRouting(coreDeck.selectedInstanceId) }
+                                ToolButton { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
                                 ToolButton {
                                     text: "⋯"
                                     onClicked: {
@@ -656,6 +657,20 @@ Item {
                                 Button { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
                                 Button { text: "+ Add server"; highlighted: true; onClicked: serverTypeDialog.open() }
                             }
+                            RowLayout {
+                                visible: profileTab === "Manual"
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 12
+                                Layout.rightMargin: 10
+                                spacing: 12
+                                Text { text: "SERVER"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.fillWidth: true }
+                                Text { text: "TYPE"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 74 }
+                                Text { text: "TRANSPORT · SECURITY"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 130 }
+                                Text { text: "CHAIN"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 110 }
+                                Text { text: "PING"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 60 }
+                                Item { width: 76 }
+                            }
+                            Rectangle { visible: profileTab === "Manual"; Layout.fillWidth: true; height: 1; color: line }
                             ListView {
                                 id: profileServerList
                                 visible: profileTab === "Manual"
@@ -669,7 +684,7 @@ Item {
                                 delegate: Rectangle {
                                     width: profileServerList.width
                                     height: 58
-                                    color: serverMouse.containsMouse ? (lightTheme ? "#F0F2F5" : surface2) : "transparent"
+                                    color: modelData.id === coreDeck.selectedInstanceData.serverId ? accentSoft : (serverMouse.containsMouse ? surface2 : "transparent")
                                     border.color: line
                                     RowLayout {
                                         anchors.fill: parent
