@@ -812,6 +812,7 @@ Item {
                         id: profileContextMenu
                         MenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
                         MenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
+                        MenuItem { text: "Import Proxy Chain…"; onTriggered: window.importProxyChainArchive() }
                         MenuSeparator {}
                         MenuItem { text: "Delete profile"; onTriggered: window.confirmDeleteProfile(coreDeck.selectedProfileId) }
                     }
