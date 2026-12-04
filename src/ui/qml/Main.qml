@@ -168,8 +168,8 @@ Item {
                 title: "Profiles"
                 MenuItem { text: "Create Profile"; onTriggered: coreDeck.addProfileFromUi() }
                 MenuItem { text: "Rename Active Profile"; onTriggered: coreDeck.renameProfileFromUi(coreDeck.selectedProfileId) }
-                MenuItem { text: "Duplicate Active Profile"; onTriggered: coreDeck.duplicateProfileFromUi(coreDeck.selectedProfileId) }
-                MenuItem { text: "Delete Active Profile"; onTriggered: coreDeck.deleteProfileFromUi(coreDeck.selectedProfileId) }
+                MenuItem { text: "Duplicate Active Profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
+                MenuItem { text: "Delete Active Profile"; onTriggered: window.confirmDeleteProfile(coreDeck.selectedProfileId) }
                 MenuSeparator {}
                 MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
             }
@@ -334,10 +334,10 @@ Item {
                                 id: profileMenu
                                 MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
                                 MenuItem { text: "Rename Profile"; onTriggered: coreDeck.renameProfileFromUi(modelData.id) }
-                                MenuItem { text: "Duplicate Profile"; onTriggered: coreDeck.duplicateProfileFromUi(modelData.id) }
+                                MenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
                                 MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
                                 MenuSeparator {}
-                                MenuItem { text: "Delete Profile"; onTriggered: coreDeck.deleteProfileFromUi(modelData.id) }
+                                MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
                             }
                             MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; z: 2; onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); profileMenu.popup(window, point.x, point.y) } }
                         }
