@@ -348,6 +348,7 @@ QPushButton#sidebarStopAllButton{background:rgba(242,109,109,0.12);border-color:
         QFrame#summaryCard{background:palette(button);border:1px solid palette(mid);border-radius:12px;}
         QFrame#appHeader{background:palette(dark);border:0;border-bottom:1px solid palette(mid);border-radius:0;}
 QFrame#instanceEditorPanel,QFrame#instanceListPanel{background:palette(button);border:1px solid palette(mid);border-radius:12px;}
+    QFrame#instanceDetailCell{background:palette(alternate-base);border:1px solid palette(mid);border-radius:8px;}
 QTabWidget::pane{border:0;background:palette(window);top:0;}
         QFrame#coredeckSidebar{background:palette(dark);border:0;border-right:1px solid palette(mid);border-radius:0;}
         QFrame#activeInstanceCard{background:palette(button);border:1px solid palette(mid);border-radius:7px;}
@@ -758,7 +759,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     instanceEditorLayout->addLayout(editorHeading);
     auto* instanceDetailsGrid=new QGridLayout;instanceDetailsGrid->setHorizontalSpacing(12);instanceDetailsGrid->setVerticalSpacing(12);
     auto addInstanceDetail=[&](int row,int column,const QString& caption,const QString& objectName){
-        auto* cell=new QFrame(instanceEditorPanel);cell->setObjectName(QStringLiteral("summaryCard"));
+        auto* cell=new QFrame(instanceEditorPanel);cell->setObjectName(QStringLiteral("instanceDetailCell"));
         auto* cellLayout=new QVBoxLayout(cell);cellLayout->setContentsMargins(12,10,12,10);cellLayout->setSpacing(5);
         auto* label=new QLabel(caption,cell);label->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
         auto* value=new QLabel(QStringLiteral("—"),cell);value->setObjectName(objectName);value->setWordWrap(true);
@@ -1075,6 +1076,8 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
         else if(objectName==QStringLiteral("navTraffic"))icon=QStyle::SP_ComputerIcon;
         else if(objectName==QStringLiteral("navLogs"))icon=QStyle::SP_FileDialogContentsView;
         else if(objectName==QStringLiteral("navSettings"))icon=QStyle::SP_FileDialogDetailedView;
+        else if(objectName==QStringLiteral("navConfigEditor"))icon=QStyle::SP_FileDialogDetailedView;
+        else if(objectName==QStringLiteral("navAppearance"))icon=QStyle::SP_DesktopIcon;
         button->setIcon(style()->standardIcon(icon));button->setIconSize(QSize(16,16));button->setCursor(Qt::PointingHandCursor);button->setMinimumHeight(38);
         connect(button,&QPushButton::clicked,this,[this,sidebar,button,callback]{
             for(auto* item:sidebar->findChildren<QPushButton*>()){
@@ -1107,13 +1110,21 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     runtimeHeading->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;letter-spacing:1px;color:palette(text);padding:4px 8px 2px;"));
     sidebarLayout->addWidget(runtimeHeading);
     auto* dashboardNav=addNavigationButton(QStringLiteral("Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
-    auto* instancesNav=addNavigationButton(QStringLiteral("Instances  ▾"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
+    auto* instancesNav=addNavigationButton(QStringLiteral("Instances  ▾"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceListWidget_)instanceListWidget_->setFocus();});
     auto* instanceSubmenu=new QListWidget(sidebar);instanceSubmenu->setObjectName(QStringLiteral("instancesSidebarSubmenu"));instanceSubmenu->setMaximumHeight(150);instanceSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);instanceSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));instanceSubmenu->hide();
     sidebarLayout->insertWidget(sidebarLayout->indexOf(instancesNav)+1,instanceSubmenu);
     QSettings sidebarState;
     instanceSubmenu->setVisible(sidebarState.value(QStringLiteral("ui/sidebar/instancesExpanded"),false).toBool());
-    connect(instancesNav,&QPushButton::clicked,this,[instanceSubmenu]{const bool expanded=!instanceSubmenu->isVisible();instanceSubmenu->setVisible(expanded);QSettings settings;settings.setValue(QStringLiteral("ui/sidebar/instancesExpanded"),expanded);});
-    connect(instanceSubmenu,&QListWidget::itemClicked,this,[this](QListWidgetItem* item){const QUuid id(item->data(Qt::UserRole).toString());if(instanceSearch_&&!instanceSearch_->text().isEmpty())instanceSearch_->clear();for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);return;}});
+    connect(instancesNav,&QPushButton::clicked,this,[this,instanceSubmenu]{
+        if(auto* sidebar=findChild<QFrame*>(QStringLiteral("coredeckSidebar"));sidebar&&sidebar->property("compactMode").toBool())return;
+        const bool expanded=!instanceSubmenu->isVisible();instanceSubmenu->setVisible(expanded);QSettings settings;settings.setValue(QStringLiteral("ui/sidebar/instancesExpanded"),expanded);
+    });
+    connect(instanceSubmenu,&QListWidget::itemClicked,this,[this](QListWidgetItem* item){const QUuid id(item->data(Qt::UserRole).toString());if(instanceSearch_&&!instanceSearch_->text().isEmpty())instanceSearch_->clear();for(int row=0;row<instanceTable_->rowCount();++row)if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
+            workspaceTabs_->setCurrentIndex(1);instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);
+            if(instanceListWidget_)for(int itemIndex=0;itemIndex<instanceListWidget_->count();++itemIndex)
+                if(instanceListWidget_->item(itemIndex)->data(Qt::UserRole).toString()==id.toString(QUuid::WithoutBraces))instanceListWidget_->setCurrentRow(itemIndex);
+            refreshInstanceDetails();return;
+        }});
     instanceSubmenu->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(instanceSubmenu,&QWidget::customContextMenuRequested,this,[this,instanceSubmenu](const QPoint& point){
         auto* item=instanceSubmenu->itemAt(point);if(!item)return;const QUuid id(item->data(Qt::UserRole).toString());
@@ -1134,7 +1145,10 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     auto* profileSubmenu=new QListWidget(sidebar);profileSubmenu->setObjectName(QStringLiteral("profilesSidebarSubmenu"));profileSubmenu->setMaximumHeight(150);profileSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);profileSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));profileSubmenu->hide();
     sidebarLayout->insertWidget(sidebarLayout->indexOf(profilesNav)+1,profileSubmenu);
     profileSubmenu->setVisible(sidebarState.value(QStringLiteral("ui/sidebar/profilesExpanded"),false).toBool());
-    connect(profilesNav,&QPushButton::clicked,this,[profileSubmenu]{const bool expanded=!profileSubmenu->isVisible();profileSubmenu->setVisible(expanded);QSettings settings;settings.setValue(QStringLiteral("ui/sidebar/profilesExpanded"),expanded);});
+    connect(profilesNav,&QPushButton::clicked,this,[this,profileSubmenu]{
+        if(auto* sidebar=findChild<QFrame*>(QStringLiteral("coredeckSidebar"));sidebar&&sidebar->property("compactMode").toBool())return;
+        const bool expanded=!profileSubmenu->isVisible();profileSubmenu->setVisible(expanded);QSettings settings;settings.setValue(QStringLiteral("ui/sidebar/profilesExpanded"),expanded);
+    });
     auto openProfileById=[this](const QUuid& id){for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==id){workspaceTabs_->setCurrentIndex(tab);return true;}return false;};
     connect(profileSubmenu,&QListWidget::itemClicked,this,[this,openProfileById](QListWidgetItem* item){openProfileById(QUuid(item->data(Qt::UserRole).toString()));});
     profileSubmenu->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -1277,6 +1291,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     };
     auto [appearancePage,appearancePageLayout]=makeSection(QStringLiteral("Appearance"));
     appearancePage->setObjectName(QStringLiteral("appearancePage"));
+    appearancePageLayout->setContentsMargins(28,32,28,32);
     auto* appearanceTitle=new QLabel(QStringLiteral("Appearance"),appearancePage);
     appearanceTitle->setStyleSheet(QStringLiteral("font-size:26px;font-weight:700;color:palette(window-text);"));
     auto* appearanceSubtitle=new QLabel(QStringLiteral("Theme, accent, density and typography. Changes apply immediately."),appearancePage);
@@ -1525,10 +1540,11 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     auto* formatConfigButton=new QPushButton(QStringLiteral("Format"),configPage);
     auto* copyConfigButton=new QPushButton(QStringLiteral("Copy"),configPage);
     auto* exportConfigButton=new QPushButton(QStringLiteral("Export .json"),configPage);
+    auto* saveConfigOnlyButton=new QPushButton(QStringLiteral("Save"),configPage);
     auto* saveConfigButton=new QPushButton(QStringLiteral("Save & restart instance"),configPage);
     saveConfigButton->setObjectName(QStringLiteral("primaryButton"));
     configToolbar->addWidget(formatConfigButton);configToolbar->addWidget(copyConfigButton);
-    configToolbar->addWidget(exportConfigButton);configToolbar->addWidget(saveConfigButton);
+    configToolbar->addWidget(exportConfigButton);configToolbar->addWidget(saveConfigOnlyButton);configToolbar->addWidget(saveConfigButton);
     configLayout->addLayout(configToolbar);
     auto* configBody=new QHBoxLayout;configBody->setSpacing(12);
     configEditorText_=new QPlainTextEdit(configPage);
@@ -1577,6 +1593,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     });
     connect(copyConfigButton,&QPushButton::clicked,this,[this]{if(configEditorText_)QApplication::clipboard()->setText(configEditorText_->toPlainText());});
     connect(exportConfigButton,&QPushButton::clicked,this,[this]{exportConfigEditor();});
+    connect(saveConfigOnlyButton,&QPushButton::clicked,this,[this]{saveConfigEditor(false);});
     connect(saveConfigButton,&QPushButton::clicked,this,[this]{saveConfigEditor(true);});
     connect(discardOverrideButton,&QPushButton::clicked,this,[this]{
         if(!configEditorInstanceSelector_)return;
@@ -1637,6 +1654,7 @@ void MainWindow::refreshInstances(){
             textLayout->addWidget(name);textLayout->addWidget(details);
             rowLayout->addWidget(dot);rowLayout->addLayout(textLayout,1);rowLayout->addWidget(port);
             rowWidget->setStyleSheet(QStringLiteral("background:transparent;"));
+            rowWidget->setAttribute(Qt::WA_TransparentForMouseEvents);
             for(auto* label:rowWidget->findChildren<QLabel*>())label->setAttribute(Qt::WA_TransparentForMouseEvents);
             instanceListWidget_->setItemWidget(item,rowWidget);
             if(instance.id==selected)instanceListWidget_->setCurrentItem(item);
@@ -3290,6 +3308,16 @@ void MainWindow::resizeEvent(QResizeEvent* event){
     QMainWindow::resizeEvent(event);
     const bool compact=width()<1100;
     if(auto* sidebar=findChild<QFrame*>(QStringLiteral("coredeckSidebar"))){
+        const bool wasCompact=sidebar->property("compactMode").toBool();
+        sidebar->setProperty("compactMode",compact);
+        if(compact!=wasCompact){
+            for(const QString& name:{QStringLiteral("instancesSidebarSubmenu"),QStringLiteral("profilesSidebarSubmenu")}){
+                if(auto* list=findChild<QListWidget*>(name)){
+                    if(compact){list->setProperty("expandedBeforeCompact",list->isVisible());list->hide();}
+                    else list->setVisible(list->property("expandedBeforeCompact").toBool());
+                }
+            }
+        }
         sidebar->setFixedWidth(compact?64:240);
         if(auto* active=findChild<QFrame*>(QStringLiteral("activeInstanceCard")))active->setVisible(!compact);
         for(const QString& name:{QStringLiteral("sidebarRuntimeHeading"),QStringLiteral("sidebarConfigureHeading"),QStringLiteral("sidebarAppHeading"),QStringLiteral("sidebarRunningCaption")}){
@@ -3335,6 +3363,7 @@ void MainWindow::refreshInstanceDetails(){
     };
     const int row=instanceTable_?instanceTable_->currentRow():-1;
     if(row<0||!instanceTable_->item(row,0)){
+        setValue(QStringLiteral("instanceTipCommand"),QStringLiteral("Select an Instance first"));
         setValue(QStringLiteral("instanceDetailName"),QStringLiteral("Select an Instance"));
         setValue(QStringLiteral("instanceDetailStatus"),QStringLiteral("○ STOPPED"));
         setValue(QStringLiteral("instanceDetailCore"),QStringLiteral("—"));
@@ -3350,8 +3379,10 @@ void MainWindow::refreshInstanceDetails(){
     const Instance* instance=registry_.find(id);if(!instance)return;
     const auto traffic=trafficCounters_.value(id);
     QString outbound=instanceTable_->item(row,3)?instanceTable_->item(row,3)->text():QStringLiteral("—");
+    setValue(QStringLiteral("instanceTipCommand"),QStringLiteral("--proxy-server=socks5://127.0.0.1:%1").arg(instance->socksPort));
     setValue(QStringLiteral("instanceDetailName"),instance->name);
-    setValue(QStringLiteral("instanceDetailStatus"),instanceStateName(instance->state).toUpper());
+    setValue(QStringLiteral("instanceDetailStatus"),(instance->state==InstanceState::Running?QStringLiteral("● RUNNING"):QStringLiteral("○ STOPPED")));
+    if(auto* status=findChild<QLabel*>(QStringLiteral("instanceDetailStatus")))status->setStyleSheet(instance->state==InstanceState::Running?QStringLiteral("font-size:10px;font-weight:700;color:#3FCF8E;"):QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
     setValue(QStringLiteral("instanceDetailCore"),coreTypeName(instance->coreType));
     setValue(QStringLiteral("instanceDetailProfile"),instanceTable_->item(row,2)?instanceTable_->item(row,2)->text():QStringLiteral("—"));
     setValue(QStringLiteral("instanceDetailOutbound"),outbound);
