@@ -215,9 +215,10 @@ Item {
                         background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     ItemDelegate {
-                        Layout.fillWidth: true; height: 38
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Appearance"
                         onClicked: { pageName = "Appearance"; coreDeck.openPageFromUi(9) }
-                        contentItem: RowLayout { spacing: 10; Text { text: "◐"; color: textMuted; font.pixelSize: 16 } Text { text: "Appearance"; color: textPrimary; font.pixelSize: 13 } }
+                        contentItem: RowLayout { spacing: 10; Text { text: "◐"; color: pageName === "Appearance" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Appearance"; color: textPrimary; font.pixelSize: 13 } }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     Item { Layout.fillHeight: true }
                     ColumnLayout {
