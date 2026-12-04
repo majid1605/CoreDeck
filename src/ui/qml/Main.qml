@@ -287,6 +287,34 @@ Item {
                             }
                         }
                     }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 92
+                        radius: 6
+                        color: card
+                        border.color: line
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 6
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: "INSTALLED PROXY CORES"; color: textPrimary; font.pixelSize: 9; font.bold: true }
+                                Item { Layout.fillWidth: true }
+                                Button { text: "Open Core Manager"; onClicked: coreDeck.openCoreManagerDialogFromUi() }
+                            }
+                            Repeater {
+                                model: coreDeck.coreExecutables
+                                delegate: RowLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: modelData.name; color: textPrimary; font.pixelSize: 10; Layout.preferredWidth: 110 }
+                                    Text { text: modelData.installed ? "Ready" : "Not installed"; color: modelData.installed ? "#58c58b" : "#d5a85a"; font.pixelSize: 9; font.bold: true }
+                                    Item { Layout.fillWidth: true }
+                                    Text { text: modelData.installed ? modelData.path : "Install manually or use Core Manager"; color: textMuted; font.pixelSize: 9; elide: Text.ElideMiddle; Layout.maximumWidth: 480 }
+                                }
+                            }
+                        }
+                    }
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -392,7 +420,7 @@ Item {
         onTriggered: {
             coreDeck.refreshUiData()
             var next = window.bandwidthHistory.slice()
-            next.push({ up: coreDeck.dashboardTraffic.uploadRate, down: coreDeck.dashboardTraffic.downloadRate })
+            next.push({ up: coreDeck.dashboardTraffic.uploadRate / 1024, down: coreDeck.dashboardTraffic.downloadRate / 1024 })
             if (next.length > 60) next.shift()
             window.bandwidthHistory = next
             bandwidthChart.requestPaint()

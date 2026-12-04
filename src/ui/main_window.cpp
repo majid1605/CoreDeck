@@ -4291,6 +4291,23 @@ QVariantList MainWindow::selectedPinnedServers() const {
     }
     return result;
 }
+QVariantList MainWindow::coreExecutables() const {
+    QVariantList result;
+    const QString appDirectory = QCoreApplication::applicationDirPath();
+    const QList<QPair<QString, QString>> detected{
+        {QStringLiteral("Xray-core"), XrayAdapter().findExecutable(appDirectory)},
+        {QStringLiteral("sing-box"), SingBoxAdapter().findExecutable(appDirectory)}
+    };
+    for (const auto& core : detected) {
+        QVariantMap item;
+        item.insert(QStringLiteral("name"), core.first);
+        item.insert(QStringLiteral("path"), core.second);
+        item.insert(QStringLiteral("installed"), !core.second.isEmpty());
+        result.append(item);
+    }
+    return result;
+}
+void MainWindow::openCoreManagerDialogFromUi() { manageCores(); emit uiDataChanged(); }
 QVariantMap MainWindow::dashboardTraffic() const {
     quint64 uploadRate = 0, downloadRate = 0, uploadedBytes = 0, downloadedBytes = 0;
     for (auto it = trafficRates_.cbegin(); it != trafficRates_.cend(); ++it) {
