@@ -695,39 +695,140 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     // operational management gets the full-width table and its own controls.
     auto* instancesPage=new QWidget(workspaceTabs_);auto* instancesLayout=new QVBoxLayout(instancesPage);
     instancesLayout->setContentsMargins(28,32,28,32);instancesLayout->setSpacing(12);
-    auto* instancesHeading=new QHBoxLayout;auto* instancesTitle=new QLabel(QStringLiteral("Instance Manager"),instancesPage);
+    auto* instancesHeading=new QHBoxLayout;auto* instancesTitle=new QLabel(QStringLiteral("Instances"),instancesPage);
     instancesTitle->setStyleSheet(QStringLiteral("font-size:26px;font-weight:700;color:palette(window-text);"));
     instancesHeading->addWidget(instancesTitle);instancesHeading->addStretch();
     auto* instanceSearch=new QLineEdit(instancesPage);instanceSearch->setClearButtonEnabled(true);
-    instanceSearch->setMaximumWidth(340);instanceSearch->setPlaceholderText(QStringLiteral("Search name, profile, server, core or port…"));
+    instanceSearch->setMaximumWidth(340);instanceSearch->setPlaceholderText(QStringLiteral("Search instances, profiles, servers or ports…"));
     instancesHeading->addWidget(instanceSearch);
     auto* newInstancePageButton=new QPushButton(QStringLiteral("+ New Instance"),instancesPage);
     connect(newInstancePageButton,&QPushButton::clicked,this,[this]{addInstance();});instancesHeading->addWidget(newInstancePageButton);
     instancesLayout->addLayout(instancesHeading);
-    auto* instanceActions=new QHBoxLayout;
+    auto* instanceWorkspace=new QWidget(instancesPage);
+    auto* instanceWorkspaceLayout=new QHBoxLayout(instanceWorkspace);
+    instanceWorkspaceLayout->setObjectName(QStringLiteral("instanceWorkspaceLayout"));
+    instanceWorkspaceLayout->setContentsMargins(0,0,0,0);instanceWorkspaceLayout->setSpacing(14);
+
+    auto* instanceListPanel=new QFrame(instanceWorkspace);instanceListPanel->setObjectName(QStringLiteral("instanceListPanel"));
+    instanceListPanel->setMinimumWidth(300);instanceListPanel->setMaximumWidth(440);
+    auto* instanceListLayout=new QVBoxLayout(instanceListPanel);
+    instanceListLayout->setContentsMargins(14,14,14,14);instanceListLayout->setSpacing(10);
+    auto* instanceListTitle=new QLabel(QStringLiteral("INSTANCES"),instanceListPanel);
+    instanceListTitle->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:palette(text);"));
+    instanceListLayout->addWidget(instanceListTitle);
+    instanceListWidget_=new QListWidget(instanceListPanel);
+    instanceListWidget_->setObjectName(QStringLiteral("instanceListWidget"));
+    instanceListWidget_->setFrameShape(QFrame::NoFrame);
+    instanceListWidget_->setSpacing(6);
+    instanceListWidget_->setSelectionMode(QAbstractItemView::SingleSelection);
+    instanceListWidget_->setContextMenuPolicy(Qt::CustomContextMenu);
+    instanceListLayout->addWidget(instanceListWidget_,1);
+    auto* instanceTip=new QFrame(instanceListPanel);instanceTip->setObjectName(QStringLiteral("summaryCard"));
+    auto* tipLayout=new QVBoxLayout(instanceTip);tipLayout->setContentsMargins(12,10,12,10);tipLayout->setSpacing(5);
+    auto* tipTitle=new QLabel(QStringLiteral("USE IN YOUR BROWSER"),instanceTip);
+    tipTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
+    auto* tipText=new QLabel(QStringLiteral("Point your browser at the selected Instance's local SOCKS port."),instanceTip);
+    tipText->setWordWrap(true);tipText->setStyleSheet(QStringLiteral("font-size:11px;color:palette(text);"));
+    auto* tipCommand=new QLabel(QStringLiteral("--proxy-server=socks5://127.0.0.1:10808"),instanceTip);
+    tipCommand->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    tipCommand->setStyleSheet(QStringLiteral("font-family:'JetBrains Mono',monospace;font-size:10px;color:palette(link);"));
+    tipLayout->addWidget(tipTitle);tipLayout->addWidget(tipText);tipLayout->addWidget(tipCommand);
+    instanceListLayout->addWidget(instanceTip);
+
+    auto* instanceEditorPanel=new QFrame(instanceWorkspace);instanceEditorPanel->setObjectName(QStringLiteral("instanceEditorPanel"));
+    auto* instanceEditorLayout=new QVBoxLayout(instanceEditorPanel);
+    instanceEditorLayout->setContentsMargins(18,16,18,16);instanceEditorLayout->setSpacing(14);
+    auto* editorHeading=new QHBoxLayout;
+    auto* editorHeadingText=new QVBoxLayout;editorHeadingText->setSpacing(3);
+    auto* editorEyebrow=new QLabel(QStringLiteral("INSTANCE EDITOR"),instanceEditorPanel);
+    editorEyebrow->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
+    auto* editorName=new QLabel(QStringLiteral("Select an Instance"),instanceEditorPanel);
+    editorName->setObjectName(QStringLiteral("instanceDetailName"));
+    editorName->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));
+    editorHeadingText->addWidget(editorEyebrow);editorHeadingText->addWidget(editorName);
+    auto* editorStatus=new QLabel(QStringLiteral("○ STOPPED"),instanceEditorPanel);
+    editorStatus->setObjectName(QStringLiteral("instanceDetailStatus"));
+    editorStatus->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
+    editorHeading->addLayout(editorHeadingText);editorHeading->addStretch();editorHeading->addWidget(editorStatus);
+    instanceEditorLayout->addLayout(editorHeading);
+    auto* instanceDetailsGrid=new QGridLayout;instanceDetailsGrid->setHorizontalSpacing(12);instanceDetailsGrid->setVerticalSpacing(12);
+    auto addInstanceDetail=[&](int row,int column,const QString& caption,const QString& objectName){
+        auto* cell=new QFrame(instanceEditorPanel);cell->setObjectName(QStringLiteral("summaryCard"));
+        auto* cellLayout=new QVBoxLayout(cell);cellLayout->setContentsMargins(12,10,12,10);cellLayout->setSpacing(5);
+        auto* label=new QLabel(caption,cell);label->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
+        auto* value=new QLabel(QStringLiteral("—"),cell);value->setObjectName(objectName);value->setWordWrap(true);
+        value->setStyleSheet(QStringLiteral("font-size:13px;font-weight:600;color:palette(window-text);"));
+        cellLayout->addWidget(label);cellLayout->addWidget(value);instanceDetailsGrid->addWidget(cell,row,column);
+    };
+    addInstanceDetail(0,0,QStringLiteral("CORE"),QStringLiteral("instanceDetailCore"));
+    addInstanceDetail(0,1,QStringLiteral("PROFILE"),QStringLiteral("instanceDetailProfile"));
+    addInstanceDetail(1,0,QStringLiteral("OUTBOUND"),QStringLiteral("instanceDetailOutbound"));
+    addInstanceDetail(1,1,QStringLiteral("CHAIN"),QStringLiteral("instanceDetailChain"));
+    addInstanceDetail(2,0,QStringLiteral("INBOUND PORTS"),QStringLiteral("instanceDetailPorts"));
+    addInstanceDetail(2,1,QStringLiteral("START WITH COREDECK"),QStringLiteral("instanceDetailAutoStart"));
+    addInstanceDetail(3,0,QStringLiteral("SESSION TRAFFIC"),QStringLiteral("instanceDetailTraffic"));
+    instanceEditorLayout->addLayout(instanceDetailsGrid);
+    auto* instanceActions=new QGridLayout;instanceActions->setHorizontalSpacing(8);instanceActions->setVerticalSpacing(8);
+    int actionIndex=0;
     auto addInstanceActionButton=[&](const QString& text,const QString& object,const std::function<void()>& callback){
-        auto* button=new QPushButton(text,instancesPage);button->setObjectName(object);connect(button,&QPushButton::clicked,this,callback);instanceActions->addWidget(button);return button;
+        auto* button=new QPushButton(text,instanceEditorPanel);button->setObjectName(object);
+        button->setMinimumHeight(36);connect(button,&QPushButton::clicked,this,callback);
+        instanceActions->addWidget(button,actionIndex/3,actionIndex%3);++actionIndex;return button;
     };
     addInstanceActionButton(QStringLiteral("Start"),QStringLiteral("successButton"),[this]{startSelectedInstance();});
     addInstanceActionButton(QStringLiteral("Stop"),QStringLiteral("dangerButton"),[this]{stopSelectedInstance();});
     addInstanceActionButton(QStringLiteral("Restart"),QString(),[this]{restartSelectedInstance();});
-    addInstanceActionButton(QStringLiteral("Edit"),QString(),[this]{editSelectedInstance();});
+    addInstanceActionButton(QStringLiteral("Edit settings"),QString(),[this]{editSelectedInstance();});
+    addInstanceActionButton(QStringLiteral("Open JSON"),QString(),[this]{
+        if(!instanceTable_||instanceTable_->currentRow()<0||!configEditorInstanceSelector_)return;
+        const QString id=instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString();
+        workspaceTabs_->setCurrentIndex(8);configEditorInstanceSelector_->setCurrentIndex(configEditorInstanceSelector_->findData(id));refreshConfigEditor();
+    });
     addInstanceActionButton(QStringLiteral("Duplicate"),QString(),[this]{duplicateSelectedInstance();});
-    addInstanceActionButton(QStringLiteral("DNS && Routing"),QString(),[this]{editDnsRouting();});
+    addInstanceActionButton(QStringLiteral("DNS & Routing"),QString(),[this]{editDnsRouting();});
     addInstanceActionButton(QStringLiteral("Auto-start"),QString(),[this]{toggleAutoStart();});
     addInstanceActionButton(QStringLiteral("Remove"),QStringLiteral("dangerButton"),[this]{removeSelectedInstance();});
-    instanceActions->addStretch();
-    auto* startAllPageButton=new QPushButton(QStringLiteral("Start All"),instancesPage);
-    auto* stopAllPageButton=new QPushButton(QStringLiteral("Stop All"),instancesPage);
-    instanceActions->addWidget(startAllPageButton);instanceActions->addWidget(stopAllPageButton);
+    auto* startAllPageButton=new QPushButton(QStringLiteral("Start All"),instanceEditorPanel);
+    auto* stopAllPageButton=new QPushButton(QStringLiteral("Stop All"),instanceEditorPanel);
+    startAllPageButton->setObjectName(QStringLiteral("successButton"));stopAllPageButton->setObjectName(QStringLiteral("dangerButton"));
+    instanceActions->addWidget(startAllPageButton,3,0);instanceActions->addWidget(stopAllPageButton,3,1);
     connect(startAllPageButton,&QPushButton::clicked,this,[this]{startAllInstances();});
     connect(stopAllPageButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
-    instancesLayout->addLayout(instanceActions);
-    instanceTable_->setParent(instancesPage);instancesLayout->addWidget(instanceTable_,1);
+    instanceEditorLayout->addLayout(instanceActions);instanceEditorLayout->addStretch();
+
+    instanceWorkspaceLayout->addWidget(instanceListPanel,4);
+    instanceWorkspaceLayout->addWidget(instanceEditorPanel,6);
+    instancesLayout->addWidget(instanceWorkspace,1);
+    instanceTable_->setParent(instancesPage);instanceTable_->hide();
     connect(instanceSearch,&QLineEdit::textChanged,this,[this](const QString& query){
         if(instanceSearch_)instanceSearch_->setText(query);
         applyTableFilter(instanceTable_,query);
+        refreshInstances();
     });
+    connect(instanceListWidget_,&QListWidget::currentItemChanged,this,[this](QListWidgetItem* current){
+        if(!current||!instanceTable_)return;
+        const QUuid id(current->data(Qt::UserRole).toString());
+        for(int row=0;row<instanceTable_->rowCount();++row){
+            if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
+                instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);break;
+            }
+        }
+        refreshInstanceDetails();
+    });
+    connect(instanceListWidget_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){
+        auto* item=instanceListWidget_?instanceListWidget_->itemAt(point):nullptr;if(!item)return;
+        const QUuid id(item->data(Qt::UserRole).toString());const Instance* instance=registry_.find(id);if(!instance)return;
+        for(int row=0;row<instanceTable_->rowCount();++row)
+            if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);break;}
+        QMenu menu(this);const auto actions=ui::addInstanceContextActions(menu,*instance);
+        const auto* chosen=menu.exec(instanceListWidget_->viewport()->mapToGlobal(point));if(!chosen)return;
+        if(chosen==actions.start)startSelectedInstance();else if(chosen==actions.stop)stopSelectedInstance();
+        else if(chosen==actions.restart)restartSelectedInstance();else if(chosen==actions.edit)editSelectedInstance();
+        else if(chosen==actions.duplicate)duplicateSelectedInstance();else if(chosen==actions.logs)viewSelectedInstanceLogs();
+        else if(chosen==actions.dnsRouting)editDnsRouting();else if(chosen==actions.autoStart)toggleAutoStart();
+        else if(chosen==actions.remove)removeSelectedInstance();
+    });
+    connect(instanceTable_,&QTableWidget::currentCellChanged,this,[this](int,int,int,int){refreshInstanceDetails();});
     instanceSearch_=instanceSearch;
     workspaceTabs_->addTab(instancesPage,QStringLiteral("Instances"));
 
@@ -1495,6 +1596,40 @@ void MainWindow::refreshInstances(){
     applyTableFilter(instanceTable_,instanceSearch_?instanceSearch_->text():QString());
     if(selectedRow>=0&&!instanceTable_->isRowHidden(selectedRow))instanceTable_->setCurrentCell(selectedRow,0);
     else{instanceTable_->clearSelection();instanceTable_->setCurrentCell(-1,0);}
+    if(instanceListWidget_){
+        const QString query=instanceSearch_?instanceSearch_->text().trimmed():QString();
+        instanceListWidget_->clear();
+        for(const auto& instance:list){
+            QString outbound=QStringLiteral("No server selected");
+            if(!instance.chainServerIds.isEmpty())outbound=QStringLiteral("Chain · %1 hops").arg(instance.chainServerIds.size());
+            else if(profileRepository_&&!instance.serverId.isNull()){
+                const auto nodes=profileRepository_->servers(instance.profileId);
+                const auto found=std::find_if(nodes.cbegin(),nodes.cend(),[&](const Server& server){return server.id==instance.serverId;});
+                if(found!=nodes.cend())outbound=found->name+QStringLiteral(" · ")+found->protocol.toUpper();
+            }
+            const QString profileName=profileNames.value(instance.profileId.toString(QUuid::WithoutBraces),QStringLiteral("No Profile"));
+            const QString searchable=instance.name+QLatin1Char(' ')+coreTypeName(instance.coreType)+QLatin1Char(' ')+profileName+QLatin1Char(' ')+outbound+QLatin1Char(' ')+QString::number(instance.socksPort);
+            if(!searchable.contains(query,Qt::CaseInsensitive))continue;
+            auto* item=new QListWidgetItem(instanceListWidget_);
+            item->setData(Qt::UserRole,instance.id.toString(QUuid::WithoutBraces));item->setSizeHint(QSize(300,66));
+            auto* rowWidget=new QWidget(instanceListWidget_);
+            auto* rowLayout=new QHBoxLayout(rowWidget);rowLayout->setContentsMargins(10,8,10,8);rowLayout->setSpacing(10);
+            auto* dot=new QLabel(instance.state==InstanceState::Running?QStringLiteral("●"):QStringLiteral("○"),rowWidget);
+            dot->setStyleSheet(instance.state==InstanceState::Running?QStringLiteral("color:#3FCF8E;font-size:14px;"):QStringLiteral("color:palette(text);font-size:14px;"));
+            auto* textLayout=new QVBoxLayout;textLayout->setSpacing(3);
+            auto* name=new QLabel(instance.name,rowWidget);name->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:palette(window-text);"));
+            auto* details=new QLabel(coreTypeName(instance.coreType)+QStringLiteral(" · ")+outbound,rowWidget);details->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
+            auto* port=new QLabel(QStringLiteral(":%1").arg(instance.socksPort),rowWidget);port->setStyleSheet(QStringLiteral("font-family:'JetBrains Mono',monospace;font-size:11px;color:palette(link);"));
+            textLayout->addWidget(name);textLayout->addWidget(details);
+            rowLayout->addWidget(dot);rowLayout->addLayout(textLayout,1);rowLayout->addWidget(port);
+            rowWidget->setStyleSheet(QStringLiteral("background:transparent;"));
+            for(auto* label:rowWidget->findChildren<QLabel*>())label->setAttribute(Qt::WA_TransparentForMouseEvents);
+            instanceListWidget_->setItemWidget(item,rowWidget);
+            if(instance.id==selected)instanceListWidget_->setCurrentItem(item);
+        }
+        if(!instanceListWidget_->currentItem()&&instanceListWidget_->count()>0)instanceListWidget_->setCurrentRow(0);
+    }
+    refreshInstanceDetails();
     if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(profiles.size()));if(serversSummaryLabel_)serversSummaryLabel_->setText(QString::number(serverCount));
     if(configEditorInstanceSelector_){
         const QString previous=configEditorInstanceSelector_->currentData().toString();
@@ -1640,6 +1775,9 @@ void MainWindow::refreshInstances(){
                         workspaceTabs_->setCurrentIndex(1);
                         instanceTable_->setCurrentCell(row,0);
                         instanceTable_->selectRow(row);
+                        if(instanceListWidget_)for(int itemIndex=0;itemIndex<instanceListWidget_->count();++itemIndex)
+                            if(instanceListWidget_->item(itemIndex)->data(Qt::UserRole).toString()==id.toString(QUuid::WithoutBraces))instanceListWidget_->setCurrentRow(itemIndex);
+                        refreshInstanceDetails();
                         return true;
                     }
                 }
@@ -3132,6 +3270,37 @@ void MainWindow::saveChainFromPage(){
     refreshProfileServers(profileId);
     for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==profileId){workspaceTabs_->setCurrentIndex(tab);break;}
     statusBar()->showMessage(QStringLiteral("Saved Proxy Chain '%1' as a Server in this Profile. Assign it to an Instance from Edit Instance.").arg(chain.name),8000);
+}
+void MainWindow::refreshInstanceDetails(){
+    auto setValue=[this](const QString& objectName,const QString& value){
+        if(auto* label=findChild<QLabel*>(objectName))label->setText(value);
+    };
+    const int row=instanceTable_?instanceTable_->currentRow():-1;
+    if(row<0||!instanceTable_->item(row,0)){
+        setValue(QStringLiteral("instanceDetailName"),QStringLiteral("Select an Instance"));
+        setValue(QStringLiteral("instanceDetailStatus"),QStringLiteral("○ STOPPED"));
+        setValue(QStringLiteral("instanceDetailCore"),QStringLiteral("—"));
+        setValue(QStringLiteral("instanceDetailProfile"),QStringLiteral("—"));
+        setValue(QStringLiteral("instanceDetailOutbound"),QStringLiteral("—"));
+        setValue(QStringLiteral("instanceDetailChain"),QStringLiteral("—"));
+        setValue(QStringLiteral("instanceDetailPorts"),QStringLiteral("—"));
+        setValue(QStringLiteral("instanceDetailAutoStart"),QStringLiteral("—"));
+        setValue(QStringLiteral("instanceDetailTraffic"),QStringLiteral("—"));
+        return;
+    }
+    const QUuid id(instanceTable_->item(row,0)->data(Qt::UserRole).toString());
+    const Instance* instance=registry_.find(id);if(!instance)return;
+    const auto traffic=trafficCounters_.value(id);
+    QString outbound=instanceTable_->item(row,3)?instanceTable_->item(row,3)->text():QStringLiteral("—");
+    setValue(QStringLiteral("instanceDetailName"),instance->name);
+    setValue(QStringLiteral("instanceDetailStatus"),instanceStateName(instance->state).toUpper());
+    setValue(QStringLiteral("instanceDetailCore"),coreTypeName(instance->coreType));
+    setValue(QStringLiteral("instanceDetailProfile"),instanceTable_->item(row,2)?instanceTable_->item(row,2)->text():QStringLiteral("—"));
+    setValue(QStringLiteral("instanceDetailOutbound"),outbound);
+    setValue(QStringLiteral("instanceDetailChain"),instance->chainServerIds.isEmpty()?QStringLiteral("Direct"):QStringLiteral("%1 ordered hops").arg(instance->chainServerIds.size()));
+    setValue(QStringLiteral("instanceDetailPorts"),QStringLiteral("SOCKS :%1  ·  HTTP :%2").arg(instance->socksPort).arg(instance->httpPort));
+    setValue(QStringLiteral("instanceDetailAutoStart"),instance->autoStart?QStringLiteral("Enabled"):QStringLiteral("Disabled"));
+    setValue(QStringLiteral("instanceDetailTraffic"),QStringLiteral("↑ %1  ·  ↓ %2").arg(formatTrafficBytes(traffic.first),formatTrafficBytes(traffic.second)));
 }
 void MainWindow::refreshConfigEditor(){
     if(!configEditorInstanceSelector_||!configEditorText_||!configEditorModeSelector_)return;
