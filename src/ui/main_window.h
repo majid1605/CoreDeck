@@ -36,6 +36,8 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QVariantList selectedPinnedServers READ selectedPinnedServers NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantMap dashboardTraffic READ dashboardTraffic NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList coreExecutables READ coreExecutables NOTIFY uiDataChanged)
+    Q_PROPERTY(QString recentEvents READ recentEvents NOTIFY uiDataChanged)
+    Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedProfileName READ selectedProfileName NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedProfileId READ selectedProfileId NOTIFY uiDataChanged)
 public:
@@ -45,6 +47,9 @@ public:
     QVariantList selectedPinnedServers() const;
     QVariantMap dashboardTraffic() const;
     QVariantList coreExecutables() const;
+    QString recentEvents() const;
+    QString currentTheme() const;
+    Q_INVOKABLE void setThemeFromUi(const QString& theme);
     Q_INVOKABLE void openCoreManagerDialogFromUi();
     Q_INVOKABLE bool reorderPinnedServersFromUi(const QVariantList& orderedIds);
     QString selectedProfileName() const;

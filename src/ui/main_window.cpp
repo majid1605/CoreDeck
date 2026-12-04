@@ -4179,6 +4179,12 @@ QVariantList MainWindow::dashboardInstances() const {
         item.insert(QStringLiteral("socksPort"), instance.socksPort);
         item.insert(QStringLiteral("httpPort"), instance.httpPort);
         item.insert(QStringLiteral("autoStart"), instance.autoStart);
+        const auto rates = trafficRates_.value(instance.id);
+        const auto totals = trafficCounters_.value(instance.id);
+        item.insert(QStringLiteral("uploadRate"), QVariant::fromValue(rates.first));
+        item.insert(QStringLiteral("downloadRate"), QVariant::fromValue(rates.second));
+        item.insert(QStringLiteral("uploadedBytes"), QVariant::fromValue(totals.first));
+        item.insert(QStringLiteral("downloadedBytes"), QVariant::fromValue(totals.second));
         result.append(item);
     }
     return result;
@@ -4290,6 +4296,22 @@ QVariantList MainWindow::selectedPinnedServers() const {
         result.append(item);
     }
     return result;
+}
+QString MainWindow::recentEvents() const {
+    return dashboardRecentEvents_ ? dashboardRecentEvents_->toPlainText() : QString();
+}
+QString MainWindow::currentTheme() const {
+    return QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("graphite")).toString();
+}
+void MainWindow::setThemeFromUi(const QString& themeValue) {
+    const QString theme = themeValue.trimmed().toLower();
+    static const QSet<QString> supported{QStringLiteral("graphite"),QStringLiteral("midnight-navy"),QStringLiteral("light"),QStringLiteral("paper-light"),QStringLiteral("sand-light"),QStringLiteral("system")};
+    if (!supported.contains(theme)) return;
+    QSettings settings;
+    settings.setValue(QStringLiteral("ui/theme"), theme);
+    QApplication::setPalette(coreDeckPalette(theme));
+    refreshJsonHighlighters(this);
+    emit uiDataChanged();
 }
 QVariantList MainWindow::coreExecutables() const {
     QVariantList result;
