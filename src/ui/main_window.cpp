@@ -604,11 +604,16 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     auto* generalSettingsAction=settingsMenu->addAction(QStringLiteral("General Settings…"));
     connect(generalSettingsAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(7);});
     // Keep the visible menu order predictable and consistent across platforms.
-    const QList<QMenu*> orderedMenus{addMenu,fileMenu,editMenu,viewMenu,profileMenu,instancesMenu,toolsMenu,settingsMenu,helpMenu};
+    const QList<QMenu*> orderedMenus{fileMenu,editMenu,viewMenu,windowMenu,profileMenu,instancesMenu,subscriptionMenu,toolsMenu,settingsMenu,helpMenu,addMenu};
     for(auto* menu:orderedMenus)menuBar()->removeAction(menu->menuAction());
     for(auto* menu:orderedMenus)menuBar()->addMenu(menu);
+    menuBar()->setNativeMenuBar(false);menuBar()->setFixedHeight(34);menuBar()->show();
 
-    menuBar()->hide();
+    auto* windowMenu=menuBar()->addMenu(QStringLiteral("Window"));
+    auto* minimizeWindowAction=windowMenu->addAction(QStringLiteral("Minimize"));connect(minimizeWindowAction,&QAction::triggered,this,&QWidget::showMinimized);
+    auto* maximizeWindowAction=windowMenu->addAction(QStringLiteral("Maximize"));connect(maximizeWindowAction,&QAction::triggered,this,&QWidget::showMaximized);
+    auto* restoreWindowAction=windowMenu->addAction(QStringLiteral("Restore"));connect(restoreWindowAction,&QAction::triggered,this,&QWidget::showNormal);
+    windowMenu->addSeparator();auto* closeWindowAction=windowMenu->addAction(QStringLiteral("Close Window"));connect(closeWindowAction,&QAction::triggered,this,&QWidget::close);
     workspaceTabs_=new QTabWidget(this);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<10)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);const auto capabilities=profileContextCapabilities(profileRepository_.get(),activeProfileId());const auto actions=ui::addProfileContextActions(menu,capabilities.first,capabilities.second);const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==actions.open)return;else if(selected==actions.rename)editSelectedProfile();else if(selected==actions.remove)deleteSelectedProfile();else if(selected==actions.testServers)testAllServerLatencies(activeProfileId());else if(selected==actions.testTunnels)testAllServerTunnels(activeProfileId());else if(selected==actions.duplicate)duplicateSelectedProfile();else if(selected==actions.addServer)addServer();else if(selected==actions.refreshSubscriptions)refreshSubscriptions();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);const Instance* contextInstance=registry_.find(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString()));if(!contextInstance)return;const auto actions=ui::addInstanceContextActions(menu,*contextInstance);auto* start=actions.start;auto* stop=actions.stop;auto* restart=actions.restart;auto* edit=actions.edit;auto* duplicate=actions.duplicate;auto* logs=actions.logs;auto* dns=actions.dnsRouting;auto* autoStart=actions.autoStart;auto* remove=actions.remove;const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
     auto* dashboardLayout=new QVBoxLayout(dashboardPage);
     dashboardLayout->setContentsMargins(28,32,28,32);
@@ -721,7 +726,34 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     addCoreStatus(QStringLiteral("sing-box"),SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath()));
     auto* coreManagerButton=new QPushButton(QStringLiteral("Open Core Manager"),coreCard);
     connect(coreManagerButton,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(4);});coreLayout->addWidget(coreManagerButton);
-    dashboardLayout->addWidget(coreCard);
+
+    auto* dashboardBottomRow=new QHBoxLayout;dashboardBottomRow->setSpacing(12);
+    auto* recentEventsCard=new QFrame(dashboardPage);recentEventsCard->setObjectName(QStringLiteral("summaryCard"));
+    auto* recentEventsLayout=new QVBoxLayout(recentEventsCard);recentEventsLayout->setContentsMargins(15,12,15,12);recentEventsLayout->setSpacing(7);
+    auto* recentEventsTitle=new QLabel(QStringLiteral("RECENT EVENTS"),recentEventsCard);
+    recentEventsTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
+    dashboardRecentEvents_=new QPlainTextEdit(recentEventsCard);dashboardRecentEvents_->setReadOnly(true);
+    dashboardRecentEvents_->setMaximumHeight(112);dashboardRecentEvents_->setMinimumHeight(92);
+    dashboardRecentEvents_->setLineWrapMode(QPlainTextEdit::WidgetWidth);dashboardRecentEvents_->setPlaceholderText(QStringLiteral("Instance and Profile activity will appear here."));
+    recentEventsLayout->addWidget(recentEventsTitle);recentEventsLayout->addWidget(dashboardRecentEvents_);
+    dashboardBottomRow->addWidget(recentEventsCard,2);
+
+    auto* systemProxyCard=new QFrame(dashboardPage);systemProxyCard->setObjectName(QStringLiteral("summaryCard"));
+    auto* systemProxyLayout=new QVBoxLayout(systemProxyCard);systemProxyLayout->setContentsMargins(15,12,15,12);systemProxyLayout->setSpacing(8);
+    auto* systemProxyTitle=new QLabel(QStringLiteral("SYSTEM PROXY"),systemProxyCard);
+    systemProxyTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
+    auto* systemProxyStatus=new QLabel(QStringLiteral("Not configured"),systemProxyCard);
+    systemProxyStatus->setObjectName(QStringLiteral("systemProxyStatus"));
+    systemProxyStatus->setStyleSheet(QStringLiteral("font-size:15px;font-weight:700;color:#D5A85A;"));
+    auto* systemProxyDescription=new QLabel(QStringLiteral("System-wide routing is not enabled. Instance-local SOCKS and HTTP ports remain available."),systemProxyCard);
+    systemProxyDescription->setWordWrap(true);systemProxyDescription->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);"));
+    auto* systemProxySettingsButton=new QPushButton(QStringLiteral("Open Network Settings"),systemProxyCard);
+    connect(systemProxySettingsButton,&QPushButton::clicked,this,[this]{workspaceTabs_->setCurrentIndex(7);});
+    systemProxyLayout->addWidget(systemProxyTitle);systemProxyLayout->addWidget(systemProxyStatus);
+    systemProxyLayout->addWidget(systemProxyDescription,1);systemProxyLayout->addWidget(systemProxySettingsButton);
+    dashboardBottomRow->addWidget(systemProxyCard,1);
+    dashboardBottomRow->addWidget(coreCard,1);
+    dashboardLayout->addLayout(dashboardBottomRow);
 
     workspaceTabs_->addTab(dashboardPage,QStringLiteral("Dashboard"));
 
@@ -1748,6 +1780,15 @@ void MainWindow::refreshInstances(){
     refreshInstanceDetails();
     if(auto* caption=findChild<QLabel*>(QStringLiteral("sidebarRunningCaption")))caption->setText(QStringLiteral("%1 / %2 instances running").arg(runningCount).arg(list.size()));
     if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(serverCount));if(serversSummaryLabel_)serversSummaryLabel_->setText(formatTrafficBytes(dailyTrafficTotals_.first+dailyTrafficTotals_.second));
+    if(dashboardRecentEvents_){
+        QFile eventFile(StoragePaths::dataDirectory()+QStringLiteral("/coredeck.log"));
+        if(eventFile.open(QIODevice::ReadOnly|QIODevice::Text)){
+            QByteArray eventBytes=eventFile.readAll();if(eventBytes.size()>16*1024)eventBytes=eventBytes.right(16*1024);
+            QStringList eventLines=QString::fromUtf8(eventBytes).split(QLatin1Char('\n'),Qt::SkipEmptyParts);
+            if(eventLines.size()>5)eventLines=eventLines.mid(eventLines.size()-5);
+            dashboardRecentEvents_->setPlainText(eventLines.join(QLatin1Char('\n')));
+        }else dashboardRecentEvents_->setPlainText(QStringLiteral("No CoreDeck events have been recorded yet."));
+    }
     if(configEditorInstanceSelector_){
         const QString previous=configEditorInstanceSelector_->currentData().toString();
         const QSignalBlocker blocker(configEditorInstanceSelector_);
@@ -3020,7 +3061,7 @@ void MainWindow::addServer(const QString& protocol){
     }
     if(!profileRepository_->saveServer(server)){QMessageBox::warning(this,QStringLiteral("Cannot save Server"),profileRepository_->lastError());return;}
     appendCoreDeckEvent(QStringLiteral("Server '%1' added to Profile %2").arg(server.name).arg(pid.toString(QUuid::WithoutBraces)));
-    refreshProfileServers(pid);
+    refreshProfileServers(pid);refreshInstances();
 }
 void MainWindow::copySelectedServer(){
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;auto* table=profileTables_.value(pid.toString(QUuid::WithoutBraces),nullptr);if(!table)return;
@@ -3661,6 +3702,7 @@ void MainWindow::saveConfigEditor(bool restart){
         QMessageBox::critical(this,QStringLiteral("Save failed"),file.errorString());return;
     }
     appendCoreDeckEvent(QStringLiteral("Config override saved for Instance '%1'").arg(instance->name));
+    refreshInstances();
     if(configEditorStatus_)configEditorStatus_->setText(QStringLiteral("VALID · raw override saved atomically."));
     if(restart&&instance->state!=InstanceState::Stopped&&instance->state!=InstanceState::Failed){
         for(int row=0;row<instanceTable_->rowCount();++row)
