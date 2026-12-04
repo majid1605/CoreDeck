@@ -3185,7 +3185,59 @@ void MainWindow::exportProxyChain(const QUuid& profileId,const QUuid& chainId){
 void MainWindow::exportProxyChainFromUi(const QString& profileValue, const QString& chainValue) {
     exportProxyChain(QUuid(profileValue), QUuid(chainValue));
 }
-void MainWindow::importProxyChainFromUi() { importProxyChain(); }
+void MainWindow::importProxyChainFromUi() { emit uiDataChanged(); }
+bool MainWindow::importProxyChainFromFile(const QString& urlOrPath) {
+    const QUuid profileId = qmlSelectedProfileId_;
+    if (profileId.isNull() || !profileRepository_) {
+        proxyChainStatus_ = QStringLiteral("Open the destination Profile before importing a Proxy Chain.");
+        emit uiDataChanged(); return false;
+    }
+    const QUrl url(urlOrPath);
+    const QString path = url.isLocalFile() ? url.toLocalFile() : urlOrPath;
+    QFileInfo info(path);
+    if (!info.exists() || !info.isFile() || info.size() > 4 * 1024 * 1024) {
+        proxyChainStatus_ = QStringLiteral("Select a readable Proxy Chain archive smaller than 4 MiB.");
+        emit uiDataChanged(); return false;
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        proxyChainStatus_ = file.errorString(); emit uiDataChanged(); return false;
+    }
+    const QByteArray payload = file.readAll();
+    QJsonParseError parseError;
+    const auto archive = QJsonDocument::fromJson(payload, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !archive.isObject()) {
+        proxyChainStatus_ = QStringLiteral("Invalid Proxy Chain JSON: ") + parseError.errorString();
+        emit uiDataChanged(); return false;
+    }
+    QUuid importedId;
+    if (!profileRepository_->importChain(profileId, archive, &importedId)) {
+        proxyChainStatus_ = profileRepository_->lastError(); emit uiDataChanged(); return false;
+    }
+    refreshProfileServers(profileId);
+    proxyChainStatus_ = QStringLiteral("Proxy Chain imported with all required Hop dependencies.");
+    emit uiDataChanged();
+    return true;
+}
+bool MainWindow::exportProxyChainToFile(const QString& profileValue, const QString& chainValue, const QString& urlOrPath) {
+    const QUuid profileId(profileValue), chainId(chainValue);
+    if (!profileRepository_ || profileId.isNull() || chainId.isNull()) return false;
+    const QUrl url(urlOrPath);
+    const QString path = url.isLocalFile() ? url.toLocalFile() : urlOrPath;
+    if (path.isEmpty()) return false;
+    const auto archive = profileRepository_->exportChain(profileId, chainId);
+    if (!archive.isObject()) { proxyChainStatus_ = profileRepository_->lastError(); emit uiDataChanged(); return false; }
+    QString chainName = QStringLiteral("proxy-chain");
+    for (const auto& server : profileRepository_->servers(profileId)) if (server.id == chainId) { chainName = server.name; break; }
+    const QByteArray payload = archive.toJson(QJsonDocument::Indented);
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(payload) != payload.size() || !file.commit()) {
+        proxyChainStatus_ = file.errorString(); file.cancelWriting(); emit uiDataChanged(); return false;
+    }
+    proxyChainStatus_ = QStringLiteral("Exported '%1' with %2 Hop dependencies.").arg(chainName).arg(archive.object().value(QStringLiteral("hops")).toArray().size());
+    emit uiDataChanged();
+    return true;
+}
 void MainWindow::importProxyChain(){
     const QUuid profileId=activeProfileId();
     if(profileId.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open the destination Profile before importing a Proxy Chain."));return;}
