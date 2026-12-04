@@ -8,7 +8,7 @@ Dialog {
     anchors.centerIn: Overlay.overlay
     width: Math.min(920, parent ? parent.width - 40 : 920)
     height: Math.min(820, parent ? parent.height - 40 : 820)
-    title: editingServerId.length ? "Edit server" : "Add server"
+    title: editingServerId.length ? "Edit server" : (chainType ? "New chain" : "Add server")
     property string protocol: "vless"
     property string editingServerId: ""
     property var localHopDialog: null
@@ -96,7 +96,7 @@ Dialog {
     function openForCreate(type) {
         protocol = type
         editingServerId = ""
-        nameField.text = type.toUpperCase() + " Server"
+        nameField.text = type === "chain" ? "New chain" : type.toUpperCase() + " Server"
         addressField.text = ""
         portField.text = type === "socks" ? "1080" : (type === "http" ? "8080" : (type === "wireguard" ? "51820" : "443"))
         loadSettings(templateFor(type))
@@ -134,7 +134,7 @@ Dialog {
             Layout.topMargin: 20
             ColumnLayout {
                 spacing: 3
-                Label { text: root.editingServerId.length ? "Edit " + root.protocol.toUpperCase() + " server" : "New " + root.protocol.toUpperCase() + " server"; color: root.primaryText; font.pixelSize: 20; font.bold: true }
+                Label { text: root.editingServerId.length ? (root.chainType ? "Edit chain" : "Edit " + root.protocol.toUpperCase() + " server") : (root.chainType ? "New chain" : "New " + root.protocol.toUpperCase() + " server"); color: root.primaryText; font.pixelSize: 20; font.bold: true }
                 Label { text: "to profile " + coreDeck.selectedProfileName + " · Manual servers"; color: root.mutedText; font.pixelSize: 12 }
             }
             Item { Layout.fillWidth: true }
