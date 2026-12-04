@@ -11,6 +11,7 @@ Dialog {
     title: editingServerId.length ? "Edit server" : "Add server"
     property string protocol: "vless"
     property string editingServerId: ""
+    property var localHopDialog: null
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
     property bool showRawJson: false
     property var settingsModel: []
@@ -325,7 +326,7 @@ Dialog {
                 Layout.fillWidth: true
                 Button {
                     text: "+ Local SOCKS / HTTP hop…"
-                    onClicked: localHopDialog.openForCreate()
+                    onClicked: if (root.localHopDialog) root.localHopDialog.openForCreate()
                 }
                 Item { Layout.fillWidth: true }
             }
