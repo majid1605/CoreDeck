@@ -166,8 +166,8 @@ Item {
             }
             Menu {
                 title: "Profiles"
-                MenuItem { text: "Create Profile"; onTriggered: coreDeck.addProfileFromUi() }
-                MenuItem { text: "Rename Active Profile"; onTriggered: coreDeck.renameProfileFromUi(coreDeck.selectedProfileId) }
+                MenuItem { text: "Create Profile"; onTriggered: window.createProfile() }
+                MenuItem { text: "Rename Active Profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
                 MenuItem { text: "Duplicate Active Profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
                 MenuItem { text: "Delete Active Profile"; onTriggered: window.confirmDeleteProfile(coreDeck.selectedProfileId) }
                 MenuSeparator {}
@@ -176,7 +176,7 @@ Item {
             Menu {
                 title: "Instances"
                 MenuItem { text: "Add Instance"; onTriggered: coreDeck.addInstanceFromUi() }
-                MenuItem { text: "Edit Selected Instance"; onTriggered: coreDeck.editInstanceFromUi(coreDeck.selectedInstanceId) }
+                MenuItem { text: "Edit Selected Instance"; onTriggered: window.editInstance(coreDeck.selectedInstanceId) }
                 MenuItem { text: "Duplicate Selected Instance"; onTriggered: coreDeck.duplicateInstanceFromUi(coreDeck.selectedInstanceId) }
                 MenuItem { text: "Delete Selected Instance"; onTriggered: coreDeck.removeInstanceFromUi(coreDeck.selectedInstanceId) }
                 MenuSeparator {}
@@ -333,7 +333,7 @@ Item {
                             Menu {
                                 id: profileMenu
                                 MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
-                                MenuItem { text: "Rename Profile"; onTriggered: coreDeck.renameProfileFromUi(modelData.id) }
+                                MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
                                 MenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
                                 MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
                                 MenuSeparator {}
@@ -763,9 +763,9 @@ Item {
                     Menu {
                         id: profileContextMenu
                         MenuItem { text: "Rename profile"; onTriggered: coreDeck.renameProfileFromUi(coreDeck.selectedProfileId) }
-                        MenuItem { text: "Duplicate profile"; onTriggered: coreDeck.duplicateProfileFromUi(coreDeck.selectedProfileId) }
+                        MenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
                         MenuSeparator {}
-                        MenuItem { text: "Delete profile"; onTriggered: coreDeck.deleteProfileFromUi(coreDeck.selectedProfileId) }
+                        MenuItem { text: "Delete profile"; onTriggered: window.confirmDeleteProfile(coreDeck.selectedProfileId) }
                     }
                 }
                 ColumnLayout {
