@@ -92,6 +92,9 @@ set_source_files_properties(
 set_source_files_properties(
     src/ui/qml/ServerTypeDialog.qml PROPERTIES QT_RESOURCE_ALIAS ServerTypeDialog.qml
 )
+set_source_files_properties(
+    src/ui/qml/ChainBuilderDialog.qml PROPERTIES QT_RESOURCE_ALIAS ChainBuilderDialog.qml
+)
 
 qt_add_qml_module(coredeck
     URI CoreDeck
@@ -100,6 +103,7 @@ qt_add_qml_module(coredeck
         src/ui/qml/Main.qml
         src/ui/qml/InstanceCard.qml
         src/ui/qml/ServerTypeDialog.qml
+        src/ui/qml/ChainBuilderDialog.qml
 )
 
 # The application loads the SQLite driver and platform integration dynamically.

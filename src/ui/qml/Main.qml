@@ -245,8 +245,12 @@ Item {
     }
     ServerTypeDialog {
         id: serverTypeDialog
-        onTypeSelected: function(type) { coreDeck.addServerFromUi(type) }
+        onTypeSelected: function(type) {
+            if (type === "chain") chainBuilderDialog.open()
+            else coreDeck.addServerFromUi(type)
+        }
     }
+    ChainBuilderDialog { id: chainBuilderDialog }
     Connections {
         target: coreDeck
         function onUiDataChanged() { }

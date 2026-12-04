@@ -4238,6 +4238,46 @@ void MainWindow::toggleServerPinnedFromUi(const QString& profileValue, const QSt
 void MainWindow::testServerFromUi(const QString& profileValue, const QString& serverValue) {
     testServerLatency(QUuid(profileValue), QUuid(serverValue));
 }
+bool MainWindow::saveChainFromUi(const QString& name, const QVariantList& orderedHopIds) {
+    const QUuid profileId = qmlSelectedProfileId_;
+    const QString chainName = name.trimmed();
+    if (!profileRepository_ || profileId.isNull()) {
+        QMessageBox::information(this, QStringLiteral("Select Profile"), QStringLiteral("Open a Profile before creating a Proxy Chain."));
+        return false;
+    }
+    if (chainName.isEmpty() || orderedHopIds.size() < 2) {
+        QMessageBox::warning(this, QStringLiteral("Proxy Chain"), QStringLiteral("Enter a name and select at least two enabled servers."));
+        return false;
+    }
+    const auto available = profileRepository_->servers(profileId);
+    QSet<QUuid> unique;
+    QJsonArray serverIds;
+    for (const auto& value : orderedHopIds) {
+        const QUuid id(value.toString());
+        const auto found = std::find_if(available.cbegin(), available.cend(), [&](const Server& server) { return server.id == id; });
+        if (id.isNull() || unique.contains(id) || found == available.cend() || !found->enabled ||
+            found->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+            QMessageBox::warning(this, QStringLiteral("Proxy Chain"), QStringLiteral("A selected Hop is duplicated, missing, disabled or is itself a Chain."));
+            return false;
+        }
+        unique.insert(id);
+        serverIds.append(id.toString(QUuid::WithoutBraces));
+    }
+    Server chain;
+    chain.profileId = profileId;
+    chain.name = chainName;
+    chain.protocol = QStringLiteral("chain");
+    chain.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"), serverIds}}).toJson(QJsonDocument::Compact));
+    if (!profileRepository_->saveServer(chain)) {
+        QMessageBox::warning(this, QStringLiteral("Cannot save Proxy Chain"), profileRepository_->lastError());
+        return false;
+    }
+    appendCoreDeckEvent(QStringLiteral("Proxy Chain '%1' added with %2 ordered Hops").arg(chainName).arg(serverIds.size()));
+    refreshProfileServers(profileId);
+    refreshInstances();
+    emit uiDataChanged();
+    return true;
+}
 QString MainWindow::selectedProfileName() const {
     if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return {};
     for (const auto& profile : profileRepository_->profiles())
