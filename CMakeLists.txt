@@ -101,6 +101,9 @@ set_source_files_properties(
 set_source_files_properties(
     src/ui/qml/LocalHopDialog.qml PROPERTIES QT_RESOURCE_ALIAS LocalHopDialog.qml
 )
+set_source_files_properties(
+    src/ui/qml/ImportServersDialog.qml PROPERTIES QT_RESOURCE_ALIAS ImportServersDialog.qml
+)
 
 qt_add_qml_module(coredeck
     URI CoreDeck
@@ -112,6 +115,7 @@ qt_add_qml_module(coredeck
         src/ui/qml/ChainBuilderDialog.qml
         src/ui/qml/ServerEditorDialog.qml
         src/ui/qml/LocalHopDialog.qml
+        src/ui/qml/ImportServersDialog.qml
 )
 
 # The application loads the SQLite driver and platform integration dynamically.
