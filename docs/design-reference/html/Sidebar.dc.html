@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CoreDeck · Sidebar</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<nav aria-label="Main" style="{{ s.root }}">
+  <div style="{{ s.card }}">
+    <div style="display:flex;align-items:center;font-size:11px;font-weight:700;letter-spacing:.06em;color:{{ c.muted }}">FOCUSED INSTANCE<div style="flex:1"></div><span style="color:{{ c.success }}">● RUNNING</span></div>
+    <label style="display:flex;flex-direction:column"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Focused instance</span><select style="{{ s.select }}"><option>Brave · Xray</option><option>Mozilla · Xray</option><option>Iron · sing-box</option></select></label>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:{{ c.text2 }}">SOCKS 10808 · HTTP 10809</div>
+    <div style="display:flex;gap:6px"><button type="button" style="{{ s.btnGhost }}">Start</button><button type="button" style="{{ s.btnDanger }}">Stop</button><button type="button" aria-label="Restart" style="{{ s.btnIcon }}">↻</button></div>
+  </div>
+  <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3"><div style="display:flex;flex-direction:column;gap:2px"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:{{ c.muted }};padding:0 12px 6px">{{ g.title }}</div><sc-for list="{{ g.items }}" as="item" hint-placeholder-count="4"><a href="{{ item.href }}" style="{{ item.style }}"><span>{{ item.label }}</span><span style="font-size:11px;color:{{ c.muted }}">{{ item.badge }}</span></a></sc-for></div></sc-for>
+  <div style="flex:1"></div><div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;gap:8px"><button type="button" style="{{ s.btnSuccess }}">Start all</button><button type="button" style="{{ s.btnDanger }}">Stop all</button></div><div style="font-size:11px;color:{{ c.muted }};text-align:center">2 / 3 instances running</div></div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["dashboard","instances","traffic","logs","profiles","config","cores","settings","themes"],"default":"dashboard"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":240,"height":944}}'>
+class Component extends DCLogic {
+ renderVals() {
+  var active=this.props.active??'dashboard', light=(this.props.theme??'dark')==='light';
+  var c=light?{side:'#FFFFFF',surface:'#F7F8FA',sunken:'#FFFFFF',border:'#E1E5EB',strong:'#CDD3DB',text:'#12161D',text2:'#3B4350',muted:'#5E6875',accentText:'#2556CC',soft:'rgba(47,107,239,0.10)',softRing:'rgba(47,107,239,0.35)',success:'#0F7F50',successBg:'#E6F6EE',successBd:'#A9DEC3',danger:'#C9302C',dangerBg:'#FDECEC',dangerBd:'#F2B8B6'}:{side:'#0E1218',surface:'#12161D',sunken:'#0B0E13',border:'#222934',strong:'#2A313C',text:'#E6EAF0',text2:'#B4BCC8',muted:'#8B95A3',accentText:'#8FB0FF',soft:'rgba(91,140,255,0.16)',softRing:'rgba(91,140,255,0.35)',success:'#3FCF8E',successBg:'#12261D',successBd:'#2D5A45',danger:'#F59A9A',dangerBg:'#261414',dangerBd:'#5A2D2D'};
+  var btn='flex:1;height:36px;border-radius:8px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;';
+  var s={root:'width:100%;min-height:944px;height:100%;box-sizing:border-box;background:'+c.side+';border-right:1px solid '+c.border+';padding:16px 14px;display:flex;flex-direction:column;gap:18px;font-family:Inter,system-ui,sans-serif;color:'+c.text,card:'background:'+c.surface+';border:1px solid '+c.border+';border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px',select:'height:38px;border-radius:8px;border:1px solid '+c.strong+';background:'+c.sunken+';color:'+c.text+';font-family:inherit;font-size:14px;padding:0 10px',btnGhost:btn+'border:1px solid '+c.strong+';background:transparent;color:'+c.muted,btnDanger:btn+'border:1px solid '+c.dangerBd+';background:'+c.dangerBg+';color:'+c.danger,btnSuccess:btn+'border:1px solid '+c.successBd+';background:'+c.successBg+';color:'+c.success,btnIcon:'width:40px;height:36px;border-radius:8px;border:1px solid '+c.strong+';background:transparent;color:'+c.text};
+  var base='display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:13.5px;';
+  var mk=list=>list.map(i=>{var on=i.id===active;return{href:i.href,label:i.label,badge:i.badge||'',style:base+(on?'font-weight:600;color:'+c.text+';background:'+c.soft+';box-shadow:inset 0 0 0 1px '+c.softRing:'font-weight:500;color:'+c.text2+';background:transparent')}});
+  return{c:c,s:s,groups:[
+   {title:'RUNTIME',items:mk([{id:'dashboard',label:'Dashboard',href:'Main.dc.html'},{id:'instances',label:'Instances',href:'Instances.dc.html',badge:'3'},{id:'traffic',label:'Traffic Monitor',href:'Traffic.dc.html'},{id:'logs',label:'Logs',href:'Logs.dc.html'}])},
+   {title:'CONFIGURE',items:mk([{id:'profiles',label:'Profiles & Servers',href:'Profiles.dc.html',badge:'3'},{id:'config',label:'Config Editor',href:'ConfigEditor.dc.html'},{id:'cores',label:'Core Manager',href:'CoreManager.dc.html'}])},
+   {title:'APP',items:mk([{id:'settings',label:'Settings',href:'Settings.dc.html'},{id:'themes',label:'Appearance',href:'Themes.dc.html'}])}
+  ]};
+ }
+}
+</script>
+</body>
+</html>
