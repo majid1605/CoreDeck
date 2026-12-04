@@ -106,7 +106,7 @@ public:
     Q_INVOKABLE void editInstanceDnsFromUi(const QString& id);
     Q_INVOKABLE void renameProfileFromUi(const QString& id);
     Q_INVOKABLE void duplicateProfileFromUi(const QString& id);
-    Q_INVOKABLE void deleteProfileFromUi(const QString& id);
+    Q_INVOKABLE bool deleteProfileFromUi(const QString& id);
     Q_INVOKABLE void testProfileFromUi(const QString& id);
     Q_INVOKABLE void startWindowDrag();
     Q_INVOKABLE void startWindowResize(int edge);
