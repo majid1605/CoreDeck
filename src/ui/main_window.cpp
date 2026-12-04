@@ -4724,9 +4724,44 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("chain"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0);
         item.insert(QStringLiteral("subscription"), !server.subscriptionId.isNull());
         item.insert(QStringLiteral("subscriptionId"), server.subscriptionId.toString(QUuid::WithoutBraces));
+        const QJsonObject protocolSettings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+        const QString transport = protocolSettings.value(QStringLiteral("net")).toString(QStringLiteral("raw"));
+        const QString security = protocolSettings.value(QStringLiteral("security")).toString(QStringLiteral("none"));
+        item.insert(QStringLiteral("transport"), transport);
+        item.insert(QStringLiteral("security"), security);
+        item.insert(QStringLiteral("transportSecurity"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
+            ? QStringLiteral("—") : transport + QStringLiteral(" · ") + security.toUpper());
+        item.insert(QStringLiteral("ping"), QStringLiteral("—"));
         result.append(item);
     }
     return result;
+}
+void MainWindow::selectServerForInstanceFromUi(const QString& instanceValue, const QString& serverValue) {
+    const QUuid instanceId(instanceValue), serverId(serverValue);
+    const Instance* current = registry_.find(instanceId);
+    if (!current || serverId.isNull() || !profileRepository_ || !repository_) return;
+    if (current->profileId != qmlSelectedProfileId_) return;
+    const auto servers = profileRepository_->servers(current->profileId);
+    const auto selected = std::find_if(servers.cbegin(), servers.cend(), [&](const Server& server) {
+        return server.id == serverId && server.enabled;
+    });
+    if (selected == servers.cend()) return;
+    if (current->serverId == serverId) return;
+    const bool wasRunning = current->state == InstanceState::Running;
+    Instance updated = *current;
+    updated.serverId = serverId;
+    updated.chainServerIds.clear();
+    QString error;
+    if (!registry_.update(updated, &error) || !repository_->save(updated)) {
+        appendCoreDeckEvent(QStringLiteral("Could not select server: %1").arg(error.isEmpty() ? repository_->lastError() : error));
+        return;
+    }
+    qmlSelectedInstanceId_ = instanceId;
+    refreshInstances();
+    refreshInstanceDetails();
+    appendCoreDeckEvent(QStringLiteral("Selected %1 for Instance %2").arg(selected->name, updated.name));
+    emit uiDataChanged();
+    if (wasRunning) restartInstanceFromUi(instanceId.toString(QUuid::WithoutBraces));
 }
 QString MainWindow::selectedProfileId() const { return qmlSelectedProfileId_.toString(QUuid::WithoutBraces); }
 QString MainWindow::selectedInstanceId() const {
