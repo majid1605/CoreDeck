@@ -28,6 +28,8 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Sql Network Test Quick QuickControls2)
+# Keep QML module resources under the stable :/qt/qml/<URI>/ prefix used by QQuickView.
+qt_policy(SET QTP0001 NEW)
 # Wayland shell integrations are separate Qt plugins. Load the optional module
 # when present so the deployment tool can import and bundle xdg-shell alongside
 # the Wayland QPA platform plugin. Windows and X11-only builds remain supported.
