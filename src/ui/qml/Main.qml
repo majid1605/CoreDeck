@@ -961,7 +961,7 @@ Item {
                                     Layout.leftMargin: 14
                                     Layout.rightMargin: 10
                                     Text { text: "config.json"; color: textPrimary; font.family: "monospace"; font.pixelSize: 12 }
-                                    Rectangle { radius: 5; color: surface2; border.color: line; height: 22; width: 116
+                                    Rectangle { radius: 5; color: panel; border.color: line; height: 22; width: 116
                                         Text { anchors.centerIn: parent; text: window.configEditorSelectedMode === "raw" ? "RAW OVERRIDE" : "GENERATED · READ-ONLY"; color: textMuted; font.pixelSize: 8; font.bold: true }
                                     }
                                     Item { Layout.fillWidth: true }
