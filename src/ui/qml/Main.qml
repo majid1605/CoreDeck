@@ -47,6 +47,8 @@ Item {
         loadedInstanceId = data.id
         instanceNameField.text = data.name
         profileField.currentIndex = coreDeck.profiles.findIndex(function(profile) { return profile.id === data.profileId })
+        coreDeck.selectProfileForInstanceFromUi(data.profileId)
+        serverField.currentIndex = coreDeck.selectedProfileServers.findIndex(function(server) { return server.id === data.serverId })
         coreField.currentIndex = data.core === "sing-box" ? 1 : 0
         socksPortField.text = String(data.socksPort)
         httpPortField.text = String(data.httpPort)
@@ -721,7 +723,7 @@ Item {
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: "PROFILE (SERVERS + ROUTING)"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                        ComboBox { id: profileField; Layout.fillWidth: true; model: coreDeck.profiles; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No Profile assigned"; enabled: !coreDeck.selectedInstanceData.running }
+                                        ComboBox { id: profileField; Layout.fillWidth: true; model: coreDeck.profiles; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No Profile assigned"; enabled: !coreDeck.selectedInstanceData.running; onActivated: { coreDeck.selectProfileForInstanceFromUi(currentValue); serverField.currentIndex = -1 } }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
@@ -740,8 +742,8 @@ Item {
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        Text { text: "OUTBOUND"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                        Text { text: coreDeck.selectedInstanceData.server || "No server selected"; color: textPrimary; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                                        Text { text: "MAIN SERVER"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                        ComboBox { id: serverField; Layout.fillWidth: true; model: coreDeck.selectedProfileServers; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No outbound selected"; enabled: !coreDeck.selectedInstanceData.running && profileField.currentIndex >= 0 }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
@@ -761,7 +763,7 @@ Item {
                                         highlighted: true
                                         enabled: !coreDeck.selectedInstanceData.running
                                         onClicked: {
-                                            if (coreDeck.saveInstanceSettingsFromUi(coreDeck.selectedInstanceId, instanceNameField.text, profileField.currentValue || "", coreField.currentText, Number(socksPortField.text), Number(httpPortField.text), autoStartField.checked))
+                                            if (coreDeck.saveInstanceSettingsFromUi(coreDeck.selectedInstanceId, instanceNameField.text, profileField.currentValue || "", serverField.currentValue || "", coreField.currentText, Number(socksPortField.text), Number(httpPortField.text), autoStartField.checked))
                                                 window.loadSelectedInstance()
                                         }
                                     }
