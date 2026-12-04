@@ -4,10 +4,12 @@
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/profile_repository.h"
 #include "runtime/core_process_manager.h"
+#include <QDate>
 #include <QHash>
 #include <QByteArray>
 #include <QSet>
 #include <QQueue>
+#include <QPair>
 #include <QMainWindow>
 #include <QStringList>
 class QProcess;
