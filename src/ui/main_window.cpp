@@ -4462,12 +4462,12 @@ bool MainWindow::saveDnsRoutingFromUi(const QString& value, const QString& dnsJs
     const auto dns = QJsonDocument::fromJson(dnsJson.toUtf8(), &dnsError);
     const auto routing = QJsonDocument::fromJson(routingJson.toUtf8(), &routingError);
     if (dnsError.error != QJsonParseError::NoError || !dns.isObject()) {
-        coreManagerStatus_ = QStringLiteral("DNS JSON must be a valid JSON object: ") + dnsError.errorString();
+        dnsRoutingStatus_ = QStringLiteral("DNS JSON must be a valid JSON object: ") + dnsError.errorString();
         emit uiDataChanged();
         return false;
     }
     if (routingError.error != QJsonParseError::NoError || !routing.isArray()) {
-        coreManagerStatus_ = QStringLiteral("Routing JSON must be a valid JSON array: ") + routingError.errorString();
+        dnsRoutingStatus_ = QStringLiteral("Routing JSON must be a valid JSON array: ") + routingError.errorString();
         emit uiDataChanged();
         return false;
     }
@@ -4476,13 +4476,14 @@ bool MainWindow::saveDnsRoutingFromUi(const QString& value, const QString& dnsJs
     updated.routingRulesJson = QString::fromUtf8(routing.toJson(QJsonDocument::Compact));
     QString error;
     if (!registry_.update(updated, &error) || !repository_->save(updated)) {
-        coreManagerStatus_ = error.isEmpty() ? repository_->lastError() : error;
+        dnsRoutingStatus_ = error.isEmpty() ? repository_->lastError() : error;
         emit uiDataChanged();
         return false;
     }
-    coreManagerStatus_ = QStringLiteral("DNS and routing saved. Restart the Instance to apply changes.");
+    dnsRoutingStatus_ = QStringLiteral("DNS and routing saved. Restart the Instance to apply changes.");
     emit uiDataChanged();
     return true;
+}e;
 }
 QString MainWindow::currentTheme() const {
     return QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("graphite")).toString();
