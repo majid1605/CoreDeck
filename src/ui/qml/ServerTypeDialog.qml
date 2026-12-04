@@ -7,6 +7,7 @@ Dialog {
     modal: true
     anchors.centerIn: Overlay.overlay
     width: Math.min(920, parent ? parent.width - 40 : 920)
+    height: Math.min(820, parent ? parent.height - 40 : 820)
     title: "Add Server"
     signal typeSelected(string type)
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
@@ -42,7 +43,6 @@ Dialog {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 14
-            function unused() {}
             Label { text: "STANDARD"; color: root.mutedText; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
             Label { text: "Xray & sing-box"; color: root.mutedText; font.pixelSize: 10 }
             GridLayout {
