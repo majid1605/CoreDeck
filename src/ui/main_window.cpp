@@ -2885,7 +2885,7 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     auto* outer=new QVBoxLayout(&dialog);auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
     auto* formPage=new QWidget(scroll);auto* form=new QFormLayout(formPage);form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);scroll->setWidget(formPage);outer->addWidget(scroll,1);
     QLineEdit name(&dialog),address(&dialog);QComboBox protocol(&dialog);QSpinBox port(&dialog);
-    protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("anytls"),QStringLiteral("naive"),QStringLiteral("wireguard")});
+    protocol.addItems({QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("wireguard"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("shadowtls"),QStringLiteral("ssh")});
     name.setText(server.name);address.setText(server.address);port.setRange(1,65535);port.setValue(server.port?server.port:443);protocol.setCurrentText(server.protocol.isEmpty()?QStringLiteral("vless"):server.protocol);
     form->addRow(QStringLiteral("Name"),&name);form->addRow(QStringLiteral("Protocol"),&protocol);form->addRow(QStringLiteral("Server address"),&address);form->addRow(QStringLiteral("Port"),&port);
     QJsonParseError jsonError;const auto initialDoc=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&jsonError);const QJsonObject initial=jsonError.error==QJsonParseError::NoError&&initialDoc.isObject()?initialDoc.object():QJsonObject{};
@@ -2896,7 +2896,8 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     addText(QStringLiteral("id"),QStringLiteral("VMess UUID"),QString(),false);
     addText(QStringLiteral("password"),QStringLiteral("Password"),QString(),true);
     addText(QStringLiteral("flow"),QStringLiteral("VLESS flow"),QString());
-    addChoice(QStringLiteral("net"),QStringLiteral("Transport"),{QStringLiteral("tcp"),QStringLiteral("ws"),QStringLiteral("grpc")},QStringLiteral("tcp"));
+    addChoice(QStringLiteral("net"),QStringLiteral("Transport"),{QStringLiteral("raw"),QStringLiteral("ws"),QStringLiteral("grpc"),QStringLiteral("xhttp"),QStringLiteral("httpupgrade")},QStringLiteral("raw"));
+    addChoice(QStringLiteral("headerType"),QStringLiteral("Header type"),{QStringLiteral("none"),QStringLiteral("http")},QStringLiteral("none"));
     addChoice(QStringLiteral("security"),QStringLiteral("Transport security"),{QStringLiteral("none"),QStringLiteral("tls"),QStringLiteral("reality")},server.protocol==QStringLiteral("trojan")?QStringLiteral("tls"):QStringLiteral("none"));
     addText(QStringLiteral("sni"),QStringLiteral("SNI / Server name"),QString());
     addChoice(QStringLiteral("fp"),QStringLiteral("TLS fingerprint"),{QStringLiteral("chrome"),QStringLiteral("firefox"),QStringLiteral("safari"),QStringLiteral("edge"),QStringLiteral("randomized")},QStringLiteral("chrome"));
@@ -2914,11 +2915,14 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     addText(QStringLiteral("obfsPassword"),QStringLiteral("Hysteria2 obfuscation password"),QString(),true);
     addText(QStringLiteral("upMbps"),QStringLiteral("Hysteria2 upload Mbps"),QString());
     addText(QStringLiteral("downMbps"),QStringLiteral("Hysteria2 download Mbps"),QString());
-    addText(QStringLiteral("idleCheck"),QStringLiteral("AnyTLS idle check interval"),QStringLiteral("30s"));
-    addText(QStringLiteral("idleTimeout"),QStringLiteral("AnyTLS idle timeout"),QStringLiteral("30s"));
-    addText(QStringLiteral("minIdle"),QStringLiteral("AnyTLS minimum idle sessions"),QStringLiteral("0"));
-    addText(QStringLiteral("username"),QStringLiteral("NaiveProxy username"),QString());
-    addText(QStringLiteral("extraHeaders"),QStringLiteral("NaiveProxy extra headers (one per line)"),QString());
+    addChoice(QStringLiteral("shadowtlsVersion"),QStringLiteral("ShadowTLS version"),{QStringLiteral("3"),QStringLiteral("2"),QStringLiteral("1")},QStringLiteral("3"));
+    addText(QStringLiteral("shadowtlsPassword"),QStringLiteral("ShadowTLS password"),QString(),true);
+    addChoice(QStringLiteral("innerMethod"),QStringLiteral("Inner Shadowsocks method"),{QStringLiteral("2022-blake3-aes-128-gcm"),QStringLiteral("aes-128-gcm"),QStringLiteral("chacha20-ietf-poly1305")},QStringLiteral("2022-blake3-aes-128-gcm"));
+    addText(QStringLiteral("innerPassword"),QStringLiteral("Inner Shadowsocks password"),QString(),true);
+    addText(QStringLiteral("sshUser"),QStringLiteral("SSH user"),QStringLiteral("root"));
+    addText(QStringLiteral("sshPassword"),QStringLiteral("SSH password"),QString(),true);
+    addText(QStringLiteral("sshPrivateKeyPath"),QStringLiteral("SSH private key path"),QString(),false);
+    addText(QStringLiteral("sshHostKey"),QStringLiteral("SSH host key pin (optional)"),QString());
     addText(QStringLiteral("privateKey"),QStringLiteral("WireGuard private key (Base64)"),QString(),true);
     addText(QStringLiteral("peerPublicKey"),QStringLiteral("WireGuard peer public key (Base64)"),QString());
     addText(QStringLiteral("preSharedKey"),QStringLiteral("WireGuard pre-shared key (optional)"),QString(),true);
@@ -2927,27 +2931,26 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     addText(QStringLiteral("keepalive"),QStringLiteral("WireGuard persistent keepalive (seconds)"),QStringLiteral("25"));
     addText(QStringLiteral("mtu"),QStringLiteral("WireGuard MTU"),QStringLiteral("1408"));
     addText(QStringLiteral("reserved"),QStringLiteral("WireGuard reserved bytes (optional, 0-255)"),QString());
-    auto* naiveQuic=new QCheckBox(QStringLiteral("Use QUIC transport"),&dialog);naiveQuic->setChecked(initial.value(QStringLiteral("quic")).toBool(false));form->addRow(QString(),naiveQuic);fields.insert(QStringLiteral("quic"),naiveQuic);labels.insert(QStringLiteral("quic"),form->labelForField(naiveQuic));
     addText(QStringLiteral("aid"),QStringLiteral("Alter ID"),QStringLiteral("0"));
     addChoice(QStringLiteral("scy"),QStringLiteral("VMess encryption"),{QStringLiteral("auto"),QStringLiteral("aes-128-gcm"),QStringLiteral("chacha20-poly1305"),QStringLiteral("none")},QStringLiteral("auto"));
     addChoice(QStringLiteral("method"),QStringLiteral("Shadowsocks method"),{QStringLiteral("2022-blake3-aes-128-gcm"),QStringLiteral("2022-blake3-aes-256-gcm"),QStringLiteral("2022-blake3-chacha20-poly1305"),QStringLiteral("chacha20-ietf-poly1305"),QStringLiteral("aes-128-gcm"),QStringLiteral("aes-256-gcm")},QStringLiteral("chacha20-ietf-poly1305"));
     auto* insecure=new QCheckBox(QStringLiteral("Allow insecure TLS certificate"),&dialog);insecure->setChecked(initial.value(QStringLiteral("allowInsecure")).toBool(false));form->addRow(QString(),insecure);fields.insert(QStringLiteral("allowInsecure"),insecure);labels.insert(QStringLiteral("allowInsecure"),form->labelForField(insecure));
     const QHash<QString,QStringList> visible{
-        {QStringLiteral("vless"),{QStringLiteral("user"),QStringLiteral("flow"),QStringLiteral("net"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("pbk"),QStringLiteral("sid"),QStringLiteral("spx"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
-        {QStringLiteral("vmess"),{QStringLiteral("id"),QStringLiteral("aid"),QStringLiteral("scy"),QStringLiteral("net"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
-        {QStringLiteral("trojan"),{QStringLiteral("password"),QStringLiteral("net"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
+        {QStringLiteral("vless"),{QStringLiteral("user"),QStringLiteral("flow"),QStringLiteral("net"),QStringLiteral("headerType"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("pbk"),QStringLiteral("sid"),QStringLiteral("spx"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
+        {QStringLiteral("vmess"),{QStringLiteral("id"),QStringLiteral("aid"),QStringLiteral("scy"),QStringLiteral("net"),QStringLiteral("headerType"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
+        {QStringLiteral("trojan"),{QStringLiteral("password"),QStringLiteral("net"),QStringLiteral("headerType"),QStringLiteral("security"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("path"),QStringLiteral("host"),QStringLiteral("serviceName"),QStringLiteral("allowInsecure")}},
         {QStringLiteral("shadowsocks"),{QStringLiteral("method"),QStringLiteral("password")}},
         {QStringLiteral("socks"),{QStringLiteral("user"),QStringLiteral("password")}},
         {QStringLiteral("http"),{QStringLiteral("user"),QStringLiteral("password")}},
+        {QStringLiteral("wireguard"),{QStringLiteral("privateKey"),QStringLiteral("peerPublicKey"),QStringLiteral("preSharedKey"),QStringLiteral("localAddress"),QStringLiteral("allowedIPs"),QStringLiteral("keepalive"),QStringLiteral("mtu"),QStringLiteral("reserved")}},
         {QStringLiteral("hysteria2"),{QStringLiteral("password"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure"),QStringLiteral("obfsType"),QStringLiteral("obfsPassword"),QStringLiteral("upMbps"),QStringLiteral("downMbps")}},
         {QStringLiteral("tuic"),{QStringLiteral("uuid"),QStringLiteral("password"),QStringLiteral("congestionControl"),QStringLiteral("udpRelayMode"),QStringLiteral("zeroRtt"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure")}},
-        {QStringLiteral("anytls"),{QStringLiteral("password"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure"),QStringLiteral("idleCheck"),QStringLiteral("idleTimeout"),QStringLiteral("minIdle")}},
-        {QStringLiteral("naive"),{QStringLiteral("username"),QStringLiteral("password"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure"),QStringLiteral("quic"),QStringLiteral("extraHeaders")}},
-        {QStringLiteral("wireguard"),{QStringLiteral("privateKey"),QStringLiteral("peerPublicKey"),QStringLiteral("preSharedKey"),QStringLiteral("localAddress"),QStringLiteral("allowedIPs"),QStringLiteral("keepalive"),QStringLiteral("mtu"),QStringLiteral("reserved")}}
+        {QStringLiteral("shadowtls"),{QStringLiteral("shadowtlsVersion"),QStringLiteral("shadowtlsPassword"),QStringLiteral("innerMethod"),QStringLiteral("innerPassword"),QStringLiteral("sni"),QStringLiteral("fp"),QStringLiteral("allowInsecure")}},
+        {QStringLiteral("ssh"),{QStringLiteral("sshUser"),QStringLiteral("sshPassword"),QStringLiteral("sshPrivateKeyPath"),QStringLiteral("sshHostKey")}}
     };
     auto updateFields=[&](const QString& selected){const QStringList active=visible.value(selected);for(auto it=fields.cbegin();it!=fields.cend();++it){const bool show=active.contains(it.key());it.value()->setVisible(show);if(labels.value(it.key()))labels.value(it.key())->setVisible(show);}};
     QObject::connect(&protocol,&QComboBox::currentTextChanged,&dialog,updateFields);updateFields(protocol.currentText());
-    auto* note=new QLabel(QStringLiteral("VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP use Xray. Hysteria2, TUIC, AnyTLS and NaiveProxy require a sing-box Instance. Choose the protocol first; only its relevant settings are shown."),&dialog);note->setWordWrap(true);note->setStyleSheet(QStringLiteral("color:palette(text);"));outer->addWidget(note);
+    auto* note=new QLabel(QStringLiteral("VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP and WireGuard are available with Xray. Hysteria2, TUIC, ShadowTLS and SSH require a sing-box Instance. Only settings for the selected protocol are shown."),&dialog);note->setWordWrap(true);note->setStyleSheet(QStringLiteral("color:palette(text);"));outer->addWidget(note);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);outer->addWidget(buttons);QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     if(dialog.exec()!=QDialog::Accepted)return false;
     const QString selectedProtocol=protocol.currentText();const QString host=address.text().trimmed();const QString serverName=name.text().trimmed();
@@ -2958,10 +2961,11 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     if(selectedProtocol==QStringLiteral("vmess")&&QUuid::fromString(settings.value(QStringLiteral("id")).toString()).isNull()){QMessageBox::warning(this,QStringLiteral("Invalid VMess ID"),QStringLiteral("Enter a valid UUID for the VMess user."));return false;}
     if(selectedProtocol==QStringLiteral("trojan")&&settings.value(QStringLiteral("password")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing password"),QStringLiteral("Trojan requires a password."));return false;}
     if(selectedProtocol==QStringLiteral("shadowsocks")&&settings.value(QStringLiteral("password")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing password"),QStringLiteral("Shadowsocks requires a password."));return false;}
-    if((selectedProtocol==QStringLiteral("hysteria2")||selectedProtocol==QStringLiteral("anytls"))&&settings.value(QStringLiteral("password")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing password"),selectedProtocol+QStringLiteral(" requires a password."));return false;}
+    if(selectedProtocol==QStringLiteral("hysteria2")&&settings.value(QStringLiteral("password")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing password"),QStringLiteral("Hysteria2 requires a password."));return false;}
     if(selectedProtocol==QStringLiteral("hysteria2")&&!settings.value(QStringLiteral("obfsType")).toString().isEmpty()&&settings.value(QStringLiteral("obfsPassword")).toString().isEmpty()){QMessageBox::warning(this,QStringLiteral("Missing obfuscation password"),QStringLiteral("Hysteria2 obfuscation requires its own password."));return false;}
     if(selectedProtocol==QStringLiteral("tuic")&&(QUuid::fromString(settings.value(QStringLiteral("uuid")).toString()).isNull()||settings.value(QStringLiteral("password")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete TUIC credentials"),QStringLiteral("TUIC requires a valid UUID and password."));return false;}
-    if(selectedProtocol==QStringLiteral("naive")&&(settings.value(QStringLiteral("username")).toString().isEmpty()||settings.value(QStringLiteral("password")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete NaiveProxy credentials"),QStringLiteral("NaiveProxy requires a username and password."));return false;}
+    if(selectedProtocol==QStringLiteral("shadowtls")&&(settings.value(QStringLiteral("shadowtlsPassword")).toString().isEmpty()||settings.value(QStringLiteral("innerPassword")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete ShadowTLS credentials"),QStringLiteral("ShadowTLS requires its own password and the inner Shadowsocks password."));return false;}
+    if(selectedProtocol==QStringLiteral("ssh")&&(settings.value(QStringLiteral("sshUser")).toString().isEmpty()||(settings.value(QStringLiteral("sshPassword")).toString().isEmpty()&&settings.value(QStringLiteral("sshPrivateKeyPath")).toString().isEmpty()))){QMessageBox::warning(this,QStringLiteral("Incomplete SSH credentials"),QStringLiteral("SSH requires a user and either a password or a private key path."));return false;}
     if(selectedProtocol==QStringLiteral("wireguard")&&(settings.value(QStringLiteral("privateKey")).toString().isEmpty()||settings.value(QStringLiteral("peerPublicKey")).toString().isEmpty()||settings.value(QStringLiteral("localAddress")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete WireGuard settings"),QStringLiteral("WireGuard requires a private key, peer public key and local interface address."));return false;}
     if(selectedProtocol==QStringLiteral("vless")&&settings.value(QStringLiteral("security")).toString()==QStringLiteral("reality")&&(settings.value(QStringLiteral("pbk")).toString().isEmpty()||settings.value(QStringLiteral("sni")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete Reality settings"),QStringLiteral("Reality requires both a public key and SNI."));return false;}
     server.name=serverName.isEmpty()?host+QLatin1Char(':')+QString::number(port.value()):serverName;server.protocol=selectedProtocol;server.address=host;server.port=static_cast<quint16>(port.value());server.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));return true;
@@ -2969,56 +2973,86 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
 void MainWindow::addServer(){
     const QUuid profileId=activeProfileId();
     if(profileId.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile workspace before adding a Server."));return;}
-    QDialog picker(this);picker.setWindowTitle(QStringLiteral("Add Server · Step 1 of 3"));picker.setMinimumSize(720,560);
-    auto* layout=new QVBoxLayout(&picker);layout->setContentsMargins(22,20,22,18);layout->setSpacing(12);
-    auto* step=new QLabel(QStringLiteral("STEP 1 OF 3  ·  SELECT TYPE"),&picker);
-    step->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(link);"));
-    auto* title=new QLabel(QStringLiteral("What type of server do you want to add?"),&picker);
-    title->setStyleSheet(QStringLiteral("font-size:21px;font-weight:700;color:palette(window-text);"));
-    auto* subtitle=new QLabel(QStringLiteral("Choose a protocol, build a multi-hop Proxy Chain, or import share links."),&picker);
-    subtitle->setStyleSheet(QStringLiteral("font-size:12px;color:palette(text);"));
-    layout->addWidget(step);layout->addWidget(title);layout->addWidget(subtitle);
-    struct ServerTypeOption{QString name;QString description;QString value;};
-    const QList<ServerTypeOption> options{
-        {QStringLiteral("VLESS"),QStringLiteral("Modern lightweight proxy"),QStringLiteral("vless")},
-        {QStringLiteral("VMess"),QStringLiteral("VMess protocol"),QStringLiteral("vmess")},
-        {QStringLiteral("Trojan"),QStringLiteral("TLS-authenticated proxy"),QStringLiteral("trojan")},
-        {QStringLiteral("Shadowsocks"),QStringLiteral("Encrypted proxy protocol"),QStringLiteral("shadowsocks")},
-        {QStringLiteral("SOCKS"),QStringLiteral("SOCKS4 / SOCKS5 endpoint"),QStringLiteral("socks")},
-        {QStringLiteral("HTTP"),QStringLiteral("HTTP proxy endpoint"),QStringLiteral("http")},
-        {QStringLiteral("Hysteria2"),QStringLiteral("QUIC-based transport"),QStringLiteral("hysteria2")},
-        {QStringLiteral("TUIC"),QStringLiteral("QUIC-based transport"),QStringLiteral("tuic")},
-        {QStringLiteral("AnyTLS"),QStringLiteral("TLS tunnel"),QStringLiteral("anytls")},
-        {QStringLiteral("NaiveProxy"),QStringLiteral("HTTP/2 tunnel"),QStringLiteral("naive")},
-        {QStringLiteral("WireGuard"),QStringLiteral("WireGuard tunnel"),QStringLiteral("wireguard")},
-        {QStringLiteral("Proxy Chain"),QStringLiteral("Route through ordered proxy hops"),QStringLiteral("chain")},
-        {QStringLiteral("Import Links"),QStringLiteral("Paste supported share links"),QStringLiteral("import")}
+    QString profileName=QStringLiteral("Profile");
+    for(const auto& profile:profileRepository_->profiles())if(profile.id==profileId){profileName=profile.name;break;}
+    const int manualCount=static_cast<int>(profileRepository_->servers(profileId).size());
+    QDialog picker(this);picker.setWindowTitle(QStringLiteral("Add server"));picker.setMinimumSize(900,720);picker.resize(960,780);
+    auto* layout=new QVBoxLayout(&picker);layout->setContentsMargins(22,18,22,18);layout->setSpacing(10);
+    auto* heading=new QHBoxLayout;
+    auto* headingText=new QVBoxLayout;headingText->setSpacing(3);
+    auto* title=new QLabel(QStringLiteral("Add server"),&picker);title->setStyleSheet(QStringLiteral("font-size:22px;font-weight:700;color:palette(window-text);"));
+    auto* subtitle=new QLabel(QStringLiteral("to profile %1 · %2 manual servers").arg(profileName).arg(manualCount),&picker);
+    subtitle->setStyleSheet(QStringLiteral("font-size:11px;color:palette(text);"));
+    headingText->addWidget(title);headingText->addWidget(subtitle);heading->addLayout(headingText);heading->addStretch();
+    auto* closeButton=new QPushButton(QStringLiteral("×"),&picker);closeButton->setFixedSize(34,34);closeButton->setToolTip(QStringLiteral("Close"));
+    connect(closeButton,&QPushButton::clicked,&picker,&QDialog::reject);heading->addWidget(closeButton);layout->addLayout(heading);
+    auto* steps=new QHBoxLayout;steps->setSpacing(10);
+    auto addStep=[&](const QString& number,const QString& label,bool active){
+        auto* item=new QHBoxLayout;auto* mark=new QLabel(number,&picker);mark->setFixedSize(24,24);mark->setAlignment(Qt::AlignCenter);
+        mark->setStyleSheet(active?QStringLiteral("background:palette(highlight);color:palette(highlighted-text);border-radius:12px;font-weight:700;")
+            :QStringLiteral("background:palette(alternate-base);color:palette(text);border:1px solid palette(mid);border-radius:12px;font-weight:700;"));
+        auto* textLabel=new QLabel(label,&picker);textLabel->setStyleSheet(active?QStringLiteral("font-weight:700;color:palette(window-text);"):QStringLiteral("color:palette(text);"));
+        item->addWidget(mark);item->addWidget(textLabel);steps->addLayout(item);
     };
-    QString selectedProtocol=QStringLiteral("vless");
-    QList<QPushButton*> cards;
-    auto* grid=new QGridLayout;grid->setHorizontalSpacing(10);grid->setVerticalSpacing(10);
-    for(int i=0;i<options.size();++i){
-        const auto option=options.at(i);
-        auto* card=new QPushButton(&picker);card->setCheckable(true);card->setMinimumSize(205,72);
-        card->setProperty("serverType",option.value);
-        card->setStyleSheet(QStringLiteral(
-            "QPushButton{background:palette(alternate-base);border:1px solid palette(mid);border-radius:9px;text-align:left;padding:10px 12px;}"
-            "QPushButton:checked{background:palette(button);border:2px solid palette(highlight);}"
-        ));
-        auto* cardLayout=new QVBoxLayout(card);cardLayout->setContentsMargins(0,0,0,0);cardLayout->setSpacing(4);
-        auto* name=new QLabel(option.name,card);name->setAttribute(Qt::WA_TransparentForMouseEvents);
-        name->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:palette(window-text);background:transparent;"));
-        auto* description=new QLabel(option.description,card);description->setWordWrap(true);description->setAttribute(Qt::WA_TransparentForMouseEvents);
-        description->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:transparent;"));
-        cardLayout->addWidget(name);cardLayout->addWidget(description);
-        cards.append(card);grid->addWidget(card,i/3,i%3);
-        connect(card,&QPushButton::clicked,&picker,[&selectedProtocol,&cards,card,option]{
-            selectedProtocol=option.value;for(auto* other:cards)other->setChecked(other==card);
-        });
+    addStep(QStringLiteral("1"),QStringLiteral("Type"),true);steps->addWidget(new QLabel(QStringLiteral("────"),&picker));
+    addStep(QStringLiteral("2"),QStringLiteral("Parameters"),false);steps->addWidget(new QLabel(QStringLiteral("────"),&picker));
+    addStep(QStringLiteral("3"),QStringLiteral("Chain & review"),false);steps->addStretch();layout->addLayout(steps);
+    struct ServerTypeOption{QString name;QString abbr;QString description;QString value;QString core;};
+    const QList<QPair<QString,QList<ServerTypeOption>>> groups{
+        {QStringLiteral("STANDARD  ·  Xray & sing-box"),{
+            {QStringLiteral("VLESS"),QStringLiteral("VL"),QStringLiteral("Lightweight; supports REALITY and XTLS Vision"),QStringLiteral("vless"),QStringLiteral("BOTH")},
+            {QStringLiteral("VMess"),QStringLiteral("VM"),QStringLiteral("Classic V2Ray protocol with built-in encryption"),QStringLiteral("vmess"),QStringLiteral("BOTH")},
+            {QStringLiteral("Trojan"),QStringLiteral("TJ"),QStringLiteral("Password auth that looks like normal HTTPS"),QStringLiteral("trojan"),QStringLiteral("BOTH")},
+            {QStringLiteral("Shadowsocks"),QStringLiteral("SS"),QStringLiteral("AEAD and 2022 ciphers, simple and fast"),QStringLiteral("shadowsocks"),QStringLiteral("BOTH")},
+            {QStringLiteral("SOCKS"),QStringLiteral("S5"),QStringLiteral("Upstream SOCKS5 proxy, often a chain hop"),QStringLiteral("socks"),QStringLiteral("BOTH")},
+            {QStringLiteral("HTTP"),QStringLiteral("HT"),QStringLiteral("Upstream HTTP / HTTPS proxy"),QStringLiteral("http"),QStringLiteral("BOTH")},
+            {QStringLiteral("WireGuard"),QStringLiteral("WG"),QStringLiteral("WireGuard tunnel used as an outbound"),QStringLiteral("wireguard"),QStringLiteral("BOTH")}
+        }},
+        {QStringLiteral("QUIC & TUNNELS  ·  requires sing-box"),{
+            {QStringLiteral("Hysteria2"),QStringLiteral("H2"),QStringLiteral("QUIC-based, fast on lossy links, port hopping"),QStringLiteral("hysteria2"),QStringLiteral("SING-BOX")},
+            {QStringLiteral("TUIC"),QStringLiteral("TU"),QStringLiteral("QUIC-based v5 with UUID + password"),QStringLiteral("tuic"),QStringLiteral("SING-BOX")},
+            {QStringLiteral("ShadowTLS"),QStringLiteral("ST"),QStringLiteral("Hides Shadowsocks behind a real TLS handshake"),QStringLiteral("shadowtls"),QStringLiteral("SING-BOX")},
+            {QStringLiteral("SSH"),QStringLiteral("SH"),QStringLiteral("Tunnel through an SSH server"),QStringLiteral("ssh"),QStringLiteral("SING-BOX")}
+        }},
+        {QStringLiteral("SPECIAL"),{
+            {QStringLiteral("Chain"),QStringLiteral("⇢"),QStringLiteral("Join existing servers into one multi-hop route"),QStringLiteral("chain"),QStringLiteral("BOTH")},
+            {QStringLiteral("Import"),QStringLiteral("⧉"),QStringLiteral("Paste share links, subscription content, or scan a QR code"),QStringLiteral("import"),QStringLiteral("BOTH")}
+        }}
+    };
+    QString selectedProtocol=QStringLiteral("vless");QList<QPushButton*> cards;
+    for(const auto& group:groups){
+        auto* groupTitle=new QLabel(group.first,&picker);
+        groupTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;letter-spacing:1px;color:palette(text);padding-top:6px;"));
+        layout->addWidget(groupTitle);
+        auto* grid=new QGridLayout;grid->setHorizontalSpacing(10);grid->setVerticalSpacing(9);
+        for(int i=0;i<group.second.size();++i){
+            const auto option=group.second.at(i);
+            auto* card=new QPushButton(&picker);card->setCheckable(true);card->setMinimumSize(190,86);card->setAccessibleName(option.name+QStringLiteral(" · ")+option.description);
+            card->setStyleSheet(QStringLiteral(
+                "QPushButton{background:palette(alternate-base);border:1px solid palette(mid);border-radius:9px;text-align:left;padding:8px;}"
+                "QPushButton:checked{background:palette(button);border:2px solid palette(highlight);}"
+            ));
+            auto* cardLayout=new QVBoxLayout(card);cardLayout->setContentsMargins(0,0,0,0);cardLayout->setSpacing(5);
+            auto* top=new QHBoxLayout;auto* abbreviation=new QLabel(option.abbr,card);abbreviation->setFixedSize(30,30);abbreviation->setAlignment(Qt::AlignCenter);
+            abbreviation->setStyleSheet(QStringLiteral("background:palette(button);color:palette(highlight);border-radius:7px;font-size:10px;font-weight:800;"));
+            auto* name=new QLabel(option.name,card);name->setStyleSheet(QStringLiteral("font-size:12px;font-weight:700;color:palette(window-text);"));
+            auto* core=new QLabel(option.core,card);core->setStyleSheet(option.core==QStringLiteral("SING-BOX")?QStringLiteral("font-size:8px;font-weight:800;color:#D5A85A;"):QStringLiteral("font-size:8px;font-weight:800;color:palette(text);"));
+            top->addWidget(abbreviation);top->addWidget(name);top->addStretch();top->addWidget(core);
+            auto* description=new QLabel(option.description,card);description->setWordWrap(true);
+            description->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:transparent;"));
+            cardLayout->addLayout(top);cardLayout->addWidget(description);
+            cards.append(card);grid->addWidget(card,i/4,i%4);
+            connect(card,&QPushButton::clicked,&picker,[&selectedProtocol,&cards,card,option]{
+                selectedProtocol=option.value;for(auto* other:cards)other->setChecked(other==card);
+            });
+        }
+        layout->addLayout(grid);
     }
-    cards.first()->setChecked(true);layout->addLayout(grid,1);
+    for(auto* card:cards)if(card->property("serverType").toString()==QStringLiteral("vless"))card->setChecked(true);
+    // The first option is VLESS; keep its card selected by identity.
+    if(!cards.isEmpty())cards.first()->setChecked(true);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Cancel|QDialogButtonBox::Ok,&picker);
-    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Next"));
+    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Next →"));
     layout->addWidget(buttons);
     connect(buttons,&QDialogButtonBox::accepted,&picker,&QDialog::accept);
     connect(buttons,&QDialogButtonBox::rejected,&picker,&QDialog::reject);
