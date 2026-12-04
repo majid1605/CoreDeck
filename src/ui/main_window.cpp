@@ -4182,6 +4182,29 @@ QVariantList MainWindow::dashboardInstances() const {
     }
     return result;
 }
+QVariantList MainWindow::selectedProfileServers() const {
+    QVariantList result;
+    if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return result;
+    for (const auto& server : profileRepository_->servers(qmlSelectedProfileId_)) {
+        QVariantMap item;
+        item.insert(QStringLiteral("id"), server.id.toString(QUuid::WithoutBraces));
+        item.insert(QStringLiteral("name"), server.name);
+        item.insert(QStringLiteral("protocol"), server.protocol.toUpper());
+        item.insert(QStringLiteral("address"), server.address);
+        item.insert(QStringLiteral("port"), server.port);
+        item.insert(QStringLiteral("enabled"), server.enabled);
+        item.insert(QStringLiteral("pinned"), server.pinned);
+        item.insert(QStringLiteral("chain"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0);
+        result.append(item);
+    }
+    return result;
+}
+QString MainWindow::selectedProfileName() const {
+    if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return {};
+    for (const auto& profile : profileRepository_->profiles())
+        if (profile.id == qmlSelectedProfileId_) return profile.name;
+    return {};
+}
 QVariantList MainWindow::dashboardProfiles() const {
     QVariantList result;
     if (!profileRepository_) return result;
@@ -4233,9 +4256,11 @@ void MainWindow::showAboutFromUi() { QMessageBox::about(this, QStringLiteral("Ab
 void MainWindow::openProfileFromUi(const QString& value) {
     const QUuid id(value);
     if (id.isNull() || !workspaceTabs_) return;
+    qmlSelectedProfileId_ = id;
     for (int i = 0; i < workspaceTabs_->count(); ++i)
         if (QUuid(workspaceTabs_->widget(i)->property("profileId").toString()) == id) {
             workspaceTabs_->setCurrentIndex(i);
+            emit uiDataChanged();
             break;
         }
 }
