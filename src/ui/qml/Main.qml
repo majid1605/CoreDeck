@@ -199,7 +199,7 @@ Item {
                 MenuItem { text: "Instances"; onTriggered: { pageName = "Instances"; coreDeck.openPageFromUi(1) } }
                 MenuItem { text: "Profiles"; onTriggered: { pageName = "Profile"; coreDeck.openProfileFromUi(coreDeck.selectedProfileId) } }
                 MenuItem { text: "Traffic Monitor"; onTriggered: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } }
-                MenuItem { text: "Logs"; onTriggered: { pageName = "Logs"; coreDeck.openPageFromUi(6) } }
+                MenuItem { text: "Logs"; onTriggered: window.openInstanceLogs(coreDeck.selectedInstanceId) }
                 MenuSeparator {}
                 MenuItem { text: "Config Editor"; onTriggered: { pageName = "Config Editor"; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(coreDeck.selectedInstanceId, "generated") } }
                 MenuItem { text: "Appearance"; onTriggered: { pageName = "Appearance"; coreDeck.openPageFromUi(9) } }
@@ -388,7 +388,7 @@ Item {
                     }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Logs"
-                        onClicked: { pageName = "Logs"; coreDeck.openPageFromUi(6) }
+                        onClicked: window.openInstanceLogs(coreDeck.selectedInstanceId)
                         contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Logs" ? accent : textMuted; font.pixelSize: 15 } Text { text: "Logs"; color: textPrimary; font.pixelSize: 13 } }
                         background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
@@ -600,7 +600,7 @@ Item {
                                     Layout.fillWidth: true
                                     Text { text: "RECENT EVENTS"; color: textPrimary; font.pixelSize: 10; font.bold: true }
                                     Item { Layout.fillWidth: true }
-                                    Button { text: "Open logs"; onClicked: pageName = "Logs" }
+                                    Button { text: "Open logs"; onClicked: window.openInstanceLogs(instanceData.id) }
                                 }
                                 TextArea {
                                     Layout.fillWidth: true
@@ -1180,8 +1180,16 @@ Item {
                     RowLayout {
                         Text { text: "Logs"; color: textPrimary; font.pixelSize: 24; font.bold: true }
                         Item { Layout.fillWidth: true }
-                        Button { text: "Refresh"; onClicked: coreDeck.refreshUiData() }
-                        Button { text: "Open Instance Logs"; enabled: coreDeck.instances.length > 0; onClicked: window.openInstanceLogs(coreDeck.instances[0].id) }
+                        ComboBox {
+                            id: logsInstanceSelector
+                            Layout.preferredWidth: 220
+                            model: coreDeck.instances
+                            textRole: "name"
+                            valueRole: "id"
+                            onActivated: window.openInstanceLogs(currentValue)
+                            Component.onCompleted: currentIndex = coreDeck.instances.findIndex(function(instance) { return instance.id === coreDeck.selectedInstanceId })
+                        }
+                        Button { text: "Refresh"; onClicked: logText = coreDeck.instanceLogsFromUi(coreDeck.selectedInstanceId) }
                     }
                     TextArea {
                         Layout.fillWidth: true
