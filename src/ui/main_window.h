@@ -57,6 +57,7 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QString proxyChainStatus READ proxyChainStatus NOTIFY uiDataChanged)
 public:
     Q_INVOKABLE QVariantList dashboardInstances() const;
+    Q_INVOKABLE void selectServerForInstanceFromUi(const QString& instanceId, const QString& serverId);
     Q_INVOKABLE QVariantList dashboardProfiles() const;
     QVariantList selectedProfileServers() const;
     QVariantList selectedProfileSubscriptions() const;
