@@ -1170,8 +1170,8 @@ Item {
                                                 Text { text: coreDeck.selectedInstanceData.server || "DE-Frankfurt · VLESS Reality"; color: textMuted; font.pixelSize: 10 }
                                                 Rectangle { Layout.fillWidth: true; height: 2; color: accent }
                                                 RowLayout {
-                                                    Button { text: "Start"; highlighted: true }
-                                                    Button { text: "Restart" }
+                                                    Button { text: "Start"; highlighted: true; enabled: false }
+                                                    Button { text: "Restart"; enabled: false }
                                                 }
                                             }
                                         }
