@@ -46,6 +46,7 @@ Dialog {
             rowSpacing: 10
             Repeater {
                 model: [
+                    { name: "Proxy Chain", type: "chain", desc: "Create an ordered multi-hop route from servers in this Profile" },
                     { name: "VLESS", type: "vless", desc: "REALITY / Vision" },
                     { name: "VMess", type: "vmess", desc: "V2Ray protocol" },
                     { name: "Trojan", type: "trojan", desc: "TLS password auth" },
@@ -57,7 +58,6 @@ Dialog {
                     { name: "TUIC", type: "tuic", desc: "QUIC v5" },
                     { name: "ShadowTLS", type: "shadowtls", desc: "TLS camouflage" },
                     { name: "SSH", type: "ssh", desc: "SSH tunnel" },
-                    { name: "Chain", type: "chain", desc: "Join saved servers into an ordered multi-hop route" },
                     { name: "Import", type: "import", desc: "Paste share links into this Profile" }
                 ]
                 delegate: Button {
