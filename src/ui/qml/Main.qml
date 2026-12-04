@@ -286,8 +286,8 @@ Item {
                             onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
                             onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
                             onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
-                            onEditRequested: coreDeck.editInstanceFromUi(instanceData.id)
-                            onAddServerRequested: serverTypeDialog.open()
+                            onEditRequested: { coreDeck.selectInstanceFromUi(instanceData.id); pageName = "Instances"; window.loadSelectedInstance() }
+                            onAddServerRequested: { coreDeck.openProfileFromUi(instanceData.profileId); pageName = "Profile"; serverTypeDialog.open() }
                             onDuplicateRequested: coreDeck.duplicateInstanceFromUi(instanceData.id)
                             onRemoveRequested: coreDeck.removeInstanceFromUi(instanceData.id)
                             onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(instanceData.id)

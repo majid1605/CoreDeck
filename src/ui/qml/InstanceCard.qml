@@ -40,6 +40,11 @@ Rectangle {
         }
     }
 
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        onTapped: root.editRequested()
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 14
