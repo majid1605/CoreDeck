@@ -4784,7 +4784,31 @@ void MainWindow::restartInstanceFromUi(const QString& value) {
 }
 void MainWindow::startAllFromUi() { startAllInstances(); emit uiDataChanged(); }
 void MainWindow::stopAllFromUi() { stopAllInstances(); emit uiDataChanged(); }
-void MainWindow::addInstanceFromUi() { addInstance(); const auto all = registry_.all(); if (!all.isEmpty()) qmlSelectedInstanceId_ = all.last().id; emit uiDataChanged(); }
+void MainWindow::addInstanceFromUi() {
+    if (!repository_ || !repository_->isOpen()) return;
+    PortAllocator allocator;
+    const auto ports = allocator.findAvailable(registry_.all());
+    if (!ports) { QMessageBox::warning(this, QStringLiteral("No free ports"), QStringLiteral("No available adjacent port pair found.")); return; }
+    Instance instance;
+    instance.name = QStringLiteral("Instance %1").arg(registry_.all().size() + 1);
+    instance.socksPort = ports->first;
+    instance.httpPort = ports->second;
+    instance.profileId = qmlSelectedProfileId_;
+    if (instance.profileId.isNull() && profileRepository_) {
+        const auto profiles = profileRepository_->profiles();
+        if (!profiles.isEmpty()) instance.profileId = profiles.first().id;
+    }
+    QString error;
+    if (!registry_.add(instance, &error) || !repository_->save(instance)) {
+        registry_.remove(instance.id);
+        QMessageBox::warning(this, QStringLiteral("Create Instance"), error.isEmpty() ? repository_->lastError() : error);
+        return;
+    }
+    qmlSelectedInstanceId_ = instance.id;
+    if (repository_) repository_->setSetting(QStringLiteral("last_active_instance"), instance.id.toString(QUuid::WithoutBraces));
+    refreshInstances();
+    emit uiDataChanged();
+}
 void MainWindow::addProfileFromUi() { addProfile(); emit uiDataChanged(); }
 void MainWindow::backupDataFromUi() { backupData(); }
 void MainWindow::restoreDataFromUi() { restoreData(); emit uiDataChanged(); }
@@ -4873,7 +4897,7 @@ void MainWindow::selectProfileForInstanceFromUi(const QString& profileValue) {
         emit uiDataChanged();
     }
 }
-void MainWindow::editInstanceFromUi(const QString& value) { selectInstanceFromUi(value); editSelectedInstance(); emit uiDataChanged(); }
+void MainWindow::editInstanceFromUi(const QString& value) { selectInstanceFromUi(value); }
 void MainWindow::duplicateInstanceFromUi(const QString& value) { selectInstanceFromUi(value); duplicateSelectedInstance(); emit uiDataChanged(); }
 void MainWindow::removeInstanceFromUi(const QString& value) { selectInstanceFromUi(value); removeSelectedInstance(); emit uiDataChanged(); }
 void MainWindow::toggleInstanceAutoStartFromUi(const QString& value) { selectInstanceFromUi(value); toggleAutoStart(); emit uiDataChanged(); }
@@ -4909,16 +4933,16 @@ void MainWindow::pasteServersFromUi() { pasteServers(); }
 void MainWindow::showAboutFromUi() { QMessageBox::about(this, QStringLiteral("About CoreDeck"), QStringLiteral("CoreDeck — Multi-Instance Proxy Manager\\nQt Quick interface with a C++ runtime backend.")); }
 void MainWindow::openProfileFromUi(const QString& value) {
     const QUuid id(value);
-    if (id.isNull() || !workspaceTabs_) return;
+    if (id.isNull() || !profileRepository_) return;
+    const auto profiles = profileRepository_->profiles();
+    const auto found = std::find_if(profiles.cbegin(), profiles.cend(), [&](const Profile& profile) { return profile.id == id; });
+    if (found == profiles.cend()) return;
     qmlSelectedProfileId_ = id;
     if (profilesOverviewTable_) for (int row = 0; row < profilesOverviewTable_->rowCount(); ++row)
         if (profilesOverviewTable_->item(row, 0) && QUuid(profilesOverviewTable_->item(row, 0)->data(Qt::UserRole).toString()) == id) { profilesOverviewTable_->setCurrentCell(row, 0); profilesOverviewTable_->selectRow(row); break; }
-    for (int i = 0; i < workspaceTabs_->count(); ++i)
-        if (QUuid(workspaceTabs_->widget(i)->property("profileId").toString()) == id) {
-            workspaceTabs_->setCurrentIndex(i);
-            emit uiDataChanged();
-            break;
-        }
+    if (workspaceTabs_) for (int i = 0; i < workspaceTabs_->count(); ++i)
+        if (QUuid(workspaceTabs_->widget(i)->property("profileId").toString()) == id) { workspaceTabs_->setCurrentIndex(i); break; }
+    emit uiDataChanged();
 }
 QString MainWindow::importServerLinksFromUi(const QString& text) {
     const QUuid profileId = qmlSelectedProfileId_;
