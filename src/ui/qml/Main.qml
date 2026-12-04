@@ -22,13 +22,13 @@ Item {
             Layout.fillWidth: true
         Menu { title: "Add"; Action { text: "Instance"; onTriggered: coreDeck.addInstanceFromUi() } Action { text: "Server"; onTriggered: serverTypeDialog.open() } }
         Menu { title: "File"; Action { text: "Backup Data…"; onTriggered: coreDeck.backupDataFromUi() } Action { text: "Restore Backup…"; onTriggered: coreDeck.restoreDataFromUi() } MenuSeparator{} Action { text: "Exit"; onTriggered: Qt.quit() } }
-        Menu { title: "Edit"; Action { text: "Copy" } Action { text: "Paste" } }
+        Menu { title: "Edit"; Action { text: "Copy"; onTriggered: coreDeck.copySelectedServerFromUi() } Action { text: "Paste"; onTriggered: coreDeck.pasteServersFromUi() } }
         Menu { title: "View"; Action { text: "Dashboard"; onTriggered: pageName = "Dashboard" } }
         Menu { title: "Profiles"; Action { text: "Add Profile"; onTriggered: coreDeck.addProfileFromUi() } }
         Menu { title: "Instances"; Action { text: "Start All"; onTriggered: coreDeck.startAllFromUi() } Action { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() } }
-        Menu { title: "Tools"; Action { text: "Core Manager" } Action { text: "Traffic Monitor" } }
-        Menu { title: "Settings"; Action { text: "Preferences…" } }
-        Menu { title: "Help"; Action { text: "About CoreDeck" } }
+        Menu { title: "Tools"; Action { text: "Core Manager"; onTriggered: coreDeck.openPageFromUi(4) } Action { text: "Traffic Monitor"; onTriggered: coreDeck.openPageFromUi(5) } Action { text: "Logs"; onTriggered: coreDeck.openPageFromUi(6) } }
+        Menu { title: "Settings"; Action { text: "Preferences…"; onTriggered: coreDeck.openPageFromUi(7) } Action { text: "Appearance"; onTriggered: coreDeck.openPageFromUi(9) } }
+        Menu { title: "Help"; Action { text: "About CoreDeck"; onTriggered: coreDeck.showAboutFromUi() } }
     }
 
         ColumnLayout {
@@ -96,7 +96,7 @@ Item {
                             height: 34
                             highlighted: pageName === modelData
                             text: modelData
-                            onClicked: pageName = modelData
+                            onClicked: { pageName = modelData; coreDeck.openPageFromUi(modelData === "Instances" ? 1 : 0) }
                             contentItem: Text { text: modelData; color: highlighted ? accent : textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
                             background: Rectangle { radius: 4; color: highlighted ? "#1b2b3c" : "transparent"; border.color: highlighted ? accent : "transparent" }
                         }
