@@ -30,6 +30,7 @@ Item {
     property string configEditorText: ""
     property string configEditorSelectedInstance: ""
     property string configEditorSelectedMode: "generated"
+    property string coreManagerStatus: ""
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -906,23 +907,63 @@ Item {
                     spacing: 14
                     visible: pageName === "Core Manager"
                     RowLayout {
+                        Layout.fillWidth: true
                         Text { text: "Core Manager"; color: textPrimary; font.pixelSize: 24; font.bold: true }
                         Item { Layout.fillWidth: true }
-                        Button { text: "Manage Core Paths…"; onClicked: coreDeck.openCoreManagerDialogFromUi() }
                     }
-                    Text { text: "Core binaries are managed separately from the CoreDeck application."; color: textMuted; font.pixelSize: 11 }
+                    Text { text: "Core binaries are managed separately from CoreDeck. Leave a path empty to use automatic PATH and portable-directory discovery."; color: textMuted; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 184
+                        color: card
+                        border.color: line
+                        radius: 10
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 16
+                            spacing: 10
+                            Text { text: "EXECUTABLE PATHS"; color: textMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.8 }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: "Xray"; color: textPrimary; Layout.preferredWidth: 100; font.pixelSize: 12 }
+                                TextField { id: xrayCorePath; Layout.fillWidth: true; placeholderText: "Automatic discovery"; text: coreDeck.coreExecutables.length > 0 ? (coreDeck.coreExecutables[0].path || "") : "" }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: "sing-box"; color: textPrimary; Layout.preferredWidth: 100; font.pixelSize: 12 }
+                                TextField { id: singBoxCorePath; Layout.fillWidth: true; placeholderText: "Automatic discovery"; text: coreDeck.coreExecutables.length > 1 ? (coreDeck.coreExecutables[1].path || "") : "" }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { Layout.fillWidth: true; text: coreManagerStatus; color: coreManagerStatus.indexOf("passed") >= 0 ? "#58c58b" : textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                                Button { text: "Save & Validate"; highlighted: true; onClicked: coreDeck.saveCorePathsFromUi(xrayCorePath.text, singBoxCorePath.text) }
+                            }
+                        }
+                    }
+                    Text { text: "DETECTED RUNTIMES"; color: textMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.8 }
                     Repeater {
                         model: coreDeck.coreExecutables
                         delegate: Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 72
-                            radius: 6
+                            Layout.preferredHeight: 68
+                            radius: 8
                             color: card
                             border.color: line
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.margins: 14
                                 ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true }
+                                    Text { text: modelData.installed ? modelData.path : "Not installed or not found"; color: textMuted; font.pixelSize: 10; elide: Text.ElideMiddle }
+                                }
+                                Text { text: modelData.installed ? "READY" : "NOT FOUND"; color: modelData.installed ? "#58c58b" : "#d5a85a"; font.pixelSize: 9; font.bold: true }
+                            }
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+                ColumnLayout {
                                     Layout.fillWidth: true
                                     Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true }
                                     Text { text: modelData.installed ? modelData.path : "Not installed"; color: textMuted; font.pixelSize: 10; elide: Text.ElideMiddle }
