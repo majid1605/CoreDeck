@@ -34,6 +34,8 @@ Item {
     property string editingProfileId: ""
     property string pendingDeleteProfileId: ""
     property string pendingDeleteInstanceId: ""
+    property string dnsEditingInstanceId: ""
+    property string dnsRoutingStatus: ""
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -68,6 +70,19 @@ Item {
     function duplicateProfile(id) {
         coreDeck.duplicateProfileFromUi(id)
         pageName = "Profile"
+    }
+    function openDnsRouting(id) {
+        var targetId = id || coreDeck.selectedInstanceId
+        if (!targetId) return
+        coreDeck.selectInstanceFromUi(targetId)
+        var data = coreDeck.instanceDnsRoutingData(targetId)
+        if (!data.id) return
+        dnsEditingInstanceId = targetId
+        dnsInstanceName.text = data.name
+        dnsJsonField.text = data.dnsJson
+        routingJsonField.text = data.routingJson
+        dnsRoutingStatus = ""
+        dnsRoutingDialog.open()
     }
     function confirmDeleteInstance(id) {
         pendingDeleteInstanceId = id
@@ -201,7 +216,7 @@ Item {
                 title: "Tools"
                 MenuItem { text: "Core Manager"; onTriggered: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
                 MenuItem { text: "Config Editor"; onTriggered: { pageName = "Config Editor"; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(coreDeck.selectedInstanceId, "generated") } }
-                MenuItem { text: "DNS & Routing"; onTriggered: coreDeck.openDnsRoutingFromUi() }
+                MenuItem { text: "DNS & Routing"; onTriggered: window.openDnsRouting(coreDeck.selectedInstanceId) }
                 MenuItem { text: "Open Releases"; onTriggered: coreDeck.openReleasesFromUi() }
                 MenuItem { text: "About CoreDeck"; onTriggered: coreDeck.showAboutFromUi() }
             }
@@ -484,7 +499,7 @@ Item {
                             onRemoveRequested: window.confirmDeleteInstance(instanceData.id)
                             onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(instanceData.id)
                             onLogsRequested: coreDeck.viewInstanceLogsFromUi(instanceData.id)
-                            onDnsRequested: coreDeck.editInstanceDnsFromUi(instanceData.id)
+                            onDnsRequested: window.openDnsRouting(instanceData.id)
                         }
                     }
                     RowLayout {
@@ -887,7 +902,7 @@ Item {
                                         Text { text: coreDeck.selectedInstanceData.core + " · " + coreDeck.selectedInstanceData.state; color: textMuted; font.pixelSize: 10 }
                                     }
                                     Item { Layout.fillWidth: true }
-                                    Button { text: "DNS & Routing"; onClicked: coreDeck.editInstanceDnsFromUi(coreDeck.selectedInstanceId) }
+                                    Button { text: "DNS & Routing"; onClicked: window.openDnsRouting(coreDeck.selectedInstanceId) }
                                     Button { text: "View logs"; onClicked: coreDeck.viewInstanceLogsFromUi(coreDeck.selectedInstanceId) }
                                     Button { text: coreDeck.selectedInstanceData.running ? "Stop" : "Start"; onClicked: coreDeck.selectedInstanceData.running ? coreDeck.stopInstanceFromUi(coreDeck.selectedInstanceId) : coreDeck.startInstanceFromUi(coreDeck.selectedInstanceId) }
                                 }
@@ -1569,6 +1584,58 @@ Item {
             if (type === "chain") Qt.callLater(function() { chainBuilderDialog.openForCreate() })
             else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
             else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
+        }
+    }
+    Dialog {
+        id: dnsRoutingDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(820, parent ? parent.width - 40 : 820)
+        height: Math.min(700, parent ? parent.height - 40 : 700)
+        title: "DNS & Routing"
+        standardButtons: Dialog.Cancel
+        background: Rectangle { color: card; border.color: line; radius: 12 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            Text { text: "DNS JSON object · " + dnsInstanceName.text; color: textPrimary; font.pixelSize: 17; font.bold: true }
+            TextArea {
+                id: dnsJsonField
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 140
+                wrapMode: TextEdit.NoWrap
+                font.family: "monospace"
+                font.pixelSize: 11
+                color: textPrimary
+                background: Rectangle { color: panel; border.color: line; radius: 6 }
+            }
+            Text { text: "Additional routing rules JSON array"; color: textPrimary; font.pixelSize: 13; font.bold: true }
+            TextArea {
+                id: routingJsonField
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 180
+                wrapMode: TextEdit.NoWrap
+                font.family: "monospace"
+                font.pixelSize: 11
+                color: textPrimary
+                background: Rectangle { color: panel; border.color: line; radius: 6 }
+            }
+            Text { text: dnsRoutingStatus; color: dnsRoutingStatus.indexOf("saved") >= 0 ? "#58c58b" : "#E0A45B"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+        }
+        footer: DialogButtonBox {
+            standardButtons: DialogButtonBox.Cancel
+            Button {
+                text: "Save DNS & Routing"
+                highlighted: true
+                onClicked: {
+                    if (coreDeck.saveDnsRoutingFromUi(dnsEditingInstanceId, dnsJsonField.text, routingJsonField.text)) {
+                        dnsRoutingStatus = coreDeck.coreManagerStatus
+                        dnsRoutingDialog.accept()
+                    } else dnsRoutingStatus = coreDeck.coreManagerStatus
+                }
+            }
+            onRejected: dnsRoutingDialog.reject()
         }
     }
     Dialog {
