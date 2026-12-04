@@ -158,17 +158,17 @@ Item {
                 title: "Servers"
                 Menu {
                     title: "Add Server"
-                    MenuItem { text: "VLESS"; onTriggered: coreDeck.addServerFromUi("vless") }
-                    MenuItem { text: "VMess"; onTriggered: coreDeck.addServerFromUi("vmess") }
-                    MenuItem { text: "Trojan"; onTriggered: coreDeck.addServerFromUi("trojan") }
-                    MenuItem { text: "Shadowsocks"; onTriggered: coreDeck.addServerFromUi("shadowsocks") }
-                    MenuItem { text: "SOCKS"; onTriggered: coreDeck.addServerFromUi("socks") }
-                    MenuItem { text: "HTTP"; onTriggered: coreDeck.addServerFromUi("http") }
-                    MenuItem { text: "Hysteria2"; onTriggered: coreDeck.addServerFromUi("hysteria2") }
-                    MenuItem { text: "TUIC"; onTriggered: coreDeck.addServerFromUi("tuic") }
-                    MenuItem { text: "AnyTLS"; onTriggered: coreDeck.addServerFromUi("anytls") }
-                    MenuItem { text: "NaiveProxy"; onTriggered: coreDeck.addServerFromUi("naive") }
-                    MenuItem { text: "WireGuard"; onTriggered: coreDeck.addServerFromUi("wireguard") }
+                    MenuItem { text: "VLESS"; onTriggered: window.addServer("vless") }
+                    MenuItem { text: "VMess"; onTriggered: window.addServer("vmess") }
+                    MenuItem { text: "Trojan"; onTriggered: window.addServer("trojan") }
+                    MenuItem { text: "Shadowsocks"; onTriggered: window.addServer("shadowsocks") }
+                    MenuItem { text: "SOCKS"; onTriggered: window.addServer("socks") }
+                    MenuItem { text: "HTTP"; onTriggered: window.addServer("http") }
+                    MenuItem { text: "Hysteria2"; onTriggered: window.addServer("hysteria2") }
+                    MenuItem { text: "TUIC"; onTriggered: window.addServer("tuic") }
+                    MenuItem { text: "AnyTLS"; onTriggered: window.addServer("anytls") }
+                    MenuItem { text: "NaiveProxy"; onTriggered: window.addServer("naive") }
+                    MenuItem { text: "WireGuard"; onTriggered: window.addServer("wireguard") }
                 }
                 MenuSeparator {}
                 MenuItem { text: "Import from Clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
