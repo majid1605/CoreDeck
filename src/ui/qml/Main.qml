@@ -180,7 +180,6 @@ Item {
                         }
                     }
                 }
-            }
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 24
@@ -228,8 +227,8 @@ Item {
                         }
                     }
                 }
+            }
         }
-    }
     }
     ServerTypeDialog {
         id: serverTypeDialog
