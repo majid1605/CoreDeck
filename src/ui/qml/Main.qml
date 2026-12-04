@@ -533,7 +533,7 @@ Item {
                             onDuplicateRequested: coreDeck.duplicateInstanceFromUi(instanceData.id)
                             onRemoveRequested: window.confirmDeleteInstance(instanceData.id)
                             onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(instanceData.id)
-                            onLogsRequested: window.openInstanceLogs(instanceData.id)
+                            onLogsRequested: window.openInstanceLogs(coreDeck.selectedInstanceId)
                             onDnsRequested: window.openDnsRouting(instanceData.id)
                         }
                     }
