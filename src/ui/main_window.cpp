@@ -1533,7 +1533,7 @@ void MainWindow::refreshInstances(){
             }
             const auto assigned=std::find_if(list.cbegin(),list.cend(),[&](const Instance& instance){return instance.profileId==profile.id;});
             const bool running=assigned!=list.cend()&&assigned->state==InstanceState::Running;
-            auto* card=new QPushButton(profileCardsGrid_->parentWidget());
+            auto* card=new QPushButton(profilesCardsGrid_->parentWidget());
             card->setObjectName(QStringLiteral("profileOverviewCard"));
             card->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));
             card->setCursor(Qt::PointingHandCursor);
@@ -1555,6 +1555,7 @@ void MainWindow::refreshInstances(){
             auto* instanceName=new QLabel(assigned==list.cend()?QStringLiteral("No Instance assigned"):QStringLiteral("Instance  ·  %1").arg(assigned->name),card);
             instanceName->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:transparent;"));
             cardLayout->addWidget(counts);cardLayout->addWidget(instanceName);
+            for(auto* label:card->findChildren<QLabel*>())label->setAttribute(Qt::WA_TransparentForMouseEvents);
             connect(card,&QPushButton::clicked,this,[this,id=profile.id]{
                 for(int row=0;row<profilesOverviewTable_->rowCount();++row)
                     if(profilesOverviewTable_->item(row,0)&&QUuid(profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString())==id){
