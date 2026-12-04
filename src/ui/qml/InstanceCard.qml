@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     property var instanceData: ({})
+    property Item popupTarget: null
     property color cardColor: "#12161D"
     property color borderColor: "#222934"
     property color primaryText: "#E6EAF0"
@@ -158,7 +159,7 @@ Rectangle {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
         z: 2
-        onClicked: function(mouse) { contextMenu.popup(mouse.x, mouse.y) }
+        onClicked: function(mouse) { var point = root.popupTarget ? mapToItem(root.popupTarget, mouse.x, mouse.y) : mapToItem(root, mouse.x, mouse.y); contextMenu.popup(point.x, point.y) }
     }
     Menu {
         id: contextMenu
