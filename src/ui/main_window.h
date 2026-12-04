@@ -11,10 +11,12 @@
 #include <QQueue>
 #include <QPair>
 #include <QMainWindow>
+#include <QPointer>
 #include <QStringList>
 #include <QVariantList>
 class QProcess;
 class QResizeEvent;
+class QWindow;
 #include <memory>
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -152,6 +154,7 @@ signals:
     void uiDataChanged();
 public:
     explicit MainWindow(QWidget* parent=nullptr);
+    void setQmlWindow(QWindow* window);
 protected:
     void resizeEvent(QResizeEvent* event) override;
 private:
@@ -168,6 +171,7 @@ private:
     void updateRuntimeState(const QUuid& id,InstanceState state);
     void scheduleCrashRecovery(const QUuid& id);
     [[nodiscard]] QUuid activeProfileId()const;
+    QPointer<QWindow> qmlWindow_;
     QString coreManagerStatus_;
     QString dnsRoutingStatus_;
     QString proxyChainStatus_;
