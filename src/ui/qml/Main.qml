@@ -921,11 +921,11 @@ Item {
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
+                                        Layout.columnSpan: 2
                                         Text { text: "CORE"; color: textMuted; font.pixelSize: 10; font.bold: true }
                                         ComboBox { id: coreField; visible: false; model: ["Xray", "sing-box"] }
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            Layout.columnSpan: 2
                                             spacing: 10
                                             Button {
                                                 Layout.fillWidth: true
