@@ -33,12 +33,17 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QVariantList instances READ dashboardInstances NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList profiles READ dashboardProfiles NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList selectedProfileServers READ selectedProfileServers NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantList selectedPinnedServers READ selectedPinnedServers NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantMap dashboardTraffic READ dashboardTraffic NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedProfileName READ selectedProfileName NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedProfileId READ selectedProfileId NOTIFY uiDataChanged)
 public:
     Q_INVOKABLE QVariantList dashboardInstances() const;
     Q_INVOKABLE QVariantList dashboardProfiles() const;
     QVariantList selectedProfileServers() const;
+    QVariantList selectedPinnedServers() const;
+    QVariantMap dashboardTraffic() const;
+    Q_INVOKABLE bool reorderPinnedServersFromUi(const QVariantList& orderedIds);
     QString selectedProfileName() const;
     QString selectedProfileId() const;
     Q_INVOKABLE void editServerFromUi(const QString& profileId, const QString& serverId);

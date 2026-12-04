@@ -4276,6 +4276,56 @@ bool MainWindow::saveServerFromUi(const QString& name, const QString& protocolVa
     emit uiDataChanged();
     return true;
 }
+QVariantList MainWindow::selectedPinnedServers() const {
+    QVariantList result;
+    if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return result;
+    auto servers = profileRepository_->servers(qmlSelectedProfileId_);
+    servers.erase(std::remove_if(servers.begin(), servers.end(), [](const Server& server) { return !server.pinned; }), servers.end());
+    std::stable_sort(servers.begin(), servers.end(), [](const Server& left, const Server& right) { return left.pinnedOrder < right.pinnedOrder; });
+    for (const auto& server : servers) {
+        QVariantMap item;
+        item.insert(QStringLiteral("id"), server.id.toString(QUuid::WithoutBraces));
+        item.insert(QStringLiteral("name"), server.name);
+        item.insert(QStringLiteral("protocol"), server.protocol.toUpper());
+        result.append(item);
+    }
+    return result;
+}
+QVariantMap MainWindow::dashboardTraffic() const {
+    quint64 uploadRate = 0, downloadRate = 0, uploadedBytes = 0, downloadedBytes = 0;
+    for (auto it = trafficRates_.cbegin(); it != trafficRates_.cend(); ++it) {
+        uploadRate += it.value().first;
+        downloadRate += it.value().second;
+    }
+    for (auto it = trafficCounters_.cbegin(); it != trafficCounters_.cend(); ++it) {
+        uploadedBytes += it.value().first;
+        downloadedBytes += it.value().second;
+    }
+    QVariantMap result;
+    result.insert(QStringLiteral("uploadRate"), QVariant::fromValue(uploadRate));
+    result.insert(QStringLiteral("downloadRate"), QVariant::fromValue(downloadRate));
+    result.insert(QStringLiteral("uploadedBytes"), QVariant::fromValue(uploadedBytes));
+    result.insert(QStringLiteral("downloadedBytes"), QVariant::fromValue(downloadedBytes));
+    return result;
+}
+bool MainWindow::reorderPinnedServersFromUi(const QVariantList& orderedIds) {
+    if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return false;
+    QList<QUuid> order;
+    QSet<QUuid> unique;
+    for (const auto& value : orderedIds) {
+        const QUuid id(value.toString());
+        if (id.isNull() || unique.contains(id)) return false;
+        unique.insert(id);
+        order.append(id);
+    }
+    if (!profileRepository_->reorderPinnedServers(qmlSelectedProfileId_, order)) {
+        QMessageBox::warning(this, QStringLiteral("Reorder pinned servers"), profileRepository_->lastError());
+        return false;
+    }
+    refreshProfileServers(qmlSelectedProfileId_);
+    emit uiDataChanged();
+    return true;
+}
 QVariantList MainWindow::selectedProfileServers() const {
     QVariantList result;
     if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return result;
