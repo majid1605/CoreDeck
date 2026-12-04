@@ -10,6 +10,7 @@
 #include <QSet>
 
 #include <algorithm>
+#include <functional>
 
 namespace coredeck {
 
@@ -21,44 +22,110 @@ struct ChainServerResolution {
 
 [[nodiscard]] inline ChainServerResolution resolveChainServers(
     const QList<Server>& profileServers, const Server& selection) {
-    if (selection.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0)
-        return {{selection}, {}};
+    if (selection.profileId.isNull())
+        return {{}, QStringLiteral("The selected server is not assigned to a Profile.")};
     if (!selection.enabled)
-        return {{}, QStringLiteral("The selected Proxy Chain is disabled.")};
+        return {{}, QStringLiteral("The selected server is disabled.")};
 
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(selection.settingsJson.toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject())
-        return {{}, QStringLiteral("The saved Proxy Chain definition is not valid JSON.")};
-
-    const QJsonArray ids = document.object().value(QStringLiteral("serverIds")).toArray();
-    if (ids.size() < 2)
-        return {{}, QStringLiteral("A Proxy Chain must contain at least two hops.")};
-
-    QSet<QUuid> seen;
+    QSet<QUuid> visited;
     QList<Server> resolved;
-    for (const auto& value : ids) {
-        if (!value.isString())
-            return {{}, QStringLiteral("A Proxy Chain hop ID is not a string.")};
-        const QUuid id(value.toString());
-        if (id.isNull() || seen.contains(id))
-            return {{}, QStringLiteral("A Proxy Chain contains an invalid or duplicate hop ID.")};
-        seen.insert(id);
+    QString error;
 
+    const auto findServer = [&](const QUuid& id) -> const Server* {
         const auto found = std::find_if(profileServers.cbegin(), profileServers.cend(),
             [&](const Server& server) { return server.id == id; });
-        if (found == profileServers.cend())
-            return {{}, QStringLiteral("A Proxy Chain references a missing server.")};
-        if (found->profileId != selection.profileId)
-            return {{}, QStringLiteral("A Proxy Chain cannot reference a server from another Profile.")};
-        if (!found->enabled)
-            return {{}, QStringLiteral("A Proxy Chain references a disabled server.")};
-        if (found->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0)
-            return {{}, QStringLiteral("Nested Proxy Chains are not supported.")};
-        if (found->address.trimmed().isEmpty() || found->port == 0)
-            return {{}, QStringLiteral("A Proxy Chain hop has an invalid endpoint.")};
-        resolved.append(*found);
+        return found == profileServers.cend() ? nullptr : &*found;
+    };
+
+    std::function<bool(const Server&, const QString&)> appendNormal;
+    appendNormal = [&](const Server& server, const QString& relation) -> bool {
+        if (server.profileId != selection.profileId) {
+            error = QStringLiteral("%1 belongs to another Profile.").arg(relation);
+            return false;
+        }
+        if (!server.enabled) {
+            error = QStringLiteral("%1 is disabled.").arg(relation);
+            return false;
+        }
+        if (server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+            error = QStringLiteral("%1 is a Chain; nested Chain records are not supported as hops.").arg(relation);
+            return false;
+        }
+        if (server.address.trimmed().isEmpty() || server.port == 0) {
+            error = QStringLiteral("%1 has an invalid endpoint.").arg(relation);
+            return false;
+        }
+        if (server.id.isNull() || visited.contains(server.id)) {
+            error = QStringLiteral("A Proxy Chain contains a cycle or duplicate reference at %1.").arg(relation);
+            return false;
+        }
+        visited.insert(server.id);
+
+        QJsonParseError parseError;
+        const QJsonDocument settings = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !settings.isObject()) {
+            error = QStringLiteral("%1 has invalid protocol settings JSON.").arg(relation);
+            return false;
+        }
+        const QJsonValue dialerValue = settings.object().value(QStringLiteral("dialerServerIds"));
+        if (!dialerValue.isUndefined()) {
+            if (!dialerValue.isArray()) {
+                error = QStringLiteral("%1 has an invalid dial-through definition.").arg(relation);
+                return false;
+            }
+            const QJsonArray dialerIds = dialerValue.toArray();
+            if (dialerIds.size() > 0) {
+                for (qsizetype i = 0; i < dialerIds.size(); ++i) {
+                    if (!dialerIds.at(i).isString()) {
+                        error = QStringLiteral("%1 has a non-string dial-through Hop ID at position %2.").arg(relation).arg(i + 1);
+                        return false;
+                    }
+                    const QUuid hopId(dialerIds.at(i).toString());
+                    if (hopId.isNull()) {
+                        error = QStringLiteral("%1 has an invalid dial-through Hop ID at position %2.").arg(relation).arg(i + 1);
+                        return false;
+                    }
+                    const Server* hop = findServer(hopId);
+                    if (!hop) {
+                        error = QStringLiteral("%1 references a missing dial-through Hop at position %2.").arg(relation).arg(i + 1);
+                        return false;
+                    }
+                    if (!appendNormal(*hop, QStringLiteral("Dial-through Hop %1 for %2").arg(i + 1).arg(server.name)))
+                        return false;
+                }
+            }
+        }
+        resolved.append(server);
+        return true;
+    };
+
+    if (selection.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(selection.settingsJson.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject())
+            return {{}, QStringLiteral("The saved Proxy Chain definition is not valid JSON.")};
+
+        const QJsonArray ids = document.object().value(QStringLiteral("serverIds")).toArray();
+        if (ids.size() < 2)
+            return {{}, QStringLiteral("A Proxy Chain must contain at least two hops.")};
+
+        for (qsizetype i = 0; i < ids.size(); ++i) {
+            if (!ids.at(i).isString())
+                return {{}, QStringLiteral("A Proxy Chain hop ID at position %1 is not a string.").arg(i + 1)};
+            const QUuid id(ids.at(i).toString());
+            if (id.isNull())
+                return {{}, QStringLiteral("A Proxy Chain contains an invalid Hop ID at position %1.").arg(i + 1)};
+            const Server* hop = findServer(id);
+            if (!hop)
+                return {{}, QStringLiteral("A Proxy Chain references a missing Hop at position %1.").arg(i + 1)};
+            if (!appendNormal(*hop, QStringLiteral("Chain Hop %1 (%2)").arg(i + 1).arg(hop->name)))
+                return {{}, error};
+        }
+    } else {
+        if (!appendNormal(selection, QStringLiteral("Selected server")))
+            return {{}, error};
     }
+
     return {resolved, {}};
 }
 
