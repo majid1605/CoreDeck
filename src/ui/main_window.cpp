@@ -4982,12 +4982,15 @@ void MainWindow::selectInstanceFromUi(const QString& value) {
         }
     emit uiDataChanged();
 }
-bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString& nameValue, const QString& profileValue, const QString& serverValue, const QString& coreValue, int socksPort, int httpPort, bool autoStart) {
+bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString& nameValue, const QString& profileValue, const QString& serverValue, const QString& coreValue, int socksPort, int httpPort, bool autoStart, bool restartAfterSave) {
     const QUuid id(value);
     const Instance* current = registry_.find(id);
     if (!current || !repository_) return false;
-    if (current->state == InstanceState::Running || current->state == InstanceState::Starting || current->state == InstanceState::Stopping) {
-        QMessageBox::information(this, QStringLiteral("Instance is active"), QStringLiteral("Stop this Instance before changing its core, Profile or inbound ports."));
+    const bool wasRunning = current->state == InstanceState::Running;
+    if ((current->state == InstanceState::Starting || current->state == InstanceState::Stopping) ||
+        (wasRunning && !restartAfterSave)) {
+        QMessageBox::information(this, QStringLiteral("Instance is active"),
+            QStringLiteral("Use Save & restart instance to apply changed runtime settings."));
         return false;
     }
     const QString name = nameValue.trimmed();
@@ -5045,6 +5048,7 @@ bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString&
     refreshInstances();
     refreshInstanceDetails();
     emit uiDataChanged();
+    if (wasRunning && restartAfterSave) restartInstanceFromUi(id.toString(QUuid::WithoutBraces));
     return true;
 }
 
