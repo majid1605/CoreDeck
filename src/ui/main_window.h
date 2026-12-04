@@ -50,6 +50,7 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QString configEditorStatus READ configEditorStatus NOTIFY uiDataChanged)
     Q_PROPERTY(QString configEditorMode READ configEditorMode NOTIFY uiDataChanged)
     Q_PROPERTY(QString coreManagerStatus READ coreManagerStatus NOTIFY uiDataChanged)
+    Q_PROPERTY(QString dnsRoutingStatus READ dnsRoutingStatus NOTIFY uiDataChanged)
 public:
     Q_INVOKABLE QVariantList dashboardInstances() const;
     Q_INVOKABLE QVariantList dashboardProfiles() const;
@@ -127,6 +128,7 @@ public:
     QString configEditorStatus() const;
     QString configEditorMode() const;
     QString coreManagerStatus() const { return coreManagerStatus_; }
+    QString dnsRoutingStatus() const { return dnsRoutingStatus_; }
     Q_INVOKABLE void openConfigEditorFromUi(const QString& instanceId, const QString& mode);
     Q_INVOKABLE void setConfigEditorTextFromUi(const QString& text);
     Q_INVOKABLE void formatConfigEditorFromUi();
@@ -155,6 +157,7 @@ private:
     void scheduleCrashRecovery(const QUuid& id);
     [[nodiscard]] QUuid activeProfileId()const;
     QString coreManagerStatus_;
+    QString dnsRoutingStatus_;
     QUuid qmlSelectedProfileId_;
     QUuid qmlSelectedInstanceId_;
     InstanceRegistry registry_;
