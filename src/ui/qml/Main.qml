@@ -15,6 +15,7 @@ Item {
     property color textMuted: lightTheme ? "#5e6d7c" : "#a7b3c1"
     property color accent: lightTheme ? "#2869ae" : "#4b8ee8"
     property string pageName: "Dashboard"
+    property bool profileServersVisible: false
     property var bandwidthHistory: []
     function formatBytes(value) {
         if (value >= 1073741824) return (value / 1073741824).toFixed(2) + " GB"
@@ -148,13 +149,13 @@ Item {
                         delegate: ItemDelegate {
                             Layout.fillWidth: true
                             height: 30
-                            onClicked: { pageName = "Profile"; coreDeck.openProfileFromUi(modelData.id) }
+                            onClicked: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) }
                             contentItem: Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
                             Menu {
                                 id: profileMenu
                                 x: parent.width - width
                                 y: 0
-                                MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; coreDeck.openProfileFromUi(modelData.id) } }
+                                MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
                                 MenuItem { text: "Rename Profile"; onTriggered: coreDeck.renameProfileFromUi(modelData.id) }
                                 MenuItem { text: "Duplicate Profile"; onTriggered: coreDeck.duplicateProfileFromUi(modelData.id) }
                                 MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
@@ -336,9 +337,11 @@ Item {
                     visible: coreDeck.selectedProfileId.length > 0 && pageName === "Profile"
                     RowLayout {
                         Layout.fillWidth: true
-                        ColumnLayout { spacing: 2; Text { text: coreDeck.selectedProfileName; color: textPrimary; font.pixelSize: 24; font.bold: true } Text { text: coreDeck.selectedProfileServers.length + " saved servers in this Profile"; color: textMuted; font.pixelSize: 10 } }
+                        ColumnLayout { spacing: 2; Text { text: coreDeck.selectedProfileName; color: textPrimary; font.pixelSize: 24; font.bold: true } Text { text: profileServersVisible ? coreDeck.selectedProfileServers.length + " saved servers in this Profile" : "Instance overview for this Profile"; color: textMuted; font.pixelSize: 10 } }
                         Item { Layout.fillWidth: true }
-                        Button { text: "+ Add Server"; onClicked: serverTypeDialog.open() }
+                        Button { text: "← Back"; visible: profileServersVisible; onClicked: profileServersVisible = false }
+                        Button { text: "View Servers"; visible: !profileServersVisible; onClicked: profileServersVisible = true }
+                        Button { text: "+ Add Server"; visible: profileServersVisible; onClicked: serverTypeDialog.open() }
                     }
                     Label { text: "PINNED SERVERS"; color: textMuted; font.pixelSize: 9; font.bold: true; visible: coreDeck.selectedPinnedServers.length > 0 }
                     ListView {
