@@ -283,7 +283,7 @@ Item {
     ServerEditorDialog { id: serverEditorDialog }
     Connections {
         target: coreDeck
-        function onUiDataChanged() { }
+        function onUiDataChanged() { if (coreDeck.selectedProfileId.length === 0 && pageName === "Profile") pageName = "Dashboard" }
     }
     Timer { interval: 1000; running: true; repeat: true; onTriggered: coreDeck.refreshUiData() }
 }

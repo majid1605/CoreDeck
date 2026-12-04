@@ -32,11 +32,10 @@ Dialog {
             Layout.preferredHeight: 210
             clip: true
             spacing: 4
-            model: coreDeck.selectedProfileServers
+            model: coreDeck.selectedProfileServers.filter(function(server) { return !server.chain && server.enabled })
             delegate: ItemDelegate {
                 width: ListView.view.width
                 height: 38
-                visible: !modelData.chain && modelData.enabled
                 contentItem: RowLayout {
                     CheckBox {
                         checked: root.selectedHops.indexOf(modelData.id) >= 0
