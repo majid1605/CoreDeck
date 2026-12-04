@@ -4421,6 +4421,37 @@ QVariantList MainWindow::selectedPinnedServers() const {
 QString MainWindow::recentEvents() const {
     return dashboardRecentEvents_ ? dashboardRecentEvents_->toPlainText() : QString();
 }
+QVariantMap MainWindow::appSettings() const {
+    const QSettings settings;
+    const int defaultCore = settings.value(QStringLiteral("cores/defaultType"), static_cast<int>(CoreType::Xray)).toInt();
+    return {
+        {QStringLiteral("confirmStopAll"), settings.value(QStringLiteral("general/confirmStopAll"), true).toBool()},
+        {QStringLiteral("confirmDestructive"), settings.value(QStringLiteral("general/confirmDestructive"), true).toBool()},
+        {QStringLiteral("defaultCore"), defaultCore == static_cast<int>(CoreType::SingBox) ? QStringLiteral("sing-box") : QStringLiteral("xray")},
+        {QStringLiteral("dataPath"), StoragePaths::dataDirectory()},
+        {QStringLiteral("version"), QCoreApplication::applicationVersion().isEmpty() ? QStringLiteral("Unknown") : QCoreApplication::applicationVersion()}
+    };
+}
+void MainWindow::setGeneralPreferenceFromUi(const QString& keyValue, bool value) {
+    const QString key = keyValue.trimmed();
+    if (key != QStringLiteral("confirmStopAll") && key != QStringLiteral("confirmDestructive")) return;
+    QSettings settings;
+    settings.setValue(QStringLiteral("general/") + key, value);
+    emit uiDataChanged();
+}
+void MainWindow::setDefaultCoreFromUi(const QString& coreValue) {
+    const QString core = coreValue.trimmed().toLower();
+    if (core != QStringLiteral("xray") && core != QStringLiteral("sing-box")) return;
+    QSettings settings;
+    settings.setValue(QStringLiteral("cores/defaultType"), core == QStringLiteral("sing-box") ? static_cast<int>(CoreType::SingBox) : static_cast<int>(CoreType::Xray));
+    emit uiDataChanged();
+}
+void MainWindow::openReleasesFromUi() {
+    QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/majid1605/CoreDeck/releases")));
+}
+void MainWindow::openDnsRoutingFromUi() {
+    editDnsRouting();
+}
 QString MainWindow::currentTheme() const {
     return QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("graphite")).toString();
 }
