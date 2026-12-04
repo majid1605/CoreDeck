@@ -38,6 +38,8 @@ Item {
     property string dnsEditingInstanceId: ""
     property string dnsRoutingStatus: coreDeck.dnsRoutingStatus
     property string proxyChainStatus: coreDeck.proxyChainStatus
+    property string editingSubscriptionId: ""
+    property string pendingDeleteSubscriptionId: ""
     property string exportingChainProfileId: ""
     property string exportingChainId: ""
     function movePinnedServer(serverId, offset) {
@@ -54,6 +56,16 @@ Item {
     function showAbout() { aboutDialog.open() }
     function backupDataArchive() { backupFileDialog.open() }
     function restoreDataArchive() { restoreFileDialog.open() }
+    function openSubscriptionEditor(id) {
+        editingSubscriptionId = id || ""
+        var item = coreDeck.selectedProfileSubscriptions.find(function(subscription) { return subscription.id === editingSubscriptionId })
+        subscriptionNameField.text = item ? item.name : ""
+        subscriptionUrlField.text = item ? item.url : ""
+        subscriptionIntervalField.value = item ? item.intervalMinutes : 360
+        subscriptionEnabledField.checked = item ? item.enabled : true
+        subscriptionEditorDialog.title = item ? "Edit Subscription" : "Add Subscription"
+        subscriptionEditorDialog.open()
+    }
     function importProxyChainArchive() { chainImportFileDialog.open() }
     function exportProxyChainArchive(profileId, chainId) {
         exportingChainProfileId = profileId
@@ -793,25 +805,70 @@ Item {
                                     }
                                 }
                             }
-                            ListView {
+                            ColumnLayout {
                                 visible: profileTab === "Subscription"
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                clip: true
-                                spacing: 1
-                                model: coreDeck.selectedProfileServers.filter(function(server) { return server.subscription })
-                                delegate: Rectangle {
-                                    width: ListView.view.width; height: 58; color: "transparent"; border.color: line
-                                    RowLayout {
-                                        anchors.fill: parent; anchors.margins: 12
-                                        ColumnLayout {
-                                            Layout.fillWidth: true; spacing: 3
-                                            Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
-                                            Text { text: modelData.address + ":" + modelData.port; color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
+                                spacing: 10
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: "SUBSCRIPTION SOURCES"; color: textMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.8 }
+                                    Item { Layout.fillWidth: true }
+                                    Button { text: "Refresh all"; onClicked: coreDeck.refreshProfileSubscriptionsFromUi() }
+                                    Button { text: "+ Add subscription"; highlighted: true; onClicked: window.openSubscriptionEditor("") }
+                                }
+                                ListView {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: Math.min(230, contentHeight)
+                                    clip: true
+                                    spacing: 6
+                                    model: coreDeck.selectedProfileSubscriptions
+                                    delegate: Rectangle {
+                                        width: ListView.view.width
+                                        height: 66
+                                        radius: 7
+                                        color: card
+                                        border.color: line
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.margins: 10
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 3
+                                                Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
+                                                Text { text: modelData.url; color: textMuted; font.pixelSize: 9; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                                            }
+                                            Text { text: modelData.enabled ? "ENABLED" : "PAUSED"; color: modelData.enabled ? "#58c58b" : textMuted; font.pixelSize: 9; font.bold: true }
+                                            ToolButton { text: "↻"; Accessible.name: "Refresh subscription"; onClicked: coreDeck.refreshProfileSubscriptionsFromUi() }
+                                            ToolButton { text: "Edit"; onClicked: window.openSubscriptionEditor(modelData.id) }
+                                            ToolButton { text: "×"; onClicked: { pendingDeleteSubscriptionId = modelData.id; subscriptionDeleteDialog.open() } }
                                         }
-                                        Text { text: modelData.protocol; color: accent; font.pixelSize: 10 }
-                                        Text { text: "READ ONLY"; color: textMuted; font.pixelSize: 9; font.bold: true }
-                                        ToolButton { text: "Test"; onClicked: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: "IMPORTED SERVERS"; color: textMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.8 }
+                                    Item { Layout.fillWidth: true }
+                                    Text { text: coreDeck.selectedProfileServers.filter(function(server) { return server.subscription }).length + " servers"; color: textMuted; font.pixelSize: 9 }
+                                }
+                                ListView {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+                                    spacing: 1
+                                    model: coreDeck.selectedProfileServers.filter(function(server) { return server.subscription })
+                                    delegate: Rectangle {
+                                        width: ListView.view.width; height: 54; color: "transparent"; border.color: line
+                                        RowLayout {
+                                            anchors.fill: parent; anchors.margins: 10
+                                            ColumnLayout {
+                                                Layout.fillWidth: true; spacing: 3
+                                                Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; font.bold: true }
+                                                Text { text: modelData.address + ":" + modelData.port; color: textMuted; font.family: "monospace"; font.pixelSize: 9 }
+                                            }
+                                            Text { text: modelData.protocol; color: accent; font.pixelSize: 9 }
+                                            ToolButton { text: "Test"; onClicked: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        }
                                     }
                                 }
                             }
@@ -1598,6 +1655,51 @@ Item {
             if (type === "chain") Qt.callLater(function() { chainBuilderDialog.openForCreate() })
             else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
             else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
+        }
+    }
+    Dialog {
+        id: subscriptionEditorDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(520, parent ? parent.width - 32 : 520)
+        title: "Add Subscription"
+        standardButtons: Dialog.Cancel
+        background: Rectangle { color: card; border.color: line; radius: 12 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            Text { text: "SUBSCRIPTION DETAILS"; color: textMuted; font.pixelSize: 10; font.bold: true }
+            TextField { id: subscriptionNameField; Layout.fillWidth: true; placeholderText: "Subscription name" }
+            TextField { id: subscriptionUrlField; Layout.fillWidth: true; placeholderText: "https://example.com/subscription" }
+            RowLayout {
+                Layout.fillWidth: true
+                Text { text: "Update interval (minutes)"; color: textPrimary; font.pixelSize: 11 }
+                SpinBox { id: subscriptionIntervalField; from: 5; to: 10080; value: 360; editable: true }
+            }
+            CheckBox { id: subscriptionEnabledField; text: "Enable automatic refresh"; checked: true }
+        }
+        footer: DialogButtonBox {
+            standardButtons: DialogButtonBox.Cancel
+            Button {
+                text: editingSubscriptionId.length ? "Save changes" : "Add Subscription"
+                highlighted: true
+                onClicked: if (coreDeck.saveSubscriptionFromUi(editingSubscriptionId, subscriptionNameField.text, subscriptionUrlField.text, subscriptionIntervalField.value, subscriptionEnabledField.checked)) subscriptionEditorDialog.accept()
+            }
+            onRejected: subscriptionEditorDialog.reject()
+        }
+    }
+    Dialog {
+        id: subscriptionDeleteDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(420, parent ? parent.width - 32 : 420)
+        title: "Remove Subscription"
+        standardButtons: Dialog.Cancel
+        background: Rectangle { color: card; border.color: line; radius: 12 }
+        contentItem: Text { text: "Remove this subscription and its managed server list?"; color: textPrimary; wrapMode: Text.WordWrap }
+        footer: DialogButtonBox {
+            standardButtons: DialogButtonBox.Cancel
+            Button { text: "Remove"; highlighted: true; onClicked: { if (coreDeck.removeSubscriptionFromUi(pendingDeleteSubscriptionId)) subscriptionDeleteDialog.accept() } }
+            onRejected: subscriptionDeleteDialog.reject()
         }
     }
     Dialog {
