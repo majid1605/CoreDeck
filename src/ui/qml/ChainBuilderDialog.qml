@@ -11,6 +11,7 @@ Dialog {
     title: editingChainId.length ? "Edit chain" : "New chain"
     property var selectedHops: []
     property string editingChainId: ""
+    property var localHopDialog: null
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
     readonly property color surface: lightTheme ? "#FFFFFF" : "#12161D"
     readonly property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
@@ -137,7 +138,7 @@ Dialog {
         }
         RowLayout {
             Layout.fillWidth: true
-            Button { text: "+ Local SOCKS / HTTP hop…"; onClicked: localHopDialog.openForCreate() }
+            Button { text: "+ Local SOCKS / HTTP hop…"; onClicked: if (root.localHopDialog) root.localHopDialog.openForCreate() }
             Item { Layout.fillWidth: true }
         }
         RowLayout {
