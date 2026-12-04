@@ -2723,12 +2723,23 @@ void MainWindow::editRawConfig(){
     auto* layout=new QVBoxLayout(&dialog);auto* editor=new QPlainTextEdit(&dialog);editor->setLineWrapMode(QPlainTextEdit::NoWrap);editor->setPlainText(original);new JsonSyntaxHighlighter(editor->document());layout->addWidget(editor);
     QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);auto* reset=buttons.addButton(QStringLiteral("Use Generated Config"),QDialogButtonBox::ResetRole);layout->addWidget(&buttons);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    connect(&buttons,&QDialogButtonBox::accepted,&dialog,[this,&dialog,editor,overridePath,id]{
+    connect(&buttons,&QDialogButtonBox::accepted,&dialog,[this,&dialog,editor,overridePath,id,original]{
         const QByteArray json=editor->toPlainText().toUtf8();QJsonParseError parseError;const auto document=QJsonDocument::fromJson(json,&parseError);
         if(parseError.error!=QJsonParseError::NoError||!document.isObject()){QMessageBox::warning(&dialog,QStringLiteral("Invalid JSON"),parseError.errorString());return;}
         const auto* instance=registry_.find(id);if(!instance)return;
         const auto validation=XrayAdapter().validateConfig(json);QString localError;
         if(!validation.valid||!validateLocalInboundPorts(document,*instance,&localError)){QMessageBox::warning(&dialog,QStringLiteral("Invalid Xray config"),validation.valid?localError:validation.error);return;}
+        QDialog review(&dialog);review.setWindowTitle(QStringLiteral("Review JSON changes"));review.resize(1000,620);
+        auto* reviewLayout=new QVBoxLayout(&review);reviewLayout->addWidget(new QLabel(QStringLiteral("Compare the current configuration with the proposed override before applying it."),&review));
+        auto* columns=new QHBoxLayout;auto* before=new QPlainTextEdit(&review);auto* after=new QPlainTextEdit(&review);
+        before->setReadOnly(true);after->setReadOnly(true);before->setLineWrapMode(QPlainTextEdit::NoWrap);after->setLineWrapMode(QPlainTextEdit::NoWrap);
+        before->setPlainText(original);after->setPlainText(QString::fromUtf8(json));new JsonSyntaxHighlighter(before->document());new JsonSyntaxHighlighter(after->document());
+        auto* beforeColumn=new QVBoxLayout;beforeColumn->addWidget(new QLabel(QStringLiteral("Current"),&review));beforeColumn->addWidget(before);
+        auto* afterColumn=new QVBoxLayout;afterColumn->addWidget(new QLabel(QStringLiteral("Proposed"),&review));afterColumn->addWidget(after);
+        columns->addLayout(beforeColumn,1);columns->addLayout(afterColumn,1);reviewLayout->addLayout(columns,1);
+        QDialogButtonBox reviewButtons(QDialogButtonBox::Apply|QDialogButtonBox::Cancel,&review);reviewLayout->addWidget(&reviewButtons);
+        connect(&reviewButtons,&QDialogButtonBox::accepted,&review,&QDialog::accept);connect(&reviewButtons,&QDialogButtonBox::rejected,&review,&QDialog::reject);
+        if(review.exec()!=QDialog::Accepted)return;
         QSaveFile file(overridePath);if(!file.open(QIODevice::WriteOnly)||file.write(json)!=json.size()||!file.commit()){QMessageBox::critical(&dialog,QStringLiteral("Save failed"),file.errorString());return;}
         dialog.accept();
     });
