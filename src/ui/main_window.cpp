@@ -95,7 +95,7 @@
 #include <QPaintEvent>
 #include <QResizeEvent>
 #include <QVector>
-#include <QTextCursor>
+#include <QTextCursor>\n#include <QSyntaxHighlighter>\n#include <QTextCharFormat>\n#include <QFont>
 
 namespace coredeck {
 namespace {
@@ -204,6 +204,27 @@ QString formatTrafficBytes(quint64 bytes){
     double value=static_cast<double>(bytes);int unit=0;while(value>=1024.0&&unit<units.size()-1){value/=1024.0;++unit;}
     return QStringLiteral("%1 %2").arg(value,0,'f',unit==0?0:2).arg(units.at(unit));
 }
+class JsonSyntaxHighlighter final : public QSyntaxHighlighter {
+public:
+    explicit JsonSyntaxHighlighter(QTextDocument* document):QSyntaxHighlighter(document){
+        keyFormat_.setForeground(QColor("#7aa2f7"));keyFormat_.setFontWeight(QFont::DemiBold);
+        stringFormat_.setForeground(QColor("#9ece6a"));
+        numberFormat_.setForeground(QColor("#e0af68"));
+        literalFormat_.setForeground(QColor("#bb9af7"));punctuationFormat_.setForeground(QColor("#a9b1d6"));
+    }
+protected:
+    void highlightBlock(const QString& text) override {
+        static const QRegularExpression token(QStringLiteral("\\"(?:\\\\.|[^\\"\\\\])*\\"(?=\\s*:)"));
+        static const QRegularExpression strings(QStringLiteral("\\"(?:\\\\.|[^\\"\\\\])*\\""));
+        static const QRegularExpression numbers(QStringLiteral("-?\\b(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b"));
+        static const QRegularExpression literals(QStringLiteral("\\b(?:true|false|null)\\b"));
+        auto apply=[&](const QRegularExpression& expression,const QTextCharFormat& format){auto it=expression.globalMatch(text);while(it.hasNext()){const auto match=it.next();setFormat(match.capturedStart(),match.capturedLength(),format);}};
+        apply(strings,stringFormat_);apply(token,keyFormat_);apply(numbers,numberFormat_);apply(literals,literalFormat_);
+        for(int i=0;i<text.size();++i)if(QStringLiteral("{}[]:,").contains(text.at(i)))setFormat(i,1,punctuationFormat_);
+    }
+private:
+    QTextCharFormat keyFormat_,stringFormat_,numberFormat_,literalFormat_,punctuationFormat_;
+};
 class BandwidthChart final:public QWidget{
 public:
     explicit BandwidthChart(QWidget* parent=nullptr):QWidget(parent){setMinimumHeight(150);setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);for(int i=0;i<48;++i){download_.append(0);upload_.append(0);}}
@@ -1071,9 +1092,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto [generalPage,generalPageLayout]=makeSection(QStringLiteral("General"));
     auto* generalLayout=makeSettingsCard(generalPage,generalPageLayout,QStringLiteral("Application Behavior"),QStringLiteral("Instance auto-start is configured individually in Edit Instance. Bulk stop can require confirmation."));
     auto* confirmStopAll=new QCheckBox(QStringLiteral("Ask before stopping all Instances"),generalPage);
+    auto* confirmDestructive=new QCheckBox(QStringLiteral("Confirm destructive actions (delete Instance, Profile or Server)"),generalPage);
     QSettings generalSettings;confirmStopAll->setChecked(generalSettings.value(QStringLiteral("general/confirmStopAll"),true).toBool());
-    generalLayout->addWidget(confirmStopAll);
+    confirmDestructive->setChecked(generalSettings.value(QStringLiteral("general/confirmDestructive"),true).toBool());
+    generalLayout->addWidget(confirmStopAll);generalLayout->addWidget(confirmDestructive);
     connect(confirmStopAll,&QCheckBox::toggled,this,[](bool checked){QSettings settings;settings.setValue(QStringLiteral("general/confirmStopAll"),checked);});
+    connect(confirmDestructive,&QCheckBox::toggled,this,[](bool checked){QSettings settings;settings.setValue(QStringLiteral("general/confirmDestructive"),checked);});
     generalPageLayout->addStretch();
 
     auto [networkPage,networkPageLayout]=makeSection(QStringLiteral("Network"));
@@ -1871,7 +1895,7 @@ void MainWindow::removeSelectedInstance(){
         QMessageBox::warning(this,QStringLiteral("Instance active"),QStringLiteral("Stop the Instance before removing it."));return;
     }
     const QString prompt=QStringLiteral("Remove Instance '%1'? Its generated configurations and local logs will also be deleted. This cannot be undone.").arg(instance.name);
-    if(QMessageBox::question(this,QStringLiteral("Remove Instance"),prompt,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+    QSettings confirmations;if(confirmations.value(QStringLiteral("general/confirmDestructive"),true).toBool()&&QMessageBox::question(this,QStringLiteral("Remove Instance"),prompt,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
     if(!processManager_.remove(id)){
         QMessageBox::warning(this,QStringLiteral("Instance process is active"),QStringLiteral("The runtime process has not fully stopped yet. Try again after it exits."));return;
     }
@@ -1912,7 +1936,7 @@ void MainWindow::deleteSelectedProfile(){
     const QUuid id=activeProfileId();if(id.isNull()||!profileRepository_)return;
     if(profileRepository_->profiles().size()<=1){QMessageBox::warning(this,QStringLiteral("Keep one Profile"),QStringLiteral("CoreDeck must retain at least one Profile."));return;}
     for(const auto& instance:registry_.all())if(instance.profileId==id){QMessageBox::warning(this,QStringLiteral("Profile in use"),instance.name+QStringLiteral(" still uses this Profile. Assign another Profile before deleting it."));return;}
-    if(QMessageBox::question(this,QStringLiteral("Delete Profile"),QStringLiteral("Delete this Profile and all of its servers and subscriptions?"))!=QMessageBox::Yes)return;
+    QSettings confirmations;if(confirmations.value(QStringLiteral("general/confirmDestructive"),true).toBool()&&QMessageBox::question(this,QStringLiteral("Delete Profile"),QStringLiteral("Delete this Profile and all of its servers and subscriptions?"))!=QMessageBox::Yes)return;
     if(!profileRepository_->removeProfile(id)){QMessageBox::warning(this,QStringLiteral("Cannot delete Profile"),profileRepository_->lastError());return;}
     const QString key=id.toString(QUuid::WithoutBraces);profileTables_.remove(key);profilePinnedLists_.remove(key);subscriptionTables_.remove(key);profileServerEmptyStates_.remove(key);profileSubscriptionEmptyStates_.remove(key);profileServerSearches_.remove(key);profileSubscriptionSearches_.remove(key);
     for(int i=8;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();break;}refreshInstances();
@@ -2696,7 +2720,7 @@ void MainWindow::editRawConfig(){
     if(!source.open(QIODevice::ReadOnly)){QMessageBox::information(this,QStringLiteral("No generated config"),QStringLiteral("Select a server and press Start once to generate the initial config, then edit it here."));return;}
     const QString original=QString::fromUtf8(source.readAll());source.close();
     QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Raw Xray JSON — ")+instanceTable_->item(row,0)->text());dialog.resize(900,680);
-    auto* layout=new QVBoxLayout(&dialog);auto* editor=new QPlainTextEdit(&dialog);editor->setLineWrapMode(QPlainTextEdit::NoWrap);editor->setPlainText(original);layout->addWidget(editor);
+    auto* layout=new QVBoxLayout(&dialog);auto* editor=new QPlainTextEdit(&dialog);editor->setLineWrapMode(QPlainTextEdit::NoWrap);editor->setPlainText(original);new JsonSyntaxHighlighter(editor->document());layout->addWidget(editor);
     QDialogButtonBox buttons(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);auto* reset=buttons.addButton(QStringLiteral("Use Generated Config"),QDialogButtonBox::ResetRole);layout->addWidget(&buttons);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     connect(&buttons,&QDialogButtonBox::accepted,&dialog,[this,&dialog,editor,overridePath,id]{
