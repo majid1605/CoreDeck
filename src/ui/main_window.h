@@ -43,6 +43,9 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QString selectedProfileId READ selectedProfileId NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedInstanceId READ selectedInstanceId NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantMap selectedInstanceData READ selectedInstanceData NOTIFY uiDataChanged)
+    Q_PROPERTY(QString configEditorJson READ configEditorJson NOTIFY uiDataChanged)
+    Q_PROPERTY(QString configEditorStatus READ configEditorStatus NOTIFY uiDataChanged)
+    Q_PROPERTY(QString configEditorMode READ configEditorMode NOTIFY uiDataChanged)
 public:
     Q_INVOKABLE QVariantList dashboardInstances() const;
     Q_INVOKABLE QVariantList dashboardProfiles() const;
@@ -102,6 +105,15 @@ public:
     Q_INVOKABLE void showAboutFromUi();
     Q_INVOKABLE void openProfileFromUi(const QString& id);
     Q_INVOKABLE void addServerFromUi(const QString& type);
+    QString configEditorJson() const;
+    QString configEditorStatus() const;
+    QString configEditorMode() const;
+    Q_INVOKABLE void openConfigEditorFromUi(const QString& instanceId, const QString& mode);
+    Q_INVOKABLE void setConfigEditorTextFromUi(const QString& text);
+    Q_INVOKABLE void formatConfigEditorFromUi();
+    Q_INVOKABLE void saveConfigEditorFromUi(bool restart);
+    Q_INVOKABLE void exportConfigEditorFromUi();
+    Q_INVOKABLE void discardConfigOverrideFromUi();
 signals:
     void uiDataChanged();
 public:
