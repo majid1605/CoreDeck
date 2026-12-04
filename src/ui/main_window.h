@@ -113,6 +113,7 @@ public:
     Q_INVOKABLE void formatConfigEditorFromUi();
     Q_INVOKABLE void saveConfigEditorFromUi(bool restart);
     Q_INVOKABLE void exportConfigEditorFromUi();
+    Q_INVOKABLE void copyConfigEditorFromUi(const QString& text);
     Q_INVOKABLE void discardConfigOverrideFromUi();
 signals:
     void uiDataChanged();
