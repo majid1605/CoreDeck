@@ -32,6 +32,7 @@ Item {
     property string configEditorSelectedMode: "generated"
     property string coreManagerStatus: coreDeck.coreManagerStatus
     property string editingProfileId: ""
+    property string pendingDeleteProfileId: ""
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -56,6 +57,15 @@ Item {
         profileNameField.text = profile.name
         profileEditorDialog.title = "Rename Profile"
         profileEditorDialog.open()
+    }
+
+    function duplicateProfile(id) {
+        coreDeck.duplicateProfileFromUi(id)
+        pageName = "Profile"
+    }
+    function confirmDeleteProfile(id) {
+        pendingDeleteProfileId = id
+        profileDeleteDialog.open()
     }
 
     function editInstance(id) {
@@ -1531,6 +1541,34 @@ Item {
             if (type === "chain") Qt.callLater(function() { chainBuilderDialog.openForCreate() })
             else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
             else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
+        }
+    }
+    Dialog {
+        id: profileDeleteDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(420, parent ? parent.width - 32 : 420)
+        title: "Delete Profile"
+        standardButtons: Dialog.Cancel
+        background: Rectangle { color: card; border.color: line; radius: 12 }
+        contentItem: Text {
+            text: "Delete this Profile and all of its servers and subscriptions? This action cannot be undone."
+            color: textPrimary
+            wrapMode: Text.WordWrap
+        }
+        footer: DialogButtonBox {
+            standardButtons: DialogButtonBox.Cancel
+            Button {
+                text: "Delete Profile"
+                highlighted: true
+                onClicked: {
+                    if (coreDeck.deleteProfileFromUi(pendingDeleteProfileId)) {
+                        pageName = "Profile"
+                        profileDeleteDialog.accept()
+                    }
+                }
+            }
+            onRejected: profileDeleteDialog.reject()
         }
     }
     Dialog {
