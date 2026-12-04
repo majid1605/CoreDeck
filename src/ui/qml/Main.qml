@@ -24,7 +24,7 @@ ApplicationWindow {
         Menu { title: "File"; Action { text: "Backup Data…" } Action { text: "Restore Backup…" } MenuSeparator{} Action { text: "Exit"; onTriggered: Qt.quit() } }
         Menu { title: "Edit"; Action { text: "Copy" } Action { text: "Paste" } }
         Menu { title: "View"; Action { text: "Dashboard"; onTriggered: pageName = "Dashboard" } }
-        Menu { title: "Profiles"; Action { text: "Add Profile" } }
+        Menu { title: "Profiles"; Action { text: "Add Profile"; onTriggered: coreDeck.addProfileFromUi() } }
         Menu { title: "Instances"; Action { text: "Start All"; onTriggered: coreDeck.startAllFromUi() } Action { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() } }
         Menu { title: "Tools"; Action { text: "Core Manager" } Action { text: "Traffic Monitor" } }
         Menu { title: "Settings"; Action { text: "Preferences…" } }
@@ -162,7 +162,7 @@ ApplicationWindow {
                             onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
                             onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
                             onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
-                            onEditRequested: coreDeck.openProfileFromUi(instanceData.id)
+                            onEditRequested: coreDeck.editInstanceFromUi(instanceData.id)
                             onAddServerRequested: serverTypeDialog.open()
                         }
                     }
