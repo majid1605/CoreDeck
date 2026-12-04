@@ -33,12 +33,18 @@ Rectangle {
             Text { text: (root.instanceData.state || "Stopped").toUpperCase(); color: root.instanceData.running ? "#55c78a" : "#b5bdc8"; font.bold: true; font.pixelSize: 8 }
         }
         Text { text: "PROFILE  ·  " + (root.instanceData.profile || "No Profile"); color: root.secondaryText; font.pixelSize: 9 }
-        Text { text: "OUTBOUND  ·  " + (root.instanceData.server || "No server selected"); color: "#a7b3c1"; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
+        Text { text: "OUTBOUND  ·  " + (root.instanceData.server || "No server selected"); color: root.secondaryText; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
         RowLayout {
             Layout.fillWidth: true
-            Text { text: root.instanceData.core || "Xray"; color: "#e7edf5"; font.bold: true; font.pixelSize: 10 }
+            Text { text: root.instanceData.core || "Xray"; color: root.primaryText; font.bold: true; font.pixelSize: 10 }
             Item { Layout.fillWidth: true }
             Text { text: "SOCKS " + (root.instanceData.socksPort || "—") + " / HTTP " + (root.instanceData.httpPort || "—"); color: "#a7b3c1"; font.pixelSize: 9 }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: "↑ " + ((root.instanceData.uploadRate || 0) / 1024).toFixed(1) + " KB/s"; color: "#5b9cf0"; font.pixelSize: 8 }
+            Item { Layout.fillWidth: true }
+            Text { text: "↓ " + ((root.instanceData.downloadRate || 0) / 1024).toFixed(1) + " KB/s"; color: "#55c78a"; font.pixelSize: 8 }
         }
         Item { Layout.fillHeight: true }
         RowLayout {

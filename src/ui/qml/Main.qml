@@ -225,11 +225,11 @@ Item {
                         Layout.preferredHeight: 180
                         Layout.fillHeight: false
                         clip: true
-                        cellWidth: Math.max(270, Math.min(360, width / Math.max(1, Math.floor(width / 330))))
+                        cellWidth: 310
                         cellHeight: 174
                         model: coreDeck.instances
                         delegate: InstanceCard {
-                            width: instancesGrid.cellWidth - 10
+                            width: 300
                             height: 158
                             instanceData: modelData
                             cardColor: card
