@@ -12,7 +12,7 @@ Dialog {
     property string protocol: "vless"
     property string editingServerId: ""
     property var localHopDialog: null
-    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
+    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
     property bool showRawJson: false
     property var settingsModel: []
     property var selectedHops: []
