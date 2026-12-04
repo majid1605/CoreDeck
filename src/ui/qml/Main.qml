@@ -902,7 +902,7 @@ Item {
         target: coreDeck
         function onUiDataChanged() {
             if (coreDeck.selectedProfileId.length === 0 && pageName === "Profile") pageName = "Dashboard"
-            if (activeInstanceBox.currentIndex !== -1) activeInstanceBox.currentIndex = coreDeck.instances.findIndex(function(instance) { return instance.id === coreDeck.selectedInstanceId })
+            var focusedIndex = coreDeck.instances.findIndex(function(instance) { return instance.id === coreDeck.selectedInstanceId }); if (activeInstanceBox.currentIndex !== focusedIndex) activeInstanceBox.currentIndex = focusedIndex
             if (pageName === "Instances" && loadedInstanceId !== coreDeck.selectedInstanceId) window.loadSelectedInstance()
         }
     }
