@@ -919,6 +919,7 @@ Item {
     }
     ChainBuilderDialog { id: chainBuilderDialog }
     ServerEditorDialog { id: serverEditorDialog }
+    LocalHopDialog { id: localHopDialog }
     Connections {
         target: coreDeck
         function onUiDataChanged() {
