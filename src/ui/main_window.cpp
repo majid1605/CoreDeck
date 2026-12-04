@@ -391,7 +391,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(editProfileAction,&QAction::triggered,this,[this]{
         if(workspaceTabs_&&workspaceTabs_->currentIndex()==2&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0){
             const QString id=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();
-            for(int i=8;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);break;}
+            for(int i=9;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);break;}
         }
         editSelectedProfile();
     });
@@ -532,7 +532,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     for(auto* menu:orderedMenus)menuBar()->addMenu(menu);
 
     menuBar()->hide();
-    workspaceTabs_=new QTabWidget(this);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<8)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);const auto capabilities=profileContextCapabilities(profileRepository_.get(),activeProfileId());const auto actions=ui::addProfileContextActions(menu,capabilities.first,capabilities.second);const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==actions.open)return;else if(selected==actions.rename)editSelectedProfile();else if(selected==actions.remove)deleteSelectedProfile();else if(selected==actions.testServers)testAllServerLatencies(activeProfileId());else if(selected==actions.testTunnels)testAllServerTunnels(activeProfileId());else if(selected==actions.duplicate)duplicateSelectedProfile();else if(selected==actions.addServer)addServer();else if(selected==actions.refreshSubscriptions)refreshSubscriptions();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);const Instance* contextInstance=registry_.find(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString()));if(!contextInstance)return;const auto actions=ui::addInstanceContextActions(menu,*contextInstance);auto* start=actions.start;auto* stop=actions.stop;auto* restart=actions.restart;auto* edit=actions.edit;auto* duplicate=actions.duplicate;auto* logs=actions.logs;auto* dns=actions.dnsRouting;auto* autoStart=actions.autoStart;auto* remove=actions.remove;const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
+    workspaceTabs_=new QTabWidget(this);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<9)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);const auto capabilities=profileContextCapabilities(profileRepository_.get(),activeProfileId());const auto actions=ui::addProfileContextActions(menu,capabilities.first,capabilities.second);const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==actions.open)return;else if(selected==actions.rename)editSelectedProfile();else if(selected==actions.remove)deleteSelectedProfile();else if(selected==actions.testServers)testAllServerLatencies(activeProfileId());else if(selected==actions.testTunnels)testAllServerTunnels(activeProfileId());else if(selected==actions.duplicate)duplicateSelectedProfile();else if(selected==actions.addServer)addServer();else if(selected==actions.refreshSubscriptions)refreshSubscriptions();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);const Instance* contextInstance=registry_.find(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString()));if(!contextInstance)return;const auto actions=ui::addInstanceContextActions(menu,*contextInstance);auto* start=actions.start;auto* stop=actions.stop;auto* restart=actions.restart;auto* edit=actions.edit;auto* duplicate=actions.duplicate;auto* logs=actions.logs;auto* dns=actions.dnsRouting;auto* autoStart=actions.autoStart;auto* remove=actions.remove;const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
     auto* dashboardLayout=new QVBoxLayout(dashboardPage);
     dashboardLayout->setContentsMargins(28,32,28,32);
     dashboardLayout->setSpacing(16);
@@ -993,7 +993,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         if(chosen==actions.open)return;else if(chosen==actions.rename)editSelectedProfile();else if(chosen==actions.duplicate)duplicateSelectedProfile();else if(chosen==actions.addServer)addServer();else if(chosen==actions.refreshSubscriptions)refreshSubscriptions();else if(chosen==actions.testServers)testAllServerLatencies(id);else if(chosen==actions.testTunnels)testAllServerTunnels(id);else if(chosen==actions.remove)deleteSelectedProfile();
     });
 
-    addNavigationButton(QStringLiteral("Config Editor"),QStringLiteral("navConfigEditor"),[this]{editRawConfig();});
+    addNavigationButton(QStringLiteral("Config Editor"),QStringLiteral("navConfigEditor"),[this]{workspaceTabs_->setCurrentIndex(8);refreshConfigEditor();});
     addNavigationButton(QStringLiteral("Core Manager"),QStringLiteral("navCoreManager"),[this]{workspaceTabs_->setCurrentIndex(4);});
     auto* appHeading=new QLabel(QStringLiteral("APP"),sidebar);
     appHeading->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;letter-spacing:1px;color:palette(text);padding:10px 8px 2px;"));
@@ -1239,6 +1239,88 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
 
     settingsLayout->addWidget(settingsSections,1);settingsScroll->setWidget(settingsContent);settingsPageLayout->addWidget(settingsScroll);
     workspaceTabs_->addTab(settingsPage,QStringLiteral("Settings"));
+
+    // Dedicated, working Config Editor workspace. Generated configs are
+    // read-only; edits are persisted as validated atomic raw overrides.
+    auto* configPage=new QWidget(workspaceTabs_);
+    auto* configLayout=new QVBoxLayout(configPage);
+    configLayout->setContentsMargins(28,32,28,32);configLayout->setSpacing(14);
+    auto* configHeading=new QHBoxLayout;
+    auto* configTitle=new QLabel(QStringLiteral("Config Editor"),configPage);
+    configTitle->setStyleSheet(QStringLiteral("font-size:26px;font-weight:700;color:palette(window-text);"));
+    auto* configDescription=new QLabel(QStringLiteral("Inspect generated core configuration or maintain a validated raw override."),configPage);
+    configDescription->setStyleSheet(QStringLiteral("font-size:13px;color:palette(text);"));
+    auto* configHeadingText=new QVBoxLayout;configHeadingText->setSpacing(4);
+    configHeadingText->addWidget(configTitle);configHeadingText->addWidget(configDescription);
+    configHeading->addLayout(configHeadingText);configHeading->addStretch();
+    configLayout->addLayout(configHeading);
+    auto* configToolbar=new QHBoxLayout;
+    configEditorInstanceSelector_=new QComboBox(configPage);
+    configEditorInstanceSelector_->setMinimumWidth(220);
+    configEditorModeSelector_=new QComboBox(configPage);
+    configEditorModeSelector_->addItem(QStringLiteral("Generated from form · read-only"),QStringLiteral("generated"));
+    configEditorModeSelector_->addItem(QStringLiteral("Raw override · editable"),QStringLiteral("raw"));
+    configToolbar->addWidget(new QLabel(QStringLiteral("Instance"),configPage));
+    configToolbar->addWidget(configEditorInstanceSelector_);
+    configToolbar->addSpacing(12);
+    configToolbar->addWidget(configEditorModeSelector_);
+    configToolbar->addStretch();
+    auto* formatConfigButton=new QPushButton(QStringLiteral("Format"),configPage);
+    auto* copyConfigButton=new QPushButton(QStringLiteral("Copy"),configPage);
+    auto* exportConfigButton=new QPushButton(QStringLiteral("Export .json"),configPage);
+    auto* saveConfigButton=new QPushButton(QStringLiteral("Save & restart instance"),configPage);
+    saveConfigButton->setObjectName(QStringLiteral("primaryButton"));
+    configToolbar->addWidget(formatConfigButton);configToolbar->addWidget(copyConfigButton);
+    configToolbar->addWidget(exportConfigButton);configToolbar->addWidget(saveConfigButton);
+    configLayout->addLayout(configToolbar);
+    auto* configBody=new QHBoxLayout;configBody->setSpacing(12);
+    configEditorText_=new QPlainTextEdit(configPage);
+    configEditorText_->setObjectName(QStringLiteral("configEditorText"));
+    configEditorText_->setLineWrapMode(QPlainTextEdit::NoWrap);
+    configEditorText_->setTabStopDistance(32);
+    configEditorText_->setFont(QFont(QStringLiteral("JetBrains Mono"),10));
+    new JsonSyntaxHighlighter(configEditorText_->document());
+    configBody->addWidget(configEditorText_,1);
+    auto* validationCard=new QFrame(configPage);validationCard->setObjectName(QStringLiteral("summaryCard"));
+    validationCard->setMinimumWidth(230);validationCard->setMaximumWidth(280);
+    auto* validationLayout=new QVBoxLayout(validationCard);
+    validationLayout->setContentsMargins(14,14,14,14);validationLayout->setSpacing(10);
+    auto* validationTitle=new QLabel(QStringLiteral("VALIDATION"),validationCard);
+    validationTitle->setStyleSheet(QStringLiteral("font-size:11px;font-weight:700;color:palette(text);"));
+    configEditorStatus_=new QLabel(QStringLiteral("Select an Instance to inspect its configuration."),validationCard);
+    configEditorStatus_->setWordWrap(true);
+    validationLayout->addWidget(validationTitle);validationLayout->addWidget(configEditorStatus_);
+    auto* discardOverrideButton=new QPushButton(QStringLiteral("Discard override"),validationCard);
+    validationLayout->addStretch();validationLayout->addWidget(discardOverrideButton);
+    configBody->addWidget(validationCard);
+    configLayout->addLayout(configBody,1);
+    workspaceTabs_->addTab(configPage,QStringLiteral("Config Editor"));
+    connect(configEditorInstanceSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){refreshConfigEditor();});
+    connect(configEditorModeSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){refreshConfigEditor();});
+    connect(formatConfigButton,&QPushButton::clicked,this,[this]{
+        if(!configEditorText_)return;
+        QJsonParseError error;const auto doc=QJsonDocument::fromJson(configEditorText_->toPlainText().toUtf8(),&error);
+        if(error.error!=QJsonParseError::NoError||!doc.isObject()){
+            if(configEditorStatus_)configEditorStatus_->setText(QStringLiteral("Invalid JSON: %1").arg(error.errorString()));
+            return;
+        }
+        configEditorText_->setPlainText(QString::fromUtf8(doc.toJson(QJsonDocument::Indented)));
+        refreshConfigEditor();
+    });
+    connect(copyConfigButton,&QPushButton::clicked,this,[this]{if(configEditorText_)QApplication::clipboard()->setText(configEditorText_->toPlainText());});
+    connect(exportConfigButton,&QPushButton::clicked,this,[this]{exportConfigEditor();});
+    connect(saveConfigButton,&QPushButton::clicked,this,[this]{saveConfigEditor(true);});
+    connect(discardOverrideButton,&QPushButton::clicked,this,[this]{
+        if(!configEditorInstanceSelector_)return;
+        const QUuid id(configEditorInstanceSelector_->currentData().toString());if(id.isNull())return;
+        const QString path=StoragePaths::instanceDirectory(id)+QStringLiteral("/config.override.json");
+        if(QFile::exists(path)&&QMessageBox::question(this,QStringLiteral("Discard raw override"),QStringLiteral("Remove this Instance's raw override and return to generated configuration?"))==QMessageBox::Yes){
+            if(!QFile::remove(path)){QMessageBox::warning(this,QStringLiteral("Discard failed"),QStringLiteral("Could not remove the override file."));return;}
+            if(configEditorModeSelector_)configEditorModeSelector_->setCurrentIndex(0);
+            refreshConfigEditor();
+        }
+    });
+
     refreshInstances();
     loadProfiles();
 }
@@ -1255,6 +1337,16 @@ void MainWindow::refreshInstances(){
     if(selectedRow>=0&&!instanceTable_->isRowHidden(selectedRow))instanceTable_->setCurrentCell(selectedRow,0);
     else{instanceTable_->clearSelection();instanceTable_->setCurrentCell(-1,0);}
     if(instancesSummaryLabel_)instancesSummaryLabel_->setText(QString::number(list.size()));if(runningSummaryLabel_)runningSummaryLabel_->setText(QString::number(runningCount));if(profilesSummaryLabel_)profilesSummaryLabel_->setText(QString::number(profiles.size()));if(serversSummaryLabel_)serversSummaryLabel_->setText(QString::number(serverCount));
+    if(configEditorInstanceSelector_){
+        const QString previous=configEditorInstanceSelector_->currentData().toString();
+        const QSignalBlocker blocker(configEditorInstanceSelector_);
+        configEditorInstanceSelector_->clear();
+        for(const auto& instance:list)configEditorInstanceSelector_->addItem(instance.name,instance.id.toString(QUuid::WithoutBraces));
+        int selectedIndex=configEditorInstanceSelector_->findData(previous);
+        if(selectedIndex<0&&configEditorInstanceSelector_->count()>0)selectedIndex=0;
+        configEditorInstanceSelector_->setCurrentIndex(selectedIndex);
+        refreshConfigEditor();
+    }
     if(auto* submenu=findChild<QListWidget*>(QStringLiteral("instancesSidebarSubmenu"))){
         submenu->clear();
         for(const auto& instance:list){auto* item=new QListWidgetItem(instance.name+QStringLiteral("  ·  ")+instanceStateName(instance.state),submenu);item->setData(Qt::UserRole,instance.id.toString(QUuid::WithoutBraces));}
@@ -1561,7 +1653,7 @@ void MainWindow::refreshInstances(){
                     if(profilesOverviewTable_->item(row,0)&&QUuid(profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString())==id){
                         profilesOverviewTable_->setCurrentCell(row,0);profilesOverviewTable_->selectRow(row);break;
                     }
-                for(int tab=8;tab<workspaceTabs_->count();++tab)
+                for(int tab=9;tab<workspaceTabs_->count();++tab)
                     if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==id){workspaceTabs_->setCurrentIndex(tab);return;}
             });
             connect(card,&QWidget::customContextMenuRequested,this,[this,card,id=profile.id](const QPoint& point){
@@ -1739,7 +1831,7 @@ void MainWindow::restoreData(){
     }
     if(!repository_->resetTransientStates()){QMessageBox::warning(this,QStringLiteral("Restore warning"),repository_->lastError());}
     registry_=InstanceRegistry{};for(const auto& item:repository_->all()){QString error;if(!registry_.add(item,&error))QMessageBox::warning(this,QStringLiteral("Invalid restored Instance"),error);}
-    for(int i=workspaceTabs_->count()-1;i>0;--i){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();}
+    for(int i=workspaceTabs_->count()-1;i>=9;--i){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();}
     profileTables_.clear();profilePinnedLists_.clear();subscriptionTables_.clear();loadProfiles();refreshInstances();
     QMessageBox::information(this,QStringLiteral("Restore complete"),hasFullFiles?QStringLiteral("Complete backup restored. Previous database and file safety copies: %1").arg(safety):QStringLiteral("Database backup restored. Previous database safety copy: %1").arg(safety));
 }
@@ -2873,6 +2965,82 @@ void MainWindow::saveChainFromPage(){
     refreshProfileServers(profileId);
     for(int tab=0;tab<workspaceTabs_->count();++tab)if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==profileId){workspaceTabs_->setCurrentIndex(tab);break;}
     statusBar()->showMessage(QStringLiteral("Saved Proxy Chain '%1' as a Server in this Profile. Assign it to an Instance from Edit Instance.").arg(chain.name),8000);
+}
+void MainWindow::refreshConfigEditor(){
+    if(!configEditorInstanceSelector_||!configEditorText_||!configEditorModeSelector_)return;
+    const QUuid id(configEditorInstanceSelector_->currentData().toString());
+    const Instance* instance=registry_.find(id);
+    const bool raw=configEditorModeSelector_->currentData().toString()==QStringLiteral("raw");
+    configEditorText_->setReadOnly(!raw);
+    if(!instance){
+        configEditorText_->clear();
+        if(configEditorStatus_)configEditorStatus_->setText(QStringLiteral("Select an Instance to inspect its configuration."));
+        return;
+    }
+    const QString directory=StoragePaths::instanceDirectory(id);
+    const QString generatedPath=directory+QStringLiteral("/config.json");
+    const QString overridePath=directory+QStringLiteral("/config.override.json");
+    const QString path=raw&&QFile::exists(overridePath)?overridePath:generatedPath;
+    QFile file(path);
+    if(!file.open(QIODevice::ReadOnly)){
+        configEditorText_->clear();
+        if(configEditorStatus_)configEditorStatus_->setText(QStringLiteral("No generated config exists yet. Start this Instance once to create its first configuration."));
+        return;
+    }
+    configEditorText_->setPlainText(QString::fromUtf8(file.readAll()));
+    if(configEditorStatus_)configEditorStatus_->setText(raw
+        ?QStringLiteral("RAW OVERRIDE · editable\nChanges are checked before being written atomically.")
+        :QStringLiteral("GENERATED · read-only\nThis view is generated from the Instance and Profile settings."));
+}
+void MainWindow::saveConfigEditor(bool restart){
+    if(!configEditorInstanceSelector_||!configEditorText_||!configEditorModeSelector_)return;
+    if(configEditorModeSelector_->currentData().toString()!=QStringLiteral("raw")){
+        QMessageBox::information(this,QStringLiteral("Generated configuration"),QStringLiteral("Switch to Raw override mode before editing or saving configuration."));
+        return;
+    }
+    const QUuid id(configEditorInstanceSelector_->currentData().toString());
+    const Instance* instance=registry_.find(id);if(!instance)return;
+    const QByteArray json=configEditorText_->toPlainText().toUtf8();
+    QJsonParseError parseError;const auto document=QJsonDocument::fromJson(json,&parseError);
+    if(parseError.error!=QJsonParseError::NoError||!document.isObject()){
+        if(configEditorStatus_)configEditorStatus_->setText(QStringLiteral("JSON syntax error: %1").arg(parseError.errorString()));
+        QMessageBox::warning(this,QStringLiteral("Invalid JSON"),parseError.errorString());return;
+    }
+    const auto validation=instance->coreType==CoreType::Xray
+        ?XrayAdapter().validateConfig(json):SingBoxAdapter().validateConfig(json);
+    if(!validation.valid){
+        if(configEditorStatus_)configEditorStatus_->setText(QStringLiteral("Core validation failed: %1").arg(validation.error));
+        QMessageBox::warning(this,QStringLiteral("Core validation failed"),validation.error);return;
+    }
+    if(instance->coreType==CoreType::Xray){
+        QString localError;
+        if(!validateLocalInboundPorts(document,*instance,&localError)){
+            if(configEditorStatus_)configEditorStatus_->setText(localError);
+            QMessageBox::warning(this,QStringLiteral("Inbound port validation"),localError);return;
+        }
+    }
+    const QString path=StoragePaths::instanceDirectory(id)+QStringLiteral("/config.override.json");
+    QSaveFile file(path);
+    if(!file.open(QIODevice::WriteOnly)||file.write(json)!=json.size()||!file.commit()){
+        QMessageBox::critical(this,QStringLiteral("Save failed"),file.errorString());return;
+    }
+    if(configEditorStatus_)configEditorStatus_->setText(QStringLiteral("VALID · raw override saved atomically."));
+    if(restart&&instance->state!=InstanceState::Stopped&&instance->state!=InstanceState::Failed){
+        for(int row=0;row<instanceTable_->rowCount();++row)
+            if(instanceTable_->item(row,0)&&QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString())==id){
+                instanceTable_->setCurrentCell(row,0);instanceTable_->selectRow(row);break;
+            }
+        restartSelectedInstance();
+    }
+}
+void MainWindow::exportConfigEditor(){
+    if(!configEditorText_)return;
+    const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Export Instance configuration"),QStringLiteral("config.json"),QStringLiteral("JSON files (*.json)"));
+    if(path.isEmpty())return;
+    QSaveFile file(path);
+    const QByteArray bytes=configEditorText_->toPlainText().toUtf8();
+    if(!file.open(QIODevice::WriteOnly)||file.write(bytes)!=bytes.size()||!file.commit())
+        QMessageBox::warning(this,QStringLiteral("Export failed"),file.errorString());
 }
 void MainWindow::editRawConfig(){
     const int row=instanceTable_->currentRow();if(row<0){QMessageBox::information(this,QStringLiteral("Select Instance"),QStringLiteral("Select an Instance first."));return;}
