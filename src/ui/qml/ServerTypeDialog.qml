@@ -77,7 +77,7 @@ Dialog {
                             }
                             Label { text: modelData.desc; color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         }
-                        background: Rectangle { color: root.surface2; border.color: hovered ? root.accent : root.borderColor; border.width: hovered ? 1.5 : 1; radius: 9 }
+                        background: Rectangle { color: root.surface2; border.color: root.borderColor; border.width: 1; radius: 9 }
                     }
                 }
             }
@@ -144,7 +144,7 @@ Dialog {
                             }
                             Label { text: modelData.desc; color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         }
-                        background: Rectangle { color: modelData.type === "chain" ? (root.lightTheme ? "#EAF0FF" : "#1B2740") : root.surface2; border.color: modelData.type === "chain" ? root.accent : (hovered ? root.accent : root.borderColor); border.width: modelData.type === "chain" ? 1.5 : 1; radius: 9 }
+                        background: Rectangle { color: modelData.type === "chain" ? (root.lightTheme ? "#EAF0FF" : "#1B2740") : root.surface2; border.color: modelData.type === "chain" ? root.accent : root.borderColor; border.width: modelData.type === "chain" ? 1.5 : 1; radius: 9 }
                     }
                 }
             }
