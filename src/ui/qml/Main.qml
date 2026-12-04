@@ -21,6 +21,19 @@ Item {
     property bool instancesExpanded: true
     property bool profilesExpanded: true
     property var bandwidthHistory: []
+    function loadSelectedInstance() {
+        var data = coreDeck.selectedInstanceData
+        if (!data || !data.id) return
+        loadedInstanceId = data.id
+        instanceNameField.text = data.name
+        profileField.currentIndex = coreDeck.profiles.findIndex(function(profile) { return profile.id === data.profileId })
+        coreField.currentIndex = data.core === "sing-box" ? 1 : 0
+        socksPortField.text = String(data.socksPort)
+        httpPortField.text = String(data.httpPort)
+        autoStartField.checked = data.autoStart
+    }
+
+    property string loadedInstanceId: ""
     function formatBytes(value) {
         if (value >= 1073741824) return (value / 1073741824).toFixed(2) + " GB"
         if (value >= 1048576) return (value / 1048576).toFixed(1) + " MB"
@@ -561,46 +574,166 @@ Item {
                 }
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 24
+                    anchors.margins: 28
                     spacing: 14
                     visible: pageName === "Instances"
+                    onVisibleChanged: if (visible) window.loadSelectedInstance()
                     RowLayout {
+                        Layout.fillWidth: true
                         ColumnLayout {
-                            Text { text: "Instances"; color: textPrimary; font.pixelSize: 24; font.bold: true }
-                            Text { text: "Manage each independent proxy runtime."; color: textMuted; font.pixelSize: 10 }
+                            spacing: 3
+                            Text { text: "Instances"; color: textPrimary; font.pixelSize: 26; font.bold: true }
+                            Text { text: "One Instance = one core process with its own inbound ports, outbound chain and routing Profile."; color: textMuted; font.pixelSize: 12 }
                         }
                         Item { Layout.fillWidth: true }
-                        Button { text: "Start All"; onClicked: coreDeck.startAllFromUi() }
-                        Button { text: "Stop All"; onClicked: coreDeck.stopAllFromUi() }
-                        Button { text: "+ New Instance"; onClicked: coreDeck.addInstanceFromUi() }
+                        Button { text: "Duplicate"; enabled: coreDeck.selectedInstanceId.length > 0; onClicked: coreDeck.duplicateInstanceFromUi(coreDeck.selectedInstanceId) }
+                        Button { text: "+ New instance"; highlighted: true; onClicked: coreDeck.addInstanceFromUi() }
                     }
-                    GridView {
-                        id: instancesPageGrid
-                        property int columnCount: width < 620 ? 1 : (width < 1200 ? 2 : (width < 1280 ? 3 : 4))
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        clip: true
-                        cellWidth: Math.min(380, Math.max(300, (width - (columnCount - 1) * 12) / columnCount))
-                        cellHeight: 292
-                        model: coreDeck.instances
-                        delegate: InstanceCard {
-                            width: instancesPageGrid.cellWidth - 8
-                            height: 280
-                            instanceData: modelData
-                            cardColor: card
-                            borderColor: line
-                            primaryText: textPrimary
-                            secondaryText: textMuted
-                            onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
-                            onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
-                            onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
-                            onEditRequested: coreDeck.editInstanceFromUi(instanceData.id)
-                            onAddServerRequested: serverTypeDialog.open()
-                            onDuplicateRequested: coreDeck.duplicateInstanceFromUi(instanceData.id)
-                            onRemoveRequested: coreDeck.removeInstanceFromUi(instanceData.id)
-                            onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(instanceData.id)
-                            onLogsRequested: coreDeck.viewInstanceLogsFromUi(instanceData.id)
-                            onDnsRequested: coreDeck.editInstanceDnsFromUi(instanceData.id)
+                        spacing: 14
+                        Rectangle {
+                            Layout.preferredWidth: 330
+                            Layout.fillHeight: true
+                            radius: 12
+                            color: card
+                            border.color: line
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 8
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: "YOUR INSTANCES"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                    Item { Layout.fillWidth: true }
+                                    Text { text: coreDeck.instances.length; color: textMuted; font.pixelSize: 10 }
+                                }
+                                ListView {
+                                    id: instanceList
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+                                    spacing: 6
+                                    model: coreDeck.instances
+                                    delegate: Rectangle {
+                                        width: instanceList.width
+                                        height: 66
+                                        radius: 8
+                                        color: modelData.id === coreDeck.selectedInstanceId ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"
+                                        border.color: modelData.id === coreDeck.selectedInstanceId ? accent : line
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            onClicked: { coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
+                                        }
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.margins: 10
+                                            spacing: 8
+                                            Rectangle { width: 8; height: 8; radius: 4; color: modelData.running ? "#3FCF8E" : textMuted }
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 3
+                                                Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
+                                                Text { text: modelData.core + " · " + modelData.profile + " · " + modelData.server; color: textMuted; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
+                                            }
+                                            Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
+                                        }
+                                    }
+                                }
+                                Text { text: "Tip: assign each browser its own Instance and SOCKS port."; color: textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 12
+                            color: card
+                            border.color: line
+                            visible: coreDeck.selectedInstanceData.id !== undefined
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 18
+                                spacing: 14
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    ColumnLayout {
+                                        spacing: 3
+                                        Text { text: coreDeck.selectedInstanceData.name || "Instance"; color: textPrimary; font.pixelSize: 18; font.bold: true }
+                                        Text { text: coreDeck.selectedInstanceData.core + " · " + coreDeck.selectedInstanceData.state; color: textMuted; font.pixelSize: 10 }
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    Button { text: "View logs"; onClicked: coreDeck.viewInstanceLogsFromUi(coreDeck.selectedInstanceId) }
+                                    Button { text: coreDeck.selectedInstanceData.running ? "Stop" : "Start"; onClicked: coreDeck.selectedInstanceData.running ? coreDeck.stopInstanceFromUi(coreDeck.selectedInstanceId) : coreDeck.startInstanceFromUi(coreDeck.selectedInstanceId) }
+                                }
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: 2
+                                    columnSpacing: 16
+                                    rowSpacing: 12
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: "INSTANCE NAME"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                        TextField { id: instanceNameField; Layout.fillWidth: true; placeholderText: "Instance name"; enabled: !coreDeck.selectedInstanceData.running }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: "PROFILE (SERVERS + ROUTING)"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                        ComboBox { id: profileField; Layout.fillWidth: true; model: coreDeck.profiles; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No Profile assigned"; enabled: !coreDeck.selectedInstanceData.running }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: "CORE"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                        ComboBox { id: coreField; Layout.fillWidth: true; model: ["Xray", "sing-box"]; enabled: !coreDeck.selectedInstanceData.running }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: "SOCKS / MIXED PORT"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                        TextField { id: socksPortField; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly; enabled: !coreDeck.selectedInstanceData.running }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: "HTTP PORT"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                        TextField { id: httpPortField; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly; enabled: !coreDeck.selectedInstanceData.running }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: "OUTBOUND"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                        Text { text: coreDeck.selectedInstanceData.server || "No server selected"; color: textPrimary; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: "OUTBOUND CHAIN"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                        Text { text: coreDeck.selectedInstanceData.chain || "Direct"; color: textPrimary; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                                    }
+                                    CheckBox { id: autoStartField; text: "Start with CoreDeck"; Layout.columnSpan: 2; enabled: !coreDeck.selectedInstanceData.running }
+                                }
+                                Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Button { text: "Delete instance"; onClicked: coreDeck.removeInstanceFromUi(coreDeck.selectedInstanceId) }
+                                    Item { Layout.fillWidth: true }
+                                    Text { text: coreDeck.selectedInstanceData.running ? "Stop this Instance before editing its Core or ports." : "Ports are reserved independently for each Instance."; color: textMuted; font.pixelSize: 10 }
+                                    Button {
+                                        text: "Save changes"
+                                        highlighted: true
+                                        enabled: !coreDeck.selectedInstanceData.running
+                                        onClicked: {
+                                            if (coreDeck.saveInstanceSettingsFromUi(coreDeck.selectedInstanceId, instanceNameField.text, profileField.currentValue || "", coreField.currentText, Number(socksPortField.text), Number(httpPortField.text), autoStartField.checked))
+                                                window.loadSelectedInstance()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            visible: coreDeck.selectedInstanceData.id === undefined
+                            color: card
+                            border.color: line
+                            radius: 12
+                            Text { anchors.centerIn: parent; text: "Select an Instance to edit its settings."; color: textMuted; font.pixelSize: 13 }
                         }
                     }
                 }
@@ -733,7 +866,10 @@ Item {
     ServerEditorDialog { id: serverEditorDialog }
     Connections {
         target: coreDeck
-        function onUiDataChanged() { if (coreDeck.selectedProfileId.length === 0 && pageName === "Profile") pageName = "Dashboard" }
+        function onUiDataChanged() {
+            if (coreDeck.selectedProfileId.length === 0 && pageName === "Profile") pageName = "Dashboard"
+            if (pageName === "Instances" && loadedInstanceId !== coreDeck.selectedInstanceId) window.loadSelectedInstance()
+        }
     }
     Rectangle { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 5; color: "transparent"; z: 100
         MouseArea { anchors.fill: parent; cursorShape: Qt.SizeHorCursor; onPressed: coreDeck.startWindowResize(0) }
