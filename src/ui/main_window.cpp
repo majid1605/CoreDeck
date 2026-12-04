@@ -4534,6 +4534,22 @@ void MainWindow::duplicateProfileFromUi(const QString& value) { openProfileFromU
 void MainWindow::deleteProfileFromUi(const QString& value) { openProfileFromUi(value); deleteSelectedProfile(); emit uiDataChanged(); }
 void MainWindow::testProfileFromUi(const QString& value) { testAllServerLatencies(QUuid(value)); }
 void MainWindow::startWindowDrag() { if (windowHandle()) windowHandle()->startSystemMove(); }
+void MainWindow::startWindowResize(int edge) {
+    if (!windowHandle()) return;
+    Qt::Edges edges;
+    switch (edge) {
+    case 0: edges = Qt::LeftEdge; break;
+    case 1: edges = Qt::RightEdge; break;
+    case 2: edges = Qt::TopEdge; break;
+    case 3: edges = Qt::BottomEdge; break;
+    case 4: edges = Qt::TopEdge | Qt::LeftEdge; break;
+    case 5: edges = Qt::TopEdge | Qt::RightEdge; break;
+    case 6: edges = Qt::BottomEdge | Qt::LeftEdge; break;
+    case 7: edges = Qt::BottomEdge | Qt::RightEdge; break;
+    default: return;
+    }
+    windowHandle()->startSystemResize(edges);
+}
 void MainWindow::minimizeWindow() { showMinimized(); }
 void MainWindow::toggleMaximizeWindow() { isMaximized() ? showNormal() : showMaximized(); }
 void MainWindow::closeWindow() { close(); }

@@ -84,6 +84,7 @@ public:
     Q_INVOKABLE void deleteProfileFromUi(const QString& id);
     Q_INVOKABLE void testProfileFromUi(const QString& id);
     Q_INVOKABLE void startWindowDrag();
+    Q_INVOKABLE void startWindowResize(int edge);
     Q_INVOKABLE void minimizeWindow();
     Q_INVOKABLE void toggleMaximizeWindow();
     Q_INVOKABLE void closeWindow();

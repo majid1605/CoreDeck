@@ -578,6 +578,30 @@ Item {
         target: coreDeck
         function onUiDataChanged() { if (coreDeck.selectedProfileId.length === 0 && pageName === "Profile") pageName = "Dashboard" }
     }
+    Rectangle { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 5; color: "transparent"; z: 100
+        MouseArea { anchors.fill: parent; cursorShape: Qt.SizeHorCursor; onPressed: coreDeck.startWindowResize(0) }
+    }
+    Rectangle { anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 5; color: "transparent"; z: 100
+        MouseArea { anchors.fill: parent; cursorShape: Qt.SizeHorCursor; onPressed: coreDeck.startWindowResize(1) }
+    }
+    Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 5; color: "transparent"; z: 100
+        MouseArea { anchors.fill: parent; cursorShape: Qt.SizeVerCursor; onPressed: coreDeck.startWindowResize(2) }
+    }
+    Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 5; color: "transparent"; z: 100
+        MouseArea { anchors.fill: parent; cursorShape: Qt.SizeVerCursor; onPressed: coreDeck.startWindowResize(3) }
+    }
+    Rectangle { anchors.left: parent.left; anchors.top: parent.top; width: 8; height: 8; color: "transparent"; z: 101
+        MouseArea { anchors.fill: parent; cursorShape: Qt.SizeFDiagCursor; onPressed: coreDeck.startWindowResize(4) }
+    }
+    Rectangle { anchors.right: parent.right; anchors.top: parent.top; width: 8; height: 8; color: "transparent"; z: 101
+        MouseArea { anchors.fill: parent; cursorShape: Qt.SizeBDiagCursor; onPressed: coreDeck.startWindowResize(5) }
+    }
+    Rectangle { anchors.left: parent.left; anchors.bottom: parent.bottom; width: 8; height: 8; color: "transparent"; z: 101
+        MouseArea { anchors.fill: parent; cursorShape: Qt.SizeBDiagCursor; onPressed: coreDeck.startWindowResize(6) }
+    }
+    Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 8; height: 8; color: "transparent"; z: 101
+        MouseArea { anchors.fill: parent; cursorShape: Qt.SizeFDiagCursor; onPressed: coreDeck.startWindowResize(7) }
+    }
     Timer {
         interval: 1000
         running: true
