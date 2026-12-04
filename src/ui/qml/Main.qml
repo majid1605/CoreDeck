@@ -242,6 +242,7 @@ Item {
             }
         }
     }
+    }
     ServerTypeDialog {
         id: serverTypeDialog
         onTypeSelected: function(type) { coreDeck.addServerFromUi(type) }
