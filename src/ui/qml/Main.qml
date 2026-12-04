@@ -1600,8 +1600,8 @@ Item {
                                 Text { text: coreDeck.appSettings.dataPath; color: textMuted; font.pixelSize: 11; font.family: "monospace"; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
                                 Item { Layout.fillHeight: true }
                                 RowLayout {
-                                    Button { text: "Backup data…"; highlighted: true; onClicked: coreDeck.backupDataFromUi() }
-                                    Button { text: "Restore backup…"; onClicked: coreDeck.restoreDataFromUi() }
+                                    Button { text: "Backup data…"; highlighted: true; onClicked: window.backupDataArchive() }
+                                    Button { text: "Restore backup…"; onClicked: window.restoreDataArchive() }
                                 }
                             }
                         }
@@ -1639,7 +1639,7 @@ Item {
                                 Item { Layout.fillHeight: true }
                                 RowLayout {
                                     Button { text: "Config Editor"; onClicked: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson } }
-                                    Button { text: "DNS / Routing"; onClicked: coreDeck.openDnsRoutingFromUi() }
+                                    Button { text: "DNS / Routing"; onClicked: window.openDnsRouting(coreDeck.selectedInstanceId) }
                                 }
                             }
                         }
