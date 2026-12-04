@@ -4778,7 +4778,7 @@ bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString&
     updated.httpPort = static_cast<quint16>(httpPort);
     updated.autoStart = autoStart;
     updated.serverId = serverId;
-    if (updated.profileId != original.profileId) updated.chainServerIds.clear();
+    if (updated.serverId != original.serverId || updated.profileId != original.profileId) updated.chainServerIds.clear();
     QString error;
     if (!registry_.update(updated, &error) || !repository_->save(updated)) {
         registry_.update(original, nullptr);
