@@ -51,15 +51,6 @@ Item {
         if (value >= 1024) return (value / 1024).toFixed(1) + " KB"
         return value + " B"
     }
-    function movePinnedServer(index, offset) {
-        var ids = coreDeck.selectedPinnedServers.map(function(server) { return server.id })
-        var target = index + offset
-        if (target < 0 || target >= ids.length) return
-        var item = ids[index]
-        ids[index] = ids[target]
-        ids[target] = item
-        coreDeck.reorderPinnedServersFromUi(ids)
-    }
 
     ColumnLayout {
         anchors.fill: parent
