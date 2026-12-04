@@ -1290,34 +1290,28 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     connect(startAllButton,&QPushButton::clicked,this,[this]{startAllInstances();});
     connect(stopAllButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
     shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);rootLayout->addWidget(body,1);setCentralWidget(shell);
-    // Keep the mature C++ runtime widgets alive as an off-screen backend while
-    // the production surface is rendered by Qt Quick. All runtime operations
-    // remain owned by MainWindow; QML is presentation-only.
+    // QML is the only production UI. Keep the existing widget-backed runtime
+    // adapters alive off-screen for backend compatibility, but never expose
+    // them as a fallback interface when the QML surface fails.
     QWidget* legacySurface = takeCentralWidget();
     if (legacySurface) { legacySurface->setParent(this); legacySurface->hide(); }
     auto* quickSurface = new QQuickWidget(this);
     quickSurface->setResizeMode(QQuickWidget::SizeRootObjectToView);
     quickSurface->rootContext()->setContextProperty(QStringLiteral("coreDeck"), this);
     quickSurface->setSource(QUrl(QStringLiteral("qrc:/qt/qml/CoreDeck/Main.qml")));
-    connect(quickSurface, &QQuickWidget::statusChanged, this, [this, quickSurface, legacySurface](QQuickWidget::Status status) {
-        if (status != QQuickWidget::Error || centralWidget() != quickSurface) return;
-        quickSurface->hide();
-        menuBar()->show();
-        statusBar()->show();
-        setCentralWidget(legacySurface);
-        legacySurface->show();
-        statusBar()->showMessage(QStringLiteral("Qt Quick interface failed to load; restored the built-in fallback interface."), 10000);
+    connect(quickSurface, &QQuickWidget::statusChanged, this, [this](QQuickWidget::Status status) {
+        if (status != QQuickWidget::Error) return;
+        QMessageBox::critical(this, QStringLiteral("CoreDeck UI"),
+                              QStringLiteral("The QML interface could not be loaded. CoreDeck will close instead of opening a different UI."));
+        close();
     });
+    menuBar()->hide();
+    statusBar()->hide();
+    setCentralWidget(quickSurface);
     if (quickSurface->status() == QQuickWidget::Error) {
-        quickSurface->deleteLater();
-        menuBar()->show();
-        statusBar()->show();
-        shell->setParent(nullptr);
-        setCentralWidget(shell);
-    } else {
-        menuBar()->hide();
-        statusBar()->hide();
-        setCentralWidget(quickSurface);
+        QMessageBox::critical(this, QStringLiteral("CoreDeck UI"),
+                              QStringLiteral("The QML interface could not be loaded. CoreDeck will close instead of opening a different UI."));
+        close();
     }
     auto* runningStatus=new QLabel(QStringLiteral("0/0 Instances Running"),statusBar());
     runningStatus->setObjectName(QStringLiteral("statusRunning"));statusBar()->addPermanentWidget(runningStatus);
