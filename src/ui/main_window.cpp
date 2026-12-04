@@ -4422,7 +4422,7 @@ QString MainWindow::currentAccent() const {
     return QSettings().value(QStringLiteral("ui/accent"), QStringLiteral("blue")).toString();
 }
 bool MainWindow::systemPrefersLight() const {
-    return QApplication::palette().color(QPalette::Window).lightnessF() > 0.5;
+    return QApplication::style()->standardPalette().color(QPalette::Window).lightnessF() > 0.5;
 }
 void MainWindow::setAccentFromUi(const QString& accentValue) {
     const QString accent = accentValue.trimmed().toLower();
@@ -4692,7 +4692,7 @@ QVariantList MainWindow::dashboardProfiles() const {
     }
     return result;
 }
-void MainWindow::refreshUiData() { emit uiDataChanged(); }
+void MainWindow::refreshUiData() { if (currentTheme() == QStringLiteral("system")) QApplication::setPalette(coreDeckPalette(QStringLiteral("system"))); emit uiDataChanged(); }
 void MainWindow::startInstanceFromUi(const QString& value) {
     const QUuid id(value);
     if (!id.isNull()) startInstance(id, false);
