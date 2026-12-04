@@ -45,6 +45,11 @@ Item {
         coreDeck.reorderPinnedServersFromUi(ids)
     }
 
+    function addServer(type) {
+        if (type === "chain") chainBuilderDialog.openForCreate()
+        else if (type === "import") importServersDialog.openForCreate()
+        else serverEditorDialog.openForCreate(type)
+    }
     function createProfile() {
         editingProfileId = ""
         profileNameField.text = ""
