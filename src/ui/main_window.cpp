@@ -3754,6 +3754,7 @@ void MainWindow::openConfigEditorFromUi(const QString& instanceValue, const QStr
                 QStringLiteral("Raw configuration may contain passwords, UUIDs and private keys. Reveal these secrets in the editor?")) != QMessageBox::Yes) {
             configEditorModeSelector_->setCurrentIndex(configEditorModeSelector_->findData(QStringLiteral("generated")));
         } else {
+            const QSignalBlocker blocker(configEditorModeSelector_);
             configEditorModeSelector_->setCurrentIndex(modeIndex);
         }
     }
@@ -3774,7 +3775,7 @@ void MainWindow::formatConfigEditorFromUi() {
         return;
     }
     configEditorText_->setPlainText(QString::fromUtf8(document.toJson(QJsonDocument::Indented)));
-    refreshConfigEditor();
+    if (configEditorStatus_) configEditorStatus_->setText(QStringLiteral("VALID JSON · formatted. Save to run core validation and persist the override."));
     emit uiDataChanged();
 }
 void MainWindow::saveConfigEditorFromUi(bool restart) {
