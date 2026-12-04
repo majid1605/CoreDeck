@@ -21,6 +21,17 @@ Item {
     property bool instancesExpanded: true
     property bool profilesExpanded: true
     property var bandwidthHistory: []
+    function movePinnedServer(serverId, offset) {
+        var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
+        var index = ids.indexOf(serverId)
+        var target = index + offset
+        if (index < 0 || target < 0 || target >= ids.length) return
+        var value = ids[index]
+        ids[index] = ids[target]
+        ids[target] = value
+        coreDeck.reorderPinnedServersFromUi(ids)
+    }
+
     function loadSelectedInstance() {
         var data = coreDeck.selectedInstanceData
         if (!data || !data.id) return
@@ -440,14 +451,17 @@ Item {
                         Item { Layout.fillWidth: true }
                         Button { text: "+ New profile"; onClicked: coreDeck.addProfileFromUi() }
                     }
-                    RowLayout {
+                    ListView {
+                        id: profileCards
                         Layout.fillWidth: true
+                        Layout.preferredHeight: 72
+                        orientation: ListView.Horizontal
                         spacing: 10
-                        Repeater {
-                            model: coreDeck.profiles
-                            delegate: Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 72
+                        clip: true
+                        model: coreDeck.profiles
+                        delegate: Rectangle {
+                                width: 240
+                                height: 72
                                 radius: 10
                                 color: modelData.id === coreDeck.selectedProfileId ? (lightTheme ? "#EAF0FF" : "#1B2740") : card
                                 border.width: modelData.id === coreDeck.selectedProfileId ? 1.5 : 1
@@ -466,7 +480,6 @@ Item {
                                     Text { text: modelData.manualCount + " manual · " + modelData.subscriptionCount + " from subscription"; color: textMuted; font.pixelSize: 10 }
                                 }
                             }
-                        }
                     }
                     Rectangle {
                         Layout.fillWidth: true
@@ -562,6 +575,8 @@ Item {
                                         Text { text: modelData.chain ? "Chain" : "direct"; color: modelData.chain ? accent : textMuted; font.pixelSize: 10; Layout.preferredWidth: 120 }
                                         Text { text: modelData.enabled ? "Enabled" : "Disabled"; color: modelData.enabled ? "#3FCF8E" : textMuted; font.pixelSize: 10; Layout.preferredWidth: 70 }
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
+                                        ToolButton { visible: modelData.pinned; text: "↓"; onClicked: window.movePinnedServer(modelData.id, 1) }
                                         ToolButton { text: "⋯"; onClicked: { var point = mapToItem(window, width / 2, height / 2); serverMenu.popup(point.x, point.y) } }
                                     }
                                     MouseArea {
