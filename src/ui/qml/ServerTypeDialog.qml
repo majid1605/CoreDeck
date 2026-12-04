@@ -6,18 +6,44 @@ Dialog {
     id: root
     modal: true
     anchors.centerIn: Overlay.overlay
-    width: Math.min(760, parent ? parent.width - 40 : 760)
+    width: Math.min(920, parent ? parent.width - 40 : 920)
     title: "Add Server"
     signal typeSelected(string type)
+    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
+    readonly property color surface: lightTheme ? "#FFFFFF" : "#12161D"
+    readonly property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
+    readonly property color borderColor: lightTheme ? "#E1E5EB" : "#222934"
+    readonly property color primaryText: lightTheme ? "#12161D" : "#E6EAF0"
+    readonly property color mutedText: lightTheme ? "#5E6875" : "#8B95A3"
+    readonly property color accent: lightTheme ? "#2F6BEF" : "#5B8CFF"
     standardButtons: Dialog.Cancel
-    background: Rectangle { color: "#151d27"; border.color: "#354655"; radius: 8 }
+    background: Rectangle { color: root.surface; border.color: root.borderColor; radius: 16 }
     contentItem: ColumnLayout {
-        spacing: 12
-        Label { text: "Choose a server type"; color: "#e7edf5"; font.pixelSize: 18; font.bold: true }
-        Label { text: "Select a protocol or create a multi-hop Proxy Chain in this same flow."; color: "#a7b3c1"; wrapMode: Text.WordWrap }
+        spacing: 16
+        RowLayout {
+            Layout.fillWidth: true
+            ColumnLayout {
+                spacing: 3
+                Label { text: "Choose a server type"; color: root.primaryText; font.pixelSize: 20; font.bold: true }
+                Label { text: "Add a protocol server or define a reusable multi-hop Proxy Chain in this Profile."; color: root.mutedText; font.pixelSize: 11; wrapMode: Text.WordWrap }
+            }
+        }
+        RowLayout {
+            spacing: 10
+            Rectangle { width: 25; height: 25; radius: 13; color: root.accent; Label { anchors.centerIn: parent; text: "1"; color: "#FFFFFF"; font.bold: true } }
+            Label { text: "Type"; color: root.primaryText; font.pixelSize: 12; font.bold: true }
+            Rectangle { width: 38; height: 1; color: root.borderColor }
+            Rectangle { width: 25; height: 25; radius: 13; color: root.surface2; border.color: root.borderColor; Label { anchors.centerIn: parent; text: "2"; color: root.mutedText } }
+            Label { text: "Parameters"; color: root.mutedText; font.pixelSize: 12 }
+            Rectangle { width: 38; height: 1; color: root.borderColor }
+            Rectangle { width: 25; height: 25; radius: 13; color: root.surface2; border.color: root.borderColor; Label { anchors.centerIn: parent; text: "3"; color: root.mutedText } }
+            Label { text: "Chain & review"; color: root.mutedText; font.pixelSize: 12 }
+        }
         GridLayout {
             Layout.fillWidth: true
-            columns: 3
+            columns: width > 760 ? 3 : 2
+            columnSpacing: 10
+            rowSpacing: 10
             Repeater {
                 model: [
                     { name: "VLESS", type: "vless", desc: "REALITY / Vision" },
@@ -31,19 +57,25 @@ Dialog {
                     { name: "TUIC", type: "tuic", desc: "QUIC v5" },
                     { name: "ShadowTLS", type: "shadowtls", desc: "TLS camouflage" },
                     { name: "SSH", type: "ssh", desc: "SSH tunnel" },
-                    { name: "Chain", type: "chain", desc: "Join saved servers into a multi-hop route" },
-                    { name: "Import", type: "import", desc: "Paste share links" }
+                    { name: "Chain", type: "chain", desc: "Join saved servers into an ordered multi-hop route" },
+                    { name: "Import", type: "import", desc: "Paste share links into this Profile" }
                 ]
                 delegate: Button {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 78
+                    Layout.preferredHeight: 76
                     onClicked: { root.typeSelected(modelData.type); root.close() }
                     contentItem: Column {
+                        anchors.fill: parent
+                        anchors.margins: 10
                         spacing: 4
-                        Text { text: modelData.name; color: "#e7edf5"; font.bold: true; font.pixelSize: 12 }
-                        Text { text: modelData.desc; color: "#a7b3c1"; font.pixelSize: 9; wrapMode: Text.WordWrap }
+                        Text { text: modelData.name; color: root.primaryText; font.bold: true; font.pixelSize: 12 }
+                        Text { text: modelData.desc; color: root.mutedText; font.pixelSize: 9; wrapMode: Text.WordWrap }
                     }
-                    background: Rectangle { color: "#202c38"; border.color: modelData.type === "chain" ? "#4b8ee8" : "#354655"; radius: 6 }
+                    background: Rectangle {
+                        color: modelData.type === "chain" ? (root.lightTheme ? "#EAF0FF" : "#1B2740") : root.surface2
+                        border.color: modelData.type === "chain" ? root.accent : root.borderColor
+                        radius: 9
+                    }
                 }
             }
         }
