@@ -2750,7 +2750,7 @@ void MainWindow::refreshProfileSubscriptions(const QUuid& id){
     refreshInstances();
 }
 bool MainWindow::editServerDialog(Server& server,bool creating){
-    QDialog dialog(this);dialog.setWindowTitle(creating?QStringLiteral("Add Server"):QStringLiteral("Edit Server"));dialog.resize(650,720);
+    QDialog dialog(this);dialog.setWindowTitle(creating?QStringLiteral("Add Server · Step 2 of 3"):QStringLiteral("Edit Server"));dialog.resize(760,780);
     auto* outer=new QVBoxLayout(&dialog);auto* scroll=new QScrollArea(&dialog);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
     auto* formPage=new QWidget(scroll);auto* form=new QFormLayout(formPage);form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);scroll->setWidget(formPage);outer->addWidget(scroll,1);
     QLineEdit name(&dialog),address(&dialog);QComboBox protocol(&dialog);QSpinBox port(&dialog);
@@ -2835,8 +2835,68 @@ bool MainWindow::editServerDialog(Server& server,bool creating){
     if(selectedProtocol==QStringLiteral("vless")&&settings.value(QStringLiteral("security")).toString()==QStringLiteral("reality")&&(settings.value(QStringLiteral("pbk")).toString().isEmpty()||settings.value(QStringLiteral("sni")).toString().isEmpty())){QMessageBox::warning(this,QStringLiteral("Incomplete Reality settings"),QStringLiteral("Reality requires both a public key and SNI."));return false;}
     server.name=serverName.isEmpty()?host+QLatin1Char(':')+QString::number(port.value()):serverName;server.protocol=selectedProtocol;server.address=host;server.port=static_cast<quint16>(port.value());server.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));return true;
 }
-void MainWindow::addServer(){addServer(QStringLiteral("vless"));}
+void MainWindow::addServer(){
+    const QUuid profileId=activeProfileId();
+    if(profileId.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile workspace before adding a Server."));return;}
+    QDialog picker(this);picker.setWindowTitle(QStringLiteral("Add Server · Step 1 of 3"));picker.setMinimumSize(720,560);
+    auto* layout=new QVBoxLayout(&picker);layout->setContentsMargins(22,20,22,18);layout->setSpacing(12);
+    auto* step=new QLabel(QStringLiteral("STEP 1 OF 3  ·  SELECT TYPE"),&picker);
+    step->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(link);"));
+    auto* title=new QLabel(QStringLiteral("What type of server do you want to add?"),&picker);
+    title->setStyleSheet(QStringLiteral("font-size:21px;font-weight:700;color:palette(window-text);"));
+    auto* subtitle=new QLabel(QStringLiteral("Choose a protocol, build a multi-hop Proxy Chain, or import share links."),&picker);
+    subtitle->setStyleSheet(QStringLiteral("font-size:12px;color:palette(text);"));
+    layout->addWidget(step);layout->addWidget(title);layout->addWidget(subtitle);
+    struct ServerTypeOption{QString name;QString description;QString value;};
+    const QList<ServerTypeOption> options{
+        {QStringLiteral("VLESS"),QStringLiteral("Modern lightweight proxy"),QStringLiteral("vless")},
+        {QStringLiteral("VMess"),QStringLiteral("VMess protocol"),QStringLiteral("vmess")},
+        {QStringLiteral("Trojan"),QStringLiteral("TLS-authenticated proxy"),QStringLiteral("trojan")},
+        {QStringLiteral("Shadowsocks"),QStringLiteral("Encrypted proxy protocol"),QStringLiteral("shadowsocks")},
+        {QStringLiteral("SOCKS"),QStringLiteral("SOCKS4 / SOCKS5 endpoint"),QStringLiteral("socks")},
+        {QStringLiteral("HTTP"),QStringLiteral("HTTP proxy endpoint"),QStringLiteral("http")},
+        {QStringLiteral("Hysteria2"),QStringLiteral("QUIC-based transport"),QStringLiteral("hysteria2")},
+        {QStringLiteral("TUIC"),QStringLiteral("QUIC-based transport"),QStringLiteral("tuic")},
+        {QStringLiteral("AnyTLS"),QStringLiteral("TLS tunnel"),QStringLiteral("anytls")},
+        {QStringLiteral("NaiveProxy"),QStringLiteral("HTTP/2 tunnel"),QStringLiteral("naive")},
+        {QStringLiteral("WireGuard"),QStringLiteral("WireGuard tunnel"),QStringLiteral("wireguard")},
+        {QStringLiteral("Proxy Chain"),QStringLiteral("Route through ordered proxy hops"),QStringLiteral("chain")},
+        {QStringLiteral("Import Links"),QStringLiteral("Paste supported share links"),QStringLiteral("import")}
+    };
+    QString selectedProtocol=QStringLiteral("vless");
+    QList<QPushButton*> cards;
+    auto* grid=new QGridLayout;grid->setHorizontalSpacing(10);grid->setVerticalSpacing(10);
+    for(int i=0;i<options.size();++i){
+        const auto option=options.at(i);
+        auto* card=new QPushButton(&picker);card->setCheckable(true);card->setMinimumSize(205,72);
+        card->setProperty("serverType",option.value);
+        card->setStyleSheet(QStringLiteral(
+            "QPushButton{background:palette(alternate-base);border:1px solid palette(mid);border-radius:9px;text-align:left;padding:10px 12px;}"
+            "QPushButton:checked{background:palette(button);border:2px solid palette(highlight);}"
+        ));
+        auto* cardLayout=new QVBoxLayout(card);cardLayout->setContentsMargins(0,0,0,0);cardLayout->setSpacing(4);
+        auto* name=new QLabel(option.name,card);name->setAttribute(Qt::WA_TransparentForMouseEvents);
+        name->setStyleSheet(QStringLiteral("font-size:13px;font-weight:700;color:palette(window-text);background:transparent;"));
+        auto* description=new QLabel(option.description,card);description->setWordWrap(true);description->setAttribute(Qt::WA_TransparentForMouseEvents);
+        description->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:transparent;"));
+        cardLayout->addWidget(name);cardLayout->addWidget(description);
+        cards.append(card);grid->addWidget(card,i/3,i%3);
+        connect(card,&QPushButton::clicked,&picker,[&selectedProtocol,&cards,card,option]{
+            selectedProtocol=option.value;for(auto* other:cards)other->setChecked(other==card);
+        });
+    }
+    cards.first()->setChecked(true);layout->addLayout(grid,1);
+    auto* buttons=new QDialogButtonBox(QDialogButtonBox::Cancel|QDialogButtonBox::Ok,&picker);
+    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Next"));
+    layout->addWidget(buttons);
+    connect(buttons,&QDialogButtonBox::accepted,&picker,&QDialog::accept);
+    connect(buttons,&QDialogButtonBox::rejected,&picker,&QDialog::reject);
+    if(picker.exec()!=QDialog::Accepted)return;
+    addServer(selectedProtocol);
+}
 void MainWindow::addServer(const QString& protocol){
+    if(protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){buildChain();return;}
+    if(protocol.compare(QStringLiteral("import"),Qt::CaseInsensitive)==0){importServerLinks();return;}
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}
     Server server;server.profileId=pid;server.protocol=protocol;server.port=443;
     if(!editServerDialog(server,true))return;
