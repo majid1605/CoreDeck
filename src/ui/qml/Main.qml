@@ -39,6 +39,7 @@ Item {
     property string dnsRoutingStatus: coreDeck.dnsRoutingStatus
     property string proxyChainStatus: coreDeck.proxyChainStatus
     property string editingSubscriptionId: ""
+    property string logText: ""
     property string pendingDeleteSubscriptionId: ""
     property string exportingChainProfileId: ""
     property string exportingChainId: ""
@@ -56,6 +57,14 @@ Item {
     function showAbout() { aboutDialog.open() }
     function backupDataArchive() { backupFileDialog.open() }
     function restoreDataArchive() { restoreFileDialog.open() }
+    function openInstanceLogs(id) {
+        var targetId = id || coreDeck.selectedInstanceId
+        if (!targetId) return
+        coreDeck.selectInstanceFromUi(targetId)
+        pageName = "Logs"
+        coreDeck.openPageFromUi(6)
+        logText = coreDeck.instanceLogsFromUi(targetId)
+    }
     function openSubscriptionEditor(id) {
         editingSubscriptionId = id || ""
         var item = coreDeck.selectedProfileSubscriptions.find(function(subscription) { return subscription.id === editingSubscriptionId })
@@ -524,7 +533,7 @@ Item {
                             onDuplicateRequested: coreDeck.duplicateInstanceFromUi(instanceData.id)
                             onRemoveRequested: window.confirmDeleteInstance(instanceData.id)
                             onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(instanceData.id)
-                            onLogsRequested: coreDeck.viewInstanceLogsFromUi(instanceData.id)
+                            onLogsRequested: window.openInstanceLogs(instanceData.id)
                             onDnsRequested: window.openDnsRouting(instanceData.id)
                         }
                     }
@@ -599,7 +608,7 @@ Item {
                                     readOnly: true
                                     selectByMouse: true
                                     wrapMode: TextEdit.WordWrap
-                                    text: coreDeck.recentEvents
+                                    text: window.logText
                                     color: textMuted
                                     font.pixelSize: 9
                                     background: Rectangle { color: "transparent" }
@@ -1172,7 +1181,7 @@ Item {
                         Text { text: "Logs"; color: textPrimary; font.pixelSize: 24; font.bold: true }
                         Item { Layout.fillWidth: true }
                         Button { text: "Refresh"; onClicked: coreDeck.refreshUiData() }
-                        Button { text: "Open Instance Logs"; enabled: coreDeck.instances.length > 0; onClicked: coreDeck.viewInstanceLogsFromUi(coreDeck.instances[0].id) }
+                        Button { text: "Open Instance Logs"; enabled: coreDeck.instances.length > 0; onClicked: window.openInstanceLogs(coreDeck.instances[0].id) }
                     }
                     TextArea {
                         Layout.fillWidth: true
