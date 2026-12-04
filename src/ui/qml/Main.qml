@@ -231,13 +231,13 @@ Item {
                 border.color: line
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 10
+                    anchors.margins: 14
                     spacing: 9
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 144
-                        radius: 6
-                        color: "#101720"
+                        Layout.preferredHeight: 168
+                        radius: 12
+                        color: card
                         border.color: line
                         ColumnLayout {
                             anchors.fill: parent
@@ -368,9 +368,9 @@ Item {
                         Layout.fillWidth: true
                         ColumnLayout { spacing: 4; Text { text: "Dashboard"; color: textPrimary; font.pixelSize: 26; font.bold: true } Text { text: "Every instance runs its own core process, ports and outbound chain."; color: textMuted; font.pixelSize: 14 } }
                         Item { Layout.fillWidth: true }
-                        Button { text: "Start All"; onClicked: coreDeck.startAllFromUi() }
-                        Button { text: "Stop All"; onClicked: coreDeck.stopAllFromUi() }
-                        Button { text: "+ New Instance"; onClicked: coreDeck.addInstanceFromUi() }
+                        Button { text: "Start all"; onClicked: coreDeck.startAllFromUi() }
+                        Button { text: "Stop all"; onClicked: coreDeck.stopAllFromUi() }
+                        Button { text: "+ New instance"; onClicked: coreDeck.addInstanceFromUi() }
                     }
                     GridLayout {
                         Layout.fillWidth: true
@@ -396,7 +396,7 @@ Item {
                             }
                         }
                     }
-                    RowLayout { Layout.fillWidth: true; Text { text: "YOUR INSTANCES"; color: textPrimary; font.pixelSize: 10; font.bold: true } Item { Layout.fillWidth: true } Text { text: "Manage each independent proxy runtime"; color: textMuted; font.pixelSize: 9 } }
+                    RowLayout { Layout.fillWidth: true; Text { text: "YOUR INSTANCES"; color: textPrimary; font.pixelSize: 10; font.bold: true } Item { Layout.fillWidth: true } Text { text: "Manage instances →"; color: accent; font.pixelSize: 12 } }
                     GridView {
                         id: instancesGrid
                         property int columnCount: width < 620 ? 1 : (width < 900 ? 2 : (width < 1200 ? 3 : 4))
