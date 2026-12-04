@@ -4440,6 +4440,10 @@ void MainWindow::setThemeFromUi(const QString& themeValue) {
     if (!supported.contains(theme)) return;
     QSettings settings;
     settings.setValue(QStringLiteral("ui/theme"), theme);
+    if (theme == QStringLiteral("paper-light") || theme == QStringLiteral("sand-light"))
+        settings.setValue(QStringLiteral("ui/lightPreset"), theme);
+    else if (theme != QStringLiteral("system"))
+        settings.setValue(QStringLiteral("ui/darkPreset"), theme);
     QApplication::setPalette(coreDeckPalette(theme));
     refreshJsonHighlighters(this);
     emit uiDataChanged();
