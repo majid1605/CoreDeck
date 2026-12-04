@@ -214,8 +214,8 @@ public:
     }
 protected:
     void highlightBlock(const QString& text) override {
-        static const QRegularExpression token(QStringLiteral("\\"(?:\\\\.|[^\\"\\\\])*\\"(?=\\s*:)"));
-        static const QRegularExpression strings(QStringLiteral("\\"(?:\\\\.|[^\\"\\\\])*\\""));
+        static const QRegularExpression token(QStringLiteral(R"JSON("(?:\\\\.|[^"\\\\])*"(?=\\s*:))JSON"));
+        static const QRegularExpression strings(QStringLiteral(R"JSON("(?:\\\\.|[^"\\\\])*")JSON"));
         static const QRegularExpression numbers(QStringLiteral("-?\\b(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b"));
         static const QRegularExpression literals(QStringLiteral("\\b(?:true|false|null)\\b"));
         auto apply=[&](const QRegularExpression& expression,const QTextCharFormat& format){auto it=expression.globalMatch(text);while(it.hasNext()){const auto match=it.next();setFormat(match.capturedStart(),match.capturedLength(),format);}};
