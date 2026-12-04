@@ -347,7 +347,7 @@ Item {
                             MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; z: 2; onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); profileMenu.popup(window, point.x, point.y) } }
                         }
                     }
-                    RowLayout { Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: coreDeck.addProfileFromUi() } }
+                    RowLayout { Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: window.createProfile() } }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Config Editor"
                         onClicked: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson }
@@ -557,7 +557,7 @@ Item {
                                 Layout.fillWidth: true
                                 Text { text: "INSTALLED PROXY CORES"; color: textPrimary; font.pixelSize: 9; font.bold: true }
                                 Item { Layout.fillWidth: true }
-                                Button { text: "Open Core Manager"; onClicked: coreDeck.openCoreManagerDialogFromUi() }
+                                Button { text: "Open Core Manager"; onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
                             }
                             Repeater {
                                 model: coreDeck.coreExecutables
@@ -767,7 +767,7 @@ Item {
                     }
                     Menu {
                         id: profileContextMenu
-                        MenuItem { text: "Rename profile"; onTriggered: coreDeck.renameProfileFromUi(coreDeck.selectedProfileId) }
+                        MenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
                         MenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
                         MenuSeparator {}
                         MenuItem { text: "Delete profile"; onTriggered: window.confirmDeleteProfile(coreDeck.selectedProfileId) }
@@ -913,7 +913,7 @@ Item {
                                 Rectangle { Layout.fillWidth: true; height: 1; color: line }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    Button { text: "Delete instance"; onClicked: coreDeck.removeInstanceFromUi(coreDeck.selectedInstanceId) }
+                                    Button { text: "Delete instance"; onClicked: window.confirmDeleteInstance(coreDeck.selectedInstanceId) }
                                     Item { Layout.fillWidth: true }
                                     Text { text: coreDeck.selectedInstanceData.running ? "Stop this Instance before editing its Core or ports." : "Ports are reserved independently for each Instance."; color: textMuted; font.pixelSize: 10 }
                                     Button {
