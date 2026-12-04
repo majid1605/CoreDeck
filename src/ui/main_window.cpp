@@ -2350,7 +2350,7 @@ void MainWindow::removeSelectedServer(){
         for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray())if(selectedIds.contains(QUuid(hop.toString()))){dependentChains.append(chain.name);break;}
     }
     if(!dependentChains.isEmpty()){QMessageBox::warning(this,QStringLiteral("Server is used by a Proxy Chain"),QStringLiteral("Remove or edit these Chains before deleting their hop servers: %1").arg(dependentChains.join(QStringLiteral(", "))));return;}
-    if(QMessageBox::question(this,QStringLiteral("Remove servers"),QStringLiteral("Remove %1 selected server(s)? Instances using these servers will need a new selection.").arg(ids.size()),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+    QSettings confirmations;if(confirmations.value(QStringLiteral("general/confirmDestructive"),true).toBool()&&QMessageBox::question(this,QStringLiteral("Remove servers"),QStringLiteral("Remove %1 selected server(s)? Instances using these servers will need a new selection.").arg(ids.size()),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
     if(!profileRepository_->removeServers(ids)){QMessageBox::warning(this,QStringLiteral("Cannot remove Servers"),profileRepository_->lastError());return;}
     refreshProfileServers(pid);statusBar()->showMessage(QStringLiteral("Removed %1 server(s) atomically.").arg(ids.size()),5000);
 }
