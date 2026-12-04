@@ -14,6 +14,22 @@ Item {
     property color textMuted: "#a7b3c1"
     property color accent: "#4b8ee8"
     property string pageName: "Dashboard"
+    property var bandwidthHistory: []
+    function formatBytes(value) {
+        if (value >= 1073741824) return (value / 1073741824).toFixed(2) + " GB"
+        if (value >= 1048576) return (value / 1048576).toFixed(1) + " MB"
+        if (value >= 1024) return (value / 1024).toFixed(1) + " KB"
+        return value + " B"
+    }
+    function movePinnedServer(index, offset) {
+        var ids = coreDeck.selectedPinnedServers.map(function(server) { return server.id })
+        var target = index + offset
+        if (target < 0 || target >= ids.length) return
+        var item = ids[index]
+        ids[index] = ids[target]
+        ids[target] = item
+        coreDeck.reorderPinnedServersFromUi(ids)
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -196,7 +212,8 @@ Item {
                     GridView {
                         id: instancesGrid
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        Layout.preferredHeight: 180
+                        Layout.fillHeight: false
                         clip: true
                         cellWidth: Math.max(270, Math.min(360, width / Math.max(1, Math.floor(width / 330))))
                         cellHeight: 174
