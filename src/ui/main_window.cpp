@@ -5094,7 +5094,7 @@ void MainWindow::closeWindow() { close(); }
 void MainWindow::openPageFromUi(int index) { if (workspaceTabs_ && index >= 0 && index < workspaceTabs_->count()) workspaceTabs_->setCurrentIndex(index); }
 void MainWindow::copySelectedServerFromUi() { copySelectedServer(); }
 void MainWindow::pasteServersFromUi() { pasteServers(); }
-void MainWindow::showAboutFromUi() { QMessageBox::about(this, QStringLiteral("About CoreDeck"), QStringLiteral("CoreDeck — Multi-Instance Proxy Manager\\nQt Quick interface with a C++ runtime backend.")); }
+void MainWindow::showAboutFromUi() { emit uiDataChanged(); }
 void MainWindow::openProfileFromUi(const QString& value) {
     const QUuid id(value);
     if (id.isNull() || !profileRepository_) return;
