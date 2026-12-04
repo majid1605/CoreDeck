@@ -21,6 +21,9 @@ Item {
     property bool instancesExpanded: true
     property bool profilesExpanded: true
     property var bandwidthHistory: []
+    property string configEditorText: ""
+    property string configEditorSelectedInstance: ""
+    property string configEditorSelectedMode: "generated"
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -186,7 +189,7 @@ Item {
                     RowLayout { Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: coreDeck.addProfileFromUi() } }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Config Editor"
-                        onClicked: { pageName = "Config Editor"; coreDeck.openPageFromUi(3) }
+                        onClicked: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson }
                         contentItem: RowLayout { spacing: 10; Text { text: "</>"; color: textMuted; font.pixelSize: 12 } Text { text: "Config Editor"; color: textPrimary; font.pixelSize: 13 } }
                         background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
@@ -865,6 +868,105 @@ Item {
                         text: coreDeck.recentEvents
                         color: textPrimary
                         background: Rectangle { color: card; border.color: line; radius: 5 }
+                    }
+                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 28
+                    anchors.rightMargin: 28
+                    anchors.topMargin: 28
+                    anchors.bottomMargin: 28
+                    spacing: 14
+                    visible: pageName === "Config Editor"
+                    RowLayout {
+                        Layout.fillWidth: true
+                        ColumnLayout {
+                            spacing: 4
+                            Text { text: "Config Editor"; color: textPrimary; font.pixelSize: 26; font.bold: true }
+                            Text { text: "Inspect generated core configuration or maintain a validated raw override."; color: textMuted; font.pixelSize: 13 }
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Text { text: "Instance"; color: textMuted; font.pixelSize: 12 }
+                        ComboBox {
+                            id: configInstanceBox
+                            Layout.preferredWidth: 220
+                            model: coreDeck.instances
+                            textRole: "name"
+                            valueRole: "id"
+                            currentIndex: coreDeck.instances.findIndex(function(instance) { return instance.id === window.configEditorSelectedInstance })
+                            onActivated: {
+                                window.configEditorSelectedInstance = currentValue
+                                coreDeck.openConfigEditorFromUi(currentValue, window.configEditorSelectedMode)
+                                window.configEditorSelectedMode = coreDeck.configEditorMode
+                                window.configEditorText = coreDeck.configEditorJson
+                            }
+                        }
+                        ComboBox {
+                            id: configModeBox
+                            Layout.preferredWidth: 250
+                            model: [{label:"Generated from form - read-only",value:"generated"},{label:"Raw override - editable",value:"raw"}]
+                            textRole: "label"
+                            valueRole: "value"
+                            currentIndex: window.configEditorSelectedMode === "raw" ? 1 : 0
+                            onActivated: {
+                                coreDeck.openConfigEditorFromUi(window.configEditorSelectedInstance, currentValue)
+                                window.configEditorSelectedMode = coreDeck.configEditorMode
+                                window.configEditorText = coreDeck.configEditorJson
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "Format"; enabled: window.configEditorSelectedMode === "raw"; onClicked: { coreDeck.setConfigEditorTextFromUi(window.configEditorText); coreDeck.formatConfigEditorFromUi(); window.configEditorText = coreDeck.configEditorJson } }
+                        Button { text: "Copy"; onClicked: coreDeck.copyConfigEditorFromUi(window.configEditorText) }
+                        Button { text: "Export .json"; onClicked: { coreDeck.setConfigEditorTextFromUi(window.configEditorText); coreDeck.exportConfigEditorFromUi() } }
+                        Button { text: "Save"; enabled: window.configEditorSelectedMode === "raw"; onClicked: { coreDeck.setConfigEditorTextFromUi(window.configEditorText); coreDeck.saveConfigEditorFromUi(false) } }
+                        Button { text: "Save & restart"; enabled: window.configEditorSelectedMode === "raw"; highlighted: true; onClicked: { coreDeck.setConfigEditorTextFromUi(window.configEditorText); coreDeck.saveConfigEditorFromUi(true) } }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 12
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            color: card
+                            border.color: line
+                            radius: 12
+                            clip: true
+                            TextArea {
+                                anchors.fill: parent
+                                anchors.margins: 14
+                                text: window.configEditorText
+                                onTextChanged: { if (window.configEditorText !== text) window.configEditorText = text }
+                                readOnly: window.configEditorSelectedMode !== "raw"
+                                selectByMouse: true
+                                wrapMode: TextEdit.NoWrap
+                                color: textPrimary
+                                selectedTextColor: "#FFFFFF"
+                                selectionColor: accent
+                                font.family: "monospace"
+                                font.pixelSize: 12
+                                background: Rectangle { color: "transparent" }
+                            }
+                        }
+                        Rectangle {
+                            Layout.preferredWidth: 260
+                            Layout.fillHeight: true
+                            color: card
+                            border.color: line
+                            radius: 12
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 12
+                                Text { text: "VALIDATION"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                Text { Layout.fillWidth: true; Layout.fillHeight: true; text: coreDeck.configEditorStatus; color: textMuted; font.pixelSize: 12; wrapMode: Text.WordWrap }
+                                Button { text: "Discard override"; visible: window.configEditorSelectedMode === "raw"; Layout.fillWidth: true; onClicked: { coreDeck.discardConfigOverrideFromUi(); window.configEditorSelectedMode = coreDeck.configEditorMode; window.configEditorText = coreDeck.configEditorJson } }
+                            }
+                        }
                     }
                 }
                 ColumnLayout {
