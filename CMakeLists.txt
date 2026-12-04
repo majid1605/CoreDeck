@@ -83,6 +83,16 @@ qt_add_executable(coredeck
 )
 target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::QuickWidgets)
 
+set_source_files_properties(
+    src/ui/qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml
+)
+set_source_files_properties(
+    src/ui/qml/InstanceCard.qml PROPERTIES QT_RESOURCE_ALIAS InstanceCard.qml
+)
+set_source_files_properties(
+    src/ui/qml/ServerTypeDialog.qml PROPERTIES QT_RESOURCE_ALIAS ServerTypeDialog.qml
+)
+
 qt_add_qml_module(coredeck
     URI CoreDeck
     VERSION 1.0
