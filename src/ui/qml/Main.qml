@@ -864,7 +864,21 @@ Item {
                                         }
                                     }
                                 }
-                                Text { text: "Tip: assign each browser its own Instance and SOCKS port."; color: textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 82
+                                    radius: 8
+                                    color: sunken
+                                    border.color: line
+                                    border.width: 1
+                                    ColumnLayout {
+                                        anchors.fill: parent
+                                        anchors.margins: 12
+                                        spacing: 5
+                                        Text { text: "TIP"; color: textMuted; font.pixelSize: 10; font.bold: true; letterSpacing: 0.7 }
+                                        Text { Layout.fillWidth: true; text: "Give each browser its own Instance and port. Point its proxy setting to socks5://127.0.0.1:" + (coreDeck.selectedInstanceData.socksPort || "10808"); color: textMuted; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                                    }
+                                }
                             }
                         }
                         Rectangle {
@@ -898,46 +912,76 @@ Item {
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: "INSTANCE NAME"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                        TextField { id: instanceNameField; Layout.fillWidth: true; placeholderText: "Instance name"; enabled: !coreDeck.selectedInstanceData.running }
+                                        TextField { id: instanceNameField; Layout.fillWidth: true; placeholderText: "Instance name"; enabled: true }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: "PROFILE (SERVERS + ROUTING)"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                        ComboBox { id: profileField; Layout.fillWidth: true; model: coreDeck.profiles; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No Profile assigned"; enabled: !coreDeck.selectedInstanceData.running; onActivated: { coreDeck.selectProfileForInstanceFromUi(currentValue); serverField.currentIndex = -1 } }
+                                        ComboBox { id: profileField; Layout.fillWidth: true; model: coreDeck.profiles; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No Profile assigned"; enabled: true; onActivated: { coreDeck.selectProfileForInstanceFromUi(currentValue); serverField.currentIndex = -1 } }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: "CORE"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                        ComboBox { id: coreField; Layout.fillWidth: true; model: ["Xray", "sing-box"]; enabled: !coreDeck.selectedInstanceData.running }
+                                        ComboBox { id: coreField; visible: false; model: ["Xray", "sing-box"] }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Layout.columnSpan: 2
+                                            spacing: 10
+                                            Button {
+                                                Layout.fillWidth: true
+                                                highlighted: coreField.currentIndex === 0
+                                                onClicked: coreField.currentIndex = 0
+                                                contentItem: ColumnLayout {
+                                                    spacing: 3
+                                                    Label { text: "Xray"; color: textPrimary; font.pixelSize: 13; font.bold: true }
+                                                    Label { text: "Ready"; color: success; font.pixelSize: 10 }
+                                                }
+                                            }
+                                            Button {
+                                                Layout.fillWidth: true
+                                                highlighted: coreField.currentIndex === 1
+                                                onClicked: coreField.currentIndex = 1
+                                                contentItem: ColumnLayout {
+                                                    spacing: 3
+                                                    Label { text: "sing-box"; color: textPrimary; font.pixelSize: 13; font.bold: true }
+                                                    Label { text: coreDeck.coreExecutables.length > 1 && coreDeck.coreExecutables[1].installed ? "Ready" : "Not installed"; color: coreDeck.coreExecutables.length > 1 && coreDeck.coreExecutables[1].installed ? success : warn; font.pixelSize: 10 }
+                                                }
+                                            }
+                                            Button {
+                                                visible: !(coreDeck.coreExecutables.length > 1 && coreDeck.coreExecutables[1].installed)
+                                                text: "Install in Core Manager"
+                                                onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) }
+                                            }
+                                        }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: "SOCKS / MIXED PORT"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                        TextField { id: socksPortField; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly; enabled: !coreDeck.selectedInstanceData.running }
+                                        TextField { id: socksPortField; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly; enabled: true }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: "HTTP PORT"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                        TextField { id: httpPortField; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly; enabled: !coreDeck.selectedInstanceData.running }
+                                        TextField { id: httpPortField; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly; enabled: true }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: "MAIN SERVER"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                        ComboBox { id: serverField; Layout.fillWidth: true; model: coreDeck.selectedProfileServers; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No outbound selected"; enabled: !coreDeck.selectedInstanceData.running && profileField.currentIndex >= 0 }
+                                        ComboBox { id: serverField; Layout.fillWidth: true; model: coreDeck.selectedProfileServers; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No outbound selected"; enabled: true && profileField.currentIndex >= 0 }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: "OUTBOUND CHAIN"; color: textMuted; font.pixelSize: 10; font.bold: true }
                                         Text { text: coreDeck.selectedInstanceData.chain || "Direct"; color: textPrimary; font.pixelSize: 11; wrapMode: Text.WordWrap }
                                     }
-                                    CheckBox { id: autoStartField; text: "Start with CoreDeck"; Layout.columnSpan: 2; enabled: !coreDeck.selectedInstanceData.running }
+                                    CheckBox { id: autoStartField; text: "Start with CoreDeck"; Layout.columnSpan: 2; enabled: true }
                                 }
                                 Rectangle { Layout.fillWidth: true; height: 1; color: line }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Button { text: "Delete instance"; onClicked: window.confirmDeleteInstance(coreDeck.selectedInstanceId) }
                                     Item { Layout.fillWidth: true }
-                                    Text { text: coreDeck.selectedInstanceData.running ? "Stop this Instance before editing its Core or ports." : "Ports are reserved independently for each Instance."; color: textMuted; font.pixelSize: 10 }
+                                    Text { text: coreDeck.selectedInstanceData.running ? "Save stores changes; Save & restart applies them to the running core." : "Ports are reserved independently for each Instance."; color: textMuted; font.pixelSize: 10 }
                                     Button {
                                         text: "Save"
                                         enabled: true
