@@ -71,40 +71,10 @@ Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
         spacing: 0
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 56
-            color: panel
-            border.color: line
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
-                spacing: 10
-                Rectangle { width: 28; height: 28; radius: 8; color: accent
-                    Text { anchors.centerIn: parent; text: "◇"; color: lightTheme ? "#FFFFFF" : "#0B0E13"; font.pixelSize: 17; font.bold: true }
-                }
-                Text { text: "CoreDeck"; color: textPrimary; font.bold: true; font.pixelSize: 15 }
-                Rectangle { radius: 4; color: card; border.color: line; height: 24; width: 150
-                    Text { anchors.centerIn: parent; text: "v0.2  ·  Multi-Instance Engine"; color: textMuted; font.pixelSize: 10 }
-                }
-                Item {
-                    Layout.fillWidth: true
-                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onPressed: coreDeck.startWindowDrag() }
-                }
-                Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadRate) + "/s  ·  ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadRate) + "/s"; color: textMuted; font.family: "monospace"; font.pixelSize: 11 }
-                Rectangle { radius: 999; color: "transparent"; border.color: line; height: 30; Layout.preferredWidth: 250
-                    RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
-                        Rectangle { width: 7; height: 7; radius: 4; color: coreDeck.selectedInstanceData.running ? "#3FCF8E" : textMuted }
-                        Text { Layout.fillWidth: true; text: "Focused: " + (coreDeck.selectedInstanceData.name || "No instance") + " · " + (coreDeck.selectedInstanceData.core || "—") + " · SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—"); color: textMuted; font.pixelSize: 10; elide: Text.ElideRight }
-                    }
-                }
-            }
-        }
         MenuBar {
             id: mainMenuBar
             Layout.fillWidth: true
-            Layout.preferredHeight: 32
+            Layout.preferredHeight: 28
             background: Rectangle { color: panel; border.color: line }
             delegate: MenuBarItem {
                 id: menuBarItem
@@ -212,6 +182,37 @@ Item {
                 title: "Help"
                 MenuItem { text: "About CoreDeck"; onTriggered: coreDeck.showAboutFromUi() }
                 MenuItem { text: "Release Notes"; onTriggered: coreDeck.openReleasesFromUi() }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 44
+            color: panel
+            border.color: line
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                spacing: 10
+                Rectangle { width: 28; height: 28; radius: 8; color: accent
+                    Text { anchors.centerIn: parent; text: "◇"; color: lightTheme ? "#FFFFFF" : "#0B0E13"; font.pixelSize: 17; font.bold: true }
+                }
+                Text { text: "CoreDeck"; color: textPrimary; font.bold: true; font.pixelSize: 15 }
+                Rectangle { radius: 4; color: card; border.color: line; height: 24; width: 150
+                    Text { anchors.centerIn: parent; text: "v0.2  ·  Multi-Instance Engine"; color: textMuted; font.pixelSize: 10 }
+                }
+                Item {
+                    Layout.fillWidth: true
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onPressed: coreDeck.startWindowDrag() }
+                }
+                Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadRate) + "/s  ·  ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadRate) + "/s"; color: textMuted; font.family: "monospace"; font.pixelSize: 11 }
+                Rectangle { radius: 999; color: "transparent"; border.color: line; height: 30; Layout.preferredWidth: 250
+                    RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
+                        Rectangle { width: 7; height: 7; radius: 4; color: coreDeck.selectedInstanceData.running ? "#3FCF8E" : textMuted }
+                        Text { Layout.fillWidth: true; text: "Focused: " + (coreDeck.selectedInstanceData.name || "No instance") + " · " + (coreDeck.selectedInstanceData.core || "—") + " · SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—"); color: textMuted; font.pixelSize: 10; elide: Text.ElideRight }
+                    }
+                }
             }
         }
         RowLayout {
