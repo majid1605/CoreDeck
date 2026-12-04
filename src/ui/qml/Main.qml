@@ -343,12 +343,45 @@ Item {
                         Button { text: "View Servers"; visible: !profileServersVisible; onClicked: profileServersVisible = true }
                         Button { text: "+ Add Server"; visible: profileServersVisible; onClicked: serverTypeDialog.open() }
                     }
-                    Label { text: "PINNED SERVERS"; color: textMuted; font.pixelSize: 9; font.bold: true; visible: coreDeck.selectedPinnedServers.length > 0 }
+                    ListView {
+                        id: profileInstancesList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: !profileServersVisible
+                        clip: true
+                        spacing: 10
+                        model: coreDeck.instances.filter(function(instance) { return instance.profile === coreDeck.selectedProfileName })
+                        delegate: Rectangle {
+                            width: profileInstancesList.width
+                            height: 142
+                            radius: 7
+                            color: card
+                            border.color: line
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 5
+                                    Text { text: modelData.name; color: textPrimary; font.pixelSize: 15; font.bold: true }
+                                    Text { text: "PROFILE  ·  " + modelData.profile; color: textMuted; font.pixelSize: 10 }
+                                    Text { text: "OUTBOUND  ·  " + modelData.server; color: textMuted; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+                                    Text { text: "SOCKS " + modelData.socksPort + "  ·  HTTP " + modelData.httpPort; color: textMuted; font.pixelSize: 10 }
+                                }
+                                ColumnLayout {
+                                    Text { text: modelData.state.toUpperCase(); color: modelData.running ? "#58c58b" : textMuted; font.pixelSize: 9; font.bold: true }
+                                    Button { text: modelData.running ? "Stop" : "Start"; onClicked: modelData.running ? coreDeck.stopInstanceFromUi(modelData.id) : coreDeck.startInstanceFromUi(modelData.id) }
+                                    Button { text: "View Servers"; onClicked: profileServersVisible = true }
+                                }
+                            }
+                        }
+                    }
+                    Label { text: "PINNED SERVERS"; visible: profileServersVisible && coreDeck.selectedPinnedServers.length > 0 } color: textMuted; font.pixelSize: 9; font.bold: true; visible: coreDeck.selectedPinnedServers.length > 0 }
                     ListView {
                         id: pinnedServerList
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.min(136, count * 34)
-                        visible: count > 0
+                        visible: profileServersVisible && count > 0
                         clip: true
                         model: coreDeck.selectedPinnedServers
                         delegate: Rectangle {
@@ -366,9 +399,10 @@ Item {
                             }
                         }
                     }
-                    Label { text: "ALL SERVERS"; color: textMuted; font.pixelSize: 9; font.bold: true }
+                    Label { text: "ALL SERVERS"; color: textMuted; font.pixelSize: 9; font.bold: true; visible: profileServersVisible }
                     ListView {
                         id: profileServerList
+                        visible: profileServersVisible
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
