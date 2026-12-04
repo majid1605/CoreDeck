@@ -1569,7 +1569,7 @@ Item {
     ServerTypeDialog {
         id: serverTypeDialog
         onTypeSelected: function(type) {
-            if (type === "chain") Qt.callLater(function() { chainBuilderDialog.openForCreate() })
+            if (type === "chain") Qt.callLater(function() { serverEditorDialog.openForCreate("chain") })
             else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
             else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
         }
