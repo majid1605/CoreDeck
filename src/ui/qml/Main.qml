@@ -508,6 +508,7 @@ Item {
                                     flat: true; highlighted: profileTab === "Subscription"; onClicked: profileTab = "Subscription"
                                 }
                                 Item { Layout.fillWidth: true }
+                                Button { text: "Import chain…"; visible: profileTab === "Manual"; enabled: coreDeck.selectedProfileId.length > 0; onClicked: coreDeck.importProxyChainFromUi() }
                                 Button { text: "+ Add server"; visible: profileTab === "Manual"; enabled: coreDeck.selectedProfileId.length > 0; onClicked: serverTypeDialog.open() }
                             }
                             Rectangle { Layout.fillWidth: true; height: 1; color: line }
