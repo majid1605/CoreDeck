@@ -4443,8 +4443,46 @@ void MainWindow::setDefaultCoreFromUi(const QString& coreValue) {
 void MainWindow::openReleasesFromUi() {
     QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/majid1605/CoreDeck/releases")));
 }
-void MainWindow::openDnsRoutingFromUi() {
-    editDnsRouting();
+void MainWindow::openDnsRoutingFromUi() { emit uiDataChanged(); }
+QVariantMap MainWindow::instanceDnsRoutingData(const QString& value) const {
+    QVariantMap result;
+    const Instance* instance = registry_.find(QUuid(value));
+    if (!instance) return result;
+    result.insert(QStringLiteral("id"), instance->id.toString(QUuid::WithoutBraces));
+    result.insert(QStringLiteral("name"), instance->name);
+    result.insert(QStringLiteral("dnsJson"), instance->dnsJson.isEmpty() ? QStringLiteral("{}") : instance->dnsJson);
+    result.insert(QStringLiteral("routingJson"), instance->routingRulesJson.isEmpty() ? QStringLiteral("[]") : instance->routingRulesJson);
+    return result;
+}
+bool MainWindow::saveDnsRoutingFromUi(const QString& value, const QString& dnsJson, const QString& routingJson) {
+    const QUuid id(value);
+    const Instance* current = registry_.find(id);
+    if (!current || !repository_) return false;
+    QJsonParseError dnsError, routingError;
+    const auto dns = QJsonDocument::fromJson(dnsJson.toUtf8(), &dnsError);
+    const auto routing = QJsonDocument::fromJson(routingJson.toUtf8(), &routingError);
+    if (dnsError.error != QJsonParseError::NoError || !dns.isObject()) {
+        coreManagerStatus_ = QStringLiteral("DNS JSON must be a valid JSON object: ") + dnsError.errorString();
+        emit uiDataChanged();
+        return false;
+    }
+    if (routingError.error != QJsonParseError::NoError || !routing.isArray()) {
+        coreManagerStatus_ = QStringLiteral("Routing JSON must be a valid JSON array: ") + routingError.errorString();
+        emit uiDataChanged();
+        return false;
+    }
+    Instance updated = *current;
+    updated.dnsJson = QString::fromUtf8(dns.toJson(QJsonDocument::Compact));
+    updated.routingRulesJson = QString::fromUtf8(routing.toJson(QJsonDocument::Compact));
+    QString error;
+    if (!registry_.update(updated, &error) || !repository_->save(updated)) {
+        coreManagerStatus_ = error.isEmpty() ? repository_->lastError() : error;
+        emit uiDataChanged();
+        return false;
+    }
+    coreManagerStatus_ = QStringLiteral("DNS and routing saved. Restart the Instance to apply changes.");
+    emit uiDataChanged();
+    return true;
 }
 QString MainWindow::currentTheme() const {
     return QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("graphite")).toString();
@@ -4934,7 +4972,7 @@ void MainWindow::removeInstanceFromUi(const QString& value) {
 }
 void MainWindow::toggleInstanceAutoStartFromUi(const QString& value) { selectInstanceFromUi(value); toggleAutoStart(); emit uiDataChanged(); }
 void MainWindow::viewInstanceLogsFromUi(const QString& value) { selectInstanceFromUi(value); viewSelectedInstanceLogs(); }
-void MainWindow::editInstanceDnsFromUi(const QString& value) { selectInstanceFromUi(value); editDnsRouting(); emit uiDataChanged(); }
+void MainWindow::editInstanceDnsFromUi(const QString& value) { selectInstanceFromUi(value); }
 void MainWindow::renameProfileFromUi(const QString& value) { openProfileFromUi(value); editSelectedProfile(); emit uiDataChanged(); }
 void MainWindow::duplicateProfileFromUi(const QString& value) {
     const QUuid sourceId(value);
