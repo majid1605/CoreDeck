@@ -37,8 +37,14 @@ Rectangle {
             Button { text: "Stop"; enabled: root.instanceData.running; onClicked: root.stopRequested() }
             Button { text: "Restart"; onClicked: root.restartRequested() }
             Item { Layout.fillWidth: true }
-            ToolButton { text: "⋮"; onClicked: contextMenu.popup() }
+            ToolButton { text: "⋮"; onClicked: contextMenu.popup(root.width - contextMenu.width, 0) }
         }
+    }
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        z: 2
+        onClicked: function(mouse) { contextMenu.popup(mouse.x, mouse.y) }
     }
     Menu {
         id: contextMenu
