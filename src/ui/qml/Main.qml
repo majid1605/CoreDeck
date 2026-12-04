@@ -252,6 +252,24 @@ Item {
                         Text { Layout.fillWidth: true; text: "Focused: " + (coreDeck.selectedInstanceData.name || "No instance") + " · " + (coreDeck.selectedInstanceData.core || "—") + " · SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—"); color: textMuted; font.pixelSize: 10; elide: Text.ElideRight }
                     }
                 }
+                ToolButton {
+                    text: "—"
+                    Accessible.name: "Minimize"
+                    onClicked: coreDeck.minimizeWindow()
+                    contentItem: Text { text: parent.text; color: textMuted; font.pixelSize: 17; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                }
+                ToolButton {
+                    text: "□"
+                    Accessible.name: "Maximize or restore"
+                    onClicked: coreDeck.toggleMaximizeWindow()
+                    contentItem: Text { text: parent.text; color: textMuted; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                }
+                ToolButton {
+                    text: "×"
+                    Accessible.name: "Close"
+                    onClicked: coreDeck.closeWindow()
+                    contentItem: Text { text: parent.text; color: "#F26D6D"; font.pixelSize: 18; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                }
             }
         }
         RowLayout {
