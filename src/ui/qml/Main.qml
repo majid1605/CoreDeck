@@ -112,12 +112,13 @@ Item {
                         ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: 10
-                            RowLayout { Text { text: "ACTIVE INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 9 } Item { Layout.fillWidth: true } Text { text: "RUNTIME"; color: textMuted; font.pixelSize: 8 } }
+                            RowLayout { Text { text: "FOCUSED INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 10 } Item { Layout.fillWidth: true } Text { text: coreDeck.selectedInstanceData.running ? "● RUNNING" : "○ STOPPED"; color: coreDeck.selectedInstanceData.running ? "#3FCF8E" : textMuted; font.pixelSize: 9; font.bold: true } }
                             ComboBox { id: activeInstanceBox; Layout.fillWidth: true; model: coreDeck.instances; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No instances"; onActivated: coreDeck.selectInstanceFromUi(currentValue) }
-                            Text { text: "SOCKS / HTTP local endpoints"; color: textMuted; font.pixelSize: 9 }
+                            Text { text: "SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—") + "  ·  HTTP " + (coreDeck.selectedInstanceData.httpPort || "—"); color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
                             RowLayout {
                                 Button { text: "Start"; Layout.fillWidth: true; onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.startInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id) }
                                 Button { text: "Stop"; Layout.fillWidth: true; onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.stopInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id) }
+                                ToolButton { text: "↻"; Accessible.name: "Restart focused instance"; onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.restartInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id) }
                             }
                         }
                     }
@@ -208,9 +209,14 @@ Item {
                         contentItem: RowLayout { spacing: 10; Text { text: "◐"; color: textMuted; font.pixelSize: 16 } Text { text: "Appearance"; color: textPrimary; font.pixelSize: 13 } }
                     }
                     Item { Layout.fillHeight: true }
-                    RowLayout {
-                        Button { text: "▶ Start All"; Layout.fillWidth: true; onClicked: coreDeck.startAllFromUi() }
-                        Button { text: "■ Stop All"; Layout.fillWidth: true; onClicked: coreDeck.stopAllFromUi() }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        RowLayout {
+                            Button { text: "Start all"; Layout.fillWidth: true; onClicked: coreDeck.startAllFromUi() }
+                            Button { text: "Stop all"; Layout.fillWidth: true; onClicked: coreDeck.stopAllFromUi() }
+                        }
+                        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " instances running"; color: textMuted; font.pixelSize: 11 }
                     }
                 }
             }
@@ -220,12 +226,15 @@ Item {
                 color: page
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 20
-                    spacing: 8
+                    anchors.leftMargin: 32
+                    anchors.rightMargin: 32
+                    anchors.topMargin: 28
+                    anchors.bottomMargin: 28
+                    spacing: 22
                     visible: pageName === "Dashboard"
                     RowLayout {
                         Layout.fillWidth: true
-                        ColumnLayout { spacing: 2; Text { text: pageName; color: textPrimary; font.pixelSize: 24; font.bold: true } Text { text: "Overview of your independent proxy instances"; color: textMuted; font.pixelSize: 10 } }
+                        ColumnLayout { spacing: 4; Text { text: "Dashboard"; color: textPrimary; font.pixelSize: 26; font.bold: true } Text { text: "Every instance runs its own core process, ports and outbound chain."; color: textMuted; font.pixelSize: 14 } }
                         Item { Layout.fillWidth: true }
                         Button { text: "Start All"; onClicked: coreDeck.startAllFromUi() }
                         Button { text: "Stop All"; onClicked: coreDeck.stopAllFromUi() }
