@@ -76,6 +76,8 @@ public:
     Q_INVOKABLE void setDefaultCoreFromUi(const QString& core);
     Q_INVOKABLE void openReleasesFromUi();
     Q_INVOKABLE void openDnsRoutingFromUi();
+    Q_INVOKABLE QVariantMap instanceDnsRoutingData(const QString& instanceId) const;
+    Q_INVOKABLE bool saveDnsRoutingFromUi(const QString& instanceId, const QString& dnsJson, const QString& routingJson);
     Q_INVOKABLE void editServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
