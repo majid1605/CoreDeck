@@ -376,7 +376,7 @@ Item {
                             }
                         }
                     }
-                    Label { text: "PINNED SERVERS"; visible: profileServersVisible && coreDeck.selectedPinnedServers.length > 0 } color: textMuted; font.pixelSize: 9; font.bold: true; visible: coreDeck.selectedPinnedServers.length > 0 }
+                    Label { text: "PINNED SERVERS"; color: textMuted; font.pixelSize: 9; font.bold: true; visible: profileServersVisible && coreDeck.selectedPinnedServers.length > 0 }
                     ListView {
                         id: pinnedServerList
                         Layout.fillWidth: true
