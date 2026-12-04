@@ -48,7 +48,7 @@ Dialog {
             onClicked: {
                 root.resultText = coreDeck.importServerLinksFromUi(linksField.text)
                 var match = root.resultText.match(/Imported (\d+) server/)
-                if (match && Number(match[1]) > 0) root.accept()
+                if (match && Number(match[1]) > 0 && root.resultText.indexOf("Line ") < 0) root.accept()
             }
         }
         onRejected: root.reject()
