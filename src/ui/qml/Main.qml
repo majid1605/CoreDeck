@@ -1045,11 +1045,12 @@ Item {
         id: serverTypeDialog
         onTypeSelected: function(type) {
             if (type === "chain") chainBuilderDialog.openForCreate()
-            else if (type === "import") coreDeck.addServerFromUi(type)
+            else if (type === "import") importServersDialog.openForCreate()
             else serverEditorDialog.openForCreate(type)
         }
     }
     LocalHopDialog { id: localHopPopup }
+    ImportServersDialog { id: importServersDialog }
     ChainBuilderDialog { id: chainBuilderDialog; localHopDialog: localHopPopup }
     ServerEditorDialog { id: serverEditorDialog; localHopDialog: localHopPopup }
     Connections {
