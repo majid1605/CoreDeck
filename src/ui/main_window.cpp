@@ -4382,6 +4382,8 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("enabled"), server.enabled);
         item.insert(QStringLiteral("pinned"), server.pinned);
         item.insert(QStringLiteral("chain"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0);
+        item.insert(QStringLiteral("subscription"), !server.subscriptionId.isNull());
+        item.insert(QStringLiteral("subscriptionId"), server.subscriptionId.toString(QUuid::WithoutBraces));
         result.append(item);
     }
     return result;
@@ -4487,7 +4489,23 @@ QVariantList MainWindow::dashboardProfiles() const {
         QVariantMap item;
         item.insert(QStringLiteral("id"), profile.id.toString(QUuid::WithoutBraces));
         item.insert(QStringLiteral("name"), profile.name);
-        item.insert(QStringLiteral("serverCount"), profileRepository_->servers(profile.id).size());
+        const auto servers = profileRepository_->servers(profile.id);
+        int manualCount = 0;
+        int subscriptionCount = 0;
+        for (const auto& server : servers) {
+            if (server.subscriptionId.isNull()) ++manualCount;
+            else ++subscriptionCount;
+        }
+        item.insert(QStringLiteral("serverCount"), servers.size());
+        item.insert(QStringLiteral("manualCount"), manualCount);
+        item.insert(QStringLiteral("subscriptionCount"), subscriptionCount);
+        for (const auto& instance : registry_.all()) {
+            if (instance.profileId == profile.id) {
+                item.insert(QStringLiteral("instanceName"), instance.name);
+                item.insert(QStringLiteral("instanceRunning"), instance.state == InstanceState::Running);
+                break;
+            }
+        }
         result.append(item);
     }
     return result;
