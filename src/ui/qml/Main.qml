@@ -247,18 +247,19 @@ Item {
                         rowSpacing: 10
                         Repeater {
                             model: [
-                                { label: "INSTANCES", value: coreDeck.instances.length },
-                                { label: "RUNNING", value: coreDeck.instances.filter(function(i) { return i.running }).length },
-                                { label: "SAVED SERVERS", value: coreDeck.profiles.reduce(function(n,p) { return n+p.serverCount }, 0) },
-                                { label: "TRAFFIC TODAY", value: window.formatBytes(coreDeck.dashboardDailyTraffic.totalBytes) }
+                                { label: "INSTANCES", value: coreDeck.instances.length, detail: coreDeck.instances.map(function(i) { return i.name }).join(" · "), valueColor: textPrimary },
+                                { label: "RUNNING", value: coreDeck.instances.filter(function(i) { return i.running }).length, detail: (coreDeck.instances.length - coreDeck.instances.filter(function(i) { return i.running }).length) + " stopped", valueColor: "#3FCF8E" },
+                                { label: "SAVED SERVERS", value: coreDeck.profiles.reduce(function(n,p) { return n+p.serverCount }, 0), detail: coreDeck.profiles.reduce(function(n,p) { return n+p.subscriptionCount }, 0) + " subscriptions · " + coreDeck.profiles.reduce(function(n,p) { return n+p.manualCount }, 0) + " manual", valueColor: textPrimary },
+                                { label: "TRAFFIC TODAY", value: window.formatBytes(coreDeck.dashboardDailyTraffic.totalBytes), detail: "↑ " + window.formatBytes(coreDeck.dashboardDailyTraffic.uploadedBytes) + " · ↓ " + window.formatBytes(coreDeck.dashboardDailyTraffic.downloadedBytes), valueColor: textPrimary }
                             ]
                             delegate: Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 72
-                                color: card; border.color: line; radius: 6
-                                Column { anchors.fill: parent; anchors.margins: 12; spacing: 5
-                                    Text { text: modelData.label; color: textMuted; font.pixelSize: 9; font.bold: true }
-                                    Text { text: modelData.value; color: textPrimary; font.pixelSize: 20; font.bold: true }
+                                Layout.preferredHeight: 108
+                                color: card; border.color: line; radius: 12
+                                Column { anchors.fill: parent; anchors.margins: 16; spacing: 5
+                                    Text { text: modelData.label; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.6 }
+                                    Text { text: modelData.value; color: modelData.valueColor; font.pixelSize: 30; font.bold: true }
+                                    Text { text: modelData.detail; color: textMuted; font.pixelSize: 12; elide: Text.ElideRight }
                                 }
                             }
                         }
@@ -297,29 +298,7 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
-                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 48; radius: 6; color: card; border.color: line
-                            Column { anchors.fill: parent; anchors.margins: 10; spacing: 4
-                                Text { text: "ACTIVE OUTBOUND NODE"; color: textMuted; font.pixelSize: 9; font.bold: true }
-                                Text { text: coreDeck.instances.length ? coreDeck.instances[0].server : "No outbound selected"; color: textPrimary; font.pixelSize: 10; elide: Text.ElideRight }
-                            }
-                        }
-                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 56; radius: 6; color: card; border.color: line
-                            Column { anchors.fill: parent; anchors.margins: 10; spacing: 4
-                                Text { text: "PROXY STATUS"; color: textMuted; font.pixelSize: 9; font.bold: true }
-                                Text { text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " Instances Running"; color: textPrimary; font.pixelSize: 10 }
-                            }
-                        }
-                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 56; radius: 6; color: card; border.color: line
-                            Column { anchors.fill: parent; anchors.margins: 10; spacing: 4
-                                Text { text: "TRAFFIC TOTALS · UP / DOWN"; color: textMuted; font.pixelSize: 9; font.bold: true }
-                                Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadedBytes) + "    ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadedBytes); color: textPrimary; font.pixelSize: 10 }
-                            }
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Text { text: "REAL-TIME BANDWIDTH TELEMETRY (KB/s)"; color: textPrimary; font.pixelSize: 9; font.bold: true }
+                        Text { text: "BANDWIDTH · ALL INSTANCES"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.6 }
                         Item { Layout.fillWidth: true }
                         Text { text: "● Download"; color: "#5B8CFF"; font.pixelSize: 9 }
                         Text { text: "● Upload"; color: "#F5A524"; font.pixelSize: 9 }
@@ -330,8 +309,8 @@ Item {
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 2
-                            Layout.preferredHeight: 140
-                            radius: 8
+                            Layout.preferredHeight: 250
+                            radius: 12
                             color: card
                             border.color: line
                             Canvas {
@@ -368,8 +347,8 @@ Item {
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
-                            Layout.preferredHeight: 150
-                            radius: 8
+                            Layout.preferredHeight: 250
+                            radius: 12
                             color: card
                             border.color: line
                             ColumnLayout {
@@ -398,8 +377,8 @@ Item {
                     }
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 92
-                        radius: 6
+                        Layout.preferredHeight: 150
+                        radius: 12
                         color: card
                         border.color: line
                         ColumnLayout {
