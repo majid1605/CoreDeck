@@ -89,7 +89,7 @@ ApplicationWindow {
                         }
                     }
                     Repeater {
-                        model: ["Dashboard", "Instances", "Profiles", "Core Manager", "Traffic Monitor", "Logs", "Settings"]
+                        model: ["Dashboard", "Instances"]
                         delegate: ItemDelegate {
                             Layout.fillWidth: true
                             height: 34
@@ -100,6 +100,17 @@ ApplicationWindow {
                             background: Rectangle { radius: 4; color: highlighted ? "#1b2b3c" : "transparent"; border.color: highlighted ? accent : "transparent" }
                         }
                     }
+                    Label { text: "PROFILES"; color: textMuted; font.bold: true; font.pixelSize: 9; Layout.topMargin: 8 }
+                    Repeater {
+                        model: coreDeck.profiles
+                        delegate: ItemDelegate {
+                            Layout.fillWidth: true
+                            height: 30
+                            onClicked: coreDeck.openProfileFromUi(modelData.id)
+                            contentItem: Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
+                        }
+                    }
+                    RowLayout { Button { text: "+ Profile"; Layout.fillWidth: true; onClicked: coreDeck.addProfileFromUi() } }
                     Item { Layout.fillHeight: true }
                     RowLayout {
                         Button { text: "▶ Start All"; Layout.fillWidth: true; onClicked: coreDeck.startAllFromUi() }
