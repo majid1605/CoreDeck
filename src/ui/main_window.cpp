@@ -1298,6 +1298,13 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     quickSurface->setResizeMode(QQuickWidget::SizeRootObjectToView);
     quickSurface->rootContext()->setContextProperty(QStringLiteral("coreDeck"), this);
     quickSurface->setSource(QUrl(QStringLiteral("qrc:/qt/qml/CoreDeck/Main.qml")));
+    connect(quickSurface, &QQuickWidget::statusChanged, this, [this, quickSurface, legacySurface](QQuickWidget::Status status) {
+        if (status != QQuickWidget::Error || centralWidget() != quickSurface) return;
+        quickSurface->hide();
+        setCentralWidget(legacySurface);
+        legacySurface->show();
+        statusBar()->showMessage(QStringLiteral("Qt Quick interface failed to load; restored the built-in fallback interface."), 10000);
+    });
     if (quickSurface->status() == QQuickWidget::Error) {
         quickSurface->deleteLater();
         shell->setParent(nullptr);
@@ -4207,6 +4214,16 @@ void MainWindow::restartInstanceFromUi(const QString& value) {
 void MainWindow::startAllFromUi() { startAllInstances(); emit uiDataChanged(); }
 void MainWindow::stopAllFromUi() { stopAllInstances(); emit uiDataChanged(); }
 void MainWindow::addInstanceFromUi() { addInstance(); emit uiDataChanged(); }
+void MainWindow::addProfileFromUi() { addProfile(); emit uiDataChanged(); }
+void MainWindow::selectInstanceFromUi(const QString& value) {
+    const QUuid id(value);
+    if (id.isNull() || !instanceTable_) return;
+    for (int row = 0; row < instanceTable_->rowCount(); ++row)
+        if (instanceTable_->item(row, 0) && QUuid(instanceTable_->item(row, 0)->data(Qt::UserRole).toString()) == id) {
+            instanceTable_->setCurrentCell(row, 0); instanceTable_->selectRow(row); break;
+        }
+}
+void MainWindow::editInstanceFromUi(const QString& value) { selectInstanceFromUi(value); editSelectedInstance(); emit uiDataChanged(); }
 void MainWindow::openProfileFromUi(const QString& value) {
     const QUuid id(value);
     if (id.isNull() || !workspaceTabs_) return;
