@@ -4535,7 +4535,6 @@ bool MainWindow::saveDnsRoutingFromUi(const QString& value, const QString& dnsJs
     dnsRoutingStatus_ = QStringLiteral("DNS and routing saved. Restart the Instance to apply changes.");
     emit uiDataChanged();
     return true;
-}e;
 }
 QString MainWindow::currentTheme() const {
     return QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("graphite")).toString();
