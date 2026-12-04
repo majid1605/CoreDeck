@@ -69,6 +69,41 @@ private slots:
         QVERIFY(!resolveChainServers({}, malformed).ok());
     }
 
+    void resolvesPerServerDialThroughHopsInOrder() {
+        const QUuid profileId = QUuid::createUuid();
+        const Server first = node(profileId, QByteArray("dialer-first"), QStringLiteral("First"));
+        const Server second = node(profileId, QByteArray("dialer-second"), QStringLiteral("Second"));
+        Server target = node(profileId, QByteArray("target"), QStringLiteral("Target"));
+        const QJsonArray ids{
+            first.id.toString(QUuid::WithoutBraces),
+            second.id.toString(QUuid::WithoutBraces)
+        };
+        target.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("dialerServerIds"), ids}
+        }).toJson(QJsonDocument::Compact));
+        const auto result = resolveChainServers({first, second, target}, target);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.servers.size(), 3);
+        QCOMPARE(result.servers.at(0).id, first.id);
+        QCOMPARE(result.servers.at(1).id, second.id);
+        QCOMPARE(result.servers.at(2).id, target.id);
+    }
+
+    void rejectsDialThroughCyclesAndMissingHops() {
+        const QUuid profileId = QUuid::createUuid();
+        Server first = node(profileId, QByteArray("cycle-first"), QStringLiteral("First"));
+        Server target = node(profileId, QByteArray("cycle-target"), QStringLiteral("Target"));
+        first.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("dialerServerIds"), QJsonArray{target.id.toString(QUuid::WithoutBraces)}}
+        }).toJson(QJsonDocument::Compact));
+        QVERIFY(!resolveChainServers({first, target}, target).ok());
+
+        target.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("dialerServerIds"), QJsonArray{QUuid::createUuid().toString(QUuid::WithoutBraces)}}
+        }).toJson(QJsonDocument::Compact));
+        QVERIFY(!resolveChainServers({first, target}, target).ok());
+    }
+
     void resolvesSingleServerWithoutRewritingIt() {
         const QUuid profileId = QUuid::createUuid();
         const Server server = node(profileId, QByteArray("single"), QStringLiteral("Single"));
