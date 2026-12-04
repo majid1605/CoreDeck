@@ -1292,8 +1292,8 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     // Keep the mature C++ runtime widgets alive as an off-screen backend while
     // the production surface is rendered by Qt Quick. All runtime operations
     // remain owned by MainWindow; QML is presentation-only.
-    shell->setParent(this);
-    shell->hide();
+    QWidget* legacySurface = takeCentralWidget();
+    if (legacySurface) { legacySurface->setParent(this); legacySurface->hide(); }
     auto* quickSurface = new QQuickWidget(this);
     quickSurface->setResizeMode(QQuickWidget::SizeRootObjectToView);
     quickSurface->rootContext()->setContextProperty(QStringLiteral("coreDeck"), this);

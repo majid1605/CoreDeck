@@ -12,6 +12,7 @@
 #include <QPair>
 #include <QMainWindow>
 #include <QStringList>
+#include <QVariantList>
 class QProcess;
 class QResizeEvent;
 #include <memory>

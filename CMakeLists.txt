@@ -78,7 +78,6 @@ qt_add_executable(coredeck
     src/main.cpp
     src/ui/main_window.h
     src/ui/main_window.cpp
-    src/ui/main_window.h
     src/core/core_release_manager.h
     src/core/core_release_manager.cpp
 )
