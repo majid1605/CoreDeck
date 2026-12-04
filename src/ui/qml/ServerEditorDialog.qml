@@ -321,6 +321,14 @@ Dialog {
                     onClicked: root.addSelectedHop()
                 }
             }
+            RowLayout {
+                Layout.fillWidth: true
+                Button {
+                    text: "+ Local SOCKS / HTTP hop…"
+                    onClicked: localHopDialog.openForCreate()
+                }
+                Item { Layout.fillWidth: true }
+            }
             ListView {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(48, Math.min(220, root.selectedHops.length * 58))
