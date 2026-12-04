@@ -4200,6 +4200,7 @@ QVariantList MainWindow::dashboardInstances() const {
         item.insert(QStringLiteral("running"), instance.state == InstanceState::Running);
         item.insert(QStringLiteral("profile"), profileName);
         item.insert(QStringLiteral("profileId"), instance.profileId.toString(QUuid::WithoutBraces));
+        item.insert(QStringLiteral("serverId"), instance.serverId.toString(QUuid::WithoutBraces));
         item.insert(QStringLiteral("server"), serverName);
         item.insert(QStringLiteral("chain"), chainDescription);
         item.insert(QStringLiteral("socksPort"), instance.socksPort);
