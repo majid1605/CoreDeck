@@ -21,6 +21,17 @@ Item {
         if (coreDeck.currentAccent === "rose") return lightTheme ? "#C23A61" : "#F06A8D"
         return lightTheme ? "#2F6BEF" : "#5B8CFF"
     }
+    property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
+    property color sunken: lightTheme ? "#F7F8FA" : "#0B0E13"
+    property color borderStrong: lightTheme ? "#CDD3DB" : "#2A313C"
+    property color textSecondary: lightTheme ? "#3B4350" : "#B4BCC8"
+    property color accentText: lightTheme ? "#2556CC" : "#8FB0FF"
+    property color onAccent: lightTheme ? "#FFFFFF" : "#0B0E13"
+    property color success: lightTheme ? "#0F7F50" : "#3FCF8E"
+    property color warn: lightTheme ? "#A15C00" : "#F5A524"
+    property color danger: lightTheme ? "#C9302C" : "#F26D6D"
+    property color amber: "#F5A524"
+    property color accentSoft: lightTheme ? "#EAF0FF" : "#1B2740"
     property string pageName: "Dashboard"
     property bool profileServersVisible: true
     property string profileTab: "Manual"
@@ -183,7 +194,7 @@ Item {
                 anchors.rightMargin: 12
                 spacing: 10
                 Rectangle { width: 28; height: 28; radius: 8; color: accent
-                    Text { anchors.centerIn: parent; text: "◇"; color: lightTheme ? "#FFFFFF" : "#0B0E13"; font.pixelSize: 17; font.bold: true }
+                    Text { anchors.centerIn: parent; text: "◇"; color: lightTheme ? "#FFFFFF" : page; font.pixelSize: 17; font.bold: true }
                 }
                 Text { text: "CoreDeck"; color: textPrimary; font.bold: true; font.pixelSize: 15 }
                 Rectangle { radius: 4; color: card; border.color: line; height: 24; width: 150
@@ -196,7 +207,7 @@ Item {
                 Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadRate) + "/s  ·  ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadRate) + "/s"; color: textMuted; font.family: "monospace"; font.pixelSize: 11 }
                 Rectangle { radius: 999; color: "transparent"; border.color: line; height: 30; Layout.preferredWidth: 250
                     RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
-                        Rectangle { width: 7; height: 7; radius: 4; color: coreDeck.selectedInstanceData.running ? "#3FCF8E" : textMuted }
+                        Rectangle { width: 7; height: 7; radius: 4; color: coreDeck.selectedInstanceData.running ? success : textMuted }
                         Text { Layout.fillWidth: true; text: "Focused: " + (coreDeck.selectedInstanceData.name || "No instance") + " · " + (coreDeck.selectedInstanceData.core || "—") + " · SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—"); color: textMuted; font.pixelSize: 10; elide: Text.ElideRight }
                     }
                 }
@@ -216,7 +227,7 @@ Item {
                     text: "×"
                     Accessible.name: "Close"
                     onClicked: coreDeck.closeWindow()
-                    contentItem: Text { text: parent.text; color: "#F26D6D"; font.pixelSize: 18; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    contentItem: Text { text: parent.text; color: danger; font.pixelSize: 18; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 }
             }
         }
@@ -242,7 +253,7 @@ Item {
                         ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: 10
-                            RowLayout { Text { text: "FOCUSED INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 10 } Item { Layout.fillWidth: true } Text { text: coreDeck.selectedInstanceData.running ? "● RUNNING" : "○ STOPPED"; color: coreDeck.selectedInstanceData.running ? "#3FCF8E" : textMuted; font.pixelSize: 9; font.bold: true } }
+                            RowLayout { Text { text: "FOCUSED INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 10 } Item { Layout.fillWidth: true } Text { text: coreDeck.selectedInstanceData.running ? "● RUNNING" : "○ STOPPED"; color: coreDeck.selectedInstanceData.running ? success : textMuted; font.pixelSize: 9; font.bold: true } }
                             ComboBox { id: activeInstanceBox; Layout.fillWidth: true; model: coreDeck.instances; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No instances"; Component.onCompleted: currentIndex = coreDeck.instances.findIndex(function(instance) { return instance.id === coreDeck.selectedInstanceId }); onActivated: coreDeck.selectInstanceFromUi(currentValue) }
                             Text { text: "SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—") + "  ·  HTTP " + (coreDeck.selectedInstanceData.httpPort || "—"); color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
                             RowLayout {
@@ -257,33 +268,33 @@ Item {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Dashboard"
                         onClicked: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) }
                         contentItem: RowLayout { spacing: 10; Text { text: "▦"; color: pageName === "Dashboard" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Dashboard"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Instances"
                         onClicked: { instancesExpanded = !instancesExpanded; pageName = "Instances"; coreDeck.openPageFromUi(1) }
                         contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Instances" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Instances"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.instances.length; color: textMuted; font.pixelSize: 11 } Text { text: instancesExpanded ? "▾" : "›"; color: textMuted } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     Repeater {
                         model: instancesExpanded ? coreDeck.instances : []
                         delegate: ItemDelegate {
                             Layout.fillWidth: true; height: 32
                             onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
-                            contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? "#3FCF8E" : textMuted } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 } }
+                            contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? success : textMuted } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 } }
                         }
                     }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Traffic Monitor"
                         onClicked: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) }
                         contentItem: RowLayout { spacing: 10; Text { text: "⌁"; color: pageName === "Traffic Monitor" ? accent : textMuted; font.pixelSize: 17 } Text { text: "Traffic Monitor"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Logs"
                         onClicked: window.openInstanceLogs(coreDeck.selectedInstanceId)
                         contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Logs" ? accent : textMuted; font.pixelSize: 15 } Text { text: "Logs"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     Label { text: "CONFIGURE"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
                     ItemDelegate {
@@ -293,7 +304,7 @@ Item {
                             if (coreDeck.profiles.length > 0) { pageName = "Profile"; coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) }
                         }
                         contentItem: RowLayout { spacing: 10; Text { text: "▱"; color: pageName === "Profile" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Profiles & Servers"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.profiles.length; color: textMuted; font.pixelSize: 11 } Text { text: profilesExpanded ? "▾" : "›"; color: textMuted } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     Repeater {
                         model: profilesExpanded ? coreDeck.profiles : []
@@ -318,26 +329,26 @@ Item {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Config Editor"
                         onClicked: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson }
                         contentItem: RowLayout { spacing: 10; Text { text: "</>"; color: textMuted; font.pixelSize: 12 } Text { text: "Config Editor"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Core Manager"
                         onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) }
                         contentItem: RowLayout { spacing: 10; Text { text: "▦"; color: textMuted; font.pixelSize: 15 } Text { text: "Core Manager"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     Label { text: "APP"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Settings"
                         onClicked: { pageName = "Settings"; coreDeck.openPageFromUi(7) }
                         contentItem: RowLayout { spacing: 10; Text { text: "☷"; color: textMuted; font.pixelSize: 15 } Text { text: "Settings"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Appearance"
                         onClicked: { pageName = "Appearance"; coreDeck.openPageFromUi(9) }
                         contentItem: RowLayout { spacing: 10; Text { text: "◐"; color: pageName === "Appearance" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Appearance"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     Item { Layout.fillHeight: true }
                     ColumnLayout {
@@ -380,7 +391,7 @@ Item {
                         Repeater {
                             model: [
                                 { label: "INSTANCES", value: coreDeck.instances.length, detail: coreDeck.instances.map(function(i) { return i.name }).join(" · "), valueColor: textPrimary },
-                                { label: "RUNNING", value: coreDeck.instances.filter(function(i) { return i.running }).length, detail: (coreDeck.instances.length - coreDeck.instances.filter(function(i) { return i.running }).length) + " stopped", valueColor: "#3FCF8E" },
+                                { label: "RUNNING", value: coreDeck.instances.filter(function(i) { return i.running }).length, detail: (coreDeck.instances.length - coreDeck.instances.filter(function(i) { return i.running }).length) + " stopped", valueColor: success },
                                 { label: "SAVED SERVERS", value: coreDeck.profiles.reduce(function(n,p) { return n+p.serverCount }, 0), detail: coreDeck.profiles.reduce(function(n,p) { return n+p.subscriptionCount }, 0) + " subscriptions · " + coreDeck.profiles.reduce(function(n,p) { return n+p.manualCount }, 0) + " manual", valueColor: textPrimary },
                                 { label: "TRAFFIC TODAY", value: window.formatBytes(coreDeck.dashboardDailyTraffic.totalBytes), detail: "↑ " + window.formatBytes(coreDeck.dashboardDailyTraffic.uploadedBytes) + " · ↓ " + window.formatBytes(coreDeck.dashboardDailyTraffic.downloadedBytes), valueColor: textPrimary }
                             ]
@@ -434,8 +445,8 @@ Item {
                         Layout.fillWidth: true
                         Text { text: "BANDWIDTH · ALL INSTANCES"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.6 }
                         Item { Layout.fillWidth: true }
-                        Text { text: "● Download"; color: "#5B8CFF"; font.pixelSize: 9 }
-                        Text { text: "● Upload"; color: "#F5A524"; font.pixelSize: 9 }
+                        Text { text: "● Download"; color: accent; font.pixelSize: 9 }
+                        Text { text: "● Upload"; color: amber; font.pixelSize: 9 }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -473,8 +484,8 @@ Item {
                                         }
                                         ctx.stroke()
                                     }
-                                    drawSeries("down", "#5B8CFF")
-                                    drawSeries("up", "#F5A524")
+                                    drawSeries("down", accent)
+                                    drawSeries("up", amber)
                                 }
                             }
                         }
@@ -530,7 +541,7 @@ Item {
                                 delegate: RowLayout {
                                     Layout.fillWidth: true
                                     Text { text: modelData.name; color: textPrimary; font.pixelSize: 10; Layout.preferredWidth: 110 }
-                                    Text { text: modelData.installed ? "Ready" : "Not installed"; color: modelData.installed ? "#58c58b" : "#d5a85a"; font.pixelSize: 9; font.bold: true }
+                                    Text { text: modelData.installed ? "Ready" : "Not installed"; color: modelData.installed ? success : "#d5a85a"; font.pixelSize: 9; font.bold: true }
                                     Item { Layout.fillWidth: true }
                                     Text { text: modelData.installed ? modelData.path : "Install manually or use Core Manager"; color: textMuted; font.pixelSize: 9; elide: Text.ElideMiddle; Layout.maximumWidth: 480 }
                                 }
@@ -566,7 +577,7 @@ Item {
                                 width: 240
                                 height: 72
                                 radius: 10
-                                color: modelData.id === coreDeck.selectedProfileId ? (lightTheme ? "#EAF0FF" : "#1B2740") : card
+                                color: modelData.id === coreDeck.selectedProfileId ? (lightTheme ? accentSoft : accentSoft) : card
                                 border.width: modelData.id === coreDeck.selectedProfileId ? 1.5 : 1
                                 border.color: modelData.id === coreDeck.selectedProfileId ? accent : line
                                 MouseArea { anchors.fill: parent; onClicked: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
@@ -578,7 +589,7 @@ Item {
                                         Layout.fillWidth: true
                                         Text { text: modelData.name; color: textPrimary; font.pixelSize: 14; font.bold: true }
                                         Item { Layout.fillWidth: true }
-                                        Text { visible: !!modelData.instanceName; text: modelData.instanceRunning ? "● RUNNING" : "○ STOPPED"; color: modelData.instanceRunning ? "#3FCF8E" : textMuted; font.pixelSize: 9; font.bold: true }
+                                        Text { visible: !!modelData.instanceName; text: modelData.instanceRunning ? "● RUNNING" : "○ STOPPED"; color: modelData.instanceRunning ? success : textMuted; font.pixelSize: 9; font.bold: true }
                                     }
                                     Text { text: modelData.manualCount + " manual · " + modelData.subscriptionCount + " from subscription"; color: textMuted; font.pixelSize: 10 }
                                 }
@@ -658,7 +669,7 @@ Item {
                                 delegate: Rectangle {
                                     width: profileServerList.width
                                     height: 58
-                                    color: serverMouse.containsMouse ? (lightTheme ? "#F0F2F5" : "#171C24") : "transparent"
+                                    color: serverMouse.containsMouse ? (lightTheme ? "#F0F2F5" : surface2) : "transparent"
                                     border.color: line
                                     RowLayout {
                                         anchors.fill: parent
@@ -672,12 +683,12 @@ Item {
                                             Text { text: modelData.address + ":" + modelData.port; color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
                                         }
                                         Rectangle {
-                                            radius: 5; color: lightTheme ? "#F0F2F5" : "#171C24"; border.color: line
+                                            radius: 5; color: lightTheme ? "#F0F2F5" : surface2; border.color: line
                                             Layout.preferredWidth: 74; Layout.preferredHeight: 24
                                             Text { anchors.centerIn: parent; text: modelData.protocol; color: accent; font.pixelSize: 9; font.bold: true }
                                         }
                                         Text { text: modelData.chain ? "Chain" : "direct"; color: modelData.chain ? accent : textMuted; font.pixelSize: 10; Layout.preferredWidth: 120 }
-                                        Text { text: modelData.enabled ? "Enabled" : "Disabled"; color: modelData.enabled ? "#3FCF8E" : textMuted; font.pixelSize: 10; Layout.preferredWidth: 70 }
+                                        Text { text: modelData.enabled ? "Enabled" : "Disabled"; color: modelData.enabled ? success : textMuted; font.pixelSize: 10; Layout.preferredWidth: 70 }
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
                                         ToolButton { visible: modelData.pinned; text: "↓"; onClicked: window.movePinnedServer(modelData.id, 1) }
@@ -740,7 +751,7 @@ Item {
                                                 Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
                                                 Text { text: modelData.url; color: textMuted; font.pixelSize: 9; elide: Text.ElideMiddle; Layout.fillWidth: true }
                                             }
-                                            Text { text: modelData.enabled ? "ENABLED" : "PAUSED"; color: modelData.enabled ? "#58c58b" : textMuted; font.pixelSize: 9; font.bold: true }
+                                            Text { text: modelData.enabled ? "ENABLED" : "PAUSED"; color: modelData.enabled ? success : textMuted; font.pixelSize: 9; font.bold: true }
                                             ToolButton { text: "↻"; Accessible.name: "Refresh subscription"; onClicked: coreDeck.refreshProfileSubscriptionsFromUi() }
                                             ToolButton { text: "Edit"; onClicked: window.openSubscriptionEditor(modelData.id) }
                                             ToolButton { text: "×"; onClicked: { pendingDeleteSubscriptionId = modelData.id; subscriptionDeleteDialog.open() } }
@@ -832,7 +843,7 @@ Item {
                                         width: instanceList.width
                                         height: 66
                                         radius: 8
-                                        color: modelData.id === coreDeck.selectedInstanceId ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"
+                                        color: modelData.id === coreDeck.selectedInstanceId ? (lightTheme ? accentSoft : accentSoft) : "transparent"
                                         border.color: modelData.id === coreDeck.selectedInstanceId ? accent : line
                                         MouseArea {
                                             anchors.fill: parent
@@ -842,7 +853,7 @@ Item {
                                             anchors.fill: parent
                                             anchors.margins: 10
                                             spacing: 8
-                                            Rectangle { width: 8; height: 8; radius: 4; color: modelData.running ? "#3FCF8E" : textMuted }
+                                            Rectangle { width: 8; height: 8; radius: 4; color: modelData.running ? success : textMuted }
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 3
@@ -984,7 +995,7 @@ Item {
                             }
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { Layout.fillWidth: true; text: coreManagerStatus; color: coreManagerStatus.indexOf("passed") >= 0 ? "#58c58b" : textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                                Text { Layout.fillWidth: true; text: coreManagerStatus; color: coreManagerStatus.indexOf("passed") >= 0 ? success : textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap }
                                 Button { text: "Save & Validate"; highlighted: true; onClicked: coreDeck.saveCorePathsFromUi(xrayCorePath.text, singBoxCorePath.text) }
                             }
                         }
@@ -1006,7 +1017,7 @@ Item {
                                     Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true }
                                     Text { text: modelData.installed ? modelData.path : "Not installed or not found"; color: textMuted; font.pixelSize: 10; elide: Text.ElideMiddle }
                                 }
-                                Text { text: modelData.installed ? "READY" : "NOT FOUND"; color: modelData.installed ? "#58c58b" : "#d5a85a"; font.pixelSize: 9; font.bold: true }
+                                Text { text: modelData.installed ? "READY" : "NOT FOUND"; color: modelData.installed ? success : "#d5a85a"; font.pixelSize: 9; font.bold: true }
                             }
                         }
                     }
@@ -1017,7 +1028,7 @@ Item {
                                     Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true }
                                     Text { text: modelData.installed ? modelData.path : "Not installed"; color: textMuted; font.pixelSize: 10; elide: Text.ElideMiddle }
                                 }
-                                Text { text: modelData.installed ? "READY" : "NOT INSTALLED"; color: modelData.installed ? "#58c58b" : "#d5a85a"; font.pixelSize: 9; font.bold: true }
+                                Text { text: modelData.installed ? "READY" : "NOT INSTALLED"; color: modelData.installed ? success : "#d5a85a"; font.pixelSize: 9; font.bold: true }
                             }
                         }
                     }
@@ -1055,7 +1066,7 @@ Item {
                                 }
                                 ColumnLayout {
                                     Text { text: "↑ " + (modelData.uploadRate / 1024).toFixed(1) + " KB/s"; color: "#5b9cf0"; font.pixelSize: 10 }
-                                    Text { text: "↓ " + (modelData.downloadRate / 1024).toFixed(1) + " KB/s"; color: "#55c78a"; font.pixelSize: 10 }
+                                    Text { text: "↓ " + (modelData.downloadRate / 1024).toFixed(1) + " KB/s"; color: success; font.pixelSize: 10 }
                                 }
                                 ColumnLayout {
                                     Text { text: "↑ " + window.formatBytes(modelData.uploadedBytes); color: textMuted; font.pixelSize: 9 }
@@ -1164,7 +1175,7 @@ Item {
                                             Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
                                             Text { text: modelData.core + " · " + modelData.state; color: textMuted; font.pixelSize: 10 }
                                         }
-                                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : line }
+                                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : line }
                                     }
                                 }
                                 Item { Layout.fillHeight: true }
@@ -1218,7 +1229,7 @@ Item {
                                     Layout.rightMargin: 14
                                     Text { text: window.configEditorText.split("\n").length + " lines  ·  UTF-8  ·  JSON"; color: textMuted; font.pixelSize: 10; font.family: "monospace" }
                                     Item { Layout.fillWidth: true }
-                                    Text { text: window.configEditorSelectedMode === "raw" ? "RAW EDIT MODE" : "GENERATED · READ-ONLY"; color: window.configEditorSelectedMode === "raw" ? "#F5A524" : "#3FCF8E"; font.pixelSize: 10; font.bold: true }
+                                    Text { text: window.configEditorSelectedMode === "raw" ? "RAW EDIT MODE" : "GENERATED · READ-ONLY"; color: window.configEditorSelectedMode === "raw" ? amber : success; font.pixelSize: 10; font.bold: true }
                                 }
                             }
                         }
@@ -1280,12 +1291,12 @@ Item {
                                 rowSpacing: 10
                                 Repeater {
                                     model: [
-                                        {name:"Graphite",value:"graphite",bg:"#0B0E13",surface:"#12161D"},
+                                        {name:"Graphite",value:"graphite",bg:page,surface:textPrimary},
                                         {name:"Midnight Navy",value:"midnight-navy",bg:"#0B1422",surface:"#18263F"},
                                         {name:"OLED Black",value:"oled-black",bg:"#000000",surface:"#0D0D0F"},
                                         {name:"Paper Light",value:"paper-light",bg:"#F4F6F9",surface:"#FFFFFF"},
                                         {name:"Sand Light",value:"sand-light",bg:"#F5F1EA",surface:"#FFFDF9"},
-                                        {name:"Follow system",value:"system",bg:coreDeck.systemPrefersLight ? "#F4F6F9" : "#0B0E13",surface:coreDeck.systemPrefersLight ? "#FFFFFF" : "#12161D"}
+                                        {name:"Follow system",value:"system",bg:coreDeck.systemPrefersLight ? "#F4F6F9" : page,surface:coreDeck.systemPrefersLight ? "#FFFFFF" : textPrimary}
                                     ]
                                     delegate: Button {
                                         Layout.fillWidth: true
@@ -1315,10 +1326,10 @@ Item {
                                 spacing: 12
                                 Repeater {
                                     model: [
-                                        {name:"blue",color:"#5B8CFF"},
+                                        {name:"blue",color:accent},
                                         {name:"teal",color:"#22B8A6"},
                                         {name:"violet",color:"#9B7BFF"},
-                                        {name:"amber",color:"#F5A524"},
+                                        {name:"amber",color:amber},
                                         {name:"rose",color:"#F06A8D"}
                                     ]
                                     delegate: Button {
@@ -1381,7 +1392,7 @@ Item {
                                                 anchors.fill: parent
                                                 anchors.margins: 12
                                                 spacing: 8
-                                                RowLayout { Text { text: coreDeck.selectedInstanceData.name || "Brave"; color: textPrimary; font.pixelSize: 14; font.bold: true } Item { Layout.fillWidth: true } Text { text: "RUNNING"; color: "#3FCF8E"; font.pixelSize: 9; font.bold: true } }
+                                                RowLayout { Text { text: coreDeck.selectedInstanceData.name || "Brave"; color: textPrimary; font.pixelSize: 14; font.bold: true } Item { Layout.fillWidth: true } Text { text: "RUNNING"; color: success; font.pixelSize: 9; font.bold: true } }
                                                 Text { text: coreDeck.selectedInstanceData.server || "DE-Frankfurt · VLESS Reality"; color: textMuted; font.pixelSize: 10 }
                                                 Rectangle { Layout.fillWidth: true; height: 2; color: accent }
                                                 RowLayout {
@@ -1728,7 +1739,7 @@ Item {
                 color: textPrimary
                 background: Rectangle { color: panel; border.color: line; radius: 6 }
             }
-            Text { text: dnsRoutingStatus; color: dnsRoutingStatus.indexOf("saved") >= 0 ? "#58c58b" : "#E0A45B"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+            Text { text: dnsRoutingStatus; color: dnsRoutingStatus.indexOf("saved") >= 0 ? success : "#E0A45B"; font.pixelSize: 10; wrapMode: Text.WordWrap }
         }
         footer: DialogButtonBox {
             standardButtons: DialogButtonBox.Cancel
