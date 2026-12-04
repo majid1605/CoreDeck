@@ -43,6 +43,8 @@ public:
     Q_INVOKABLE void stopAllFromUi();
     Q_INVOKABLE void addInstanceFromUi();
     Q_INVOKABLE void addProfileFromUi();
+    Q_INVOKABLE void backupDataFromUi();
+    Q_INVOKABLE void restoreDataFromUi();
     Q_INVOKABLE void editInstanceFromUi(const QString& id);
     Q_INVOKABLE void selectInstanceFromUi(const QString& id);
     Q_INVOKABLE void openProfileFromUi(const QString& id);
