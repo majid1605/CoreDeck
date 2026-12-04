@@ -17,6 +17,8 @@ Dialog {
     property var settingsModel: []
     property var selectedHops: []
     property int currentStep: 2
+    readonly property bool chainType: protocol === "chain"
+    readonly property bool chainStepVisible: chainType ? currentStep === 2 : currentStep === 3
     property string chainMode: "Direct"
     readonly property color surface: lightTheme ? "#FFFFFF" : "#12161D"
     readonly property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
@@ -100,6 +102,8 @@ Dialog {
         loadSettings(templateFor(type))
         showRawJson = false
         currentStep = 2
+        chainMode = type === "chain" ? "Multi-hop chain" : "Direct"
+        selectedHops = []
         open()
     }
     function openForEdit(data) {
@@ -148,12 +152,12 @@ Dialog {
     contentItem: Flickable {
         clip: true
         contentWidth: width
-        contentHeight: root.currentStep === 2 ? formColumn.implicitHeight : chainColumn.implicitHeight
+        contentHeight: root.chainStepVisible ? chainColumn.implicitHeight : formColumn.implicitHeight
         ColumnLayout {
             id: formColumn
             width: parent.width
             spacing: 16
-            visible: root.currentStep === 2
+            visible: root.currentStep === 2 && !root.chainType
             Label { text: "CONNECTION & AUTH"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
             GridLayout {
                 Layout.fillWidth: true
@@ -239,9 +243,10 @@ Dialog {
             id: chainColumn
             width: parent.width
             spacing: 14
-            visible: root.currentStep === 3
-            Label { text: "HOW SHOULD THIS SERVER BE REACHED?"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+            visible: root.chainStepVisible
+            Label { text: root.chainType ? "ORDERED HOPS · FIRST → EXIT" : "HOW SHOULD THIS SERVER BE REACHED?"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
             RowLayout {
+                visible: !root.chainType
                 Layout.fillWidth: true
                 spacing: 8
                 Repeater {
@@ -297,7 +302,7 @@ Dialog {
                 Label { visible: root.selectedHops.length > 0; text: "→"; color: root.mutedText }
                 Rectangle {
                     radius: 6; color: root.accent; Layout.preferredHeight: 30; Layout.preferredWidth: 140
-                    Label { anchors.centerIn: parent; text: "This " + root.protocol.toUpperCase() + " server"; color: "#FFFFFF"; font.pixelSize: 10; font.bold: true }
+                    Label { anchors.centerIn: parent; text: root.chainType ? "Chain" : "This " + root.protocol.toUpperCase() + " server"; color: "#FFFFFF"; font.pixelSize: 10; font.bold: true }
                 }
                 Label { text: "→ Internet"; color: root.mutedText; font.pixelSize: 10 }
                 Item { Layout.fillWidth: true }
@@ -314,11 +319,11 @@ Dialog {
                     model: coreDeck.selectedProfileServers.filter(function(server) { return !server.chain && server.enabled && server.id !== root.editingServerId && root.selectedHops.indexOf(server.id) < 0 })
                     textRole: "name"
                     valueRole: "id"
-                    enabled: root.chainMode !== "Direct" && (root.chainMode !== "Through one server" || root.selectedHops.length === 0)
+                    enabled: root.chainType || (root.chainMode !== "Direct" && (root.chainMode !== "Through one server" || root.selectedHops.length === 0))
                 }
                 Button {
                     text: "+ Add hop"
-                    enabled: hopSelector.currentIndex >= 0 && root.chainMode !== "Direct" && (root.chainMode !== "Through one server" || root.selectedHops.length === 0)
+                    enabled: hopSelector.currentIndex >= 0 && (root.chainType || (root.chainMode !== "Direct" && (root.chainMode !== "Through one server" || root.selectedHops.length === 0)))
                     onClicked: root.addSelectedHop()
                 }
             }
@@ -383,16 +388,20 @@ Dialog {
     }
     footer: DialogButtonBox {
         standardButtons: DialogButtonBox.Cancel
-        Button { visible: root.currentStep === 3; text: "← Back"; onClicked: root.currentStep = 2 }
-        Button { visible: root.currentStep === 2; text: "Next →"; highlighted: true; onClicked: root.currentStep = 3 }
+        Button { visible: root.currentStep === 3 && !root.chainType; text: "← Back"; onClicked: root.currentStep = 2 }
+        Button { visible: root.currentStep === 2 && !root.chainType; text: "Next →"; highlighted: true; onClicked: root.currentStep = 3 }
         Button {
-            visible: root.currentStep === 3
-            enabled: root.chainMode === "Direct" || (root.chainMode === "Through one server" && root.selectedHops.length === 1) || (root.chainMode === "Multi-hop chain" && root.selectedHops.length >= 2)
-            text: root.editingServerId.length ? "Save changes" : "Save to profile"
+            visible: root.chainType ? root.currentStep === 2 : root.currentStep === 3
+            enabled: root.chainType ? root.selectedHops.length >= 1 : (root.chainMode === "Direct" || (root.chainMode === "Through one server" && root.selectedHops.length === 1) || (root.chainMode === "Multi-hop chain" && root.selectedHops.length >= 2))
+            text: root.editingServerId.length ? "Save changes" : (root.chainType ? "Save chain to profile" : "Save to profile")
             highlighted: true
             onClicked: {
-                root.saveDialerHops()
-                if (coreDeck.saveServerFromUi(nameField.text, root.protocol, addressField.text, Number(portField.text), settingsField.text, root.editingServerId)) root.accept()
+                if (root.chainType) {
+                    if (coreDeck.saveChainFromUi(nameField.text, root.selectedHops, root.editingServerId)) root.accept()
+                } else {
+                    root.saveDialerHops()
+                    if (coreDeck.saveServerFromUi(nameField.text, root.protocol, addressField.text, Number(portField.text), settingsField.text, root.editingServerId)) root.accept()
+                }
             }
         }
         onRejected: root.reject()
