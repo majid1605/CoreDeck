@@ -123,13 +123,13 @@ Item {
                         delegate: ItemDelegate {
                             Layout.fillWidth: true
                             height: 30
-                            onClicked: { pageName = modelData.name; coreDeck.openProfileFromUi(modelData.id) }
+                            onClicked: { pageName = "Profile"; coreDeck.openProfileFromUi(modelData.id) }
                             contentItem: Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
                             Menu {
                                 id: profileMenu
                                 x: parent.width - width
                                 y: 0
-                                MenuItem { text: "Open Profile"; onTriggered: coreDeck.openProfileFromUi(modelData.id) }
+                                MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; coreDeck.openProfileFromUi(modelData.id) } }
                                 MenuItem { text: "Rename Profile"; onTriggered: coreDeck.renameProfileFromUi(modelData.id) }
                                 MenuItem { text: "Duplicate Profile"; onTriggered: coreDeck.duplicateProfileFromUi(modelData.id) }
                                 MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
@@ -160,7 +160,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 24
                     spacing: 14
-                    visible: !(coreDeck.selectedProfileName.length > 0 && pageName === coreDeck.selectedProfileName)
+                    visible: pageName !== "Profile"
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout { spacing: 2; Text { text: pageName; color: textPrimary; font.pixelSize: 24; font.bold: true } Text { text: "Overview of your independent proxy instances"; color: textMuted; font.pixelSize: 10 } }
@@ -222,7 +222,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 24
                     spacing: 12
-                    visible: coreDeck.selectedProfileName.length > 0 && pageName === coreDeck.selectedProfileName
+                    visible: coreDeck.selectedProfileId.length > 0 && pageName === "Profile"
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout { spacing: 2; Text { text: coreDeck.selectedProfileName; color: textPrimary; font.pixelSize: 24; font.bold: true } Text { text: coreDeck.selectedProfileServers.length + " saved servers in this Profile"; color: textMuted; font.pixelSize: 10 } }
@@ -258,7 +258,7 @@ Item {
                                 id: serverMenu
                                 x: parent.width - width
                                 y: 0
-                                MenuItem { text: "Edit Server"; onTriggered: coreDeck.editServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                MenuItem { text: "Edit Server"; onTriggered: { if (modelData.chain) coreDeck.editServerFromUi(coreDeck.selectedProfileId, modelData.id); else serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
                                 MenuItem { text: modelData.pinned ? "Unpin Server" : "Pin Server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuItem { text: "Test Latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuSeparator {}

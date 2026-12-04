@@ -29,7 +29,10 @@ Dialog {
                     { name: "WireGuard", type: "wireguard", desc: "Tunnel outbound" },
                     { name: "Hysteria2", type: "hysteria2", desc: "QUIC transport" },
                     { name: "TUIC", type: "tuic", desc: "QUIC v5" },
-                    { name: "Chain", type: "chain", desc: "Join saved servers into a multi-hop route" }
+                    { name: "ShadowTLS", type: "shadowtls", desc: "TLS camouflage" },
+                    { name: "SSH", type: "ssh", desc: "SSH tunnel" },
+                    { name: "Chain", type: "chain", desc: "Join saved servers into a multi-hop route" },
+                    { name: "Import", type: "import", desc: "Paste share links" }
                 ]
                 delegate: Button {
                     Layout.fillWidth: true
