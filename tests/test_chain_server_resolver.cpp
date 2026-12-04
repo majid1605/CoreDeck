@@ -96,6 +96,9 @@ private slots:
         first.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
             {QStringLiteral("dialerServerIds"), QJsonArray{target.id.toString(QUuid::WithoutBraces)}}
         }).toJson(QJsonDocument::Compact));
+        target.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("dialerServerIds"), QJsonArray{first.id.toString(QUuid::WithoutBraces)}}
+        }).toJson(QJsonDocument::Compact));
         QVERIFY(!resolveChainServers({first, target}, target).ok());
 
         target.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
