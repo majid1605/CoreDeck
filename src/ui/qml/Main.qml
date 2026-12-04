@@ -51,6 +51,7 @@ Item {
         coreDeck.reorderPinnedServersFromUi(ids)
     }
 
+    function showAbout() { aboutDialog.open() }
     function backupDataArchive() { backupFileDialog.open() }
     function restoreDataArchive() { restoreFileDialog.open() }
     function importProxyChainArchive() { chainImportFileDialog.open() }
