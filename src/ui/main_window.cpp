@@ -4276,6 +4276,17 @@ bool MainWindow::saveServerFromUi(const QString& name, const QString& protocolVa
     server.address = host;
     server.port = static_cast<quint16>(port);
     server.settingsJson = QString::fromUtf8(settingsDocument.toJson(QJsonDocument::Compact));
+    if (settings.contains(QStringLiteral("dialerServerIds"))) {
+        QList<Server> candidates = profileRepository_->servers(profileId);
+        candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+            [&](const Server& candidate) { return candidate.id == server.id; }), candidates.end());
+        candidates.append(server);
+        const auto resolution = resolveChainServers(candidates, server);
+        if (!resolution.ok()) {
+            QMessageBox::warning(this, QStringLiteral("Invalid dial-through route"), resolution.error);
+            return false;
+        }
+    }
     if (!profileRepository_->saveServer(server)) {
         QMessageBox::warning(this, QStringLiteral("Cannot save server"), profileRepository_->lastError());
         return false;
