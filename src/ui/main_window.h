@@ -48,7 +48,7 @@ private:
     CoreProcessManager processManager_;
     QHash<QUuid,QProcess*> validationProcesses_;
     QNetworkAccessManager* networkManager_{nullptr};QNetworkAccessManager* trafficNetworkManager_{nullptr};QString databasePath_;
-    QGridLayout* dashboardInstancesGrid_{nullptr};QScrollArea* dashboardInstancesScroll_{nullptr};QHash<QUuid,QString> egressInfo_;QSet<QUuid> egressRequests_;
+    QGridLayout* dashboardInstancesGrid_{nullptr};QGridLayout* profilesCardsGrid_{nullptr};QScrollArea* dashboardInstancesScroll_{nullptr};QHash<QUuid,QString> egressInfo_;QSet<QUuid> egressRequests_;
     QTabWidget* workspaceTabs_{nullptr};QTableWidget* instanceTable_{nullptr};QLabel* instancesSummaryLabel_{nullptr};QLabel* runningSummaryLabel_{nullptr};QLabel* profilesSummaryLabel_{nullptr};QLabel* serversSummaryLabel_{nullptr};
     QComboBox* activeInstanceSelector_{nullptr};QLabel* activeInstanceMeta_{nullptr};QLabel* activeInstanceStatus_{nullptr};QLabel* focusedInstanceHeader_{nullptr};
     QListWidget* chainNodesList_{nullptr};QTableWidget* profilesOverviewTable_{nullptr};QTableWidget* trafficTable_{nullptr};QPlainTextEdit* logsViewer_{nullptr};QComboBox* logsInstanceSelector_{nullptr};QLabel* chainSummary_{nullptr};

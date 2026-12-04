@@ -685,12 +685,25 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* addProfilePageButton=new QPushButton(QStringLiteral("+ New Profile"),profilesPage);
     connect(addProfilePageButton,&QPushButton::clicked,this,[this]{addProfile();});profilesHeading->addWidget(addProfilePageButton);
     profilesLayout->addLayout(profilesHeading);
+    auto* profileCardsScroll=new QScrollArea(profilesPage);
+    profileCardsScroll->setObjectName(QStringLiteral("profileCardsScroll"));
+    profileCardsScroll->setWidgetResizable(true);profileCardsScroll->setFrameShape(QFrame::NoFrame);
+    profileCardsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* profileCardsHost=new QWidget(profileCardsScroll);
+    profilesCardsGrid_=new QGridLayout(profileCardsHost);
+    profilesCardsGrid_->setContentsMargins(1,1,6,1);
+    profilesCardsGrid_->setHorizontalSpacing(12);profilesCardsGrid_->setVerticalSpacing(12);
+    profileCardsScroll->setWidget(profileCardsHost);
+    profilesLayout->addWidget(profileCardsScroll,1);
+
+    // Keep the table as the selection model used by existing profile actions;
+    // the visible UI is the reference-style card grid.
     profilesOverviewTable_=new QTableWidget(profilesPage);profilesOverviewTable_->setColumnCount(3);
     profilesOverviewTable_->setHorizontalHeaderLabels({QStringLiteral("Profile"),QStringLiteral("Servers"),QStringLiteral("Subscriptions")});
     profilesOverviewTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     profilesOverviewTable_->verticalHeader()->hide();profilesOverviewTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     profilesOverviewTable_->setSelectionMode(QAbstractItemView::SingleSelection);profilesOverviewTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    profilesLayout->addWidget(profilesOverviewTable_,1);
+    profilesOverviewTable_->hide();
     connect(profileSearch,&QLineEdit::textChanged,this,[this](const QString& query){applyTableFilter(profilesOverviewTable_,query);});
     connect(profilesOverviewTable_,&QTableWidget::cellDoubleClicked,this,[this](int row,int){
         if(row<0||!profilesOverviewTable_->item(row,0))return;
@@ -1453,6 +1466,77 @@ void MainWindow::refreshInstances(){
         }
         if(selectedProfileRow>=0)profilesOverviewTable_->selectRow(selectedProfileRow);
         if(auto* search=findChild<QLineEdit*>(QStringLiteral("profileSearch")))applyTableFilter(profilesOverviewTable_,search->text());
+    }
+    if(profilesCardsGrid_){
+        while(QLayoutItem* item=profilesCardsGrid_->takeAt(0)){
+            if(QWidget* widget=item->widget())widget->deleteLater();
+            delete item;
+        }
+        const int viewportWidth=findChild<QScrollArea*>(QStringLiteral("profileCardsScroll"))
+            ?findChild<QScrollArea*>(QStringLiteral("profileCardsScroll"))->viewport()->width():900;
+        const int columns=qBound(1,(viewportWidth+12)/(300+12),3);
+        for(int index=0;index<profiles.size();++index){
+            const Profile profile=profiles.at(index);
+            const auto profileServers=profileRepository_?profileRepository_->servers(profile.id):QList<Server>{};
+            const auto profileSubscriptions=profileRepository_?profileRepository_->subscriptions(profile.id):QList<Subscription>{};
+            int manualCount=0,subscriptionCount=0;
+            for(const auto& server:profileServers){
+                if(server.subscriptionId.isNull())++manualCount;
+                else ++subscriptionCount;
+            }
+            const auto assigned=std::find_if(list.cbegin(),list.cend(),[&](const Instance& instance){return instance.profileId==profile.id;});
+            const bool running=assigned!=list.cend()&&assigned->state==InstanceState::Running;
+            auto* card=new QPushButton(profileCardsGrid_->parentWidget());
+            card->setObjectName(QStringLiteral("profileOverviewCard"));
+            card->setProperty("profileId",profile.id.toString(QUuid::WithoutBraces));
+            card->setCursor(Qt::PointingHandCursor);
+            card->setMinimumSize(260,104);
+            card->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+            card->setContextMenuPolicy(Qt::CustomContextMenu);
+            card->setStyleSheet(QStringLiteral(
+                "QPushButton#profileOverviewCard{background:palette(button);color:palette(button-text);border:1px solid palette(mid);border-radius:12px;text-align:left;padding:14px;}"
+                "QPushButton#profileOverviewCard:hover{background:palette(alternate-base);border-color:palette(highlight);}"
+            ));
+            auto* cardLayout=new QVBoxLayout(card);cardLayout->setContentsMargins(2,2,2,2);cardLayout->setSpacing(8);
+            auto* titleRow=new QHBoxLayout;
+            auto* title=new QLabel(profile.name,card);title->setStyleSheet(QStringLiteral("font-size:14px;font-weight:700;color:palette(window-text);background:transparent;"));
+            auto* status=new QLabel(running?QStringLiteral("● RUNNING"):QStringLiteral("○ STOPPED"),card);
+            status->setStyleSheet(running?QStringLiteral("font-size:10px;font-weight:700;color:#3FCF8E;background:transparent;"):QStringLiteral("font-size:10px;font-weight:700;color:palette(text);background:transparent;"));
+            titleRow->addWidget(title);titleRow->addStretch();titleRow->addWidget(status);cardLayout->addLayout(titleRow);
+            auto* counts=new QLabel(QStringLiteral("%1 manual  ·  %2 from subscription").arg(manualCount).arg(subscriptionCount),card);
+            counts->setStyleSheet(QStringLiteral("font-size:11px;color:palette(text);background:transparent;"));
+            auto* instanceName=new QLabel(assigned==list.cend()?QStringLiteral("No Instance assigned"):QStringLiteral("Instance  ·  %1").arg(assigned->name),card);
+            instanceName->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:transparent;"));
+            cardLayout->addWidget(counts);cardLayout->addWidget(instanceName);
+            connect(card,&QPushButton::clicked,this,[this,id=profile.id]{
+                for(int row=0;row<profilesOverviewTable_->rowCount();++row)
+                    if(profilesOverviewTable_->item(row,0)&&QUuid(profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString())==id){
+                        profilesOverviewTable_->setCurrentCell(row,0);profilesOverviewTable_->selectRow(row);break;
+                    }
+                for(int tab=8;tab<workspaceTabs_->count();++tab)
+                    if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==id){workspaceTabs_->setCurrentIndex(tab);return;}
+            });
+            connect(card,&QWidget::customContextMenuRequested,this,[this,card,id=profile.id](const QPoint& point){
+                const auto capabilities=profileContextCapabilities(profileRepository_.get(),id);
+                QMenu menu(this);const auto actions=ui::addProfileContextActions(menu,capabilities.first,capabilities.second);
+                const auto* chosen=menu.exec(card->mapToGlobal(point));if(!chosen)return;
+                for(int row=0;row<profilesOverviewTable_->rowCount();++row)
+                    if(profilesOverviewTable_->item(row,0)&&QUuid(profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString())==id){
+                        profilesOverviewTable_->setCurrentCell(row,0);profilesOverviewTable_->selectRow(row);break;
+                    }
+                for(int tab=8;tab<workspaceTabs_->count();++tab)
+                    if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==id){workspaceTabs_->setCurrentIndex(tab);break;}
+                if(chosen==actions.open)return;
+                if(chosen==actions.rename)editSelectedProfile();
+                else if(chosen==actions.duplicate)duplicateSelectedProfile();
+                else if(chosen==actions.addServer)addServer();
+                else if(chosen==actions.refreshSubscriptions)refreshSubscriptions();
+                else if(chosen==actions.testServers)testAllServerLatencies(id);
+                else if(chosen==actions.testTunnels)testAllServerTunnels(id);
+                else if(chosen==actions.remove)deleteSelectedProfile();
+            });
+            profilesCardsGrid_->addWidget(card,index/columns,index%columns);
+        }
     }
     if(trafficTable_){
         trafficTable_->setRowCount(list.size());
