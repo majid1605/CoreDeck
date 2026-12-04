@@ -3729,6 +3729,79 @@ void MainWindow::refreshConfigEditor(){
         ?QStringLiteral("RAW OVERRIDE · editable\nSecrets are visible in this mode. Changes are validated before saving.")
         :QStringLiteral("GENERATED · read-only\nPasswords, UUIDs and keys are masked in this view."));
 }
+QString MainWindow::configEditorJson() const {
+    return configEditorText_ ? configEditorText_->toPlainText() : QString();
+}
+QString MainWindow::configEditorStatus() const {
+    return configEditorStatus_ ? configEditorStatus_->text() : QStringLiteral("Select an Instance to inspect its configuration.");
+}
+QString MainWindow::configEditorMode() const {
+    return configEditorModeSelector_ ? configEditorModeSelector_->currentData().toString() : QStringLiteral("generated");
+}
+void MainWindow::openConfigEditorFromUi(const QString& instanceValue, const QString& modeValue) {
+    if (!configEditorInstanceSelector_ || !configEditorModeSelector_) return;
+    QString id = instanceValue.trimmed();
+    if (id.isEmpty()) id = selectedInstanceId();
+    if (id.isEmpty() && configEditorInstanceSelector_->count() > 0)
+        id = configEditorInstanceSelector_->itemData(0).toString();
+    const int instanceIndex = configEditorInstanceSelector_->findData(id);
+    if (instanceIndex >= 0) configEditorInstanceSelector_->setCurrentIndex(instanceIndex);
+    const QString mode = modeValue.trimmed().toLower() == QStringLiteral("raw") ? QStringLiteral("raw") : QStringLiteral("generated");
+    const int modeIndex = configEditorModeSelector_->findData(mode);
+    if (modeIndex >= 0 && configEditorModeSelector_->currentData().toString() != mode) {
+        if (mode == QStringLiteral("raw") &&
+            QMessageBox::question(this, QStringLiteral("Reveal raw configuration"),
+                QStringLiteral("Raw configuration may contain passwords, UUIDs and private keys. Reveal these secrets in the editor?")) != QMessageBox::Yes) {
+            configEditorModeSelector_->setCurrentIndex(configEditorModeSelector_->findData(QStringLiteral("generated")));
+        } else {
+            configEditorModeSelector_->setCurrentIndex(modeIndex);
+        }
+    }
+    refreshConfigEditor();
+    emit uiDataChanged();
+}
+void MainWindow::setConfigEditorTextFromUi(const QString& text) {
+    if (configEditorText_ && configEditorText_->toPlainText() != text)
+        configEditorText_->setPlainText(text);
+}
+void MainWindow::formatConfigEditorFromUi() {
+    if (!configEditorText_) return;
+    QJsonParseError error;
+    const auto document = QJsonDocument::fromJson(configEditorText_->toPlainText().toUtf8(), &error);
+    if (error.error != QJsonParseError::NoError || !document.isObject()) {
+        if (configEditorStatus_) configEditorStatus_->setText(QStringLiteral("Invalid JSON: %1").arg(error.errorString()));
+        emit uiDataChanged();
+        return;
+    }
+    configEditorText_->setPlainText(QString::fromUtf8(document.toJson(QJsonDocument::Indented)));
+    refreshConfigEditor();
+    emit uiDataChanged();
+}
+void MainWindow::saveConfigEditorFromUi(bool restart) {
+    saveConfigEditor(restart);
+    emit uiDataChanged();
+}
+void MainWindow::exportConfigEditorFromUi() {
+    exportConfigEditor();
+}
+void MainWindow::discardConfigOverrideFromUi() {
+    if (!configEditorInstanceSelector_) return;
+    const QUuid id(configEditorInstanceSelector_->currentData().toString());
+    if (id.isNull()) return;
+    const QString path = StoragePaths::instanceDirectory(id) + QStringLiteral("/config.override.json");
+    if (QFile::exists(path) &&
+        QMessageBox::question(this, QStringLiteral("Discard raw override"),
+            QStringLiteral("Remove this Instance's raw override and return to generated configuration?")) == QMessageBox::Yes) {
+        if (!QFile::remove(path)) {
+            QMessageBox::warning(this, QStringLiteral("Discard failed"), QStringLiteral("Could not remove the override file."));
+            return;
+        }
+        if (configEditorModeSelector_)
+            configEditorModeSelector_->setCurrentIndex(configEditorModeSelector_->findData(QStringLiteral("generated")));
+        refreshConfigEditor();
+        emit uiDataChanged();
+    }
+}
 void MainWindow::saveConfigEditor(bool restart){
     if(!configEditorInstanceSelector_||!configEditorText_||!configEditorModeSelector_)return;
     if(configEditorModeSelector_->currentData().toString()!=QStringLiteral("raw")){
