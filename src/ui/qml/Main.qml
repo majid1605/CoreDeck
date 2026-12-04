@@ -30,7 +30,7 @@ Item {
     property string configEditorText: ""
     property string configEditorSelectedInstance: ""
     property string configEditorSelectedMode: "generated"
-    property string coreManagerStatus: ""
+    property string coreManagerStatus: coreDeck.coreManagerStatus
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -156,7 +156,7 @@ Item {
             }
             Menu {
                 title: "Tools"
-                MenuItem { text: "Core Manager"; onTriggered: coreDeck.openCoreManagerDialogFromUi() }
+                MenuItem { text: "Core Manager"; onTriggered: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
                 MenuItem { text: "Config Editor"; onTriggered: { pageName = "Config Editor"; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(coreDeck.selectedInstanceId, "generated") } }
                 MenuItem { text: "DNS & Routing"; onTriggered: coreDeck.openDnsRoutingFromUi() }
                 MenuItem { text: "Open Releases"; onTriggered: coreDeck.openReleasesFromUi() }
