@@ -95,7 +95,10 @@
 #include <QPaintEvent>
 #include <QResizeEvent>
 #include <QVector>
-#include <QTextCursor>\n#include <QSyntaxHighlighter>\n#include <QTextCharFormat>\n#include <QFont>
+#include <QTextCursor>
+#include <QSyntaxHighlighter>
+#include <QTextCharFormat>
+#include <QFont>
 
 namespace coredeck {
 namespace {
