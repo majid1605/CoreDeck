@@ -142,10 +142,10 @@ Dialog {
             Label { text: "Type"; color: root.mutedText; font.pixelSize: 12 }
             Rectangle { width: 34; height: 1; color: root.borderColor }
             Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 2 ? root.accent : root.accentSoft; Label { anchors.centerIn: parent; text: root.currentStep > 2 ? "✓" : "2"; color: root.currentStep === 2 ? "#FFFFFF" : root.accent; font.bold: true } }
-            Label { text: "Parameters"; color: root.currentStep === 2 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 2 }
-            Rectangle { width: 34; height: 1; color: root.borderColor }
-            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 3 ? root.accent : root.surface2; border.color: root.currentStep === 3 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: "3"; color: root.currentStep === 3 ? "#FFFFFF" : root.mutedText } }
-            Label { text: "Chain & review"; color: root.currentStep === 3 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 3 }
+            Label { text: root.chainType ? "Hops & review" : "Parameters"; color: root.currentStep === 2 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 2 }
+            Rectangle { visible: !root.chainType; width: 34; height: 1; color: root.borderColor }
+            Rectangle { visible: !root.chainType; width: 25; height: 25; radius: 13; color: root.currentStep === 3 ? root.accent : root.surface2; border.color: root.currentStep === 3 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: "3"; color: root.currentStep === 3 ? "#FFFFFF" : root.mutedText } }
+            Label { visible: !root.chainType; text: "Chain & review"; color: root.currentStep === 3 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 3 }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: root.borderColor }
     }
