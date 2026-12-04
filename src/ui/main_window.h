@@ -112,7 +112,7 @@ public:
     Q_INVOKABLE void restoreDataFromUi();
     Q_INVOKABLE void restoreDataFromFile(const QString& path);
     Q_INVOKABLE void editInstanceFromUi(const QString& id);
-    Q_INVOKABLE bool saveInstanceSettingsFromUi(const QString& id, const QString& name, const QString& profileId, const QString& serverId, const QString& core, int socksPort, int httpPort, bool autoStart);
+    Q_INVOKABLE bool saveInstanceSettingsFromUi(const QString& id, const QString& name, const QString& profileId, const QString& serverId, const QString& core, int socksPort, int httpPort, bool autoStart, bool restartAfterSave = false);
     Q_INVOKABLE void selectProfileForInstanceFromUi(const QString& profileId);
     Q_INVOKABLE void duplicateInstanceFromUi(const QString& id);
     Q_INVOKABLE void removeInstanceFromUi(const QString& id);
