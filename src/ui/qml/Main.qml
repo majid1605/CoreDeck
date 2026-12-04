@@ -191,7 +191,7 @@ Item {
                                 MenuSeparator {}
                                 MenuItem { text: "Delete Profile"; onTriggered: coreDeck.deleteProfileFromUi(modelData.id) }
                             }
-                            MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; z: 2; onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); profileMenu.popup(point.x, point.y) } }
+                            MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; z: 2; onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); profileMenu.popup(window, point.x, point.y) } }
                         }
                     }
                     RowLayout { Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: coreDeck.addProfileFromUi() } }
@@ -494,7 +494,7 @@ Item {
                                     text: "⋯"
                                     onClicked: {
                                         var point = mapToItem(window, width, height)
-                                        profileContextMenu.popup(point.x, point.y)
+                                        profileContextMenu.popup(window, point.x, point.y)
                                     }
                                 }
                             }
@@ -562,7 +562,7 @@ Item {
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
                                         ToolButton { visible: modelData.pinned; text: "↓"; onClicked: window.movePinnedServer(modelData.id, 1) }
-                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(window, width, height); serverMenu.popup(point.x, point.y) } }
+                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(window, width, height); serverMenu.popup(window, point.x, point.y) } }
                                     }
                                     MouseArea {
                                         id: serverMouse
@@ -573,7 +573,7 @@ Item {
                                         onClicked: function(mouse) {
                                             if (mouse.button === Qt.RightButton) {
                                                 var point = mapToItem(window, mouse.x, mouse.y)
-                                                serverMenu.popup(point.x, point.y)
+                                                serverMenu.popup(window, point.x, point.y)
                                             }
                                         }
                                     }
