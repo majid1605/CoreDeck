@@ -101,6 +101,119 @@ Item {
                 }
             }
         }
+        MenuBar {
+            id: mainMenuBar
+            Layout.fillWidth: true
+            Layout.preferredHeight: 32
+            background: Rectangle { color: panel; border.color: line }
+            delegate: MenuBarItem {
+                id: menuBarItem
+                contentItem: Text { text: menuBarItem.text; color: menuBarItem.highlighted ? accent : textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+                background: Rectangle { radius: 4; color: menuBarItem.highlighted ? (lightTheme ? "#E8EEF9" : "#202A38") : "transparent" }
+            }
+            Menu {
+                title: "File"
+                MenuItem { text: "New Instance"; onTriggered: coreDeck.addInstanceFromUi() }
+                MenuItem { text: "Import from Clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
+                MenuItem { text: "Export Configuration"; onTriggered: { coreDeck.openConfigEditorFromUi(coreDeck.selectedInstanceId, "generated"); coreDeck.exportConfigEditorFromUi() } }
+                MenuSeparator {}
+                MenuItem { text: "Backup Data…"; onTriggered: coreDeck.backupDataFromUi() }
+                MenuItem { text: "Restore Backup…"; onTriggered: coreDeck.restoreDataFromUi() }
+                MenuSeparator {}
+                MenuItem { text: "Exit"; onTriggered: coreDeck.closeWindow() }
+            }
+            Menu {
+                title: "Edit"
+                MenuItem { text: "Copy Server"; onTriggered: coreDeck.copySelectedServerFromUi() }
+                MenuItem { text: "Paste Server"; onTriggered: coreDeck.pasteServersFromUi() }
+                MenuSeparator {}
+                MenuItem { text: "Preferences"; onTriggered: { pageName = "Settings"; coreDeck.openPageFromUi(7) } }
+            }
+            Menu {
+                title: "View"
+                MenuItem { text: "Dashboard"; onTriggered: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) } }
+                MenuItem { text: "Instances"; onTriggered: { pageName = "Instances"; coreDeck.openPageFromUi(1) } }
+                MenuItem { text: "Profiles"; onTriggered: { pageName = "Profile"; coreDeck.openProfileFromUi(coreDeck.selectedProfileId) } }
+                MenuItem { text: "Traffic Monitor"; onTriggered: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } }
+                MenuItem { text: "Logs"; onTriggered: { pageName = "Logs"; coreDeck.openPageFromUi(6) } }
+                MenuSeparator {}
+                MenuItem { text: "Config Editor"; onTriggered: { pageName = "Config Editor"; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(coreDeck.selectedInstanceId, "generated") } }
+                MenuItem { text: "Appearance"; onTriggered: { pageName = "Appearance"; coreDeck.openPageFromUi(9) } }
+            }
+            Menu {
+                title: "Servers"
+                Menu {
+                    title: "Add Server"
+                    MenuItem { text: "VLESS"; onTriggered: coreDeck.addServerFromUi("vless") }
+                    MenuItem { text: "VMess"; onTriggered: coreDeck.addServerFromUi("vmess") }
+                    MenuItem { text: "Trojan"; onTriggered: coreDeck.addServerFromUi("trojan") }
+                    MenuItem { text: "Shadowsocks"; onTriggered: coreDeck.addServerFromUi("shadowsocks") }
+                    MenuItem { text: "SOCKS"; onTriggered: coreDeck.addServerFromUi("socks") }
+                    MenuItem { text: "HTTP"; onTriggered: coreDeck.addServerFromUi("http") }
+                    MenuItem { text: "Hysteria2"; onTriggered: coreDeck.addServerFromUi("hysteria2") }
+                    MenuItem { text: "TUIC"; onTriggered: coreDeck.addServerFromUi("tuic") }
+                    MenuItem { text: "AnyTLS"; onTriggered: coreDeck.addServerFromUi("anytls") }
+                    MenuItem { text: "NaiveProxy"; onTriggered: coreDeck.addServerFromUi("naive") }
+                    MenuItem { text: "WireGuard"; onTriggered: coreDeck.addServerFromUi("wireguard") }
+                }
+                MenuSeparator {}
+                MenuItem { text: "Import from Clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
+                MenuItem { text: "Import Proxy Chain Archive…"; onTriggered: coreDeck.importProxyChainFromUi() }
+            }
+            Menu {
+                title: "Profiles"
+                MenuItem { text: "Create Profile"; onTriggered: coreDeck.addProfileFromUi() }
+                MenuItem { text: "Rename Active Profile"; onTriggered: coreDeck.renameProfileFromUi(coreDeck.selectedProfileId) }
+                MenuItem { text: "Duplicate Active Profile"; onTriggered: coreDeck.duplicateProfileFromUi(coreDeck.selectedProfileId) }
+                MenuItem { text: "Delete Active Profile"; onTriggered: coreDeck.deleteProfileFromUi(coreDeck.selectedProfileId) }
+                MenuSeparator {}
+                MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+            }
+            Menu {
+                title: "Instances"
+                MenuItem { text: "Add Instance"; onTriggered: coreDeck.addInstanceFromUi() }
+                MenuItem { text: "Edit Selected Instance"; onTriggered: coreDeck.editInstanceFromUi(coreDeck.selectedInstanceId) }
+                MenuItem { text: "Duplicate Selected Instance"; onTriggered: coreDeck.duplicateInstanceFromUi(coreDeck.selectedInstanceId) }
+                MenuItem { text: "Delete Selected Instance"; onTriggered: coreDeck.removeInstanceFromUi(coreDeck.selectedInstanceId) }
+                MenuSeparator {}
+                MenuItem { text: "Start Selected"; onTriggered: coreDeck.startInstanceFromUi(coreDeck.selectedInstanceId) }
+                MenuItem { text: "Stop Selected"; onTriggered: coreDeck.stopInstanceFromUi(coreDeck.selectedInstanceId) }
+                MenuItem { text: "Restart Selected"; onTriggered: coreDeck.restartInstanceFromUi(coreDeck.selectedInstanceId) }
+                MenuSeparator {}
+                MenuItem { text: "Start All"; onTriggered: coreDeck.startAllFromUi() }
+                MenuItem { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() }
+            }
+            Menu {
+                title: "Tools"
+                MenuItem { text: "Core Manager"; onTriggered: coreDeck.openCoreManagerDialogFromUi() }
+                MenuItem { text: "Config Editor"; onTriggered: { pageName = "Config Editor"; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(coreDeck.selectedInstanceId, "generated") } }
+                MenuItem { text: "DNS & Routing"; onTriggered: coreDeck.openDnsRoutingFromUi() }
+                MenuItem { text: "Open Releases"; onTriggered: coreDeck.openReleasesFromUi() }
+                MenuItem { text: "About CoreDeck"; onTriggered: coreDeck.showAboutFromUi() }
+            }
+            Menu {
+                title: "Settings"
+                Menu {
+                    title: "Theme"
+                    MenuItem { text: "Follow System"; onTriggered: coreDeck.setThemeFromUi("system") }
+                    MenuItem { text: "Graphite Dark"; onTriggered: coreDeck.setThemeFromUi("graphite") }
+                    MenuItem { text: "Paper Light"; onTriggered: coreDeck.setThemeFromUi("paper-light") }
+                }
+                Menu {
+                    title: "Accent"
+                    MenuItem { text: "Blue"; onTriggered: coreDeck.setAccentFromUi("blue") }
+                    MenuItem { text: "Teal"; onTriggered: coreDeck.setAccentFromUi("teal") }
+                    MenuItem { text: "Violet"; onTriggered: coreDeck.setAccentFromUi("violet") }
+                    MenuItem { text: "Amber"; onTriggered: coreDeck.setAccentFromUi("amber") }
+                    MenuItem { text: "Rose"; onTriggered: coreDeck.setAccentFromUi("rose") }
+                }
+            }
+            Menu {
+                title: "Help"
+                MenuItem { text: "About CoreDeck"; onTriggered: coreDeck.showAboutFromUi() }
+                MenuItem { text: "Release Notes"; onTriggered: coreDeck.openReleasesFromUi() }
+            }
+        }
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
