@@ -574,7 +574,7 @@ Item {
                         clip: true
                         model: coreDeck.profiles
                         delegate: Rectangle {
-                                width: 240
+                                width: 380
                                 height: 72
                                 radius: 10
                                 color: modelData.id === coreDeck.selectedProfileId ? (lightTheme ? accentSoft : accentSoft) : card
@@ -620,7 +620,6 @@ Item {
                                 }
                                 Item { Layout.fillWidth: true }
                                 Button { text: "Routing & DNS"; onClicked: window.openDnsRouting(coreDeck.selectedInstanceId) }
-                                ToolButton { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
                                 ToolButton {
                                     text: "⋯"
                                     onClicked: {
@@ -683,7 +682,7 @@ Item {
                                 })
                                 delegate: Rectangle {
                                     width: profileServerList.width
-                                    height: 58
+                                    height: 69
                                     color: modelData.id === coreDeck.selectedInstanceData.serverId ? accentSoft : (serverMouse.containsMouse ? surface2 : "transparent")
                                     border.color: line
                                     RowLayout {
