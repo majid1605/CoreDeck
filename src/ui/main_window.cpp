@@ -1299,7 +1299,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* themeImportButton=new QPushButton(QStringLiteral("Import theme…"),appearancePage);
     auto* themeFileRow=new QHBoxLayout;themeFileRow->addWidget(themeExportButton);themeFileRow->addWidget(themeImportButton);themeFileRow->addStretch();
     appearancePageLayout->addLayout(themeFileRow);
-    connect(themeExportButton,&QPushButton::clicked,this,[themeTokensView]{
+    connect(themeExportButton,&QPushButton::clicked,this,[this,themeTokensView]{
         const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Export theme"),QStringLiteral("coredeck-theme.json"),QStringLiteral("JSON files (*.json)"));
         if(path.isEmpty())return;QSaveFile file(path);const QByteArray bytes=themeTokensView->toPlainText().toUtf8();
         if(!file.open(QIODevice::WriteOnly)||file.write(bytes)!=bytes.size()||!file.commit())QMessageBox::warning(this,QStringLiteral("Export failed"),file.errorString());
@@ -1314,7 +1314,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const QStringList validThemes{QStringLiteral("system"),QStringLiteral("graphite"),QStringLiteral("midnight-navy"),QStringLiteral("oled-black"),QStringLiteral("paper-light"),QStringLiteral("sand-light")};
         const QStringList validAccents{QStringLiteral("blue"),QStringLiteral("teal"),QStringLiteral("violet"),QStringLiteral("amber"),QStringLiteral("rose")};
         if(!validThemes.contains(theme)||!validAccents.contains(accent)){QMessageBox::warning(this,QStringLiteral("Invalid theme"),QStringLiteral("Theme or accent value is not supported."));return;}
-        QSettings settings;settings.setValue(QStringLiteral("ui/accent"),accent);
+        QSettings settings;settings.setValue(QStringLiteral("ui/accent"),accent);settings.setValue(QStringLiteral("ui/theme"),theme);
         themeChoice->setCurrentIndex(themeChoice->findData(theme));
         QApplication::setPalette(coreDeckPalette(theme));refreshThemeTokens();
     });
