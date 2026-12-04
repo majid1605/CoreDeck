@@ -186,7 +186,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 24
                     spacing: 14
-                    visible: pageName === "Dashboard" || pageName === "Instances"
+                    visible: pageName === "Dashboard"
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout { spacing: 2; Text { text: pageName; color: textPrimary; font.pixelSize: 24; font.bold: true } Text { text: "Overview of your independent proxy instances"; color: textMuted; font.pixelSize: 10 } }
@@ -444,6 +444,49 @@ Item {
                                 z: 2
                                 onClicked: function(mouse) { serverMenu.popup(mouse.x, mouse.y) }
                             }
+                        }
+                    }
+                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 14
+                    visible: pageName === "Instances"
+                    RowLayout {
+                        ColumnLayout {
+                            Text { text: "Instances"; color: textPrimary; font.pixelSize: 24; font.bold: true }
+                            Text { text: "Manage each independent proxy runtime."; color: textMuted; font.pixelSize: 10 }
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "Start All"; onClicked: coreDeck.startAllFromUi() }
+                        Button { text: "Stop All"; onClicked: coreDeck.stopAllFromUi() }
+                        Button { text: "+ New Instance"; onClicked: coreDeck.addInstanceFromUi() }
+                    }
+                    GridView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        cellWidth: 310
+                        cellHeight: 174
+                        model: coreDeck.instances
+                        delegate: InstanceCard {
+                            width: 300
+                            height: 158
+                            instanceData: modelData
+                            cardColor: card
+                            borderColor: line
+                            primaryText: textPrimary
+                            secondaryText: textMuted
+                            onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
+                            onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
+                            onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
+                            onEditRequested: coreDeck.editInstanceFromUi(instanceData.id)
+                            onAddServerRequested: serverTypeDialog.open()
+                            onDuplicateRequested: coreDeck.duplicateInstanceFromUi(instanceData.id)
+                            onRemoveRequested: coreDeck.removeInstanceFromUi(instanceData.id)
+                            onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(instanceData.id)
+                            onLogsRequested: coreDeck.viewInstanceLogsFromUi(instanceData.id)
+                            onDnsRequested: coreDeck.editInstanceDnsFromUi(instanceData.id)
                         }
                     }
                 }
