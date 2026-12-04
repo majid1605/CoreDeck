@@ -32,9 +32,13 @@ class MainWindow final:public QMainWindow{
     Q_OBJECT
     Q_PROPERTY(QVariantList instances READ dashboardInstances NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList profiles READ dashboardProfiles NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantList selectedProfileServers READ selectedProfileServers NOTIFY uiDataChanged)
+    Q_PROPERTY(QString selectedProfileName READ selectedProfileName NOTIFY uiDataChanged)
 public:
     Q_INVOKABLE QVariantList dashboardInstances() const;
     Q_INVOKABLE QVariantList dashboardProfiles() const;
+    QVariantList selectedProfileServers() const;
+    QString selectedProfileName() const;
     Q_INVOKABLE void refreshUiData();
     Q_INVOKABLE void startInstanceFromUi(const QString& id);
     Q_INVOKABLE void stopInstanceFromUi(const QString& id);
@@ -73,6 +77,7 @@ private:
     void updateRuntimeState(const QUuid& id,InstanceState state);
     void scheduleCrashRecovery(const QUuid& id);
     [[nodiscard]] QUuid activeProfileId()const;
+    QUuid qmlSelectedProfileId_;
     InstanceRegistry registry_;
     std::unique_ptr<DatabaseConnection> databaseConnection_;
     std::unique_ptr<InstanceRepository> repository_;
