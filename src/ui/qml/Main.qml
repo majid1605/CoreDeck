@@ -121,56 +121,55 @@ Item {
                             }
                         }
                     }
-                    Repeater {
-                        model: ["Dashboard"]
-                        delegate: ItemDelegate {
-                            Layout.fillWidth: true
-                            height: 34
-                            highlighted: pageName === modelData
-                            text: modelData
-                            onClicked: {
-                                pageName = modelData
-                                if (modelData === "Dashboard") coreDeck.openPageFromUi(0)
-                                else if (modelData === "Instances") coreDeck.openPageFromUi(1)
-                                else if (modelData === "Core Manager") coreDeck.openPageFromUi(4)
-                                else if (modelData === "Traffic Monitor") coreDeck.openPageFromUi(5)
-                                else if (modelData === "Logs") coreDeck.openPageFromUi(6)
-                                else if (modelData === "Settings") coreDeck.openPageFromUi(7)
-                            }
-                            contentItem: Text { text: modelData; color: highlighted ? accent : textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { radius: 4; color: highlighted ? (lightTheme ? "#dce8f4" : "#1b2b3c") : "transparent"; border.color: highlighted ? accent : "transparent" }
-                        }
+                    Label { text: "RUNTIME"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 4 }
+                    ItemDelegate {
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Dashboard"
+                        onClicked: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) }
+                        contentItem: RowLayout { spacing: 10; Text { text: "▦"; color: pageName === "Dashboard" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Dashboard"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     ItemDelegate {
-                        Layout.fillWidth: true
-                        height: 32
-                        text: "▦  Instances  " + (instancesExpanded ? "▾" : "▸")
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Instances"
                         onClicked: { instancesExpanded = !instancesExpanded; pageName = "Instances"; coreDeck.openPageFromUi(1) }
-                        contentItem: Text { text: parent.text; color: textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
+                        contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Instances" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Instances"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.instances.length; color: textMuted; font.pixelSize: 11 } Text { text: instancesExpanded ? "▾" : "›"; color: textMuted } }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     Repeater {
                         model: instancesExpanded ? coreDeck.instances : []
                         delegate: ItemDelegate {
-                            Layout.fillWidth: true
-                            height: 30
-                            onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id) }
-                            contentItem: Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
+                            Layout.fillWidth: true; height: 32
+                            onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
+                            contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? "#3FCF8E" : textMuted } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 } }
                         }
                     }
                     ItemDelegate {
-                        Layout.fillWidth: true
-                        height: 32
-                        text: "▰  Profiles  " + (profilesExpanded ? "▾" : "▸")
-                        onClicked: profilesExpanded = !profilesExpanded
-                        contentItem: Text { text: parent.text; color: textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Traffic Monitor"
+                        onClicked: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) }
+                        contentItem: RowLayout { spacing: 10; Text { text: "⌁"; color: pageName === "Traffic Monitor" ? accent : textMuted; font.pixelSize: 17 } Text { text: "Traffic Monitor"; color: textPrimary; font.pixelSize: 13 } }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                    }
+                    ItemDelegate {
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Logs"
+                        onClicked: { pageName = "Logs"; coreDeck.openPageFromUi(6) }
+                        contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Logs" ? accent : textMuted; font.pixelSize: 15 } Text { text: "Logs"; color: textPrimary; font.pixelSize: 13 } }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                    }
+                    Label { text: "CONFIGURE"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
+                    ItemDelegate {
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Profile"
+                        onClicked: {
+                            profilesExpanded = !profilesExpanded
+                            if (coreDeck.profiles.length > 0) { pageName = "Profile"; coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) }
+                        }
+                        contentItem: RowLayout { spacing: 10; Text { text: "▱"; color: pageName === "Profile" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Profiles & Servers"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.profiles.length; color: textMuted; font.pixelSize: 11 } Text { text: profilesExpanded ? "▾" : "›"; color: textMuted } }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
                     Repeater {
                         model: profilesExpanded ? coreDeck.profiles : []
                         delegate: ItemDelegate {
-                            Layout.fillWidth: true
-                            height: 30
+                            Layout.fillWidth: true; height: 32
                             onClicked: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) }
-                            contentItem: Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
+                            contentItem: RowLayout { Item { width: 12 } Text { text: "▱"; color: textMuted; font.pixelSize: 13 } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } }
                             Menu {
                                 id: profileMenu
                                 MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
@@ -180,33 +179,34 @@ Item {
                                 MenuSeparator {}
                                 MenuItem { text: "Delete Profile"; onTriggered: coreDeck.deleteProfileFromUi(modelData.id) }
                             }
-                            MouseArea {
-                                anchors.fill: parent
-                                acceptedButtons: Qt.RightButton
-                                z: 2
-                                onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); profileMenu.popup(point.x, point.y) }
-                            }
+                            MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; z: 2; onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); profileMenu.popup(point.x, point.y) } }
                         }
                     }
-                    RowLayout { Button { text: "+ Profile"; Layout.fillWidth: true; onClicked: coreDeck.addProfileFromUi() } }
-                    Repeater {
-                        model: ["Core Manager", "Traffic Monitor", "Logs", "Settings"]
-                        delegate: ItemDelegate {
-                            Layout.fillWidth: true
-                            height: 34
-                            highlighted: pageName === modelData
-                            onClicked: {
-                                pageName = modelData
-                                if (modelData === "Core Manager") coreDeck.openPageFromUi(4)
-                                else if (modelData === "Traffic Monitor") coreDeck.openPageFromUi(5)
-                                else if (modelData === "Logs") coreDeck.openPageFromUi(6)
-                                else if (modelData === "Settings") coreDeck.openPageFromUi(7)
-                            }
-                            contentItem: Text { text: modelData; color: highlighted ? accent : textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
-                            background: Rectangle { radius: 4; color: highlighted ? (lightTheme ? "#dce8f4" : "#1b2b3c") : "transparent"; border.color: highlighted ? accent : "transparent" }
-                        }
+                    RowLayout { Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: coreDeck.addProfileFromUi() } }
+                    ItemDelegate {
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Config Editor"
+                        onClicked: { pageName = "Config Editor"; coreDeck.openPageFromUi(3) }
+                        contentItem: RowLayout { spacing: 10; Text { text: "</>"; color: textMuted; font.pixelSize: 12 } Text { text: "Config Editor"; color: textPrimary; font.pixelSize: 13 } }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
-
+                    ItemDelegate {
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Core Manager"
+                        onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) }
+                        contentItem: RowLayout { spacing: 10; Text { text: "▦"; color: textMuted; font.pixelSize: 15 } Text { text: "Core Manager"; color: textPrimary; font.pixelSize: 13 } }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                    }
+                    Label { text: "APP"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
+                    ItemDelegate {
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Settings"
+                        onClicked: { pageName = "Settings"; coreDeck.openPageFromUi(7) }
+                        contentItem: RowLayout { spacing: 10; Text { text: "☷"; color: textMuted; font.pixelSize: 15 } Text { text: "Settings"; color: textPrimary; font.pixelSize: 13 } }
+                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? "#EAF0FF" : "#1B2740") : "transparent"; border.color: highlighted ? accent : "transparent" }
+                    }
+                    ItemDelegate {
+                        Layout.fillWidth: true; height: 38
+                        onClicked: { pageName = "Settings"; coreDeck.openPageFromUi(9) }
+                        contentItem: RowLayout { spacing: 10; Text { text: "◐"; color: textMuted; font.pixelSize: 16 } Text { text: "Appearance"; color: textPrimary; font.pixelSize: 13 } }
+                    }
                     Item { Layout.fillHeight: true }
                     RowLayout {
                         Button { text: "▶ Start All"; Layout.fillWidth: true; onClicked: coreDeck.startAllFromUi() }
