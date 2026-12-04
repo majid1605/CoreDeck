@@ -603,16 +603,11 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     advancedSettingsSubmenu->addAction(editJsonAction);
     auto* generalSettingsAction=settingsMenu->addAction(QStringLiteral("General Settings…"));
     connect(generalSettingsAction,&QAction::triggered,this,[this]{workspaceTabs_->setCurrentIndex(7);});
-    auto* windowMenu=menuBar()->addMenu(QStringLiteral("Window"));
-    auto* minimizeWindowAction=windowMenu->addAction(QStringLiteral("Minimize"));connect(minimizeWindowAction,&QAction::triggered,this,&QWidget::showMinimized);
-    auto* maximizeWindowAction=windowMenu->addAction(QStringLiteral("Maximize"));connect(maximizeWindowAction,&QAction::triggered,this,&QWidget::showMaximized);
-    auto* restoreWindowAction=windowMenu->addAction(QStringLiteral("Restore"));connect(restoreWindowAction,&QAction::triggered,this,&QWidget::showNormal);
-    windowMenu->addSeparator();auto* closeWindowAction=windowMenu->addAction(QStringLiteral("Close Window"));connect(closeWindowAction,&QAction::triggered,this,&QWidget::close);
     // Keep the visible menu order predictable and consistent across platforms.
-    const QList<QMenu*> orderedMenus{fileMenu,editMenu,viewMenu,windowMenu,profileMenu,instancesMenu,subscriptionMenu,toolsMenu,settingsMenu,helpMenu,addMenu};
+    const QList<QMenu*> orderedMenus{fileMenu,editMenu,viewMenu,profileMenu,instancesMenu,subscriptionMenu,toolsMenu,settingsMenu,helpMenu,addMenu};
     for(auto* menu:orderedMenus)menuBar()->removeAction(menu->menuAction());
     for(auto* menu:orderedMenus)menuBar()->addMenu(menu);
-    menuBar()->setNativeMenuBar(false);menuBar()->setFixedHeight(34);menuBar()->show();
+    menuBar()->hide();
 
     workspaceTabs_=new QTabWidget(this);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<10)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);const auto capabilities=profileContextCapabilities(profileRepository_.get(),activeProfileId());const auto actions=ui::addProfileContextActions(menu,capabilities.first,capabilities.second);const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==actions.open)return;else if(selected==actions.rename)editSelectedProfile();else if(selected==actions.remove)deleteSelectedProfile();else if(selected==actions.testServers)testAllServerLatencies(activeProfileId());else if(selected==actions.testTunnels)testAllServerTunnels(activeProfileId());else if(selected==actions.duplicate)duplicateSelectedProfile();else if(selected==actions.addServer)addServer();else if(selected==actions.refreshSubscriptions)refreshSubscriptions();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);const Instance* contextInstance=registry_.find(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString()));if(!contextInstance)return;const auto actions=ui::addInstanceContextActions(menu,*contextInstance);auto* start=actions.start;auto* stop=actions.stop;auto* restart=actions.restart;auto* edit=actions.edit;auto* duplicate=actions.duplicate;auto* logs=actions.logs;auto* dns=actions.dnsRouting;auto* autoStart=actions.autoStart;auto* remove=actions.remove;const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
     auto* dashboardLayout=new QVBoxLayout(dashboardPage);
@@ -3027,7 +3022,7 @@ void MainWindow::addServer(){
         auto* grid=new QGridLayout;grid->setHorizontalSpacing(10);grid->setVerticalSpacing(9);
         for(int i=0;i<group.second.size();++i){
             const auto option=group.second.at(i);
-            auto* card=new QPushButton(&picker);card->setCheckable(true);card->setMinimumSize(190,86);card->setAccessibleName(option.name+QStringLiteral(" · ")+option.description);
+            auto* card=new QPushButton(&picker);card->setCheckable(true);card->setMinimumSize(190,86);card->setProperty("serverType",option.value);card->setAccessibleName(option.name+QStringLiteral(" · ")+option.description);
             card->setStyleSheet(QStringLiteral(
                 "QPushButton{background:palette(alternate-base);border:1px solid palette(mid);border-radius:9px;text-align:left;padding:8px;}"
                 "QPushButton:checked{background:palette(button);border:2px solid palette(highlight);}"
@@ -3064,7 +3059,7 @@ void MainWindow::addServer(const QString& protocol){
     if(protocol.compare(QStringLiteral("import"),Qt::CaseInsensitive)==0){importServerLinks();return;}
     const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile tab first."));return;}
     Server server;server.profileId=pid;server.protocol=protocol;
-    server.port=protocol==QStringLiteral("socks")?1080:protocol==QStringLiteral("http")?8080:protocol==QStringLiteral("shadowsocks")?8388:protocol==QStringLiteral("wireguard")?51820:443;
+    server.port=protocol==QStringLiteral("socks")?1080:protocol==QStringLiteral("http")?8080:protocol==QStringLiteral("shadowsocks")?8388:protocol==QStringLiteral("wireguard")?51820:protocol==QStringLiteral("ssh")?22:443;
     for(;;){
         if(!editServerDialog(server,true))return;
         QDialog review(this);review.setWindowTitle(QStringLiteral("Add Server · Step 3 of 3"));review.setMinimumSize(520,360);
