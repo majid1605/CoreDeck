@@ -1,15 +1,11 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Window
 
-ApplicationWindow {
+Item {
     id: window
-    visible: true
-    color: "#0b0e13"
-    title: "CoreDeck — Multi-Instance Engine"
-    minimumWidth: 980
-    minimumHeight: 640
+    width: 1200
+    height: 800
     property color page: "#0b0e13"
     property color panel: "#151d27"
     property color card: "#202c38"
@@ -19,9 +15,13 @@ ApplicationWindow {
     property color accent: "#4b8ee8"
     property string pageName: "Dashboard"
 
-    menuBar: MenuBar {
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+        MenuBar {
+            Layout.fillWidth: true
         Menu { title: "Add"; Action { text: "Instance"; onTriggered: coreDeck.addInstanceFromUi() } Action { text: "Server"; onTriggered: serverTypeDialog.open() } }
-        Menu { title: "File"; Action { text: "Backup Data…" } Action { text: "Restore Backup…" } MenuSeparator{} Action { text: "Exit"; onTriggered: Qt.quit() } }
+        Menu { title: "File"; Action { text: "Backup Data…"; onTriggered: coreDeck.backupDataFromUi() } Action { text: "Restore Backup…"; onTriggered: coreDeck.restoreDataFromUi() } MenuSeparator{} Action { text: "Exit"; onTriggered: Qt.quit() } }
         Menu { title: "Edit"; Action { text: "Copy" } Action { text: "Paste" } }
         Menu { title: "View"; Action { text: "Dashboard"; onTriggered: pageName = "Dashboard" } }
         Menu { title: "Profiles"; Action { text: "Add Profile"; onTriggered: coreDeck.addProfileFromUi() } }
@@ -31,8 +31,9 @@ ApplicationWindow {
         Menu { title: "Help"; Action { text: "About CoreDeck" } }
     }
 
-    ColumnLayout {
-        anchors.fill: parent
+        ColumnLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
         spacing: 0
         Rectangle {
             Layout.fillWidth: true
@@ -180,6 +181,7 @@ ApplicationWindow {
                 }
             }
         }
+    }
     }
     ServerTypeDialog {
         id: serverTypeDialog
