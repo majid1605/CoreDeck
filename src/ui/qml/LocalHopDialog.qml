@@ -8,7 +8,7 @@ Dialog {
     anchors.centerIn: Overlay.overlay
     width: Math.min(520, parent ? parent.width - 32 : 520)
     title: "Add local proxy hop"
-    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
+    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
     readonly property color surface: lightTheme ? "#FFFFFF" : "#12161D"
     readonly property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
     readonly property color borderColor: lightTheme ? "#E1E5EB" : "#222934"
