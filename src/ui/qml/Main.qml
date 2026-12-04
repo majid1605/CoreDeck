@@ -167,8 +167,6 @@ Item {
                             contentItem: Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
                             Menu {
                                 id: profileMenu
-                                x: parent.width - width
-                                y: 0
                                 MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
                                 MenuItem { text: "Rename Profile"; onTriggered: coreDeck.renameProfileFromUi(modelData.id) }
                                 MenuItem { text: "Duplicate Profile"; onTriggered: coreDeck.duplicateProfileFromUi(modelData.id) }
@@ -180,7 +178,7 @@ Item {
                                 anchors.fill: parent
                                 acceptedButtons: Qt.RightButton
                                 z: 2
-                                onClicked: function(mouse) { profileMenu.popup(mouse.x, mouse.y) }
+                                onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); profileMenu.popup(point.x, point.y) }
                             }
                         }
                     }
@@ -457,12 +455,10 @@ Item {
                                     Text { text: modelData.protocol + "  ·  " + modelData.address + ":" + modelData.port; color: textMuted; font.pixelSize: 10 }
                                 }
                                 Text { text: modelData.chain ? "CHAIN" : (modelData.enabled ? "ENABLED" : "DISABLED"); color: modelData.enabled ? "#58c58b" : textMuted; font.pixelSize: 9; font.bold: true }
-                                ToolButton { text: "⋮"; onClicked: serverMenu.popup() }
+                                ToolButton { text: "⋮"; onClicked: { var point = mapToItem(window, width / 2, height / 2); serverMenu.popup(point.x, point.y) } }
                             }
                             Menu {
                                 id: serverMenu
-                                x: parent.width - width
-                                y: 0
                                 MenuItem { text: "Edit Server"; onTriggered: { if (modelData.chain) chainBuilderDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)); else serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
                                 MenuItem { text: modelData.pinned ? "Unpin Server" : "Pin Server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuItem { text: "Test Latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
@@ -474,7 +470,7 @@ Item {
                                 anchors.fill: parent
                                 acceptedButtons: Qt.RightButton
                                 z: 2
-                                onClicked: function(mouse) { serverMenu.popup(mouse.x, mouse.y) }
+                                onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); serverMenu.popup(point.x, point.y) }
                             }
                         }
                     }
