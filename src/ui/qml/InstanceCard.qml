@@ -47,8 +47,8 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
-        spacing: 9
+        anchors.margins: 12
+        spacing: 7
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -85,7 +85,7 @@ Rectangle {
         Canvas {
             id: sparkline
             Layout.fillWidth: true
-            Layout.preferredHeight: 76
+            Layout.preferredHeight: 60
             onPaint: {
                 var ctx = getContext("2d")
                 ctx.clearRect(0, 0, width, height)

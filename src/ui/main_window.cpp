@@ -4440,7 +4440,7 @@ QVariantMap MainWindow::selectedInstanceData() const {
     item.insert(QStringLiteral("httpPort"), instance->httpPort);
     item.insert(QStringLiteral("autoStart"), instance->autoStart);
     item.insert(QStringLiteral("state"), instanceStateName(instance->state));
-    item.insert(QStringLiteral("running"), instance->state == InstanceState::Running || instance->state == InstanceState::Starting);
+    item.insert(QStringLiteral("running"), instance->state == InstanceState::Running || instance->state == InstanceState::Starting || instance->state == InstanceState::Stopping);
     item.insert(QStringLiteral("dnsJson"), instance->dnsJson);
     item.insert(QStringLiteral("routingRulesJson"), instance->routingRulesJson);
     for (const auto& row : dashboardInstances()) {
@@ -4618,6 +4618,7 @@ void MainWindow::selectInstanceFromUi(const QString& value) {
         if (instanceTable_->item(row, 0) && QUuid(instanceTable_->item(row, 0)->data(Qt::UserRole).toString()) == id) {
             instanceTable_->setCurrentCell(row, 0); instanceTable_->selectRow(row); break;
         }
+    emit uiDataChanged();
 }
 bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString& nameValue, const QString& profileValue, const QString& coreValue, int socksPort, int httpPort, bool autoStart) {
     const QUuid id(value);

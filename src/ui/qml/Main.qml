@@ -663,6 +663,7 @@ Item {
                                         Text { text: coreDeck.selectedInstanceData.core + " · " + coreDeck.selectedInstanceData.state; color: textMuted; font.pixelSize: 10 }
                                     }
                                     Item { Layout.fillWidth: true }
+                                    Button { text: "DNS & Routing"; onClicked: coreDeck.editInstanceDnsFromUi(coreDeck.selectedInstanceId) }
                                     Button { text: "View logs"; onClicked: coreDeck.viewInstanceLogsFromUi(coreDeck.selectedInstanceId) }
                                     Button { text: coreDeck.selectedInstanceData.running ? "Stop" : "Start"; onClicked: coreDeck.selectedInstanceData.running ? coreDeck.stopInstanceFromUi(coreDeck.selectedInstanceId) : coreDeck.startInstanceFromUi(coreDeck.selectedInstanceId) }
                                 }
