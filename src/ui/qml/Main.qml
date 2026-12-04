@@ -1219,27 +1219,81 @@ Item {
                         ColumnLayout {
                             spacing: 4
                             Text { text: "Settings"; color: textPrimary; font.pixelSize: 26; font.bold: true }
-                            Text { text: "App-wide actions and data management. Per-instance options live on the Instances page."; color: textMuted; font.pixelSize: 13 }
+                            Text { text: "App-wide behaviour. Per-instance options live on the Instances page."; color: textMuted; font.pixelSize: 13 }
                         }
                         Item { Layout.fillWidth: true }
                     }
                     GridLayout {
                         Layout.fillWidth: true
-                        columns: width > 760 ? 2 : 1
+                        Layout.fillHeight: true
+                        columns: width > 900 ? 2 : 1
                         columnSpacing: 14
                         rowSpacing: 14
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 150
+                            Layout.preferredHeight: 180
                             color: card
                             border.color: line
                             radius: 12
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 16
-                                spacing: 8
+                                spacing: 10
+                                Text { text: "GENERAL"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                CheckBox { text: "Ask before stopping all Instances"; checked: coreDeck.appSettings.confirmStopAll; onToggled: coreDeck.setGeneralPreferenceFromUi("confirmStopAll", checked) }
+                                CheckBox { text: "Confirm destructive actions"; checked: coreDeck.appSettings.confirmDestructive; onToggled: coreDeck.setGeneralPreferenceFromUi("confirmDestructive", checked) }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 180
+                            color: card
+                            border.color: line
+                            radius: 12
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 10
+                                Text { text: "NETWORK & ROUTING"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                Text { text: "DNS servers, routing rules and outbound policy are configured per Instance."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                Item { Layout.fillHeight: true }
+                                Button { text: "Open DNS & Routing…"; highlighted: true; onClicked: coreDeck.openDnsRoutingFromUi() }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 180
+                            color: card
+                            border.color: line
+                            radius: 12
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 10
+                                Text { text: "PROXY CORES"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                Text { text: "Default core for new Instances"; color: textPrimary; font.pixelSize: 12 }
+                                ComboBox {
+                                    Layout.fillWidth: true
+                                    model: ["Xray", "sing-box"]
+                                    currentIndex: coreDeck.appSettings.defaultCore === "sing-box" ? 1 : 0
+                                    onActivated: coreDeck.setDefaultCoreFromUi(currentText)
+                                }
+                                Item { Layout.fillHeight: true }
+                                Button { text: "Open Core Manager"; onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 180
+                            color: card
+                            border.color: line
+                            radius: 12
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 10
                                 Text { text: "BACKUP & DATA"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
-                                Text { text: "Create a portable backup of Profiles, Instances and application settings, or restore a previous backup."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                Text { text: coreDeck.appSettings.dataPath; color: textMuted; font.pixelSize: 11; font.family: "monospace"; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
                                 Item { Layout.fillHeight: true }
                                 RowLayout {
                                     Button { text: "Backup data…"; highlighted: true; onClicked: coreDeck.backupDataFromUi() }
@@ -1249,53 +1303,40 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 150
+                            Layout.preferredHeight: 180
                             color: card
                             border.color: line
                             radius: 12
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 16
-                                spacing: 8
-                                Text { text: "PROXY CORES"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
-                                Text { text: "Install, update and verify Xray and sing-box binaries. Core files are managed separately from the app."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                                Item { Layout.fillHeight: true }
-                                Button { text: "Open Core Manager"; highlighted: true; onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
-                            }
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 150
-                            color: card
-                            border.color: line
-                            radius: 12
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 16
-                                spacing: 8
-                                Text { text: "RUNTIME CONTROL"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
-                                Text { text: "Start or stop every independent proxy runtime from one place."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                spacing: 10
+                                Text { text: "UPDATES"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                Text { text: "Installed application version: " + coreDeck.appSettings.version; color: textPrimary; font.pixelSize: 13 }
                                 Item { Layout.fillHeight: true }
                                 RowLayout {
-                                    Button { text: "Start all"; onClicked: coreDeck.startAllFromUi() }
-                                    Button { text: "Stop all"; onClicked: coreDeck.stopAllFromUi() }
+                                    Button { text: "CoreDeck releases"; onClicked: coreDeck.openReleasesFromUi() }
+                                    Button { text: "Core updates"; onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
                                 }
                             }
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 150
+                            Layout.preferredHeight: 180
                             color: card
                             border.color: line
                             radius: 12
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 16
-                                spacing: 8
-                                Text { text: "ABOUT COREDECK"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
-                                Text { text: "CoreDeck · Multi-Instance Proxy Client"; color: textPrimary; font.pixelSize: 13 }
+                                spacing: 10
+                                Text { text: "ADVANCED"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                Text { text: "Edit raw core configuration or per-Instance DNS and routing overrides."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                 Item { Layout.fillHeight: true }
-                                Button { text: "About"; onClicked: coreDeck.showAboutFromUi() }
+                                RowLayout {
+                                    Button { text: "Config Editor"; onClicked: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson } }
+                                    Button { text: "DNS / Routing"; onClicked: coreDeck.openDnsRoutingFromUi() }
+                                }
                             }
                         }
                     }
