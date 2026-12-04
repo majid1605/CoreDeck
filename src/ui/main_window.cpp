@@ -4384,6 +4384,13 @@ QVariantMap MainWindow::dashboardTraffic() const {
     result.insert(QStringLiteral("downloadedBytes"), QVariant::fromValue(downloadedBytes));
     return result;
 }
+QVariantMap MainWindow::dashboardDailyTraffic() const {
+    QVariantMap result;
+    result.insert(QStringLiteral("uploadedBytes"), QVariant::fromValue(dailyTrafficTotals_.first));
+    result.insert(QStringLiteral("downloadedBytes"), QVariant::fromValue(dailyTrafficTotals_.second));
+    result.insert(QStringLiteral("totalBytes"), QVariant::fromValue(dailyTrafficTotals_.first + dailyTrafficTotals_.second));
+    return result;
+}
 bool MainWindow::reorderPinnedServersFromUi(const QVariantList& orderedIds) {
     if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return false;
     QList<QUuid> order;

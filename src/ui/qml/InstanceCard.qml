@@ -12,6 +12,11 @@ Rectangle {
     property color accentColor: "#5B8CFF"
     property color uploadColor: "#F5A524"
     property var history: []
+    property string historyInstanceId: ""
+    onInstanceDataChanged: {
+        var nextId = instanceData.id || ""
+        if (historyInstanceId !== nextId) { historyInstanceId = nextId; history = []; sparkline.requestPaint() }
+    }
     signal startRequested()
     signal stopRequested()
     signal restartRequested()
@@ -79,6 +84,8 @@ Rectangle {
             Text { text: root.instanceData.profile || "No profile assigned"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
             Text { text: "OUTBOUND"; color: root.secondaryText; font.pixelSize: 10 }
             Text { text: root.instanceData.server || "No server selected"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+            Text { text: "CHAIN"; color: root.secondaryText; font.pixelSize: 10 }
+            Text { text: root.instanceData.chain || "Direct"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
             Text { text: "PORTS"; color: root.secondaryText; font.pixelSize: 10 }
             Text { text: "SOCKS " + (root.instanceData.socksPort || "—") + " · HTTP " + (root.instanceData.httpPort || "—"); color: root.primaryText; font.family: "monospace"; font.pixelSize: 10 }
         }

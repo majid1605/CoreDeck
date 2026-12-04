@@ -35,6 +35,7 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QVariantList selectedProfileServers READ selectedProfileServers NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList selectedPinnedServers READ selectedPinnedServers NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantMap dashboardTraffic READ dashboardTraffic NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantMap dashboardDailyTraffic READ dashboardDailyTraffic NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList coreExecutables READ coreExecutables NOTIFY uiDataChanged)
     Q_PROPERTY(QString recentEvents READ recentEvents NOTIFY uiDataChanged)
     Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY uiDataChanged)
@@ -48,6 +49,7 @@ public:
     QVariantList selectedProfileServers() const;
     QVariantList selectedPinnedServers() const;
     QVariantMap dashboardTraffic() const;
+    QVariantMap dashboardDailyTraffic() const;
     QVariantList coreExecutables() const;
     QString recentEvents() const;
     QString currentTheme() const;

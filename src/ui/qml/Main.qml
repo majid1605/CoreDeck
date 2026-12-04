@@ -249,8 +249,8 @@ Item {
                             model: [
                                 { label: "INSTANCES", value: coreDeck.instances.length },
                                 { label: "RUNNING", value: coreDeck.instances.filter(function(i) { return i.running }).length },
-                                { label: "PROFILES", value: coreDeck.profiles.length },
-                                { label: "SAVED SERVERS", value: coreDeck.profiles.reduce(function(n,p) { return n+p.serverCount }, 0) }
+                                { label: "SAVED SERVERS", value: coreDeck.profiles.reduce(function(n,p) { return n+p.serverCount }, 0) },
+                                { label: "TRAFFIC TODAY", value: window.formatBytes(coreDeck.dashboardDailyTraffic.totalBytes) }
                             ]
                             delegate: Rectangle {
                                 Layout.fillWidth: true
@@ -324,27 +324,75 @@ Item {
                         Text { text: "● Download"; color: "#55c78a"; font.pixelSize: 9 }
                         Text { text: "● Upload"; color: "#5b9cf0"; font.pixelSize: 9 }
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 150; radius: 5; color: card; border.color: line
-                        Canvas { id: bandwidthChart; anchors.fill: parent; anchors.margins: 8
-                            onPaint: {
-                                var ctx = getContext("2d")
-                                ctx.clearRect(0, 0, width, height)
-                                ctx.lineWidth = 1; ctx.strokeStyle = "#344454"
-                                for (var grid = 1; grid <= 4; ++grid) { var gy = grid * height / 5; ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke() }
-                                var samples = window.bandwidthHistory
-                                if (samples.length < 2) return
-                                var maxRate = 1
-                                for (var i = 0; i < samples.length; ++i) maxRate = Math.max(maxRate, samples[i].up, samples[i].down)
-                                function drawSeries(key, color) {
-                                    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 2
-                                    for (var n = 0; n < samples.length; ++n) {
-                                        var px = n * width / (samples.length - 1)
-                                        var py = height - (samples[n][key] / maxRate) * (height - 8) - 4
-                                        if (n === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 2
+                            Layout.preferredHeight: 150
+                            radius: 8
+                            color: card
+                            border.color: line
+                            Canvas {
+                                id: bandwidthChart
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                onPaint: {
+                                    var ctx = getContext("2d")
+                                    ctx.clearRect(0, 0, width, height)
+                                    ctx.lineWidth = 1
+                                    ctx.strokeStyle = line
+                                    for (var grid = 1; grid <= 4; ++grid) {
+                                        var gy = grid * height / 5
+                                        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke()
                                     }
-                                    ctx.stroke()
+                                    var samples = window.bandwidthHistory
+                                    if (samples.length < 2) return
+                                    var maxRate = 1
+                                    for (var i = 0; i < samples.length; ++i) maxRate = Math.max(maxRate, samples[i].up, samples[i].down)
+                                    function drawSeries(key, color) {
+                                        ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 2
+                                        for (var n = 0; n < samples.length; ++n) {
+                                            var px = n * width / (samples.length - 1)
+                                            var py = height - (samples[n][key] / maxRate) * (height - 8) - 4
+                                            if (n === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
+                                        }
+                                        ctx.stroke()
+                                    }
+                                    drawSeries("down", "#5B8CFF")
+                                    drawSeries("up", "#F5A524")
                                 }
-                                drawSeries("down", "#55c78a"); drawSeries("up", "#5b9cf0")
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            Layout.preferredHeight: 150
+                            radius: 8
+                            color: card
+                            border.color: line
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 6
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: "RECENT EVENTS"; color: textPrimary; font.pixelSize: 10; font.bold: true }
+                                    Item { Layout.fillWidth: true }
+                                    Button { text: "Open logs"; onClicked: pageName = "Logs" }
+                                }
+                                TextArea {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    readOnly: true
+                                    selectByMouse: true
+                                    wrapMode: TextEdit.WordWrap
+                                    text: coreDeck.recentEvents
+                                    color: textMuted
+                                    font.pixelSize: 9
+                                    background: Rectangle { color: "transparent" }
+                                }
                             }
                         }
                     }
