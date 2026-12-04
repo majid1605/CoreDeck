@@ -4791,8 +4791,10 @@ void MainWindow::addInstanceFromUi() {
     if (!ports) { QMessageBox::warning(this, QStringLiteral("No free ports"), QStringLiteral("No available adjacent port pair found.")); return; }
     Instance instance;
     instance.name = QStringLiteral("Instance %1").arg(registry_.all().size() + 1);
-    instance.socksPort = ports->first;
-    instance.httpPort = ports->second;
+    instance.socksPort = ports->socks;
+    instance.httpPort = ports->http;
+    QSettings preferences;
+    if (preferences.value(QStringLiteral("cores/defaultType"), static_cast<int>(CoreType::Xray)).toInt() == static_cast<int>(CoreType::SingBox)) instance.coreType = CoreType::SingBox;
     instance.profileId = qmlSelectedProfileId_;
     if (instance.profileId.isNull() && profileRepository_) {
         const auto profiles = profileRepository_->profiles();
