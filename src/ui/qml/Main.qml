@@ -229,8 +229,8 @@ Item {
                 color: page
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 28
-                    spacing: 14
+                    anchors.margins: 20
+                    spacing: 8
                     visible: pageName === "Dashboard"
                     RowLayout {
                         Layout.fillWidth: true
@@ -254,7 +254,7 @@ Item {
                             ]
                             delegate: Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 84
+                                Layout.preferredHeight: 72
                                 color: card; border.color: line; radius: 6
                                 Column { anchors.fill: parent; anchors.margins: 12; spacing: 5
                                     Text { text: modelData.label; color: textMuted; font.pixelSize: 9; font.bold: true }
@@ -266,9 +266,9 @@ Item {
                     RowLayout { Layout.fillWidth: true; Text { text: "YOUR INSTANCES"; color: textPrimary; font.pixelSize: 10; font.bold: true } Item { Layout.fillWidth: true } Text { text: "Manage each independent proxy runtime"; color: textMuted; font.pixelSize: 9 } }
                     GridView {
                         id: instancesGrid
-                        property int columnCount: width < 620 ? 1 : (width < 1200 ? 2 : (width < 1280 ? 3 : 4))
+                        property int columnCount: width < 620 ? 1 : (width < 900 ? 2 : (width < 1200 ? 3 : 4))
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.max(280, Math.ceil(count / columnCount) * 292)
+                        Layout.preferredHeight: 280
                         Layout.fillHeight: false
                         clip: true
                         cellWidth: Math.min(380, Math.max(300, (width - (columnCount - 1) * 12) / columnCount))
@@ -298,7 +298,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 10
-                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 56; radius: 6; color: card; border.color: line
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 48; radius: 6; color: card; border.color: line
                             Column { anchors.fill: parent; anchors.margins: 10; spacing: 4
                                 Text { text: "ACTIVE OUTBOUND NODE"; color: textMuted; font.pixelSize: 9; font.bold: true }
                                 Text { text: coreDeck.instances.length ? coreDeck.instances[0].server : "No outbound selected"; color: textPrimary; font.pixelSize: 10; elide: Text.ElideRight }
@@ -321,8 +321,8 @@ Item {
                         Layout.fillWidth: true
                         Text { text: "REAL-TIME BANDWIDTH TELEMETRY (KB/s)"; color: textPrimary; font.pixelSize: 9; font.bold: true }
                         Item { Layout.fillWidth: true }
-                        Text { text: "● Download"; color: "#55c78a"; font.pixelSize: 9 }
-                        Text { text: "● Upload"; color: "#5b9cf0"; font.pixelSize: 9 }
+                        Text { text: "● Download"; color: "#5B8CFF"; font.pixelSize: 9 }
+                        Text { text: "● Upload"; color: "#F5A524"; font.pixelSize: 9 }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -330,7 +330,7 @@ Item {
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 2
-                            Layout.preferredHeight: 150
+                            Layout.preferredHeight: 140
                             radius: 8
                             color: card
                             border.color: line
