@@ -12,11 +12,11 @@
 #include <QPair>
 #include <QMainWindow>
 #include <QPointer>
+#include <QWindow>
 #include <QStringList>
 #include <QVariantList>
 class QProcess;
 class QResizeEvent;
-class QWindow;
 #include <memory>
 class QNetworkAccessManager;
 class QNetworkReply;
