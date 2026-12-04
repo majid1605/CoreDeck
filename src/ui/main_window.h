@@ -33,6 +33,7 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QVariantList instances READ dashboardInstances NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList profiles READ dashboardProfiles NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList selectedProfileServers READ selectedProfileServers NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantList selectedProfileSubscriptions READ selectedProfileSubscriptions NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList selectedPinnedServers READ selectedPinnedServers NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantMap dashboardTraffic READ dashboardTraffic NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantMap dashboardDailyTraffic READ dashboardDailyTraffic NOTIFY uiDataChanged)
@@ -56,6 +57,7 @@ public:
     Q_INVOKABLE QVariantList dashboardInstances() const;
     Q_INVOKABLE QVariantList dashboardProfiles() const;
     QVariantList selectedProfileServers() const;
+    QVariantList selectedProfileSubscriptions() const;
     QVariantList selectedPinnedServers() const;
     QVariantMap dashboardTraffic() const;
     QVariantMap dashboardDailyTraffic() const;
@@ -100,6 +102,9 @@ public:
     Q_INVOKABLE void addInstanceFromUi();
     Q_INVOKABLE void addProfileFromUi();
     Q_INVOKABLE bool saveProfileFromUi(const QString& name, const QString& profileId);
+    Q_INVOKABLE bool saveSubscriptionFromUi(const QString& subscriptionId, const QString& name, const QString& url, int intervalMinutes, bool enabled);
+    Q_INVOKABLE bool removeSubscriptionFromUi(const QString& subscriptionId);
+    Q_INVOKABLE void refreshProfileSubscriptionsFromUi();
     Q_INVOKABLE void backupDataFromUi();
     Q_INVOKABLE void backupDataToFile(const QString& path);
     Q_INVOKABLE void restoreDataFromUi();
