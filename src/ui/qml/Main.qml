@@ -57,7 +57,7 @@ Item {
         spacing: 0
         MenuBar {
             Layout.fillWidth: true
-        Menu { title: "Add"; Action { text: "Instance"; onTriggered: coreDeck.addInstanceFromUi() } Action { text: "Server"; onTriggered: serverTypeDialog.open() } }
+        Menu { title: "Add"; Action { text: "Instance"; onTriggered: coreDeck.addInstanceFromUi() } Action { text: "Server…"; enabled: coreDeck.selectedProfileId.length > 0; onTriggered: serverTypeDialog.open() } }
         Menu { title: "File"; Action { text: "Import Proxy Chain…"; onTriggered: coreDeck.importProxyChainFromUi() } Action { text: "Backup Data…"; onTriggered: coreDeck.backupDataFromUi() } Action { text: "Restore Backup…"; onTriggered: coreDeck.restoreDataFromUi() } MenuSeparator{} Action { text: "Exit"; onTriggered: coreDeck.closeWindow() } }
         Menu { title: "Edit"; Action { text: "Copy"; onTriggered: coreDeck.copySelectedServerFromUi() } Action { text: "Paste"; onTriggered: coreDeck.pasteServersFromUi() } }
         Menu { title: "View"; Action { text: "Dashboard"; onTriggered: pageName = "Dashboard" } }
@@ -500,7 +500,7 @@ Item {
                                 ToolButton {
                                     text: "⋯"
                                     onClicked: {
-                                        var point = mapToItem(window, width / 2, height / 2)
+                                        var point = mapToItem(window, width, height)
                                         profileContextMenu.popup(point.x, point.y)
                                     }
                                 }
@@ -517,7 +517,7 @@ Item {
                                     flat: true; highlighted: profileTab === "Subscription"; onClicked: profileTab = "Subscription"
                                 }
                                 Item { Layout.fillWidth: true }
-                                Button { text: "+ Add server"; visible: profileTab === "Manual"; onClicked: serverTypeDialog.open() }
+                                Button { text: "+ Add server"; visible: profileTab === "Manual"; enabled: coreDeck.selectedProfileId.length > 0; onClicked: serverTypeDialog.open() }
                             }
                             Rectangle { Layout.fillWidth: true; height: 1; color: line }
                             RowLayout {
@@ -568,7 +568,7 @@ Item {
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
                                         ToolButton { visible: modelData.pinned; text: "↓"; onClicked: window.movePinnedServer(modelData.id, 1) }
-                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(window, width / 2, height / 2); serverMenu.popup(point.x, point.y) } }
+                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(window, width, height); serverMenu.popup(point.x, point.y) } }
                                     }
                                     MouseArea {
                                         id: serverMouse
