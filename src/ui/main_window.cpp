@@ -2239,10 +2239,10 @@ void MainWindow::moveSelectedServer(int direction){
     refreshProfileServers(profileId);
 }
 
-void MainWindow::restoreData(){
+void MainWindow::restoreData(const QString& selectedPath){
     if(databasePath_.isEmpty()||!repository_||!profileRepository_)return;
     for(const auto& instance:registry_.all())if(instance.state!=InstanceState::Stopped&&instance.state!=InstanceState::Failed){QMessageBox::warning(this,QStringLiteral("Stop Instances first"),QStringLiteral("Stop every running Instance before restoring a backup."));return;}
-    const QString source=QFileDialog::getOpenFileName(this,QStringLiteral("Restore CoreDeck backup"),QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),QStringLiteral("SQLite database (*.sqlite *.db)"));
+    const QUrl sourceUrl(selectedPath);const QString source=selectedPath.isEmpty()?QFileDialog::getOpenFileName(this,QStringLiteral("Restore CoreDeck backup"),QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),QStringLiteral("SQLite database (*.sqlite *.db)")):(sourceUrl.isLocalFile()?sourceUrl.toLocalFile():selectedPath);
     if(source.isEmpty())return;
     const QString sourceFiles=source+QStringLiteral(".files");
     const bool hasFullFiles=QDir(sourceFiles).exists();
@@ -2544,9 +2544,9 @@ void MainWindow::runNextTrafficStats(){
     });
     process->start(executable,{QStringLiteral("api"),QStringLiteral("statsquery"),QStringLiteral("--server=")+api,QStringLiteral("-pattern"),QStringLiteral("traffic>>>")});
 }
-void MainWindow::backupData(){
+void MainWindow::backupData(const QString& selectedPath){
     if(!repository_||!repository_->isOpen())return;
-    const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Backup CoreDeck"),QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)+QStringLiteral("/CoreDeck-backup.sqlite"),QStringLiteral("CoreDeck backup (*.sqlite)"));
+    const QUrl backupUrl(selectedPath);const QString path=selectedPath.isEmpty()?QFileDialog::getSaveFileName(this,QStringLiteral("Backup CoreDeck"),QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)+QStringLiteral("/CoreDeck-backup.sqlite"),QStringLiteral("CoreDeck backup (*.sqlite)")):(backupUrl.isLocalFile()?backupUrl.toLocalFile():selectedPath);
     if(path.isEmpty())return;
     const QString filesPath=path+QStringLiteral(".files");
     if(QFileInfo::exists(path)||QFileInfo::exists(filesPath)){
@@ -4925,8 +4925,10 @@ bool MainWindow::saveProfileFromUi(const QString& nameValue, const QString& prof
     emit uiDataChanged();
     return true;
 }
-void MainWindow::backupDataFromUi() { backupData(); }
-void MainWindow::restoreDataFromUi() { restoreData(); emit uiDataChanged(); }
+void MainWindow::backupDataFromUi() { emit uiDataChanged(); }
+void MainWindow::backupDataToFile(const QString& path) { backupData(path); }
+void MainWindow::restoreDataFromUi() { emit uiDataChanged(); }
+void MainWindow::restoreDataFromFile(const QString& path) { restoreData(path); emit uiDataChanged(); }
 void MainWindow::selectInstanceFromUi(const QString& value) {
     const QUuid id(value);
     if (id.isNull() || !registry_.find(id)) return;
