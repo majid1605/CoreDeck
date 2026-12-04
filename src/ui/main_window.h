@@ -44,6 +44,7 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QString selectedProfileName READ selectedProfileName NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedProfileId READ selectedProfileId NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedInstanceId READ selectedInstanceId NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantMap appSettings READ appSettings NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantMap selectedInstanceData READ selectedInstanceData NOTIFY uiDataChanged)
     Q_PROPERTY(QString configEditorJson READ configEditorJson NOTIFY uiDataChanged)
     Q_PROPERTY(QString configEditorStatus READ configEditorStatus NOTIFY uiDataChanged)
@@ -68,6 +69,11 @@ public:
     QString selectedProfileId() const;
     QString selectedInstanceId() const;
     QVariantMap selectedInstanceData() const;
+    QVariantMap appSettings() const;
+    Q_INVOKABLE void setGeneralPreferenceFromUi(const QString& key, bool value);
+    Q_INVOKABLE void setDefaultCoreFromUi(const QString& core);
+    Q_INVOKABLE void openReleasesFromUi();
+    Q_INVOKABLE void openDnsRoutingFromUi();
     Q_INVOKABLE void editServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
