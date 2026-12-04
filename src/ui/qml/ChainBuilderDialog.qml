@@ -8,9 +8,11 @@ Dialog {
     anchors.centerIn: Overlay.overlay
     width: Math.min(720, parent ? parent.width - 40 : 720)
     height: Math.min(720, parent ? parent.height - 40 : 720)
-    title: "Create Proxy Chain"
+    title: editingChainId.length ? "Edit Proxy Chain" : "Create Proxy Chain"
     property var selectedHops: []
-    onOpened: selectedHops = []
+    property string editingChainId: ""
+    function openForCreate() { editingChainId = ""; chainName.text = "Proxy Chain"; selectedHops = []; open() }
+    function openForEdit(data) { editingChainId = data.id; chainName.text = data.name; selectedHops = data.serverIds || []; open() }
     function moveHop(index, offset) {
         var next = selectedHops.slice()
         var target = index + offset
@@ -94,7 +96,7 @@ Dialog {
         Button {
             text: "Save Chain"
             enabled: chainName.text.trim().length > 0 && root.selectedHops.length >= 2
-            onClicked: if (coreDeck.saveChainFromUi(chainName.text, root.selectedHops)) root.accept()
+            onClicked: if (coreDeck.saveChainFromUi(chainName.text, root.selectedHops, root.editingChainId)) root.accept()
         }
         onRejected: root.reject()
     }

@@ -45,7 +45,7 @@ public:
     Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void testServerFromUi(const QString& profileId, const QString& serverId);
-    Q_INVOKABLE bool saveChainFromUi(const QString& name, const QVariantList& orderedHopIds);
+    Q_INVOKABLE bool saveChainFromUi(const QString& name, const QVariantList& orderedHopIds, const QString& chainId);
     Q_INVOKABLE QVariantMap serverEditorData(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE bool saveServerFromUi(const QString& name, const QString& protocol, const QString& address, int port, const QString& settingsJson, const QString& serverId);
     Q_INVOKABLE void refreshUiData();

@@ -4194,6 +4194,13 @@ QVariantMap MainWindow::serverEditorData(const QString& profileValue, const QStr
         result.insert(QStringLiteral("address"), server.address);
         result.insert(QStringLiteral("port"), server.port);
         result.insert(QStringLiteral("settingsJson"), server.settingsJson);
+        if (server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+            const auto chainSettings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+            QVariantList hopIds;
+            for (const auto& value : chainSettings.value(QStringLiteral("serverIds")).toArray())
+                if (value.isString()) hopIds.append(value.toString());
+            result.insert(QStringLiteral("serverIds"), hopIds);
+        }
         return result;
     }
     return result;
@@ -4325,7 +4332,7 @@ void MainWindow::toggleServerPinnedFromUi(const QString& profileValue, const QSt
 void MainWindow::testServerFromUi(const QString& profileValue, const QString& serverValue) {
     testServerLatency(QUuid(profileValue), QUuid(serverValue));
 }
-bool MainWindow::saveChainFromUi(const QString& name, const QVariantList& orderedHopIds) {
+bool MainWindow::saveChainFromUi(const QString& name, const QVariantList& orderedHopIds, const QString& chainValue) {
     const QUuid profileId = qmlSelectedProfileId_;
     const QString chainName = name.trimmed();
     if (!profileRepository_ || profileId.isNull()) {
@@ -4351,6 +4358,15 @@ bool MainWindow::saveChainFromUi(const QString& name, const QVariantList& ordere
         serverIds.append(id.toString(QUuid::WithoutBraces));
     }
     Server chain;
+    const QUuid editingId(chainValue);
+    if (!editingId.isNull()) {
+        const auto existing = std::find_if(available.cbegin(), available.cend(), [&](const Server& server) { return server.id == editingId; });
+        if (existing == available.cend() || existing->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0) {
+            QMessageBox::warning(this, QStringLiteral("Proxy Chain"), QStringLiteral("The Proxy Chain being edited no longer exists in this Profile."));
+            return false;
+        }
+        chain = *existing;
+    }
     chain.profileId = profileId;
     chain.name = chainName;
     chain.protocol = QStringLiteral("chain");
@@ -4359,7 +4375,7 @@ bool MainWindow::saveChainFromUi(const QString& name, const QVariantList& ordere
         QMessageBox::warning(this, QStringLiteral("Cannot save Proxy Chain"), profileRepository_->lastError());
         return false;
     }
-    appendCoreDeckEvent(QStringLiteral("Proxy Chain '%1' added with %2 ordered Hops").arg(chainName).arg(serverIds.size()));
+    appendCoreDeckEvent(QStringLiteral("Proxy Chain '%1' %2 with %3 ordered Hops").arg(chainName, editingId.isNull() ? QStringLiteral("added") : QStringLiteral("updated")).arg(serverIds.size()));
     refreshProfileServers(profileId);
     refreshInstances();
     emit uiDataChanged();

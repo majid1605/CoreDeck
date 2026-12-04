@@ -258,7 +258,7 @@ Item {
                                 id: serverMenu
                                 x: parent.width - width
                                 y: 0
-                                MenuItem { text: "Edit Server"; onTriggered: { if (modelData.chain) coreDeck.editServerFromUi(coreDeck.selectedProfileId, modelData.id); else serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
+                                MenuItem { text: "Edit Server"; onTriggered: { if (modelData.chain) chainBuilderDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)); else serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
                                 MenuItem { text: modelData.pinned ? "Unpin Server" : "Pin Server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuItem { text: "Test Latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuSeparator {}
@@ -274,7 +274,7 @@ Item {
     ServerTypeDialog {
         id: serverTypeDialog
         onTypeSelected: function(type) {
-            if (type === "chain") chainBuilderDialog.open()
+            if (type === "chain") chainBuilderDialog.openForCreate()
             else if (type === "import") coreDeck.addServerFromUi(type)
             else serverEditorDialog.openForCreate(type)
         }
