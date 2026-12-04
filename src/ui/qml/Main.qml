@@ -291,6 +291,7 @@ Item {
                             width: instancesGrid.cellWidth - 8
                             height: 280
                             instanceData: modelData
+                            popupTarget: window
                             cardColor: card
                             borderColor: line
                             primaryText: textPrimary
