@@ -97,6 +97,7 @@ Dialog {
         protocol = type
         editingServerId = ""
         nameField.text = type === "chain" ? "New chain" : type.toUpperCase() + " Server"
+        chainNameField.text = "New chain"
         addressField.text = ""
         portField.text = type === "socks" ? "1080" : (type === "http" ? "8080" : (type === "wireguard" ? "51820" : "443"))
         loadSettings(templateFor(type))
@@ -110,6 +111,7 @@ Dialog {
         protocol = data.protocol.toLowerCase()
         editingServerId = data.id
         nameField.text = data.name
+        chainNameField.text = data.name
         addressField.text = data.address
         portField.text = String(data.port)
         loadSettings(data.settingsJson)
@@ -251,6 +253,13 @@ Dialog {
             width: parent.width
             spacing: 14
             visible: root.chainStepVisible
+            ColumnLayout {
+                visible: root.chainType
+                Layout.fillWidth: true
+                spacing: 5
+                Label { text: "CHAIN NAME"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+                TextField { id: chainNameField; Layout.fillWidth: true; placeholderText: "e.g. Local → TR → DE" }
+            }
             Label { text: root.chainType ? "ORDERED HOPS · FIRST → EXIT" : "HOW SHOULD THIS SERVER BE REACHED?"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
             RowLayout {
                 visible: !root.chainType
@@ -399,12 +408,12 @@ Dialog {
         Button { visible: root.currentStep === 2 && !root.chainType; text: "Next →"; highlighted: true; onClicked: root.currentStep = 3 }
         Button {
             visible: root.chainType ? root.currentStep === 2 : root.currentStep === 3
-            enabled: root.chainType ? root.selectedHops.length >= 1 : (root.chainMode === "Direct" || (root.chainMode === "Through one server" && root.selectedHops.length === 1) || (root.chainMode === "Multi-hop chain" && root.selectedHops.length >= 2))
+            enabled: root.chainType ? root.selectedHops.length >= 2 : (root.chainMode === "Direct" || (root.chainMode === "Through one server" && root.selectedHops.length === 1) || (root.chainMode === "Multi-hop chain" && root.selectedHops.length >= 2))
             text: root.editingServerId.length ? "Save changes" : (root.chainType ? "Save chain to profile" : "Save to profile")
             highlighted: true
             onClicked: {
                 if (root.chainType) {
-                    if (coreDeck.saveChainFromUi(nameField.text, root.selectedHops, root.editingServerId)) root.accept()
+                    if (coreDeck.saveChainFromUi(chainNameField.text, root.selectedHops, root.editingServerId)) root.accept()
                 } else {
                     root.saveDialerHops()
                     if (coreDeck.saveServerFromUi(nameField.text, root.protocol, addressField.text, Number(portField.text), settingsField.text, root.editingServerId)) root.accept()
