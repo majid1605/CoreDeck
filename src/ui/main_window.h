@@ -47,6 +47,10 @@ public:
     Q_INVOKABLE void restoreDataFromUi();
     Q_INVOKABLE void editInstanceFromUi(const QString& id);
     Q_INVOKABLE void selectInstanceFromUi(const QString& id);
+    Q_INVOKABLE void openPageFromUi(int index);
+    Q_INVOKABLE void copySelectedServerFromUi();
+    Q_INVOKABLE void pasteServersFromUi();
+    Q_INVOKABLE void showAboutFromUi();
     Q_INVOKABLE void openProfileFromUi(const QString& id);
     Q_INVOKABLE void addServerFromUi(const QString& type);
 signals:
