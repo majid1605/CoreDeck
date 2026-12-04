@@ -51,6 +51,8 @@ Item {
         coreDeck.reorderPinnedServersFromUi(ids)
     }
 
+    function backupDataArchive() { backupFileDialog.open() }
+    function restoreDataArchive() { restoreFileDialog.open() }
     function importProxyChainArchive() { chainImportFileDialog.open() }
     function exportProxyChainArchive(profileId, chainId) {
         exportingChainProfileId = profileId
@@ -157,8 +159,8 @@ Item {
                 MenuItem { text: "Import from Clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
                 MenuItem { text: "Export Configuration"; onTriggered: { coreDeck.openConfigEditorFromUi(coreDeck.selectedInstanceId, "generated"); coreDeck.exportConfigEditorFromUi() } }
                 MenuSeparator {}
-                MenuItem { text: "Backup Data…"; onTriggered: coreDeck.backupDataFromUi() }
-                MenuItem { text: "Restore Backup…"; onTriggered: coreDeck.restoreDataFromUi() }
+                MenuItem { text: "Backup Data…"; onTriggered: window.backupDataArchive() }
+                MenuItem { text: "Restore Backup…"; onTriggered: window.restoreDataArchive() }
                 MenuSeparator {}
                 MenuItem { text: "Exit"; onTriggered: coreDeck.closeWindow() }
             }
@@ -1596,6 +1598,22 @@ Item {
             else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
             else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
         }
+    }
+    FileDialog {
+        id: backupFileDialog
+        title: "Back up CoreDeck data"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "sqlite"
+        nameFilters: ["CoreDeck backup (*.sqlite)"]
+        currentFile: "file:///CoreDeck-backup.sqlite"
+        onAccepted: coreDeck.backupDataToFile(selectedFile.toString())
+    }
+    FileDialog {
+        id: restoreFileDialog
+        title: "Restore CoreDeck backup"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["SQLite backup (*.sqlite *.db)", "All files (*)"]
+        onAccepted: coreDeck.restoreDataFromFile(selectedFile.toString())
     }
     FileDialog {
         id: chainImportFileDialog
