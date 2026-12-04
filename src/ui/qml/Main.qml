@@ -236,14 +236,15 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: page
-                ColumnLayout {
+                ScrollView {
                     anchors.fill: parent
-                    anchors.leftMargin: 32
-                    anchors.rightMargin: 32
-                    anchors.topMargin: 28
-                    anchors.bottomMargin: 28
-                    spacing: 22
                     visible: pageName === "Dashboard"
+                    clip: true
+                    padding: 28
+                    ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 22
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout { spacing: 4; Text { text: "Dashboard"; color: textPrimary; font.pixelSize: 26; font.bold: true } Text { text: "Every instance runs its own core process, ports and outbound chain."; color: textMuted; font.pixelSize: 14 } }
@@ -281,7 +282,7 @@ Item {
                         id: instancesGrid
                         property int columnCount: width < 620 ? 1 : (width < 900 ? 2 : (width < 1200 ? 3 : 4))
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 280
+                        Layout.preferredHeight: Math.max(120, Math.ceil(Math.max(1, count) / columnCount) * cellHeight)
                         Layout.fillHeight: false
                         clip: true
                         cellWidth: Math.min(380, Math.max(300, (width - (columnCount - 1) * 12) / columnCount))
@@ -416,6 +417,7 @@ Item {
                                 }
                             }
                         }
+                    }
                     }
                 }
                 ColumnLayout {
