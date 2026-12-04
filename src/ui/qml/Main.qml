@@ -1304,9 +1304,9 @@ Item {
     ServerTypeDialog {
         id: serverTypeDialog
         onTypeSelected: function(type) {
-            if (type === "chain") chainBuilderDialog.openForCreate()
-            else if (type === "import") importServersDialog.openForCreate()
-            else serverEditorDialog.openForCreate(type)
+            if (type === "chain") Qt.callLater(function() { chainBuilderDialog.openForCreate() })
+            else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
+            else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
         }
     }
     LocalHopDialog { id: localHopPopup }
