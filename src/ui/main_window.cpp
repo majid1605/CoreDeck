@@ -4166,11 +4166,31 @@ QVariantList MainWindow::dashboardInstances() const {
         for (const auto& profile : allProfiles)
             if (profile.id == instance.profileId) { profileName = profile.name; break; }
         QString serverName = QStringLiteral("No server selected");
+        QString chainDescription = QStringLiteral("Direct");
         if (profileRepository_ && !instance.profileId.isNull()) {
             const auto servers = profileRepository_->servers(instance.profileId);
-            for (const auto& server : servers)
-                if (server.id == instance.serverId) { serverName = server.name; break; }
-            if (!instance.chainServerIds.isEmpty()) serverName = QStringLiteral("Proxy Chain · %1 hops").arg(instance.chainServerIds.size());
+            for (const auto& server : servers) {
+                if (server.id != instance.serverId) continue;
+                serverName = server.name;
+                const QJsonObject settings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+                const QJsonArray dialerIds = settings.value(QStringLiteral("dialerServerIds")).toArray();
+                if (server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+                    const QJsonArray hops = settings.value(QStringLiteral("serverIds")).toArray();
+                    chainDescription = QStringLiteral("Proxy Chain · %1 hops").arg(hops.size());
+                } else if (!dialerIds.isEmpty()) {
+                    QStringList names;
+                    for (const auto& value : dialerIds) {
+                        const QUuid hopId(value.toString());
+                        for (const auto& hop : servers) if (hop.id == hopId) { names.append(hop.name); break; }
+                    }
+                    chainDescription = names.isEmpty() ? QStringLiteral("Dial-through route") : names.join(QStringLiteral(" → "));
+                }
+                break;
+            }
+            if (!instance.chainServerIds.isEmpty()) {
+                chainDescription = QStringLiteral("Proxy Chain · %1 hops").arg(instance.chainServerIds.size());
+                serverName = chainDescription;
+            }
         }
         QVariantMap item;
         item.insert(QStringLiteral("id"), instance.id.toString(QUuid::WithoutBraces));
@@ -4180,6 +4200,7 @@ QVariantList MainWindow::dashboardInstances() const {
         item.insert(QStringLiteral("running"), instance.state == InstanceState::Running);
         item.insert(QStringLiteral("profile"), profileName);
         item.insert(QStringLiteral("server"), serverName);
+        item.insert(QStringLiteral("chain"), chainDescription);
         item.insert(QStringLiteral("socksPort"), instance.socksPort);
         item.insert(QStringLiteral("httpPort"), instance.httpPort);
         item.insert(QStringLiteral("autoStart"), instance.autoStart);
@@ -4400,6 +4421,38 @@ QVariantList MainWindow::selectedProfileServers() const {
     return result;
 }
 QString MainWindow::selectedProfileId() const { return qmlSelectedProfileId_.toString(QUuid::WithoutBraces); }
+QString MainWindow::selectedInstanceId() const {
+    if (registry_.find(qmlSelectedInstanceId_)) return qmlSelectedInstanceId_.toString(QUuid::WithoutBraces);
+    const auto all = registry_.all();
+    return all.isEmpty() ? QString() : all.first().id.toString(QUuid::WithoutBraces);
+}
+QVariantMap MainWindow::selectedInstanceData() const {
+    const QUuid id(selectedInstanceId());
+    const Instance* instance = registry_.find(id);
+    if (!instance) return {};
+    QVariantMap item;
+    item.insert(QStringLiteral("id"), instance->id.toString(QUuid::WithoutBraces));
+    item.insert(QStringLiteral("name"), instance->name);
+    item.insert(QStringLiteral("core"), coreTypeName(instance->coreType));
+    item.insert(QStringLiteral("profileId"), instance->profileId.toString(QUuid::WithoutBraces));
+    item.insert(QStringLiteral("socksPort"), instance->socksPort);
+    item.insert(QStringLiteral("httpPort"), instance->httpPort);
+    item.insert(QStringLiteral("autoStart"), instance->autoStart);
+    item.insert(QStringLiteral("state"), instanceStateName(instance->state));
+    item.insert(QStringLiteral("running"), instance->state == InstanceState::Running || instance->state == InstanceState::Starting);
+    item.insert(QStringLiteral("dnsJson"), instance->dnsJson);
+    item.insert(QStringLiteral("routingRulesJson"), instance->routingRulesJson);
+    for (const auto& row : dashboardInstances()) {
+        const QVariantMap summary = row.toMap();
+        if (summary.value(QStringLiteral("id")).toString() == item.value(QStringLiteral("id")).toString()) {
+            item.insert(QStringLiteral("profile"), summary.value(QStringLiteral("profile")));
+            item.insert(QStringLiteral("server"), summary.value(QStringLiteral("server")));
+            item.insert(QStringLiteral("chain"), summary.value(QStringLiteral("chain")));
+            break;
+        }
+    }
+    return item;
+}
 void MainWindow::editServerFromUi(const QString& profileValue, const QString& serverValue) {
     const QUuid profileId(profileValue), serverId(serverValue);
     auto* table = profileTables_.value(profileId.toString(QUuid::WithoutBraces), nullptr);
@@ -4551,18 +4604,75 @@ void MainWindow::restartInstanceFromUi(const QString& value) {
 }
 void MainWindow::startAllFromUi() { startAllInstances(); emit uiDataChanged(); }
 void MainWindow::stopAllFromUi() { stopAllInstances(); emit uiDataChanged(); }
-void MainWindow::addInstanceFromUi() { addInstance(); emit uiDataChanged(); }
+void MainWindow::addInstanceFromUi() { addInstance(); const auto all = registry_.all(); if (!all.isEmpty()) qmlSelectedInstanceId_ = all.last().id; emit uiDataChanged(); }
 void MainWindow::addProfileFromUi() { addProfile(); emit uiDataChanged(); }
 void MainWindow::backupDataFromUi() { backupData(); }
 void MainWindow::restoreDataFromUi() { restoreData(); emit uiDataChanged(); }
 void MainWindow::selectInstanceFromUi(const QString& value) {
     const QUuid id(value);
-    if (id.isNull() || !instanceTable_) return;
+    if (id.isNull() || !registry_.find(id)) return;
+    qmlSelectedInstanceId_ = id;
+    if (!instanceTable_) { emit uiDataChanged(); return; }
     for (int row = 0; row < instanceTable_->rowCount(); ++row)
         if (instanceTable_->item(row, 0) && QUuid(instanceTable_->item(row, 0)->data(Qt::UserRole).toString()) == id) {
             instanceTable_->setCurrentCell(row, 0); instanceTable_->selectRow(row); break;
         }
 }
+bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString& nameValue, const QString& profileValue, const QString& coreValue, int socksPort, int httpPort, bool autoStart) {
+    const QUuid id(value);
+    const Instance* current = registry_.find(id);
+    if (!current || !repository_) return false;
+    if (current->state == InstanceState::Running || current->state == InstanceState::Starting || current->state == InstanceState::Stopping) {
+        QMessageBox::information(this, QStringLiteral("Instance is active"), QStringLiteral("Stop this Instance before changing its core, Profile or inbound ports."));
+        return false;
+    }
+    const QString name = nameValue.trimmed();
+    const QUuid profileId(profileValue);
+    const QString core = coreValue.trimmed().toLower();
+    if (name.isEmpty() || socksPort < 1 || socksPort > 65535 || httpPort < 1 || httpPort > 65535 || socksPort == httpPort ||
+        (core != QStringLiteral("xray") && core != QStringLiteral("sing-box"))) {
+        QMessageBox::warning(this, QStringLiteral("Invalid Instance settings"), QStringLiteral("Enter a name, select a supported Core, and choose two different valid inbound ports."));
+        return false;
+    }
+    if (!profileId.isNull()) {
+        const auto profiles = profileRepository_ ? profileRepository_->profiles() : QList<Profile>{};
+        if (std::none_of(profiles.cbegin(), profiles.cend(), [&](const Profile& profile) { return profile.id == profileId; })) {
+            QMessageBox::warning(this, QStringLiteral("Invalid Profile"), QStringLiteral("The selected Profile no longer exists."));
+            return false;
+        }
+    }
+    for (const auto& other : registry_.all()) {
+        if (other.id == id) continue;
+        if (other.socksPort == socksPort || other.socksPort == httpPort || other.httpPort == socksPort || other.httpPort == httpPort) {
+            QMessageBox::warning(this, QStringLiteral("Port conflict"), QStringLiteral("One of these inbound ports is already assigned to Instance '%1'.").arg(other.name));
+            return false;
+        }
+    }
+    const Instance original = *current;
+    Instance updated = original;
+    updated.name = name;
+    updated.profileId = profileId;
+    updated.coreType = core == QStringLiteral("sing-box") ? CoreType::SingBox : CoreType::Xray;
+    updated.socksPort = static_cast<quint16>(socksPort);
+    updated.httpPort = static_cast<quint16>(httpPort);
+    updated.autoStart = autoStart;
+    if (updated.profileId != original.profileId) {
+        updated.serverId = {};
+        updated.chainServerIds.clear();
+    }
+    QString error;
+    if (!registry_.update(updated, &error) || !repository_->save(updated)) {
+        registry_.update(original, nullptr);
+        QMessageBox::warning(this, QStringLiteral("Cannot save Instance"), error.isEmpty() ? repository_->lastError() : error);
+        return false;
+    }
+    qmlSelectedInstanceId_ = id;
+    refreshInstances();
+    refreshInstanceDetails();
+    emit uiDataChanged();
+    return true;
+}
+
 void MainWindow::editInstanceFromUi(const QString& value) { selectInstanceFromUi(value); editSelectedInstance(); emit uiDataChanged(); }
 void MainWindow::duplicateInstanceFromUi(const QString& value) { selectInstanceFromUi(value); duplicateSelectedInstance(); emit uiDataChanged(); }
 void MainWindow::removeInstanceFromUi(const QString& value) { selectInstanceFromUi(value); removeSelectedInstance(); emit uiDataChanged(); }
