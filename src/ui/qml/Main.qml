@@ -113,7 +113,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 10
                             RowLayout { Text { text: "FOCUSED INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 10 } Item { Layout.fillWidth: true } Text { text: coreDeck.selectedInstanceData.running ? "● RUNNING" : "○ STOPPED"; color: coreDeck.selectedInstanceData.running ? "#3FCF8E" : textMuted; font.pixelSize: 9; font.bold: true } }
-                            ComboBox { id: activeInstanceBox; Layout.fillWidth: true; model: coreDeck.instances; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No instances"; onActivated: coreDeck.selectInstanceFromUi(currentValue) }
+                            ComboBox { id: activeInstanceBox; Layout.fillWidth: true; model: coreDeck.instances; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No instances"; Component.onCompleted: currentIndex = coreDeck.instances.findIndex(function(instance) { return instance.id === coreDeck.selectedInstanceId }); onActivated: coreDeck.selectInstanceFromUi(currentValue) }
                             Text { text: "SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—") + "  ·  HTTP " + (coreDeck.selectedInstanceData.httpPort || "—"); color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
                             RowLayout {
                                 Button { text: "Start"; Layout.fillWidth: true; onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.startInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id) }
@@ -902,6 +902,7 @@ Item {
         target: coreDeck
         function onUiDataChanged() {
             if (coreDeck.selectedProfileId.length === 0 && pageName === "Profile") pageName = "Dashboard"
+            if (activeInstanceBox.currentIndex !== -1) activeInstanceBox.currentIndex = coreDeck.instances.findIndex(function(instance) { return instance.id === coreDeck.selectedInstanceId })
             if (pageName === "Instances" && loadedInstanceId !== coreDeck.selectedInstanceId) window.loadSelectedInstance()
         }
     }
