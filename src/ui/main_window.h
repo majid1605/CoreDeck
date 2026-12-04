@@ -49,6 +49,7 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QString configEditorJson READ configEditorJson NOTIFY uiDataChanged)
     Q_PROPERTY(QString configEditorStatus READ configEditorStatus NOTIFY uiDataChanged)
     Q_PROPERTY(QString configEditorMode READ configEditorMode NOTIFY uiDataChanged)
+    Q_PROPERTY(QString coreManagerStatus READ coreManagerStatus NOTIFY uiDataChanged)
 public:
     Q_INVOKABLE QVariantList dashboardInstances() const;
     Q_INVOKABLE QVariantList dashboardProfiles() const;
@@ -122,6 +123,7 @@ public:
     QString configEditorJson() const;
     QString configEditorStatus() const;
     QString configEditorMode() const;
+    QString coreManagerStatus() const { return coreManagerStatus_; }
     Q_INVOKABLE void openConfigEditorFromUi(const QString& instanceId, const QString& mode);
     Q_INVOKABLE void setConfigEditorTextFromUi(const QString& text);
     Q_INVOKABLE void formatConfigEditorFromUi();
@@ -149,6 +151,7 @@ private:
     void updateRuntimeState(const QUuid& id,InstanceState state);
     void scheduleCrashRecovery(const QUuid& id);
     [[nodiscard]] QUuid activeProfileId()const;
+    QString coreManagerStatus_;
     QUuid qmlSelectedProfileId_;
     QUuid qmlSelectedInstanceId_;
     InstanceRegistry registry_;
