@@ -117,48 +117,64 @@ QPalette coreDeckPalette(const QString& theme) {
     if(theme.compare(QStringLiteral("system"),Qt::CaseInsensitive)==0)
         return QApplication::style()->standardPalette();
 
-    const bool dark=theme.compare(QStringLiteral("light"),Qt::CaseInsensitive)!=0;
+    const bool light=theme.compare(QStringLiteral("light"),Qt::CaseInsensitive)==0 ||
+        theme.compare(QStringLiteral("paper-light"),Qt::CaseInsensitive)==0 ||
+        theme.compare(QStringLiteral("sand-light"),Qt::CaseInsensitive)==0;
     QPalette palette=QApplication::palette();
     const auto set=[&palette](QPalette::ColorRole role,const char* value){
         palette.setColor(role,QColor(QString::fromLatin1(value)));
     };
-    if(dark){
-        // CoreDeck Graphite tokens from the approved redesign specification.
-        set(QPalette::Window,"#0B0E13");
-        set(QPalette::WindowText,"#E6EAF0");
-        set(QPalette::Base,"#0B0E13");
-        set(QPalette::AlternateBase,"#171C24");
-        set(QPalette::Text,"#E6EAF0");
-        set(QPalette::Button,"#171C24");
-        set(QPalette::ButtonText,"#E6EAF0");
-        set(QPalette::Highlight,"#5B8CFF");
-        set(QPalette::HighlightedText,"#0B0E13");
-        set(QPalette::Mid,"#2A313C");
-        set(QPalette::Dark,"#0E1218");
-        set(QPalette::Light,"#222934");
-        set(QPalette::ToolTipBase,"#12161D");
-        set(QPalette::ToolTipText,"#E6EAF0");
-        set(QPalette::Link,"#8FB0FF");
-        set(QPalette::LinkVisited,"#9B7BFF");
+
+    const QString preset=theme.toLower();
+    if(preset==QStringLiteral("midnight-navy")){
+        set(QPalette::Window,"#0F1A2B");set(QPalette::Dark,"#13203A");
+        set(QPalette::Button,"#18263F");set(QPalette::AlternateBase,"#18263F");
+        set(QPalette::Base,"#0F1A2B");set(QPalette::Mid,"#2A3A57");
+        set(QPalette::Light,"#2A3A57");set(QPalette::WindowText,"#E8EEF8");
+        set(QPalette::Text,"#E8EEF8");set(QPalette::ButtonText,"#E8EEF8");
+        set(QPalette::ToolTipBase,"#18263F");set(QPalette::ToolTipText,"#E8EEF8");
+    }else if(preset==QStringLiteral("oled-black")){
+        set(QPalette::Window,"#000000");set(QPalette::Dark,"#050505");
+        set(QPalette::Button,"#0D0D0F");set(QPalette::AlternateBase,"#0D0D0F");
+        set(QPalette::Base,"#000000");set(QPalette::Mid,"#1F1F24");
+        set(QPalette::Light,"#1F1F24");set(QPalette::WindowText,"#F2F2F2");
+        set(QPalette::Text,"#F2F2F2");set(QPalette::ButtonText,"#F2F2F2");
+        set(QPalette::ToolTipBase,"#0D0D0F");set(QPalette::ToolTipText,"#F2F2F2");
+    }else if(preset==QStringLiteral("sand-light")){
+        set(QPalette::Window,"#F5F1EA");set(QPalette::Dark,"#FBF8F3");
+        set(QPalette::Button,"#FFFDF9");set(QPalette::AlternateBase,"#FFFDF9");
+        set(QPalette::Base,"#F5F1EA");set(QPalette::Mid,"#E2DACB");
+        set(QPalette::Light,"#E2DACB");set(QPalette::WindowText,"#2A2520");
+        set(QPalette::Text,"#2A2520");set(QPalette::ButtonText,"#2A2520");
+        set(QPalette::ToolTipBase,"#FFFDF9");set(QPalette::ToolTipText,"#2A2520");
+    }else if(light){
+        set(QPalette::Window,"#F4F6F9");set(QPalette::Dark,"#FFFFFF");
+        set(QPalette::Button,"#FFFFFF");set(QPalette::AlternateBase,"#F0F2F5");
+        set(QPalette::Base,"#F7F8FA");set(QPalette::Mid,"#CDD3DB");
+        set(QPalette::Light,"#E1E5EB");set(QPalette::WindowText,"#12161D");
+        set(QPalette::Text,"#12161D");set(QPalette::ButtonText,"#12161D");
+        set(QPalette::ToolTipBase,"#FFFFFF");set(QPalette::ToolTipText,"#12161D");
     }else{
-        // Paper Light tokens from the approved redesign specification.
-        set(QPalette::Window,"#F4F6F9");
-        set(QPalette::WindowText,"#12161D");
-        set(QPalette::Base,"#F7F8FA");
-        set(QPalette::AlternateBase,"#F0F2F5");
-        set(QPalette::Text,"#12161D");
-        set(QPalette::Button,"#F0F2F5");
-        set(QPalette::ButtonText,"#12161D");
-        set(QPalette::Highlight,"#2F6BEF");
-        set(QPalette::HighlightedText,"#FFFFFF");
-        set(QPalette::Mid,"#CDD3DB");
-        set(QPalette::Dark,"#E1E5EB");
-        set(QPalette::Light,"#FFFFFF");
-        set(QPalette::ToolTipBase,"#FFFFFF");
-        set(QPalette::ToolTipText,"#12161D");
-        set(QPalette::Link,"#2556CC");
-        set(QPalette::LinkVisited,"#6A4BD8");
+        set(QPalette::Window,"#0B0E13");set(QPalette::Dark,"#0E1218");
+        set(QPalette::Button,"#12161D");set(QPalette::AlternateBase,"#171C24");
+        set(QPalette::Base,"#0B0E13");set(QPalette::Mid,"#2A313C");
+        set(QPalette::Light,"#222934");set(QPalette::WindowText,"#E6EAF0");
+        set(QPalette::Text,"#E6EAF0");set(QPalette::ButtonText,"#E6EAF0");
+        set(QPalette::ToolTipBase,"#12161D");set(QPalette::ToolTipText,"#E6EAF0");
     }
+
+    QSettings settings;
+    const QString accent=settings.value(QStringLiteral("ui/accent"),QStringLiteral("blue")).toString().toLower();
+    const char* accentDark="#5B8CFF";const char* accentLight="#2F6BEF";
+    const char* accentTextDark="#8FB0FF";const char* accentTextLight="#2556CC";
+    if(accent==QStringLiteral("teal")){accentDark="#22B8A6";accentLight="#0E8577";accentTextDark="#5BD6C7";accentTextLight="#0B6E65";}
+    else if(accent==QStringLiteral("violet")){accentDark="#9B7BFF";accentLight="#6A4BD8";accentTextDark="#B5A2FF";accentTextLight="#5537B7";}
+    else if(accent==QStringLiteral("amber")){accentDark="#F5A524";accentLight="#A15C00";accentTextDark="#F5B86A";accentTextLight="#8A4F00";}
+    else if(accent==QStringLiteral("rose")){accentDark="#F06A8D";accentLight="#C23A61";accentTextDark="#FF9AB4";accentTextLight="#A82D50";}
+    set(QPalette::Highlight,light?accentLight:accentDark);
+    set(QPalette::Link,light?accentTextLight:accentTextDark);
+    set(QPalette::LinkVisited,light?"#6A4BD8":"#B5A2FF");
+    set(QPalette::HighlightedText,light?"#FFFFFF":"#0B0E13");
     return palette;
 }
 bool validateLocalInboundPorts(const QJsonDocument& document,const Instance& instance,QString* error){
@@ -1067,8 +1083,6 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
             else chainSummary_->setText(QStringLiteral("Instance: %1\n%2 ordered hops").arg(active->name).arg(active->chainServerIds.size()));
         }
     });
-    refreshInstances();
-    loadProfiles();
     QTimer::singleShot(0,this,[this]{for(const auto& item:registry_.all())if(item.autoStart)startInstance(item.id,false);});
     QTimer::singleShot(10000,this,[this]{refreshDueSubscriptions();});
     auto* subscriptionTimer=new QTimer(this);connect(subscriptionTimer,&QTimer::timeout,this,[this]{refreshDueSubscriptions();});subscriptionTimer->start(60000);auto* trafficTimer=new QTimer(this);connect(trafficTimer,&QTimer::timeout,this,[this]{pollTrafficStats();});trafficTimer->start(3000);
@@ -1107,23 +1121,49 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         layout->addWidget(heading);layout->addWidget(detail);target->addWidget(card);return layout;
     };
     auto [appearancePage,appearancePageLayout]=makeSection(QStringLiteral("Appearance"));
-    auto* appearanceLayout=makeSettingsCard(appearancePage,appearancePageLayout,QStringLiteral("Application Theme"),QStringLiteral("Choose a light, dark or system-matched palette. Text, cards, borders and controls follow the active theme."));
+    auto* appearanceLayout=makeSettingsCard(appearancePage,appearancePageLayout,QStringLiteral("Theme presets"),QStringLiteral("Choose Graphite, Midnight Navy, OLED Black, Paper Light or Sand Light. Follow system uses the operating-system palette."));
     auto* themeChoice=new QComboBox(appearancePage);themeChoice->setObjectName(QStringLiteral("themeChoice"));
-    themeChoice->addItem(QStringLiteral("System"),QStringLiteral("system"));themeChoice->addItem(QStringLiteral("Light"),QStringLiteral("light"));themeChoice->addItem(QStringLiteral("Dark"),QStringLiteral("dark"));
-    QSettings appearanceSettings;const QString activeTheme=appearanceSettings.value(QStringLiteral("ui/theme"),QStringLiteral("dark")).toString();
+    themeChoice->addItem(QStringLiteral("Follow system"),QStringLiteral("system"));
+    themeChoice->addItem(QStringLiteral("Graphite"),QStringLiteral("graphite"));
+    themeChoice->addItem(QStringLiteral("Midnight Navy"),QStringLiteral("midnight-navy"));
+    themeChoice->addItem(QStringLiteral("OLED Black"),QStringLiteral("oled-black"));
+    themeChoice->addItem(QStringLiteral("Paper Light"),QStringLiteral("paper-light"));
+    themeChoice->addItem(QStringLiteral("Sand Light"),QStringLiteral("sand-light"));
+    QSettings appearanceSettings;QString activeTheme=appearanceSettings.value(QStringLiteral("ui/theme"),QStringLiteral("graphite")).toString();
+    if(activeTheme==QStringLiteral("dark"))activeTheme=QStringLiteral("graphite");
+    if(activeTheme==QStringLiteral("light"))activeTheme=QStringLiteral("paper-light");
     themeChoice->setCurrentIndex(qMax(0,themeChoice->findData(activeTheme)));appearanceLayout->addWidget(themeChoice);
     connect(themeChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[themeChoice](int index){
         const QString theme=themeChoice->itemData(index).toString();QSettings settings;settings.setValue(QStringLiteral("ui/theme"),theme);
         QApplication::setPalette(coreDeckPalette(theme));
     });
+    appearanceLayout->addWidget(new QLabel(QStringLiteral("Accent color"),appearancePage));
+    auto* accentRow=new QHBoxLayout;
+    const QList<QPair<QString,QString>> accentChoices{
+        {QStringLiteral("blue"),QStringLiteral("#5B8CFF")},{QStringLiteral("teal"),QStringLiteral("#22B8A6")},
+        {QStringLiteral("violet"),QStringLiteral("#9B7BFF")},{QStringLiteral("amber"),QStringLiteral("#F5A524")},
+        {QStringLiteral("rose"),QStringLiteral("#F06A8D")}
+    };
+    for(const auto& choice:accentChoices){
+        auto* swatch=new QPushButton(appearancePage);swatch->setFixedSize(34,34);swatch->setToolTip(choice.first);
+        swatch->setStyleSheet(QStringLiteral("QPushButton{background:%1;border:2px solid palette(mid);border-radius:17px;padding:0;}QPushButton:focus{border:3px solid palette(window-text);}").arg(choice.second));
+        connect(swatch,&QPushButton::clicked,this,[themeChoice,accent=choice.first]{
+            QSettings settings;settings.setValue(QStringLiteral("ui/accent"),accent);
+            QApplication::setPalette(coreDeckPalette(themeChoice->currentData().toString()));
+        });
+        accentRow->addWidget(swatch);
+    }
+    accentRow->addStretch();appearanceLayout->addLayout(accentRow);
     auto* densityChoice=new QComboBox(appearancePage);densityChoice->setObjectName(QStringLiteral("uiDensityChoice"));
-    densityChoice->addItem(QStringLiteral("Comfortable"),QStringLiteral("comfortable"));densityChoice->addItem(QStringLiteral("Compact"),QStringLiteral("compact"));
+    densityChoice->addItem(QStringLiteral("Compact"),QStringLiteral("compact"));
+    densityChoice->addItem(QStringLiteral("Comfortable"),QStringLiteral("comfortable"));
+    densityChoice->addItem(QStringLiteral("Spacious"),QStringLiteral("spacious"));
     QSettings densitySettings;densityChoice->setCurrentIndex(qMax(0,densityChoice->findData(densitySettings.value(QStringLiteral("ui/density"),QStringLiteral("comfortable")).toString())));
-    appearanceLayout->addWidget(new QLabel(QStringLiteral("Interface density"),appearancePage));appearanceLayout->addWidget(densityChoice);
+    appearanceLayout->addWidget(new QLabel(QStringLiteral("Density"),appearancePage));appearanceLayout->addWidget(densityChoice);
     auto* fontScaleChoice=new QComboBox(appearancePage);fontScaleChoice->setObjectName(QStringLiteral("uiFontScaleChoice"));
-    for(const int scale:{80,90,100,110,120,130})fontScaleChoice->addItem(QStringLiteral("%1%").arg(scale),scale);
+    for(const int scale:{80,90,100,110,120,130,140})fontScaleChoice->addItem(QStringLiteral("%1%").arg(scale),scale);
     QSettings fontSettings;fontScaleChoice->setCurrentIndex(qMax(0,fontScaleChoice->findData(fontSettings.value(QStringLiteral("ui/fontScale"),100).toInt())));
-    appearanceLayout->addWidget(new QLabel(QStringLiteral("Base interface text size"),appearancePage));appearanceLayout->addWidget(fontScaleChoice);
+    appearanceLayout->addWidget(new QLabel(QStringLiteral("UI scale"),appearancePage));appearanceLayout->addWidget(fontScaleChoice);
     const auto persistAppearance=[densityChoice,fontScaleChoice,applyUiAppearance]{
         QSettings settings;settings.setValue(QStringLiteral("ui/density"),densityChoice->currentData().toString());
         settings.setValue(QStringLiteral("ui/fontScale"),fontScaleChoice->currentData().toInt());
@@ -1131,6 +1171,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     };
     connect(densityChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[persistAppearance](int){persistAppearance();});
     connect(fontScaleChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[persistAppearance](int){persistAppearance();});
+    auto* previewCard=new QFrame(appearancePage);previewCard->setObjectName(QStringLiteral("summaryCard"));
+    auto* previewLayout=new QVBoxLayout(previewCard);previewLayout->setContentsMargins(14,12,14,12);
+    previewLayout->addWidget(new QLabel(QStringLiteral("LIVE PREVIEW  ·  CoreDeck"),previewCard));
+    auto* previewButton=new QPushButton(QStringLiteral("Start instance"),previewCard);previewButton->setObjectName(QStringLiteral("primaryButton"));
+    previewLayout->addWidget(previewButton);appearancePageLayout->addWidget(previewCard);
     appearancePageLayout->addStretch();
 
     auto [generalPage,generalPageLayout]=makeSection(QStringLiteral("General"));
@@ -1194,6 +1239,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
 
     settingsLayout->addWidget(settingsSections,1);settingsScroll->setWidget(settingsContent);settingsPageLayout->addWidget(settingsScroll);
     workspaceTabs_->addTab(settingsPage,QStringLiteral("Settings"));
+    refreshInstances();
+    loadProfiles();
 }
 void MainWindow::refreshInstances(){
     const QUuid selected=instanceTable_->currentRow()>=0?QUuid(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString()):QUuid();
