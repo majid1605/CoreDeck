@@ -95,7 +95,7 @@ Item {
         chainExportFileDialog.open()
     }
     function addServer(type) {
-        if (type === "chain") chainBuilderDialog.openForCreate()
+        if (type === "chain") serverEditorDialog.openForCreate("chain")
         else if (type === "import") importServersDialog.openForCreate()
         else serverEditorDialog.openForCreate(type)
     }
@@ -709,7 +709,7 @@ Item {
                                     }
                                     Menu {
                                         id: serverMenu
-                                        MenuItem { text: "Edit server"; onTriggered: { if (modelData.chain) chainBuilderDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)); else serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
+                                        MenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
                                         MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem { text: "Test latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuSeparator {}
@@ -1836,7 +1836,6 @@ Item {
     }
     LocalHopDialog { id: localHopPopup }
     ImportServersDialog { id: importServersDialog }
-    ChainBuilderDialog { id: chainBuilderDialog; localHopDialog: localHopPopup }
     ServerEditorDialog { id: serverEditorDialog; localHopDialog: localHopPopup }
     Connections {
         target: coreDeck
