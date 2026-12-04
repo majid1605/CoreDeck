@@ -1226,7 +1226,7 @@ Item {
                     GridLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        columns: width > 900 ? 2 : 1
+                        columns: width > 650 ? 2 : 1
                         columnSpacing: 14
                         rowSpacing: 14
                         Rectangle {
