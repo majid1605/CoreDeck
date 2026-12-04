@@ -533,7 +533,7 @@ Item {
                             onDuplicateRequested: coreDeck.duplicateInstanceFromUi(instanceData.id)
                             onRemoveRequested: window.confirmDeleteInstance(instanceData.id)
                             onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(instanceData.id)
-                            onLogsRequested: window.openInstanceLogs(coreDeck.selectedInstanceId)
+                            onLogsRequested: window.openInstanceLogs(instanceData.id)
                             onDnsRequested: window.openDnsRouting(instanceData.id)
                         }
                     }
@@ -600,7 +600,7 @@ Item {
                                     Layout.fillWidth: true
                                     Text { text: "RECENT EVENTS"; color: textPrimary; font.pixelSize: 10; font.bold: true }
                                     Item { Layout.fillWidth: true }
-                                    Button { text: "Open logs"; onClicked: window.openInstanceLogs(instanceData.id) }
+                                    Button { text: "Open logs"; onClicked: window.openInstanceLogs(coreDeck.selectedInstanceId) }
                                 }
                                 TextArea {
                                     Layout.fillWidth: true
