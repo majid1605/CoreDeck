@@ -4,16 +4,16 @@ import QtQuick.Layouts
 
 Item {
     id: window
-    width: 1200
-    height: 800
+    width: 1440
+    height: 900
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
-    property color page: lightTheme ? "#f2f5f8" : "#0b0e13"
-    property color panel: lightTheme ? "#e8edf2" : "#151d27"
-    property color card: lightTheme ? "#f8fafc" : "#202c38"
-    property color line: lightTheme ? "#d1dae4" : "#344454"
-    property color textPrimary: lightTheme ? "#1c2835" : "#e7edf5"
-    property color textMuted: lightTheme ? "#5e6d7c" : "#a7b3c1"
-    property color accent: lightTheme ? "#2869ae" : "#4b8ee8"
+    property color page: lightTheme ? "#F4F6F9" : "#0B0E13"
+    property color panel: lightTheme ? "#FFFFFF" : "#0E1218"
+    property color card: lightTheme ? "#FFFFFF" : "#12161D"
+    property color line: lightTheme ? "#E1E5EB" : "#222934"
+    property color textPrimary: lightTheme ? "#12161D" : "#E6EAF0"
+    property color textMuted: lightTheme ? "#5E6875" : "#8B95A3"
+    property color accent: lightTheme ? "#2F6BEF" : "#5B8CFF"
     property string pageName: "Dashboard"
     property bool profileServersVisible: true
     property string profileTab: "Manual"
@@ -59,7 +59,7 @@ Item {
         spacing: 0
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 44
+            Layout.preferredHeight: 56
             color: panel
             border.color: line
             RowLayout {
@@ -91,7 +91,7 @@ Item {
             Layout.fillHeight: true
             spacing: 0
             Rectangle {
-                Layout.preferredWidth: 218
+                Layout.preferredWidth: 240
                 Layout.fillHeight: true
                 color: panel
                 border.color: line
@@ -101,7 +101,7 @@ Item {
                     spacing: 9
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 126
+                        Layout.preferredHeight: 144
                         radius: 6
                         color: "#101720"
                         border.color: line
@@ -216,7 +216,7 @@ Item {
                 color: page
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 24
+                    anchors.margins: 28
                     spacing: 14
                     visible: pageName === "Dashboard"
                     RowLayout {
@@ -241,7 +241,7 @@ Item {
                             ]
                             delegate: Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 66
+                                Layout.preferredHeight: 84
                                 color: card; border.color: line; radius: 6
                                 Column { anchors.fill: parent; anchors.margins: 12; spacing: 5
                                     Text { text: modelData.label; color: textMuted; font.pixelSize: 9; font.bold: true }
@@ -253,16 +253,17 @@ Item {
                     RowLayout { Layout.fillWidth: true; Text { text: "YOUR INSTANCES"; color: textPrimary; font.pixelSize: 10; font.bold: true } Item { Layout.fillWidth: true } Text { text: "Manage each independent proxy runtime"; color: textMuted; font.pixelSize: 9 } }
                     GridView {
                         id: instancesGrid
+                        property int columnCount: width < 620 ? 1 : (width < 1200 ? 2 : (width < 1280 ? 3 : 4))
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 180
+                        Layout.preferredHeight: Math.max(280, Math.ceil(count / columnCount) * 292)
                         Layout.fillHeight: false
                         clip: true
-                        cellWidth: 310
-                        cellHeight: 174
+                        cellWidth: Math.min(380, Math.max(300, (width - (columnCount - 1) * 12) / columnCount))
+                        cellHeight: 292
                         model: coreDeck.instances
                         delegate: InstanceCard {
-                            width: 300
-                            height: 158
+                            width: instancesGrid.cellWidth - 8
+                            height: 280
                             instanceData: modelData
                             cardColor: card
                             borderColor: line
@@ -309,7 +310,7 @@ Item {
                         Text { text: "● Download"; color: "#55c78a"; font.pixelSize: 9 }
                         Text { text: "● Upload"; color: "#5b9cf0"; font.pixelSize: 9 }
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 116; radius: 5; color: card; border.color: line
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 150; radius: 5; color: card; border.color: line
                         Canvas { id: bandwidthChart; anchors.fill: parent; anchors.margins: 8
                             onPaint: {
                                 var ctx = getContext("2d")
@@ -573,15 +574,16 @@ Item {
                         Button { text: "+ New Instance"; onClicked: coreDeck.addInstanceFromUi() }
                     }
                     GridView {
+                        property int columnCount: width < 620 ? 1 : (width < 1200 ? 2 : (width < 1280 ? 3 : 4))
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
-                        cellWidth: 310
-                        cellHeight: 174
+                        cellWidth: Math.min(380, Math.max(300, (width - (columnCount - 1) * 12) / columnCount))
+                        cellHeight: 292
                         model: coreDeck.instances
                         delegate: InstanceCard {
-                            width: 300
-                            height: 158
+                            width: parent.cellWidth - 8
+                            height: 280
                             instanceData: modelData
                             cardColor: card
                             borderColor: line

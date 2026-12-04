@@ -44,7 +44,7 @@ Dialog {
     function loadSettings(json) {
         var parsed
         try { parsed = JSON.parse(json) } catch (error) { parsed = {} }
-        selectedHops = parsed.dialerServerIds || []
+        selectedHops = Array.isArray(parsed.dialerServerIds) ? parsed.dialerServerIds : []
         chainMode = selectedHops.length === 0 ? "Direct" : (selectedHops.length === 1 ? "Through one server" : "Multi-hop chain")
         var rows = []
         Object.keys(parsed).forEach(function(key) { if (key !== "dialerServerIds") rows.push({ key: key, value: parsed[key] }) })
@@ -378,6 +378,7 @@ Dialog {
         Button { visible: root.currentStep === 2; text: "Next →"; highlighted: true; onClicked: root.currentStep = 3 }
         Button {
             visible: root.currentStep === 3
+            enabled: root.chainMode === "Direct" || (root.chainMode === "Through one server" && root.selectedHops.length === 1) || (root.chainMode === "Multi-hop chain" && root.selectedHops.length >= 2)
             text: root.editingServerId.length ? "Save changes" : "Save to profile"
             highlighted: true
             onClicked: {

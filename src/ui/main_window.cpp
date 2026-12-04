@@ -328,7 +328,7 @@ private:QVector<qreal> download_,upload_;
 };
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
-    setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));setWindowFlag(Qt::FramelessWindowHint, true);resize(1280,820);setMinimumSize(760,560);
+    setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));setWindowFlag(Qt::FramelessWindowHint, true);resize(1440,900);setMinimumSize(1100,700);
     QSettings themeSettings;
     const QString startupTheme=themeSettings.value(QStringLiteral("ui/theme"),QStringLiteral("dark")).toString();
     QApplication::setPalette(coreDeckPalette(startupTheme));
@@ -4477,6 +4477,17 @@ bool MainWindow::saveChainFromUi(const QString& name, const QVariantList& ordere
     chain.name = chainName;
     chain.protocol = QStringLiteral("chain");
     chain.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"), serverIds}}).toJson(QJsonDocument::Compact));
+    QList<Server> candidates = available;
+    if (!editingId.isNull()) {
+        candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+            [&](const Server& candidate) { return candidate.id == editingId; }), candidates.end());
+    }
+    candidates.append(chain);
+    const auto resolvedChain = resolveChainServers(candidates, chain);
+    if (!resolvedChain.ok()) {
+        QMessageBox::warning(this, QStringLiteral("Invalid Proxy Chain"), resolvedChain.error);
+        return false;
+    }
     if (!profileRepository_->saveServer(chain)) {
         QMessageBox::warning(this, QStringLiteral("Cannot save Proxy Chain"), profileRepository_->lastError());
         return false;

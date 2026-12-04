@@ -5,10 +5,13 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     property var instanceData: ({})
-    property color cardColor: "#151e28"
-    property color borderColor: "#354655"
-    property color primaryText: "#e7edf5"
-    property color secondaryText: "#a7b3c1"
+    property color cardColor: "#12161D"
+    property color borderColor: "#222934"
+    property color primaryText: "#E6EAF0"
+    property color secondaryText: "#B4BCC8"
+    property color accentColor: "#5B8CFF"
+    property color uploadColor: "#F5A524"
+    property var history: []
     signal startRequested()
     signal stopRequested()
     signal restartRequested()
@@ -19,42 +22,123 @@ Rectangle {
     signal autoStartRequested()
     signal logsRequested()
     signal dnsRequested()
+
     color: root.cardColor
     border.color: root.borderColor
-    radius: 7
+    radius: 12
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.visible
+        onTriggered: {
+            var next = root.history.slice()
+            next.push({ up: root.instanceData.uploadRate || 0, down: root.instanceData.downloadRate || 0 })
+            if (next.length > 36) next.shift()
+            root.history = next
+            sparkline.requestPaint()
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 11
-        spacing: 6
+        anchors.margins: 14
+        spacing: 9
         RowLayout {
             Layout.fillWidth: true
-            Text { text: root.instanceData.name || "Instance"; color: root.primaryText; font.bold: true; font.pixelSize: 13 }
+            spacing: 8
+            Text { text: root.instanceData.name || "Instance"; color: root.primaryText; font.bold: true; font.pixelSize: 15 }
+            Rectangle {
+                radius: 5
+                color: root.cardColor
+                border.color: root.borderColor
+                Layout.preferredHeight: 22
+                Layout.preferredWidth: coreBadge.implicitWidth + 14
+                Text { id: coreBadge; anchors.centerIn: parent; text: root.instanceData.core || "Xray"; color: root.secondaryText; font.pixelSize: 9; font.bold: true }
+            }
             Item { Layout.fillWidth: true }
-            Text { text: (root.instanceData.state || "Stopped").toUpperCase(); color: root.instanceData.running ? "#55c78a" : "#b5bdc8"; font.bold: true; font.pixelSize: 8 }
+            Rectangle {
+                radius: 10
+                color: root.instanceData.running ? "#153426" : "#202630"
+                Layout.preferredHeight: 22
+                Layout.preferredWidth: statusLabel.implicitWidth + 18
+                Text { id: statusLabel; anchors.centerIn: parent; text: root.instanceData.running ? "RUNNING" : "STOPPED"; color: root.instanceData.running ? "#3FCF8E" : root.secondaryText; font.pixelSize: 9; font.bold: true }
+            }
         }
-        Text { text: "PROFILE  ·  " + (root.instanceData.profile || "No Profile"); color: root.secondaryText; font.pixelSize: 9 }
-        Text { text: "OUTBOUND  ·  " + (root.instanceData.server || "No server selected"); color: root.secondaryText; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            Text { text: root.instanceData.core || "Xray"; color: root.primaryText; font.bold: true; font.pixelSize: 10 }
-            Item { Layout.fillWidth: true }
-            Text { text: "SOCKS " + (root.instanceData.socksPort || "—") + " / HTTP " + (root.instanceData.httpPort || "—"); color: "#a7b3c1"; font.pixelSize: 9 }
+            columns: 2
+            columnSpacing: 18
+            rowSpacing: 6
+            Text { text: "PROFILE"; color: root.secondaryText; font.pixelSize: 10 }
+            Text { text: root.instanceData.profile || "No profile assigned"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+            Text { text: "OUTBOUND"; color: root.secondaryText; font.pixelSize: 10 }
+            Text { text: root.instanceData.server || "No server selected"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+            Text { text: "PORTS"; color: root.secondaryText; font.pixelSize: 10 }
+            Text { text: "SOCKS " + (root.instanceData.socksPort || "—") + " · HTTP " + (root.instanceData.httpPort || "—"); color: root.primaryText; font.family: "monospace"; font.pixelSize: 10 }
+        }
+        Canvas {
+            id: sparkline
+            Layout.fillWidth: true
+            Layout.preferredHeight: 76
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                ctx.strokeStyle = root.borderColor
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                ctx.moveTo(0, height - 1)
+                ctx.lineTo(width, height - 1)
+                ctx.stroke()
+                var samples = root.history
+                if (samples.length < 2) return
+                var maxRate = 1
+                for (var i = 0; i < samples.length; ++i)
+                    maxRate = Math.max(maxRate, samples[i].up, samples[i].down)
+                function draw(key, color) {
+                    ctx.beginPath()
+                    ctx.strokeStyle = color
+                    ctx.lineWidth = 1.8
+                    for (var n = 0; n < samples.length; ++n) {
+                        var x = n * width / (samples.length - 1)
+                        var y = height - 4 - (samples[n][key] / maxRate) * (height - 8)
+                        if (n === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+                    }
+                    ctx.stroke()
+                }
+                draw("down", root.accentColor)
+                draw("up", root.uploadColor)
+            }
         }
         RowLayout {
             Layout.fillWidth: true
-            Text { text: "↑ " + ((root.instanceData.uploadRate || 0) / 1024).toFixed(1) + " KB/s"; color: "#5b9cf0"; font.pixelSize: 8 }
+            Text { text: "↓ " + ((root.instanceData.downloadRate || 0) / 1024).toFixed(1) + " KB/s"; color: root.accentColor; font.pixelSize: 10 }
             Item { Layout.fillWidth: true }
-            Text { text: "↓ " + ((root.instanceData.downloadRate || 0) / 1024).toFixed(1) + " KB/s"; color: "#55c78a"; font.pixelSize: 8 }
+            Text { text: "↑ " + ((root.instanceData.uploadRate || 0) / 1024).toFixed(1) + " KB/s"; color: root.uploadColor; font.pixelSize: 10 }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: "↓ " + root.formatBytes(root.instanceData.downloadedBytes || 0); color: root.secondaryText; font.pixelSize: 9 }
+            Item { Layout.fillWidth: true }
+            Text { text: "↑ " + root.formatBytes(root.instanceData.uploadedBytes || 0); color: root.secondaryText; font.pixelSize: 9 }
         }
         Item { Layout.fillHeight: true }
         RowLayout {
-            Button { text: "Start"; enabled: !root.instanceData.running; onClicked: root.startRequested() }
-            Button { text: "Stop"; enabled: root.instanceData.running; onClicked: root.stopRequested() }
-            Button { text: "Restart"; onClicked: root.restartRequested() }
-            Item { Layout.fillWidth: true }
-            ToolButton { text: "⋮"; onClicked: contextMenu.popup(root.width - contextMenu.width, 0) }
+            Layout.fillWidth: true
+            spacing: 6
+            Button { text: root.instanceData.running ? "Stop" : "Start"; Layout.fillWidth: true; onClicked: root.instanceData.running ? root.stopRequested() : root.startRequested() }
+            Button { text: "Restart"; Layout.fillWidth: true; onClicked: root.restartRequested() }
+            ToolButton { text: "⋯"; onClicked: { var point = mapToItem(root, width / 2, height / 2); contextMenu.popup(point.x, point.y) } }
         }
     }
+
+    function formatBytes(value) {
+        if (value >= 1073741824) return (value / 1073741824).toFixed(2) + " GB"
+        if (value >= 1048576) return (value / 1048576).toFixed(1) + " MB"
+        if (value >= 1024) return (value / 1024).toFixed(1) + " KB"
+        return value + " B"
+    }
+
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
