@@ -118,6 +118,11 @@ qt_add_qml_module(coredeck
         src/ui/qml/ImportServersDialog.qml
 )
 
+# The QML module is linked into the executable as a static plugin on portable
+# builds. Import it explicitly so its compiled resources (including Main.qml)
+# are registered before QQuickView loads qrc:/qt/qml/CoreDeck/Main.qml.
+qt_import_qml_plugins(coredeck)
+
 # The application loads the SQLite driver and platform integration dynamically.
 # Make these plugins explicit so Qt's install-time deployment script copies them.
 set(_coredeck_runtime_plugins)
