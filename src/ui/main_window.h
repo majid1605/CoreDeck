@@ -116,6 +116,7 @@ public:
     Q_INVOKABLE void removeInstanceFromUi(const QString& id);
     Q_INVOKABLE void toggleInstanceAutoStartFromUi(const QString& id);
     Q_INVOKABLE void viewInstanceLogsFromUi(const QString& id);
+    Q_INVOKABLE QString instanceLogsFromUi(const QString& id) const;
     Q_INVOKABLE void editInstanceDnsFromUi(const QString& id);
     Q_INVOKABLE void renameProfileFromUi(const QString& id);
     Q_INVOKABLE void duplicateProfileFromUi(const QString& id);
