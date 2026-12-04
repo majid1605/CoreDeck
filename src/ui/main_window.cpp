@@ -4495,7 +4495,49 @@ QVariantList MainWindow::coreExecutables() const {
     }
     return result;
 }
-void MainWindow::openCoreManagerDialogFromUi() { manageCores(); emit uiDataChanged(); }
+void MainWindow::openCoreManagerDialogFromUi() { emit uiDataChanged(); }
+bool MainWindow::saveCorePathsFromUi(const QString& xrayPath, const QString& singBoxPath) {
+    const auto validate = [](const QString& path, const QString& label, QString* error) {
+        if (path.trimmed().isEmpty()) return true;
+        const QFileInfo info(path.trimmed());
+        if (!info.exists() || !info.isFile() || !info.isExecutable()) {
+            if (error) *error = label + QStringLiteral(" path is not an executable file.");
+            return false;
+        }
+        QProcess process;
+        process.start(info.absoluteFilePath(), {QStringLiteral("version")});
+        if (!process.waitForStarted(2500)) {
+            if (error) *error = label + QStringLiteral(" could not be started: ") + process.errorString();
+            return false;
+        }
+        if (!process.waitForFinished(6000)) {
+            process.kill(); process.waitForFinished();
+            if (error) *error = label + QStringLiteral(" version check timed out.");
+            return false;
+        }
+        const QString output = QString::fromLocal8Bit(process.readAllStandardOutput() + process.readAllStandardError()).trimmed();
+        if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+            if (error) *error = label + QStringLiteral(" version check failed: ") + output;
+            return false;
+        }
+        return true;
+    };
+    QString error;
+    if (!validate(xrayPath, QStringLiteral("Xray"), &error) ||
+        !validate(singBoxPath, QStringLiteral("sing-box"), &error)) {
+        coreManagerStatus_ = error;
+        emit uiDataChanged();
+        return false;
+    }
+    QSettings settings;
+    if (xrayPath.trimmed().isEmpty()) settings.remove(QStringLiteral("cores/xrayPath"));
+    else settings.setValue(QStringLiteral("cores/xrayPath"), QFileInfo(xrayPath.trimmed()).absoluteFilePath());
+    if (singBoxPath.trimmed().isEmpty()) settings.remove(QStringLiteral("cores/singBoxPath"));
+    else settings.setValue(QStringLiteral("cores/singBoxPath"), QFileInfo(singBoxPath.trimmed()).absoluteFilePath());
+    coreManagerStatus_ = QStringLiteral("Core paths saved and executable checks passed.");
+    emit uiDataChanged();
+    return true;
+}
 QVariantMap MainWindow::dashboardTraffic() const {
     quint64 uploadRate = 0, downloadRate = 0, uploadedBytes = 0, downloadedBytes = 0;
     for (auto it = trafficRates_.cbegin(); it != trafficRates_.cend(); ++it) {
