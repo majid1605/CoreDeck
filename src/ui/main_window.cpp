@@ -920,6 +920,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         });
         sidebarLayout->addWidget(button);return button;
     };
+    auto* runtimeHeading=new QLabel(QStringLiteral("RUNTIME"),sidebar);
+    runtimeHeading->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;letter-spacing:1px;color:palette(text);padding:4px 8px 2px;"));
+    sidebarLayout->addWidget(runtimeHeading);
     auto* dashboardNav=addNavigationButton(QStringLiteral("Dashboard"),QStringLiteral("navDashboard"),[this]{workspaceTabs_->setCurrentIndex(0);});
     auto* instancesNav=addNavigationButton(QStringLiteral("Instances  ▾"),QStringLiteral("navInstances"),[this]{workspaceTabs_->setCurrentIndex(1);if(instanceTable_)instanceTable_->setFocus();});
     auto* instanceSubmenu=new QListWidget(sidebar);instanceSubmenu->setObjectName(QStringLiteral("instancesSidebarSubmenu"));instanceSubmenu->setMaximumHeight(150);instanceSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);instanceSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));instanceSubmenu->hide();
@@ -938,6 +941,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const auto* chosen=menu.exec(instanceSubmenu->mapToGlobal(point));if(!chosen||!select())return;
         if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();
     });
+
+    addNavigationButton(QStringLiteral("Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(5);pollTrafficStats();});
+    addNavigationButton(QStringLiteral("Logs"),QStringLiteral("navLogs"),[this]{viewSelectedInstanceLogs();});
+    auto* configureHeading=new QLabel(QStringLiteral("CONFIGURE"),sidebar);
+    configureHeading->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;letter-spacing:1px;color:palette(text);padding:10px 8px 2px;"));
+    sidebarLayout->addWidget(configureHeading);
     auto* profilesNav=addNavigationButton(QStringLiteral("Profiles  ▾"),QStringLiteral("navProfiles"),[this]{workspaceTabs_->setCurrentIndex(2);});
     auto* profileSubmenu=new QListWidget(sidebar);profileSubmenu->setObjectName(QStringLiteral("profilesSidebarSubmenu"));profileSubmenu->setMaximumHeight(150);profileSubmenu->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);profileSubmenu->setStyleSheet(QStringLiteral("QListWidget{background:palette(base);border:1px solid palette(mid);border-radius:6px;padding:3px;}QListWidget::item{padding:6px 7px;border-radius:4px;color:palette(text);}QListWidget::item:selected{background:palette(highlight);color:palette(highlighted-text);}"));profileSubmenu->hide();
     sidebarLayout->insertWidget(sidebarLayout->indexOf(profilesNav)+1,profileSubmenu);
@@ -951,10 +960,18 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const auto* chosen=menu.exec(profileSubmenu->mapToGlobal(point));if(!chosen||!openProfileById(id))return;
         if(chosen==actions.open)return;else if(chosen==actions.rename)editSelectedProfile();else if(chosen==actions.duplicate)duplicateSelectedProfile();else if(chosen==actions.addServer)addServer();else if(chosen==actions.refreshSubscriptions)refreshSubscriptions();else if(chosen==actions.testServers)testAllServerLatencies(id);else if(chosen==actions.testTunnels)testAllServerTunnels(id);else if(chosen==actions.remove)deleteSelectedProfile();
     });
+
+    addNavigationButton(QStringLiteral("Config Editor"),QStringLiteral("navConfigEditor"),[this]{editRawConfig();});
     addNavigationButton(QStringLiteral("Core Manager"),QStringLiteral("navCoreManager"),[this]{workspaceTabs_->setCurrentIndex(4);});
-    addNavigationButton(QStringLiteral("Traffic Monitor"),QStringLiteral("navTraffic"),[this]{workspaceTabs_->setCurrentIndex(5);pollTrafficStats();});
-    addNavigationButton(QStringLiteral("Logs"),QStringLiteral("navLogs"),[this]{viewSelectedInstanceLogs();});
+    auto* appHeading=new QLabel(QStringLiteral("APP"),sidebar);
+    appHeading->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;letter-spacing:1px;color:palette(text);padding:10px 8px 2px;"));
+    sidebarLayout->addWidget(appHeading);
     addNavigationButton(QStringLiteral("Settings"),QStringLiteral("navSettings"),[this]{workspaceTabs_->setCurrentIndex(7);});
+    addNavigationButton(QStringLiteral("Appearance"),QStringLiteral("navAppearance"),[this]{
+        workspaceTabs_->setCurrentIndex(7);
+        if(auto* sections=findChild<QTabWidget*>(QStringLiteral("settingsSections")))sections->setCurrentIndex(0);
+    });
+
     sidebarLayout->addStretch();
     auto* bulkButtons=new QHBoxLayout;
     auto* startAllButton=new QPushButton(QStringLiteral("▶ Start All"),sidebar);
