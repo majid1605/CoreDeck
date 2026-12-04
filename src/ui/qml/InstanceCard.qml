@@ -159,7 +159,7 @@ Rectangle {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
         z: 2
-        onClicked: function(mouse) { var point = root.popupTarget ? mapToItem(root.popupTarget, mouse.x, mouse.y) : mapToItem(root, mouse.x, mouse.y); contextMenu.popup(point.x, point.y) }
+        onClicked: function(mouse) { var point = root.popupTarget ? mapToItem(root.popupTarget, mouse.x, mouse.y) : mapToItem(root, mouse.x, mouse.y); contextMenu.popup(root.popupTarget || root, point.x, point.y) }
     }
     Menu {
         id: contextMenu
