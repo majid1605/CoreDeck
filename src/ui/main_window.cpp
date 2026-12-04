@@ -4421,6 +4421,9 @@ QString MainWindow::currentTheme() const {
 QString MainWindow::currentAccent() const {
     return QSettings().value(QStringLiteral("ui/accent"), QStringLiteral("blue")).toString();
 }
+bool MainWindow::systemPrefersLight() const {
+    return QApplication::palette().color(QPalette::Window).lightnessF() > 0.5;
+}
 void MainWindow::setAccentFromUi(const QString& accentValue) {
     const QString accent = accentValue.trimmed().toLower();
     static const QSet<QString> supported{QStringLiteral("blue"),QStringLiteral("teal"),QStringLiteral("violet"),QStringLiteral("amber"),QStringLiteral("rose")};
