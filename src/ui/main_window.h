@@ -101,7 +101,9 @@ public:
     Q_INVOKABLE void addProfileFromUi();
     Q_INVOKABLE bool saveProfileFromUi(const QString& name, const QString& profileId);
     Q_INVOKABLE void backupDataFromUi();
+    Q_INVOKABLE void backupDataToFile(const QString& path);
     Q_INVOKABLE void restoreDataFromUi();
+    Q_INVOKABLE void restoreDataFromFile(const QString& path);
     Q_INVOKABLE void editInstanceFromUi(const QString& id);
     Q_INVOKABLE bool saveInstanceSettingsFromUi(const QString& id, const QString& name, const QString& profileId, const QString& serverId, const QString& core, int socksPort, int httpPort, bool autoStart);
     Q_INVOKABLE void selectProfileForInstanceFromUi(const QString& profileId);
@@ -147,7 +149,7 @@ public:
 protected:
     void resizeEvent(QResizeEvent* event) override;
 private:
-    void refreshInstances();void refreshInstanceDetails();void addDailyTraffic(quint64 upload,quint64 download);void refreshConfigEditor();void saveConfigEditor(bool restart);void exportConfigEditor();void restoreData();void editInstanceSettings(Instance instance,bool creating);void pollTrafficStats();void runNextTrafficStats();void startSingBoxTrafficStream(const Instance& instance);void stopSingBoxTrafficStream(const QUuid& id);void updateTrafficChart();void updateTrafficPresentation();void addInstance();void backupData();void duplicateSelectedInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();void editDnsRouting();void toggleSelectedServerEnabled();void moveSelectedServer(int direction);
+    void refreshInstances();void refreshInstanceDetails();void addDailyTraffic(quint64 upload,quint64 download);void refreshConfigEditor();void saveConfigEditor(bool restart);void exportConfigEditor();void restoreData(const QString& selectedPath = {});void editInstanceSettings(Instance instance,bool creating);void pollTrafficStats();void runNextTrafficStats();void startSingBoxTrafficStream(const Instance& instance);void stopSingBoxTrafficStream(const QUuid& id);void updateTrafficChart();void updateTrafficPresentation();void addInstance();void backupData(const QString& selectedPath = {});void duplicateSelectedInstance();void editSelectedInstance();void removeSelectedInstance();void toggleAutoStart();void editDnsRouting();void toggleSelectedServerEnabled();void moveSelectedServer(int direction);
     void loadProfiles();void addProfile();void duplicateSelectedProfile();void editSelectedProfile();void deleteSelectedProfile();void addProfileTab(const Profile&);
     bool editServerDialog(Server& server,bool creating);void addServer();void addServer(const QString& protocol);void copySelectedServer();void pasteServers();void editSelectedServer();void importServerLinks();void removeSelectedServer();void refreshProfileServers(const QUuid&);
     void testServerLatency(const QUuid& profileId,const QUuid& serverId);void testAllServerLatencies(const QUuid& profileId);void runNextServerLatency();
