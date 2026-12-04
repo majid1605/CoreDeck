@@ -279,7 +279,7 @@ Item {
             }
             Menu {
                 title: "Help"
-                MenuItem { text: "About CoreDeck"; onTriggered: coreDeck.showAboutFromUi() }
+                MenuItem { text: "About CoreDeck"; onTriggered: window.showAbout() }
                 MenuItem { text: "Release Notes"; onTriggered: coreDeck.openReleasesFromUi() }
             }
         }
