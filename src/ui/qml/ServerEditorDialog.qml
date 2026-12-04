@@ -113,6 +113,13 @@ Dialog {
         addressField.text = data.address
         portField.text = String(data.port)
         loadSettings(data.settingsJson)
+        if (protocol === "chain") {
+            selectedHops = Array.isArray(data.serverIds) ? data.serverIds : []
+            chainMode = "Multi-hop chain"
+            currentStep = 2
+        } else {
+            currentStep = 2
+        }
         showRawJson = false
         open()
     }
