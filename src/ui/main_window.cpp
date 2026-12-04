@@ -579,12 +579,17 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     profileMenu->addAction(removeSubscriptionAction);profileMenu->addAction(refreshSubscriptionsAction);
     auto* settingsMenu=menuBar()->addMenu(QStringLiteral("Settings"));
     auto* appearanceSubmenu=settingsMenu->addMenu(QStringLiteral("Appearance"));
-    for(const auto& option:QList<QPair<QString,QString>>{{QStringLiteral("Follow System"),QStringLiteral("system")},{QStringLiteral("Light Theme"),QStringLiteral("light")},{QStringLiteral("Dark Theme"),QStringLiteral("dark")}}){
+    const QString startupPreset=startupTheme==QStringLiteral("dark")?QStringLiteral("graphite"):startupTheme==QStringLiteral("light")?QStringLiteral("paper-light"):startupTheme;
+    for(const auto& option:QList<QPair<QString,QString>>{
+        {QStringLiteral("Follow System"),QStringLiteral("system")},
+        {QStringLiteral("Graphite"),QStringLiteral("graphite")},
+        {QStringLiteral("Paper Light"),QStringLiteral("paper-light")}
+    }){
         auto* themeAction=appearanceSubmenu->addAction(option.first);themeAction->setCheckable(true);themeAction->setData(option.second);
-        themeAction->setChecked(startupTheme==option.second);
+        themeAction->setChecked(startupPreset==option.second);
         connect(themeAction,&QAction::triggered,this,[this,option]{
             if(auto* choice=findChild<QComboBox*>(QStringLiteral("themeChoice")))choice->setCurrentIndex(choice->findData(option.second));
-            else{QSettings settings;settings.setValue(QStringLiteral("ui/theme"),option.second);QApplication::setPalette(coreDeckPalette(option.second));}
+            else{QSettings settings;settings.setValue(QStringLiteral("ui/theme"),option.second);QApplication::setPalette(coreDeckPalette(option.second));refreshJsonHighlighters(this);}
         });
     }
     auto* coreSettingsSubmenu=settingsMenu->addMenu(QStringLiteral("Cores"));
@@ -1440,16 +1445,20 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     for(auto* card:themeCardButtons)card->setChecked(card->property("themeValue").toString()==activeTheme);
     appearanceLayout->addWidget(new QLabel(QStringLiteral("Accent color"),appearancePage));
     auto* accentRow=new QHBoxLayout;
+    QList<QPushButton*> accentSwatches;
+    const QString activeAccent=appearanceSettings.value(QStringLiteral("ui/accent"),QStringLiteral("blue")).toString();
     const QList<QPair<QString,QString>> accentChoices{
         {QStringLiteral("blue"),QStringLiteral("#5B8CFF")},{QStringLiteral("teal"),QStringLiteral("#22B8A6")},
         {QStringLiteral("violet"),QStringLiteral("#9B7BFF")},{QStringLiteral("amber"),QStringLiteral("#F5A524")},
         {QStringLiteral("rose"),QStringLiteral("#F06A8D")}
     };
     for(const auto& choice:accentChoices){
-        auto* swatch=new QPushButton(appearancePage);swatch->setFixedSize(44,44);swatch->setToolTip(choice.first);
-        swatch->setStyleSheet(QStringLiteral("QPushButton{background:%1;border:2px solid palette(mid);border-radius:22px;padding:0;}QPushButton:focus{border:3px solid palette(window-text);}").arg(choice.second));
-        connect(swatch,&QPushButton::clicked,this,[this,themeChoice,accent=choice.first,refreshThemeTokens]{
+        auto* swatch=new QPushButton(appearancePage);swatch->setFixedSize(44,44);swatch->setToolTip(choice.first);swatch->setCheckable(true);
+        swatch->setChecked(choice.first==activeAccent);accentSwatches.append(swatch);
+        swatch->setStyleSheet(QStringLiteral("QPushButton{background:%1;border:2px solid palette(mid);border-radius:22px;padding:0;}QPushButton:checked{border:3px solid palette(window-text);}").arg(choice.second));
+        connect(swatch,&QPushButton::clicked,this,[this,themeChoice,accent=choice.first,accentSwatches,refreshThemeTokens]{
             QSettings settings;settings.setValue(QStringLiteral("ui/accent"),accent);
+            for(auto* other:accentSwatches)other->setChecked(other->toolTip()==accent);
             QApplication::setPalette(coreDeckPalette(themeChoice->currentData().toString()));refreshJsonHighlighters(this);
             refreshThemeTokens();
         });
@@ -2761,6 +2770,7 @@ void MainWindow::addProfile(){
     if(!ok)return;
     Profile profile;profile.name=name;
     if(!profileRepository_->saveProfile(profile)){QMessageBox::warning(this,QStringLiteral("Cannot create Profile"),profileRepository_->lastError());return;}
+    appendCoreDeckEvent(QStringLiteral("Profile '%1' created").arg(profile.name));
     addProfileTab(profile);
     refreshInstances();
     for(int tab=0;workspaceTabs_&&tab<workspaceTabs_->count();++tab){
@@ -3650,6 +3660,7 @@ void MainWindow::saveConfigEditor(bool restart){
     if(!file.open(QIODevice::WriteOnly)||file.write(json)!=json.size()||!file.commit()){
         QMessageBox::critical(this,QStringLiteral("Save failed"),file.errorString());return;
     }
+    appendCoreDeckEvent(QStringLiteral("Config override saved for Instance '%1'").arg(instance->name));
     if(configEditorStatus_)configEditorStatus_->setText(QStringLiteral("VALID · raw override saved atomically."));
     if(restart&&instance->state!=InstanceState::Stopped&&instance->state!=InstanceState::Failed){
         for(int row=0;row<instanceTable_->rowCount();++row)
