@@ -17,7 +17,7 @@ Dialog {
     readonly property color primaryText: lightTheme ? "#12161D" : "#E6EAF0"
     readonly property color mutedText: lightTheme ? "#5E6875" : "#8B95A3"
     readonly property color accent: lightTheme ? "#2F6BEF" : "#5B8CFF"
-    standardButtons: Dialog.Cancel
+    property string selectedType: "vless"
     background: Rectangle { color: root.surface; border.color: root.borderColor; radius: 16 }
     contentItem: ColumnLayout {
         spacing: 16
@@ -25,8 +25,8 @@ Dialog {
             Layout.fillWidth: true
             ColumnLayout {
                 spacing: 3
-                Label { text: "Choose a server type"; color: root.primaryText; font.pixelSize: 20; font.bold: true }
-                Label { text: "Add a protocol server or define a reusable multi-hop Proxy Chain in this Profile."; color: root.mutedText; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                Label { text: "Add server"; color: root.primaryText; font.pixelSize: 20; font.bold: true }
+                Label { text: "to profile " + coreDeck.selectedProfileName + " · Manual servers"; color: root.mutedText; font.pixelSize: 12; wrapMode: Text.WordWrap }
             }
         }
         RowLayout {
@@ -47,7 +47,7 @@ Dialog {
             Label { text: "Xray & sing-box"; color: root.mutedText; font.pixelSize: 10 }
             GridLayout {
                 Layout.fillWidth: true
-                columns: width > 760 ? 3 : 2
+                columns: width > 760 ? 4 : 2
                 columnSpacing: 10
                 rowSpacing: 10
                 Repeater {
@@ -62,8 +62,8 @@ Dialog {
                     ]
                     delegate: Button {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 82
-                        onClicked: { root.typeSelected(modelData.type); root.close() }
+                        Layout.preferredHeight: 104
+                        onClicked: root.selectedType = modelData.type
                         contentItem: ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: 9
@@ -77,7 +77,7 @@ Dialog {
                             }
                             Label { text: modelData.desc; color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         }
-                        background: Rectangle { color: root.surface2; border.color: root.borderColor; border.width: 1; radius: 9 }
+                        background: Rectangle { color: root.selectedType === modelData.type ? (root.lightTheme ? "#EAF0FF" : "#1B2740") : root.surface2; border.color: root.selectedType === modelData.type ? root.accent : root.borderColor; border.width: root.selectedType === modelData.type ? 1.5 : 1; radius: 9 }
                     }
                 }
             }
@@ -112,7 +112,7 @@ Dialog {
                             }
                             Label { text: modelData.desc; color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         }
-                        background: Rectangle { color: root.surface2; border.color: hovered ? root.accent : root.borderColor; border.width: hovered ? 1.5 : 1; radius: 9 }
+                        background: Rectangle { color: root.selectedType === modelData.type ? (root.lightTheme ? "#EAF0FF" : "#1B2740") : root.surface2; border.color: root.selectedType === modelData.type || hovered ? root.accent : root.borderColor; border.width: root.selectedType === modelData.type || hovered ? 1.5 : 1; radius: 9 }
                     }
                 }
             }
@@ -144,10 +144,22 @@ Dialog {
                             }
                             Label { text: modelData.desc; color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         }
-                        background: Rectangle { color: modelData.type === "chain" ? (root.lightTheme ? "#EAF0FF" : "#1B2740") : root.surface2; border.color: modelData.type === "chain" ? root.accent : root.borderColor; border.width: modelData.type === "chain" ? 1.5 : 1; radius: 9 }
+                        background: Rectangle { color: root.selectedType === modelData.type ? (root.lightTheme ? "#EAF0FF" : "#1B2740") : root.surface2; border.color: root.selectedType === modelData.type ? root.accent : root.borderColor; border.width: root.selectedType === modelData.type ? 1.5 : 1; radius: 9 }
                     }
                 }
             }
         }
+    }
+    footer: DialogButtonBox {
+        standardButtons: DialogButtonBox.Cancel
+        Button {
+            text: "Next →"
+            highlighted: true
+            onClicked: {
+                root.typeSelected(root.selectedType)
+                root.accept()
+            }
+        }
+    }
     }
 }
