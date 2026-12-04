@@ -70,6 +70,7 @@
 #include <QRegularExpression>
 
 #include <QSpinBox>
+#include <QSlider>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
@@ -114,8 +115,15 @@ protected:
 };
 
 QPalette coreDeckPalette(const QString& theme) {
-    if(theme.compare(QStringLiteral("system"),Qt::CaseInsensitive)==0)
-        return QApplication::style()->standardPalette();
+    if(theme.compare(QStringLiteral("system"),Qt::CaseInsensitive)==0){
+        const QPalette systemPalette=QApplication::style()->standardPalette();
+        const bool systemLight=systemPalette.color(QPalette::Window).lightness()>=128;
+        QSettings settings;
+        QString preset=settings.value(systemLight?QStringLiteral("ui/lightPreset"):QStringLiteral("ui/darkPreset"),
+            systemLight?QStringLiteral("paper-light"):QStringLiteral("graphite")).toString();
+        if(preset==QStringLiteral("system")||preset.isEmpty())preset=systemLight?QStringLiteral("paper-light"):QStringLiteral("graphite");
+        return coreDeckPalette(preset);
+    }
 
     const bool light=theme.compare(QStringLiteral("light"),Qt::CaseInsensitive)==0 ||
         theme.compare(QStringLiteral("paper-light"),Qt::CaseInsensitive)==0 ||
@@ -343,10 +351,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QPushButton[navButton="true"]:hover{background:palette(button);color:palette(window-text);}
         QPushButton[navButton="true"][active="true"]{background:palette(alternate-base);border:1px solid palette(highlight);color:palette(highlight);}
     )STYLE");
-    const auto applyUiAppearance=[this,baseStyleSheet](const QString& density,int fontScale){
-        QString style=baseStyleSheet;fontScale=qBound(80,fontScale,130);
+    const auto applyUiAppearance=[this,baseStyleSheet](const QString& density,int fontScale,const QString& uiFont,const QString& codeFont,int radius){
+        QString style=baseStyleSheet;fontScale=qBound(80,fontScale,140);radius=qBound(0,radius,20);
+        style.replace(QStringLiteral("\"Inter\""),QStringLiteral("\"%1\"").arg(uiFont));
         style.replace(QStringLiteral("font-size:9pt"),QStringLiteral("font-size:%1pt").arg(9.0*fontScale/100.0,0,'f',1));
         style.replace(QStringLiteral("font-size:8pt"),QStringLiteral("font-size:%1pt").arg(8.0*fontScale/100.0,0,'f',1));
+        style.replace(QStringLiteral("border-radius:12px"),QStringLiteral("border-radius:%1px").arg(radius));
         if(density==QStringLiteral("compact")){
             style.replace(QStringLiteral("padding:7px 12px"),QStringLiteral("padding:4px 8px"));
             style.replace(QStringLiteral("padding:7px 8px"),QStringLiteral("padding:4px 6px"));
@@ -355,10 +365,22 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
             style.replace(QStringLiteral("padding:6px 9px"),QStringLiteral("padding:4px 6px"));
             style.replace(QStringLiteral("padding:9px 8px"),QStringLiteral("padding:6px 6px"));
             style.replace(QStringLiteral("padding:7px 9px"),QStringLiteral("padding:5px 7px"));
+        }else if(density==QStringLiteral("spacious")){
+            style.replace(QStringLiteral("padding:7px 12px"),QStringLiteral("padding:12px 18px"));
+            style.replace(QStringLiteral("padding:7px 8px"),QStringLiteral("padding:10px 12px"));
+            style.replace(QStringLiteral("padding:7px;"),QStringLiteral("padding:10px;"));
+            style.replace(QStringLiteral("padding:8px 14px"),QStringLiteral("padding:12px 18px"));
         }
         setStyleSheet(style);
+        const QFont editorFont(codeFont,10);
+        for(auto* editor:findChildren<QPlainTextEdit*>())editor->setFont(editorFont);
     };
-    applyUiAppearance(themeSettings.value(QStringLiteral("ui/density"),QStringLiteral("comfortable")).toString(),themeSettings.value(QStringLiteral("ui/fontScale"),100).toInt());
+    QSettings initialAppearanceSettings;
+    applyUiAppearance(initialAppearanceSettings.value(QStringLiteral("ui/density"),QStringLiteral("comfortable")).toString(),
+        initialAppearanceSettings.value(QStringLiteral("ui/fontScale"),100).toInt(),
+        initialAppearanceSettings.value(QStringLiteral("ui/fontFamily"),QStringLiteral("Inter")).toString(),
+        initialAppearanceSettings.value(QStringLiteral("ui/codeFont"),QStringLiteral("JetBrains Mono")).toString(),
+        initialAppearanceSettings.value(QStringLiteral("ui/cornerRadius"),12).toInt());
 
     const QString dataDirectory=StoragePaths::dataDirectory();
     if(!QDir().mkpath(dataDirectory)) {
@@ -412,14 +434,14 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(addProfileAction,&QAction::triggered,this,[this]{addProfile();});connect(editProfileAction,&QAction::triggered,this,[this]{
         if(workspaceTabs_&&workspaceTabs_->currentIndex()==2&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0){
             const QString id=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();
-            for(int i=9;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);break;}
+            for(int i=10;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);break;}
         }
         editSelectedProfile();
     });
     connect(deleteProfileAction,&QAction::triggered,this,[this]{
         if(workspaceTabs_&&workspaceTabs_->currentIndex()==2&&profilesOverviewTable_&&profilesOverviewTable_->currentRow()>=0){
             const QString id=profilesOverviewTable_->item(profilesOverviewTable_->currentRow(),0)->data(Qt::UserRole).toString();
-            for(int i=8;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);break;}
+            for(int i=10;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);break;}
         }
         deleteSelectedProfile();
     });connect(addServerAction,&QAction::triggered,this,[this]{addServer();});connect(editServerAction,&QAction::triggered,this,[this]{editSelectedServer();});connect(importAction,&QAction::triggered,this,[this]{importServerLinks();});connect(removeServerAction,&QAction::triggered,this,[this]{removeSelectedServer();});
@@ -553,7 +575,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     for(auto* menu:orderedMenus)menuBar()->addMenu(menu);
 
     menuBar()->hide();
-    workspaceTabs_=new QTabWidget(this);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<9)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);const auto capabilities=profileContextCapabilities(profileRepository_.get(),activeProfileId());const auto actions=ui::addProfileContextActions(menu,capabilities.first,capabilities.second);const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==actions.open)return;else if(selected==actions.rename)editSelectedProfile();else if(selected==actions.remove)deleteSelectedProfile();else if(selected==actions.testServers)testAllServerLatencies(activeProfileId());else if(selected==actions.testTunnels)testAllServerTunnels(activeProfileId());else if(selected==actions.duplicate)duplicateSelectedProfile();else if(selected==actions.addServer)addServer();else if(selected==actions.refreshSubscriptions)refreshSubscriptions();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);const Instance* contextInstance=registry_.find(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString()));if(!contextInstance)return;const auto actions=ui::addInstanceContextActions(menu,*contextInstance);auto* start=actions.start;auto* stop=actions.stop;auto* restart=actions.restart;auto* edit=actions.edit;auto* duplicate=actions.duplicate;auto* logs=actions.logs;auto* dns=actions.dnsRouting;auto* autoStart=actions.autoStart;auto* remove=actions.remove;const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
+    workspaceTabs_=new QTabWidget(this);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<10)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);const auto capabilities=profileContextCapabilities(profileRepository_.get(),activeProfileId());const auto actions=ui::addProfileContextActions(menu,capabilities.first,capabilities.second);const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==actions.open)return;else if(selected==actions.rename)editSelectedProfile();else if(selected==actions.remove)deleteSelectedProfile();else if(selected==actions.testServers)testAllServerLatencies(activeProfileId());else if(selected==actions.testTunnels)testAllServerTunnels(activeProfileId());else if(selected==actions.duplicate)duplicateSelectedProfile();else if(selected==actions.addServer)addServer();else if(selected==actions.refreshSubscriptions)refreshSubscriptions();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);const Instance* contextInstance=registry_.find(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString()));if(!contextInstance)return;const auto actions=ui::addInstanceContextActions(menu,*contextInstance);auto* start=actions.start;auto* stop=actions.stop;auto* restart=actions.restart;auto* edit=actions.edit;auto* duplicate=actions.duplicate;auto* logs=actions.logs;auto* dns=actions.dnsRouting;auto* autoStart=actions.autoStart;auto* remove=actions.remove;const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
     auto* dashboardLayout=new QVBoxLayout(dashboardPage);
     dashboardLayout->setContentsMargins(28,32,28,32);
     dashboardLayout->setSpacing(16);
@@ -745,7 +767,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     connect(profilesOverviewTable_,&QTableWidget::cellDoubleClicked,this,[this](int row,int){
         if(row<0||!profilesOverviewTable_->item(row,0))return;
         const QString id=profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString();
-        for(int i=8;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);return;}
+        for(int i=10;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);return;}
     });
     auto* profileActions=new QHBoxLayout;
     auto* openProfileButton=new QPushButton(QStringLiteral("Open Profile"),profilesPage);
@@ -760,7 +782,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         const int row=profilesOverviewTable_?profilesOverviewTable_->currentRow():-1;
         if(row<0||!profilesOverviewTable_->item(row,0))return false;
         const QString id=profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString();
-        for(int i=8;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);return true;}
+        for(int i=10;i<workspaceTabs_->count();++i)if(workspaceTabs_->widget(i)->property("profileId").toString()==id){workspaceTabs_->setCurrentIndex(i);return true;}
         return false;
     };
     connect(duplicateProfileButton,&QPushButton::clicked,this,[this,activateProfileSelection]{if(activateProfileSelection())duplicateSelectedProfile();});
@@ -1020,10 +1042,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     appHeading->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;letter-spacing:1px;color:palette(text);padding:10px 8px 2px;"));
     sidebarLayout->addWidget(appHeading);
     addNavigationButton(QStringLiteral("Settings"),QStringLiteral("navSettings"),[this]{workspaceTabs_->setCurrentIndex(7);});
-    addNavigationButton(QStringLiteral("Appearance"),QStringLiteral("navAppearance"),[this]{
-        workspaceTabs_->setCurrentIndex(7);
-        if(auto* sections=findChild<QTabWidget*>(QStringLiteral("settingsSections")))sections->setCurrentIndex(0);
-    });
+    addNavigationButton(QStringLiteral("Appearance"),QStringLiteral("navAppearance"),[this]{workspaceTabs_->setCurrentIndex(9);});
 
     sidebarLayout->addStretch();
     auto* bulkButtons=new QHBoxLayout;
@@ -1064,7 +1083,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         if(auto* submenu=sidebar->findChild<QListWidget*>(QStringLiteral("profilesSidebarSubmenu"))){
             submenu->clearSelection();
             QUuid selectedProfile;
-            if(index>=8&&workspaceTabs_->currentWidget())selectedProfile=QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());
+            if(index>=10&&workspaceTabs_->currentWidget())selectedProfile=QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());
             else if(index==3&&workspaceTabs_->currentWidget())selectedProfile=QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());
             if(!selectedProfile.isNull())for(int row=0;row<submenu->count();++row)if(submenu->item(row)->data(Qt::UserRole).toString()==selectedProfile.toString(QUuid::WithoutBraces)){submenu->setCurrentRow(row);break;}
         }
@@ -1142,7 +1161,14 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         layout->addWidget(heading);layout->addWidget(detail);target->addWidget(card);return layout;
     };
     auto [appearancePage,appearancePageLayout]=makeSection(QStringLiteral("Appearance"));
-    auto* appearanceLayout=makeSettingsCard(appearancePage,appearancePageLayout,QStringLiteral("Theme presets"),QStringLiteral("Choose Graphite, Midnight Navy, OLED Black, Paper Light or Sand Light. Follow system uses the operating-system palette."));
+    appearancePage->setObjectName(QStringLiteral("appearancePage"));
+    auto* appearanceTitle=new QLabel(QStringLiteral("Appearance"),appearancePage);
+    appearanceTitle->setStyleSheet(QStringLiteral("font-size:26px;font-weight:700;color:palette(window-text);"));
+    auto* appearanceSubtitle=new QLabel(QStringLiteral("Theme, accent, density and typography. Changes apply immediately."),appearancePage);
+    appearanceSubtitle->setStyleSheet(QStringLiteral("font-size:13px;color:palette(text);"));
+    appearancePageLayout->addWidget(appearanceTitle);
+    appearancePageLayout->addWidget(appearanceSubtitle);
+    auto* appearanceLayout=makeSettingsCard(appearancePage,appearancePageLayout,QStringLiteral("Theme presets"),QStringLiteral("Choose a neutral palette. Accent color is configured independently."));
     auto* themeChoice=new QComboBox(appearancePage);themeChoice->setObjectName(QStringLiteral("themeChoice"));
     themeChoice->addItem(QStringLiteral("Follow system"),QStringLiteral("system"));
     themeChoice->addItem(QStringLiteral("Graphite"),QStringLiteral("graphite"));
@@ -1153,11 +1179,61 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     QSettings appearanceSettings;QString activeTheme=appearanceSettings.value(QStringLiteral("ui/theme"),QStringLiteral("graphite")).toString();
     if(activeTheme==QStringLiteral("dark"))activeTheme=QStringLiteral("graphite");
     if(activeTheme==QStringLiteral("light"))activeTheme=QStringLiteral("paper-light");
-    themeChoice->setCurrentIndex(qMax(0,themeChoice->findData(activeTheme)));appearanceLayout->addWidget(themeChoice);
-    connect(themeChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[themeChoice](int index){
-        const QString theme=themeChoice->itemData(index).toString();QSettings settings;settings.setValue(QStringLiteral("ui/theme"),theme);
+    themeChoice->setCurrentIndex(qMax(0,themeChoice->findData(activeTheme)));themeChoice->hide();
+    auto* themeCards=new QGridLayout;
+    QList<QPushButton*> themeCardButtons;
+    const QList<QPair<QString,QString>> themeOptions{
+        {QStringLiteral("Follow system"),QStringLiteral("system")},
+        {QStringLiteral("Graphite"),QStringLiteral("graphite")},
+        {QStringLiteral("Midnight Navy"),QStringLiteral("midnight-navy")},
+        {QStringLiteral("OLED Black"),QStringLiteral("oled-black")},
+        {QStringLiteral("Paper Light"),QStringLiteral("paper-light")},
+        {QStringLiteral("Sand Light"),QStringLiteral("sand-light")}
+    };
+    for(int i=0;i<themeOptions.size();++i){
+        auto* button=new QPushButton(themeOptions.at(i).first,appearancePage);
+        button->setCheckable(true);button->setMinimumSize(142,64);
+        button->setProperty("themeValue",themeOptions.at(i).second);
+        button->setStyleSheet(QStringLiteral(
+            "QPushButton{background:palette(alternate-base);border:1px solid palette(mid);border-radius:10px;text-align:left;padding:10px;font-weight:650;}"
+            "QPushButton:checked{background:palette(button);border:2px solid palette(highlight);color:palette(link);}"
+        ));
+        themeCardButtons.append(button);themeCards->addWidget(button,i/3,i%3);
+        connect(button,&QPushButton::clicked,this,[themeChoice,button]{themeChoice->setCurrentIndex(themeChoice->findData(button->property("themeValue").toString()));});
+    }
+    appearanceLayout->addLayout(themeCards);
+    auto* tokenCard=makeSettingsCard(appearancePage,appearancePageLayout,QStringLiteral("Theme tokens"),QStringLiteral("Export the active palette or import a saved CoreDeck theme."));
+    auto* themeTokensView=new QPlainTextEdit(appearancePage);themeTokensView->setReadOnly(true);
+    themeTokensView->setMaximumHeight(150);themeTokensView->setLineWrapMode(QPlainTextEdit::NoWrap);
+    themeTokensView->setFont(QFont(QStringLiteral("JetBrains Mono"),9));
+    tokenCard->addWidget(themeTokensView);
+    const auto refreshThemeTokens=[themeTokensView,themeChoice]{
+        const QPalette p=QApplication::palette();
+        QJsonObject tokens{
+            {QStringLiteral("theme"),themeChoice->currentData().toString()},
+            {QStringLiteral("accent"),QSettings().value(QStringLiteral("ui/accent"),QStringLiteral("blue")).toString()},
+            {QStringLiteral("bg"),p.color(QPalette::Window).name()},
+            {QStringLiteral("side"),p.color(QPalette::Dark).name()},
+            {QStringLiteral("surface"),p.color(QPalette::Button).name()},
+            {QStringLiteral("surface2"),p.color(QPalette::AlternateBase).name()},
+            {QStringLiteral("sunken"),p.color(QPalette::Base).name()},
+            {QStringLiteral("borderStrong"),p.color(QPalette::Mid).name()},
+            {QStringLiteral("text"),p.color(QPalette::WindowText).name()},
+            {QStringLiteral("accentColor"),p.color(QPalette::Highlight).name()},
+            {QStringLiteral("accentText"),p.color(QPalette::Link).name()}
+        };
+        themeTokensView->setPlainText(QString::fromUtf8(QJsonDocument(tokens).toJson(QJsonDocument::Indented)));
+    };
+    connect(themeChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[themeChoice,themeCardButtons,refreshThemeTokens](int index){
+        const QString theme=themeChoice->itemData(index).toString();QSettings settings;
+        settings.setValue(QStringLiteral("ui/theme"),theme);
+        if(theme==QStringLiteral("paper-light")||theme==QStringLiteral("sand-light"))settings.setValue(QStringLiteral("ui/lightPreset"),theme);
+        else if(theme!=QStringLiteral("system"))settings.setValue(QStringLiteral("ui/darkPreset"),theme);
         QApplication::setPalette(coreDeckPalette(theme));
+        for(auto* card:themeCardButtons)card->setChecked(card->property("themeValue").toString()==theme);
+        refreshThemeTokens();
     });
+    for(auto* card:themeCardButtons)card->setChecked(card->property("themeValue").toString()==activeTheme);
     appearanceLayout->addWidget(new QLabel(QStringLiteral("Accent color"),appearancePage));
     auto* accentRow=new QHBoxLayout;
     const QList<QPair<QString,QString>> accentChoices{
@@ -1166,11 +1242,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         {QStringLiteral("rose"),QStringLiteral("#F06A8D")}
     };
     for(const auto& choice:accentChoices){
-        auto* swatch=new QPushButton(appearancePage);swatch->setFixedSize(34,34);swatch->setToolTip(choice.first);
-        swatch->setStyleSheet(QStringLiteral("QPushButton{background:%1;border:2px solid palette(mid);border-radius:17px;padding:0;}QPushButton:focus{border:3px solid palette(window-text);}").arg(choice.second));
-        connect(swatch,&QPushButton::clicked,this,[themeChoice,accent=choice.first]{
+        auto* swatch=new QPushButton(appearancePage);swatch->setFixedSize(44,44);swatch->setToolTip(choice.first);
+        swatch->setStyleSheet(QStringLiteral("QPushButton{background:%1;border:2px solid palette(mid);border-radius:22px;padding:0;}QPushButton:focus{border:3px solid palette(window-text);}").arg(choice.second));
+        connect(swatch,&QPushButton::clicked,this,[themeChoice,accent=choice.first,refreshThemeTokens]{
             QSettings settings;settings.setValue(QStringLiteral("ui/accent"),accent);
             QApplication::setPalette(coreDeckPalette(themeChoice->currentData().toString()));
+            refreshThemeTokens();
         });
         accentRow->addWidget(swatch);
     }
@@ -1181,22 +1258,66 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     densityChoice->addItem(QStringLiteral("Spacious"),QStringLiteral("spacious"));
     QSettings densitySettings;densityChoice->setCurrentIndex(qMax(0,densityChoice->findData(densitySettings.value(QStringLiteral("ui/density"),QStringLiteral("comfortable")).toString())));
     appearanceLayout->addWidget(new QLabel(QStringLiteral("Density"),appearancePage));appearanceLayout->addWidget(densityChoice);
-    auto* fontScaleChoice=new QComboBox(appearancePage);fontScaleChoice->setObjectName(QStringLiteral("uiFontScaleChoice"));
-    for(const int scale:{80,90,100,110,120,130,140})fontScaleChoice->addItem(QStringLiteral("%1%").arg(scale),scale);
-    QSettings fontSettings;fontScaleChoice->setCurrentIndex(qMax(0,fontScaleChoice->findData(fontSettings.value(QStringLiteral("ui/fontScale"),100).toInt())));
-    appearanceLayout->addWidget(new QLabel(QStringLiteral("UI scale"),appearancePage));appearanceLayout->addWidget(fontScaleChoice);
-    const auto persistAppearance=[densityChoice,fontScaleChoice,applyUiAppearance]{
-        QSettings settings;settings.setValue(QStringLiteral("ui/density"),densityChoice->currentData().toString());
-        settings.setValue(QStringLiteral("ui/fontScale"),fontScaleChoice->currentData().toInt());
-        applyUiAppearance(densityChoice->currentData().toString(),fontScaleChoice->currentData().toInt());
+    auto* uiFontChoice=new QComboBox(appearancePage);uiFontChoice->addItems({QStringLiteral("Inter"),QStringLiteral("System UI"),QStringLiteral("Noto Sans"),QStringLiteral("Vazirmatn")});
+    uiFontChoice->setCurrentText(appearanceSettings.value(QStringLiteral("ui/fontFamily"),QStringLiteral("Inter")).toString());
+    appearanceLayout->addWidget(new QLabel(QStringLiteral("UI font"),appearancePage));appearanceLayout->addWidget(uiFontChoice);
+    auto* codeFontChoice=new QComboBox(appearancePage);codeFontChoice->addItems({QStringLiteral("JetBrains Mono"),QStringLiteral("Cascadia Code"),QStringLiteral("Monospace")});
+    codeFontChoice->setCurrentText(appearanceSettings.value(QStringLiteral("ui/codeFont"),QStringLiteral("JetBrains Mono")).toString());
+    appearanceLayout->addWidget(new QLabel(QStringLiteral("Code font"),appearancePage));appearanceLayout->addWidget(codeFontChoice);
+    auto* fontScaleSlider=new QSlider(Qt::Horizontal,appearancePage);fontScaleSlider->setRange(80,140);fontScaleSlider->setSingleStep(10);fontScaleSlider->setPageStep(10);
+    fontScaleSlider->setValue(appearanceSettings.value(QStringLiteral("ui/fontScale"),100).toInt());
+    auto* fontScaleLabel=new QLabel(QStringLiteral("%1%").arg(fontScaleSlider->value()),appearancePage);
+    appearanceLayout->addWidget(new QLabel(QStringLiteral("UI scale"),appearancePage));
+    auto* scaleRow=new QHBoxLayout;scaleRow->addWidget(fontScaleSlider,1);scaleRow->addWidget(fontScaleLabel);appearanceLayout->addLayout(scaleRow);
+    auto* radiusSlider=new QSlider(Qt::Horizontal,appearancePage);radiusSlider->setRange(0,20);
+    radiusSlider->setValue(appearanceSettings.value(QStringLiteral("ui/cornerRadius"),12).toInt());
+    auto* radiusLabel=new QLabel(QString::number(radiusSlider->value())+QStringLiteral(" px"),appearancePage);
+    appearanceLayout->addWidget(new QLabel(QStringLiteral("Corner radius"),appearancePage));
+    auto* radiusRow=new QHBoxLayout;radiusRow->addWidget(radiusSlider,1);radiusRow->addWidget(radiusLabel);appearanceLayout->addLayout(radiusRow);
+    const auto persistAppearance=[densityChoice,uiFontChoice,codeFontChoice,fontScaleSlider,radiusSlider,fontScaleLabel,radiusLabel,applyUiAppearance]{
+        QSettings settings;
+        settings.setValue(QStringLiteral("ui/density"),densityChoice->currentData().toString());
+        settings.setValue(QStringLiteral("ui/fontScale"),fontScaleSlider->value());
+        settings.setValue(QStringLiteral("ui/fontFamily"),uiFontChoice->currentText());
+        settings.setValue(QStringLiteral("ui/codeFont"),codeFontChoice->currentText());
+        settings.setValue(QStringLiteral("ui/cornerRadius"),radiusSlider->value());
+        fontScaleLabel->setText(QStringLiteral("%1%").arg(fontScaleSlider->value()));
+        radiusLabel->setText(QString::number(radiusSlider->value())+QStringLiteral(" px"));
+        applyUiAppearance(densityChoice->currentData().toString(),fontScaleSlider->value(),uiFontChoice->currentText(),codeFontChoice->currentText(),radiusSlider->value());
     };
     connect(densityChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[persistAppearance](int){persistAppearance();});
-    connect(fontScaleChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[persistAppearance](int){persistAppearance();});
+    connect(uiFontChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[persistAppearance](int){persistAppearance();});
+    connect(codeFontChoice,qOverload<int>(&QComboBox::currentIndexChanged),this,[persistAppearance](int){persistAppearance();});
+    connect(fontScaleSlider,&QSlider::valueChanged,this,[persistAppearance](int){persistAppearance();});
+    connect(radiusSlider,&QSlider::valueChanged,this,[persistAppearance](int){persistAppearance();});
     auto* previewCard=new QFrame(appearancePage);previewCard->setObjectName(QStringLiteral("summaryCard"));
     auto* previewLayout=new QVBoxLayout(previewCard);previewLayout->setContentsMargins(14,12,14,12);
     previewLayout->addWidget(new QLabel(QStringLiteral("LIVE PREVIEW  ·  CoreDeck"),previewCard));
     auto* previewButton=new QPushButton(QStringLiteral("Start instance"),previewCard);previewButton->setObjectName(QStringLiteral("primaryButton"));
     previewLayout->addWidget(previewButton);appearancePageLayout->addWidget(previewCard);
+    auto* themeExportButton=new QPushButton(QStringLiteral("Export .json"),appearancePage);
+    auto* themeImportButton=new QPushButton(QStringLiteral("Import theme…"),appearancePage);
+    auto* themeFileRow=new QHBoxLayout;themeFileRow->addWidget(themeExportButton);themeFileRow->addWidget(themeImportButton);themeFileRow->addStretch();
+    appearancePageLayout->addLayout(themeFileRow);
+    connect(themeExportButton,&QPushButton::clicked,this,[themeTokensView]{
+        const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Export theme"),QStringLiteral("coredeck-theme.json"),QStringLiteral("JSON files (*.json)"));
+        if(path.isEmpty())return;QSaveFile file(path);const QByteArray bytes=themeTokensView->toPlainText().toUtf8();
+        if(!file.open(QIODevice::WriteOnly)||file.write(bytes)!=bytes.size()||!file.commit())QMessageBox::warning(this,QStringLiteral("Export failed"),file.errorString());
+    });
+    connect(themeImportButton,&QPushButton::clicked,this,[this,themeChoice,refreshThemeTokens]{
+        const QString path=QFileDialog::getOpenFileName(this,QStringLiteral("Import theme"),QString(),QStringLiteral("JSON files (*.json)"));
+        if(path.isEmpty())return;QFile file(path);if(!file.open(QIODevice::ReadOnly)){QMessageBox::warning(this,QStringLiteral("Import failed"),file.errorString());return;}
+        QJsonParseError error;const auto doc=QJsonDocument::fromJson(file.readAll(),&error);
+        if(error.error!=QJsonParseError::NoError||!doc.isObject()){QMessageBox::warning(this,QStringLiteral("Invalid theme"),error.errorString());return;}
+        const QJsonObject object=doc.object();const QString theme=object.value(QStringLiteral("theme")).toString(QStringLiteral("graphite"));
+        const QString accent=object.value(QStringLiteral("accent")).toString(QStringLiteral("blue"));
+        const QStringList validThemes{QStringLiteral("system"),QStringLiteral("graphite"),QStringLiteral("midnight-navy"),QStringLiteral("oled-black"),QStringLiteral("paper-light"),QStringLiteral("sand-light")};
+        const QStringList validAccents{QStringLiteral("blue"),QStringLiteral("teal"),QStringLiteral("violet"),QStringLiteral("amber"),QStringLiteral("rose")};
+        if(!validThemes.contains(theme)||!validAccents.contains(accent)){QMessageBox::warning(this,QStringLiteral("Invalid theme"),QStringLiteral("Theme or accent value is not supported."));return;}
+        QSettings settings;settings.setValue(QStringLiteral("ui/accent"),accent);
+        themeChoice->setCurrentIndex(themeChoice->findData(theme));
+        QApplication::setPalette(coreDeckPalette(theme));refreshThemeTokens();
+    });
     appearancePageLayout->addStretch();
 
     auto [generalPage,generalPageLayout]=makeSection(QStringLiteral("General"));
@@ -1316,6 +1437,9 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     configBody->addWidget(validationCard);
     configLayout->addLayout(configBody,1);
     workspaceTabs_->addTab(configPage,QStringLiteral("Config Editor"));
+    settingsSections->removeTab(settingsSections->indexOf(appearancePage));
+    appearancePage->setParent(workspaceTabs_);
+    workspaceTabs_->addTab(appearancePage,QStringLiteral("Appearance"));
     connect(configEditorInstanceSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){refreshConfigEditor();});
     connect(configEditorModeSelector_,qOverload<int>(&QComboBox::currentIndexChanged),this,[this](int){
         if(configEditorModeSelector_&&configEditorModeSelector_->currentData().toString()==QStringLiteral("raw")){
@@ -1350,6 +1474,12 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         }
     });
 
+    applyUiAppearance(QSettings().value(QStringLiteral("ui/density"),QStringLiteral("comfortable")).toString(),
+        QSettings().value(QStringLiteral("ui/fontScale"),100).toInt(),
+        QSettings().value(QStringLiteral("ui/fontFamily"),QStringLiteral("Inter")).toString(),
+        QSettings().value(QStringLiteral("ui/codeFont"),QStringLiteral("JetBrains Mono")).toString(),
+        QSettings().value(QStringLiteral("ui/cornerRadius"),12).toInt());
+    refreshThemeTokens();
     refreshInstances();
     loadProfiles();
 }
@@ -1689,7 +1819,7 @@ void MainWindow::refreshInstances(){
                     if(profilesOverviewTable_->item(row,0)&&QUuid(profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString())==id){
                         profilesOverviewTable_->setCurrentCell(row,0);profilesOverviewTable_->selectRow(row);break;
                     }
-                for(int tab=9;tab<workspaceTabs_->count();++tab)
+                for(int tab=10;tab<workspaceTabs_->count();++tab)
                     if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==id){workspaceTabs_->setCurrentIndex(tab);return;}
             });
             connect(card,&QWidget::customContextMenuRequested,this,[this,card,id=profile.id](const QPoint& point){
@@ -1700,7 +1830,7 @@ void MainWindow::refreshInstances(){
                     if(profilesOverviewTable_->item(row,0)&&QUuid(profilesOverviewTable_->item(row,0)->data(Qt::UserRole).toString())==id){
                         profilesOverviewTable_->setCurrentCell(row,0);profilesOverviewTable_->selectRow(row);break;
                     }
-                for(int tab=8;tab<workspaceTabs_->count();++tab)
+                for(int tab=10;tab<workspaceTabs_->count();++tab)
                     if(QUuid(workspaceTabs_->widget(tab)->property("profileId").toString())==id){workspaceTabs_->setCurrentIndex(tab);break;}
                 if(chosen==actions.open)return;
                 if(chosen==actions.rename)editSelectedProfile();
@@ -1868,7 +1998,7 @@ void MainWindow::restoreData(){
     }
     if(!repository_->resetTransientStates()){QMessageBox::warning(this,QStringLiteral("Restore warning"),repository_->lastError());}
     registry_=InstanceRegistry{};for(const auto& item:repository_->all()){QString error;if(!registry_.add(item,&error))QMessageBox::warning(this,QStringLiteral("Invalid restored Instance"),error);}
-    for(int i=workspaceTabs_->count()-1;i>=9;--i){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();}
+    for(int i=workspaceTabs_->count()-1;i>=10;--i){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();}
     profileTables_.clear();profilePinnedLists_.clear();subscriptionTables_.clear();loadProfiles();refreshInstances();
     QMessageBox::information(this,QStringLiteral("Restore complete"),hasFullFiles?QStringLiteral("Complete backup restored. Previous database and file safety copies: %1").arg(safety):QStringLiteral("Database backup restored. Previous database safety copy: %1").arg(safety));
 }
@@ -2231,7 +2361,7 @@ void MainWindow::deleteSelectedProfile(){
     QSettings confirmations;if(confirmations.value(QStringLiteral("general/confirmDestructive"),true).toBool()&&QMessageBox::question(this,QStringLiteral("Delete Profile"),QStringLiteral("Delete this Profile and all of its servers and subscriptions?"))!=QMessageBox::Yes)return;
     if(!profileRepository_->removeProfile(id)){QMessageBox::warning(this,QStringLiteral("Cannot delete Profile"),profileRepository_->lastError());return;}
     const QString key=id.toString(QUuid::WithoutBraces);profileTables_.remove(key);profilePinnedLists_.remove(key);subscriptionTables_.remove(key);profileServerEmptyStates_.remove(key);profileSubscriptionEmptyStates_.remove(key);profileServerSearches_.remove(key);profileSubscriptionSearches_.remove(key);
-    for(int i=8;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();break;}refreshInstances();
+    for(int i=10;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){QWidget* page=workspaceTabs_->widget(i);workspaceTabs_->removeTab(i);page->deleteLater();break;}refreshInstances();
 }
 
 void MainWindow::addProfileTab(const Profile& profile){
@@ -2392,7 +2522,7 @@ void MainWindow::editSelectedProfile(){
     const auto list=profileRepository_->profiles();const auto it=std::find_if(list.cbegin(),list.cend(),[&](const Profile& p){return p.id==id;});if(it==list.cend())return;
     bool ok=false;const QString name=QInputDialog::getText(this,QStringLiteral("Rename Profile"),QStringLiteral("Profile name:"),QLineEdit::Normal,it->name,&ok);if(!ok)return;
     Profile updated=*it;updated.name=name;if(!profileRepository_->saveProfile(updated)){QMessageBox::warning(this,QStringLiteral("Cannot rename Profile"),profileRepository_->lastError());return;}
-    for(int i=8;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){workspaceTabs_->setTabText(i,updated.name);if(auto* title=findChild<QLabel*>(QStringLiteral("profileTitle_%1").arg(id.toString(QUuid::WithoutBraces))))title->setText(updated.name);break;}refreshInstances();
+    for(int i=10;i<workspaceTabs_->count();++i)if(QUuid(workspaceTabs_->widget(i)->property("profileId").toString())==id){workspaceTabs_->setTabText(i,updated.name);if(auto* title=findChild<QLabel*>(QStringLiteral("profileTitle_%1").arg(id.toString(QUuid::WithoutBraces))))title->setText(updated.name);break;}refreshInstances();
 }
 
 QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->currentIndex()==0)return {};return QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());}
