@@ -4418,9 +4418,22 @@ QString MainWindow::recentEvents() const {
 QString MainWindow::currentTheme() const {
     return QSettings().value(QStringLiteral("ui/theme"), QStringLiteral("graphite")).toString();
 }
+QString MainWindow::currentAccent() const {
+    return QSettings().value(QStringLiteral("ui/accent"), QStringLiteral("blue")).toString();
+}
+void MainWindow::setAccentFromUi(const QString& accentValue) {
+    const QString accent = accentValue.trimmed().toLower();
+    static const QSet<QString> supported{QStringLiteral("blue"),QStringLiteral("teal"),QStringLiteral("violet"),QStringLiteral("amber"),QStringLiteral("rose")};
+    if (!supported.contains(accent)) return;
+    QSettings settings;
+    settings.setValue(QStringLiteral("ui/accent"), accent);
+    QApplication::setPalette(coreDeckPalette(currentTheme()));
+    refreshJsonHighlighters(this);
+    emit uiDataChanged();
+}
 void MainWindow::setThemeFromUi(const QString& themeValue) {
     const QString theme = themeValue.trimmed().toLower();
-    static const QSet<QString> supported{QStringLiteral("graphite"),QStringLiteral("midnight-navy"),QStringLiteral("light"),QStringLiteral("paper-light"),QStringLiteral("sand-light"),QStringLiteral("system")};
+    static const QSet<QString> supported{QStringLiteral("graphite"),QStringLiteral("midnight-navy"),QStringLiteral("oled-black"),QStringLiteral("light"),QStringLiteral("paper-light"),QStringLiteral("sand-light"),QStringLiteral("system")};
     if (!supported.contains(theme)) return;
     QSettings settings;
     settings.setValue(QStringLiteral("ui/theme"), theme);
