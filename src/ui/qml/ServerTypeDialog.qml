@@ -10,7 +10,7 @@ Dialog {
     height: Math.min(820, parent ? parent.height - 40 : 820)
     title: "Add Server"
     signal typeSelected(string type)
-    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
+    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
     readonly property color surface: lightTheme ? "#FFFFFF" : "#12161D"
     readonly property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
     readonly property color borderColor: lightTheme ? "#E1E5EB" : "#222934"
