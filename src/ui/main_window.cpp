@@ -113,38 +113,48 @@ protected:
 QPalette coreDeckPalette(const QString& theme) {
     if(theme.compare(QStringLiteral("system"),Qt::CaseInsensitive)==0)
         return QApplication::style()->standardPalette();
-    QPalette palette=QApplication::palette();
+
     const bool dark=theme.compare(QStringLiteral("light"),Qt::CaseInsensitive)!=0;
+    QPalette palette=QApplication::palette();
+    const auto set=[&palette](QPalette::ColorRole role,const char* value){
+        palette.setColor(role,QColor(QString::fromLatin1(value)));
+    };
     if(dark){
-        palette.setColor(QPalette::Window,QColor("#0b0e14"));
-        palette.setColor(QPalette::WindowText,QColor("#e5eaf2"));
-        palette.setColor(QPalette::Base,QColor("#0d121a"));
-        palette.setColor(QPalette::AlternateBase,QColor("#151c26"));
-        palette.setColor(QPalette::Text,QColor("#e5eaf2"));
-        palette.setColor(QPalette::Button,QColor("#202a37"));
-        palette.setColor(QPalette::ButtonText,QColor("#dfe6ef"));
-        palette.setColor(QPalette::Highlight,QColor("#315f9e"));
-        palette.setColor(QPalette::HighlightedText,QColor("#ffffff"));
-        palette.setColor(QPalette::Mid,QColor("#39485a"));
-        palette.setColor(QPalette::Dark,QColor("#10161f"));
-        palette.setColor(QPalette::Light,QColor("#45566b"));
-        palette.setColor(QPalette::ToolTipBase,QColor("#171e29"));
-        palette.setColor(QPalette::ToolTipText,QColor("#e5eaf2"));
+        // CoreDeck Graphite tokens from the approved redesign specification.
+        set(QPalette::Window,"#0B0E13");
+        set(QPalette::WindowText,"#E6EAF0");
+        set(QPalette::Base,"#0B0E13");
+        set(QPalette::AlternateBase,"#171C24");
+        set(QPalette::Text,"#E6EAF0");
+        set(QPalette::Button,"#171C24");
+        set(QPalette::ButtonText,"#E6EAF0");
+        set(QPalette::Highlight,"#5B8CFF");
+        set(QPalette::HighlightedText,"#0B0E13");
+        set(QPalette::Mid,"#2A313C");
+        set(QPalette::Dark,"#0E1218");
+        set(QPalette::Light,"#222934");
+        set(QPalette::ToolTipBase,"#12161D");
+        set(QPalette::ToolTipText,"#E6EAF0");
+        set(QPalette::Link,"#8FB0FF");
+        set(QPalette::LinkVisited,"#9B7BFF");
     }else{
-        palette.setColor(QPalette::Window,QColor("#f1f3f6"));
-        palette.setColor(QPalette::WindowText,QColor("#263449"));
-        palette.setColor(QPalette::Base,QColor("#ffffff"));
-        palette.setColor(QPalette::AlternateBase,QColor("#e3eaf3"));
-        palette.setColor(QPalette::Text,QColor("#263449"));
-        palette.setColor(QPalette::Button,QColor("#d8e2ee"));
-        palette.setColor(QPalette::ButtonText,QColor("#263449"));
-        palette.setColor(QPalette::Highlight,QColor("#386fb3"));
-        palette.setColor(QPalette::HighlightedText,QColor("#ffffff"));
-        palette.setColor(QPalette::Mid,QColor("#b7c4d4"));
-        palette.setColor(QPalette::Dark,QColor("#c6d1df"));
-        palette.setColor(QPalette::Light,QColor("#ffffff"));
-        palette.setColor(QPalette::ToolTipBase,QColor("#ffffff"));
-        palette.setColor(QPalette::ToolTipText,QColor("#263449"));
+        // Paper Light tokens from the approved redesign specification.
+        set(QPalette::Window,"#F4F6F9");
+        set(QPalette::WindowText,"#12161D");
+        set(QPalette::Base,"#F7F8FA");
+        set(QPalette::AlternateBase,"#F0F2F5");
+        set(QPalette::Text,"#12161D");
+        set(QPalette::Button,"#F0F2F5");
+        set(QPalette::ButtonText,"#12161D");
+        set(QPalette::Highlight,"#2F6BEF");
+        set(QPalette::HighlightedText,"#FFFFFF");
+        set(QPalette::Mid,"#CDD3DB");
+        set(QPalette::Dark,"#E1E5EB");
+        set(QPalette::Light,"#FFFFFF");
+        set(QPalette::ToolTipBase,"#FFFFFF");
+        set(QPalette::ToolTipText,"#12161D");
+        set(QPalette::Link,"#2556CC");
+        set(QPalette::LinkVisited,"#6A4BD8");
     }
     return palette;
 }

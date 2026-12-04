@@ -4,9 +4,9 @@
 
 namespace coredeck::dashboard {
 
-inline constexpr int cardHeight = 184;
-inline constexpr int minimumCardWidth = 270;
-inline constexpr int maximumCardWidth = 340;
+inline constexpr int cardHeight = 280;
+inline constexpr int minimumCardWidth = 300;
+inline constexpr int maximumCardWidth = 380;
 inline constexpr int gridSpacing = 12;
 inline constexpr int maximumColumns = 4;
 
