@@ -4534,6 +4534,7 @@ QVariantMap MainWindow::selectedInstanceData() const {
     item.insert(QStringLiteral("name"), instance->name);
     item.insert(QStringLiteral("core"), coreTypeName(instance->coreType));
     item.insert(QStringLiteral("profileId"), instance->profileId.toString(QUuid::WithoutBraces));
+    item.insert(QStringLiteral("serverId"), instance->serverId.toString(QUuid::WithoutBraces));
     item.insert(QStringLiteral("socksPort"), instance->socksPort);
     item.insert(QStringLiteral("httpPort"), instance->httpPort);
     item.insert(QStringLiteral("autoStart"), instance->autoStart);
@@ -4718,7 +4719,7 @@ void MainWindow::selectInstanceFromUi(const QString& value) {
         }
     emit uiDataChanged();
 }
-bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString& nameValue, const QString& profileValue, const QString& coreValue, int socksPort, int httpPort, bool autoStart) {
+bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString& nameValue, const QString& profileValue, const QString& serverValue, const QString& coreValue, int socksPort, int httpPort, bool autoStart) {
     const QUuid id(value);
     const Instance* current = registry_.find(id);
     if (!current || !repository_) return false;
@@ -4741,6 +4742,19 @@ bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString&
             return false;
         }
     }
+    const QUuid serverId(serverValue);
+    if (!serverId.isNull()) {
+        if (profileId.isNull() || !profileRepository_) {
+            QMessageBox::warning(this, QStringLiteral("Invalid outbound"), QStringLiteral("Select a Profile before assigning an outbound server."));
+            return false;
+        }
+        const auto servers = profileRepository_->servers(profileId);
+        const auto selected = std::find_if(servers.cbegin(), servers.cend(), [&](const Server& server) { return server.id == serverId; });
+        if (selected == servers.cend() || !selected->enabled) {
+            QMessageBox::warning(this, QStringLiteral("Invalid outbound"), QStringLiteral("The selected outbound is missing, disabled or belongs to another Profile."));
+            return false;
+        }
+    }
     for (const auto& other : registry_.all()) {
         if (other.id == id) continue;
         if (other.socksPort == socksPort || other.socksPort == httpPort || other.httpPort == socksPort || other.httpPort == httpPort) {
@@ -4756,10 +4770,8 @@ bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString&
     updated.socksPort = static_cast<quint16>(socksPort);
     updated.httpPort = static_cast<quint16>(httpPort);
     updated.autoStart = autoStart;
-    if (updated.profileId != original.profileId) {
-        updated.serverId = {};
-        updated.chainServerIds.clear();
-    }
+    updated.serverId = serverId;
+    if (updated.profileId != original.profileId) updated.chainServerIds.clear();
     QString error;
     if (!registry_.update(updated, &error) || !repository_->save(updated)) {
         registry_.update(original, nullptr);
@@ -4773,6 +4785,14 @@ bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString&
     return true;
 }
 
+void MainWindow::selectProfileForInstanceFromUi(const QString& profileValue) {
+    const QUuid profileId(profileValue);
+    if (!profileId.isNull() && profileRepository_) {
+        qmlSelectedProfileId_ = profileId;
+        refreshProfileServers(profileId);
+        emit uiDataChanged();
+    }
+}
 void MainWindow::editInstanceFromUi(const QString& value) { selectInstanceFromUi(value); editSelectedInstance(); emit uiDataChanged(); }
 void MainWindow::duplicateInstanceFromUi(const QString& value) { selectInstanceFromUi(value); duplicateSelectedInstance(); emit uiDataChanged(); }
 void MainWindow::removeInstanceFromUi(const QString& value) { selectInstanceFromUi(value); removeSelectedInstance(); emit uiDataChanged(); }
