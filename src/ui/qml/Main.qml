@@ -430,7 +430,13 @@ Item {
                                 }
                                 Item { Layout.fillWidth: true }
                                 Button { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
-                                ToolButton { text: "⋯"; onClicked: profileContextMenu.popup() }
+                                ToolButton {
+                                    text: "⋯"
+                                    onClicked: {
+                                        var point = mapToItem(window, width / 2, height / 2)
+                                        profileContextMenu.popup(point.x, point.y)
+                                    }
+                                }
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -498,9 +504,9 @@ Item {
                                     MouseArea {
                                         id: serverMouse
                                         anchors.fill: parent
-                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        acceptedButtons: Qt.RightButton
                                         hoverEnabled: true
-                                        z: -1
+                                        z: 2
                                         onClicked: function(mouse) {
                                             if (mouse.button === Qt.RightButton) {
                                                 var point = mapToItem(window, mouse.x, mouse.y)
