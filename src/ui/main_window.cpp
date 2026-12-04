@@ -4987,10 +4987,9 @@ bool MainWindow::saveInstanceSettingsFromUi(const QString& value, const QString&
     const Instance* current = registry_.find(id);
     if (!current || !repository_) return false;
     const bool wasRunning = current->state == InstanceState::Running;
-    if ((current->state == InstanceState::Starting || current->state == InstanceState::Stopping) ||
-        (wasRunning && !restartAfterSave)) {
-        QMessageBox::information(this, QStringLiteral("Instance is active"),
-            QStringLiteral("Use Save & restart instance to apply changed runtime settings."));
+    if (current->state == InstanceState::Starting || current->state == InstanceState::Stopping) {
+        QMessageBox::information(this, QStringLiteral("Instance is changing state"),
+            QStringLiteral("Wait for the Instance to finish starting or stopping before saving settings."));
         return false;
     }
     const QString name = nameValue.trimmed();
