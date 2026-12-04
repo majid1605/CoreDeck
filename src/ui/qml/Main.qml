@@ -817,7 +817,7 @@ Item {
                         Layout.fillHeight: true
                         spacing: 14
                         Rectangle {
-                            Layout.preferredWidth: 330
+                            Layout.preferredWidth: 396
                             Layout.fillHeight: true
                             radius: 12
                             color: card
@@ -858,7 +858,7 @@ Item {
                                                 Layout.fillWidth: true
                                                 spacing: 3
                                                 Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
-                                                Text { text: modelData.core + " · " + modelData.profile + " · " + modelData.server; color: textMuted; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
+                                                Text { text: modelData.core + " · " + modelData.server; color: textMuted; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
                                             }
                                             Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
                                         }
@@ -886,8 +886,8 @@ Item {
                                         Text { text: coreDeck.selectedInstanceData.core + " · " + coreDeck.selectedInstanceData.state; color: textMuted; font.pixelSize: 10 }
                                     }
                                     Item { Layout.fillWidth: true }
-                                    Button { text: "DNS & Routing"; onClicked: window.openDnsRouting(coreDeck.selectedInstanceId) }
-                                    Button { text: "View logs"; onClicked: coreDeck.viewInstanceLogsFromUi(coreDeck.selectedInstanceId) }
+                                    Button { text: "Open JSON"; onClicked: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, "generated"); configEditorText = coreDeck.configEditorJson } }
+                                    Button { text: "Restart"; visible: coreDeck.selectedInstanceData.running; onClicked: coreDeck.restartInstanceFromUi(coreDeck.selectedInstanceId) }
                                     Button { text: coreDeck.selectedInstanceData.running ? "Stop" : "Start"; onClicked: coreDeck.selectedInstanceData.running ? coreDeck.stopInstanceFromUi(coreDeck.selectedInstanceId) : coreDeck.startInstanceFromUi(coreDeck.selectedInstanceId) }
                                 }
                                 GridLayout {
@@ -939,11 +939,18 @@ Item {
                                     Item { Layout.fillWidth: true }
                                     Text { text: coreDeck.selectedInstanceData.running ? "Stop this Instance before editing its Core or ports." : "Ports are reserved independently for each Instance."; color: textMuted; font.pixelSize: 10 }
                                     Button {
-                                        text: "Save changes"
-                                        highlighted: true
-                                        enabled: !coreDeck.selectedInstanceData.running
+                                        text: "Save"
+                                        enabled: true
                                         onClicked: {
-                                            if (coreDeck.saveInstanceSettingsFromUi(coreDeck.selectedInstanceId, instanceNameField.text, profileField.currentValue || "", serverField.currentValue || "", coreField.currentText, Number(socksPortField.text), Number(httpPortField.text), autoStartField.checked))
+                                            if (coreDeck.saveInstanceSettingsFromUi(coreDeck.selectedInstanceId, instanceNameField.text, profileField.currentValue || "", serverField.currentValue || "", coreField.currentText, Number(socksPortField.text), Number(httpPortField.text), autoStartField.checked, false))
+                                                window.loadSelectedInstance()
+                                        }
+                                    }
+                                    Button {
+                                        text: "Save & restart"
+                                        highlighted: true
+                                        onClicked: {
+                                            if (coreDeck.saveInstanceSettingsFromUi(coreDeck.selectedInstanceId, instanceNameField.text, profileField.currentValue || "", serverField.currentValue || "", coreField.currentText, Number(socksPortField.text), Number(httpPortField.text), autoStartField.checked, true))
                                                 window.loadSelectedInstance()
                                         }
                                     }
