@@ -4807,6 +4807,39 @@ void MainWindow::openProfileFromUi(const QString& value) {
             break;
         }
 }
+QString MainWindow::importServerLinksFromUi(const QString& text) {
+    const QUuid profileId = qmlSelectedProfileId_;
+    if (profileId.isNull() || !profileRepository_)
+        return QStringLiteral("Open a Profile before importing servers.");
+    if (text.trimmed().isEmpty())
+        return QStringLiteral("Paste one or more share links first.");
+    ShareLinkParser parser;
+    const auto results = parser.parseMany(text, profileId);
+    int count = 0;
+    QStringList errors;
+    for (qsizetype i = 0; i < results.size(); ++i) {
+        const auto& result = results.at(i);
+        if (!result.server) {
+            errors.append(QStringLiteral("Line %1: %2").arg(i + 1).arg(result.error));
+            continue;
+        }
+        Server server = *result.server;
+        const QByteArray key = (server.protocol + QLatin1Char('|') + server.address + QLatin1Char('|') +
+            QString::number(server.port) + QLatin1Char('|') + server.settingsJson).toUtf8();
+        server.id = QUuid::createUuidV5(profileId, key);
+        if (!profileRepository_->saveServer(server)) {
+            errors.append(QStringLiteral("Line %1: %2").arg(i + 1).arg(profileRepository_->lastError()));
+            continue;
+        }
+        ++count;
+    }
+    refreshProfileServers(profileId);
+    refreshInstances();
+    emit uiDataChanged();
+    QString summary = QStringLiteral("Imported %1 server(s).").arg(count);
+    if (!errors.isEmpty()) summary += QStringLiteral("\n\n") + errors.join(QLatin1Char('\n'));
+    return summary;
+}
 void MainWindow::addServerFromUi(const QString& type) {
     if (type.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) addServer(QStringLiteral("chain"));
     else addServer(type);
