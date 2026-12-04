@@ -52,10 +52,16 @@ Item {
                 Rectangle { radius: 4; color: "#111923"; border.color: line; height: 24; width: 150
                     Text { anchors.centerIn: parent; text: "v0.1.0  ·  Multi-Instance Engine"; color: textMuted; font.pixelSize: 10 }
                 }
-                Item { Layout.fillWidth: true }
-                Rectangle { radius: 12; color: "#111923"; border.color: line; height: 25; width: 245
+                Item {
+                    Layout.fillWidth: true
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onPressed: coreDeck.startWindowDrag() }
+                }
+                Rectangle { radius: 12; color: "#111923"; border.color: line; height: 25; width: 210
                     Text { anchors.centerIn: parent; text: "●  Focused: CoreDeck"; color: textMuted; font.pixelSize: 10 }
                 }
+                ToolButton { text: "—"; onClicked: coreDeck.minimizeWindow() }
+                ToolButton { text: "□"; onClicked: coreDeck.toggleMaximizeWindow() }
+                ToolButton { text: "×"; onClicked: coreDeck.closeWindow() }
             }
         }
         RowLayout {
@@ -119,6 +125,23 @@ Item {
                             height: 30
                             onClicked: { pageName = modelData.name; coreDeck.openProfileFromUi(modelData.id) }
                             contentItem: Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
+                            Menu {
+                                id: profileMenu
+                                x: parent.width - width
+                                y: 0
+                                MenuItem { text: "Open Profile"; onTriggered: coreDeck.openProfileFromUi(modelData.id) }
+                                MenuItem { text: "Rename Profile"; onTriggered: coreDeck.renameProfileFromUi(modelData.id) }
+                                MenuItem { text: "Duplicate Profile"; onTriggered: coreDeck.duplicateProfileFromUi(modelData.id) }
+                                MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
+                                MenuSeparator {}
+                                MenuItem { text: "Delete Profile"; onTriggered: coreDeck.deleteProfileFromUi(modelData.id) }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.RightButton
+                                z: 2
+                                onClicked: function(mouse) { profileMenu.popup(mouse.x, mouse.y) }
+                            }
                         }
                     }
                     RowLayout { Button { text: "+ Profile"; Layout.fillWidth: true; onClicked: coreDeck.addProfileFromUi() } }
@@ -187,6 +210,11 @@ Item {
                             onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
                             onEditRequested: coreDeck.editInstanceFromUi(instanceData.id)
                             onAddServerRequested: serverTypeDialog.open()
+                            onDuplicateRequested: coreDeck.duplicateInstanceFromUi(instanceData.id)
+                            onRemoveRequested: coreDeck.removeInstanceFromUi(instanceData.id)
+                            onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(instanceData.id)
+                            onLogsRequested: coreDeck.viewInstanceLogsFromUi(instanceData.id)
+                            onDnsRequested: coreDeck.editInstanceDnsFromUi(instanceData.id)
                         }
                     }
                 }

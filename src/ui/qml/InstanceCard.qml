@@ -10,6 +10,11 @@ Rectangle {
     signal restartRequested()
     signal editRequested()
     signal addServerRequested()
+    signal duplicateRequested()
+    signal removeRequested()
+    signal autoStartRequested()
+    signal logsRequested()
+    signal dnsRequested()
     color: "#151e28"
     border.color: "#354655"
     radius: 7
@@ -54,5 +59,12 @@ Rectangle {
         MenuItem { text: "Start Instance"; enabled: !root.instanceData.running; onTriggered: root.startRequested() }
         MenuItem { text: "Stop Instance"; enabled: root.instanceData.running; onTriggered: root.stopRequested() }
         MenuItem { text: "Restart Instance"; onTriggered: root.restartRequested() }
+        MenuSeparator {}
+        MenuItem { text: "Duplicate Instance"; onTriggered: root.duplicateRequested() }
+        MenuItem { text: root.instanceData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: root.autoStartRequested() }
+        MenuItem { text: "DNS & Routing…"; onTriggered: root.dnsRequested() }
+        MenuItem { text: "View Logs"; onTriggered: root.logsRequested() }
+        MenuSeparator {}
+        MenuItem { text: "Remove Instance"; onTriggered: root.removeRequested() }
     }
 }

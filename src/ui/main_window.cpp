@@ -87,6 +87,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QQuickWidget>
+#include <QWindow>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QScrollArea>
@@ -327,7 +328,7 @@ private:QVector<qreal> download_,upload_;
 };
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
-    setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));resize(1280,820);setMinimumSize(760,560);
+    setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));setWindowFlag(Qt::FramelessWindowHint, true);resize(1280,820);setMinimumSize(760,560);
     QSettings themeSettings;
     const QString startupTheme=themeSettings.value(QStringLiteral("ui/theme"),QStringLiteral("dark")).toString();
     QApplication::setPalette(coreDeckPalette(startupTheme));
@@ -4328,6 +4329,19 @@ void MainWindow::selectInstanceFromUi(const QString& value) {
         }
 }
 void MainWindow::editInstanceFromUi(const QString& value) { selectInstanceFromUi(value); editSelectedInstance(); emit uiDataChanged(); }
+void MainWindow::duplicateInstanceFromUi(const QString& value) { selectInstanceFromUi(value); duplicateSelectedInstance(); emit uiDataChanged(); }
+void MainWindow::removeInstanceFromUi(const QString& value) { selectInstanceFromUi(value); removeSelectedInstance(); emit uiDataChanged(); }
+void MainWindow::toggleInstanceAutoStartFromUi(const QString& value) { selectInstanceFromUi(value); toggleAutoStart(); emit uiDataChanged(); }
+void MainWindow::viewInstanceLogsFromUi(const QString& value) { selectInstanceFromUi(value); viewSelectedInstanceLogs(); }
+void MainWindow::editInstanceDnsFromUi(const QString& value) { selectInstanceFromUi(value); editDnsRouting(); emit uiDataChanged(); }
+void MainWindow::renameProfileFromUi(const QString& value) { openProfileFromUi(value); editSelectedProfile(); emit uiDataChanged(); }
+void MainWindow::duplicateProfileFromUi(const QString& value) { openProfileFromUi(value); duplicateSelectedProfile(); emit uiDataChanged(); }
+void MainWindow::deleteProfileFromUi(const QString& value) { openProfileFromUi(value); deleteSelectedProfile(); emit uiDataChanged(); }
+void MainWindow::testProfileFromUi(const QString& value) { testAllServerLatencies(QUuid(value)); }
+void MainWindow::startWindowDrag() { if (windowHandle()) windowHandle()->startSystemMove(); }
+void MainWindow::minimizeWindow() { showMinimized(); }
+void MainWindow::toggleMaximizeWindow() { isMaximized() ? showNormal() : showMaximized(); }
+void MainWindow::closeWindow() { close(); }
 void MainWindow::openPageFromUi(int index) { if (workspaceTabs_ && index >= 0 && index < workspaceTabs_->count()) workspaceTabs_->setCurrentIndex(index); }
 void MainWindow::copySelectedServerFromUi() { copySelectedServer(); }
 void MainWindow::pasteServersFromUi() { pasteServers(); }
@@ -4336,6 +4350,8 @@ void MainWindow::openProfileFromUi(const QString& value) {
     const QUuid id(value);
     if (id.isNull() || !workspaceTabs_) return;
     qmlSelectedProfileId_ = id;
+    if (profilesOverviewTable_) for (int row = 0; row < profilesOverviewTable_->rowCount(); ++row)
+        if (profilesOverviewTable_->item(row, 0) && QUuid(profilesOverviewTable_->item(row, 0)->data(Qt::UserRole).toString()) == id) { profilesOverviewTable_->setCurrentCell(row, 0); profilesOverviewTable_->selectRow(row); break; }
     for (int i = 0; i < workspaceTabs_->count(); ++i)
         if (QUuid(workspaceTabs_->widget(i)->property("profileId").toString()) == id) {
             workspaceTabs_->setCurrentIndex(i);
