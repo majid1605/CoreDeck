@@ -917,9 +917,9 @@ Item {
             else serverEditorDialog.openForCreate(type)
         }
     }
-    ChainBuilderDialog { id: chainBuilderDialog }
-    ServerEditorDialog { id: serverEditorDialog }
-    LocalHopDialog { id: localHopDialog }
+    LocalHopDialog { id: localHopPopup }
+    ChainBuilderDialog { id: chainBuilderDialog; localHopDialog: localHopPopup }
+    ServerEditorDialog { id: serverEditorDialog; localHopDialog: localHopPopup }
     Connections {
         target: coreDeck
         function onUiDataChanged() {
