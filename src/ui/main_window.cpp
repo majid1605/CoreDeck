@@ -86,7 +86,6 @@
 #include <QToolBar>
 #include <QUrl>
 #include <QVBoxLayout>
-#include <QQuickWidget>
 #include <QWindow>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -1290,29 +1289,13 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     connect(startAllButton,&QPushButton::clicked,this,[this]{startAllInstances();});
     connect(stopAllButton,&QPushButton::clicked,this,[this]{stopAllInstances();});
     shellLayout->addWidget(sidebar);shellLayout->addWidget(workspaceTabs_,1);rootLayout->addWidget(body,1);setCentralWidget(shell);
-    // QML is the only production UI. Keep the existing widget-backed runtime
-    // adapters alive off-screen for backend compatibility, but never expose
-    // them as a fallback interface when the QML surface fails.
+    // The QML surface is hosted by QQuickView in main.cpp. This object keeps
+    // the C++ runtime/backend and legacy data adapters alive without exposing
+    // a second widget-based application window.
     QWidget* legacySurface = takeCentralWidget();
     if (legacySurface) { legacySurface->setParent(this); legacySurface->hide(); }
-    auto* quickSurface = new QQuickWidget(this);
-    quickSurface->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    quickSurface->rootContext()->setContextProperty(QStringLiteral("coreDeck"), this);
-    quickSurface->setSource(QUrl(QStringLiteral("qrc:/qt/qml/CoreDeck/Main.qml")));
-    connect(quickSurface, &QQuickWidget::statusChanged, this, [this](QQuickWidget::Status status) {
-        if (status != QQuickWidget::Error) return;
-        QMessageBox::critical(this, QStringLiteral("CoreDeck UI"),
-                              QStringLiteral("The QML interface could not be loaded. CoreDeck will close instead of opening a different UI."));
-        close();
-    });
     menuBar()->hide();
     statusBar()->hide();
-    setCentralWidget(quickSurface);
-    if (quickSurface->status() == QQuickWidget::Error) {
-        QMessageBox::critical(this, QStringLiteral("CoreDeck UI"),
-                              QStringLiteral("The QML interface could not be loaded. CoreDeck will close instead of opening a different UI."));
-        close();
-    }
     auto* runningStatus=new QLabel(QStringLiteral("0/0 Instances Running"),statusBar());
     runningStatus->setObjectName(QStringLiteral("statusRunning"));statusBar()->addPermanentWidget(runningStatus);
     auto* trafficStatus=new QLabel(QStringLiteral("↑ 0 KB/s   ↓ 0 KB/s"),statusBar());
@@ -5140,9 +5123,10 @@ bool MainWindow::deleteProfileFromUi(const QString& value) {
     return true;
 }
 void MainWindow::testProfileFromUi(const QString& value) { testAllServerLatencies(QUuid(value)); }
-void MainWindow::startWindowDrag() { if (windowHandle()) windowHandle()->startSystemMove(); }
+void MainWindow::setQmlWindow(QWindow* window) { qmlWindow_ = window; }
+void MainWindow::startWindowDrag() { if (qmlWindow_) qmlWindow_->startSystemMove(); }
 void MainWindow::startWindowResize(int edge) {
-    if (!windowHandle()) return;
+    if (!qmlWindow_) return;
     Qt::Edges edges;
     switch (edge) {
     case 0: edges = Qt::LeftEdge; break;
@@ -5155,11 +5139,11 @@ void MainWindow::startWindowResize(int edge) {
     case 7: edges = Qt::BottomEdge | Qt::RightEdge; break;
     default: return;
     }
-    windowHandle()->startSystemResize(edges);
+    qmlWindow_->startSystemResize(edges);
 }
-void MainWindow::minimizeWindow() { showMinimized(); }
-void MainWindow::toggleMaximizeWindow() { isMaximized() ? showNormal() : showMaximized(); }
-void MainWindow::closeWindow() { close(); }
+void MainWindow::minimizeWindow() { if (qmlWindow_) qmlWindow_->showMinimized(); }
+void MainWindow::toggleMaximizeWindow() { if (qmlWindow_) qmlWindow_->visibility() == QWindow::Maximized ? qmlWindow_->showNormal() : qmlWindow_->showMaximized(); }
+void MainWindow::closeWindow() { if (qmlWindow_) qmlWindow_->close(); QCoreApplication::quit(); }
 void MainWindow::openPageFromUi(int index) { if (workspaceTabs_ && index >= 0 && index < workspaceTabs_->count()) workspaceTabs_->setCurrentIndex(index); }
 void MainWindow::copySelectedServerFromUi() { copySelectedServer(); }
 void MainWindow::pasteServersFromUi() { pasteServers(); }
