@@ -81,11 +81,11 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 10
                             RowLayout { Text { text: "ACTIVE INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 9 } Item { Layout.fillWidth: true } Text { text: "RUNTIME"; color: textMuted; font.pixelSize: 8 } }
-                            ComboBox { Layout.fillWidth: true; model: coreDeck.instances; textRole: "name"; displayText: currentIndex >= 0 ? currentText : "No instances" }
+                            ComboBox { id: activeInstanceBox; Layout.fillWidth: true; model: coreDeck.instances; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No instances"; onActivated: coreDeck.selectInstanceFromUi(currentValue) }
                             Text { text: "SOCKS / HTTP local endpoints"; color: textMuted; font.pixelSize: 9 }
                             RowLayout {
-                                Button { text: "Start"; Layout.fillWidth: true; onClicked: if (coreDeck.instances.length) coreDeck.startInstanceFromUi(coreDeck.instances[0].id) }
-                                Button { text: "Stop"; Layout.fillWidth: true; onClicked: if (coreDeck.instances.length) coreDeck.stopInstanceFromUi(coreDeck.instances[0].id) }
+                                Button { text: "Start"; Layout.fillWidth: true; onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.startInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id) }
+                                Button { text: "Stop"; Layout.fillWidth: true; onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.stopInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id) }
                             }
                         }
                     }
@@ -99,6 +99,16 @@ Item {
                             onClicked: { pageName = modelData; coreDeck.openPageFromUi(modelData === "Instances" ? 1 : 0) }
                             contentItem: Text { text: modelData; color: highlighted ? accent : textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
                             background: Rectangle { radius: 4; color: highlighted ? "#1b2b3c" : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        }
+                    }
+                    Label { text: "INSTANCES"; color: textMuted; font.bold: true; font.pixelSize: 9; Layout.topMargin: 8 }
+                    Repeater {
+                        model: coreDeck.instances
+                        delegate: ItemDelegate {
+                            Layout.fillWidth: true
+                            height: 30
+                            onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id) }
+                            contentItem: Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; verticalAlignment: Text.AlignVCenter }
                         }
                     }
                     Label { text: "PROFILES"; color: textMuted; font.bold: true; font.pixelSize: 9; Layout.topMargin: 8 }
@@ -218,6 +228,8 @@ Item {
                             }
                             Menu {
                                 id: serverMenu
+                                x: parent.width - width
+                                y: 0
                                 MenuItem { text: "Edit Server"; onTriggered: coreDeck.editServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuItem { text: modelData.pinned ? "Unpin Server" : "Pin Server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuItem { text: "Test Latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
