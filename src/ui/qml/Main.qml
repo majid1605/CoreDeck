@@ -42,8 +42,8 @@ Item {
         Menu { title: "View"; Action { text: "Dashboard"; onTriggered: pageName = "Dashboard" } }
         Menu { title: "Profiles"; Action { text: "Add Profile"; onTriggered: coreDeck.addProfileFromUi() } }
         Menu { title: "Instances"; Action { text: "Start All"; onTriggered: coreDeck.startAllFromUi() } Action { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() } }
-        Menu { title: "Tools"; Action { text: "Core Manager"; onTriggered: coreDeck.openPageFromUi(4) } Action { text: "Traffic Monitor"; onTriggered: coreDeck.openPageFromUi(5) } Action { text: "Logs"; onTriggered: coreDeck.openPageFromUi(6) } }
-        Menu { title: "Settings"; Action { text: "Preferences…"; onTriggered: coreDeck.openPageFromUi(7) } Action { text: "Appearance"; onTriggered: coreDeck.openPageFromUi(9) } }
+        Menu { title: "Tools"; Action { text: "Core Manager"; onTriggered: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } } Action { text: "Traffic Monitor"; onTriggered: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } } Action { text: "Logs"; onTriggered: { pageName = "Logs"; coreDeck.openPageFromUi(6) } } }
+        Menu { title: "Settings"; Action { text: "Preferences…"; onTriggered: { pageName = "Settings"; coreDeck.openPageFromUi(7) } } Action { text: "Appearance"; onTriggered: { pageName = "Settings"; coreDeck.openPageFromUi(9) } } }
         Menu { title: "Help"; Action { text: "About CoreDeck"; onTriggered: coreDeck.showAboutFromUi() } }
     }
 
@@ -112,13 +112,21 @@ Item {
                         }
                     }
                     Repeater {
-                        model: ["Dashboard", "Instances"]
+                        model: ["Dashboard", "Instances", "Core Manager", "Traffic Monitor", "Logs", "Settings"]
                         delegate: ItemDelegate {
                             Layout.fillWidth: true
                             height: 34
                             highlighted: pageName === modelData
                             text: modelData
-                            onClicked: { pageName = modelData; coreDeck.openPageFromUi(modelData === "Instances" ? 1 : 0) }
+                            onClicked: {
+                                pageName = modelData
+                                if (modelData === "Dashboard") coreDeck.openPageFromUi(0)
+                                else if (modelData === "Instances") coreDeck.openPageFromUi(1)
+                                else if (modelData === "Core Manager") coreDeck.openPageFromUi(4)
+                                else if (modelData === "Traffic Monitor") coreDeck.openPageFromUi(5)
+                                else if (modelData === "Logs") coreDeck.openPageFromUi(6)
+                                else if (modelData === "Settings") coreDeck.openPageFromUi(7)
+                            }
                             contentItem: Text { text: modelData; color: highlighted ? accent : textPrimary; font.pixelSize: 12; verticalAlignment: Text.AlignVCenter }
                             background: Rectangle { radius: 4; color: highlighted ? "#1b2b3c" : "transparent"; border.color: highlighted ? accent : "transparent" }
                         }
@@ -176,7 +184,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 24
                     spacing: 14
-                    visible: pageName !== "Profile"
+                    visible: pageName === "Dashboard" || pageName === "Instances"
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout { spacing: 2; Text { text: pageName; color: textPrimary; font.pixelSize: 24; font.bold: true } Text { text: "Overview of your independent proxy instances"; color: textMuted; font.pixelSize: 10 } }
@@ -394,6 +402,119 @@ Item {
                             }
                         }
                     }
+                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 14
+                    visible: pageName === "Core Manager"
+                    RowLayout {
+                        Text { text: "Core Manager"; color: textPrimary; font.pixelSize: 24; font.bold: true }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "Manage Core Paths…"; onClicked: coreDeck.openCoreManagerDialogFromUi() }
+                    }
+                    Text { text: "Core binaries are managed separately from the CoreDeck application."; color: textMuted; font.pixelSize: 11 }
+                    Repeater {
+                        model: coreDeck.coreExecutables
+                        delegate: Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 72
+                            radius: 6
+                            color: card
+                            border.color: line
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 14
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true }
+                                    Text { text: modelData.installed ? modelData.path : "Not installed"; color: textMuted; font.pixelSize: 10; elide: Text.ElideMiddle }
+                                }
+                                Text { text: modelData.installed ? "READY" : "NOT INSTALLED"; color: modelData.installed ? "#58c58b" : "#d5a85a"; font.pixelSize: 9; font.bold: true }
+                            }
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 12
+                    visible: pageName === "Traffic Monitor"
+                    RowLayout {
+                        Text { text: "Traffic Monitor"; color: textPrimary; font.pixelSize: 24; font.bold: true }
+                        Item { Layout.fillWidth: true }
+                        Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadedBytes) + "   ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadedBytes); color: textMuted; font.pixelSize: 10 }
+                    }
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 7
+                        model: coreDeck.instances
+                        delegate: Rectangle {
+                            width: ListView.view.width
+                            height: 74
+                            radius: 6
+                            color: card
+                            border.color: line
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 14
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
+                                    Text { text: modelData.server; color: textMuted; font.pixelSize: 10 }
+                                }
+                                ColumnLayout {
+                                    Text { text: "↑ " + (modelData.uploadRate / 1024).toFixed(1) + " KB/s"; color: "#5b9cf0"; font.pixelSize: 10 }
+                                    Text { text: "↓ " + (modelData.downloadRate / 1024).toFixed(1) + " KB/s"; color: "#55c78a"; font.pixelSize: 10 }
+                                }
+                                ColumnLayout {
+                                    Text { text: "↑ " + window.formatBytes(modelData.uploadedBytes); color: textMuted; font.pixelSize: 9 }
+                                    Text { text: "↓ " + window.formatBytes(modelData.downloadedBytes); color: textMuted; font.pixelSize: 9 }
+                                }
+                            }
+                        }
+                    }
+                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 12
+                    visible: pageName === "Logs"
+                    RowLayout {
+                        Text { text: "Logs"; color: textPrimary; font.pixelSize: 24; font.bold: true }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "Refresh"; onClicked: coreDeck.refreshUiData() }
+                        Button { text: "Open Instance Logs"; enabled: coreDeck.instances.length > 0; onClicked: coreDeck.viewInstanceLogsFromUi(coreDeck.instances[0].id) }
+                    }
+                    TextArea {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        readOnly: true
+                        selectByMouse: true
+                        wrapMode: TextEdit.NoWrap
+                        text: coreDeck.recentEvents
+                        color: textPrimary
+                        background: Rectangle { color: card; border.color: line; radius: 5 }
+                    }
+                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 24
+                    spacing: 14
+                    visible: pageName === "Settings"
+                    Text { text: "Settings"; color: textPrimary; font.pixelSize: 24; font.bold: true }
+                    Text { text: "Appearance"; color: textPrimary; font.pixelSize: 13; font.bold: true }
+                    Text { text: "Choose the application color palette."; color: textMuted; font.pixelSize: 10 }
+                    RowLayout {
+                        Button { text: "Graphite Dark"; highlighted: coreDeck.currentTheme === "graphite"; onClicked: coreDeck.setThemeFromUi("graphite") }
+                        Button { text: "Midnight Navy"; highlighted: coreDeck.currentTheme === "midnight-navy"; onClicked: coreDeck.setThemeFromUi("midnight-navy") }
+                        Button { text: "Light"; highlighted: coreDeck.currentTheme === "light"; onClicked: coreDeck.setThemeFromUi("light") }
+                        Button { text: "System"; highlighted: coreDeck.currentTheme === "system"; onClicked: coreDeck.setThemeFromUi("system") }
+                    }
+                    Item { Layout.fillHeight: true }
                 }
             }
         }
