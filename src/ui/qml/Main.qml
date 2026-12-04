@@ -42,6 +42,13 @@ Item {
         coreDeck.reorderPinnedServersFromUi(ids)
     }
 
+    function editInstance(id) {
+        pageName = "Instances"
+        coreDeck.openPageFromUi(1)
+        coreDeck.selectInstanceFromUi(id)
+        Qt.callLater(function() { window.loadSelectedInstance() })
+    }
+
     function loadSelectedInstance() {
         var data = coreDeck.selectedInstanceData
         if (!data || !data.id) return
