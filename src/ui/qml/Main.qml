@@ -33,6 +33,7 @@ Item {
     property string coreManagerStatus: coreDeck.coreManagerStatus
     property string editingProfileId: ""
     property string pendingDeleteProfileId: ""
+    property string pendingDeleteInstanceId: ""
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -62,6 +63,10 @@ Item {
     function duplicateProfile(id) {
         coreDeck.duplicateProfileFromUi(id)
         pageName = "Profile"
+    }
+    function confirmDeleteInstance(id) {
+        pendingDeleteInstanceId = id
+        instanceDeleteDialog.open()
     }
     function confirmDeleteProfile(id) {
         pendingDeleteProfileId = id
@@ -178,7 +183,7 @@ Item {
                 MenuItem { text: "Add Instance"; onTriggered: coreDeck.addInstanceFromUi() }
                 MenuItem { text: "Edit Selected Instance"; onTriggered: window.editInstance(coreDeck.selectedInstanceId) }
                 MenuItem { text: "Duplicate Selected Instance"; onTriggered: coreDeck.duplicateInstanceFromUi(coreDeck.selectedInstanceId) }
-                MenuItem { text: "Delete Selected Instance"; onTriggered: coreDeck.removeInstanceFromUi(coreDeck.selectedInstanceId) }
+                MenuItem { text: "Delete Selected Instance"; onTriggered: window.confirmDeleteInstance(coreDeck.selectedInstanceId) }
                 MenuSeparator {}
                 MenuItem { text: "Start Selected"; onTriggered: coreDeck.startInstanceFromUi(coreDeck.selectedInstanceId) }
                 MenuItem { text: "Stop Selected"; onTriggered: coreDeck.stopInstanceFromUi(coreDeck.selectedInstanceId) }
@@ -1541,6 +1546,32 @@ Item {
             if (type === "chain") Qt.callLater(function() { chainBuilderDialog.openForCreate() })
             else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
             else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
+        }
+    }
+    Dialog {
+        id: instanceDeleteDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(440, parent ? parent.width - 32 : 440)
+        title: "Remove Instance"
+        standardButtons: Dialog.Cancel
+        background: Rectangle { color: card; border.color: line; radius: 12 }
+        contentItem: Text {
+            text: "Remove this Instance? Its generated configurations and local logs will also be deleted. This cannot be undone."
+            color: textPrimary
+            wrapMode: Text.WordWrap
+        }
+        footer: DialogButtonBox {
+            standardButtons: DialogButtonBox.Cancel
+            Button {
+                text: "Remove Instance"
+                highlighted: true
+                onClicked: {
+                    coreDeck.removeInstanceFromUi(pendingDeleteInstanceId)
+                    instanceDeleteDialog.accept()
+                }
+            }
+            onRejected: instanceDeleteDialog.reject()
         }
     }
     Dialog {
