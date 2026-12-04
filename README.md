@@ -17,6 +17,19 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 - Per-Instance process logs with bounded rotation, traffic counters through Xray StatsService and authenticated, loopback-only sing-box Clash API streaming, bounded automatic recovery after unexpected core exits, and full backup/restore bundles (SQLite + Instance configs/logs + app settings).
 - A refreshed dark desktop theme, scrollable protocol editor, File/Profiles/Add/View/Tools menus and a primary-action toolbar. Toolbar appearance (icon + text, icons only, text only, hidden) is configurable and persisted.
 
+## UI redesign — authoritative references
+
+The complete UI rewrite is governed by the checked-in design reference package. **Do not treat the current UI as the design source and do not invent or simplify layouts.**
+
+- [Binding design specification](docs/design-reference/DESIGN_SOURCE_OF_TRUTH.md)
+- [Original full implementation prompt](docs/design-reference/CoreDeck-Implementation-Spec.md)
+- [Exported HTML design pages and canvas metadata](docs/design-reference/html/)
+- [Original artboard screenshots](docs/design-reference/artboards/)
+
+Implementation stack for the redesign is **Qt 6 Quick / QML (UI only) with the existing C++ backend**. The supplied artboards are the visual source of truth; the HTML exports are the structural source. Where visuals conflict with prose, screenshots win; where behavior conflicts, the implementation prompt wins. The UI must cover every supplied screen, dark/light themes, RTL and responsive states. No global Servers page; Proxy Chain is created within Add Server and appears as a server in the selected Profile.
+
+All UI controls must invoke real backend operations and be covered by relevant tests. QWidget-based visual UI is not part of the target architecture. The rewrite is not complete until the QML app loads, build/tests pass, runtime interactions work, and the screens have been checked against the supplied artboards.
+
 ## Build from source
 
 Arch Linux dependencies:
