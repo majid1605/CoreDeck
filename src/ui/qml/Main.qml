@@ -1632,7 +1632,7 @@ Item {
                     if (coreDeck.saveDnsRoutingFromUi(dnsEditingInstanceId, dnsJsonField.text, routingJsonField.text)) {
                         
                         dnsRoutingDialog.accept()
-                    } else dnsRoutingStatus = coreDeck.coreManagerStatus
+                    }
                 }
             }
             onRejected: dnsRoutingDialog.reject()
