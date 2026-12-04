@@ -247,7 +247,7 @@ protected:
         qreal maxValue=1;for(qreal v:download_)maxValue=qMax(maxValue,v);for(qreal v:upload_)maxValue=qMax(maxValue,v);
         auto makePath=[&](const QVector<qreal>& values){QPainterPath path;for(int i=0;i<values.size();++i){const qreal x=area.left()+area.width()*i/qMax(1,static_cast<int>(values.size())-1);const qreal y=area.bottom()-(values.at(i)/maxValue)*(area.height()*0.88);if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}return path;};
         const QPainterPath downPath=makePath(download_),upPath=makePath(upload_);QPainterPath fill=downPath;fill.lineTo(area.bottomRight());fill.lineTo(area.bottomLeft());fill.closeSubpath();
-        p.fillPath(fill,QColor(65,180,105,35));p.setPen(QPen(palette().color(QPalette::Link),2));p.drawPath(downPath);p.setPen(QPen(palette().color(QPalette::Highlight),2));p.drawPath(upPath);
+        p.fillPath(fill,QColor(91,140,255,36));p.setPen(QPen(palette().color(QPalette::Link),2));p.drawPath(downPath);p.setPen(QPen(QColor("#F5A524"),2));p.drawPath(upPath);
     }
 private:QVector<qreal> download_,upload_;
 };
@@ -282,7 +282,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QLineEdit:focus,QSpinBox:focus,QComboBox:focus,QPlainTextEdit:focus{border:1px solid palette(highlight);}
         QComboBox::drop-down{border:0;width:24px;}
         QCheckBox{spacing:8px;color:palette(text);}
-        QPushButton{background:palette(button);color:palette(button-text);border:1px solid palette(mid);border-radius:5px;padding:7px 12px;font-weight:550;}
+        QPushButton{background:palette(button);color:palette(button-text);border:1px solid palette(mid);border-radius:7px;padding:8px 14px;min-height:32px;font-weight:600;}
         QPushButton:hover{background:palette(alternate-base);border-color:palette(highlight);}
         QPushButton:pressed{background:palette(mid);}
         QPushButton:disabled{background:palette(alternate-base);color:palette(mid);border-color:palette(mid);}
@@ -295,11 +295,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         QScrollBar::handle:vertical{background:palette(mid);min-height:26px;border-radius:4px;}
         QScrollBar::handle:vertical:hover{background:palette(highlight);}
         QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}
-        QFrame#summaryCard{background:palette(button);border:1px solid palette(mid);border-radius:8px;}
-        QFrame#appHeader{background:palette(button);border:1px solid palette(mid);border-radius:8px;}
-        QFrame#coredeckSidebar{background:palette(alternate-base);border:1px solid palette(mid);border-radius:7px;}
+        QFrame#summaryCard{background:palette(button);border:1px solid palette(mid);border-radius:12px;}
+        QFrame#appHeader{background:palette(dark);border:0;border-bottom:1px solid palette(mid);border-radius:0;}
+        QFrame#coredeckSidebar{background:palette(dark);border:0;border-right:1px solid palette(mid);border-radius:0;}
         QFrame#activeInstanceCard{background:palette(button);border:1px solid palette(mid);border-radius:7px;}
-        QPushButton[navButton="true"]{background:transparent;border:1px solid transparent;text-align:left;padding:7px 9px;color:palette(text);border-radius:5px;}
+        QPushButton[navButton="true"]{background:transparent;border:1px solid transparent;text-align:left;padding:8px 10px;color:palette(text);border-radius:7px;}
         QPushButton[navButton="true"]:hover{background:palette(button);color:palette(window-text);}
         QPushButton[navButton="true"][active="true"]{background:palette(alternate-base);border:1px solid palette(highlight);color:palette(highlight);}
     )STYLE");
@@ -512,13 +512,14 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     for(auto* menu:orderedMenus)menuBar()->removeAction(menu->menuAction());
     for(auto* menu:orderedMenus)menuBar()->addMenu(menu);
 
-    workspaceTabs_=new QTabWidget(this);if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<8)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);const auto capabilities=profileContextCapabilities(profileRepository_.get(),activeProfileId());const auto actions=ui::addProfileContextActions(menu,capabilities.first,capabilities.second);const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==actions.open)return;else if(selected==actions.rename)editSelectedProfile();else if(selected==actions.remove)deleteSelectedProfile();else if(selected==actions.testServers)testAllServerLatencies(activeProfileId());else if(selected==actions.testTunnels)testAllServerTunnels(activeProfileId());else if(selected==actions.duplicate)duplicateSelectedProfile();else if(selected==actions.addServer)addServer();else if(selected==actions.refreshSubscriptions)refreshSubscriptions();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);const Instance* contextInstance=registry_.find(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString()));if(!contextInstance)return;const auto actions=ui::addInstanceContextActions(menu,*contextInstance);auto* start=actions.start;auto* stop=actions.stop;auto* restart=actions.restart;auto* edit=actions.edit;auto* duplicate=actions.duplicate;auto* logs=actions.logs;auto* dns=actions.dnsRouting;auto* autoStart=actions.autoStart;auto* remove=actions.remove;const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
+    menuBar()->hide();
+    workspaceTabs_=new QTabWidget(this);workspaceTabs_->setDocumentMode(true);workspaceTabs_->tabBar()->hide();if(auto* profileTabBar=workspaceTabs_->findChild<QTabBar*>()){profileTabBar->setContextMenuPolicy(Qt::CustomContextMenu);connect(profileTabBar,&QWidget::customContextMenuRequested,this,[this,profileTabBar](const QPoint& point){const int index=profileTabBar->tabAt(point);if(index<8)return;workspaceTabs_->setCurrentIndex(index);QMenu menu(this);const auto capabilities=profileContextCapabilities(profileRepository_.get(),activeProfileId());const auto actions=ui::addProfileContextActions(menu,capabilities.first,capabilities.second);const auto* selected=menu.exec(profileTabBar->mapToGlobal(point));if(selected==actions.open)return;else if(selected==actions.rename)editSelectedProfile();else if(selected==actions.remove)deleteSelectedProfile();else if(selected==actions.testServers)testAllServerLatencies(activeProfileId());else if(selected==actions.testTunnels)testAllServerTunnels(activeProfileId());else if(selected==actions.duplicate)duplicateSelectedProfile();else if(selected==actions.addServer)addServer();else if(selected==actions.refreshSubscriptions)refreshSubscriptions();});}instanceTable_=new QTableWidget(this);instanceTable_->setColumnCount(10);instanceTable_->setHorizontalHeaderLabels({QStringLiteral("Instance"),QStringLiteral("Core"),QStringLiteral("Profile"),QStringLiteral("Selected server / Chain"),QStringLiteral("SOCKS"),QStringLiteral("HTTP"),QStringLiteral("Status"),QStringLiteral("Auto-start"),QStringLiteral("Upload"),QStringLiteral("Download")});instanceTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);instanceTable_->verticalHeader()->hide();instanceTable_->verticalHeader()->setDefaultSectionSize(44);instanceTable_->setShowGrid(false);instanceTable_->setAlternatingRowColors(true);instanceTable_->setSelectionBehavior(QAbstractItemView::SelectRows);instanceTable_->setSelectionMode(QAbstractItemView::SingleSelection);instanceTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);instanceTable_->setContextMenuPolicy(Qt::CustomContextMenu);connect(instanceTable_,&QWidget::customContextMenuRequested,this,[this](const QPoint& point){const int row=instanceTable_->rowAt(point.y());if(row<0)return;instanceTable_->selectRow(row);QMenu menu(this);const Instance* contextInstance=registry_.find(QUuid(instanceTable_->item(row,0)->data(Qt::UserRole).toString()));if(!contextInstance)return;const auto actions=ui::addInstanceContextActions(menu,*contextInstance);auto* start=actions.start;auto* stop=actions.stop;auto* restart=actions.restart;auto* edit=actions.edit;auto* duplicate=actions.duplicate;auto* logs=actions.logs;auto* dns=actions.dnsRouting;auto* autoStart=actions.autoStart;auto* remove=actions.remove;const auto* chosen=menu.exec(instanceTable_->viewport()->mapToGlobal(point));if(chosen==start)startSelectedInstance();else if(chosen==stop)stopSelectedInstance();else if(chosen==restart)restartSelectedInstance();else if(chosen==edit)editSelectedInstance();else if(chosen==duplicate)duplicateSelectedInstance();else if(chosen==logs)viewSelectedInstanceLogs();else if(chosen==dns)editDnsRouting();else if(chosen==autoStart)toggleAutoStart();else if(chosen==remove)removeSelectedInstance();});auto* dashboardPage=new QWidget(workspaceTabs_);
     auto* dashboardLayout=new QVBoxLayout(dashboardPage);
-    dashboardLayout->setContentsMargins(18,18,18,18);
+    dashboardLayout->setContentsMargins(28,32,28,32);
     dashboardLayout->setSpacing(16);
     auto* dashboardHeading=new QHBoxLayout;
     auto* dashboardTitle=new QLabel(QStringLiteral("Dashboard"),dashboardPage);
-    dashboardTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));
+    dashboardTitle->setStyleSheet(QStringLiteral("font-size:26px;font-weight:700;color:palette(window-text);"));
     auto* dashboardSubtitle=new QLabel(QStringLiteral("Overview of your independent proxy instances"),dashboardPage);
     dashboardSubtitle->setStyleSheet(QStringLiteral("color:palette(text);font-size:11px;"));
     auto* headingText=new QVBoxLayout;headingText->setSpacing(3);headingText->addWidget(dashboardTitle);headingText->addWidget(dashboardSubtitle);
@@ -536,7 +537,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         auto* card=new QFrame(dashboardPage);card->setObjectName(QStringLiteral("summaryCard"));
         auto* layout=new QVBoxLayout(card);layout->setContentsMargins(16,13,16,13);layout->setSpacing(5);
         auto* title=new QLabel(heading,card);title->setStyleSheet(QStringLiteral("color:palette(text);font-size:10px;font-weight:700;"));
-        *valueLabel=new QLabel(QStringLiteral("0"),card);(*valueLabel)->setStyleSheet(QStringLiteral("color:palette(window-text);font-size:23px;font-weight:700;"));
+        *valueLabel=new QLabel(QStringLiteral("0"),card);(*valueLabel)->setStyleSheet(QStringLiteral("color:palette(window-text);font-size:30px;font-weight:700;"));
         layout->addWidget(title);layout->addWidget(*valueLabel);summaryRow->addWidget(card,1);
     };
     makeSummaryCard(QStringLiteral("INSTANCES"),&instancesSummaryLabel_);
@@ -604,8 +605,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* dashboardChartHeading=new QHBoxLayout;
     auto* dashboardChartTitle=new QLabel(QStringLiteral("REAL-TIME BANDWIDTH TELEMETRY (KB/S)"),dashboardPage);
     dashboardChartTitle->setStyleSheet(QStringLiteral("font-size:10px;font-weight:700;color:palette(text);"));
-    auto* downloadLegend=new QLabel(QStringLiteral("● Download"),dashboardPage);downloadLegend->setStyleSheet(QStringLiteral("color:#55c77a;font-size:10px;"));
-    auto* uploadLegend=new QLabel(QStringLiteral("● Upload"),dashboardPage);uploadLegend->setStyleSheet(QStringLiteral("color:#63a7f5;font-size:10px;"));
+    auto* downloadLegend=new QLabel(QStringLiteral("● Download"),dashboardPage);downloadLegend->setStyleSheet(QStringLiteral("color:#8FB0FF;font-size:10px;"));
+    auto* uploadLegend=new QLabel(QStringLiteral("● Upload"),dashboardPage);uploadLegend->setStyleSheet(QStringLiteral("color:#F5A524;font-size:10px;"));
     dashboardChartHeading->addWidget(dashboardChartTitle);dashboardChartHeading->addStretch();dashboardChartHeading->addWidget(downloadLegend);dashboardChartHeading->addWidget(uploadLegend);
     dashboardLayout->addLayout(dashboardChartHeading);
     auto* dashboardChart=new BandwidthChart(dashboardPage);dashboardChart->setObjectName(QStringLiteral("dashboardTrafficChart"));
@@ -631,7 +632,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     // Dedicated Instances workspace: the dashboard remains an overview, while
     // operational management gets the full-width table and its own controls.
     auto* instancesPage=new QWidget(workspaceTabs_);auto* instancesLayout=new QVBoxLayout(instancesPage);
-    instancesLayout->setContentsMargins(18,18,18,18);instancesLayout->setSpacing(12);
+    instancesLayout->setContentsMargins(28,32,28,32);instancesLayout->setSpacing(12);
     auto* instancesHeading=new QHBoxLayout;auto* instancesTitle=new QLabel(QStringLiteral("Instance Manager"),instancesPage);
     instancesTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));
     instancesHeading->addWidget(instancesTitle);instancesHeading->addStretch();
@@ -671,7 +672,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     // Profile overview page gives the user a workspace-level view in addition
     // to the individual profile tabs (servers and subscriptions).
     auto* profilesPage=new QWidget(workspaceTabs_);auto* profilesLayout=new QVBoxLayout(profilesPage);
-    profilesLayout->setContentsMargins(18,18,18,18);profilesLayout->setSpacing(12);
+    profilesLayout->setContentsMargins(28,32,28,32);profilesLayout->setSpacing(12);
     auto* profilesHeading=new QHBoxLayout;auto* profilesTitle=new QLabel(QStringLiteral("Profile Manager"),profilesPage);
     profilesTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));
     profilesHeading->addWidget(profilesTitle);profilesHeading->addStretch();
@@ -840,11 +841,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
 
 
     auto* shell=new QWidget(this);auto* rootLayout=new QVBoxLayout(shell);
-    rootLayout->setContentsMargins(12,8,12,10);rootLayout->setSpacing(8);
+    rootLayout->setContentsMargins(0,0,0,0);rootLayout->setSpacing(0);
     auto* appHeader=new QFrame(shell);appHeader->setObjectName(QStringLiteral("appHeader"));
-    auto* appHeaderLayout=new QHBoxLayout(appHeader);appHeaderLayout->setContentsMargins(12,7,12,7);appHeaderLayout->setSpacing(10);
+    auto* appHeaderLayout=new QHBoxLayout(appHeader);appHeaderLayout->setContentsMargins(20,8,20,8);appHeaderLayout->setSpacing(12);appHeader->setMinimumHeight(56);appHeader->setMaximumHeight(56);
     auto* brandMark=new QLabel(QStringLiteral("◆"),appHeader);brandMark->setAlignment(Qt::AlignCenter);
-    brandMark->setFixedSize(28,28);brandMark->setStyleSheet(QStringLiteral("background:#315f9e;color:#ffffff;border-radius:7px;font-size:16px;font-weight:800;"));
+    brandMark->setFixedSize(28,28);brandMark->setStyleSheet(QStringLiteral("background:#5B8CFF;color:#0B0E13;border-radius:8px;font-size:16px;font-weight:800;"));
     auto* brandName=new QLabel(QStringLiteral("CoreDeck"),appHeader);brandName->setStyleSheet(QStringLiteral("font-size:13px;font-weight:750;color:palette(window-text);"));
     auto* brandVersion=new QLabel(QStringLiteral("v%1  ·  Multi-Instance Engine").arg(QCoreApplication::applicationVersion()),appHeader);brandVersion->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:palette(alternate-base);border:1px solid palette(mid);border-radius:4px;padding:4px 7px;"));
     appHeaderLayout->addWidget(brandMark);appHeaderLayout->addWidget(brandName);appHeaderLayout->addWidget(brandVersion);appHeaderLayout->addStretch();
@@ -852,8 +853,8 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     focusedInstanceHeader_->setStyleSheet(QStringLiteral("font-size:10px;color:palette(text);background:palette(base);border:1px solid palette(mid);border-radius:12px;padding:5px 12px;"));
     appHeaderLayout->addWidget(focusedInstanceHeader_);rootLayout->addWidget(appHeader);
     auto* body=new QWidget(shell);auto* shellLayout=new QHBoxLayout(body);
-    shellLayout->setContentsMargins(0,0,0,0);shellLayout->setSpacing(12);
-    auto* sidebar=new QFrame(body);sidebar->setObjectName(QStringLiteral("coredeckSidebar"));sidebar->setMinimumWidth(184);sidebar->setMaximumWidth(244);sidebar->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
+    shellLayout->setContentsMargins(0,0,0,0);shellLayout->setSpacing(0);
+    auto* sidebar=new QFrame(body);sidebar->setObjectName(QStringLiteral("coredeckSidebar"));sidebar->setFixedWidth(240);sidebar->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Expanding);
     auto* sidebarLayout=new QVBoxLayout(sidebar);sidebarLayout->setContentsMargins(10,12,10,12);sidebarLayout->setSpacing(8);
     auto* activeCard=new QFrame(sidebar);activeCard->setObjectName(QStringLiteral("activeInstanceCard"));
     auto* activeLayout=new QVBoxLayout(activeCard);activeLayout->setContentsMargins(11,10,11,11);activeLayout->setSpacing(8);
@@ -891,7 +892,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
         else if(objectName==QStringLiteral("navTraffic"))icon=QStyle::SP_ComputerIcon;
         else if(objectName==QStringLiteral("navLogs"))icon=QStyle::SP_FileDialogContentsView;
         else if(objectName==QStringLiteral("navSettings"))icon=QStyle::SP_FileDialogDetailedView;
-        button->setIcon(style()->standardIcon(icon));button->setIconSize(QSize(16,16));button->setCursor(Qt::PointingHandCursor);button->setMinimumHeight(36);
+        button->setIcon(style()->standardIcon(icon));button->setIconSize(QSize(16,16));button->setCursor(Qt::PointingHandCursor);button->setMinimumHeight(38);
         connect(button,&QPushButton::clicked,this,[this,sidebar,button,callback]{
             for(auto* item:sidebar->findChildren<QPushButton*>()){
                 if(!item->property("navButton").toBool())continue;
@@ -1056,7 +1057,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     auto* settingsPageLayout=new QVBoxLayout(settingsPage);settingsPageLayout->setContentsMargins(0,0,0,0);
     auto* settingsScroll=new QScrollArea(settingsPage);settingsScroll->setWidgetResizable(true);settingsScroll->setFrameShape(QFrame::NoFrame);
     auto* settingsContent=new QWidget(settingsScroll);auto* settingsLayout=new QVBoxLayout(settingsContent);
-    settingsLayout->setContentsMargins(18,18,18,18);settingsLayout->setSpacing(12);
+    settingsLayout->setContentsMargins(28,32,28,32);settingsLayout->setSpacing(12);
     auto* settingsTitle=new QLabel(QStringLiteral("Settings"),settingsContent);
     settingsTitle->setStyleSheet(QStringLiteral("font-size:20px;font-weight:700;color:palette(window-text);"));settingsLayout->addWidget(settingsTitle);
     auto* settingsSections=new QTabWidget(settingsContent);settingsSections->setObjectName(QStringLiteral("settingsSections"));
