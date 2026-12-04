@@ -55,18 +55,6 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
-        MenuBar {
-            Layout.fillWidth: true
-        Menu { title: "Add"; Action { text: "Instance"; onTriggered: coreDeck.addInstanceFromUi() } Action { text: "Server…"; enabled: coreDeck.selectedProfileId.length > 0; onTriggered: serverTypeDialog.open() } }
-        Menu { title: "File"; Action { text: "Import Proxy Chain…"; onTriggered: coreDeck.importProxyChainFromUi() } Action { text: "Backup Data…"; onTriggered: coreDeck.backupDataFromUi() } Action { text: "Restore Backup…"; onTriggered: coreDeck.restoreDataFromUi() } MenuSeparator{} Action { text: "Exit"; onTriggered: coreDeck.closeWindow() } }
-        Menu { title: "Edit"; Action { text: "Copy"; onTriggered: coreDeck.copySelectedServerFromUi() } Action { text: "Paste"; onTriggered: coreDeck.pasteServersFromUi() } }
-        Menu { title: "View"; Action { text: "Dashboard"; onTriggered: pageName = "Dashboard" } }
-        Menu { title: "Profiles"; Action { text: "Add Profile"; onTriggered: coreDeck.addProfileFromUi() } }
-        Menu { title: "Instances"; Action { text: "Start All"; onTriggered: coreDeck.startAllFromUi() } Action { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() } }
-        Menu { title: "Tools"; Action { text: "Core Manager"; onTriggered: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } } Action { text: "Traffic Monitor"; onTriggered: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } } Action { text: "Logs"; onTriggered: { pageName = "Logs"; coreDeck.openPageFromUi(6) } } }
-        Menu { title: "Settings"; Action { text: "Preferences…"; onTriggered: { pageName = "Settings"; coreDeck.openPageFromUi(7) } } Action { text: "Appearance"; onTriggered: { pageName = "Settings"; coreDeck.openPageFromUi(9) } } }
-        Menu { title: "Help"; Action { text: "About CoreDeck"; onTriggered: coreDeck.showAboutFromUi() } }
-    }
 
         ColumnLayout {
         Layout.fillWidth: true
@@ -82,23 +70,24 @@ Item {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 spacing: 10
-                Rectangle { width: 25; height: 25; radius: 5; color: accent
-                    Text { anchors.centerIn: parent; text: "◆"; color: "white"; font.pixelSize: 14 }
+                Rectangle { width: 28; height: 28; radius: 8; color: accent
+                    Text { anchors.centerIn: parent; text: "◇"; color: lightTheme ? "#FFFFFF" : "#0B0E13"; font.pixelSize: 17; font.bold: true }
                 }
-                Text { text: "CoreDeck"; color: textPrimary; font.bold: true; font.pixelSize: 13 }
+                Text { text: "CoreDeck"; color: textPrimary; font.bold: true; font.pixelSize: 15 }
                 Rectangle { radius: 4; color: card; border.color: line; height: 24; width: 150
-                    Text { anchors.centerIn: parent; text: "v0.1.0  ·  Multi-Instance Engine"; color: textMuted; font.pixelSize: 10 }
+                    Text { anchors.centerIn: parent; text: "v0.2  ·  Multi-Instance Engine"; color: textMuted; font.pixelSize: 10 }
                 }
                 Item {
                     Layout.fillWidth: true
                     MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onPressed: coreDeck.startWindowDrag() }
                 }
-                Rectangle { radius: 12; color: "#111923"; border.color: line; height: 25; width: 210
-                    Text { anchors.centerIn: parent; text: "●  Focused: CoreDeck"; color: textMuted; font.pixelSize: 10 }
+                Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadRate) + "/s  ·  ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadRate) + "/s"; color: textMuted; font.family: "monospace"; font.pixelSize: 11 }
+                Rectangle { radius: 999; color: "transparent"; border.color: line; height: 30; Layout.preferredWidth: 250
+                    RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
+                        Rectangle { width: 7; height: 7; radius: 4; color: coreDeck.selectedInstanceData.running ? "#3FCF8E" : textMuted }
+                        Text { Layout.fillWidth: true; text: "Focused: " + (coreDeck.selectedInstanceData.name || "No instance") + " · " + (coreDeck.selectedInstanceData.core || "—") + " · SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—"); color: textMuted; font.pixelSize: 10; elide: Text.ElideRight }
+                    }
                 }
-                ToolButton { text: "—"; onClicked: coreDeck.minimizeWindow() }
-                ToolButton { text: "□"; onClicked: coreDeck.toggleMaximizeWindow() }
-                ToolButton { text: "×"; onClicked: coreDeck.closeWindow() }
             }
         }
         RowLayout {
