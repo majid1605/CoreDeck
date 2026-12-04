@@ -15,7 +15,9 @@ Item {
     property color textMuted: lightTheme ? "#5e6d7c" : "#a7b3c1"
     property color accent: lightTheme ? "#2869ae" : "#4b8ee8"
     property string pageName: "Dashboard"
-    property bool profileServersVisible: false
+    property bool profileServersVisible: true
+    property string profileTab: "Manual"
+    property string profileSearchText: ""
     property bool instancesExpanded: true
     property bool profilesExpanded: true
     property var bandwidthHistory: []
@@ -362,117 +364,191 @@ Item {
                 }
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 24
-                    spacing: 12
-                    visible: coreDeck.selectedProfileId.length > 0 && pageName === "Profile"
+                    anchors.margins: 28
+                    spacing: 14
+                    visible: pageName === "Profile"
                     RowLayout {
                         Layout.fillWidth: true
-                        ColumnLayout { spacing: 2; Text { text: coreDeck.selectedProfileName; color: textPrimary; font.pixelSize: 24; font.bold: true } Text { text: profileServersVisible ? coreDeck.selectedProfileServers.length + " saved servers in this Profile" : "Instance overview for this Profile"; color: textMuted; font.pixelSize: 10 } }
+                        ColumnLayout {
+                            spacing: 3
+                            Text { text: "Profiles & Servers"; color: textPrimary; font.pixelSize: 26; font.bold: true }
+                            Text { text: "Every server belongs to a profile. Add servers by hand or pull them from a subscription link."; color: textMuted; font.pixelSize: 12 }
+                        }
                         Item { Layout.fillWidth: true }
-                        Button { text: "← Back"; visible: profileServersVisible; onClicked: profileServersVisible = false }
-                        Button { text: "View Servers"; visible: !profileServersVisible; onClicked: profileServersVisible = true }
-                        Button { text: "Import Chain…"; visible: profileServersVisible; onClicked: coreDeck.importProxyChainFromUi() }
-                        Button { text: "+ Add Server"; visible: profileServersVisible; onClicked: serverTypeDialog.open() }
+                        Button { text: "+ New profile"; onClicked: coreDeck.addProfileFromUi() }
                     }
-                    ListView {
-                        id: profileInstancesList
+                    RowLayout {
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        visible: !profileServersVisible
-                        clip: true
                         spacing: 10
-                        model: coreDeck.instances.filter(function(instance) { return instance.profile === coreDeck.selectedProfileName })
-                        delegate: Rectangle {
-                            width: profileInstancesList.width
-                            height: 142
-                            radius: 7
-                            color: card
-                            border.color: line
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 16
+                        Repeater {
+                            model: coreDeck.profiles
+                            delegate: Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 72
+                                radius: 10
+                                color: modelData.id === coreDeck.selectedProfileId ? (lightTheme ? "#EAF0FF" : "#1B2740") : card
+                                border.width: modelData.id === coreDeck.selectedProfileId ? 1.5 : 1
+                                border.color: modelData.id === coreDeck.selectedProfileId ? accent : line
+                                MouseArea { anchors.fill: parent; onClicked: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
                                 ColumnLayout {
-                                    Layout.fillWidth: true
+                                    anchors.fill: parent
+                                    anchors.margins: 12
                                     spacing: 5
-                                    Text { text: modelData.name; color: textPrimary; font.pixelSize: 15; font.bold: true }
-                                    Text { text: "PROFILE  ·  " + modelData.profile; color: textMuted; font.pixelSize: 10 }
-                                    Text { text: "OUTBOUND  ·  " + modelData.server; color: textMuted; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
-                                    Text { text: "SOCKS " + modelData.socksPort + "  ·  HTTP " + modelData.httpPort; color: textMuted; font.pixelSize: 10 }
-                                }
-                                ColumnLayout {
-                                    Text { text: modelData.state.toUpperCase(); color: modelData.running ? "#58c58b" : textMuted; font.pixelSize: 9; font.bold: true }
-                                    Button { text: modelData.running ? "Stop" : "Start"; onClicked: modelData.running ? coreDeck.stopInstanceFromUi(modelData.id) : coreDeck.startInstanceFromUi(modelData.id) }
-                                    Button { text: "View Servers"; onClicked: profileServersVisible = true }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: modelData.name; color: textPrimary; font.pixelSize: 14; font.bold: true }
+                                        Item { Layout.fillWidth: true }
+                                        Text { visible: !!modelData.instanceName; text: modelData.instanceRunning ? "● RUNNING" : "○ STOPPED"; color: modelData.instanceRunning ? "#3FCF8E" : textMuted; font.pixelSize: 9; font.bold: true }
+                                    }
+                                    Text { text: modelData.manualCount + " manual · " + modelData.subscriptionCount + " from subscription"; color: textMuted; font.pixelSize: 10 }
                                 }
                             }
                         }
                     }
-                    Label { text: "PINNED SERVERS"; color: textMuted; font.pixelSize: 9; font.bold: true; visible: profileServersVisible && coreDeck.selectedPinnedServers.length > 0 }
-                    ListView {
-                        id: pinnedServerList
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(136, count * 34)
-                        visible: profileServersVisible && count > 0
-                        clip: true
-                        model: coreDeck.selectedPinnedServers
-                        delegate: Rectangle {
-                            width: pinnedServerList.width
-                            height: 32
-                            radius: 4
-                            color: card
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 4
-                                Text { text: modelData.name + "  ·  " + modelData.protocol; color: textPrimary; font.pixelSize: 10; Layout.fillWidth: true }
-                                ToolButton { text: "↑"; enabled: index > 0; onClicked: window.movePinnedServer(index, -1) }
-                                ToolButton { text: "↓"; enabled: index < coreDeck.selectedPinnedServers.length - 1; onClicked: window.movePinnedServer(index, 1) }
-                            }
-                        }
-                    }
-                    Label { text: "ALL SERVERS"; color: textMuted; font.pixelSize: 9; font.bold: true; visible: profileServersVisible }
-                    ListView {
-                        id: profileServerList
-                        visible: profileServersVisible
+                    Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        clip: true
-                        spacing: 7
-                        model: coreDeck.selectedProfileServers
-                        delegate: Rectangle {
-                            width: profileServerList.width
-                            height: 66
-                            radius: 6
-                            color: card
-                            border.color: line
+                        radius: 12
+                        color: card
+                        border.color: line
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 18
+                            spacing: 12
                             RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 12
+                                Layout.fillWidth: true
                                 ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 4
-                                    Text { text: modelData.name; color: textPrimary; font.bold: true; font.pixelSize: 12 }
-                                    Text { text: modelData.protocol + "  ·  " + modelData.address + ":" + modelData.port; color: textMuted; font.pixelSize: 10 }
+                                    spacing: 3
+                                    Text { text: coreDeck.selectedProfileName; color: textPrimary; font.pixelSize: 18; font.bold: true }
+                                    Text {
+                                        text: {
+                                            var p = coreDeck.profiles.find(function(item) { return item.id === coreDeck.selectedProfileId })
+                                            return p && p.instanceName ? "Used by instance " + p.instanceName : "Not currently assigned to an instance"
+                                        }
+                                        color: textMuted; font.pixelSize: 11
+                                    }
                                 }
-                                Text { text: modelData.chain ? "CHAIN" : (modelData.enabled ? "ENABLED" : "DISABLED"); color: modelData.enabled ? "#58c58b" : textMuted; font.pixelSize: 9; font.bold: true }
-                                ToolButton { text: "⋮"; onClicked: { var point = mapToItem(window, width / 2, height / 2); serverMenu.popup(point.x, point.y) } }
+                                Item { Layout.fillWidth: true }
+                                Button { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+                                ToolButton { text: "⋯"; onClicked: profileContextMenu.popup() }
                             }
-                            Menu {
-                                id: serverMenu
-                                MenuItem { text: "Edit Server"; onTriggered: { if (modelData.chain) chainBuilderDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)); else serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
-                                MenuItem { text: modelData.pinned ? "Unpin Server" : "Pin Server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
-                                MenuItem { text: "Test Latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
-                                MenuSeparator {}
-                                MenuItem { text: "Export Proxy Chain…"; visible: modelData.chain; onTriggered: coreDeck.exportProxyChainFromUi(coreDeck.selectedProfileId, modelData.id) }
-                                MenuItem { text: "Remove Server"; onTriggered: coreDeck.removeServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Button {
+                                    text: "Manual servers (" + coreDeck.selectedProfileServers.filter(function(s) { return !s.subscription }).length + ")"
+                                    flat: true; highlighted: profileTab === "Manual"; onClicked: profileTab = "Manual"
+                                }
+                                Button {
+                                    text: "Subscription (" + coreDeck.selectedProfileServers.filter(function(s) { return s.subscription }).length + ")"
+                                    flat: true; highlighted: profileTab === "Subscription"; onClicked: profileTab = "Subscription"
+                                }
+                                Item { Layout.fillWidth: true }
+                                Button { text: "+ Add server"; visible: profileTab === "Manual"; onClicked: serverTypeDialog.open() }
                             }
-                            MouseArea {
-                                anchors.fill: parent
-                                acceptedButtons: Qt.RightButton
-                                z: 2
-                                onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); serverMenu.popup(point.x, point.y) }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                            RowLayout {
+                                visible: profileTab === "Manual"
+                                Layout.fillWidth: true
+                                TextField {
+                                    Layout.fillWidth: true
+                                    placeholderText: "Search name or address…"
+                                    text: profileSearchText
+                                    onTextChanged: profileSearchText = text
+                                }
+                                Button { text: "Paste link(s)"; onClicked: coreDeck.pasteServersFromUi() }
+                                Button { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+                            }
+                            ListView {
+                                id: profileServerList
+                                visible: profileTab === "Manual"
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                spacing: 1
+                                model: coreDeck.selectedProfileServers.filter(function(server) {
+                                    return !server.subscription && (profileSearchText.length === 0 || server.name.toLowerCase().indexOf(profileSearchText.toLowerCase()) >= 0 || server.address.toLowerCase().indexOf(profileSearchText.toLowerCase()) >= 0)
+                                })
+                                delegate: Rectangle {
+                                    width: profileServerList.width
+                                    height: 58
+                                    color: serverMouse.containsMouse ? (lightTheme ? "#F0F2F5" : "#171C24") : "transparent"
+                                    border.color: line
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 10
+                                        spacing: 12
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 3
+                                            Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
+                                            Text { text: modelData.address + ":" + modelData.port; color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
+                                        }
+                                        Rectangle {
+                                            radius: 5; color: lightTheme ? "#F0F2F5" : "#171C24"; border.color: line
+                                            Layout.preferredWidth: 74; Layout.preferredHeight: 24
+                                            Text { anchors.centerIn: parent; text: modelData.protocol; color: accent; font.pixelSize: 9; font.bold: true }
+                                        }
+                                        Text { text: modelData.chain ? "Chain" : "direct"; color: modelData.chain ? accent : textMuted; font.pixelSize: 10; Layout.preferredWidth: 120 }
+                                        Text { text: modelData.enabled ? "Enabled" : "Disabled"; color: modelData.enabled ? "#3FCF8E" : textMuted; font.pixelSize: 10; Layout.preferredWidth: 70 }
+                                        ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(window, width / 2, height / 2); serverMenu.popup(point.x, point.y) } }
+                                    }
+                                    MouseArea {
+                                        id: serverMouse
+                                        anchors.fill: parent
+                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        hoverEnabled: true
+                                        z: -1
+                                        onClicked: function(mouse) {
+                                            if (mouse.button === Qt.RightButton) {
+                                                var point = mapToItem(window, mouse.x, mouse.y)
+                                                serverMenu.popup(point.x, point.y)
+                                            }
+                                        }
+                                    }
+                                    Menu {
+                                        id: serverMenu
+                                        MenuItem { text: "Edit server"; onTriggered: { if (modelData.chain) chainBuilderDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)); else serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
+                                        MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Test latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuSeparator {}
+                                        MenuItem { text: "Export proxy chain…"; visible: modelData.chain; onTriggered: coreDeck.exportProxyChainFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Remove server"; onTriggered: coreDeck.removeServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                    }
+                                }
+                            }
+                            ListView {
+                                visible: profileTab === "Subscription"
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                spacing: 1
+                                model: coreDeck.selectedProfileServers.filter(function(server) { return server.subscription })
+                                delegate: Rectangle {
+                                    width: ListView.view.width; height: 58; color: "transparent"; border.color: line
+                                    RowLayout {
+                                        anchors.fill: parent; anchors.margins: 12
+                                        ColumnLayout {
+                                            Layout.fillWidth: true; spacing: 3
+                                            Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
+                                            Text { text: modelData.address + ":" + modelData.port; color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
+                                        }
+                                        Text { text: modelData.protocol; color: accent; font.pixelSize: 10 }
+                                        Text { text: "READ ONLY"; color: textMuted; font.pixelSize: 9; font.bold: true }
+                                        ToolButton { text: "Test"; onClicked: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                    }
+                                }
                             }
                         }
+                    }
+                    Menu {
+                        id: profileContextMenu
+                        MenuItem { text: "Rename profile"; onTriggered: coreDeck.renameProfileFromUi(coreDeck.selectedProfileId) }
+                        MenuItem { text: "Duplicate profile"; onTriggered: coreDeck.duplicateProfileFromUi(coreDeck.selectedProfileId) }
+                        MenuSeparator {}
+                        MenuItem { text: "Delete profile"; onTriggered: coreDeck.deleteProfileFromUi(coreDeck.selectedProfileId) }
                     }
                 }
                 ColumnLayout {
