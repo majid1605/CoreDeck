@@ -2381,7 +2381,7 @@ void MainWindow::removeSelectedSubscription(){
     const auto ownedCount=std::count_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.subscriptionId==id;});
     const QString prompt=QStringLiteral("Remove subscription '%1' and its %2 managed server(s)? This cannot be undone.")
         .arg(selected->name).arg(ownedCount);
-    if(QMessageBox::question(this,QStringLiteral("Remove Subscription"),prompt,
+    QSettings confirmations;if(confirmations.value(QStringLiteral("general/confirmDestructive"),true).toBool()&&QMessageBox::question(this,QStringLiteral("Remove Subscription"),prompt,
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
     if(!profileRepository_->removeSubscription(id)){
         QMessageBox::warning(this,QStringLiteral("Cannot remove Subscription"),profileRepository_->lastError());return;
