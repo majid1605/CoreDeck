@@ -640,8 +640,7 @@ Item {
                                     flat: true; highlighted: profileTab === "Subscription"; onClicked: profileTab = "Subscription"
                                 }
                                 Item { Layout.fillWidth: true }
-                                Button { text: "Import chain…"; visible: profileTab === "Manual"; enabled: coreDeck.selectedProfileId.length > 0; onClicked: window.importProxyChainArchive() }
-                                Button { text: "+ Add server"; visible: profileTab === "Manual"; enabled: coreDeck.selectedProfileId.length > 0; onClicked: serverTypeDialog.open() }
+
                             }
                             Rectangle { Layout.fillWidth: true; height: 1; color: line }
                             RowLayout {
@@ -655,6 +654,7 @@ Item {
                                 }
                                 Button { text: "Paste link(s)"; onClicked: coreDeck.pasteServersFromUi() }
                                 Button { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+                                Button { text: "+ Add server"; highlighted: true; onClicked: serverTypeDialog.open() }
                             }
                             ListView {
                                 id: profileServerList
@@ -676,6 +676,11 @@ Item {
                                         anchors.leftMargin: 12
                                         anchors.rightMargin: 10
                                         spacing: 12
+                                        RadioButton {
+                                            checked: modelData.id === coreDeck.selectedInstanceData.serverId
+                                            enabled: modelData.enabled && coreDeck.selectedInstanceData.profileId === coreDeck.selectedProfileId
+                                            onClicked: coreDeck.selectServerForInstanceFromUi(coreDeck.selectedInstanceId, modelData.id)
+                                        }
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 3
@@ -683,12 +688,14 @@ Item {
                                             Text { text: modelData.address + ":" + modelData.port; color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
                                         }
                                         Rectangle {
-                                            radius: 5; color: lightTheme ? "#F0F2F5" : surface2; border.color: line
+                                            radius: 5; color: surface2; border.color: line
                                             Layout.preferredWidth: 74; Layout.preferredHeight: 24
-                                            Text { anchors.centerIn: parent; text: modelData.protocol; color: accent; font.pixelSize: 9; font.bold: true }
+                                            Text { anchors.centerIn: parent; text: modelData.protocol; color: accentText; font.pixelSize: 9; font.bold: true }
                                         }
-                                        Text { text: modelData.chain ? "Chain" : "direct"; color: modelData.chain ? accent : textMuted; font.pixelSize: 10; Layout.preferredWidth: 120 }
-                                        Text { text: modelData.enabled ? "Enabled" : "Disabled"; color: modelData.enabled ? success : textMuted; font.pixelSize: 10; Layout.preferredWidth: 70 }
+                                        Text { text: modelData.transportSecurity; color: textSecondary; font.pixelSize: 10; Layout.preferredWidth: 130 }
+                                        Text { text: modelData.chain ? "Chain" : "direct"; color: modelData.chain ? accentText : textMuted; font.pixelSize: 10; Layout.preferredWidth: 110 }
+                                        Text { text: modelData.ping; color: textMuted; font.family: "monospace"; font.pixelSize: 10; Layout.preferredWidth: 60 }
+                                        ToolButton { text: "✎"; Accessible.name: "Edit server"; onClicked: serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) }
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
                                         ToolButton { visible: modelData.pinned; text: "↓"; onClicked: window.movePinnedServer(modelData.id, 1) }
