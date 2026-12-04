@@ -234,6 +234,59 @@ Item {
                             onDnsRequested: coreDeck.editInstanceDnsFromUi(instanceData.id)
                         }
                     }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 56; radius: 6; color: card; border.color: line
+                            Column { anchors.fill: parent; anchors.margins: 10; spacing: 4
+                                Text { text: "ACTIVE OUTBOUND NODE"; color: textMuted; font.pixelSize: 9; font.bold: true }
+                                Text { text: coreDeck.instances.length ? coreDeck.instances[0].server : "No outbound selected"; color: textPrimary; font.pixelSize: 10; elide: Text.ElideRight }
+                            }
+                        }
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 56; radius: 6; color: card; border.color: line
+                            Column { anchors.fill: parent; anchors.margins: 10; spacing: 4
+                                Text { text: "PROXY STATUS"; color: textMuted; font.pixelSize: 9; font.bold: true }
+                                Text { text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " Instances Running"; color: textPrimary; font.pixelSize: 10 }
+                            }
+                        }
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 56; radius: 6; color: card; border.color: line
+                            Column { anchors.fill: parent; anchors.margins: 10; spacing: 4
+                                Text { text: "TRAFFIC TOTALS · UP / DOWN"; color: textMuted; font.pixelSize: 9; font.bold: true }
+                                Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadedBytes) + "    ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadedBytes); color: textPrimary; font.pixelSize: 10 }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text { text: "REAL-TIME BANDWIDTH TELEMETRY (KB/s)"; color: textPrimary; font.pixelSize: 9; font.bold: true }
+                        Item { Layout.fillWidth: true }
+                        Text { text: "● Download"; color: "#55c78a"; font.pixelSize: 9 }
+                        Text { text: "● Upload"; color: "#5b9cf0"; font.pixelSize: 9 }
+                    }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 116; radius: 5; color: card; border.color: line
+                        Canvas { id: bandwidthChart; anchors.fill: parent; anchors.margins: 8
+                            onPaint: {
+                                var ctx = getContext("2d")
+                                ctx.clearRect(0, 0, width, height)
+                                ctx.lineWidth = 1; ctx.strokeStyle = "#344454"
+                                for (var grid = 1; grid <= 4; ++grid) { var gy = grid * height / 5; ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke() }
+                                var samples = window.bandwidthHistory
+                                if (samples.length < 2) return
+                                var maxRate = 1
+                                for (var i = 0; i < samples.length; ++i) maxRate = Math.max(maxRate, samples[i].up, samples[i].down)
+                                function drawSeries(key, color) {
+                                    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 2
+                                    for (var n = 0; n < samples.length; ++n) {
+                                        var px = n * width / (samples.length - 1)
+                                        var py = height - (samples[n][key] / maxRate) * (height - 8) - 4
+                                        if (n === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
+                                    }
+                                    ctx.stroke()
+                                }
+                                drawSeries("down", "#55c78a"); drawSeries("up", "#5b9cf0")
+                            }
+                        }
+                    }
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -332,5 +385,17 @@ Item {
         target: coreDeck
         function onUiDataChanged() { if (coreDeck.selectedProfileId.length === 0 && pageName === "Profile") pageName = "Dashboard" }
     }
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: coreDeck.refreshUiData() }
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: {
+            coreDeck.refreshUiData()
+            var next = window.bandwidthHistory.slice()
+            next.push({ up: coreDeck.dashboardTraffic.uploadRate, down: coreDeck.dashboardTraffic.downloadRate })
+            if (next.length > 60) next.shift()
+            window.bandwidthHistory = next
+            bandwidthChart.requestPaint()
+        }
+    }
 }
