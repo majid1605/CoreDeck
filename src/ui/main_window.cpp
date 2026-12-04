@@ -4183,6 +4183,92 @@ QVariantList MainWindow::dashboardInstances() const {
     }
     return result;
 }
+QVariantMap MainWindow::serverEditorData(const QString& profileValue, const QString& serverValue) const {
+    QVariantMap result;
+    if (!profileRepository_) return result;
+    const QUuid profileId(profileValue), serverId(serverValue);
+    for (const auto& server : profileRepository_->servers(profileId)) if (server.id == serverId) {
+        result.insert(QStringLiteral("id"), server.id.toString(QUuid::WithoutBraces));
+        result.insert(QStringLiteral("name"), server.name);
+        result.insert(QStringLiteral("protocol"), server.protocol);
+        result.insert(QStringLiteral("address"), server.address);
+        result.insert(QStringLiteral("port"), server.port);
+        result.insert(QStringLiteral("settingsJson"), server.settingsJson);
+        return result;
+    }
+    return result;
+}
+bool MainWindow::saveServerFromUi(const QString& name, const QString& protocolValue, const QString& address, int port, const QString& settingsJson, const QString& serverValue) {
+    const QUuid profileId = qmlSelectedProfileId_;
+    const QString protocol = protocolValue.trimmed().toLower();
+    const QString serverName = name.trimmed();
+    const QString host = address.trimmed();
+    if (!profileRepository_ || profileId.isNull()) {
+        QMessageBox::information(this, QStringLiteral("Select Profile"), QStringLiteral("Open a Profile before adding a server."));
+        return false;
+    }
+    static const QSet<QString> supported{QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("wireguard"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("shadowtls"),QStringLiteral("ssh")};
+    if (!supported.contains(protocol) || serverName.isEmpty() || host.isEmpty() || port < 1 || port > 65535) {
+        QMessageBox::warning(this, QStringLiteral("Invalid server"), QStringLiteral("Choose a supported protocol and enter a name, server address and valid port."));
+        return false;
+    }
+    QJsonParseError parseError;
+    const auto settingsDocument = QJsonDocument::fromJson(settingsJson.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !settingsDocument.isObject()) {
+        QMessageBox::warning(this, QStringLiteral("Invalid protocol settings"), QStringLiteral("Protocol settings must be a valid JSON object: ") + parseError.errorString());
+        return false;
+    }
+    const QJsonObject settings = settingsDocument.object();
+    const auto textValue = [&settings](const QString& key) { return settings.value(key).toString().trimmed(); };
+    const auto missing = [&textValue](const QString& key) { return textValue(key).isEmpty(); };
+    if (protocol == QStringLiteral("vless") && QUuid::fromString(textValue(QStringLiteral("user"))).isNull()) {
+        QMessageBox::warning(this, QStringLiteral("Invalid VLESS ID"), QStringLiteral("The VLESS user field must contain a valid UUID.")); return false;
+    }
+    if (protocol == QStringLiteral("vmess") && QUuid::fromString(textValue(QStringLiteral("id"))).isNull()) {
+        QMessageBox::warning(this, QStringLiteral("Invalid VMess ID"), QStringLiteral("The VMess id field must contain a valid UUID.")); return false;
+    }
+    if ((protocol == QStringLiteral("trojan") || protocol == QStringLiteral("shadowsocks") || protocol == QStringLiteral("hysteria2")) && missing(QStringLiteral("password"))) {
+        QMessageBox::warning(this, QStringLiteral("Missing credentials"), QStringLiteral("This protocol requires a password.")); return false;
+    }
+    if (protocol == QStringLiteral("tuic") && (QUuid::fromString(textValue(QStringLiteral("uuid"))).isNull() || missing(QStringLiteral("password")))) {
+        QMessageBox::warning(this, QStringLiteral("Incomplete TUIC credentials"), QStringLiteral("TUIC requires a valid UUID and password.")); return false;
+    }
+    if (protocol == QStringLiteral("shadowtls") && (missing(QStringLiteral("shadowtlsPassword")) || missing(QStringLiteral("innerPassword")))) {
+        QMessageBox::warning(this, QStringLiteral("Incomplete ShadowTLS credentials"), QStringLiteral("ShadowTLS requires its own password and the inner Shadowsocks password.")); return false;
+    }
+    if (protocol == QStringLiteral("ssh") && (missing(QStringLiteral("sshUser")) || (missing(QStringLiteral("sshPassword")) && missing(QStringLiteral("sshPrivateKeyPath"))))) {
+        QMessageBox::warning(this, QStringLiteral("Incomplete SSH credentials"), QStringLiteral("SSH requires a user and either a password or a private key path.")); return false;
+    }
+    if (protocol == QStringLiteral("wireguard") && (missing(QStringLiteral("privateKey")) || missing(QStringLiteral("peerPublicKey")) || missing(QStringLiteral("localAddress")))) {
+        QMessageBox::warning(this, QStringLiteral("Incomplete WireGuard settings"), QStringLiteral("WireGuard requires a private key, peer public key and local interface address.")); return false;
+    }
+    Server server;
+    const QUuid editingId(serverValue);
+    if (!editingId.isNull()) {
+        const auto existing = profileRepository_->servers(profileId);
+        const auto found = std::find_if(existing.cbegin(), existing.cend(), [&](const Server& candidate) { return candidate.id == editingId; });
+        if (found == existing.cend() || found->protocol == QStringLiteral("chain") || !found->subscriptionId.isNull()) {
+            QMessageBox::warning(this, QStringLiteral("Cannot edit server"), QStringLiteral("This server is missing, a Proxy Chain, or managed by a subscription."));
+            return false;
+        }
+        server = *found;
+    }
+    server.profileId = profileId;
+    server.name = serverName;
+    server.protocol = protocol;
+    server.address = host;
+    server.port = static_cast<quint16>(port);
+    server.settingsJson = QString::fromUtf8(settingsDocument.toJson(QJsonDocument::Compact));
+    if (!profileRepository_->saveServer(server)) {
+        QMessageBox::warning(this, QStringLiteral("Cannot save server"), profileRepository_->lastError());
+        return false;
+    }
+    appendCoreDeckEvent(QStringLiteral("Server '%1' %2 in Profile").arg(serverName, editingId.isNull() ? QStringLiteral("added") : QStringLiteral("updated")));
+    refreshProfileServers(profileId);
+    refreshInstances();
+    emit uiDataChanged();
+    return true;
+}
 QVariantList MainWindow::selectedProfileServers() const {
     QVariantList result;
     if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return result;
