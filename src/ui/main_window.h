@@ -40,6 +40,8 @@ class MainWindow final:public QMainWindow{
     Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedProfileName READ selectedProfileName NOTIFY uiDataChanged)
     Q_PROPERTY(QString selectedProfileId READ selectedProfileId NOTIFY uiDataChanged)
+    Q_PROPERTY(QString selectedInstanceId READ selectedInstanceId NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantMap selectedInstanceData READ selectedInstanceData NOTIFY uiDataChanged)
 public:
     Q_INVOKABLE QVariantList dashboardInstances() const;
     Q_INVOKABLE QVariantList dashboardProfiles() const;
@@ -54,6 +56,8 @@ public:
     Q_INVOKABLE bool reorderPinnedServersFromUi(const QVariantList& orderedIds);
     QString selectedProfileName() const;
     QString selectedProfileId() const;
+    QString selectedInstanceId() const;
+    QVariantMap selectedInstanceData() const;
     Q_INVOKABLE void editServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
@@ -74,6 +78,7 @@ public:
     Q_INVOKABLE void backupDataFromUi();
     Q_INVOKABLE void restoreDataFromUi();
     Q_INVOKABLE void editInstanceFromUi(const QString& id);
+    Q_INVOKABLE bool saveInstanceSettingsFromUi(const QString& id, const QString& name, const QString& profileId, const QString& core, int socksPort, int httpPort, bool autoStart);
     Q_INVOKABLE void duplicateInstanceFromUi(const QString& id);
     Q_INVOKABLE void removeInstanceFromUi(const QString& id);
     Q_INVOKABLE void toggleInstanceAutoStartFromUi(const QString& id);
@@ -116,6 +121,7 @@ private:
     void scheduleCrashRecovery(const QUuid& id);
     [[nodiscard]] QUuid activeProfileId()const;
     QUuid qmlSelectedProfileId_;
+    QUuid qmlSelectedInstanceId_;
     InstanceRegistry registry_;
     std::unique_ptr<DatabaseConnection> databaseConnection_;
     std::unique_ptr<InstanceRepository> repository_;
