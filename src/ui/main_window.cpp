@@ -3784,6 +3784,9 @@ void MainWindow::saveConfigEditorFromUi(bool restart) {
 void MainWindow::exportConfigEditorFromUi() {
     exportConfigEditor();
 }
+void MainWindow::copyConfigEditorFromUi(const QString& text) {
+    QApplication::clipboard()->setText(text);
+}
 void MainWindow::discardConfigOverrideFromUi() {
     if (!configEditorInstanceSelector_) return;
     const QUuid id(configEditorInstanceSelector_->currentData().toString());
