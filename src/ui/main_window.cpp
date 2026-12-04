@@ -5082,7 +5082,17 @@ void MainWindow::removeInstanceFromUi(const QString& value) {
     emit uiDataChanged();
 }
 void MainWindow::toggleInstanceAutoStartFromUi(const QString& value) { selectInstanceFromUi(value); toggleAutoStart(); emit uiDataChanged(); }
-void MainWindow::viewInstanceLogsFromUi(const QString& value) { selectInstanceFromUi(value); viewSelectedInstanceLogs(); }
+void MainWindow::viewInstanceLogsFromUi(const QString& value) { selectInstanceFromUi(value); }
+QString MainWindow::instanceLogsFromUi(const QString& value) const {
+    const QUuid id(value);
+    if (id.isNull() || !registry_.find(id)) return {};
+    const QString path = StoragePaths::instanceDirectory(id) + QStringLiteral("/core.log");
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return QStringLiteral("No core log is available for this Instance yet.");
+    constexpr qint64 maxBytes = 1024 * 1024;
+    if (file.size() > maxBytes) file.seek(file.size() - maxBytes);
+    return QString::fromUtf8(file.readAll());
+}
 void MainWindow::editInstanceDnsFromUi(const QString& value) { selectInstanceFromUi(value); }
 void MainWindow::renameProfileFromUi(const QString& value) { openProfileFromUi(value); editSelectedProfile(); emit uiDataChanged(); }
 void MainWindow::duplicateProfileFromUi(const QString& value) {
