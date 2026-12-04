@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 
 Item {
     id: window
@@ -36,6 +37,9 @@ Item {
     property string pendingDeleteInstanceId: ""
     property string dnsEditingInstanceId: ""
     property string dnsRoutingStatus: coreDeck.dnsRoutingStatus
+    property string proxyChainStatus: coreDeck.proxyChainStatus
+    property string exportingChainProfileId: ""
+    property string exportingChainId: ""
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -47,6 +51,13 @@ Item {
         coreDeck.reorderPinnedServersFromUi(ids)
     }
 
+    function importProxyChainArchive() { chainImportFileDialog.open() }
+    function exportProxyChainArchive(profileId, chainId) {
+        exportingChainProfileId = profileId
+        exportingChainId = chainId
+        chainExportFileDialog.currentFile = "file:///proxy-chain.coredeck-chain.json"
+        chainExportFileDialog.open()
+    }
     function addServer(type) {
         if (type === "chain") chainBuilderDialog.openForCreate()
         else if (type === "import") importServersDialog.openForCreate()
@@ -187,7 +198,7 @@ Item {
                 }
                 MenuSeparator {}
                 MenuItem { text: "Import from Clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
-                MenuItem { text: "Import Proxy Chain Archive…"; onTriggered: coreDeck.importProxyChainFromUi() }
+                MenuItem { text: "Import Proxy Chain Archive…"; onTriggered: window.importProxyChainArchive() }
             }
             Menu {
                 title: "Profiles"
@@ -774,7 +785,7 @@ Item {
                                         MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem { text: "Test latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuSeparator {}
-                                        MenuItem { text: "Export proxy chain…"; visible: modelData.chain; onTriggered: coreDeck.exportProxyChainFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Export proxy chain…"; visible: modelData.chain; onTriggered: window.exportProxyChainArchive(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem { text: "Remove server"; onTriggered: coreDeck.removeServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                     }
                                 }
@@ -1585,6 +1596,35 @@ Item {
             else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
             else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
         }
+    }
+    FileDialog {
+        id: chainImportFileDialog
+        title: "Import Proxy Chain archive"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["CoreDeck Proxy Chain (*.coredeck-chain.json *.json)", "All files (*)"]
+        onAccepted: {
+            if (!coreDeck.importProxyChainFromFile(selectedFile.toString())) proxyChainFeedbackDialog.open()
+        }
+    }
+    FileDialog {
+        id: chainExportFileDialog
+        title: "Export Proxy Chain archive"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "coredeck-chain.json"
+        nameFilters: ["CoreDeck Proxy Chain (*.coredeck-chain.json)", "JSON files (*.json)"]
+        onAccepted: {
+            if (!coreDeck.exportProxyChainToFile(exportingChainProfileId, exportingChainId, selectedFile.toString())) proxyChainFeedbackDialog.open()
+        }
+    }
+    Dialog {
+        id: proxyChainFeedbackDialog
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(460, parent ? parent.width - 32 : 460)
+        title: "Proxy Chain"
+        standardButtons: Dialog.Ok
+        background: Rectangle { color: card; border.color: line; radius: 12 }
+        contentItem: Text { text: proxyChainStatus; color: textPrimary; wrapMode: Text.WordWrap }
     }
     Dialog {
         id: dnsRoutingDialog
