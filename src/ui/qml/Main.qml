@@ -624,7 +624,7 @@ Item {
                             Text { text: "Every server belongs to a profile. Add servers by hand or pull them from a subscription link."; color: textMuted; font.pixelSize: 12 }
                         }
                         Item { Layout.fillWidth: true }
-                        Button { text: "+ New profile"; onClicked: coreDeck.addProfileFromUi() }
+                        Button { text: "+ New profile"; onClicked: window.createProfile() }
                     }
                     ListView {
                         id: profileCards
@@ -1490,7 +1490,7 @@ Item {
                                 Text { text: "NETWORK & ROUTING"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
                                 Text { text: "DNS servers, routing rules and outbound policy are configured per Instance."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                                 Item { Layout.fillHeight: true }
-                                Button { text: "Open DNS & Routing…"; highlighted: true; onClicked: coreDeck.openDnsRoutingFromUi() }
+                                Button { text: "Open DNS & Routing…"; highlighted: true; onClicked: window.openDnsRouting(coreDeck.selectedInstanceId) }
                             }
                         }
                         Rectangle {
