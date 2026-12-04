@@ -4803,7 +4803,11 @@ void MainWindow::removeServerFromUi(const QString& profileValue, const QString& 
         }
     for (int i = 0; i < workspaceTabs_->count(); ++i)
         if (QUuid(workspaceTabs_->widget(i)->property("profileId").toString()) == profileId) { workspaceTabs_->setCurrentIndex(i); break; }
+    QSettings confirmations;
+    const QVariant previous = confirmations.value(QStringLiteral("general/confirmDestructive"), true);
+    confirmations.setValue(QStringLiteral("general/confirmDestructive"), false);
     removeSelectedServer();
+    confirmations.setValue(QStringLiteral("general/confirmDestructive"), previous);
     emit uiDataChanged();
 }
 void MainWindow::toggleServerPinnedFromUi(const QString& profileValue, const QString& serverValue) {
