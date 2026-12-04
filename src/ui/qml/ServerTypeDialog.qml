@@ -85,7 +85,7 @@ Dialog {
             Label { text: "Needs sing-box"; color: root.mutedText; font.pixelSize: 10 }
             GridLayout {
                 Layout.fillWidth: true
-                columns: width > 760 ? 3 : 2
+                columns: width > 760 ? 4 : 2
                 columnSpacing: 10
                 rowSpacing: 10
                 Repeater {
@@ -97,8 +97,8 @@ Dialog {
                     ]
                     delegate: Button {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 82
-                        onClicked: { root.typeSelected(modelData.type); root.close() }
+                        Layout.preferredHeight: 104
+                        onClicked: root.selectedType = modelData.type
                         contentItem: ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: 9
@@ -119,7 +119,7 @@ Dialog {
             Label { text: "SPECIAL"; color: root.mutedText; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
             GridLayout {
                 Layout.fillWidth: true
-                columns: width > 760 ? 3 : 2
+                columns: width > 760 ? 4 : 2
                 columnSpacing: 10
                 rowSpacing: 10
                 Repeater {
@@ -129,8 +129,8 @@ Dialog {
                     ]
                     delegate: Button {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 82
-                        onClicked: { root.typeSelected(modelData.type); root.close() }
+                        Layout.preferredHeight: 104
+                        onClicked: root.selectedType = modelData.type
                         contentItem: ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: 9
