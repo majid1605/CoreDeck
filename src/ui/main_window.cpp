@@ -4215,6 +4215,8 @@ void MainWindow::startAllFromUi() { startAllInstances(); emit uiDataChanged(); }
 void MainWindow::stopAllFromUi() { stopAllInstances(); emit uiDataChanged(); }
 void MainWindow::addInstanceFromUi() { addInstance(); emit uiDataChanged(); }
 void MainWindow::addProfileFromUi() { addProfile(); emit uiDataChanged(); }
+void MainWindow::backupDataFromUi() { backupData(); }
+void MainWindow::restoreDataFromUi() { restoreData(); emit uiDataChanged(); }
 void MainWindow::selectInstanceFromUi(const QString& value) {
     const QUuid id(value);
     if (id.isNull() || !instanceTable_) return;
