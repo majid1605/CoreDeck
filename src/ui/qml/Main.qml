@@ -35,7 +35,7 @@ Item {
     property string pendingDeleteProfileId: ""
     property string pendingDeleteInstanceId: ""
     property string dnsEditingInstanceId: ""
-    property string dnsRoutingStatus: ""
+    property string dnsRoutingStatus: coreDeck.dnsRoutingStatus
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -81,7 +81,7 @@ Item {
         dnsInstanceName.text = data.name
         dnsJsonField.text = data.dnsJson
         routingJsonField.text = data.routingJson
-        dnsRoutingStatus = ""
+        
         dnsRoutingDialog.open()
     }
     function confirmDeleteInstance(id) {
@@ -1630,7 +1630,7 @@ Item {
                 highlighted: true
                 onClicked: {
                     if (coreDeck.saveDnsRoutingFromUi(dnsEditingInstanceId, dnsJsonField.text, routingJsonField.text)) {
-                        dnsRoutingStatus = coreDeck.coreManagerStatus
+                        
                         dnsRoutingDialog.accept()
                     } else dnsRoutingStatus = coreDeck.coreManagerStatus
                 }
