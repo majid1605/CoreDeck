@@ -269,6 +269,7 @@ Item {
                             borderColor: line
                             primaryText: textPrimary
                             secondaryText: textMuted
+                            accentColor: accent
                             onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
                             onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
                             onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
@@ -574,6 +575,7 @@ Item {
                         Button { text: "+ New Instance"; onClicked: coreDeck.addInstanceFromUi() }
                     }
                     GridView {
+                        id: instancesPageGrid
                         property int columnCount: width < 620 ? 1 : (width < 1200 ? 2 : (width < 1280 ? 3 : 4))
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -582,7 +584,7 @@ Item {
                         cellHeight: 292
                         model: coreDeck.instances
                         delegate: InstanceCard {
-                            width: parent.cellWidth - 8
+                            width: instancesPageGrid.cellWidth - 8
                             height: 280
                             instanceData: modelData
                             cardColor: card
