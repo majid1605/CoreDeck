@@ -246,6 +246,30 @@ Item {
                         Item { Layout.fillWidth: true }
                         Button { text: "+ Add Server"; onClicked: serverTypeDialog.open() }
                     }
+                    Label { text: "PINNED SERVERS"; color: textMuted; font.pixelSize: 9; font.bold: true; visible: coreDeck.selectedPinnedServers.length > 0 }
+                    ListView {
+                        id: pinnedServerList
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(136, count * 34)
+                        visible: count > 0
+                        clip: true
+                        model: coreDeck.selectedPinnedServers
+                        delegate: Rectangle {
+                            width: pinnedServerList.width
+                            height: 32
+                            radius: 4
+                            color: "#182330"
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 4
+                                Text { text: modelData.name + "  ·  " + modelData.protocol; color: textPrimary; font.pixelSize: 10; Layout.fillWidth: true }
+                                ToolButton { text: "↑"; enabled: index > 0; onClicked: window.movePinnedServer(index, -1) }
+                                ToolButton { text: "↓"; enabled: index < coreDeck.selectedPinnedServers.length - 1; onClicked: window.movePinnedServer(index, 1) }
+                            }
+                        }
+                    }
+                    Label { text: "ALL SERVERS"; color: textMuted; font.pixelSize: 9; font.bold: true }
                     ListView {
                         id: profileServerList
                         Layout.fillWidth: true
@@ -280,6 +304,12 @@ Item {
                                 MenuItem { text: "Test Latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuSeparator {}
                                 MenuItem { text: "Remove Server"; onTriggered: coreDeck.removeServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.RightButton
+                                z: 2
+                                onClicked: function(mouse) { serverMenu.popup(mouse.x, mouse.y) }
                             }
                         }
                     }
