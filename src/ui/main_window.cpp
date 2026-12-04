@@ -4928,8 +4928,47 @@ void MainWindow::toggleInstanceAutoStartFromUi(const QString& value) { selectIns
 void MainWindow::viewInstanceLogsFromUi(const QString& value) { selectInstanceFromUi(value); viewSelectedInstanceLogs(); }
 void MainWindow::editInstanceDnsFromUi(const QString& value) { selectInstanceFromUi(value); editDnsRouting(); emit uiDataChanged(); }
 void MainWindow::renameProfileFromUi(const QString& value) { openProfileFromUi(value); editSelectedProfile(); emit uiDataChanged(); }
-void MainWindow::duplicateProfileFromUi(const QString& value) { openProfileFromUi(value); duplicateSelectedProfile(); emit uiDataChanged(); }
-void MainWindow::deleteProfileFromUi(const QString& value) { openProfileFromUi(value); deleteSelectedProfile(); emit uiDataChanged(); }
+void MainWindow::duplicateProfileFromUi(const QString& value) {
+    const QUuid sourceId(value);
+    if (sourceId.isNull() || !profileRepository_) return;
+    const auto profiles = profileRepository_->profiles();
+    const auto source = std::find_if(profiles.cbegin(), profiles.cend(), [&](const Profile& item) { return item.id == sourceId; });
+    if (source == profiles.cend()) return;
+    Profile copy;
+    if (!profileRepository_->duplicateProfile(sourceId, source->name + QStringLiteral(" Copy"), &copy)) {
+        QMessageBox::warning(this, QStringLiteral("Duplicate Profile"), profileRepository_->lastError());
+        return;
+    }
+    qmlSelectedProfileId_ = copy.id;
+    refreshInstances();
+    emit uiDataChanged();
+}
+bool MainWindow::deleteProfileFromUi(const QString& value) {
+    const QUuid id(value);
+    if (id.isNull() || !profileRepository_) return false;
+    const auto profiles = profileRepository_->profiles();
+    if (profiles.size() <= 1) {
+        QMessageBox::warning(this, QStringLiteral("Delete Profile"), QStringLiteral("CoreDeck must retain at least one Profile."));
+        return false;
+    }
+    for (const auto& instance : registry_.all()) {
+        if (instance.profileId == id) {
+            QMessageBox::warning(this, QStringLiteral("Profile in use"), instance.name + QStringLiteral(" still uses this Profile. Assign another Profile before deleting it."));
+            return false;
+        }
+    }
+    if (!profileRepository_->removeProfile(id)) {
+        QMessageBox::warning(this, QStringLiteral("Delete Profile"), profileRepository_->lastError());
+        return false;
+    }
+    if (qmlSelectedProfileId_ == id) {
+        const auto remaining = profileRepository_->profiles();
+        qmlSelectedProfileId_ = remaining.isEmpty() ? QUuid{} : remaining.first().id;
+    }
+    refreshInstances();
+    emit uiDataChanged();
+    return true;
+}
 void MainWindow::testProfileFromUi(const QString& value) { testAllServerLatencies(QUuid(value)); }
 void MainWindow::startWindowDrag() { if (windowHandle()) windowHandle()->startSystemMove(); }
 void MainWindow::startWindowResize(int edge) {
