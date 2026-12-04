@@ -13,7 +13,13 @@ Item {
     property color line: lightTheme ? "#E1E5EB" : "#222934"
     property color textPrimary: lightTheme ? "#12161D" : "#E6EAF0"
     property color textMuted: lightTheme ? "#5E6875" : "#8B95A3"
-    property color accent: lightTheme ? "#2F6BEF" : "#5B8CFF"
+    property color accent: {
+        if (coreDeck.currentAccent === "teal") return lightTheme ? "#0E8577" : "#22B8A6"
+        if (coreDeck.currentAccent === "violet") return lightTheme ? "#6A4BD8" : "#9B7BFF"
+        if (coreDeck.currentAccent === "amber") return lightTheme ? "#A15C00" : "#F5A524"
+        if (coreDeck.currentAccent === "rose") return lightTheme ? "#C23A61" : "#F06A8D"
+        return lightTheme ? "#2F6BEF" : "#5B8CFF"
+    }
     property string pageName: "Dashboard"
     property bool profileServersVisible: true
     property string profileTab: "Manual"
@@ -208,7 +214,7 @@ Item {
                     }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38
-                        onClicked: { pageName = "Settings"; coreDeck.openPageFromUi(9) }
+                        onClicked: { pageName = "Appearance"; coreDeck.openPageFromUi(9) }
                         contentItem: RowLayout { spacing: 10; Text { text: "◐"; color: textMuted; font.pixelSize: 16 } Text { text: "Appearance"; color: textPrimary; font.pixelSize: 13 } }
                     }
                     Item { Layout.fillHeight: true }
