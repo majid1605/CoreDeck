@@ -3182,6 +3182,10 @@ void MainWindow::exportProxyChain(const QUuid& profileId,const QUuid& chainId){
     }
     statusBar()->showMessage(QStringLiteral("Proxy Chain '%1' and its %2 Hop dependencies were exported.").arg(chainName).arg(archive.object().value(QStringLiteral("hops")).toArray().size()),7000);
 }
+void MainWindow::exportProxyChainFromUi(const QString& profileValue, const QString& chainValue) {
+    exportProxyChain(QUuid(profileValue), QUuid(chainValue));
+}
+void MainWindow::importProxyChainFromUi() { importProxyChain(); }
 void MainWindow::importProxyChain(){
     const QUuid profileId=activeProfileId();
     if(profileId.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open the destination Profile before importing a Proxy Chain."));return;}

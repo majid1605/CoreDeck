@@ -59,6 +59,8 @@ public:
     Q_INVOKABLE void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void testServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE bool saveChainFromUi(const QString& name, const QVariantList& orderedHopIds, const QString& chainId);
+    Q_INVOKABLE void exportProxyChainFromUi(const QString& profileId, const QString& chainId);
+    Q_INVOKABLE void importProxyChainFromUi();
     Q_INVOKABLE QVariantMap serverEditorData(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE bool saveServerFromUi(const QString& name, const QString& protocol, const QString& address, int port, const QString& settingsJson, const QString& serverId);
     Q_INVOKABLE void refreshUiData();

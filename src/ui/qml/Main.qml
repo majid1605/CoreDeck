@@ -434,6 +434,7 @@ Item {
                                 MenuItem { text: modelData.pinned ? "Unpin Server" : "Pin Server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuItem { text: "Test Latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuSeparator {}
+                                MenuItem { text: "Export Proxy Chain…"; visible: modelData.chain; onTriggered: coreDeck.exportProxyChainFromUi(coreDeck.selectedProfileId, modelData.id) }
                                 MenuItem { text: "Remove Server"; onTriggered: coreDeck.removeServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                             }
                             MouseArea {
