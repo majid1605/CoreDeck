@@ -6,7 +6,7 @@ Item {
     id: window
     width: 1440
     height: 900
-    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
+    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
     property color page: lightTheme ? "#F4F6F9" : "#0B0E13"
     property color panel: lightTheme ? "#FFFFFF" : "#0E1218"
     property color card: lightTheme ? "#FFFFFF" : "#12161D"
@@ -1069,7 +1069,8 @@ Item {
                                         {name:"Midnight Navy",value:"midnight-navy",bg:"#0B1422",surface:"#18263F"},
                                         {name:"OLED Black",value:"oled-black",bg:"#000000",surface:"#0D0D0F"},
                                         {name:"Paper Light",value:"paper-light",bg:"#F4F6F9",surface:"#FFFFFF"},
-                                        {name:"Sand Light",value:"sand-light",bg:"#F5F1EA",surface:"#FFFDF9"}
+                                        {name:"Sand Light",value:"sand-light",bg:"#F5F1EA",surface:"#FFFDF9"},
+                                        {name:"Follow system",value:"system",bg:coreDeck.systemPrefersLight ? "#F4F6F9" : "#0B0E13",surface:coreDeck.systemPrefersLight ? "#FFFFFF" : "#12161D"}
                                     ]
                                     delegate: Button {
                                         Layout.fillWidth: true
