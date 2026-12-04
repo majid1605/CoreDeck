@@ -11,6 +11,7 @@ Dialog {
     title: editingChainId.length ? "Edit Proxy Chain" : "Create Proxy Chain"
     property var selectedHops: []
     property string editingChainId: ""
+    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
     function openForCreate() { editingChainId = ""; chainName.text = "Proxy Chain"; selectedHops = []; open() }
     function openForEdit(data) { editingChainId = data.id; chainName.text = data.name; selectedHops = data.serverIds || []; open() }
     function moveHop(index, offset) {
@@ -22,11 +23,11 @@ Dialog {
         next[target] = value
         selectedHops = next
     }
-    background: Rectangle { color: "#151d27"; border.color: "#354655"; radius: 8 }
+    background: Rectangle { color: root.lightTheme ? "#f8fafc" : "#151d27"; border.color: root.lightTheme ? "#d1dae4" : "#354655"; radius: 8 }
     contentItem: ColumnLayout {
         spacing: 10
-        Label { text: "Build a multi-hop route"; color: "#e7edf5"; font.pixelSize: 18; font.bold: true }
-        Label { text: "Choose at least two enabled, non-chain servers from " + coreDeck.selectedProfileName + ". Selection order defines entry-to-exit routing."; color: "#a7b3c1"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Label { text: "Build a multi-hop route"; color: root.lightTheme ? "#1c2835" : "#e7edf5"; font.pixelSize: 18; font.bold: true }
+        Label { text: "Choose at least two enabled, non-chain servers from " + coreDeck.selectedProfileName + ". Selection order defines entry-to-exit routing."; color: root.lightTheme ? "#5e6d7c" : "#a7b3c1"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         TextField { id: chainName; Layout.fillWidth: true; placeholderText: "Proxy Chain name"; text: "Proxy Chain" }
         Label { text: "AVAILABLE SERVERS"; color: "#a7b3c1"; font.pixelSize: 9; font.bold: true }
         ListView {
@@ -70,7 +71,7 @@ Dialog {
                 width: ListView.view.width
                 height: 34
                 radius: 4
-                color: "#202c38"
+                color: root.lightTheme ? "#eef2f6" : "#202c38"
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 8

@@ -11,6 +11,7 @@ Dialog {
     title: editingServerId.length ? "Edit Server" : "Add Server"
     property string protocol: "vless"
     property string editingServerId: ""
+    property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
     function templateFor(type) {
         switch (type) {
         case "vless": return '{"user":"","flow":"","net":"raw","headerType":"none","security":"none","sni":"","fp":"chrome","pbk":"","sid":"","spx":"/","path":"/","host":"","serviceName":"","allowInsecure":false}'
@@ -45,14 +46,14 @@ Dialog {
         settingsField.text = data.settingsJson
         open()
     }
-    background: Rectangle { color: "#151d27"; border.color: "#354655"; radius: 8 }
+    background: Rectangle { color: root.lightTheme ? "#f8fafc" : "#151d27"; border.color: root.lightTheme ? "#d1dae4" : "#354655"; radius: 8 }
     contentItem: ColumnLayout {
         spacing: 10
-        Label { text: protocol.toUpperCase() + " SERVER"; color: "#e7edf5"; font.pixelSize: 17; font.bold: true }
+        Label { text: protocol.toUpperCase() + " SERVER"; color: root.lightTheme ? "#1c2835" : "#e7edf5"; font.pixelSize: 17; font.bold: true }
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            Label { text: "Name"; color: "#a7b3c1" }
+            Label { text: "Name"; color: root.lightTheme ? "#5e6d7c" : "#a7b3c1" }
             TextField { id: nameField; Layout.fillWidth: true; placeholderText: "Server name" }
             Label { text: "Server address"; color: "#a7b3c1" }
             TextField { id: addressField; Layout.fillWidth: true; placeholderText: "example.com" }
@@ -74,7 +75,7 @@ Dialog {
             font.family: "monospace"
             font.pixelSize: 11
             color: "#e7edf5"
-            background: Rectangle { color: "#0d141d"; border.color: "#354655"; radius: 5 }
+            background: Rectangle { color: root.lightTheme ? "#eef2f6" : "#0d141d"; border.color: root.lightTheme ? "#d1dae4" : "#354655"; radius: 5 }
         }
         Label { text: "Enter the protocol-specific fields as a JSON object. Credentials are stored in the Profile database and are not displayed in logs."; color: "#a7b3c1"; font.pixelSize: 9; wrapMode: Text.WordWrap; Layout.fillWidth: true }
     }
