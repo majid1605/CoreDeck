@@ -14,6 +14,9 @@ Dialog {
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light"
     property bool showRawJson: false
     property var settingsModel: []
+    property var selectedHops: []
+    property int currentStep: 2
+    property string chainMode: "Direct"
     readonly property color surface: lightTheme ? "#FFFFFF" : "#12161D"
     readonly property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
     readonly property color borderColor: lightTheme ? "#E1E5EB" : "#222934"
@@ -41,8 +44,10 @@ Dialog {
     function loadSettings(json) {
         var parsed
         try { parsed = JSON.parse(json) } catch (error) { parsed = {} }
+        selectedHops = parsed.dialerServerIds || []
+        chainMode = selectedHops.length === 0 ? "Direct" : (selectedHops.length === 1 ? "Through one server" : "Multi-hop chain")
         var rows = []
-        Object.keys(parsed).forEach(function(key) { rows.push({ key: key, value: parsed[key] }) })
+        Object.keys(parsed).forEach(function(key) { if (key !== "dialerServerIds") rows.push({ key: key, value: parsed[key] }) })
         settingsModel = rows
         settingsField.text = JSON.stringify(parsed, null, 2)
     }
@@ -62,6 +67,29 @@ Dialog {
             return false
         }
     }
+    function addSelectedHop() {
+        if (hopSelector.currentIndex < 0) return
+        var id = hopSelector.currentValue
+        if (!id || selectedHops.indexOf(id) >= 0 || id === editingServerId) return
+        if (chainMode === "Through one server") selectedHops = [id]
+        else selectedHops = selectedHops.concat([id])
+    }
+    function moveHop(index, offset) {
+        var next = selectedHops.slice()
+        var target = index + offset
+        if (target < 0 || target >= next.length) return
+        var value = next[index]
+        next[index] = next[target]
+        next[target] = value
+        selectedHops = next
+    }
+    function saveDialerHops() {
+        var parsed
+        try { parsed = JSON.parse(settingsField.text) } catch (error) { parsed = {} }
+        if (selectedHops.length > 0) parsed.dialerServerIds = selectedHops
+        else delete parsed.dialerServerIds
+        settingsField.text = JSON.stringify(parsed, null, 2)
+    }
     function openForCreate(type) {
         protocol = type
         editingServerId = ""
@@ -70,6 +98,7 @@ Dialog {
         portField.text = type === "socks" ? "1080" : (type === "http" ? "8080" : (type === "wireguard" ? "51820" : "443"))
         loadSettings(templateFor(type))
         showRawJson = false
+        currentStep = 2
         open()
     }
     function openForEdit(data) {
@@ -107,22 +136,23 @@ Dialog {
             Rectangle { width: 25; height: 25; radius: 13; color: root.accent; Label { anchors.centerIn: parent; text: "✓"; color: "#FFFFFF"; font.bold: true } }
             Label { text: "Type"; color: root.mutedText; font.pixelSize: 12 }
             Rectangle { width: 34; height: 1; color: root.borderColor }
-            Rectangle { width: 25; height: 25; radius: 13; color: root.accent; Label { anchors.centerIn: parent; text: "2"; color: "#FFFFFF"; font.bold: true } }
-            Label { text: "Parameters"; color: root.primaryText; font.pixelSize: 12; font.bold: true }
+            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 2 ? root.accent : root.accentSoft; Label { anchors.centerIn: parent; text: root.currentStep > 2 ? "✓" : "2"; color: root.currentStep === 2 ? "#FFFFFF" : root.accent; font.bold: true } }
+            Label { text: "Parameters"; color: root.currentStep === 2 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 2 }
             Rectangle { width: 34; height: 1; color: root.borderColor }
-            Rectangle { width: 25; height: 25; radius: 13; color: root.surface2; border.color: root.borderColor; Label { anchors.centerIn: parent; text: "3"; color: root.mutedText } }
-            Label { text: "Chain & review"; color: root.mutedText; font.pixelSize: 12 }
+            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 3 ? root.accent : root.surface2; border.color: root.currentStep === 3 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: "3"; color: root.currentStep === 3 ? "#FFFFFF" : root.mutedText } }
+            Label { text: "Chain & review"; color: root.currentStep === 3 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 3 }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: root.borderColor }
     }
     contentItem: Flickable {
         clip: true
         contentWidth: width
-        contentHeight: formColumn.implicitHeight
+        contentHeight: root.currentStep === 2 ? formColumn.implicitHeight : chainColumn.implicitHeight
         ColumnLayout {
             id: formColumn
             width: parent.width
             spacing: 16
+            visible: root.currentStep === 2
             Label { text: "CONNECTION & AUTH"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
             GridLayout {
                 Layout.fillWidth: true
@@ -204,14 +234,156 @@ Dialog {
                 color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true
             }
         }
+        ColumnLayout {
+            id: chainColumn
+            width: parent.width
+            spacing: 14
+            visible: root.currentStep === 3
+            Label { text: "HOW SHOULD THIS SERVER BE REACHED?"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Repeater {
+                    model: ["Direct", "Through one server", "Multi-hop chain"]
+                    delegate: Button {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 72
+                        highlighted: root.chainMode === modelData
+                        onClicked: {
+                            root.chainMode = modelData
+                            if (modelData === "Direct") root.selectedHops = []
+                            else if (modelData === "Through one server" && root.selectedHops.length > 1) root.selectedHops = [root.selectedHops[0]]
+                        }
+                        contentItem: ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 3
+                            Label { text: modelData; color: root.primaryText; font.pixelSize: 12; font.bold: true }
+                            Label {
+                                Layout.fillWidth: true
+                                text: modelData === "Direct" ? "Connect from this machine" : (modelData === "Through one server" ? "Use one saved server as a dialer" : "Use several ordered hops")
+                                color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap
+                            }
+                        }
+                    }
+                }
+            }
+            Label { text: "ROUTE PREVIEW"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: root.selectedHops
+                    delegate: RowLayout {
+                        spacing: 6
+                        Rectangle {
+                            radius: 6; color: root.surface2; border.color: root.borderColor
+                            Layout.preferredHeight: 30
+                            Layout.preferredWidth: Math.max(90, hopName.implicitWidth + 18)
+                            Label {
+                                id: hopName
+                                anchors.centerIn: parent
+                                text: {
+                                    var hop = coreDeck.selectedProfileServers.find(function(server) { return server.id === modelData })
+                                    return hop ? hop.name : "Missing hop"
+                                }
+                                color: root.primaryText; font.pixelSize: 10
+                            }
+                        }
+                        Label { visible: index < root.selectedHops.length - 1; text: "→"; color: root.mutedText }
+                    }
+                }
+                Label { visible: root.selectedHops.length > 0; text: "→"; color: root.mutedText }
+                Rectangle {
+                    radius: 6; color: root.accent; Layout.preferredHeight: 30; Layout.preferredWidth: 140
+                    Label { anchors.centerIn: parent; text: "This " + root.protocol.toUpperCase() + " server"; color: "#FFFFFF"; font.pixelSize: 10; font.bold: true }
+                }
+                Label { text: "→ Internet"; color: root.mutedText; font.pixelSize: 10 }
+                Item { Layout.fillWidth: true }
+            }
+            Label {
+                text: root.chainMode === "Direct" ? "No dial-through dependency. This server connects directly." : (root.chainMode === "Through one server" ? "Choose one upstream server from this Profile." : "Choose and order multiple upstream servers from this Profile.")
+                color: root.secondaryText; font.pixelSize: 11; wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                ComboBox {
+                    id: hopSelector
+                    Layout.fillWidth: true
+                    model: coreDeck.selectedProfileServers.filter(function(server) { return !server.chain && server.enabled && server.id !== root.editingServerId && root.selectedHops.indexOf(server.id) < 0 })
+                    textRole: "name"
+                    valueRole: "id"
+                    enabled: root.chainMode !== "Direct" && (root.chainMode !== "Through one server" || root.selectedHops.length === 0)
+                }
+                Button {
+                    text: "+ Add hop"
+                    enabled: hopSelector.currentIndex >= 0 && root.chainMode !== "Direct" && (root.chainMode !== "Through one server" || root.selectedHops.length === 0)
+                    onClicked: root.addSelectedHop()
+                }
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.max(48, Math.min(220, root.selectedHops.length * 58))
+                visible: root.selectedHops.length > 0
+                clip: true
+                spacing: 5
+                model: root.selectedHops
+                delegate: Rectangle {
+                    width: ListView.view.width; height: 52; radius: 8
+                    color: root.surface2; border.color: root.borderColor
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8; spacing: 8
+                        Label { text: index + 1; color: root.accent; font.bold: true }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 2
+                            Label {
+                                text: {
+                                    var hop = coreDeck.selectedProfileServers.find(function(server) { return server.id === modelData })
+                                    return hop ? hop.name : "Missing hop"
+                                }
+                                color: root.primaryText; font.pixelSize: 11; font.bold: true
+                            }
+                            Label {
+                                text: {
+                                    var hop = coreDeck.selectedProfileServers.find(function(server) { return server.id === modelData })
+                                    return hop ? hop.protocol + " · " + hop.address + ":" + hop.port : "Unavailable"
+                                }
+                                color: root.mutedText; font.family: "monospace"; font.pixelSize: 9
+                            }
+                        }
+                        ToolButton { text: "↑"; enabled: index > 0; onClicked: root.moveHop(index, -1) }
+                        ToolButton { text: "↓"; enabled: index < root.selectedHops.length - 1; onClicked: root.moveHop(index, 1) }
+                        ToolButton {
+                            text: "×"
+                            onClicked: {
+                                var next = root.selectedHops.slice()
+                                next.splice(index, 1)
+                                root.selectedHops = next
+                                if (next.length === 0) root.chainMode = "Direct"
+                            }
+                        }
+                    }
+                }
+            }
+            Label {
+                text: root.selectedHops.length > 0 ? "Hop dependencies are stored with this server and validated before the core starts." : "Add a hop to create a dial-through dependency."
+                color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap
+            }
+        }
         ScrollBar.vertical: ScrollBar {}
     }
     footer: DialogButtonBox {
         standardButtons: DialogButtonBox.Cancel
+        Button { visible: root.currentStep === 3; text: "← Back"; onClicked: root.currentStep = 2 }
+        Button { visible: root.currentStep === 2; text: "Next →"; highlighted: true; onClicked: root.currentStep = 3 }
         Button {
+            visible: root.currentStep === 3
             text: root.editingServerId.length ? "Save changes" : "Save to profile"
             highlighted: true
-            onClicked: if (coreDeck.saveServerFromUi(nameField.text, root.protocol, addressField.text, Number(portField.text), settingsField.text, root.editingServerId)) root.accept()
+            onClicked: {
+                root.saveDialerHops()
+                if (coreDeck.saveServerFromUi(nameField.text, root.protocol, addressField.text, Number(portField.text), settingsField.text, root.editingServerId)) root.accept()
+            }
         }
         onRejected: root.reject()
     }
