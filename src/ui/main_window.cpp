@@ -4811,7 +4811,29 @@ void MainWindow::addInstanceFromUi() {
     refreshInstances();
     emit uiDataChanged();
 }
-void MainWindow::addProfileFromUi() { addProfile(); emit uiDataChanged(); }
+void MainWindow::addProfileFromUi() { emit uiDataChanged(); }
+bool MainWindow::saveProfileFromUi(const QString& nameValue, const QString& profileIdValue) {
+    if (!profileRepository_) return false;
+    const QString name = nameValue.trimmed();
+    if (name.isEmpty()) return false;
+    Profile profile;
+    const QUuid id(profileIdValue);
+    if (!id.isNull()) {
+        const auto profiles = profileRepository_->profiles();
+        const auto found = std::find_if(profiles.cbegin(), profiles.cend(), [&](const Profile& item) { return item.id == id; });
+        if (found == profiles.cend()) return false;
+        profile = *found;
+    }
+    profile.name = name;
+    if (!profileRepository_->saveProfile(profile)) {
+        QMessageBox::warning(this, QStringLiteral("Profile"), profileRepository_->lastError());
+        return false;
+    }
+    qmlSelectedProfileId_ = profile.id;
+    refreshInstances();
+    emit uiDataChanged();
+    return true;
+}
 void MainWindow::backupDataFromUi() { backupData(); }
 void MainWindow::restoreDataFromUi() { restoreData(); emit uiDataChanged(); }
 void MainWindow::selectInstanceFromUi(const QString& value) {
