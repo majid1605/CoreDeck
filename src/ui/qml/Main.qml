@@ -30,6 +30,9 @@ Item {
     property color success: lightTheme ? "#0F7F50" : "#3FCF8E"
     property color warn: lightTheme ? "#A15C00" : "#F5A524"
     property color danger: lightTheme ? "#C9302C" : "#F26D6D"
+    property color successSoft: lightTheme ? "#E6F6EE" : "#153426"
+    property color warningSoft: lightTheme ? "#FFF3DF" : "#332817"
+    property color dangerSoft: lightTheme ? "#FDECEC" : "#3A2020"
     property color amber: "#F5A524"
     property color accentSoft: {
         if (coreDeck.currentAccent === "teal") return lightTheme ? "#E3F6F3" : "#12332F"
@@ -216,7 +219,7 @@ Item {
                 anchors.rightMargin: 12
                 spacing: 10
                 Rectangle { width: 28; height: 28; radius: 8; color: accent
-                    Text { anchors.centerIn: parent; text: "◇"; color: lightTheme ? "#FFFFFF" : page; font.pixelSize: 17; font.bold: true }
+                    Text { anchors.centerIn: parent; text: "◇"; color: onAccent; font.pixelSize: 17; font.bold: true }
                 }
                 Text { text: "CoreDeck"; color: textPrimary; font.bold: true; font.pixelSize: 15 }
                 Rectangle { radius: 4; color: card; border.color: line; height: 24; width: 150
@@ -516,11 +519,11 @@ Item {
                             secondaryText: textMuted
                             accentColor: accent
                             successColor: success
-                            successSoftColor: lightTheme ? "#E6F6EE" : "#153426"
+                            successSoftColor: successSoft
                             warningColor: warn
-                            warningSoftColor: lightTheme ? "#FFF3DF" : "#332817"
+                            warningSoftColor: warningSoft
                             dangerColor: danger
-                            dangerSoftColor: lightTheme ? "#FDECEC" : "#3A2020"
+                            dangerSoftColor: dangerSoft
                             neutralSoftColor: surface2
                             monoFont: "JetBrains Mono"
                             onFocusRequested: { pageName = "Dashboard"; coreDeck.openPageFromUi(0); coreDeck.selectInstanceFromUi(instanceData.id) }
@@ -637,7 +640,7 @@ Item {
                                 delegate: RowLayout {
                                     Layout.fillWidth: true
                                     Text { text: modelData.name; color: textPrimary; font.pixelSize: 10; Layout.preferredWidth: 110 }
-                                    Text { text: modelData.installed ? "Ready" : "Not installed"; color: modelData.installed ? success : "#d5a85a"; font.pixelSize: 9; font.bold: true }
+                                    Text { text: modelData.installed ? "Ready" : "Not installed"; color: modelData.installed ? success : warn; font.pixelSize: 9; font.bold: true }
                                     Item { Layout.fillWidth: true }
                                     Text { text: modelData.installed ? modelData.path : "Install manually or use Core Manager"; color: textMuted; font.pixelSize: 9; elide: Text.ElideMiddle; Layout.maximumWidth: 480 }
                                 }
@@ -1268,7 +1271,7 @@ Item {
                                     Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true }
                                     Text { text: modelData.installed ? modelData.path : "Not installed or not found"; color: textMuted; font.pixelSize: 10; elide: Text.ElideMiddle }
                                 }
-                                Text { text: modelData.installed ? "READY" : "NOT FOUND"; color: modelData.installed ? success : "#d5a85a"; font.pixelSize: 9; font.bold: true }
+                                Text { text: modelData.installed ? "READY" : "NOT FOUND"; color: modelData.installed ? success : warn; font.pixelSize: 9; font.bold: true }
                             }
                         }
                     }
@@ -1279,7 +1282,7 @@ Item {
                                     Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true }
                                     Text { text: modelData.installed ? modelData.path : "Not installed"; color: textMuted; font.pixelSize: 10; elide: Text.ElideMiddle }
                                 }
-                                Text { text: modelData.installed ? "READY" : "NOT INSTALLED"; color: modelData.installed ? success : "#d5a85a"; font.pixelSize: 9; font.bold: true }
+                                Text { text: modelData.installed ? "READY" : "NOT INSTALLED"; color: modelData.installed ? success : warn; font.pixelSize: 9; font.bold: true }
                             }
                         }
                     }
@@ -1316,7 +1319,7 @@ Item {
                                     Text { text: modelData.server; color: textMuted; font.pixelSize: 10 }
                                 }
                                 ColumnLayout {
-                                    Text { text: "↑ " + (modelData.uploadRate / 1024).toFixed(1) + " KB/s"; color: "#5b9cf0"; font.pixelSize: 10 }
+                                    Text { text: "↑ " + (modelData.uploadRate / 1024).toFixed(1) + " KB/s"; color: accent; font.pixelSize: 10 }
                                     Text { text: "↓ " + (modelData.downloadRate / 1024).toFixed(1) + " KB/s"; color: success; font.pixelSize: 10 }
                                 }
                                 ColumnLayout {
@@ -1466,7 +1469,7 @@ Item {
                                     selectByMouse: true
                                     wrapMode: TextEdit.NoWrap
                                     color: textPrimary
-                                    selectedTextColor: "#FFFFFF"
+                                    selectedTextColor: onAccent
                                     selectionColor: accent
                                     font.family: "monospace"
                                     font.pixelSize: 12
@@ -1612,7 +1615,7 @@ Item {
                                         Layout.preferredHeight: 48
                                         Layout.leftMargin: 14
                                         Layout.rightMargin: 14
-                                        Rectangle { width: 26; height: 26; radius: 7; color: accent; Text { anchors.centerIn: parent; text: "◇"; color: "#FFFFFF"; font.bold: true } }
+                                        Rectangle { width: 26; height: 26; radius: 7; color: accent; Text { anchors.centerIn: parent; text: "◇"; color: onAccent; font.bold: true } }
                                         Text { text: "CoreDeck"; color: textPrimary; font.pixelSize: 14; font.bold: true }
                                         Item { Layout.fillWidth: true }
                                         Text { text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " running"; color: textMuted; font.pixelSize: 10 }
@@ -1890,7 +1893,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Rectangle { width: 44; height: 44; radius: 10; color: accent
-                    Text { anchors.centerIn: parent; text: "◇"; color: "#FFFFFF"; font.pixelSize: 26; font.bold: true }
+                    Text { anchors.centerIn: parent; text: "◇"; color: onAccent; font.pixelSize: 26; font.bold: true }
                 }
                 ColumnLayout {
                     Text { text: "CoreDeck"; color: textPrimary; font.pixelSize: 20; font.bold: true }
@@ -2003,7 +2006,7 @@ Item {
                 color: textPrimary
                 background: Rectangle { color: panel; border.color: line; radius: 6 }
             }
-            Text { text: dnsRoutingStatus; color: dnsRoutingStatus.indexOf("saved") >= 0 ? success : "#E0A45B"; font.pixelSize: 10; wrapMode: Text.WordWrap }
+            Text { text: dnsRoutingStatus; color: dnsRoutingStatus.indexOf("saved") >= 0 ? success : warn; font.pixelSize: 10; wrapMode: Text.WordWrap }
         }
         footer: DialogButtonBox {
             standardButtons: DialogButtonBox.Cancel
