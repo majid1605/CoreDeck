@@ -81,9 +81,11 @@ Dialog {
         return abbreviations[type] || type.slice(0, 2).toUpperCase()
     }
     function optionsForSetting(key) {
+        if (key === "net" && protocol === "vmess") return ["raw", "ws", "grpc", "http", "h2", "quic", "kcp", "domainsocket"]
+        if (key === "security" && protocol === "vless") return ["none", "tls", "reality"]
         var choices = {
-            net: protocol === "vmess" ? ["raw", "ws", "grpc", "http", "h2", "quic", "kcp", "domainsocket"] : ["raw", "ws", "grpc", "xhttp", "httpupgrade"],
-            security: protocol === "vless" ? ["none", "tls", "reality"] : ["none", "tls"],
+            net: ["raw", "ws", "grpc", "xhttp", "httpupgrade"],
+            security: ["none", "tls"],
             headerType: ["none", "http"],
             flow: ["xtls-rprx-vision", "none"],
             encryption: ["none"],
