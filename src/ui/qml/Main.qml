@@ -124,7 +124,7 @@ Item {
                     ? coreDeck.instanceAccessLogsFromUi(instance.id)
                     : coreDeck.instanceLogsFromUi(instance.id))
             }
-            logsRawText = chunks.join("\\n")
+            logsRawText = chunks.join("\n")
         }
         applyLogFilters()
     }
@@ -135,14 +135,14 @@ Item {
             try { matcher = new RegExp(filter, "i") } catch (error) { matcher = null }
         }
         var visible = []
-        var lines = logsRawText.split("\\n")
+        var lines = logsRawText.split("\n")
         for (var i = 0; i < lines.length; ++i) {
             var line = lines[i]
             if (filter.length) {
                 if (matcher ? !matcher.test(line) : line.toLowerCase().indexOf(filter.toLowerCase()) < 0)
                     continue
             }
-            var levelMatch = line.match(/\\[(TRACE|DEBUG|INFO|WARN|WARNING|ERROR)\\]/i)
+            var levelMatch = line.match(/\[(TRACE|DEBUG|INFO|WARN|WARNING|ERROR)\]/i)
             if (levelMatch) {
                 var level = levelMatch[1].toUpperCase()
                 if (level === "WARNING") level = "WARN"
@@ -154,7 +154,7 @@ Item {
             }
             visible.push(line)
         }
-        logsDisplayText = visible.join("\\n")
+        logsDisplayText = visible.join("\n")
         logsStatus = filter.length && matcher === null ? "Invalid regular expression; using plain-text search." : ""
     }
     function openSubscriptionEditor(id) {
@@ -1476,7 +1476,7 @@ Item {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
-                                    text: (logsDisplayText.length ? logsDisplayText.split("\\n").length : 0) + " lines shown · buffer 5,000 lines"
+                                    text: (logsDisplayText.length ? logsDisplayText.split("\n").length : 0) + " lines shown · buffer 5,000 lines"
                                     color: textMuted
                                     font.family: "JetBrains Mono"
                                     font.pixelSize: 10
