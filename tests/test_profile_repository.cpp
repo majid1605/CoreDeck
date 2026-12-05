@@ -432,7 +432,26 @@ private slots:
         QVERIFY(repository.lastError().contains(QStringLiteral("incomplete")));
     }
 
-        void removesChainsAndTheirHopsAtomicallyOrRejectsBrokenDependencies(){
+        void rejectsProxyChainArchiveWithMissingDialThroughDependency() {
+        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("chain-dialer-missing.sqlite")));QVERIFY(repository.isOpen());
+        Profile source;source.name=QStringLiteral("Source");QVERIFY(repository.saveProfile(source));
+        Server first;first.profileId=source.id;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;QVERIFY(repository.saveServer(first));
+        Server dialer;dialer.profileId=source.id;dialer.name=QStringLiteral("Dialer");dialer.protocol=QStringLiteral("socks");dialer.address=QStringLiteral("dialer.example.net");dialer.port=1080;QVERIFY(repository.saveServer(dialer));
+        Server second;second.profileId=source.id;second.name=QStringLiteral("Second");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=443;
+        second.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("dialerServerIds"),QJsonArray{dialer.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(second));
+        Server chain;chain.profileId=source.id;chain.name=QStringLiteral("Route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
+        chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces),second.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(chain));
+        QJsonObject archive=repository.exportChain(source.id,chain.id).object();QVERIFY(!archive.isEmpty());
+        QJsonArray hops=archive.value(QStringLiteral("hops")).toArray();
+        for(qsizetype i=hops.size()-1;i>=0;--i){if(hops.at(i).toObject().value(QStringLiteral("sourceId")).toString()==dialer.id.toString(QUuid::WithoutBraces)){hops.removeAt(i);break;}}
+        archive.insert(QStringLiteral("hops"),hops);
+        Profile target;target.name=QStringLiteral("Target");QVERIFY(repository.saveProfile(target));
+        QUuid importedId;QVERIFY(!repository.importChain(target.id,QJsonDocument(archive),&importedId));
+        QVERIFY(importedId.isNull());QVERIFY(repository.servers(target.id).isEmpty());
+        QVERIFY(repository.lastError().contains(QStringLiteral("missing")));
+    }
+
+    void removesChainsAndTheirHopsAtomicallyOrRejectsBrokenDependencies(){
         QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("bulk-chain-delete.sqlite")));QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Workspace");QVERIFY(repository.saveProfile(profile));
         Server first;first.profileId=profile.id;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;QVERIFY(repository.saveServer(first));
