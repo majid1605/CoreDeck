@@ -330,10 +330,10 @@ ApplicationWindow {
     }
 
 
-    function popupContextMenu(menu, x, y) {
-        if (!menu)
+    function popupContextMenu(menu, anchorItem, x, y) {
+        if (!menu || !anchorItem)
             return
-        menu.openAt(contentRoot, x, y)
+        menu.openAt(anchorItem, x, y)
     }
 
     function showAbout() { aboutDialog.open() }
@@ -825,12 +825,12 @@ ApplicationWindow {
                                     CoreDeckMenuItem { text: "Open Instances"; onTriggered: { pageName = "Instances"; instancesExpanded = true; coreDeck.openPageFromUi(1) } }
                                 }
                                 MouseArea {
+                                    id: instancesSectionContextAnchor
                                     anchors.fill: parent
                                     acceptedButtons: Qt.RightButton
                                     z: 2
                                     onClicked: function(mouse) {
-                                        var point = mapToItem(contentRoot, mouse.x, mouse.y)
-                                        window.popupContextMenu(instancesSectionMenu, point.x, point.y)
+                                        window.popupContextMenu(instancesSectionMenu, instancesSectionContextAnchor, mouse.x, mouse.y)
                                     }
                                 }
                             }
@@ -891,12 +891,12 @@ ApplicationWindow {
                                         onRemoveRequested: window.confirmDeleteInstance(modelData.id)
                                     }
                                     MouseArea {
+                                        id: instanceSidebarContextAnchor
                                         anchors.fill: parent
                                         acceptedButtons: Qt.RightButton
                                         z: 2
                                         onClicked: function(mouse) {
-                                            var point = mapToItem(contentRoot, mouse.x, mouse.y)
-                                            window.popupContextMenu(instanceSidebarMenu, point.x, point.y)
+                                            window.popupContextMenu(instanceSidebarMenu, instanceSidebarContextAnchor, mouse.x, mouse.y)
                                         }
                                     }
                                 }
@@ -962,12 +962,12 @@ ApplicationWindow {
                                     CoreDeckMenuItem { text: "Open Profiles"; onTriggered: { pageName = "Profile"; profilesExpanded = true; if (coreDeck.profiles.length > 0) coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) } }
                                 }
                                 MouseArea {
+                                    id: profilesSectionContextAnchor
                                     anchors.fill: parent
                                     acceptedButtons: Qt.RightButton
                                     z: 2
                                     onClicked: function(mouse) {
-                                        var point = mapToItem(contentRoot, mouse.x, mouse.y)
-                                        window.popupContextMenu(profilesSectionMenu, point.x, point.y)
+                                        window.popupContextMenu(profilesSectionMenu, profilesSectionContextAnchor, mouse.x, mouse.y)
                                     }
                                 }
                             }
@@ -1019,12 +1019,12 @@ ApplicationWindow {
                                         CoreDeckMenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
                                     }
                                     MouseArea {
+                                        id: profileSidebarContextAnchor
                                         anchors.fill: parent
                                         acceptedButtons: Qt.RightButton
                                         z: 2
                                         onClicked: function(mouse) {
-                                            var point = mapToItem(contentRoot, mouse.x, mouse.y)
-                                            window.popupContextMenu(profileMenu, point.x, point.y)
+                                            window.popupContextMenu(profileMenu, profileSidebarContextAnchor, mouse.x, mouse.y)
                                         }
                                     }
                                 }
@@ -1381,10 +1381,10 @@ ApplicationWindow {
                                 MouseArea {
                                     anchors.fill: parent
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    id: profileCardContextAnchor
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
-                                            var point = mapToItem(contentRoot, mouse.x, mouse.y)
-                                            window.popupContextMenu(profileCardMenu, point.x, point.y)
+                                            window.popupContextMenu(profileCardMenu, profileCardContextAnchor, mouse.x, mouse.y)
                                         } else {
                                             coreDeck.openProfileFromUi(modelData.id)
                                             profileTab = "Manual"
@@ -1515,11 +1515,9 @@ ApplicationWindow {
                                     }
                                 }
                                 ToolButton {
+                                    id: profileActionsButton
                                     text: "⋯"
-                                    onClicked: {
-                                        var point = mapToItem(contentRoot, width, height)
-                                        window.popupContextMenu(profileContextMenu, point.x, point.y)
-                                    }
+                                    onClicked: window.popupContextMenu(profileContextMenu, profileActionsButton, width, height)
                                 }
                             }
                             RowLayout {
@@ -1627,7 +1625,7 @@ ApplicationWindow {
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
                                         ToolButton { visible: modelData.pinned; text: "↓"; onClicked: window.movePinnedServer(modelData.id, 1) }
-                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(contentRoot, width, height); window.popupContextMenu(serverMenu, point.x, point.y) } }
+                                        ToolButton { id: serverActionsButton; text: "⋯"; onClicked: window.popupContextMenu(serverMenu, serverActionsButton, width, height) }
                                     }
                                     MouseArea {
                                         id: serverMouse
@@ -1636,10 +1634,8 @@ ApplicationWindow {
                                         hoverEnabled: true
                                         z: 2
                                         onClicked: function(mouse) {
-                                            if (mouse.button === Qt.RightButton) {
-                                                var point = mapToItem(contentRoot, mouse.x, mouse.y)
-                                                window.popupContextMenu(serverMenu, point.x, point.y)
-                                            }
+                                            if (mouse.button === Qt.RightButton)
+                                                window.popupContextMenu(serverMenu, serverMouse, mouse.x, mouse.y)
                                         }
                                     }
                                     CoreDeckMenu { popupLayer: windowPopupLayer; menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
