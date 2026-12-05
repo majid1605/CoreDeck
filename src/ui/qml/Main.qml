@@ -768,16 +768,38 @@ Item {
                         Layout.fillWidth: true
                         spacing: 6
                         RowLayout {
-                            Button { text: "Start all"; Layout.fillWidth: true; onClicked: coreDeck.startAllFromUi() }
-                            Button { text: "Stop all"; Layout.fillWidth: true; onClicked: coreDeck.stopAllFromUi() }
+                            Button {
+                                text: "Start all"
+                                Layout.fillWidth: true
+                                onClicked: coreDeck.startAllFromUi()
+                                background: Rectangle { radius: 7; color: successSoft; border.color: success }
+                                contentItem: Text { text: parent.text; color: success; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            }
+                            Button {
+                                text: "Stop all"
+                                Layout.fillWidth: true
+                                onClicked: coreDeck.stopAllFromUi()
+                                background: Rectangle { radius: 7; color: dangerSoft; border.color: danger }
+                                contentItem: Text { text: parent.text; color: danger; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            }
                         }
                         Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " instances running"; color: textMuted; font.pixelSize: 11 }
                     }
                     RowLayout {
                         visible: compactSidebar
                         Layout.fillWidth: true
-                        ToolButton { text: "▶"; Accessible.name: "Start all instances"; ToolTip.text: "Start all"; onClicked: coreDeck.startAllFromUi() }
-                        ToolButton { text: "■"; Accessible.name: "Stop all instances"; ToolTip.text: "Stop all"; onClicked: coreDeck.stopAllFromUi() }
+                        ToolButton {
+                            text: "▶"; Accessible.name: "Start all instances"; ToolTip.text: "Start all"
+                            onClicked: coreDeck.startAllFromUi()
+                            background: Rectangle { radius: 7; color: successSoft; border.color: success }
+                            contentItem: Text { text: parent.text; color: success; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        }
+                        ToolButton {
+                            text: "■"; Accessible.name: "Stop all instances"; ToolTip.text: "Stop all"
+                            onClicked: coreDeck.stopAllFromUi()
+                            background: Rectangle { radius: 7; color: dangerSoft; border.color: danger }
+                            contentItem: Text { text: parent.text; color: danger; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        }
                     }
                 }
             }

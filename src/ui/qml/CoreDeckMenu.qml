@@ -30,7 +30,7 @@ Menu {
 
         contentItem: Text {
             text: item.text
-            color: item.enabled ? root.menuText : root.menuMuted
+            color: item.highlighted ? root.menuAccent : (item.enabled ? root.menuText : root.menuMuted)
             font.pixelSize: 13
             font.weight: item.highlighted ? Font.DemiBold : Font.Normal
             verticalAlignment: Text.AlignVCenter
