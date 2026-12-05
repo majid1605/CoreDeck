@@ -49,13 +49,11 @@ Item {
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
             root.triggered()
-            var ancestor = root.parent
-            while (ancestor) {
-                if (ancestor.close && ancestor.opened !== undefined) {
-                    ancestor.close()
-                    break
-                }
-                ancestor = ancestor.parent
+            var owner = root.parent ? root.parent.ownerMenu : null
+            while (owner) {
+                const parentMenu = owner.parentMenu
+                owner.close()
+                owner = parentMenu
             }
         }
     }
