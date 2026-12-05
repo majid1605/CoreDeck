@@ -5055,13 +5055,35 @@ bool MainWindow::moveServerToProfileFromUi(const QString& profileValue, const QS
             return false;
         }
     }
+    const auto movedSettingsDocument=QJsonDocument::fromJson(found->settingsJson.toUtf8());
+    if(!movedSettingsDocument.isObject()){
+        QMessageBox::warning(this,QStringLiteral("Move server"),QStringLiteral("This Server has malformed settings and cannot be moved safely."));return false;
+    }
+    const auto movedDialerIds=movedSettingsDocument.object().value(QStringLiteral("dialerServerIds"));
+    if(!movedDialerIds.isUndefined()&&(!movedDialerIds.isArray()||!movedDialerIds.toArray().isEmpty())){
+        QMessageBox::warning(this,QStringLiteral("Move server"),QStringLiteral("This Server uses dial-through Hops. Export the entire Profile to preserve its dependencies."));return false;
+    }
     for (const auto& chain : servers) {
-        if (chain.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0) continue;
-        const auto definition = QJsonDocument::fromJson(chain.settingsJson.toUtf8()).object();
-        for (const auto& hop : definition.value(QStringLiteral("serverIds")).toArray()) {
-            if (QUuid(hop.toString()) == serverId) {
-                QMessageBox::warning(this, QStringLiteral("Server is a chain dependency"), QStringLiteral("Edit Proxy Chain '%1' before moving this hop.").arg(chain.name));
-                return false;
+        if (chain.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+            const auto definition = QJsonDocument::fromJson(chain.settingsJson.toUtf8()).object();
+            for (const auto& hop : definition.value(QStringLiteral("serverIds")).toArray()) {
+                if (QUuid(hop.toString()) == serverId) {
+                    QMessageBox::warning(this, QStringLiteral("Server is a chain dependency"), QStringLiteral("Edit Proxy Chain '%1' before moving this hop.").arg(chain.name));
+                    return false;
+                }
+            }
+        } else if(chain.id!=serverId) {
+            QJsonParseError parseError;
+            const auto document=QJsonDocument::fromJson(chain.settingsJson.toUtf8(),&parseError);
+            if(parseError.error!=QJsonParseError::NoError||!document.isObject()){
+                QMessageBox::warning(this,QStringLiteral("Move server"),QStringLiteral("Cannot safely move this Server because '%1' has malformed settings.").arg(chain.name));return false;
+            }
+            const auto dialerIds=document.object().value(QStringLiteral("dialerServerIds"));
+            if(!dialerIds.isUndefined()&&!dialerIds.isArray()){
+                QMessageBox::warning(this,QStringLiteral("Move server"),QStringLiteral("Cannot safely move this Server because '%1' has malformed dial-through dependencies.").arg(chain.name));return false;
+            }
+            for(const auto& hop:dialerIds.toArray())if(QUuid(hop.toString())==serverId){
+                QMessageBox::warning(this,QStringLiteral("Server is a dial-through dependency"),QStringLiteral("Edit or remove the dial-through route on '%1' before moving this Hop.").arg(chain.name));return false;
             }
         }
     }
