@@ -35,7 +35,7 @@ Dialog {
     function templateFor(type) {
         switch (type) {
         case "vless": return '{"user":"","flow":"xtls-rprx-vision","encryption":"none","net":"raw","headerType":"none","security":"reality","sni":"","fp":"chrome","pbk":"","sid":"","spx":"/","path":"/","host":"","serviceName":"","allowInsecure":false}'
-        case "vmess": return '{"id":"","aid":"0","scy":"auto","net":"raw","headerType":"none","security":"none","sni":"","path":"/","host":"","serviceName":"","allowInsecure":false}'
+        case "vmess": return '{"id":"","aid":"0","scy":"auto","net":"raw","headerType":"none","security":"none","sni":"","fp":"chrome","path":"/","host":"","serviceName":"","allowInsecure":false}'
         case "trojan": return '{"password":"","net":"raw","headerType":"none","security":"tls","sni":"","fp":"chrome","path":"/","host":"","serviceName":"","allowInsecure":false}'
         case "shadowsocks": return '{"method":"chacha20-ietf-poly1305","password":""}'
         case "socks": return '{"user":"","password":""}'
@@ -79,6 +79,38 @@ Dialog {
     function protocolAbbreviation(type) {
         var abbreviations = { vless:"VL", vmess:"VM", trojan:"TJ", shadowsocks:"SS", socks:"S5", http:"HT", wireguard:"WG", hysteria2:"H2", tuic:"TU", shadowtls:"ST", ssh:"SH", chain:"⇢", import:"⧉" }
         return abbreviations[type] || type.slice(0, 2).toUpperCase()
+    }
+    function optionsForSetting(key) {
+        var choices = {
+            net: ["raw", "ws", "grpc", "xhttp", "httpupgrade"],
+            security: ["none", "tls", "reality"],
+            headerType: ["none", "http"],
+            flow: ["xtls-rprx-vision", "none"],
+            encryption: ["none"],
+            fp: ["chrome", "firefox", "safari", "ios", "edge", "random", "randomized"],
+            scy: ["auto", "none", "zero", "aes-128-gcm", "chacha20-poly1305"],
+            method: ["aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305", "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305"],
+            obfsType: ["none", "salamander"],
+            congestionControl: ["bbr", "cubic", "new_reno"],
+            udpRelayMode: ["native", "quic", "hybrid"],
+            shadowtlsVersion: ["1", "2", "3"],
+            innerMethod: ["aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305", "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm"],
+            mode: ["auto", "packet-up", "stream-up", "stream-one"]
+        }
+        return choices[key] || []
+    }
+    function settingVisible(key) {
+        var net = String(settingValue("net", "raw"))
+        var security = String(settingValue("security", (protocol === "trojan" || protocol === "tuic" || protocol === "shadowtls") ? "tls" : "none"))
+        if (key === "headerType" && net !== "raw") return false
+        if ((key === "path" || key === "host") && ["ws", "httpupgrade", "xhttp"].indexOf(net) < 0) return false
+        if (key === "serviceName" && net !== "grpc") return false
+        if (key === "mode" && net !== "xhttp") return false
+        if (key === "obfsPassword" && settingValue("obfsType", "none") === "none") return false
+        if (["sni", "fp", "allowInsecure", "alpn"].indexOf(key) >= 0) return security !== "none"
+        if (["pbk", "sid", "spx"].indexOf(key) >= 0) return security === "reality"
+        if (key === "security" && ["vless", "vmess", "trojan"].indexOf(protocol) < 0) return false
+        return true
     }
     function settingValue(key, fallback) {
         try {
@@ -530,6 +562,7 @@ Dialog {
                     delegate: ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
+                        visible: root.settingVisible(modelData.key)
                         Label { text: modelData.key.replace(/([A-Z])/g, " $1").replace(/^./, function(c) { return c.toUpperCase() }); color: root.secondaryText; font.pixelSize: 11 }
                         CheckBox {
                             visible: typeof modelData.value === "boolean"
@@ -537,8 +570,15 @@ Dialog {
                             text: "Enabled"
                             onToggled: root.updateSetting(modelData.key, checked)
                         }
+                        ComboBox {
+                            visible: typeof modelData.value !== "boolean" && root.optionsForSetting(modelData.key).length > 0
+                            Layout.fillWidth: true
+                            model: root.optionsForSetting(modelData.key)
+                            currentIndex: Math.max(0, model.indexOf(String(modelData.value)))
+                            onActivated: root.updateSetting(modelData.key, currentText)
+                        }
                         TextField {
-                            visible: typeof modelData.value !== "boolean"
+                            visible: typeof modelData.value !== "boolean" && root.optionsForSetting(modelData.key).length === 0
                             Layout.fillWidth: true
                             text: modelData.value === null ? "" : String(modelData.value)
                             placeholderText: modelData.key
