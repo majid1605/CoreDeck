@@ -24,17 +24,17 @@ Menu {
     signal removeRequested()
 
     MenuItem { text: "Open Instance"; onTriggered: root.openRequested() }
-    MenuItem { text: "Add Server"; enabled: !!root.instanceData.profileId; onTriggered: root.addServerRequested() }
+    MenuItem { objectName: "addServerAction"; text: "Add Server"; enabled: !!root.instanceData.profileId; onTriggered: root.addServerRequested() }
     MenuSeparator {}
-    MenuItem { text: "Start Instance"; enabled: root.canStart; onTriggered: root.startRequested() }
-    MenuItem { text: "Stop Instance"; enabled: root.canStop; onTriggered: root.stopRequested() }
+    MenuItem { objectName: "startInstanceAction"; text: "Start Instance"; enabled: root.canStart; onTriggered: root.startRequested() }
+    MenuItem { objectName: "stopInstanceAction"; text: "Stop Instance"; enabled: root.canStop; onTriggered: root.stopRequested() }
     MenuItem { text: "Restart Instance"; enabled: root.canRestart; onTriggered: root.restartRequested() }
     MenuSeparator {}
-    MenuItem { text: "Edit Instance"; enabled: root.inactive; onTriggered: root.editRequested() }
+    MenuItem { objectName: "editInstanceAction"; text: "Edit Instance"; enabled: root.inactive; onTriggered: root.editRequested() }
     MenuItem { text: "Duplicate Instance"; onTriggered: root.duplicateRequested() }
     MenuItem { text: root.instanceData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: root.autoStartRequested() }
     MenuItem { text: "DNS & Routing…"; onTriggered: root.dnsRoutingRequested() }
     MenuItem { text: "View Logs"; onTriggered: root.logsRequested() }
     MenuSeparator {}
-    MenuItem { text: "Remove Instance"; enabled: root.inactive; onTriggered: root.removeRequested() }
+    MenuItem { objectName: "removeInstanceAction"; text: "Remove Instance"; enabled: root.inactive; onTriggered: root.removeRequested() }
 }
