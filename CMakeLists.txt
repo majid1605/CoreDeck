@@ -110,6 +110,7 @@ qt_add_qml_module(coredeck
     QML_FILES
         src/ui/qml/Main.qml
         src/ui/qml/InstanceCard.qml
+        src/ui/qml/InstanceContextMenu.qml
         src/ui/qml/ChainBuilderDialog.qml
         src/ui/qml/ServerEditorDialog.qml
         src/ui/qml/LocalHopDialog.qml
