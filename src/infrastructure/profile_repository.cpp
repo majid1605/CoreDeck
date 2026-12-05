@@ -670,7 +670,7 @@ QJsonDocument ProfileRepository::exportProfile(const QUuid& profileId) const {
 
 bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* importedProfile) {
     lastError_.clear();
-    if(importedProfile)*importedProfile={};
+    if(importedProfile){importedProfile->id={};importedProfile->name.clear();}
     if(!database_.isOpen()||!archive.isObject()){
         lastError_=QStringLiteral("Import requires an open database and a Profile archive object.");return false;
     }
