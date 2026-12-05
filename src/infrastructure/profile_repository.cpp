@@ -611,6 +611,14 @@ QJsonDocument ProfileRepository::exportProfile(const QUuid& profileId) const {
     if(profile==allProfiles.cend()){lastError_=QStringLiteral("Profile was not found.");return {};}
     const auto allServers=servers(profileId);
     if(!lastError_.isEmpty())return {};
+    QList<Server> structuralServers=allServers;
+    for(auto& server:structuralServers)server.enabled=true;
+    for(const auto& server:structuralServers){
+        const auto resolution=resolveChainServers(structuralServers,server);
+        if(!resolution.ok()){
+            lastError_=QStringLiteral("Server '%1' has an invalid dependency definition: %2").arg(server.name,resolution.error);return {};
+        }
+    }
     for(const auto& server:allServers){
         if(!server.enabled)continue;
         const auto resolution=resolveChainServers(allServers,server);
@@ -762,6 +770,14 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
         source.settingsJson=QString::fromUtf8(QJsonDocument(definition.settings).toJson(QJsonDocument::Compact));
         source.enabled=definition.enabled;
         sourceServers.append(source);
+    }
+    QList<Server> structuralServers=sourceServers;
+    for(auto& server:structuralServers)server.enabled=true;
+    for(const auto& source:structuralServers){
+        const auto resolution=resolveChainServers(structuralServers,source);
+        if(!resolution.ok()){
+            lastError_=QStringLiteral("Server '%1' has an invalid dependency definition: %2").arg(source.name,resolution.error);return false;
+        }
     }
     for(const auto& source:sourceServers){
         if(!source.enabled)continue;
