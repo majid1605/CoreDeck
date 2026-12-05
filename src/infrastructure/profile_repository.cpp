@@ -603,8 +603,9 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
 
 QJsonDocument ProfileRepository::exportProfile(const QUuid& profileId) const {
     lastError_.clear();
-    if(profileId.isNull()){lastError_=QStringLiteral("A Profile ID is required.");return {};}
+    if(!database_.isOpen()||profileId.isNull()){lastError_=QStringLiteral("An open database and Profile ID are required.");return {};}
     const auto allProfiles=profiles();
+    if(!lastError_.isEmpty())return {};
     const auto profile=std::find_if(allProfiles.cbegin(),allProfiles.cend(),[&](const Profile& item){return item.id==profileId;});
     if(profile==allProfiles.cend()){lastError_=QStringLiteral("Profile was not found.");return {};}
     const auto allServers=servers(profileId);
@@ -701,9 +702,10 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
         definition.sourceId=QUuid(object.value(QStringLiteral("sourceId")).toString());
         definition.name=object.value(QStringLiteral("name")).toString().trimmed();
         definition.protocol=object.value(QStringLiteral("protocol")).toString().trimmed().toLower();
+        const QStringList supportedProtocols{QStringLiteral("vless"),QStringLiteral("vmess"),QStringLiteral("trojan"),QStringLiteral("shadowsocks"),QStringLiteral("socks"),QStringLiteral("http"),QStringLiteral("wireguard"),QStringLiteral("hysteria2"),QStringLiteral("tuic"),QStringLiteral("shadowtls"),QStringLiteral("ssh"),QStringLiteral("chain")};
         definition.address=object.value(QStringLiteral("address")).toString().trimmed();
         const int port=object.value(QStringLiteral("port")).toInt();
-        if(definition.sourceId.isNull()||definitionIndex.contains(definition.sourceId)||definition.name.isEmpty()||definition.protocol.isEmpty()||definition.address.isEmpty()||port<1||port>65535||!object.value(QStringLiteral("settings")).isObject()){
+        if(definition.sourceId.isNull()||definitionIndex.contains(definition.sourceId)||definition.name.isEmpty()||!supportedProtocols.contains(definition.protocol)||definition.address.isEmpty()||port<1||port>65535||!object.value(QStringLiteral("settings")).isObject()){
             lastError_=QStringLiteral("Profile archive contains a Server with invalid identity, endpoint, or settings.");return false;
         }
         definition.port=static_cast<quint16>(port);
@@ -737,7 +739,9 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
         }
     }
     QSet<QString> existingProfileNames;
-    for(const auto& item:profiles())existingProfileNames.insert(item.name.toCaseFolded());
+    const auto existingProfiles=profiles();
+    if(!lastError_.isEmpty())return false;
+    for(const auto& item:existingProfiles)existingProfileNames.insert(item.name.toCaseFolded());
     QString profileName=requestedName;
     int profileSuffix=1;
     while(existingProfileNames.contains(profileName.toCaseFolded()))profileName=QStringLiteral("%1 (Imported %2)").arg(requestedName).arg(profileSuffix++);
