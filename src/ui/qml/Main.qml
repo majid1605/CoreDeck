@@ -451,20 +451,128 @@ Item {
                     Rectangle {
                         visible: !compactSidebar
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 168
+                        Layout.preferredHeight: 178
                         radius: 12
                         color: card
                         border.color: line
                         ColumnLayout {
                             anchors.fill: parent
-                            anchors.margins: 10
-                            RowLayout { Text { text: "FOCUSED INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 10 } Item { Layout.fillWidth: true } Text { text: coreDeck.selectedInstanceData.running ? "● RUNNING" : "○ STOPPED"; color: coreDeck.selectedInstanceData.running ? success : textMuted; font.pixelSize: 9; font.bold: true } }
-                            ComboBox { id: activeInstanceBox; Layout.fillWidth: true; model: coreDeck.instances; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No instances"; Component.onCompleted: currentIndex = coreDeck.instances.findIndex(function(instance) { return instance.id === coreDeck.selectedInstanceId }); onActivated: coreDeck.selectInstanceFromUi(currentValue) }
-                            Text { text: "SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—") + "  ·  HTTP " + (coreDeck.selectedInstanceData.httpPort || "—"); color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
+                            anchors.margins: 12
+                            spacing: 9
                             RowLayout {
-                                Button { text: "Start"; Layout.fillWidth: true; onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.startInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id) }
-                                Button { text: "Stop"; Layout.fillWidth: true; onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.stopInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id) }
-                                ToolButton { text: "↻"; Accessible.name: "Restart focused instance"; onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.restartInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id) }
+                                Layout.fillWidth: true
+                                Text { text: "FOCUSED INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 10; font.letterSpacing: 0.8 }
+                                Item { Layout.fillWidth: true }
+                                Rectangle {
+                                    radius: 999
+                                    color: coreDeck.selectedInstanceData.running ? successSoft : surface2
+                                    implicitWidth: focusedState.implicitWidth + 16
+                                    height: 21
+                                    Text {
+                                        id: focusedState
+                                        anchors.centerIn: parent
+                                        text: coreDeck.selectedInstanceData.running ? "RUNNING" : "STOPPED"
+                                        color: coreDeck.selectedInstanceData.running ? success : textMuted
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                }
+                            }
+                            ComboBox {
+                                id: activeInstanceBox
+                                Layout.fillWidth: true
+                                implicitHeight: 34
+                                model: coreDeck.instances
+                                textRole: "name"
+                                valueRole: "id"
+                                displayText: currentIndex >= 0 ? currentText : "No instances"
+                                Component.onCompleted: currentIndex = coreDeck.instances.findIndex(function(instance) { return instance.id === coreDeck.selectedInstanceId })
+                                onActivated: coreDeck.selectInstanceFromUi(currentValue)
+                                contentItem: Text {
+                                    leftPadding: 10
+                                    rightPadding: 26
+                                    text: activeInstanceBox.displayText
+                                    color: textPrimary
+                                    font.pixelSize: 12
+                                    verticalAlignment: Text.AlignVCenter
+                                    elide: Text.ElideRight
+                                }
+                                indicator: Text {
+                                    text: "⌄"
+                                    color: textMuted
+                                    font.pixelSize: 15
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 10
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                background: Rectangle {
+                                    radius: 7
+                                    color: sunken
+                                    border.width: 1
+                                    border.color: borderStrong
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 7
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    height: 27
+                                    radius: 6
+                                    color: sunken
+                                    border.color: line
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        Text { text: "SOCKS"; color: textMuted; font.pixelSize: 9; font.bold: true }
+                                        Item { Layout.fillWidth: true }
+                                        Text { text: coreDeck.selectedInstanceData.socksPort || "—"; color: textPrimary; font.family: "JetBrains Mono"; font.pixelSize: 10 }
+                                    }
+                                }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    height: 27
+                                    radius: 6
+                                    color: sunken
+                                    border.color: line
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        Text { text: "HTTP"; color: textMuted; font.pixelSize: 9; font.bold: true }
+                                        Item { Layout.fillWidth: true }
+                                        Text { text: coreDeck.selectedInstanceData.httpPort || "—"; color: textPrimary; font.family: "JetBrains Mono"; font.pixelSize: 10 }
+                                    }
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Button {
+                                    text: "Start"
+                                    Layout.fillWidth: true
+                                    enabled: activeInstanceBox.currentIndex >= 0 && !coreDeck.selectedInstanceData.running
+                                    onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.startInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id)
+                                    background: Rectangle { radius: 6; color: successSoft; border.color: success }
+                                    contentItem: Text { text: parent.text; color: success; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                }
+                                Button {
+                                    text: "Stop"
+                                    Layout.fillWidth: true
+                                    enabled: activeInstanceBox.currentIndex >= 0 && coreDeck.selectedInstanceData.running
+                                    onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.stopInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id)
+                                    background: Rectangle { radius: 6; color: dangerSoft; border.color: danger }
+                                    contentItem: Text { text: parent.text; color: danger; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                }
+                                ToolButton {
+                                    text: "↻"
+                                    Accessible.name: "Restart focused instance"
+                                    enabled: activeInstanceBox.currentIndex >= 0
+                                    onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.restartInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id)
+                                    background: Rectangle { radius: 6; color: surface2; border.color: borderStrong }
+                                    contentItem: Text { text: parent.text; color: textSecondary; font.pixelSize: 16; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                }
                             }
                         }
                     }
