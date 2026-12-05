@@ -340,6 +340,59 @@ private slots:
         QCOMPARE(repository.servers(source.id).size(),3);
     }
 
+    void exportsAndImportsStandaloneProfileWithRemappedChainDependencies() {
+        QTemporaryDir directory;QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("profile-archive.sqlite")));
+        QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        Profile source;source.name=QStringLiteral("Workspace");QVERIFY(repository.saveProfile(source));
+        Subscription feed;feed.profileId=source.id;feed.name=QStringLiteral("Managed feed");feed.url=QStringLiteral("https://feed.example.net/nodes");QVERIFY(repository.saveSubscription(feed));
+        Server first;first.profileId=source.id;first.subscriptionId=feed.id;first.name=QStringLiteral("First hop");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;first.settingsJson=QStringLiteral(R"({"id":"11111111-1111-4111-8111-111111111111"})");first.pinned=true;first.pinnedOrder=0;QVERIFY(repository.saveServer(first));
+        Server second;second.profileId=source.id;second.name=QStringLiteral("Second hop");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=8443;second.settingsJson=QStringLiteral(R"({"password":"secret"})");QVERIFY(repository.saveServer(second));
+        Server chain;chain.profileId=source.id;chain.name=QStringLiteral("Office route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;chain.pinned=true;chain.pinnedOrder=1;
+        chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces),second.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(chain));
+
+        const QJsonDocument archive=repository.exportProfile(source.id);
+        QVERIFY2(archive.isObject(),qPrintable(repository.lastError()));
+        QCOMPARE(archive.object().value(QStringLiteral("format")).toString(),QStringLiteral("coredeck.profile"));
+        QCOMPARE(archive.object().value(QStringLiteral("servers")).toArray().size(),3);
+        QVERIFY(!archive.object().value(QStringLiteral("subscriptionsIncluded")).toBool());
+        const auto archivedServers=archive.object().value(QStringLiteral("servers")).toArray();
+        for(const auto& value:archivedServers)QVERIFY(!value.toObject().contains(QStringLiteral("subscriptionId")));
+
+        Profile imported;
+        QVERIFY2(repository.importProfile(archive,&imported),qPrintable(repository.lastError()));
+        QVERIFY(!imported.id.isNull());QVERIFY(imported.id!=source.id);
+        QCOMPARE(imported.name,QStringLiteral("Workspace (Imported 1)"));
+        QCOMPARE(repository.subscriptions(imported.id).size(),0);
+        const auto importedServers=repository.servers(imported.id);QCOMPARE(importedServers.size(),3);
+        QHash<QString,Server> byName;for(const auto& server:importedServers)byName.insert(server.name,server);
+        const Server importedFirst=byName.value(QStringLiteral("First hop"));
+        const Server importedSecond=byName.value(QStringLiteral("Second hop"));
+        const Server importedChain=byName.value(QStringLiteral("Office route"));
+        QVERIFY(!importedFirst.id.isNull());QVERIFY(importedFirst.id!=first.id);QVERIFY(importedFirst.subscriptionId.isNull());
+        QVERIFY(importedFirst.pinned);QVERIFY(importedChain.pinned);
+        QCOMPARE(importedChain.address,QStringLiteral("chain"));QCOMPARE(importedChain.port,quint16(1));
+        const auto mapped=QJsonDocument::fromJson(importedChain.settingsJson.toUtf8()).object().value(QStringLiteral("serverIds")).toArray();
+        QCOMPARE(mapped.size(),2);QCOMPARE(QUuid(mapped.at(0).toString()),importedFirst.id);QCOMPARE(QUuid(mapped.at(1).toString()),importedSecond.id);
+        QCOMPARE(repository.profiles().size(),2);
+    }
+
+    void rejectsIncompleteProfileArchiveWithoutPartialImport() {
+        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("profile-archive-invalid.sqlite")));QVERIFY(repository.isOpen());
+        Profile source;source.name=QStringLiteral("Source");QVERIFY(repository.saveProfile(source));
+        Server first;first.profileId=source.id;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;QVERIFY(repository.saveServer(first));
+        Server second;second.profileId=source.id;second.name=QStringLiteral("Second");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=443;QVERIFY(repository.saveServer(second));
+        Server chain;chain.profileId=source.id;chain.name=QStringLiteral("Route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
+        chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces),second.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(chain));
+        QJsonObject archive=repository.exportProfile(source.id).object();QVERIFY(!archive.isEmpty());
+        QJsonArray servers=archive.value(QStringLiteral("servers")).toArray();
+        for(qsizetype i=servers.size()-1;i>=0;--i){if(servers.at(i).toObject().value(QStringLiteral("sourceId")).toString()==first.id.toString(QUuid::WithoutBraces)){servers.removeAt(i);break;}}
+        archive.insert(QStringLiteral("servers"),servers);
+        Profile imported;QVERIFY(!repository.importProfile(QJsonDocument(archive),&imported));
+        QVERIFY(imported.id.isNull());QCOMPARE(repository.profiles().size(),1);QCOMPARE(repository.servers(source.id).size(),3);
+        QVERIFY(repository.lastError().contains(QStringLiteral("missing")));
+    }
+
     void rejectsMalformedProxyChainArchivesWithoutPartialImport(){
         QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("chain-archive-invalid.sqlite")));QVERIFY(repository.isOpen());
         Profile target;target.name=QStringLiteral("Target");QVERIFY(repository.saveProfile(target));
