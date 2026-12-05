@@ -34,7 +34,7 @@ Dialog {
 
     function templateFor(type) {
         switch (type) {
-        case "vless": return '{"user":"","flow":"","net":"raw","headerType":"none","security":"none","sni":"","fp":"chrome","pbk":"","sid":"","spx":"/","path":"/","host":"","serviceName":"","allowInsecure":false}'
+        case "vless": return '{"user":"","flow":"xtls-rprx-vision","encryption":"none","net":"raw","headerType":"none","security":"reality","sni":"","fp":"chrome","pbk":"","sid":"","spx":"/","path":"/","host":"","serviceName":"","allowInsecure":false}'
         case "vmess": return '{"id":"","aid":"0","scy":"auto","net":"raw","headerType":"none","security":"none","sni":"","path":"/","host":"","serviceName":"","allowInsecure":false}'
         case "trojan": return '{"password":"","net":"raw","headerType":"none","security":"tls","sni":"","fp":"chrome","path":"/","host":"","serviceName":"","allowInsecure":false}'
         case "shadowsocks": return '{"method":"chacha20-ietf-poly1305","password":""}'
