@@ -190,6 +190,12 @@ Item {
         return names.length ? names.join(", ") : "No Instances assigned"
     }
 
+    function profileInstance(profileId) {
+        return coreDeck.instances.find(function(instance) {
+            return instance.profileId === profileId
+        }) || null
+    }
+
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -1015,8 +1021,8 @@ Item {
                         Layout.fillWidth: true
                         ColumnLayout {
                             spacing: 3
-                            Text { text: "Profiles & Servers"; color: textPrimary; font.pixelSize: 26; font.bold: true }
-                            Text { text: "Every server belongs to a profile. Add servers by hand or pull them from a subscription link."; color: textMuted; font.pixelSize: 12 }
+                            Text { text: "Profiles"; color: textPrimary; font.pixelSize: 26; font.bold: true }
+                            Text { text: "Each profile is an independent workspace. Select a profile to manage its servers and routing."; color: textMuted; font.pixelSize: 12 }
                         }
                         Item { Layout.fillWidth: true }
                         Button { text: "+ New profile"; onClicked: window.createProfile() }
@@ -1025,14 +1031,14 @@ Item {
                     ListView {
                         id: profileCards
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 72
+                        Layout.preferredHeight: 96
                         orientation: ListView.Horizontal
                         spacing: 10
                         clip: true
                         model: coreDeck.profiles
                         delegate: Rectangle {
-                                width: 380
-                                height: 72
+                                width: 360
+                                height: 92
                                 radius: 10
                                 color: modelData.id === coreDeck.selectedProfileId ? (lightTheme ? accentSoft : accentSoft) : card
                                 border.width: modelData.id === coreDeck.selectedProfileId ? 1.5 : 1
@@ -1055,6 +1061,11 @@ Item {
                                     popupType: Popup.Window
                                     id: profileCardMenu
                                     MenuItem { text: "Open Profile"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
+                                    MenuItem {
+                                        text: "Open assigned Instance"
+                                        enabled: !!window.profileInstance(modelData.id)
+                                        onTriggered: window.editInstance(window.profileInstance(modelData.id).id)
+                                    }
                                     MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
                                     MenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
                                     MenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
@@ -1067,15 +1078,60 @@ Item {
                                 }
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 12
+                                    anchors.margins: 11
                                     spacing: 5
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { text: modelData.name; color: textPrimary; font.pixelSize: 14; font.bold: true }
-                                        Item { Layout.fillWidth: true }
-                                        Text { visible: !!modelData.instanceName; text: modelData.instanceRunning ? "● RUNNING" : "○ STOPPED"; color: modelData.instanceRunning ? success : textMuted; font.pixelSize: 9; font.bold: true }
+                                        Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                                        Rectangle {
+                                            radius: 5
+                                            color: profileInstance(modelData.id) && profileInstance(modelData.id).running ? successSoft : surface2
+                                            border.color: profileInstance(modelData.id) && profileInstance(modelData.id).running ? success : line
+                                            Layout.preferredHeight: 20
+                                            Layout.preferredWidth: 76
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: profileInstance(modelData.id) ? (profileInstance(modelData.id).running ? "RUNNING" : profileInstance(modelData.id).state.toUpperCase()) : "NO INSTANCE"
+                                                color: profileInstance(modelData.id) && profileInstance(modelData.id).running ? success : textMuted
+                                                font.pixelSize: 8
+                                                font.bold: true
+                                            }
+                                        }
                                     }
-                                    Text { text: modelData.manualCount + " manual · " + modelData.subscriptionCount + " from subscription"; color: textMuted; font.pixelSize: 10 }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: profileInstance(modelData.id) ? profileInstance(modelData.id).name + " · " + profileInstance(modelData.id).core : "No Instance assigned"
+                                            color: textSecondary
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            visible: !!profileInstance(modelData.id)
+                                            text: "SOCKS " + profileInstance(modelData.id).socksPort
+                                            color: textMuted
+                                            font.family: "monospace"
+                                            font.pixelSize: 9
+                                        }
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Text {
+                                            text: modelData.manualCount + " manual · " + modelData.subscriptionCount + " subscription"
+                                            color: textMuted
+                                            font.pixelSize: 9
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                        Text {
+                                            visible: !!profileInstance(modelData.id)
+                                            text: window.formatBytes(Number(profileInstance(modelData.id).uploadedBytes || 0) + Number(profileInstance(modelData.id).downloadedBytes || 0)) + " used"
+                                            color: textMuted
+                                            font.pixelSize: 9
+                                            font.family: "monospace"
+                                        }
+                                    }
                                 }
                             }
                     }
@@ -1097,13 +1153,21 @@ Item {
                                     Text {
                                         text: {
                                             var p = coreDeck.profiles.find(function(item) { return item.id === coreDeck.selectedProfileId })
-                                            return p && p.instanceName ? "Used by instance " + p.instanceName : "Not currently assigned to an instance"
+                                            var assignedInstance = window.profileInstance(coreDeck.selectedProfileId)
+                                            return assignedInstance ? "Instance: " + assignedInstance.name + " · " + assignedInstance.core + " · " + assignedInstance.state : "No Instance is assigned to this Profile"
                                         }
                                         color: textMuted; font.pixelSize: 11
                                     }
                                 }
                                 Item { Layout.fillWidth: true }
-                                Button { text: "Routing & DNS"; onClicked: window.openDnsRouting(coreDeck.selectedInstanceId) }
+                                Button {
+                                    text: "Routing & DNS"
+                                    enabled: !!window.profileInstance(coreDeck.selectedProfileId)
+                                    onClicked: {
+                                        var assignedInstance = window.profileInstance(coreDeck.selectedProfileId)
+                                        if (assignedInstance) window.openDnsRouting(assignedInstance.id)
+                                    }
+                                }
                                 ToolButton {
                                     text: "⋯"
                                     onClicked: {
@@ -1285,7 +1349,7 @@ Item {
                                     Button { text: "+ Add subscription"; highlighted: true; onClicked: window.openSubscriptionEditor("") }
                                 }
                                 ListView {
-                                    visible: window.liveConnections.length > 0
+                                    visible: coreDeck.selectedProfileSubscriptions.length > 0
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: Math.min(230, contentHeight)
                                     clip: true
@@ -1312,6 +1376,14 @@ Item {
                                             ToolButton { text: "×"; onClicked: { pendingDeleteSubscriptionId = modelData.id; subscriptionDeleteDialog.open() } }
                                         }
                                     }
+                                }
+                                Text {
+                                    visible: coreDeck.selectedProfileSubscriptions.length === 0
+                                    Layout.fillWidth: true
+                                    text: "No subscription sources are configured for this Profile."
+                                    color: textMuted
+                                    font.pixelSize: 11
+                                    padding: 12
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true

@@ -109,6 +109,17 @@ private slots:
                      "All top-level pages must be siblings in the same content container");
     }
 
+    void profileWorkspaceUsesAssignedInstanceAndSubscriptionSources() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("function profileInstance(profileId)")));
+        QVERIFY(source.contains(QStringLiteral("window.profileInstance(coreDeck.selectedProfileId)")));
+        QVERIFY(source.contains(QStringLiteral("visible: coreDeck.selectedProfileSubscriptions.length > 0")));
+        QVERIFY(source.contains(QStringLiteral("No subscription sources are configured for this Profile.")));
+        QVERIFY(!source.contains(QStringLiteral("visible: window.liveConnections.length > 0")));
+    }
+
     void mainWindowQmlParses() {
         QQmlEngine engine;
         QQmlComponent component(&engine, qmlFile(QStringLiteral("Main.qml")));

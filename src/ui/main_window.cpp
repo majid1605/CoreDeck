@@ -5310,7 +5310,19 @@ QVariantList MainWindow::dashboardProfiles() const {
         for (const auto& instance : registry_.all()) {
             if (instance.profileId == profile.id) {
                 item.insert(QStringLiteral("instanceName"), instance.name);
+                item.insert(QStringLiteral("instanceId"), instance.id.toString(QUuid::WithoutBraces));
                 item.insert(QStringLiteral("instanceRunning"), instance.state == InstanceState::Running);
+                item.insert(QStringLiteral("instanceState"), instanceStateName(instance.state));
+                item.insert(QStringLiteral("instanceCore"), coreTypeName(instance.coreType));
+                item.insert(QStringLiteral("instanceSocksPort"), instance.socksPort);
+                item.insert(QStringLiteral("instanceHttpPort"), instance.httpPort);
+                item.insert(QStringLiteral("instanceServerId"), instance.serverId.toString(QUuid::WithoutBraces));
+                const auto rates = trafficRates_.value(instance.id);
+                const auto totals = trafficCounters_.value(instance.id);
+                item.insert(QStringLiteral("instanceUploadRate"), QVariant::fromValue(rates.first));
+                item.insert(QStringLiteral("instanceDownloadRate"), QVariant::fromValue(rates.second));
+                item.insert(QStringLiteral("instanceUploadedBytes"), QVariant::fromValue(totals.first));
+                item.insert(QStringLiteral("instanceDownloadedBytes"), QVariant::fromValue(totals.second));
                 break;
             }
         }
