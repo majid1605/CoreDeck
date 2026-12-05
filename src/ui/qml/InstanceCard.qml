@@ -31,6 +31,7 @@ Rectangle {
         var nextId = instanceData.id || ""
         if (historyInstanceId !== nextId) { historyInstanceId = nextId; history = []; sparkline.requestPaint() }
     }
+    signal focusRequested()
     signal startRequested()
     signal stopRequested()
     signal restartRequested()
@@ -189,7 +190,7 @@ Rectangle {
     InstanceContextMenu {
         id: contextMenu
         instanceData: root.instanceData
-        onOpenRequested: root.editRequested()
+        onOpenRequested: root.focusRequested()
         onAddServerRequested: root.addServerRequested()
         onStartRequested: root.startRequested()
         onStopRequested: root.stopRequested()
