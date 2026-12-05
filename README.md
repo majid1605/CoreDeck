@@ -4,7 +4,7 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 
 ## Implemented
 
-- C++20, Qt 6 Widgets, CMake and SQLite persistence.
+- C++20 backend, Qt 6.8+ Quick/QML presentation (Qt Widgets retained only for native integration), CMake and SQLite persistence.
 - Multiple Instances with independent ports, Start/Stop/Restart and Start All/Stop All.
 - Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS and NaiveProxy), and per-Profile server lists.
 - HTTP(S) subscription add/edit/remove, refresh, automatic interval refresh, and transactional server replacement.
