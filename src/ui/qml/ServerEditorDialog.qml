@@ -41,13 +41,14 @@ Dialog {
         return lightTheme ? "#2F6BEF" : "#5B8CFF"
     }
     readonly property color onAccent: root.customThemeTokens.onAccent || (lightTheme ? "#FFFFFF" : (oledTheme ? "#000000" : (navyTheme ? "#0F1A2B" : "#0B0E13")))
-    readonly property color accentSoft: root.customThemeTokens.accentSoft || {
-        if (coreDeck.currentAccent === "teal") return lightTheme ? "#E3F6F3" : "#12332F"
-        if (coreDeck.currentAccent === "violet") return lightTheme ? "#F0EBFF" : "#29213F"
-        if (coreDeck.currentAccent === "amber") return lightTheme ? "#FFF3DF" : "#332817"
-        if (coreDeck.currentAccent === "rose") return lightTheme ? "#FDEBF0" : "#3A202B"
-        return lightTheme ? "#EAF0FF" : "#1B2740"
+    function presetAccentSoft() {
+        if (coreDeck.currentAccent === "teal") return lightTheme ? "#E3F6F3" : (navyTheme ? "#153B3A" : "#12332F")
+        if (coreDeck.currentAccent === "violet") return lightTheme ? "#F0EBFF" : (navyTheme ? "#30264D" : "#29213F")
+        if (coreDeck.currentAccent === "amber") return lightTheme ? "#FFF3DF" : (navyTheme ? "#3B301E" : "#332817")
+        if (coreDeck.currentAccent === "rose") return lightTheme ? "#FDEBF0" : (navyTheme ? "#3C2535" : "#3A202B")
+        return lightTheme ? "#EAF0FF" : (navyTheme ? "#203253" : "#1B2740")
     }
+    readonly property color accentSoft: root.customThemeTokens.accentSoft || root.presetAccentSoft()
     readonly property color warn: lightTheme ? "#A15C00" : "#F5A524"
     readonly property color warnSoft: root.customThemeTokens.warningSoft || (navyTheme ? "#3A2D1C" : (oledTheme ? "#2C2113" : (lightTheme ? "#FFF3DF" : "#332817")))
     readonly property color danger: lightTheme ? "#C9302C" : "#F26D6D"

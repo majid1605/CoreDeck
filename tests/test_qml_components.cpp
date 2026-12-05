@@ -410,6 +410,15 @@ private slots:
         QVERIFY(dialogSource.contains(QStringLiteral("root.customThemeTokens.accentSoft")));
     }
 
+    void serverEditorUsesAValidPresetAccentSoftFallback() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ServerEditorDialog.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("function presetAccentSoft()")));
+        QVERIFY(source.contains(QStringLiteral("root.customThemeTokens.accentSoft || root.presetAccentSoft()")));
+        QVERIFY(!source.contains(QStringLiteral("accentSoft: root.customThemeTokens.accentSoft || {")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)
