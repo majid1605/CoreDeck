@@ -195,6 +195,18 @@ private slots:
     }
 
 
+    void appearanceTokensCoverAllDarkPresetsAndAccents() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("readonly property bool navyTheme")));
+        QVERIFY(source.contains(QStringLiteral("readonly property bool oledTheme")));
+        QVERIFY(source.contains(QStringLiteral("navyTheme ? \"#0F1A2B\"")));
+        QVERIFY(source.contains(QStringLiteral("oledTheme ? \"#000000\"")));
+        QVERIFY(source.contains(QStringLiteral("if (coreDeck.currentAccent === \"teal\") return lightTheme ? \"#0E8577\" : \"#72D9CD\"")));
+        QVERIFY(source.contains(QStringLiteral("property color accentSoft")));
+    }
+
     void appearancePreviewUsesDesignTokenSurfaces() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
