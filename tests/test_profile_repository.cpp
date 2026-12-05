@@ -365,6 +365,9 @@ private slots:
         QCOMPARE(imported.name,QStringLiteral("Workspace (Imported 1)"));
         QCOMPARE(repository.subscriptions(imported.id).size(),0);
         const auto importedServers=repository.servers(imported.id);QCOMPARE(importedServers.size(),3);
+        QCOMPARE(importedServers.at(0).name,QStringLiteral("First hop"));
+        QCOMPARE(importedServers.at(1).name,QStringLiteral("Office route"));
+        QCOMPARE(importedServers.at(2).name,QStringLiteral("Second hop"));
         QHash<QString,Server> byName;for(const auto& server:importedServers)byName.insert(server.name,server);
         const Server importedFirst=byName.value(QStringLiteral("First hop"));
         const Server importedSecond=byName.value(QStringLiteral("Second hop"));
