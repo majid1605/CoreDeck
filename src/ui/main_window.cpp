@@ -3203,6 +3203,7 @@ bool MainWindow::importProxyChainFromFile(const QString& urlOrPath) {
     return true;
 }
 bool MainWindow::exportProxyChainToFile(const QString& profileValue, const QString& chainValue, const QString& urlOrPath) {
+    if (QMessageBox::warning(this, QStringLiteral("Export Proxy Chain"), QStringLiteral("This archive contains server credentials and keys for every Hop. Store it securely. Continue?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return false;
     const QUuid profileId(profileValue), chainId(chainValue);
     if (!profileRepository_ || profileId.isNull() || chainId.isNull()) return false;
     const QUrl url(urlOrPath);
