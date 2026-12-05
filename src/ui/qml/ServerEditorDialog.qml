@@ -527,7 +527,7 @@ Dialog {
                     root.reject()
                     root.importRequested()
                 } else {
-                    root.nameField.text = root.protocol === "chain" ? "New chain" : root.protocol.toUpperCase() + " Server"
+                    nameField.text = root.protocol === "chain" ? "New chain" : root.protocol.toUpperCase() + " Server"
                     root.loadSettings(root.templateFor(root.protocol))
                     root.chainMode = root.protocol === "chain" ? "Multi-hop chain" : "Direct"
                     root.currentStep = 2
