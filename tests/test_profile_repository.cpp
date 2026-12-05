@@ -24,6 +24,9 @@ private slots:
         Server second;second.profileId=source.id;second.name=QStringLiteral("Second hop");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=443;second.settingsJson=QStringLiteral(R"({"password":"secret"})");QVERIFY(repository.saveServer(second));
         Server routed;routed.profileId=source.id;routed.name=QStringLiteral("Dial-through server");routed.protocol=QStringLiteral("vmess");routed.address=QStringLiteral("routed.example.net");routed.port=443;
         routed.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("dialerServerIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(routed));
+        Server offlineHop;offlineHop.profileId=source.id;offlineHop.name=QStringLiteral("Offline dependency");offlineHop.protocol=QStringLiteral("socks");offlineHop.address=QStringLiteral("offline.example.net");offlineHop.port=1080;offlineHop.enabled=false;offlineHop.sortOrder=5;QVERIFY(repository.saveServer(offlineHop));
+        Server offlineRoute;offlineRoute.profileId=source.id;offlineRoute.name=QStringLiteral("Offline route");offlineRoute.protocol=QStringLiteral("vless");offlineRoute.address=QStringLiteral("offline-route.example.net");offlineRoute.port=443;offlineRoute.enabled=false;offlineRoute.sortOrder=4;
+        offlineRoute.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("dialerServerIds"),QJsonArray{offlineHop.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(offlineRoute));
         Server chain;chain.profileId=source.id;chain.name=QStringLiteral("Two hop chain");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
         chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces),second.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
         QVERIFY2(repository.saveServer(chain),qPrintable(repository.lastError()));
@@ -369,7 +372,7 @@ private slots:
         const QJsonDocument archive=repository.exportProfile(source.id);
         QVERIFY2(archive.isObject(),qPrintable(repository.lastError()));
         QCOMPARE(archive.object().value(QStringLiteral("format")).toString(),QStringLiteral("coredeck.profile"));
-        QCOMPARE(archive.object().value(QStringLiteral("servers")).toArray().size(),4);
+        QCOMPARE(archive.object().value(QStringLiteral("servers")).toArray().size(),6);
         QVERIFY(!archive.object().value(QStringLiteral("subscriptionsIncluded")).toBool());
         const auto archivedServers=archive.object().value(QStringLiteral("servers")).toArray();
         for(const auto& value:archivedServers)QVERIFY(!value.toObject().contains(QStringLiteral("subscriptionId")));
@@ -379,16 +382,20 @@ private slots:
         QVERIFY(!imported.id.isNull());QVERIFY(imported.id!=source.id);
         QCOMPARE(imported.name,QStringLiteral("Workspace (Imported 1)"));
         QCOMPARE(repository.subscriptions(imported.id).size(),0);
-        const auto importedServers=repository.servers(imported.id);QCOMPARE(importedServers.size(),4);
+        const auto importedServers=repository.servers(imported.id);QCOMPARE(importedServers.size(),6);
         QCOMPARE(importedServers.at(0).name,QStringLiteral("First hop"));
         QCOMPARE(importedServers.at(1).name,QStringLiteral("Office route"));
         QCOMPARE(importedServers.at(2).name,QStringLiteral("Second hop"));
         QCOMPARE(importedServers.at(3).name,QStringLiteral("Dial-through route"));
+        QCOMPARE(importedServers.at(4).name,QStringLiteral("Offline route"));
+        QCOMPARE(importedServers.at(5).name,QStringLiteral("Offline dependency"));
         QHash<QString,Server> byName;for(const auto& server:importedServers)byName.insert(server.name,server);
         const Server importedFirst=byName.value(QStringLiteral("First hop"));
         const Server importedSecond=byName.value(QStringLiteral("Second hop"));
         const Server importedChain=byName.value(QStringLiteral("Office route"));
         const Server importedRouted=byName.value(QStringLiteral("Dial-through route"));
+        const Server importedOfflineRoute=byName.value(QStringLiteral("Offline route"));
+        const Server importedOfflineHop=byName.value(QStringLiteral("Offline dependency"));
         QVERIFY(!importedFirst.id.isNull());QVERIFY(importedFirst.id!=first.id);QVERIFY(importedFirst.subscriptionId.isNull());
         QVERIFY(importedFirst.pinned);QVERIFY(importedChain.pinned);
         QCOMPARE(importedChain.address,QStringLiteral("chain"));QCOMPARE(importedChain.port,quint16(1));
@@ -396,6 +403,9 @@ private slots:
         QCOMPARE(mapped.size(),2);QCOMPARE(QUuid(mapped.at(0).toString()),importedFirst.id);QCOMPARE(QUuid(mapped.at(1).toString()),importedSecond.id);
         const auto remappedDialerIds=QJsonDocument::fromJson(importedRouted.settingsJson.toUtf8()).object().value(QStringLiteral("dialerServerIds")).toArray();
         QCOMPARE(remappedDialerIds.size(),1);QCOMPARE(QUuid(remappedDialerIds.at(0).toString()),importedFirst.id);
+        QVERIFY(!importedOfflineRoute.enabled);QVERIFY(!importedOfflineHop.enabled);
+        const auto offlineDialerIds=QJsonDocument::fromJson(importedOfflineRoute.settingsJson.toUtf8()).object().value(QStringLiteral("dialerServerIds")).toArray();
+        QCOMPARE(offlineDialerIds.size(),1);QCOMPARE(QUuid(offlineDialerIds.at(0).toString()),importedOfflineHop.id);
         QCOMPARE(repository.profiles().size(),2);
     }
 
