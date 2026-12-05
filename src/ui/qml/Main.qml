@@ -9,55 +9,60 @@ Item {
     LayoutMirroring.childrenInherit: true
     width: 1440
     height: 900
+    readonly property var customThemeTokens: coreDeck.appSettings.customTokens || ({})
     readonly property bool navyTheme: coreDeck.currentTheme === "midnight-navy"
     readonly property bool oledTheme: coreDeck.currentTheme === "oled-black"
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
-    property color page: navyTheme ? "#0F1A2B" : (oledTheme ? "#000000" : (lightTheme ? "#F4F6F9" : "#0B0E13"))
-    property color panel: navyTheme ? "#13203A" : (oledTheme ? "#050505" : (lightTheme ? "#FFFFFF" : "#0E1218"))
-    property color card: navyTheme ? "#18263F" : (oledTheme ? "#0D0D0F" : (lightTheme ? "#FFFFFF" : "#12161D"))
-    property color line: navyTheme ? "#2A3A57" : (oledTheme ? "#1F1F24" : (lightTheme ? "#E1E5EB" : "#222934"))
-    property color textPrimary: navyTheme ? "#E8EEF8" : (oledTheme ? "#F2F2F2" : (lightTheme ? "#12161D" : "#E6EAF0"))
-    property color textMuted: navyTheme ? "#94A3BB" : (oledTheme ? "#8E8E96" : (lightTheme ? "#5E6875" : "#8B95A3"))
-    property color accent: {
+    function presetAccent() {
         if (coreDeck.currentAccent === "teal") return lightTheme ? "#0E8577" : "#22B8A6"
         if (coreDeck.currentAccent === "violet") return lightTheme ? "#6A4BD8" : "#9B7BFF"
         if (coreDeck.currentAccent === "amber") return lightTheme ? "#A15C00" : "#F5A524"
         if (coreDeck.currentAccent === "rose") return lightTheme ? "#C23A61" : "#F06A8D"
         return lightTheme ? "#2F6BEF" : "#5B8CFF"
     }
-    property color surface2: navyTheme ? "#1E2D49" : (oledTheme ? "#141418" : (lightTheme ? "#F0F2F5" : "#171C24"))
-    property color sunken: navyTheme ? "#0F1A2B" : (oledTheme ? "#000000" : (lightTheme ? "#F7F8FA" : "#0B0E13"))
-    property color borderStrong: navyTheme ? "#3A4B69" : (oledTheme ? "#2D2D34" : (lightTheme ? "#CDD3DB" : "#2A313C"))
-    property color textSecondary: navyTheme ? "#C0CBDD" : (oledTheme ? "#B8B8C0" : (lightTheme ? "#3B4350" : "#B4BCC8"))
-    property color accentText: {
+    function presetAccentText() {
         if (coreDeck.currentAccent === "teal") return lightTheme ? "#0E8577" : "#72D9CD"
         if (coreDeck.currentAccent === "violet") return lightTheme ? "#6A4BD8" : "#B9A5FF"
         if (coreDeck.currentAccent === "amber") return lightTheme ? "#A15C00" : "#FFC15C"
         if (coreDeck.currentAccent === "rose") return lightTheme ? "#C23A61" : "#FFA0B6"
         return lightTheme ? "#2556CC" : "#8FB0FF"
     }
-    property color onAccent: lightTheme ? "#FFFFFF" : (oledTheme ? "#000000" : (navyTheme ? "#0F1A2B" : "#0B0E13"))
-    property color success: lightTheme ? "#0F7F50" : "#3FCF8E"
-    property color warn: lightTheme ? "#A15C00" : "#F5A524"
-    property color danger: lightTheme ? "#C9302C" : "#F26D6D"
-    property color successSoft: navyTheme ? "#143A33" : (oledTheme ? "#102B23" : (lightTheme ? "#E6F6EE" : "#153426"))
-    property color warningSoft: navyTheme ? "#3A2D1C" : (oledTheme ? "#2C2113" : (lightTheme ? "#FFF3DF" : "#332817"))
-    property color dangerSoft: navyTheme ? "#3A2028" : (oledTheme ? "#2B151A" : (lightTheme ? "#FDECEC" : "#3A2020"))
-    property color amber: "#F5A524"
-    property color accentSoft: {
+    function presetAccentSoft() {
         if (coreDeck.currentAccent === "teal") return lightTheme ? "#E3F6F3" : (navyTheme ? "#153B3A" : "#12332F")
         if (coreDeck.currentAccent === "violet") return lightTheme ? "#F0EBFF" : (navyTheme ? "#30264D" : "#29213F")
         if (coreDeck.currentAccent === "amber") return lightTheme ? "#FFF3DF" : (navyTheme ? "#3B301E" : "#332817")
         if (coreDeck.currentAccent === "rose") return lightTheme ? "#FDEBF0" : (navyTheme ? "#3C2535" : "#3A202B")
         return lightTheme ? "#EAF0FF" : (navyTheme ? "#203253" : "#1B2740")
     }
-    property color accentRing: {
+    function presetAccentRing() {
         if (coreDeck.currentAccent === "teal") return lightTheme ? "#590E8577" : "#5922B8A6"
         if (coreDeck.currentAccent === "violet") return lightTheme ? "#596A4BD8" : "#599B7BFF"
         if (coreDeck.currentAccent === "amber") return lightTheme ? "#59A15C00" : "#59F5A524"
         if (coreDeck.currentAccent === "rose") return lightTheme ? "#59C23A61" : "#59F06A8D"
         return lightTheme ? "#592F6BEF" : "#595B8CFF"
     }
+    property color page: customThemeTokens.background || (navyTheme ? "#0F1A2B" : (oledTheme ? "#000000" : (lightTheme ? "#F4F6F9" : "#0B0E13")))
+    property color panel: customThemeTokens.panel || (navyTheme ? "#13203A" : (oledTheme ? "#050505" : (lightTheme ? "#FFFFFF" : "#0E1218")))
+    property color card: customThemeTokens.surface || (navyTheme ? "#18263F" : (oledTheme ? "#0D0D0F" : (lightTheme ? "#FFFFFF" : "#12161D")))
+    property color line: customThemeTokens.border || (navyTheme ? "#2A3A57" : (oledTheme ? "#1F1F24" : (lightTheme ? "#E1E5EB" : "#222934")))
+    property color textPrimary: customThemeTokens.text || (navyTheme ? "#E8EEF8" : (oledTheme ? "#F2F2F2" : (lightTheme ? "#12161D" : "#E6EAF0")))
+    property color textMuted: customThemeTokens.muted || (navyTheme ? "#94A3BB" : (oledTheme ? "#8E8E96" : (lightTheme ? "#5E6875" : "#8B95A3")))
+    property color accent: customThemeTokens.accent || presetAccent()
+    property color surface2: customThemeTokens.secondarySurface || (navyTheme ? "#1E2D49" : (oledTheme ? "#141418" : (lightTheme ? "#F0F2F5" : "#171C24")))
+    property color sunken: customThemeTokens.sunken || (navyTheme ? "#0F1A2B" : (oledTheme ? "#000000" : (lightTheme ? "#F7F8FA" : "#0B0E13")))
+    property color borderStrong: customThemeTokens.borderStrong || (navyTheme ? "#3A4B69" : (oledTheme ? "#2D2D34" : (lightTheme ? "#CDD3DB" : "#2A313C")))
+    property color textSecondary: customThemeTokens.secondaryText || (navyTheme ? "#C0CBDD" : (oledTheme ? "#B8B8C0" : (lightTheme ? "#3B4350" : "#B4BCC8")))
+    property color accentText: customThemeTokens.accentText || presetAccentText()
+    property color onAccent: customThemeTokens.onAccent || (lightTheme ? "#FFFFFF" : (oledTheme ? "#000000" : (navyTheme ? "#0F1A2B" : "#0B0E13")))
+    property color success: customThemeTokens.success || (lightTheme ? "#0F7F50" : "#3FCF8E")
+    property color warn: customThemeTokens.warning || (lightTheme ? "#A15C00" : "#F5A524")
+    property color danger: customThemeTokens.danger || (lightTheme ? "#C9302C" : "#F26D6D")
+    property color successSoft: customThemeTokens.successSoft || (navyTheme ? "#143A33" : (oledTheme ? "#102B23" : (lightTheme ? "#E6F6EE" : "#153426")))
+    property color warningSoft: customThemeTokens.warningSoft || (navyTheme ? "#3A2D1C" : (oledTheme ? "#2C2113" : (lightTheme ? "#FFF3DF" : "#332817")))
+    property color dangerSoft: customThemeTokens.dangerSoft || (navyTheme ? "#3A2028" : (oledTheme ? "#2B151A" : (lightTheme ? "#FDECEC" : "#3A2020")))
+    property color amber: customThemeTokens.amber || "#F5A524"
+    property color accentSoft: customThemeTokens.accentSoft || presetAccentSoft()
+    property color accentRing: customThemeTokens.accentRing || presetAccentRing()
     property string pageName: "Dashboard"
     property bool profileServersVisible: true
     property string profileTab: "Manual"
@@ -428,15 +433,27 @@ Item {
             uiScale: coreDeck.appSettings.uiScale,
             tokens: {
                 background: page,
+                panel: panel,
                 surface: card,
                 secondarySurface: surface2,
                 border: line,
+                borderStrong: borderStrong,
                 text: textPrimary,
                 secondaryText: textSecondary,
                 muted: textMuted,
+                accent: accent,
+                accentText: accentText,
+                onAccent: onAccent,
                 success: success,
+                successSoft: successSoft,
                 warning: warn,
-                danger: danger
+                warningSoft: warningSoft,
+                danger: danger,
+                dangerSoft: dangerSoft,
+                sunken: sunken,
+                amber: amber,
+                accentSoft: accentSoft,
+                accentRing: accentRing
             }
         }, null, 2)
     }

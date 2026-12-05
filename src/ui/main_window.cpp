@@ -4587,6 +4587,11 @@ QString MainWindow::recentEvents() const {
 QVariantMap MainWindow::appSettings() const {
     const QSettings settings;
     const int defaultCore = settings.value(QStringLiteral("cores/defaultType"), static_cast<int>(CoreType::Xray)).toInt();
+    QVariantMap customTokens;
+    QJsonParseError tokenError;
+    const QJsonDocument tokenDocument = QJsonDocument::fromJson(settings.value(QStringLiteral("ui/customTokens")).toByteArray(), &tokenError);
+    if (tokenError.error == QJsonParseError::NoError && tokenDocument.isObject())
+        customTokens = tokenDocument.object().toVariantMap();
     return {
         {QStringLiteral("confirmStopAll"), settings.value(QStringLiteral("general/confirmStopAll"), true).toBool()},
         {QStringLiteral("confirmDestructive"), settings.value(QStringLiteral("general/confirmDestructive"), true).toBool()},
@@ -4597,7 +4602,8 @@ QVariantMap MainWindow::appSettings() const {
         {QStringLiteral("uiFont"), settings.value(QStringLiteral("ui/font"), QStringLiteral("system")).toString()},
         {QStringLiteral("codeFont"), settings.value(QStringLiteral("ui/codeFont"), QStringLiteral("JetBrains Mono")).toString()},
         {QStringLiteral("cornerRadius"), settings.value(QStringLiteral("ui/cornerRadius"), 12).toInt()},
-        {QStringLiteral("uiScale"), settings.value(QStringLiteral("ui/scale"), 100).toInt()}
+        {QStringLiteral("uiScale"), settings.value(QStringLiteral("ui/scale"), 100).toInt()},
+        {QStringLiteral("customTokens"), customTokens}
     };
 }
 void MainWindow::setGeneralPreferenceFromUi(const QString& keyValue, bool value) {
@@ -4718,6 +4724,7 @@ void MainWindow::setThemeFromUi(const QString& themeValue) {
     if (!supported.contains(theme)) return;
     QSettings settings;
     settings.setValue(QStringLiteral("ui/theme"), theme);
+    settings.remove(QStringLiteral("ui/customTokens"));
     if (theme == QStringLiteral("paper-light") || theme == QStringLiteral("sand-light"))
         settings.setValue(QStringLiteral("ui/lightPreset"), theme);
     else if (theme != QStringLiteral("system"))
@@ -4748,6 +4755,27 @@ bool MainWindow::importThemeFromFile(const QString& path) {
         QStringLiteral("amber"), QStringLiteral("rose")
     };
     if (!supportedThemes.contains(theme) || !supportedAccents.contains(accent)) return false;
+    QVariantMap customTokens;
+    if (object.contains(QStringLiteral("tokens"))) {
+        if (!object.value(QStringLiteral("tokens")).isObject()) return false;
+        const QJsonObject tokenObject = object.value(QStringLiteral("tokens")).toObject();
+        static const QSet<QString> supportedTokenNames{
+            QStringLiteral("background"), QStringLiteral("panel"), QStringLiteral("surface"),
+            QStringLiteral("secondarySurface"), QStringLiteral("border"), QStringLiteral("borderStrong"),
+            QStringLiteral("text"), QStringLiteral("secondaryText"), QStringLiteral("muted"),
+            QStringLiteral("accent"), QStringLiteral("accentText"), QStringLiteral("onAccent"),
+            QStringLiteral("success"), QStringLiteral("successSoft"), QStringLiteral("warning"),
+            QStringLiteral("warningSoft"), QStringLiteral("danger"), QStringLiteral("dangerSoft"),
+            QStringLiteral("sunken"), QStringLiteral("amber"), QStringLiteral("accentSoft"),
+            QStringLiteral("accentRing")
+        };
+        for (auto it = tokenObject.constBegin(); it != tokenObject.constEnd(); ++it) {
+            if (!supportedTokenNames.contains(it.key()) || !it.value().isString()) return false;
+            const QColor tokenColor(it.value().toString());
+            if (!tokenColor.isValid()) return false;
+            customTokens.insert(it.key(), it.value().toString());
+        }
+    }
     const QString density = object.value(QStringLiteral("density")).toString(QStringLiteral("comfortable")).toLower();
     const QString uiFont = object.value(QStringLiteral("uiFont")).toString(QStringLiteral("system"));
     const QString codeFont = object.value(QStringLiteral("codeFont")).toString(QStringLiteral("JetBrains Mono"));
@@ -4765,6 +4793,14 @@ bool MainWindow::importThemeFromFile(const QString& path) {
     setAppearancePreferenceFromUi(QStringLiteral("codeFont"), codeFont);
     setAppearancePreferenceFromUi(QStringLiteral("cornerRadius"), cornerRadius);
     setAppearancePreferenceFromUi(QStringLiteral("uiScale"), uiScale);
+    QSettings settings;
+    if (customTokens.isEmpty()) {
+        settings.remove(QStringLiteral("ui/customTokens"));
+    } else {
+        settings.setValue(QStringLiteral("ui/customTokens"),
+                          QJsonDocument(QJsonObject::fromVariantMap(customTokens)).toJson(QJsonDocument::Compact));
+    }
+    emit uiDataChanged();
     return true;
 }
 QVariantList MainWindow::coreExecutables() const {
