@@ -82,8 +82,8 @@ Dialog {
     }
     function optionsForSetting(key) {
         var choices = {
-            net: ["raw", "ws", "grpc", "xhttp", "httpupgrade"],
-            security: ["none", "tls", "reality"],
+            net: protocol === "vmess" ? ["raw", "ws", "grpc", "http", "h2", "quic", "kcp", "domainsocket"] : ["raw", "ws", "grpc", "xhttp", "httpupgrade"],
+            security: protocol === "vless" ? ["none", "tls", "reality"] : ["none", "tls"],
             headerType: ["none", "http"],
             flow: ["xtls-rprx-vision", "none"],
             encryption: ["none"],
@@ -103,12 +103,12 @@ Dialog {
         var net = String(settingValue("net", "raw"))
         var security = String(settingValue("security", (protocol === "trojan" || protocol === "tuic" || protocol === "shadowtls") ? "tls" : "none"))
         if (key === "headerType" && net !== "raw") return false
-        if ((key === "path" || key === "host") && ["ws", "httpupgrade", "xhttp"].indexOf(net) < 0) return false
+        if ((key === "path" || key === "host") && ["ws", "httpupgrade", "xhttp", "http", "h2"].indexOf(net) < 0) return false
         if (key === "serviceName" && net !== "grpc") return false
         if (key === "mode" && net !== "xhttp") return false
         if (key === "obfsPassword" && !settingValue("obfsType", "")) return false
         if (["sni", "fp", "allowInsecure", "alpn"].indexOf(key) >= 0) return security !== "none"
-        if (["pbk", "sid", "spx"].indexOf(key) >= 0) return security === "reality"
+        if (["pbk", "sid", "spx"].indexOf(key) >= 0) return protocol === "vless" && security === "reality"
         if (key === "security" && ["vless", "vmess"].indexOf(protocol) < 0) return false
         return true
     }
