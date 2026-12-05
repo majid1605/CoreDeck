@@ -9,7 +9,7 @@ CoreDeckMenu {
     menuHover: "#1B2740"
     menuAccent: "#5B8CFF"
     id: root
-    popupType: Popup.Item
+    popupType: Popup.Window
     property var instanceData: ({})
     readonly property string runtimeState: instanceData.state || (instanceData.running ? "Running" : "Stopped")
     readonly property bool canStart: runtimeState === "Stopped" || runtimeState === "Failed"
