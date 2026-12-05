@@ -1873,7 +1873,13 @@ Item {
         title: "Import Profile archive"
         fileMode: FileDialog.OpenFile
         nameFilters: ["CoreDeck Profile (*.coredeck-profile.json *.json)", "All files (*)"]
-        onAccepted: coreDeck.importProfileFromFile(selectedFile.toString())
+        onAccepted: {
+            if (coreDeck.importProfileFromFile(selectedFile.toString())) {
+                pageName = "Profile"
+                profileServersVisible = false
+                profileTab = "Manual"
+            }
+        }
     }
     FileDialog {
         id: profileExportFileDialog
