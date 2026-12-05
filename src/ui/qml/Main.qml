@@ -320,21 +320,20 @@ Item {
                             Layout.fillWidth: true; height: 32
                             onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
                             contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? success : textMuted } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 } }
-                            Menu {
-                                popupType: Popup.Item
+                            InstanceContextMenu {
                                 id: instanceSidebarMenu
-                                MenuItem { text: "Open Instance"; onTriggered: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() } }
-                                MenuItem { text: "Start Instance"; enabled: modelData.state === "Stopped" || modelData.state === "Failed"; onTriggered: coreDeck.startInstanceFromUi(modelData.id) }
-                                MenuItem { text: "Stop Instance"; enabled: modelData.state === "Running" || modelData.state === "Starting"; onTriggered: coreDeck.stopInstanceFromUi(modelData.id) }
-                                MenuItem { text: "Restart Instance"; enabled: modelData.state === "Running" || modelData.state === "Stopped" || modelData.state === "Failed"; onTriggered: coreDeck.restartInstanceFromUi(modelData.id) }
-                                MenuItem { text: "Edit Instance"; enabled: modelData.state === "Stopped" || modelData.state === "Failed"; onTriggered: window.editInstance(modelData.id) }
-                                MenuSeparator {}
-                                MenuItem { text: "Duplicate Instance"; onTriggered: coreDeck.duplicateInstanceFromUi(modelData.id) }
-                                MenuItem { text: modelData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: coreDeck.toggleInstanceAutoStartFromUi(modelData.id) }
-                                MenuItem { text: "DNS & Routing…"; onTriggered: window.openDnsRouting(modelData.id) }
-                                MenuItem { text: "View Logs"; onTriggered: window.openInstanceLogs(modelData.id) }
-                                MenuSeparator {}
-                                MenuItem { text: "Remove Instance"; enabled: modelData.state === "Stopped" || modelData.state === "Failed"; onTriggered: window.confirmDeleteInstance(modelData.id) }
+                                instanceData: modelData
+                                onOpenRequested: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
+                                onAddServerRequested: { coreDeck.openProfileFromUi(modelData.profileId); pageName = "Profile"; serverEditorDialog.openForCreate() }
+                                onStartRequested: coreDeck.startInstanceFromUi(modelData.id)
+                                onStopRequested: coreDeck.stopInstanceFromUi(modelData.id)
+                                onRestartRequested: coreDeck.restartInstanceFromUi(modelData.id)
+                                onEditRequested: window.editInstance(modelData.id)
+                                onDuplicateRequested: coreDeck.duplicateInstanceFromUi(modelData.id)
+                                onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(modelData.id)
+                                onDnsRoutingRequested: window.openDnsRouting(modelData.id)
+                                onLogsRequested: window.openInstanceLogs(modelData.id)
+                                onRemoveRequested: window.confirmDeleteInstance(modelData.id)
                             }
                             MouseArea {
                                 anchors.fill: parent
