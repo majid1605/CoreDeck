@@ -2261,10 +2261,6 @@ Item {
                                         Button { text: "Manage Instances"; highlighted: true; onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1) } }
                                     }
                                 }
-                        Layout.fillWidth: true
-                        columns: width > 650 ? 2 : 1
-                        columnSpacing: 14
-                        rowSpacing: 14
                         Rectangle {
                             visible: settingsSection === "General"
                             Layout.fillWidth: true
