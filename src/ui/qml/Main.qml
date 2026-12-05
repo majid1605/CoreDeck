@@ -468,24 +468,27 @@ Item {
                     }
                     Label { text: "RUNTIME"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 4 }
                     SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Dashboard"; glyph: "▦"; active: pageName === "Dashboard"; onActivated: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) } }
-                    ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Instances"; hoverEnabled: true
-                        onClicked: { instancesExpanded = !instancesExpanded; pageName = "Instances"; coreDeck.openPageFromUi(1) }
-                        contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Instances" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Instances"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.instances.length; color: textMuted; font.pixelSize: 11 } Text { text: instancesExpanded ? "▾" : "›"; color: textMuted } }
-                        background: Rectangle {
-                            radius: 8
-                            color: highlighted ? accentSoft : (parent.hovered ? surface2 : "transparent")
-                            border.width: highlighted ? 1 : 0
-                            border.color: highlighted ? accentRing : "transparent"
-                            Rectangle {
-                                visible: highlighted
-                                width: 3
-                                radius: 2
-                                color: accent
-                                anchors.left: parent.left
-                                anchors.leftMargin: 1
-                                anchors.verticalCenter: parent.verticalCenter
-                                height: 20
+                    Item {
+                        Layout.fillWidth: true
+                        height: 38
+                        SidebarNavItem {
+                            anchors.fill: parent
+                            accentColor: accent
+                            accentBackground: accentSoft
+                            hoverBackground: surface2
+                            primaryText: textPrimary
+                            mutedText: textMuted
+                            activeBorder: accentRing
+                            label: "Instances"
+                            glyph: "▤"
+                            active: pageName === "Instances"
+                            badgeText: String(coreDeck.instances.length)
+                            expandable: true
+                            expanded: instancesExpanded
+                            onActivated: {
+                                instancesExpanded = !instancesExpanded
+                                pageName = "Instances"
+                                coreDeck.openPageFromUi(1)
                             }
                         }
                         Menu {
@@ -499,7 +502,8 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.RightButton
-                            onClicked: {
+                            z: 2
+                            onClicked: function(mouse) {
                                 var p = mapToItem(window, mouse.x, mouse.y)
                                 window.popupContextMenu(instancesSectionMenu, p.x, p.y)
                             }
@@ -541,27 +545,29 @@ Item {
                     SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Traffic Monitor"; glyph: "⌁"; active: pageName === "Traffic Monitor"; onActivated: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } }
                     SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Logs"; glyph: "▤"; active: pageName === "Logs"; onActivated: window.openInstanceLogs("") }
                     Label { text: "CONFIGURE"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
-                    ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Profile"; hoverEnabled: true
-                        onClicked: {
-                            profilesExpanded = !profilesExpanded
-                            if (coreDeck.profiles.length > 0) { pageName = "Profile"; coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) }
-                        }
-                        contentItem: RowLayout { spacing: 10; Text { text: "▱"; color: pageName === "Profile" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Profiles & Servers"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.profiles.length; color: textMuted; font.pixelSize: 11 } Text { text: profilesExpanded ? "▾" : "›"; color: textMuted } }
-                        background: Rectangle {
-                            radius: 8
-                            color: highlighted ? accentSoft : (parent.hovered ? surface2 : "transparent")
-                            border.width: highlighted ? 1 : 0
-                            border.color: highlighted ? accentRing : "transparent"
-                            Rectangle {
-                                visible: highlighted
-                                width: 3
-                                radius: 2
-                                color: accent
-                                anchors.left: parent.left
-                                anchors.leftMargin: 1
-                                anchors.verticalCenter: parent.verticalCenter
-                                height: 20
+                    Item {
+                        Layout.fillWidth: true
+                        height: 38
+                        SidebarNavItem {
+                            anchors.fill: parent
+                            accentColor: accent
+                            accentBackground: accentSoft
+                            hoverBackground: surface2
+                            primaryText: textPrimary
+                            mutedText: textMuted
+                            activeBorder: accentRing
+                            label: "Profiles & Servers"
+                            glyph: "▱"
+                            active: pageName === "Profile"
+                            badgeText: String(coreDeck.profiles.length)
+                            expandable: true
+                            expanded: profilesExpanded
+                            onActivated: {
+                                profilesExpanded = !profilesExpanded
+                                if (coreDeck.profiles.length > 0) {
+                                    pageName = "Profile"
+                                    coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id)
+                                }
                             }
                         }
                         Menu {
@@ -576,7 +582,8 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.RightButton
-                            onClicked: {
+                            z: 2
+                            onClicked: function(mouse) {
                                 var p = mapToItem(window, mouse.x, mouse.y)
                                 window.popupContextMenu(profilesSectionMenu, p.x, p.y)
                             }

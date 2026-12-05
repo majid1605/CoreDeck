@@ -13,6 +13,9 @@ ItemDelegate {
     property color primaryText: "#E6EAF0"
     property color mutedText: "#8B95A3"
     property color activeBorder: "#595B8CFF"
+    property string badgeText: ""
+    property bool expandable: false
+    property bool expanded: false
     signal activated()
 
     Layout.fillWidth: true
@@ -57,6 +60,18 @@ ItemDelegate {
             font.weight: control.active ? Font.DemiBold : Font.Medium
             elide: Text.ElideRight
             Layout.fillWidth: true
+        }
+        Text {
+            visible: control.badgeText.length > 0
+            text: control.badgeText
+            color: control.active ? control.accentColor : control.mutedText
+            font.pixelSize: 11
+        }
+        Text {
+            visible: control.expandable
+            text: control.expanded ? "⌄" : "›"
+            color: control.mutedText
+            font.pixelSize: 15
         }
         Item { width: 4 }
     }
