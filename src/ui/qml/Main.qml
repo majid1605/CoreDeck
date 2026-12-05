@@ -741,6 +741,7 @@ Item {
                                         MenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
                                         MenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
                                         Menu {
+                                            popupType: Popup.Item
                                             id: moveServerToProfileMenu
                                             title: "Move to profile"
                                             enabled: !modelData.subscription && !modelData.chain
