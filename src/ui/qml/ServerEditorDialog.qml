@@ -148,10 +148,9 @@ Dialog {
     function moveHop(index, offset) {
         var next = selectedHops.slice()
         var target = index + offset
-        if (target < 0 || target >= next.length) return
-        var value = next[index]
-        next[index] = next[target]
-        next[target] = value
+        if (index < 0 || index >= next.length || target < 0 || target >= next.length || target === index) return
+        var value = next.splice(index, 1)[0]
+        next.splice(target, 0, value)
         selectedHops = next
     }
     function saveDialerHops() {
@@ -728,10 +727,40 @@ Dialog {
                 spacing: 5
                 model: root.selectedHops
                 delegate: Rectangle {
+                    id: hopRow
+                    property int hopIndex: index
+                    property int dragStartIndex: index
                     width: ListView.view.width; height: 52; radius: 8
                     color: root.surface2; border.color: root.borderColor
+                    Drag.active: hopDrag.active
+                    Drag.source: hopRow
+                    Drag.hotSpot.x: width / 2
+                    Drag.hotSpot.y: height / 2
+                    DragHandler {
+                        id: hopDrag
+                        target: null
+                        onActiveChanged: {
+                            if (active) {
+                                hopRow.dragStartIndex = hopRow.hopIndex
+                                hopRow.Drag.start()
+                            } else {
+                                hopRow.Drag.drop()
+                            }
+                        }
+                    }
+                    DropArea {
+                        anchors.fill: parent
+                        onDropped: function(drag) {
+                            if (drag.source && drag.source !== hopRow)
+                                root.moveHop(drag.source.dragStartIndex, hopRow.hopIndex - drag.source.dragStartIndex)
+                        }
+                    }
                     RowLayout {
-                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8; spacing: 8
+                        anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 8
+                        Label {
+                            text: "⋮⋮"; color: root.mutedText; font.pixelSize: 15
+                            DragHandler { id: hopHandleDrag; target: null; onActiveChanged: { if (active) { hopRow.dragStartIndex = hopRow.hopIndex; hopRow.Drag.start() } else hopRow.Drag.drop() } }
+                        }
                         Label { text: index + 1; color: root.accent; font.bold: true }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 2
