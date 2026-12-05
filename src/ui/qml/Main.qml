@@ -3547,6 +3547,7 @@ ApplicationWindow {
 
     Item {
         id: windowPopupLayer
+        parent: Overlay.overlay
         anchors.fill: parent
         z: 10000
         property int openMenuCount: 0
