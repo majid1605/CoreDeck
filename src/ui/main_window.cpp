@@ -4776,6 +4776,7 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("subscriptionId"), server.subscriptionId.toString(QUuid::WithoutBraces));
         const QJsonObject protocolSettings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
         item.insert(QStringLiteral("chainHopCount"), protocolSettings.value(QStringLiteral("serverIds")).toArray().size());
+        item.insert(QStringLiteral("hasDialerRoute"), !protocolSettings.value(QStringLiteral("dialerServerIds")).toArray().isEmpty());
         const QString transport = protocolSettings.value(QStringLiteral("net")).toString(QStringLiteral("raw"));
         const QString security = protocolSettings.value(QStringLiteral("security")).toString(QStringLiteral("none"));
         item.insert(QStringLiteral("transport"), transport);
@@ -5072,12 +5073,21 @@ void MainWindow::copyServerToClipboardFromUi(const QString& profileValue, const 
     const auto servers = profileRepository_->servers(profileId);
     const auto found = std::find_if(servers.cbegin(), servers.cend(), [&](const Server& item) { return item.id == serverId; });
     if (found == servers.cend()) return;
+    if (found->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0) {
+        QMessageBox::information(this,QStringLiteral("Copy Proxy Chain"),QStringLiteral("Use Export Proxy Chain to copy a Chain together with all of its Hop dependencies."));
+        return;
+    }
+    const QJsonObject settings=QJsonDocument::fromJson(found->settingsJson.toUtf8()).object();
+    if(!settings.value(QStringLiteral("dialerServerIds")).toArray().isEmpty()){
+        QMessageBox::information(this,QStringLiteral("Copy routed Server"),QStringLiteral("This Server uses a dial-through route. Export its Profile to preserve all required dependencies."));
+        return;
+    }
     QJsonObject object{{QStringLiteral("name"), found->name}, {QStringLiteral("protocol"), found->protocol},
         {QStringLiteral("sourceProfileId"), profileId.toString(QUuid::WithoutBraces)}, {QStringLiteral("address"), found->address},
-        {QStringLiteral("port"), static_cast<int>(found->port)}, {QStringLiteral("settings"), QJsonDocument::fromJson(found->settingsJson.toUtf8()).object()}};
+        {QStringLiteral("port"), static_cast<int>(found->port)}, {QStringLiteral("settings"), settings}};
     QJsonArray array; array.append(object);
     QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
-    statusBar()->showMessage(QStringLiteral("Copied '%1'. Paste it into another Profile to duplicate.").arg(found->name), 5000);
+    statusBar()->showMessage(QStringLiteral("Copied '%1'. Paste it into another Profile to duplicate this direct Server.").arg(found->name), 5000);
 }
 void MainWindow::testServerFromUi(const QString& profileValue, const QString& serverValue) {
     testServerLatency(QUuid(profileValue), QUuid(serverValue));
