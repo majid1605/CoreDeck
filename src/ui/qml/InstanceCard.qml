@@ -5,6 +5,11 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     property var instanceData: ({})
+    readonly property string runtimeState: instanceData.state || (instanceData.running ? "Running" : "Stopped")
+    readonly property bool canStart: runtimeState === "Stopped" || runtimeState === "Failed"
+    readonly property bool canStop: runtimeState === "Running" || runtimeState === "Starting"
+    readonly property bool canRestart: runtimeState === "Running" || runtimeState === "Stopped" || runtimeState === "Failed"
+    readonly property bool inactive: runtimeState === "Stopped" || runtimeState === "Failed"
     property Item popupTarget: null
     property color cardColor: "#12161D"
     property color borderColor: "#222934"
@@ -146,8 +151,13 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
-            Button { text: root.instanceData.running ? "Stop" : "Start"; Layout.fillWidth: true; onClicked: root.instanceData.running ? root.stopRequested() : root.startRequested() }
-            Button { text: "Restart"; Layout.fillWidth: true; onClicked: root.restartRequested() }
+            Button {
+                text: root.runtimeState === "Starting" ? "Starting…" : (root.runtimeState === "Stopping" ? "Stopping…" : (root.canStop ? "Stop" : "Start"))
+                enabled: root.canStart || root.canStop
+                Layout.fillWidth: true
+                onClicked: root.canStop ? root.stopRequested() : root.startRequested()
+            }
+            Button { text: "Restart"; enabled: root.canRestart; Layout.fillWidth: true; onClicked: root.restartRequested() }
             Button { text: "Test"; Layout.fillWidth: true; enabled: !!root.instanceData.serverId; onClicked: root.testRequested() }
         }
     }
@@ -169,17 +179,17 @@ Rectangle {
         popupType: Popup.Item
         id: contextMenu
         MenuItem { text: "Add Server"; onTriggered: root.addServerRequested() }
-        MenuItem { text: "Edit Instance"; onTriggered: root.editRequested() }
+        MenuItem { text: "Edit Instance"; enabled: root.inactive; onTriggered: root.editRequested() }
         MenuSeparator {}
-        MenuItem { text: "Start Instance"; enabled: !root.instanceData.running; onTriggered: root.startRequested() }
-        MenuItem { text: "Stop Instance"; enabled: root.instanceData.running; onTriggered: root.stopRequested() }
-        MenuItem { text: "Restart Instance"; onTriggered: root.restartRequested() }
+        MenuItem { text: "Start Instance"; enabled: root.canStart; onTriggered: root.startRequested() }
+        MenuItem { text: "Stop Instance"; enabled: root.canStop; onTriggered: root.stopRequested() }
+        MenuItem { text: "Restart Instance"; enabled: root.canRestart; onTriggered: root.restartRequested() }
         MenuSeparator {}
         MenuItem { text: "Duplicate Instance"; onTriggered: root.duplicateRequested() }
         MenuItem { text: root.instanceData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: root.autoStartRequested() }
         MenuItem { text: "DNS & Routing…"; onTriggered: root.dnsRequested() }
         MenuItem { text: "View Logs"; onTriggered: root.logsRequested() }
         MenuSeparator {}
-        MenuItem { text: "Remove Instance"; onTriggered: root.removeRequested() }
+        MenuItem { text: "Remove Instance"; enabled: root.inactive; onTriggered: root.removeRequested() }
     }
 }
