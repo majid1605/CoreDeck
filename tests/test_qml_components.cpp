@@ -3,6 +3,7 @@
 #include <QVector>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QUrl>
 #include <QVariantMap>
 #include <QRegularExpression>
@@ -233,6 +234,43 @@ private slots:
         std::unique_ptr<QObject> object(component.create());
         QVERIFY2(object != nullptr, qPrintable(component.errorString()));
         QCOMPARE(object->property("implicitWidth").toInt(), 236);
+    }
+
+    void customMenuOpensAtMappedPointerCoordinates() {
+        QQmlEngine engine;
+        QQmlComponent layerComponent(&engine);
+        layerComponent.setData(
+            QByteArrayLiteral("import QtQuick\\nItem { width: 800; height: 600; property int openMenuCount: 0 }"),
+            QUrl());
+        std::unique_ptr<QObject> layerObject(layerComponent.create());
+        QVERIFY2(layerObject != nullptr, qPrintable(layerComponent.errorString()));
+        auto* layer = qobject_cast<QQuickItem*>(layerObject.get());
+        QVERIFY(layer);
+
+        auto* anchor = new QQuickItem(layer);
+        anchor->setParentItem(layer);
+        anchor->setX(100);
+        anchor->setY(120);
+        anchor->setWidth(40);
+        anchor->setHeight(20);
+
+        QQmlComponent menuComponent(&engine, qmlFile(QStringLiteral("CoreDeckMenu.qml")));
+        QVERIFY2(menuComponent.status() == QQmlComponent::Ready,
+                 qPrintable(menuComponent.errorString()));
+        std::unique_ptr<QObject> menu(menuComponent.create());
+        QVERIFY2(menu != nullptr, qPrintable(menuComponent.errorString()));
+        menu->setProperty("popupLayer", QVariant::fromValue(static_cast<QObject*>(layer)));
+
+        const bool invoked = QMetaObject::invokeMethod(
+            menu.get(), "openAt", Qt::DirectConnection,
+            Q_ARG(QVariant, QVariant::fromValue(static_cast<QObject*>(anchor))),
+            Q_ARG(QVariant, QVariant(10)),
+            Q_ARG(QVariant, QVariant(5)));
+        QVERIFY(invoked);
+        QCOMPARE(menu->property("x").toInt(), 110);
+        QCOMPARE(menu->property("y").toInt(), 125);
+        QVERIFY(menu->property("visible").toBool());
+        QCOMPARE(layer->property("openMenuCount").toInt(), 1);
     }
 
     void instanceContextMenuCanBeCreated() {
