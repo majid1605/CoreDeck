@@ -217,6 +217,23 @@ bool ProfileRepository::saveServer(const Server& x){
                 lastError_=QStringLiteral("Cannot disable a Server used by Proxy Chain '%1'. Edit that Chain first.").arg(chains.value(0).toString());return false;
             }
         }
+        QSqlQuery dialers(database_);dialers.prepare(QStringLiteral("SELECT name,settings_json FROM servers WHERE profile_id=:profile AND id<>:id AND lower(protocol)<>'chain'"));
+        dialers.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));dialers.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));
+        if(!dialers.exec()){lastError_=dialers.lastError().text();return false;}
+        while(dialers.next()){
+            const QString settingsText=dialers.value(1).toString();
+            QJsonObject settings;
+            if(!settingsText.trimmed().isEmpty()){
+                QJsonParseError parseError;const auto document=QJsonDocument::fromJson(settingsText.toUtf8(),&parseError);
+                if(parseError.error!=QJsonParseError::NoError||!document.isObject()){lastError_=QStringLiteral("Cannot safely disable Servers because '%1' has malformed settings.").arg(dialers.value(0).toString());return false;}
+                settings=document.object();
+            }
+            const auto dialerIds=settings.value(QStringLiteral("dialerServerIds"));
+            if(!dialerIds.isUndefined()&&!dialerIds.isArray()){lastError_=QStringLiteral("Cannot safely disable Servers because '%1' has malformed dial-through dependencies.").arg(dialers.value(0).toString());return false;}
+            for(const auto& hop:dialerIds.toArray())if(QUuid(hop.toString())==x.id){
+                lastError_=QStringLiteral("Cannot disable a Server used as a dial-through Hop by '%1'. Edit that route first.").arg(dialers.value(0).toString());return false;
+            }
+        }
     }
     QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO servers(id,profile_id,subscription_id,name,protocol,address,port,settings_json,enabled,sort_order,is_pinned,pinned_order) VALUES(:id,:profile,:subscription,:name,:protocol,:address,:port,:settings,:enabled,:order,:pinned,:pinned_order) ON CONFLICT(id) DO UPDATE SET profile_id=excluded.profile_id,subscription_id=excluded.subscription_id,name=excluded.name,protocol=excluded.protocol,address=excluded.address,port=excluded.port,settings_json=excluded.settings_json,enabled=excluded.enabled,sort_order=excluded.sort_order,is_pinned=excluded.is_pinned,pinned_order=excluded.pinned_order,updated_at=CURRENT_TIMESTAMP"));
     q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));
@@ -265,6 +282,26 @@ bool ProfileRepository::removeServers(const QList<QUuid>& ids){
         }
     }
     chains.finish();
+    QSqlQuery dialers(database_);dialers.prepare(QStringLiteral("SELECT id,name,settings_json FROM servers WHERE profile_id=:profile AND lower(protocol)<>'chain'"));
+    dialers.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
+    if(!dialers.exec()){lastError_=dialers.lastError().text();return false;}
+    while(dialers.next()){
+        if(selectedIds.contains(QUuid(dialers.value(0).toString())))continue;
+        const QString settingsText=dialers.value(2).toString();
+        QJsonObject settings;
+        if(!settingsText.trimmed().isEmpty()){
+            QJsonParseError parseError;const auto document=QJsonDocument::fromJson(settingsText.toUtf8(),&parseError);
+            if(parseError.error!=QJsonParseError::NoError||!document.isObject()){lastError_=QStringLiteral("Cannot safely remove Servers because '%1' has malformed settings.").arg(dialers.value(1).toString());dialers.finish();return false;}
+            settings=document.object();
+        }
+        const auto dialerIds=settings.value(QStringLiteral("dialerServerIds"));
+        if(!dialerIds.isUndefined()&&!dialerIds.isArray()){lastError_=QStringLiteral("Cannot safely remove Servers because '%1' has malformed dial-through dependencies.").arg(dialers.value(1).toString());dialers.finish();return false;}
+        for(const auto& hop:dialerIds.toArray())if(selectedIds.contains(QUuid(hop.toString()))){
+            lastError_=QStringLiteral("Cannot remove selected Servers because one is a dial-through Hop used by '%1'. Edit or remove that route first.").arg(dialers.value(1).toString());
+            dialers.finish();return false;
+        }
+    }
+    dialers.finish();
     for(const auto& id:ids){
         QSqlQuery remove(database_);remove.prepare(QStringLiteral("DELETE FROM servers WHERE id=:id"));remove.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
         if(!remove.exec()||remove.numRowsAffected()!=1){lastError_=remove.lastError().text().isEmpty()?QStringLiteral("A selected Server could not be removed."):remove.lastError().text();return false;}
