@@ -109,6 +109,15 @@ private slots:
                      "All top-level pages must be siblings in the same content container");
     }
 
+    void settingsPageStacksNavigationOnNarrowViewports() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("property bool narrowLayout: width < 760")));
+        QVERIFY(source.contains(QStringLiteral("Layout.preferredWidth: parent.narrowLayout ? parent.width : 210")));
+        QVERIFY(source.contains(QStringLiteral("Layout.preferredHeight: parent.narrowLayout ? 560 : -1")));
+    }
+
     void instancesPageStacksItsEditorBelowNarrowViewports() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));

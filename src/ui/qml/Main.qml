@@ -2545,13 +2545,18 @@ Item {
                         }
                         Item { Layout.fillWidth: true }
                     }
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 16
+                        property bool narrowLayout: width < 760
+                        columns: narrowLayout ? 1 : 2
+                        columnSpacing: 16
+                        rowSpacing: 14
                         Rectangle {
-                            Layout.preferredWidth: 210
-                            Layout.fillHeight: true
+                            Layout.preferredWidth: parent.narrowLayout ? parent.width : 210
+                            Layout.preferredHeight: parent.narrowLayout ? 250 : -1
+                            Layout.fillWidth: parent.narrowLayout
+                            Layout.fillHeight: !parent.narrowLayout
                             color: card
                             border.color: line
                             radius: 12
@@ -2576,7 +2581,8 @@ Item {
                         }
                         ScrollView {
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
+                            Layout.preferredHeight: parent.narrowLayout ? 560 : -1
+                            Layout.fillHeight: !parent.narrowLayout
                             clip: true
                             ColumnLayout {
                                 width: parent.width
