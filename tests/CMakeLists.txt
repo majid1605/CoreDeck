@@ -1,3 +1,9 @@
+qt_add_executable(test_qml_components test_qml_components.cpp)
+target_link_libraries(test_qml_components PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+target_compile_definitions(test_qml_components PRIVATE COREDECK_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME qml_components COMMAND test_qml_components)
+set_tests_properties(qml_components PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 qt_add_executable(test_dashboard_layout test_dashboard_layout.cpp)
 target_include_directories(test_dashboard_layout PRIVATE ../src)
 target_link_libraries(test_dashboard_layout PRIVATE Qt6::Test)
