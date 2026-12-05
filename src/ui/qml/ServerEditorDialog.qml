@@ -728,12 +728,16 @@ Dialog {
         }
         ScrollBar.vertical: ScrollBar {}
     }
-    footer: RowLayout {
-        spacing: 8
-        Layout.leftMargin: 24
-        Layout.rightMargin: 24
-        Layout.topMargin: 10
-        Layout.bottomMargin: 16
+    footer: Item {
+        implicitHeight: footerRow.implicitHeight + 26
+        RowLayout {
+            id: footerRow
+            anchors.fill: parent
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            anchors.topMargin: 10
+            anchors.bottomMargin: 16
+            spacing: 8
         Button {
             visible: root.currentStep === 2 || root.currentStep === 3
             text: "← Back"
@@ -776,6 +780,7 @@ Dialog {
                     if (coreDeck.saveServerFromUi(nameField.text, root.protocol, addressField.text, Number(portField.text), settingsField.text, root.editingServerId)) root.accept()
                 }
             }
+        }
         }
     }
 }
