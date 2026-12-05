@@ -247,8 +247,14 @@ private slots:
         auto* layer = qobject_cast<QQuickItem*>(layerObject.get());
         QVERIFY(layer);
 
-        auto* anchor = new QQuickItem(layer);
-        anchor->setParentItem(layer);
+        auto* scaledContent = new QQuickItem(layer);
+        scaledContent->setParentItem(layer);
+        scaledContent->setX(40);
+        scaledContent->setY(30);
+        scaledContent->setScale(1.5);
+
+        auto* anchor = new QQuickItem(scaledContent);
+        anchor->setParentItem(scaledContent);
         anchor->setX(100);
         anchor->setY(120);
         anchor->setWidth(40);
@@ -267,10 +273,13 @@ private slots:
             Q_ARG(QVariant, QVariant(10)),
             Q_ARG(QVariant, QVariant(5)));
         QVERIFY(invoked);
-        QCOMPARE(menu->property("x").toInt(), 110);
-        QCOMPARE(menu->property("y").toInt(), 125);
+        QCOMPARE(menu->property("x").toInt(), 205);
+        QCOMPARE(menu->property("y").toInt(), 218);
         QVERIFY(menu->property("visible").toBool());
         QCOMPARE(layer->property("openMenuCount").toInt(), 1);
+        auto* menuItem = qobject_cast<QQuickItem*>(menu.get());
+        QVERIFY(menuItem);
+        QCOMPARE(menuItem->parentItem(), layer);
     }
 
     void instanceContextMenuCanBeCreated() {
