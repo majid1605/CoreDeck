@@ -215,7 +215,9 @@ private slots:
         QVERIFY(qmlSource.startsWith(QStringLiteral("import QtQuick\nimport QtQuick.Controls\nimport QtQuick.Layouts\nimport QtQuick.Dialogs\n\nApplicationWindow {")));
         QVERIFY(qmlSource.contains(QStringLiteral("visible: true")));
         QVERIFY(qmlSource.contains(QStringLiteral("id: contentRoot")));
-        QVERIFY(qmlSource.contains(QStringLiteral("menu.openAt(contentRoot, x, y)")));
+        QVERIFY(qmlSource.contains(QStringLiteral("menu.openAt(anchorItem, x, y)")));
+        QVERIFY(qmlSource.contains(QStringLiteral("window.popupContextMenu(serverMenu, serverMouse, mouse.x, mouse.y)")));
+        QVERIFY(!qmlSource.contains(QStringLiteral("mapToItem(contentRoot")));
         const QRegularExpression stockMenuType(QStringLiteral("\\b(?:Menu|MenuItem|MenuSeparator)\\s*\\{"));
         QVERIFY(!stockMenuType.match(qmlSource).hasMatch());
 
