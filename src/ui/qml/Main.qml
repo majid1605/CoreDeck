@@ -282,6 +282,30 @@ Item {
                             Layout.fillWidth: true; height: 32
                             onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
                             contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? success : textMuted } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 } }
+                            Menu {
+                                popupType: Popup.Item
+                                id: instanceSidebarMenu
+                                MenuItem { text: "Open Instance"; onTriggered: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() } }
+                                MenuItem { text: modelData.running ? "Stop Instance" : "Start Instance"; onTriggered: modelData.running ? coreDeck.stopInstanceFromUi(modelData.id) : coreDeck.startInstanceFromUi(modelData.id) }
+                                MenuItem { text: "Restart Instance"; onTriggered: coreDeck.restartInstanceFromUi(modelData.id) }
+                                MenuItem { text: "Edit Instance"; onTriggered: window.editInstance(modelData.id) }
+                                MenuSeparator {}
+                                MenuItem { text: "Duplicate Instance"; onTriggered: coreDeck.duplicateInstanceFromUi(modelData.id) }
+                                MenuItem { text: modelData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: coreDeck.toggleInstanceAutoStartFromUi(modelData.id) }
+                                MenuItem { text: "DNS & Routing…"; onTriggered: window.openDnsRouting(modelData.id) }
+                                MenuItem { text: "View Logs"; onTriggered: window.openInstanceLogs(modelData.id) }
+                                MenuSeparator {}
+                                MenuItem { text: "Remove Instance"; onTriggered: window.confirmDeleteInstance(modelData.id) }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.RightButton
+                                z: 2
+                                onClicked: function(mouse) {
+                                    var point = mapToItem(window, mouse.x, mouse.y)
+                                    instanceSidebarMenu.popup(window, point.x, point.y)
+                                }
+                            }
                         }
                     }
                     ItemDelegate {
@@ -318,6 +342,8 @@ Item {
                                 MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
                                 MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
                                 MenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
+                                MenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
+                                MenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
                                 MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
                                 MenuSeparator {}
                                 MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
