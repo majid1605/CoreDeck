@@ -57,6 +57,8 @@ Item {
     property bool instancesExpanded: true
     property bool profilesExpanded: true
     property var bandwidthHistory: []
+    property string trafficSelectedInstanceId: ""
+    property string trafficRange: "15m"
     property string configEditorText: ""
     property string configEditorSelectedInstance: ""
     property string configEditorSelectedMode: "generated"
@@ -86,6 +88,41 @@ Item {
     property string exportingChainProfileId: ""
     property string exportingChainId: ""
     property string exportingProfileId: ""
+    function trafficSelectedInstances() {
+        return trafficSelectedInstanceId.length
+            ? coreDeck.instances.filter(function(instance) { return instance.id === trafficSelectedInstanceId })
+            : coreDeck.instances
+    }
+    function trafficCurrentRate(key) {
+        if (!trafficSelectedInstanceId.length) return Number(coreDeck.dashboardTraffic[key] || 0)
+        var selected = trafficSelectedInstances()
+        return selected.length ? Number(selected[0][key] || 0) : 0
+    }
+    function trafficTotalBytes() {
+        var items = trafficSelectedInstances()
+        var total = 0
+        for (var i = 0; i < items.length; ++i)
+            total += Number(items[i].uploadedBytes || 0) + Number(items[i].downloadedBytes || 0)
+        return total
+    }
+    function trafficActiveCount() {
+        var items = trafficSelectedInstances()
+        var count = 0
+        for (var i = 0; i < items.length; ++i) if (items[i].running) ++count
+        return count
+    }
+    function trafficRangeLimit() {
+        if (trafficRange === "1m") return 60
+        if (trafficRange === "1h") return 3600
+        if (trafficRange === "24h") return 86400
+        return 900
+    }
+    function trafficSampleRate(sample, key) {
+        if (!trafficSelectedInstanceId.length) return Number(sample[key] || 0)
+        var perInstance = sample.byInstance ? sample.byInstance[trafficSelectedInstanceId] : null
+        return perInstance ? Number(perInstance[key] || 0) : 0
+    }
+
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -635,8 +672,14 @@ Item {
                                         var gy = grid * height / 5
                                         ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke()
                                     }
-                                    var samples = window.bandwidthHistory
-                                    if (samples.length < 2) return
+                                    var sourceSamples = window.bandwidthHistory
+                                    if (sourceSamples.length < 2) return
+                                    var stride = Math.max(1, Math.ceil(sourceSamples.length / 180))
+                                    var samples = []
+                                    for (var sampleIndex = 0; sampleIndex < sourceSamples.length; sampleIndex += stride)
+                                        samples.push(sourceSamples[sampleIndex])
+                                    if (samples[samples.length - 1] !== sourceSamples[sourceSamples.length - 1])
+                                        samples.push(sourceSamples[sourceSamples.length - 1])
                                     var maxRate = 1
                                     for (var i = 0; i < samples.length; ++i) maxRate = Math.max(maxRate, samples[i].up, samples[i].down)
                                     function drawSeries(key, color) {
@@ -1359,38 +1402,194 @@ Item {
                     spacing: 12
                     visible: pageName === "Traffic Monitor"
                     RowLayout {
-                        Text { text: "Traffic Monitor"; color: textPrimary; font.pixelSize: 24; font.bold: true }
-                        Item { Layout.fillWidth: true }
-                        Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadedBytes) + "   ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadedBytes); color: textMuted; font.pixelSize: 10 }
-                    }
-                    ListView {
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        spacing: 7
-                        model: coreDeck.instances
-                        delegate: Rectangle {
-                            width: ListView.view.width
-                            height: 74
-                            radius: 6
-                            color: card
-                            border.color: line
+                        ColumnLayout {
+                            spacing: 3
+                            Text { text: "Traffic Monitor"; color: textPrimary; font.pixelSize: 26; font.bold: true }
+                            Text { text: "Live rates and session totals collected from each running core."; color: textMuted; font.pixelSize: 12 }
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button {
+                            text: "Reset counters"
+                            onClicked: {
+                                coreDeck.resetTrafficCountersFromUi()
+                                window.bandwidthHistory = []
+                                bandwidthChart.requestPaint()
+                                trafficChart.requestPaint()
+                            }
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: implicitHeight
+                        spacing: 6
+                        Button {
+                            text: "All instances"
+                            highlighted: trafficSelectedInstanceId.length === 0
+                            onClicked: { trafficSelectedInstanceId = ""; trafficChart.requestPaint() }
+                        }
+                        Repeater {
+                            model: coreDeck.instances
+                            delegate: Button {
+                                text: modelData.name
+                                highlighted: trafficSelectedInstanceId === modelData.id
+                                onClicked: { trafficSelectedInstanceId = modelData.id; trafficChart.requestPaint() }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text { text: "RANGE"; color: textMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.8 }
+                        Item { Layout.fillWidth: true }
+                        Button { text: "1m"; highlighted: trafficRange === "1m"; onClicked: { trafficRange = "1m"; trafficChart.requestPaint() } }
+                        Button { text: "15m"; highlighted: trafficRange === "15m"; onClicked: { trafficRange = "15m"; trafficChart.requestPaint() } }
+                        Button { text: "1h"; highlighted: trafficRange === "1h"; onClicked: { trafficRange = "1h"; trafficChart.requestPaint() } }
+                        Button { text: "24h"; highlighted: trafficRange === "24h"; onClicked: { trafficRange = "24h"; trafficChart.requestPaint() } }
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width < 900 ? 2 : 4
+                        columnSpacing: 10
+                        rowSpacing: 10
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 92
+                            color: card; border.color: line; radius: 10
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 14; spacing: 6
+                                Text { text: "DOWNLOAD NOW"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                Text { text: window.formatBytes(window.trafficCurrentRate("downloadRate")) + "/s"; color: accentText; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 92
+                            color: card; border.color: line; radius: 10
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 14; spacing: 6
+                                Text { text: "UPLOAD NOW"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                Text { text: window.formatBytes(window.trafficCurrentRate("uploadRate")) + "/s"; color: amber; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 92
+                            color: card; border.color: line; radius: 10
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 14; spacing: 6
+                                Text { text: "SESSION TOTAL"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                Text { text: window.formatBytes(window.trafficTotalBytes()); color: textPrimary; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 92
+                            color: card; border.color: line; radius: 10
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 14; spacing: 6
+                                Text { text: "ACTIVE INSTANCES"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                Text { text: window.trafficActiveCount() + " / " + window.trafficSelectedInstances().length; color: success; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 260
+                        color: card; border.color: line; radius: 10
+                        ColumnLayout {
+                            anchors.fill: parent; anchors.margins: 12; spacing: 6
                             RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 14
-                                ColumnLayout {
+                                Layout.fillWidth: true
+                                Text { text: "THROUGHPUT"; color: textPrimary; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.7 }
+                                Item { Layout.fillWidth: true }
+                                Text { text: "↓ Download"; color: accent; font.pixelSize: 10 }
+                                Text { text: "↑ Upload"; color: amber; font.pixelSize: 10 }
+                            }
+                            Canvas {
+                                id: trafficChart
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                onPaint: {
+                                    var ctx = getContext("2d")
+                                    ctx.clearRect(0, 0, width, height)
+                                    if (width < 2 || height < 2) return
+                                    ctx.lineWidth = 1
+                                    ctx.strokeStyle = line
+                                    for (var grid = 1; grid <= 4; ++grid) {
+                                        var gy = grid * height / 5
+                                        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke()
+                                    }
+                                    var source = window.bandwidthHistory
+                                    var selected = source.slice(Math.max(0, source.length - window.trafficRangeLimit()))
+                                    if (selected.length < 2) return
+                                    var stride = Math.max(1, Math.ceil(selected.length / 300))
+                                    var samples = []
+                                    for (var i = 0; i < selected.length; i += stride) samples.push(selected[i])
+                                    if (samples[samples.length - 1] !== selected[selected.length - 1]) samples.push(selected[selected.length - 1])
+                                    var maxRate = 1
+                                    for (var n = 0; n < samples.length; ++n)
+                                        maxRate = Math.max(maxRate, window.trafficSampleRate(samples[n], "up"), window.trafficSampleRate(samples[n], "down"))
+                                    ctx.fillStyle = textMuted
+                                    ctx.font = "10px sans-serif"
+                                    ctx.fillText(window.formatBytes(maxRate * 1024) + "/s", 4, 12)
+                                    function drawSeries(key, color) {
+                                        ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 2
+                                        for (var n = 0; n < samples.length; ++n) {
+                                            var value = window.trafficSampleRate(samples[n], key)
+                                            var px = n * width / (samples.length - 1)
+                                            var py = height - (value / maxRate) * (height - 18) - 4
+                                            if (n === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
+                                        }
+                                        ctx.stroke()
+                                    }
+                                    drawSeries("down", accent)
+                                    drawSeries("up", amber)
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 190
+                        spacing: 10
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 2
+                            Layout.fillHeight: true
+                            color: card; border.color: line; radius: 10
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 12; spacing: 8
+                                Text { text: "BY INSTANCE"; color: textPrimary; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.7 }
+                                Repeater {
+                                    model: window.trafficSelectedInstances()
+                                    delegate: RowLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
+                                        Text { text: "↓ " + window.formatBytes(modelData.downloadRate) + "/s"; color: accent; font.pixelSize: 10; font.family: "JetBrains Mono" }
+                                        Text { text: "↑ " + window.formatBytes(modelData.uploadRate) + "/s"; color: amber; font.pixelSize: 10; font.family: "JetBrains Mono" }
+                                        Text { text: window.formatBytes(modelData.uploadedBytes + modelData.downloadedBytes); color: textMuted; font.pixelSize: 10; font.family: "JetBrains Mono" }
+                                    }
+                                }
+                                Text { visible: window.trafficSelectedInstances().length === 0; text: "No instances available."; color: textMuted; font.pixelSize: 11 }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            Layout.fillHeight: true
+                            color: card; border.color: line; radius: 10
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 12; spacing: 8
+                                Text { text: "LIVE CONNECTIONS"; color: textPrimary; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.7 }
+                                Item { Layout.fillHeight: true }
+                                Text {
                                     Layout.fillWidth: true
-                                    Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
-                                    Text { text: modelData.server; color: textMuted; font.pixelSize: 10 }
+                                    text: "The current Xray StatsService and sing-box traffic stream expose per-instance byte counters, but not active connection identities. CoreDeck keeps this panel empty rather than showing fabricated rows."
+                                    color: textMuted
+                                    font.pixelSize: 11
+                                    wrapMode: Text.WordWrap
                                 }
-                                ColumnLayout {
-                                    Text { text: "↑ " + (modelData.uploadRate / 1024).toFixed(1) + " KB/s"; color: accent; font.pixelSize: 10 }
-                                    Text { text: "↓ " + (modelData.downloadRate / 1024).toFixed(1) + " KB/s"; color: success; font.pixelSize: 10 }
-                                }
-                                ColumnLayout {
-                                    Text { text: "↑ " + window.formatBytes(modelData.uploadedBytes); color: textMuted; font.pixelSize: 9 }
-                                    Text { text: "↓ " + window.formatBytes(modelData.downloadedBytes); color: textMuted; font.pixelSize: 9 }
-                                }
+                                Item { Layout.fillHeight: true }
                             }
                         }
                     }
@@ -2291,10 +2490,24 @@ Item {
         onTriggered: {
             coreDeck.refreshUiData()
             var next = window.bandwidthHistory.slice()
-            next.push({ up: coreDeck.dashboardTraffic.uploadRate / 1024, down: coreDeck.dashboardTraffic.downloadRate / 1024 })
-            if (next.length > 60) next.shift()
+            var byInstance = {}
+            for (var i = 0; i < coreDeck.instances.length; ++i) {
+                var instance = coreDeck.instances[i]
+                byInstance[instance.id] = {
+                    up: Number(instance.uploadRate || 0) / 1024,
+                    down: Number(instance.downloadRate || 0) / 1024
+                }
+            }
+            next.push({
+                time: Date.now(),
+                up: coreDeck.dashboardTraffic.uploadRate / 1024,
+                down: coreDeck.dashboardTraffic.downloadRate / 1024,
+                byInstance: byInstance
+            })
+            if (next.length > 86400) next.shift()
             window.bandwidthHistory = next
             bandwidthChart.requestPaint()
+            trafficChart.requestPaint()
         }
     }
 }
