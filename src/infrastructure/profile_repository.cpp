@@ -246,6 +246,7 @@ bool ProfileRepository::saveServer(const Server& x){
                 if(hopId==x.id){lastError_=QStringLiteral("Cannot disable a Server used by Proxy Chain '%1'. Edit that Chain first.").arg(chains.value(0).toString());return false;}
             }
         }
+        chains.finish();
         QSqlQuery dialers(database_);dialers.prepare(QStringLiteral("SELECT name,settings_json FROM servers WHERE profile_id=:profile AND id<>:id AND lower(protocol)<>'chain'"));
         dialers.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));dialers.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));
         if(!dialers.exec()){lastError_=dialers.lastError().text();return false;}
