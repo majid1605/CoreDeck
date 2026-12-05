@@ -196,6 +196,14 @@ Item {
         }) || null
     }
 
+    function protocolAccent(protocolName) {
+        var protocol = String(protocolName || "").toLowerCase()
+        if (protocol === "shadowsocks" || protocol === "wireguard") return success
+        if (protocol === "hysteria2" || protocol === "tuic" || protocol === "shadowtls" || protocol === "ssh") return warn
+        if (protocol === "socks" || protocol === "http") return textSecondary
+        return accentText
+    }
+
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -1264,10 +1272,18 @@ Item {
                                         Rectangle {
                                             radius: 5; color: surface2; border.color: line
                                             Layout.preferredWidth: 74; Layout.preferredHeight: 24
-                                            Text { anchors.centerIn: parent; text: modelData.protocol; color: accentText; font.pixelSize: 9; font.bold: true }
+                                            Text { anchors.centerIn: parent; text: modelData.protocol; color: window.protocolAccent(modelData.protocol); font.pixelSize: 9; font.bold: true }
                                         }
                                         Text { text: modelData.transportSecurity; color: textSecondary; font.pixelSize: 10; Layout.preferredWidth: 130 }
-                                        Text { text: modelData.chain ? "Chain" : "direct"; color: modelData.chain ? accentText : textMuted; font.pixelSize: 10; Layout.preferredWidth: 110 }
+                                        Text {
+                                            text: modelData.chain
+                                                ? (modelData.chainHopCount + " ordered hops")
+                                                : (modelData.dialerRoute.length ? "via " + modelData.dialerRoute : "direct")
+                                            color: modelData.chain || modelData.dialerRoute.length ? accentText : textMuted
+                                            font.pixelSize: 10
+                                            Layout.preferredWidth: 110
+                                            elide: Text.ElideRight
+                                        }
                                         Text { text: modelData.ping; color: textMuted; font.family: "monospace"; font.pixelSize: 10; Layout.preferredWidth: 60 }
                                         ToolButton { text: "✎"; Accessible.name: "Edit server"; onClicked: serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) }
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
@@ -1418,7 +1434,7 @@ Item {
                                                 Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; font.bold: true }
                                                 Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: "monospace"; font.pixelSize: 9 }
                                             }
-                                            Text { text: modelData.protocol; color: accent; font.pixelSize: 9 }
+                                            Text { text: modelData.protocol; color: window.protocolAccent(modelData.protocol); font.pixelSize: 9 }
                                             ToolButton { text: "Test"; onClicked: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         }
                                     }

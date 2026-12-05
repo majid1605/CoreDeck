@@ -151,6 +151,15 @@ private slots:
     }
 
 
+    void profileServersShowDialerRoutesAndProtocolColours() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("function protocolAccent(protocolName)")));
+        QVERIFY(source.contains(QStringLiteral("modelData.dialerRoute")));
+        QVERIFY(source.contains(QStringLiteral("window.protocolAccent(modelData.protocol)")));
+    }
+
     void settingsExposesUpdatesAndAppearanceNavigation() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));

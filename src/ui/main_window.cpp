@@ -4866,6 +4866,17 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("chainHopCount"), protocolSettings.value(QStringLiteral("serverIds")).toArray().size());
         const auto dialerValue=protocolSettings.value(QStringLiteral("dialerServerIds"));
         item.insert(QStringLiteral("hasDialerRoute"), !dialerValue.isUndefined()&&(!dialerValue.isArray()||!dialerValue.toArray().isEmpty()));
+        QStringList dialerRouteNames;
+        for (const auto& hopValue : dialerValue.toArray()) {
+            const QUuid hopId(hopValue.toString());
+            for (const auto& hop : profileServers) {
+                if (hop.id == hopId) {
+                    dialerRouteNames.append(hop.name);
+                    break;
+                }
+            }
+        }
+        item.insert(QStringLiteral("dialerRoute"), dialerRouteNames.join(QStringLiteral(" → ")));
         const QString transport = protocolSettings.value(QStringLiteral("net")).toString(QStringLiteral("raw"));
         const QString security = protocolSettings.value(QStringLiteral("security")).toString(QStringLiteral("none"));
         item.insert(QStringLiteral("transport"), transport);
