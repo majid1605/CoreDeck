@@ -18,6 +18,10 @@ Rectangle {
     property color accentColor: "#5B8CFF"
     property color successColor: "#3FCF8E"
     property color successSoftColor: "#153426"
+    property color warningColor: "#F5A524"
+    property color warningSoftColor: "#332817"
+    property color dangerColor: "#F26D6D"
+    property color dangerSoftColor: "#3A2020"
     property color neutralSoftColor: "#202630"
     property color uploadColor: "#F5A524"
     property string monoFont: "monospace"
@@ -82,10 +86,17 @@ Rectangle {
             Item { Layout.fillWidth: true }
             Rectangle {
                 radius: 10
-                color: root.instanceData.running ? root.successSoftColor : root.neutralSoftColor
+                color: root.runtimeState === "Running" ? root.successSoftColor : ((root.runtimeState === "Starting" || root.runtimeState === "Stopping") ? root.warningSoftColor : (root.runtimeState === "Failed" ? root.dangerSoftColor : root.neutralSoftColor))
                 Layout.preferredHeight: 22
                 Layout.preferredWidth: statusLabel.implicitWidth + 18
-                Text { id: statusLabel; anchors.centerIn: parent; text: root.instanceData.running ? "RUNNING" : "STOPPED"; color: root.instanceData.running ? root.successColor : root.secondaryText; font.pixelSize: 9; font.bold: true }
+                Text {
+                    id: statusLabel
+                    anchors.centerIn: parent
+                    text: root.runtimeState.toUpperCase()
+                    color: root.runtimeState === "Running" ? root.successColor : ((root.runtimeState === "Starting" || root.runtimeState === "Stopping") ? root.warningColor : (root.runtimeState === "Failed" ? root.dangerColor : root.secondaryText))
+                    font.pixelSize: 9
+                    font.bold: true
+                }
             }
         }
         GridLayout {
