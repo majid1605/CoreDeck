@@ -815,7 +815,7 @@ ApplicationWindow {
                                         coreDeck.openPageFromUi(1)
                                     }
                                 }
-                                CoreDeckMenu {
+                                CoreDeckMenu { popupLayer: windowPopupLayer;
                                     id: instancesSectionMenu
                                     menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
                                     menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
@@ -873,7 +873,7 @@ ApplicationWindow {
                                             font.pixelSize: 10
                                         }
                                     }
-                                    InstanceContextMenu {
+                                    InstanceContextMenu { popupLayer: windowPopupLayer;
                                         id: instanceSidebarMenu
                                         instanceData: modelData
                                         menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
@@ -951,7 +951,7 @@ ApplicationWindow {
                                         }
                                     }
                                 }
-                                CoreDeckMenu {
+                                CoreDeckMenu { popupLayer: windowPopupLayer;
                                     id: profilesSectionMenu
                                     menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
                                     menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
@@ -1003,7 +1003,7 @@ ApplicationWindow {
                                             elide: Text.ElideRight
                                         }
                                     }
-                                    CoreDeckMenu {
+                                    CoreDeckMenu { popupLayer: windowPopupLayer;
                                         id: profileMenu
                                         menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
                                         menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
@@ -1392,7 +1392,7 @@ ApplicationWindow {
                                         }
                                     }
                                 }
-                                CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
+                                CoreDeckMenu { popupLayer: windowPopupLayer; menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                     id: profileCardMenu
                                     CoreDeckMenuItem { text: "Open Profile"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
                                     CoreDeckMenuItem {
@@ -1642,7 +1642,7 @@ ApplicationWindow {
                                             }
                                         }
                                     }
-                                    CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
+                                    CoreDeckMenu { popupLayer: windowPopupLayer; menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                         id: serverMenu
                                         CoreDeckMenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
                                         CoreDeckMenuItem { text: "Duplicate server"; enabled: !modelData.subscription; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
@@ -1785,7 +1785,7 @@ ApplicationWindow {
                             }
                         }
                     }
-                    CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
+                    CoreDeckMenu { popupLayer: windowPopupLayer; menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                         id: profileContextMenu
                         CoreDeckMenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
                         CoreDeckMenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
@@ -3548,4 +3548,31 @@ ApplicationWindow {
         }
     }
     }
+
+    Item {
+        id: windowPopupLayer
+        anchors.fill: parent
+        z: 10000
+        property int openMenuCount: 0
+
+        function closeAllMenus() {
+            for (let i = windowPopupLayer.children.length - 1; i >= 0; --i) {
+                const child = windowPopupLayer.children[i]
+                if (child !== dismissArea && child.visible && typeof child.close === "function")
+                    child.close()
+            }
+        }
+
+        MouseArea {
+            id: dismissArea
+            anchors.fill: parent
+            z: 0
+            enabled: windowPopupLayer.openMenuCount > 0
+            acceptedButtons: Qt.AllButtons
+            onClicked: windowPopupLayer.closeAllMenus()
+        }
+
+        Keys.onEscapePressed: closeAllMenus()
+    }
+
 }
