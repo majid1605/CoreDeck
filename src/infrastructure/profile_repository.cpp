@@ -678,6 +678,9 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
     if(root.value(QStringLiteral("format")).toString()!=QStringLiteral("coredeck.profile")||root.value(QStringLiteral("version")).toInt()!=1){
         lastError_=QStringLiteral("Unsupported Profile archive format or version.");return false;
     }
+    if(!root.value(QStringLiteral("profile")).isObject()||!root.value(QStringLiteral("servers")).isArray()){
+        lastError_=QStringLiteral("Profile archive is missing its Profile object or Servers array.");return false;
+    }
     const QString requestedName=root.value(QStringLiteral("profile")).toObject().value(QStringLiteral("name")).toString().trimmed();
     const auto serverArray=root.value(QStringLiteral("servers")).toArray();
     if(requestedName.isEmpty()){
