@@ -910,11 +910,22 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
     if(!saveProfile(createdProfile))return false;
     QHash<QUuid,QUuid> mappedIds;
     for(const auto& definition:definitions)mappedIds.insert(definition.sourceId,QUuid::createUuid());
+    QList<QUuid> orderedNonChainIds;
+    QSet<QUuid> orderedIds;
+    for(const auto& source:structuralServers){
+        if(source.protocol==QStringLiteral("chain"))continue;
+        const auto resolution=resolveChainServers(structuralServers,source);
+        for(const auto& dependency:resolution.servers){
+            if(dependency.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0||orderedIds.contains(dependency.id))continue;
+            orderedIds.insert(dependency.id);orderedNonChainIds.append(dependency.id);
+        }
+    }
+    QList<ServerDefinition> importOrder;
+    for(const auto& id:orderedNonChainIds)importOrder.append(definitions.at(definitionIndex.value(id)));
+    for(const auto& definition:definitions)if(definition.protocol==QStringLiteral("chain"))importOrder.append(definition);
     QSet<QString> usedServerNames;
-    for(int pass=0;pass<2;++pass){
-        for(const auto& definition:definitions){
+    for(const auto& definition:importOrder){
             const bool isChain=definition.protocol==QStringLiteral("chain");
-            if(isChain!=(pass==1))continue;
             Server server;
             server.id=mappedIds.value(definition.sourceId);
             server.profileId=createdProfile.id;
@@ -959,7 +970,6 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
             if(!saveServer(server)){
                 lastError_=QStringLiteral("Cannot import Server '%1': %2").arg(server.name,lastError_);return false;
             }
-        }
     }
     if(!database_.commit()){lastError_=database_.lastError().text();return false;}
     transaction.committed=true;
