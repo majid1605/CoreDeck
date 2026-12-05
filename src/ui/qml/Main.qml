@@ -1387,17 +1387,6 @@ Item {
                     Item { Layout.fillHeight: true }
                 }
                 ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true }
-                                    Text { text: modelData.installed ? modelData.path : "Not installed"; color: textMuted; font.pixelSize: 10; elide: Text.ElideMiddle }
-                                }
-                                Text { text: modelData.installed ? "READY" : "NOT INSTALLED"; color: modelData.installed ? success : warn; font.pixelSize: 9; font.bold: true }
-                            }
-                        }
-                    }
-                    Item { Layout.fillHeight: true }
-                }
-                ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 24
                     spacing: 12
