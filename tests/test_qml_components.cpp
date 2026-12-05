@@ -390,6 +390,14 @@ private slots:
         QVERIFY(source.contains(QStringLiteral("radius: root.cardRadius")));
     }
 
+    void chainInstancesDisplayChainNameInsteadOfPlaceholderEndpoint() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/InstanceCard.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("root.instanceData.serverProtocol !== \"chain\"")));
+        QVERIFY(source.contains(QStringLiteral("root.instanceData.server || \"—\"")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)

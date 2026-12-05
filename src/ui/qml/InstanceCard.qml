@@ -113,7 +113,7 @@ Rectangle {
             Text { text: root.instanceData.server || "No server selected"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
             Text { text: "ENDPOINT"; color: root.secondaryText; font.pixelSize: 10 }
             Text {
-                text: root.instanceData.serverAddress
+                text: root.instanceData.serverProtocol !== "chain" && root.instanceData.serverAddress
                     ? root.instanceData.serverAddress + ":" + root.instanceData.serverPort
                     : (root.instanceData.server || "—")
                 color: root.primaryText

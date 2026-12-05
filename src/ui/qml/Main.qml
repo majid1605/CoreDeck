@@ -103,7 +103,7 @@ Item {
     property string exportingProfileId: ""
     property string themeStatus: ""
     readonly property real uiScaleFactor: Math.max(0.8, Math.min(1.4, Number(coreDeck.appSettings.uiScale || 100) / 100))
-    readonly property int cardPadding: coreDeck.appSettings.density === "compact" ? 10 : (coreDeck.appSettings.density === "spacious" ? 20 : 14)
+    readonly property int cardPadding: coreDeck.appSettings.density === "compact" ? 10 : (coreDeck.appSettings.density === "spacious" ? 16 : 14)
     readonly property int cardRadius: Math.max(0, Math.min(20, Number(coreDeck.appSettings.cornerRadius === undefined ? 12 : coreDeck.appSettings.cornerRadius)))
     readonly property string codeFontFamily: coreDeck.appSettings.codeFont || "JetBrains Mono"
     function trafficSelectedInstances() {
@@ -1188,7 +1188,7 @@ Item {
                                         Text {
                                             Layout.fillWidth: true
                                             text: profileInstance(modelData.id)
-                                                ? (profileInstance(modelData.id).serverAddress.length
+                                                ? (profileInstance(modelData.id).serverProtocol !== "chain" && profileInstance(modelData.id).serverAddress.length
                                                     ? profileInstance(modelData.id).serverAddress + ":" + profileInstance(modelData.id).serverPort
                                                     : profileInstance(modelData.id).server)
                                                 : modelData.manualCount + " manual · " + modelData.subscriptionCount + " subscription"

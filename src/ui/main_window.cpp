@@ -4394,6 +4394,7 @@ QVariantList MainWindow::dashboardInstances() const {
             if (profile.id == instance.profileId) { profileName = profile.name; break; }
         QString serverName = QStringLiteral("No server selected");
         QString serverAddress;
+        QString serverProtocol;
         quint16 serverPort = 0;
         QString chainDescription = QStringLiteral("Direct");
         if (profileRepository_ && !instance.profileId.isNull()) {
@@ -4402,6 +4403,7 @@ QVariantList MainWindow::dashboardInstances() const {
                 if (server.id != instance.serverId) continue;
                 serverName = server.name;
                 serverAddress = server.address;
+                serverProtocol = server.protocol;
                 serverPort = server.port;
                 const QJsonObject settings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
                 const QJsonArray dialerIds = settings.value(QStringLiteral("dialerServerIds")).toArray();
@@ -4421,6 +4423,7 @@ QVariantList MainWindow::dashboardInstances() const {
             if (!instance.chainServerIds.isEmpty()) {
                 chainDescription = QStringLiteral("Proxy Chain · %1 hops").arg(instance.chainServerIds.size());
                 serverName = chainDescription;
+                serverProtocol = QStringLiteral("chain");
             }
         }
         QVariantMap item;
@@ -4434,6 +4437,7 @@ QVariantList MainWindow::dashboardInstances() const {
         item.insert(QStringLiteral("serverId"), instance.serverId.toString(QUuid::WithoutBraces));
         item.insert(QStringLiteral("server"), serverName);
         item.insert(QStringLiteral("serverAddress"), serverAddress);
+        item.insert(QStringLiteral("serverProtocol"), serverProtocol);
         item.insert(QStringLiteral("serverPort"), serverPort);
         item.insert(QStringLiteral("chain"), chainDescription);
         item.insert(QStringLiteral("socksPort"), instance.socksPort);
