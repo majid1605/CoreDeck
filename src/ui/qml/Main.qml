@@ -57,6 +57,7 @@ Item {
     property bool instancesExpanded: true
     property bool profilesExpanded: true
     property var bandwidthHistory: []
+    property double lastTrafficSampleAt: 0
     property string trafficSelectedInstanceId: ""
     property string trafficRange: "15m"
     property string configEditorText: ""
@@ -112,10 +113,10 @@ Item {
         return count
     }
     function trafficRangeLimit() {
-        if (trafficRange === "1m") return 60
-        if (trafficRange === "1h") return 3600
-        if (trafficRange === "24h") return 86400
-        return 900
+        if (trafficRange === "1m") return 12
+        if (trafficRange === "1h") return 720
+        if (trafficRange === "24h") return 17280
+        return 180
     }
     function trafficSampleRate(sample, key) {
         if (!trafficSelectedInstanceId.length) return Number(sample[key] || 0)
@@ -654,7 +655,7 @@ Item {
                         spacing: 12
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 2
+                            Layout.preferredWidth: 760
                             Layout.preferredHeight: 250
                             radius: 12
                             color: card
@@ -698,7 +699,7 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 1
+                            Layout.preferredWidth: 380
                             Layout.preferredHeight: 250
                             radius: 12
                             color: card
@@ -1401,6 +1402,7 @@ Item {
                     anchors.margins: 24
                     spacing: 12
                     visible: pageName === "Traffic Monitor"
+                    onVisibleChanged: if (visible) trafficChart.requestPaint()
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout {
@@ -1414,6 +1416,7 @@ Item {
                             onClicked: {
                                 coreDeck.resetTrafficCountersFromUi()
                                 window.bandwidthHistory = []
+                                window.lastTrafficSampleAt = 0
                                 bandwidthChart.requestPaint()
                                 trafficChart.requestPaint()
                             }
@@ -1453,7 +1456,7 @@ Item {
                         rowSpacing: 10
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 92
+                            Layout.preferredHeight: 86
                             color: card; border.color: line; radius: 10
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 6
@@ -1494,7 +1497,7 @@ Item {
                     }
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 260
+                        Layout.preferredHeight: Math.max(190, Math.min(260, window.height * 0.29))
                         color: card; border.color: line; radius: 10
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 12; spacing: 6
@@ -1550,7 +1553,7 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 190
+                        Layout.preferredHeight: Math.max(135, Math.min(190, window.height * 0.21))
                         spacing: 10
                         Rectangle {
                             Layout.fillWidth: true
@@ -2489,25 +2492,29 @@ Item {
         repeat: true
         onTriggered: {
             coreDeck.refreshUiData()
-            var next = window.bandwidthHistory.slice()
-            var byInstance = {}
-            for (var i = 0; i < coreDeck.instances.length; ++i) {
-                var instance = coreDeck.instances[i]
-                byInstance[instance.id] = {
-                    up: Number(instance.uploadRate || 0) / 1024,
-                    down: Number(instance.downloadRate || 0) / 1024
+            var now = Date.now()
+            if (!window.lastTrafficSampleAt || now - window.lastTrafficSampleAt >= 5000) {
+                var next = window.bandwidthHistory.slice()
+                var byInstance = {}
+                for (var i = 0; i < coreDeck.instances.length; ++i) {
+                    var instance = coreDeck.instances[i]
+                    byInstance[instance.id] = {
+                        up: Number(instance.uploadRate || 0) / 1024,
+                        down: Number(instance.downloadRate || 0) / 1024
+                    }
                 }
+                next.push({
+                    time: now,
+                    up: coreDeck.dashboardTraffic.uploadRate / 1024,
+                    down: coreDeck.dashboardTraffic.downloadRate / 1024,
+                    byInstance: byInstance
+                })
+                if (next.length > 17280) next.shift()
+                window.bandwidthHistory = next
+                window.lastTrafficSampleAt = now
+                bandwidthChart.requestPaint()
+                trafficChart.requestPaint()
             }
-            next.push({
-                time: Date.now(),
-                up: coreDeck.dashboardTraffic.uploadRate / 1024,
-                down: coreDeck.dashboardTraffic.downloadRate / 1024,
-                byInstance: byInstance
-            })
-            if (next.length > 86400) next.shift()
-            window.bandwidthHistory = next
-            bandwidthChart.requestPaint()
-            trafficChart.requestPaint()
         }
     }
 }
