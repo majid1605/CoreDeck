@@ -820,7 +820,11 @@ Item {
                                         }
                                     }
                                 }
-                                        MenuItem { text: "Copy server JSON"; enabled: !modelData.chain; onTriggered: coreDeck.copyServerToClipboardFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem {
+                                    text: modelData.chain ? "Copy server JSON (use Export Proxy Chain)" : (modelData.hasDialerRoute ? "Copy server JSON (export Profile for route dependencies)" : "Copy server JSON")
+                                    enabled: !modelData.chain && !modelData.hasDialerRoute
+                                    onTriggered: coreDeck.copyServerToClipboardFromUi(coreDeck.selectedProfileId, modelData.id)
+                                }
                                         MenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
                                         MenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
                                         Menu {
