@@ -2376,12 +2376,17 @@ Item {
                         Item { Layout.fillWidth: true }
                         Button { text: "Apply"; highlighted: true; onClicked: coreDeck.setThemeFromUi(coreDeck.currentTheme) }
                     }
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 20
+                        property bool narrowLayout: width < 760
+                        columns: narrowLayout ? 1 : 2
+                        columnSpacing: 20
+                        rowSpacing: 16
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.fillHeight: !parent.narrowLayout
+                            Layout.preferredHeight: parent.narrowLayout ? 480 : -1
                             Layout.preferredWidth: 1
                             spacing: 14
                             Text { text: "THEME"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
@@ -2445,6 +2450,8 @@ Item {
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.fillHeight: !parent.narrowLayout
+                            Layout.preferredHeight: parent.narrowLayout ? 560 : -1
                             Layout.preferredWidth: 1
                             spacing: 12
                             Text { text: "LIVE PREVIEW"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
