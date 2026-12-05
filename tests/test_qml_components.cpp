@@ -246,7 +246,7 @@ private slots:
         layerComponent.setData(
             QByteArrayLiteral(
                 "import QtQuick\n"
-                "Item { objectName: 'layer'; width: 800; height: 600; property int openMenuCount: 0 "
+                "Item { objectName: 'layer'; width: 800; height: 600; property int openMenuCount: 0; "
                 "Item { objectName: 'scaledContent'; x: 40; y: 30; width: 500; height: 400; "
                 "transform: Scale { origin.x: 0; origin.y: 0; xScale: 1.5; yScale: 1.5 } "
                 "Item { objectName: 'anchor'; x: 100; y: 120; width: 40; height: 20 } } }"),
