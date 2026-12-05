@@ -1,9 +1,9 @@
 import QtQuick
-import QtQuick.Controls
 
-Popup {
+Item {
     id: root
 
+    property var popupLayer: null
     property color menuSurface: "#12161D"
     property color menuBorder: "#2A313C"
     property color menuText: "#E6EAF0"
@@ -16,32 +16,28 @@ Popup {
 
     default property alias menuContent: menuColumn.data
 
-    parent: Overlay.overlay
-    popupType: Popup.Item
-    modal: false
-    focus: true
-    padding: 6
-    margins: 8
+    parent: popupLayer
+    visible: false
     width: 236
     implicitWidth: 236
-    contentWidth: width - leftPadding - rightPadding
-    contentHeight: menuColumn.implicitHeight
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    implicitHeight: menuColumn.implicitHeight + 12
+    height: implicitHeight
+    clip: true
+    focus: visible
 
-    background: Rectangle {
+    Rectangle {
+        anchors.fill: parent
         radius: 9
         color: root.menuSurface
         border.width: 1
         border.color: root.menuBorder
-        layer.enabled: true
     }
 
-    contentItem: Column {
+    Column {
         id: menuColumn
-        width: root.contentWidth
+        anchors.fill: parent
+        anchors.margins: 6
         spacing: 2
-        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
-        LayoutMirroring.childrenInherit: true
 
         property color menuSurface: root.menuSurface
         property color menuBorder: root.menuBorder
@@ -51,29 +47,48 @@ Popup {
         property color menuAccent: root.menuAccent
         property color menuDanger: root.menuDanger
         property var ownerMenu: root
+        property var popupLayer: root.popupLayer
     }
 
-    onOpened: {
-        forceActiveFocus()
-        for (let i = 0; i < menuColumn.children.length; ++i) {
-            const entry = menuColumn.children[i]
-            if (entry.visible && entry.enabled && entry.activeFocusOnTab) {
-                entry.forceActiveFocus()
-                break
-            }
+    function open() {
+        if (!popupLayer)
+            return
+        if (!visible) {
+            z = 100 + popupLayer.openMenuCount
+            visible = true
+            popupLayer.openMenuCount += 1
         }
+        forceActiveFocus()
+        Qt.callLater(function() {
+            for (let i = 0; i < menuColumn.children.length; ++i) {
+                const entry = menuColumn.children[i]
+                if (entry.visible && entry.enabled && entry.activeFocusOnTab) {
+                    entry.forceActiveFocus()
+                    break
+                }
+            }
+        })
+    }
+
+    function close() {
+        if (!visible)
+            return
+        visible = false
+        if (popupLayer)
+            popupLayer.openMenuCount = Math.max(0, popupLayer.openMenuCount - 1)
     }
 
     function openAt(item, localX, localY) {
-        if (!item || !Overlay.overlay)
+        if (!popupLayer || !item)
             return
-        const overlay = Overlay.overlay
-        const point = item.mapToItem(overlay, localX, localY)
+        const point = item.mapToItem(popupLayer, localX, localY)
         const edge = 8
-        const popupWidth = Math.min(width, overlay.width - edge * 2)
-        const popupHeight = Math.min(implicitHeight, overlay.height - edge * 2)
-        x = Math.round(Math.max(edge, Math.min(point.x, overlay.width - popupWidth - edge)))
-        y = Math.round(Math.max(edge, Math.min(point.y, overlay.height - popupHeight - edge)))
+        const popupWidth = Math.min(width, popupLayer.width - edge * 2)
+        const popupHeight = Math.min(implicitHeight, popupLayer.height - edge * 2)
+        x = Math.round(Math.max(edge, Math.min(point.x, popupLayer.width - popupWidth - edge)))
+        y = Math.round(Math.max(edge, Math.min(point.y, popupLayer.height - popupHeight - edge)))
         open()
     }
+
+    Keys.onEscapePressed: if (popupLayer) popupLayer.closeAllMenus()
 }
