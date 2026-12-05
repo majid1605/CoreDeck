@@ -105,6 +105,7 @@ public:
     Q_INVOKABLE QVariantMap serverEditorData(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE bool saveServerFromUi(const QString& name, const QString& protocol, const QString& address, int port, const QString& settingsJson, const QString& serverId);
     Q_INVOKABLE void refreshUiData();
+    Q_INVOKABLE void resetTrafficCountersFromUi();
     Q_INVOKABLE void startInstanceFromUi(const QString& id);
     Q_INVOKABLE void stopInstanceFromUi(const QString& id);
     Q_INVOKABLE void restartInstanceFromUi(const QString& id);
@@ -202,6 +203,6 @@ private:
     QComboBox* activeInstanceSelector_{nullptr};QLabel* activeInstanceMeta_{nullptr};QLabel* activeInstanceStatus_{nullptr};QLabel* focusedInstanceHeader_{nullptr};
     QListWidget* chainNodesList_{nullptr};QTableWidget* profilesOverviewTable_{nullptr};QTableWidget* trafficTable_{nullptr};QPlainTextEdit* dashboardRecentEvents_{nullptr};QPlainTextEdit* logsViewer_{nullptr};QPlainTextEdit* accessLogsViewer_{nullptr};QPlainTextEdit* appLogsViewer_{nullptr};QTabWidget* logsTabs_{nullptr};QComboBox* logsInstanceSelector_{nullptr};QLabel* chainSummary_{nullptr};
     QHash<QString,QTableWidget*> profileTables_;QHash<QString,QListWidget*> profilePinnedLists_;QHash<QString,QTableWidget*> subscriptionTables_;QHash<QString,QLabel*> profileServerEmptyStates_;QHash<QString,QLabel*> profileSubscriptionEmptyStates_;QHash<QString,QLineEdit*> profileServerSearches_;QHash<QString,QLineEdit*> profileSubscriptionSearches_;QLineEdit* instanceSearch_{nullptr};QSet<QUuid> subscriptionsInFlight_;
-    QQueue<Server> latencyQueue_;QQueue<QUuid> statsQueue_;QProcess* statsProcess_{nullptr};QHash<QUuid,QPair<quint64,quint64>> trafficCounters_;QDate dailyTrafficDate_;QPair<quint64,quint64> dailyTrafficTotals_{0,0};QHash<QUuid,QPair<quint64,quint64>> trafficRates_;QHash<QUuid,qint64> trafficSampleTimes_;QHash<QUuid,QLabel*> instanceTrafficTotalsLabels_;QHash<QUuid,QLabel*> instanceTrafficRateLabels_;QHash<QUuid,QNetworkReply*> trafficReplies_;QHash<QUuid,QByteArray> trafficBuffers_;QHash<QUuid,int> trafficStreamFailures_;QHash<QUuid,QString> singBoxApiSecrets_;QHash<QUuid,QString> latencyResults_;QHash<QUuid,int> crashRestartAttempts_;QUuid latencyProfileId_;int latencyTotal_{0};int latencyCompleted_{0};bool latencyBatchActive_{false};
+    QQueue<Server> latencyQueue_;QQueue<QUuid> statsQueue_;QProcess* statsProcess_{nullptr};QHash<QUuid,QPair<quint64,quint64>> trafficCounters_;QHash<QUuid,QPair<quint64,quint64>> trafficCoreCounters_;QDate dailyTrafficDate_;QPair<quint64,quint64> dailyTrafficTotals_{0,0};QHash<QUuid,QPair<quint64,quint64>> trafficRates_;QHash<QUuid,qint64> trafficSampleTimes_;QHash<QUuid,QLabel*> instanceTrafficTotalsLabels_;QHash<QUuid,QLabel*> instanceTrafficRateLabels_;QHash<QUuid,QNetworkReply*> trafficReplies_;QHash<QUuid,QByteArray> trafficBuffers_;QHash<QUuid,int> trafficStreamFailures_;QHash<QUuid,QString> singBoxApiSecrets_;QHash<QUuid,QString> latencyResults_;QHash<QUuid,int> crashRestartAttempts_;QUuid latencyProfileId_;int latencyTotal_{0};int latencyCompleted_{0};bool latencyBatchActive_{false};
 };
 } // namespace coredeck
