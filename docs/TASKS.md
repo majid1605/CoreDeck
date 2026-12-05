@@ -4,7 +4,7 @@
 
 - Repository: `majid1605/CoreDeck`
 - Branch: `master`
-- Project stack: C++20, Qt 6 Widgets, CMake, SQLite
+- Project stack: C++20, Qt 6 Quick/QML presentation, Qt 6 Widgets only where native integration requires it, CMake, SQLite
 - اولویت Core: Xray؛ معماری قابل توسعه برای sing-box و Coreهای آینده
 - وضعیت‌ها:
   - [ ] انجام‌نشده
@@ -368,3 +368,22 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - تست build/CTest و Workflowهای این تغییرات هنوز از محیط فعلی قابل تأیید نیستند؛ هیچ موردی به [x] تغییر داده نشد.
 
 - 2026-12-04 — ویرایشگر Raw Xray اکنون Syntax Highlighting دارد و قبل از Apply یک پنجره مقایسه Current/Proposed با قابلیت لغو نمایش می‌دهد؛ ویرایشگرهای DNS/Routing نیز Syntax Highlighting دارند. JSON-006 نیمه‌تمام است تا Diff واقعی خط‌به‌خط و تست تعاملی تأیید شود.
+
+
+## 15. Authoritative QML redesign — source of truth and completion gate
+
+The complete design contract is `docs/UI_IMPLEMENTATION_SPEC.md`. The user-supplied export dated 2026-12-04 contains 18 PNG artboards (`CoreDeck Redesign-png.zip`) and 19 HTML design pages plus `canvas.json` (`CoreDeck Redesign-project14050912.zip`). These are authoritative; do not replace them with a generic redesign. Preserve the original assets unchanged under `design/reference/` when imported. QML is the presentation technology; the artboards define the actual UI.
+
+- [~] REDESIGN-001 — Import the original HTML artboards, canvas metadata, and PNG screenshots into `design/reference/` without modification; add an index mapping every artboard to its page and screenshot.
+- [~] REDESIGN-002 — Rebuild the app shell and shared Sidebar to match the supplied artboards exactly, including top bar, 240 px sidebar, focused-instance card, nav groups, spacing, typography, tokens, active states, and responsive collapse.
+- [~] REDESIGN-003 — Match Dashboard, Instances, Profiles & Servers, Config Editor, Core Manager, Traffic Monitor, Logs, Settings, and Appearance pages to their corresponding HTML/PNG references.
+- [~] REDESIGN-004 — Rebuild the Add Server flow as the specified modal stepper: Type → Parameters → Chain & review; include all 13 server types, per-type conditional fields, live validation, route preview, and generated outbound preview.
+- [~] REDESIGN-005 — Match dark and light variants and all theme presets; all colours must come from centralized tokens and maintain required contrast.
+- [~] REDESIGN-006 — Ensure every popup/menu is anchored to its invoking control and opens at the correct location; no menu or context menu may appear centered on the screen unless it is a centered modal by design.
+- [~] REDESIGN-007 — Complete RTL Persian mirroring, keyboard navigation, focus indication, accessibility names, and responsive layouts at the specified breakpoints.
+- [~] REDESIGN-008 — Remove/hide all obsolete global Servers navigation and legacy Widgets-only screens once equivalent QML screens are complete; servers remain inside each Profile's Manual/Subscription tabs.
+- [~] REDESIGN-009 — Connect every QML control to the existing C++ backend; no placeholder action, toast-only fake operation, or visual-only control is accepted.
+- [~] REDESIGN-010 — Add automated QML loading/component tests and interaction tests for navigation, dialogs, menus, theme switching, profile/server operations, chain creation/import/export, and instance actions.
+- [~] REDESIGN-011 — Run portable launcher smoke tests on Linux and Windows after QML load; inspect every screen in dark/light and multiple window sizes before changing any redesign task to [x].
+
+**Acceptance gate:** The UI redesign remains in progress until all pages and dialogs visually match the supplied references, all required interactions execute real backend operations, automated tests pass, and the portable application opens and remains running. Do not report the redesign complete based only on a successful C++ build or CTest.
