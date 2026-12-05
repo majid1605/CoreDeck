@@ -323,7 +323,7 @@ Item {
                             InstanceContextMenu {
                                 id: instanceSidebarMenu
                                 instanceData: modelData
-                                onOpenRequested: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
+                                onOpenRequested: { pageName = "Dashboard"; coreDeck.openPageFromUi(0); coreDeck.selectInstanceFromUi(modelData.id) }
                                 onAddServerRequested: { coreDeck.openProfileFromUi(modelData.profileId); pageName = "Profile"; serverEditorDialog.openForCreate() }
                                 onStartRequested: coreDeck.startInstanceFromUi(modelData.id)
                                 onStopRequested: coreDeck.stopInstanceFromUi(modelData.id)
@@ -523,6 +523,7 @@ Item {
                             dangerSoftColor: lightTheme ? "#FDECEC" : "#3A2020"
                             neutralSoftColor: surface2
                             monoFont: "JetBrains Mono"
+                            onFocusRequested: { pageName = "Dashboard"; coreDeck.openPageFromUi(0); coreDeck.selectInstanceFromUi(instanceData.id) }
                             onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
                             onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
                             onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
