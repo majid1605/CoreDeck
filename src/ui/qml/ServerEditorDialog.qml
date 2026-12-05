@@ -466,23 +466,23 @@ Dialog {
                     visible: root.settingValue("net", "raw") === "ws" || root.settingValue("net", "raw") === "httpupgrade"
                     Layout.fillWidth: true
                     columns: width > 650 ? 2 : 1
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Path"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("path", "/"); onEditingFinished: root.updateSetting("path", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Host"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("host", ""); onEditingFinished: root.updateSetting("host", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Path"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("path", "/"); onEditingFinished: root.updateSetting("path", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Host"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("host", ""); onEditingFinished: root.updateSetting("host", text) } }
                 }
                 GridLayout {
                     visible: root.settingValue("net", "raw") === "grpc"
                     Layout.fillWidth: true
                     columns: width > 650 ? 2 : 1
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Service name"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("serviceName", "grpc"); onEditingFinished: root.updateSetting("serviceName", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Authority"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("authority", ""); onEditingFinished: root.updateSetting("authority", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Service name"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("serviceName", "grpc"); onEditingFinished: root.updateSetting("serviceName", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Authority"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("authority", ""); onEditingFinished: root.updateSetting("authority", text) } }
                     CheckBox { text: "Multi-mode"; checked: root.settingValue("multiMode", false); onToggled: root.updateSetting("multiMode", checked) }
                 }
                 GridLayout {
                     visible: root.settingValue("net", "raw") === "xhttp"
                     Layout.fillWidth: true
                     columns: width > 650 ? 2 : 1
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Path"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("path", "/xh"); onEditingFinished: root.updateSetting("path", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Host"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("host", ""); onEditingFinished: root.updateSetting("host", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Path"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("path", "/xh"); onEditingFinished: root.updateSetting("path", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Host"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("host", ""); onEditingFinished: root.updateSetting("host", text) } }
                     ColumnLayout {
                         Layout.fillWidth: true
                         Label { text: "Mode"; color: root.secondaryText; font.pixelSize: 11 }
@@ -505,20 +505,20 @@ Dialog {
                     visible: root.settingValue("security", "reality") === "tls"
                     Layout.fillWidth: true
                     columns: width > 650 ? 2 : 1
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "SNI"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("sni", ""); onEditingFinished: root.updateSetting("sni", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Fingerprint (uTLS)"; color: root.secondaryText; font.pixelSize: 11 }; ComboBox { Layout.fillWidth: true; model: ["chrome", "firefox", "safari", "ios", "edge", "random", "randomized"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("fp", "chrome"))); onActivated: root.updateSetting("fp", currentText) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "ALPN"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("alpn", "h2,http/1.1"); onEditingFinished: root.updateSetting("alpn", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "SNI"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("sni", ""); onEditingFinished: root.updateSetting("sni", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Fingerprint (uTLS)"; color: root.secondaryText; font.pixelSize: 11 } ComboBox { Layout.fillWidth: true; model: ["chrome", "firefox", "safari", "ios", "edge", "random", "randomized"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("fp", "chrome"))); onActivated: root.updateSetting("fp", currentText) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "ALPN"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("alpn", "h2,http/1.1"); onEditingFinished: root.updateSetting("alpn", text) } }
                     CheckBox { text: "Allow insecure certificate"; checked: root.settingValue("allowInsecure", false); onToggled: root.updateSetting("allowInsecure", checked) }
                 }
                 GridLayout {
                     visible: root.settingValue("security", "reality") === "reality"
                     Layout.fillWidth: true
                     columns: width > 650 ? 4 : 1
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "SNI (target site)"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("sni", ""); onEditingFinished: root.updateSetting("sni", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Fingerprint"; color: root.secondaryText; font.pixelSize: 11 }; ComboBox { Layout.fillWidth: true; model: ["chrome", "firefox", "safari", "ios", "edge", "random", "randomized"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("fp", "chrome"))); onActivated: root.updateSetting("fp", currentText) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Public key"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("pbk", ""); onEditingFinished: root.updateSetting("pbk", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Short ID"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("sid", ""); onEditingFinished: root.updateSetting("sid", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "SpiderX"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("spx", "/"); onEditingFinished: root.updateSetting("spx", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "SNI (target site)"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("sni", ""); onEditingFinished: root.updateSetting("sni", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Fingerprint"; color: root.secondaryText; font.pixelSize: 11 } ComboBox { Layout.fillWidth: true; model: ["chrome", "firefox", "safari", "ios", "edge", "random", "randomized"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("fp", "chrome"))); onActivated: root.updateSetting("fp", currentText) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Public key"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("pbk", ""); onEditingFinished: root.updateSetting("pbk", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Short ID"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("sid", ""); onEditingFinished: root.updateSetting("sid", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "SpiderX"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("spx", "/"); onEditingFinished: root.updateSetting("spx", text) } }
                 }
             }
             ColumnLayout {
@@ -535,21 +535,21 @@ Dialog {
                     columns: width > 650 ? 4 : 2
                     columnSpacing: 12
                     rowSpacing: 10
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Upload Mbps"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("upMbps", "50"); inputMethodHints: Qt.ImhDigitsOnly; onEditingFinished: root.updateSetting("upMbps", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Download Mbps"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("downMbps", "200"); inputMethodHints: Qt.ImhDigitsOnly; onEditingFinished: root.updateSetting("downMbps", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs"; color: root.secondaryText; font.pixelSize: 11 }; ComboBox { Layout.fillWidth: true; model: ["none", "salamander"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("obfsType", "") || "none")); onActivated: root.updateSetting("obfsType", currentText === "none" ? "" : currentText) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs password"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; enabled: root.settingValue("obfsType", "") === "salamander"; text: root.settingValue("obfsPassword", ""); echoMode: TextInput.Password; placeholderText: "When obfs is on"; onEditingFinished: root.updateSetting("obfsPassword", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Port hopping range"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("portHoppingRange", ""); placeholderText: "Optional: 20000-30000 or 20000:30000, 30001:40000"; onEditingFinished: root.updateSetting("portHoppingRange", text) } }
-                    ColumnLayout { Layout.fillWidth: true; visible: root.settingValue("portHoppingRange", "").length > 0; Label { text: "Hop interval"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("hopInterval", "30s"); placeholderText: "30s"; onEditingFinished: root.updateSetting("hopInterval", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Upload Mbps"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("upMbps", "50"); inputMethodHints: Qt.ImhDigitsOnly; onEditingFinished: root.updateSetting("upMbps", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Download Mbps"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("downMbps", "200"); inputMethodHints: Qt.ImhDigitsOnly; onEditingFinished: root.updateSetting("downMbps", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs"; color: root.secondaryText; font.pixelSize: 11 } ComboBox { Layout.fillWidth: true; model: ["none", "salamander"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("obfsType", "") || "none")); onActivated: root.updateSetting("obfsType", currentText === "none" ? "" : currentText) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs password"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; enabled: root.settingValue("obfsType", "") === "salamander"; text: root.settingValue("obfsPassword", ""); echoMode: TextInput.Password; placeholderText: "When obfs is on"; onEditingFinished: root.updateSetting("obfsPassword", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Port hopping range"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("portHoppingRange", ""); placeholderText: "Optional: 20000-30000 or 20000:30000, 30001:40000"; onEditingFinished: root.updateSetting("portHoppingRange", text) } }
+                    ColumnLayout { Layout.fillWidth: true; visible: root.settingValue("portHoppingRange", "").length > 0; Label { text: "Hop interval"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("hopInterval", "30s"); placeholderText: "30s"; onEditingFinished: root.updateSetting("hopInterval", text) } }
                 }
                 Label { text: "SECURITY"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: width > 650 ? 3 : 1
                     columnSpacing: 12
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "SNI"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("sni", "") || addressField.text; onEditingFinished: root.updateSetting("sni", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "ALPN"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("alpn", "h3"); onEditingFinished: root.updateSetting("alpn", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Fingerprint (uTLS)"; color: root.secondaryText; font.pixelSize: 11 }; ComboBox { Layout.fillWidth: true; model: ["chrome", "firefox", "safari", "ios", "edge", "random", "randomized"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("fp", "chrome"))); onActivated: root.updateSetting("fp", currentText) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "SNI"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("sni", "") || addressField.text; onEditingFinished: root.updateSetting("sni", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "ALPN"; color: root.secondaryText; font.pixelSize: 11 } TextField { Layout.fillWidth: true; text: root.settingValue("alpn", "h3"); onEditingFinished: root.updateSetting("alpn", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Fingerprint (uTLS)"; color: root.secondaryText; font.pixelSize: 11 } ComboBox { Layout.fillWidth: true; model: ["chrome", "firefox", "safari", "ios", "edge", "random", "randomized"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("fp", "chrome"))); onActivated: root.updateSetting("fp", currentText) } }
                 }
                 CheckBox { text: "Allow insecure certificate"; checked: root.settingValue("allowInsecure", false); onToggled: root.updateSetting("allowInsecure", checked) }
             }
