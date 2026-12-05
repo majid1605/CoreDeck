@@ -109,6 +109,15 @@ private slots:
                      "All top-level pages must be siblings in the same content container");
     }
 
+    void configEditorUsesResponsiveColumnBreakpoints() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("property int layoutColumns: width < 760 ? 1 : (width < 1100 ? 2 : 3)")));
+        QVERIFY(source.contains(QStringLiteral("Layout.columnSpan: parent.layoutColumns === 2 ? 2 : 1")));
+        QVERIFY(source.contains(QStringLiteral("Layout.preferredHeight: parent.layoutColumns === 3 ? -1 : 520")));
+    }
+
     void settingsPageStacksNavigationOnNarrowViewports() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));

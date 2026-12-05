@@ -2226,13 +2226,18 @@ Item {
                             }
                         }
                     }
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 14
+                        property int layoutColumns: width < 760 ? 1 : (width < 1100 ? 2 : 3)
+                        columns: layoutColumns
+                        columnSpacing: 14
+                        rowSpacing: 14
                         Rectangle {
-                            Layout.preferredWidth: 248
-                            Layout.fillHeight: true
+                            Layout.preferredWidth: parent.layoutColumns === 3 ? 248 : parent.width
+                            Layout.preferredHeight: parent.layoutColumns === 3 ? -1 : 180
+                            Layout.fillWidth: parent.layoutColumns !== 3
+                            Layout.fillHeight: parent.layoutColumns === 3
                             color: card
                             border.color: line
                             radius: 12
@@ -2268,7 +2273,10 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
+                            Layout.preferredWidth: parent.layoutColumns === 3 ? -1 : parent.width
+                            Layout.preferredHeight: parent.layoutColumns === 3 ? -1 : 520
+                            Layout.columnSpan: parent.layoutColumns === 2 ? 2 : 1
+                            Layout.fillHeight: parent.layoutColumns === 3
                             color: card
                             border.color: line
                             radius: 12
@@ -2319,8 +2327,11 @@ Item {
                             }
                         }
                         ColumnLayout {
-                            Layout.preferredWidth: 260
-                            Layout.fillHeight: true
+                            Layout.preferredWidth: parent.layoutColumns === 3 ? 260 : parent.width
+                            Layout.preferredHeight: parent.layoutColumns === 3 ? -1 : 220
+                            Layout.columnSpan: parent.layoutColumns === 2 ? 2 : 1
+                            Layout.fillWidth: parent.layoutColumns !== 3
+                            Layout.fillHeight: parent.layoutColumns === 3
                             spacing: 12
                             Rectangle {
                                 Layout.fillWidth: true
