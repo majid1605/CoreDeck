@@ -37,7 +37,7 @@ All UI controls must invoke real backend operations and be covered by relevant t
 Arch Linux dependencies:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-quickcontrols2 unzip
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative unzip
 # Optional: install Xray locally so the portable bundle can include it.
 # sudo pacman -S xray  # only if available from your configured repositories
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
