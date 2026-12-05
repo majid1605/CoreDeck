@@ -181,7 +181,9 @@ private slots:
         QFile mainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString mainSource = QString::fromUtf8(mainFile.readAll());
-        QVERIFY(mainSource.contains(QStringLiteral("menu.openAt(contentRoot, x, y)")));
+        QVERIFY(mainSource.contains(QStringLiteral("function popupContextMenu(menu, anchorItem, x, y)")));
+        QVERIFY(mainSource.contains(QStringLiteral("menu.openAt(anchorItem, x, y)")));
+        QVERIFY(!mainSource.contains(QStringLiteral("mapToItem(contentRoot")));
         const QRegularExpression stockMenuType(QStringLiteral("\\b(?:Menu|MenuItem|MenuSeparator)\\s*\\{"));
         QVERIFY(!stockMenuType.match(mainSource).hasMatch());
         QVERIFY(!mainSource.contains(QStringLiteral("popupType: Popup.Window")));
