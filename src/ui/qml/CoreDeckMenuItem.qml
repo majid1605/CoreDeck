@@ -3,7 +3,6 @@ import QtQuick
 Item {
     id: root
     property string text: ""
-    property bool enabled: true
     property bool destructive: false
     property bool checked: false
     property bool checkable: false
