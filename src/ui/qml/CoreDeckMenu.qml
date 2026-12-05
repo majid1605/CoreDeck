@@ -10,7 +10,8 @@ Menu {
     property color menuHover: "#1B2740"
     property color menuAccent: "#5B8CFF"
 
-    popupType: Popup.Window
+    // Item popup keeps context menus anchored to the invoking sidebar row.
+    popupType: Popup.Item
     padding: 6
     implicitWidth: 236
 
