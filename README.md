@@ -6,9 +6,9 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 
 - C++20 backend, Qt 6.8+ Quick/QML presentation (Qt Widgets retained only for native integration), CMake and SQLite persistence.
 - Multiple Instances with independent ports, Start/Stop/Restart and Start All/Stop All.
-- Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS and NaiveProxy), and per-Profile server lists.
+- Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS and NaiveProxy), per-Profile server lists, and standalone Profile archives. Profile archives include server/Proxy Chain dependencies; subscription sources are omitted and managed server entries import as manual servers.
 - HTTP(S) subscription add/edit/remove, refresh, automatic interval refresh, and transactional server replacement.
-- Xray configuration generation, chain builder, DNS/routing JSON editor and validated raw JSON overrides.
+- Xray configuration generation, ordered Proxy Chain builder with dependency-safe import/export, DNS/routing JSON editor and validated raw JSON overrides. sing-box Hysteria2 includes validated port hopping ranges and hop intervals.
 - sing-box runtime adapter for Hysteria2, TUIC, AnyTLS, NaiveProxy and userspace WireGuard Endpoint, including ordered multi-hop chains. The installed sing-box binary performs a real `sing-box check` before launch; NaiveProxy availability depends on the selected sing-box build.
 - Protocol-specific Add > Server entries, including a manual WireGuard Endpoint editor. WireGuard runs in userspace mode and does not create a system-wide TUN interface.
 - Xray and sing-box executable discovery, portable-core lookup, environment overrides and a Core Manager to select/validate binaries or install the latest stable official release with SHA-256 verification, staging extraction, executable checks, Xray geoip/geosite data installation and rollback-safe replacement. Portable managed cores use relative discovery so moving the whole folder does not pin the installation to an old absolute path.
@@ -23,8 +23,10 @@ The complete UI rewrite is governed by the checked-in design reference package. 
 
 - [Binding design specification](docs/design-reference/DESIGN_SOURCE_OF_TRUTH.md)
 - [Original full implementation prompt](docs/design-reference/CoreDeck-Implementation-Spec.md)
-- [Exported HTML design pages and canvas metadata](docs/design-reference/html/)
-- [Original artboard screenshots](docs/design-reference/artboards/)
+- [Reference asset index and original artboard manifest](design/reference/README.md)
+- [Artboard canvas metadata](design/reference/canvas.json)
+
+The original HTML and PNG export archives are not yet checked into this repository; the files currently checked in here are the implementation prompt, design contract, asset index and canvas metadata. Do not treat this metadata as the complete visual reference package.
 
 Implementation stack for the redesign is **Qt 6 Quick / QML (UI only) with the existing C++ backend**. The supplied artboards are the visual source of truth; the HTML exports are the structural source. Where visuals conflict with prose, screenshots win; where behavior conflicts, the implementation prompt wins. The UI must cover every supplied screen, dark/light themes, RTL and responsive states. No global Servers page; Proxy Chain is created within Add Server and appears as a server in the selected Profile.
 
@@ -35,7 +37,7 @@ All UI controls must invoke real backend operations and be covered by relevant t
 Arch Linux dependencies:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja qt6-base unzip
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-quickcontrols2 unzip
 # Optional: install Xray locally so the portable bundle can include it.
 # sudo pacman -S xray  # only if available from your configured repositories
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
