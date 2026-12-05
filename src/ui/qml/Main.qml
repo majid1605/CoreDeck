@@ -3,10 +3,13 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 
-Item {
+ApplicationWindow {
     id: window
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
-    LayoutMirroring.childrenInherit: true
+    title: "CoreDeck — Multi-Instance Proxy Manager"
+    visible: true
+    flags: Qt.Window | Qt.FramelessWindowHint
+    minimumWidth: 1100
+    minimumHeight: 700
     width: 1440
     height: 900
     readonly property var customThemeTokens: coreDeck.appSettings.customTokens || ({})
@@ -333,7 +336,7 @@ Item {
         var menuHeight = Math.max(80, menu.implicitHeight || menu.height || 0)
         var px = Math.max(8, Math.min(x, window.width - menuWidth - 8))
         var py = Math.max(8, Math.min(y, window.height - menuHeight - 8))
-        menu.popup(window, Qt.point(px, py))
+        menu.popup(contentRoot, Qt.point(px, py))
     }
 
     function showAbout() { aboutDialog.open() }
@@ -536,6 +539,11 @@ Item {
         }, null, 2)
     }
 
+    Item {
+        id: contentRoot
+        anchors.fill: parent
+        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+        LayoutMirroring.childrenInherit: true
     ColumnLayout {
         width: parent.width / window.uiScaleFactor
         height: parent.height / window.uiScaleFactor
@@ -824,7 +832,7 @@ Item {
                                     acceptedButtons: Qt.RightButton
                                     z: 2
                                     onClicked: function(mouse) {
-                                        var point = mapToItem(window, mouse.x, mouse.y)
+                                        var point = mapToItem(contentRoot, mouse.x, mouse.y)
                                         window.popupContextMenu(instancesSectionMenu, point.x, point.y)
                                     }
                                 }
@@ -890,7 +898,7 @@ Item {
                                         acceptedButtons: Qt.RightButton
                                         z: 2
                                         onClicked: function(mouse) {
-                                            var point = mapToItem(window, mouse.x, mouse.y)
+                                            var point = mapToItem(contentRoot, mouse.x, mouse.y)
                                             window.popupContextMenu(instanceSidebarMenu, point.x, point.y)
                                         }
                                     }
@@ -961,7 +969,7 @@ Item {
                                     acceptedButtons: Qt.RightButton
                                     z: 2
                                     onClicked: function(mouse) {
-                                        var point = mapToItem(window, mouse.x, mouse.y)
+                                        var point = mapToItem(contentRoot, mouse.x, mouse.y)
                                         window.popupContextMenu(profilesSectionMenu, point.x, point.y)
                                     }
                                 }
@@ -1018,7 +1026,7 @@ Item {
                                         acceptedButtons: Qt.RightButton
                                         z: 2
                                         onClicked: function(mouse) {
-                                            var point = mapToItem(window, mouse.x, mouse.y)
+                                            var point = mapToItem(contentRoot, mouse.x, mouse.y)
                                             window.popupContextMenu(profileMenu, point.x, point.y)
                                         }
                                     }
@@ -1378,7 +1386,7 @@ Item {
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
-                                            var point = mapToItem(window, mouse.x, mouse.y)
+                                            var point = mapToItem(contentRoot, mouse.x, mouse.y)
                                             window.popupContextMenu(profileCardMenu, point.x, point.y)
                                         } else {
                                             coreDeck.openProfileFromUi(modelData.id)
@@ -1512,7 +1520,7 @@ Item {
                                 ToolButton {
                                     text: "⋯"
                                     onClicked: {
-                                        var point = mapToItem(window, width, height)
+                                        var point = mapToItem(contentRoot, width, height)
                                         window.popupContextMenu(profileContextMenu, point.x, point.y)
                                     }
                                 }
@@ -1622,7 +1630,7 @@ Item {
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
                                         ToolButton { visible: modelData.pinned; text: "↓"; onClicked: window.movePinnedServer(modelData.id, 1) }
-                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(window, width, height); window.popupContextMenu(serverMenu, point.x, point.y) } }
+                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(contentRoot, width, height); window.popupContextMenu(serverMenu, point.x, point.y) } }
                                     }
                                     MouseArea {
                                         id: serverMouse
@@ -1632,7 +1640,7 @@ Item {
                                         z: 2
                                         onClicked: function(mouse) {
                                             if (mouse.button === Qt.RightButton) {
-                                                var point = mapToItem(window, mouse.x, mouse.y)
+                                                var point = mapToItem(contentRoot, mouse.x, mouse.y)
                                                 window.popupContextMenu(serverMenu, point.x, point.y)
                                             }
                                         }
@@ -3541,5 +3549,6 @@ Item {
 }
         }
         }
+    }
     }
 }
