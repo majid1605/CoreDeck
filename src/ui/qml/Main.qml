@@ -2492,6 +2492,11 @@ Item {
                                 Button { Layout.fillWidth: true; text: "Updates"; highlighted: settingsSection === "Updates"; onClicked: settingsSection = "Updates" }
                                 Button { Layout.fillWidth: true; text: "Backup & Data"; highlighted: settingsSection === "Backup & Data"; onClicked: settingsSection = "Backup & Data" }
                                 Button { Layout.fillWidth: true; text: "Advanced"; highlighted: settingsSection === "Advanced"; onClicked: settingsSection = "Advanced" }
+                                Button {
+                                    Layout.fillWidth: true
+                                    text: "Appearance →"
+                                    onClicked: { pageName = "Appearance"; coreDeck.openPageFromUi(9) }
+                                }
                                 Item { Layout.fillHeight: true }
                             }
                         }

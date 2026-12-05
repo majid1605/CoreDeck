@@ -151,6 +151,16 @@ private slots:
     }
 
 
+    void settingsExposesUpdatesAndAppearanceNavigation() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("visible: settingsSection === \"Updates\"")));
+        QVERIFY(source.contains(QStringLiteral("coreDeck.openReleasesFromUi()")));
+        QVERIFY(source.contains(QStringLiteral("text: \"Appearance →\"")));
+        QVERIFY(source.contains(QStringLiteral("coreDeck.openPageFromUi(9)")));
+    }
+
     void instanceCardDisplaysConfiguredServerEndpoint() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/InstanceCard.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
