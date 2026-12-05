@@ -4725,6 +4725,7 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("subscription"), !server.subscriptionId.isNull());
         item.insert(QStringLiteral("subscriptionId"), server.subscriptionId.toString(QUuid::WithoutBraces));
         const QJsonObject protocolSettings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+        item.insert(QStringLiteral("chainHopCount"), protocolSettings.value(QStringLiteral("serverIds")).toArray().size());
         const QString transport = protocolSettings.value(QStringLiteral("net")).toString(QStringLiteral("raw"));
         const QString security = protocolSettings.value(QStringLiteral("security")).toString(QStringLiteral("none"));
         item.insert(QStringLiteral("transport"), transport);
