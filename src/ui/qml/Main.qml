@@ -55,6 +55,7 @@ Item {
     property string pendingDeleteServerId: ""
     property string exportingChainProfileId: ""
     property string exportingChainId: ""
+    property string exportingProfileId: ""
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -93,6 +94,12 @@ Item {
         exportingChainId = chainId
         chainExportFileDialog.currentFile = "file:///proxy-chain.coredeck-chain.json"
         chainExportFileDialog.open()
+    }
+    function importProfileArchive() { profileImportFileDialog.open() }
+    function exportProfileArchive(profileId) {
+        exportingProfileId = profileId
+        profileExportFileDialog.currentFile = "file:///profile.coredeck-profile.json"
+        profileExportFileDialog.open()
     }
     function addServer(type) {
         if (type === "chain") serverEditorDialog.openForCreate("chain")
@@ -345,13 +352,18 @@ Item {
                                 MenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
                                 MenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
                                 MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
+                                MenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(modelData.id) }
+                                MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
                                 MenuSeparator {}
                                 MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
                             }
                             MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; z: 2; onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); profileMenu.popup(window, point.x, point.y) } }
                         }
                     }
-                    RowLayout { Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: window.createProfile() } }
+                    RowLayout {
+                        Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: window.createProfile() }
+                        Button { text: "Import"; onClicked: window.importProfileArchive() }
+                    }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Config Editor"
                         onClicked: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson }
@@ -630,6 +642,8 @@ Item {
                                     MenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
                                     MenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
                                     MenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
+                                    MenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(modelData.id) }
+                                    MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
                                     MenuSeparator {}
                                     MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
                                 }
@@ -905,6 +919,8 @@ Item {
                         MenuItem { text: "Import Proxy Chain…"; onTriggered: window.importProxyChainArchive() }
                         MenuItem { text: "Paste servers from clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
                         MenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+        MenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
+        MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
                         MenuSeparator {}
                         MenuItem { text: "Delete profile"; onTriggered: window.confirmDeleteProfile(coreDeck.selectedProfileId) }
                     }
@@ -1850,6 +1866,21 @@ Item {
         onAccepted: {
             if (!coreDeck.exportProxyChainToFile(exportingChainProfileId, exportingChainId, selectedFile.toString())) proxyChainFeedbackDialog.open()
         }
+    }
+    FileDialog {
+        id: profileImportFileDialog
+        title: "Import Profile archive"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["CoreDeck Profile (*.coredeck-profile.json *.json)", "All files (*)"]
+        onAccepted: coreDeck.importProfileFromFile(selectedFile.toString())
+    }
+    FileDialog {
+        id: profileExportFileDialog
+        title: "Export Profile archive"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "coredeck-profile.json"
+        nameFilters: ["CoreDeck Profile (*.coredeck-profile.json)", "JSON files (*.json)"]
+        onAccepted: coreDeck.exportProfileToFile(exportingProfileId, selectedFile.toString())
     }
     Dialog {
         id: proxyChainFeedbackDialog
