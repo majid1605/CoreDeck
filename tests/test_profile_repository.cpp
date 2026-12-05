@@ -67,7 +67,7 @@ private slots:
         QVERIFY(repository.lastError().contains(QStringLiteral("fewer than two")));
         QCOMPARE(repository.profiles().size(),2);
         QCOMPARE(repository.subscriptions(duplicate.id).size(),1);
-        QCOMPARE(repository.servers(duplicate.id).size(),4);
+        QCOMPARE(repository.servers(duplicate.id).size(),6);
     }
 
     void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),3);}
