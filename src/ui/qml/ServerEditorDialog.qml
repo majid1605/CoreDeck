@@ -8,7 +8,7 @@ Dialog {
     anchors.centerIn: Overlay.overlay
     width: Math.min(920, parent ? parent.width - 40 : 920)
     height: Math.min(820, parent ? parent.height - 40 : 820)
-    title: editingServerId.length ? "Edit server" : (chainType ? "New chain" : "Add server")
+    title: editingServerId.length ? "Edit server" : (currentStep === 1 ? "Add server" : (chainType ? "New chain" : "New " + protocol.toUpperCase() + " server"))
     signal importRequested()
     property string protocol: "vless"
     property string editingServerId: ""
@@ -171,7 +171,7 @@ Dialog {
             Layout.topMargin: 20
             ColumnLayout {
                 spacing: 3
-                Label { text: root.editingServerId.length ? (root.chainType ? "Edit chain" : "Edit " + root.protocol.toUpperCase() + " server") : (root.chainType ? "New chain" : "New " + root.protocol.toUpperCase() + " server"); color: root.primaryText; font.pixelSize: 20; font.bold: true }
+                Label { text: root.editingServerId.length ? (root.chainType ? "Edit chain" : "Edit " + root.protocol.toUpperCase() + " server") : (root.currentStep === 1 ? "Add server" : (root.chainType ? "New chain" : "New " + root.protocol.toUpperCase() + " server")); color: root.primaryText; font.pixelSize: 20; font.bold: true }
                 Label { text: "to profile " + coreDeck.selectedProfileName + " · Manual servers"; color: root.mutedText; font.pixelSize: 12 }
             }
             Item { Layout.fillWidth: true }
@@ -199,7 +199,8 @@ Dialog {
         contentHeight: root.currentStep === 1 ? typeColumn.implicitHeight : (root.chainStepVisible ? chainColumn.implicitHeight : formColumn.implicitHeight)
         ColumnLayout {
             id: typeColumn
-            width: parent.width
+            x: 24
+            width: Math.max(0, parent.width - 48)
             spacing: 14
             visible: root.currentStep === 1
             Label { text: "STANDARD · XRAY & SING-BOX"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
@@ -308,7 +309,8 @@ Dialog {
         }
         ColumnLayout {
             id: formColumn
-            width: parent.width
+            x: 24
+            width: Math.max(0, parent.width - 48)
             spacing: 16
             visible: root.currentStep === 2 && !root.chainType && root.protocol !== "import"
             Rectangle {
@@ -573,7 +575,8 @@ Dialog {
         }
         ColumnLayout {
             id: chainColumn
-            width: parent.width
+            x: 24
+            width: Math.max(0, parent.width - 48)
             spacing: 14
             visible: root.chainStepVisible
             ColumnLayout {
@@ -725,8 +728,19 @@ Dialog {
         }
         ScrollBar.vertical: ScrollBar {}
     }
-    footer: DialogButtonBox {
-        standardButtons: DialogButtonBox.Cancel
+    footer: RowLayout {
+        spacing: 8
+        Layout.leftMargin: 24
+        Layout.rightMargin: 24
+        Layout.topMargin: 10
+        Layout.bottomMargin: 16
+        Button {
+            visible: root.currentStep === 2 || root.currentStep === 3
+            text: "← Back"
+            onClicked: root.currentStep = root.currentStep === 3 ? 2 : 1
+        }
+        Item { Layout.fillWidth: true }
+        Button { text: "Cancel"; onClicked: root.reject() }
         Button {
             visible: root.currentStep === 1
             text: "Next →"
@@ -743,8 +757,12 @@ Dialog {
                 }
             }
         }
-        Button { visible: root.currentStep === 3 && !root.chainType; text: "← Back"; onClicked: root.currentStep = 2 }
-        Button { visible: root.currentStep === 2 && !root.chainType; text: "Next →"; highlighted: true; onClicked: root.currentStep = 3 }
+        Button {
+            visible: root.currentStep === 2 && !root.chainType
+            text: "Next →"
+            highlighted: true
+            onClicked: root.currentStep = 3
+        }
         Button {
             visible: root.chainType ? root.currentStep === 2 : root.currentStep === 3
             enabled: root.chainType ? root.selectedHops.length >= 1 : (root.chainMode === "Direct" || (root.chainMode === "Through one server" && root.selectedHops.length === 1) || (root.chainMode === "Multi-hop chain" && root.selectedHops.length >= 2))
@@ -759,6 +777,5 @@ Dialog {
                 }
             }
         }
-        onRejected: root.reject()
     }
 }
