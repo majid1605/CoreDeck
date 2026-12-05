@@ -22,6 +22,8 @@ private slots:
         Subscription feed;feed.profileId=source.id;feed.name=QStringLiteral("Source feed");feed.url=QStringLiteral("https://feed.example.net/nodes");feed.updateIntervalMinutes=120;feed.lastUpdatedUtc=QStringLiteral("2026-12-01T10:00:00Z");QVERIFY(repository.saveSubscription(feed));
         Server first;first.profileId=source.id;first.subscriptionId=feed.id;first.name=QStringLiteral("First hop");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;first.settingsJson=QStringLiteral(R"({"user":"11111111-1111-4111-8111-111111111111"})");first.pinned=true;first.pinnedOrder=1;QVERIFY(repository.saveServer(first));
         Server second;second.profileId=source.id;second.name=QStringLiteral("Second hop");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=443;second.settingsJson=QStringLiteral(R"({"password":"secret"})");QVERIFY(repository.saveServer(second));
+        Server routed;routed.profileId=source.id;routed.name=QStringLiteral("Dial-through server");routed.protocol=QStringLiteral("vmess");routed.address=QStringLiteral("routed.example.net");routed.port=443;
+        routed.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("dialerServerIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(routed));
         Server chain;chain.profileId=source.id;chain.name=QStringLiteral("Two hop chain");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
         chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces),second.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
         QVERIFY2(repository.saveServer(chain),qPrintable(repository.lastError()));
@@ -32,10 +34,11 @@ private slots:
         const auto copiedSubscriptions=repository.subscriptions(duplicate.id);QCOMPARE(copiedSubscriptions.size(),1);
         QVERIFY(copiedSubscriptions.first().id!=feed.id);QCOMPARE(copiedSubscriptions.first().profileId,duplicate.id);
         QCOMPARE(copiedSubscriptions.first().lastUpdatedUtc,feed.lastUpdatedUtc);
-        const auto copiedServers=repository.servers(duplicate.id);QCOMPARE(copiedServers.size(),3);
+        const auto copiedServers=repository.servers(duplicate.id);QCOMPARE(copiedServers.size(),4);
         QHash<QString,Server> byName;for(const auto& server:copiedServers)byName.insert(server.name,server);
         const Server copiedFirst=byName.value(QStringLiteral("First hop"));
         const Server copiedSecond=byName.value(QStringLiteral("Second hop"));
+        const Server copiedRouted=byName.value(QStringLiteral("Dial-through server"));
         const Server copiedChain=byName.value(QStringLiteral("Two hop chain"));
         QVERIFY(!copiedFirst.id.isNull());QVERIFY(copiedFirst.id!=first.id);
         QCOMPARE(copiedFirst.subscriptionId,copiedSubscriptions.first().id);
@@ -46,11 +49,13 @@ private slots:
         QCOMPARE(mappedHops.size(),2);
         QCOMPARE(QUuid(mappedHops.at(0).toString()),copiedFirst.id);
         QCOMPARE(QUuid(mappedHops.at(1).toString()),copiedSecond.id);
+        const auto copiedDialerIds=QJsonDocument::fromJson(copiedRouted.settingsJson.toUtf8()).object().value(QStringLiteral("dialerServerIds")).toArray();
+        QCOMPARE(copiedDialerIds.size(),1);QCOMPARE(QUuid(copiedDialerIds.at(0).toString()),copiedFirst.id);
 
         Profile collision;
         QVERIFY(!repository.duplicateProfile(source.id,QStringLiteral("Source workspace Copy"),&collision));
         QCOMPARE(repository.profiles().size(),2);
-        QCOMPARE(repository.servers(duplicate.id).size(),3);
+        QCOMPARE(repository.servers(duplicate.id).size(),4);
         Server brokenChain;brokenChain.profileId=source.id;brokenChain.name=QStringLiteral("Broken chain");brokenChain.protocol=QStringLiteral("chain");brokenChain.address=QStringLiteral("chain");brokenChain.port=1;brokenChain.sortOrder=99;
         brokenChain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
         QVERIFY(repository.saveServer(brokenChain));
@@ -59,7 +64,7 @@ private slots:
         QVERIFY(repository.lastError().contains(QStringLiteral("fewer than two")));
         QCOMPARE(repository.profiles().size(),2);
         QCOMPARE(repository.subscriptions(duplicate.id).size(),1);
-        QCOMPARE(repository.servers(duplicate.id).size(),3);
+        QCOMPARE(repository.servers(duplicate.id).size(),4);
     }
 
     void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),3);}
