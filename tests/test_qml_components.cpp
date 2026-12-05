@@ -176,7 +176,7 @@ private slots:
         QVERIFY(!addServer->property("enabled").toBool());
     }
 
-    void customMenusUseInSceneAnchoredPopupPlacement() {
+    void customMenusUseDedicatedWindowMenuLayer() {
         QFile mainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString mainSource = QString::fromUtf8(mainFile.readAll());
@@ -186,6 +186,8 @@ private slots:
         QVERIFY(!mainSource.contains(QStringLiteral("popupType: Popup.Window")));
         QVERIFY(mainSource.startsWith(QStringLiteral("import QtQuick\nimport QtQuick.Controls\nimport QtQuick.Layouts\nimport QtQuick.Dialogs\n\nApplicationWindow {")));
         QVERIFY(mainSource.contains(QStringLiteral("id: contentRoot")));
+        QVERIFY(mainSource.contains(QStringLiteral("id: windowPopupLayer")));
+        QVERIFY(mainSource.contains(QStringLiteral("popupLayer: windowPopupLayer")));
         QVERIFY(mainSource.contains(QStringLiteral("LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft")));
 
         QFile instanceMenuFile(QStringLiteral(COREDECK_SOURCE_DIR) +
@@ -198,9 +200,11 @@ private slots:
                              QStringLiteral("/src/ui/qml/CoreDeckMenu.qml"));
         QVERIFY(sharedMenuFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString sharedMenuSource = QString::fromUtf8(sharedMenuFile.readAll());
-        QVERIFY(sharedMenuSource.contains(QStringLiteral("popupType: Popup.Item")));
         QVERIFY(sharedMenuSource.contains(QStringLiteral("function openAt(item, localX, localY)")));
-        QVERIFY(sharedMenuSource.contains(QStringLiteral("parent: Overlay.overlay")));
+        QVERIFY(sharedMenuSource.contains(QStringLiteral("parent: popupLayer")));
+        QVERIFY(!sharedMenuSource.contains(QStringLiteral("Popup")));
+        QVERIFY(!sharedMenuSource.contains(QStringLiteral("Overlay.overlay")));
+        QVERIFY(sharedMenuSource.contains(QStringLiteral("popupLayer.openMenuCount += 1")));
     }
 
     void applicationUsesQmlApplicationWindowRoot() {
