@@ -124,6 +124,23 @@ Item {
         return perInstance ? Number(perInstance[key] || 0) : 0
     }
 
+    function coreExecutableInfo(key) {
+        var list = coreDeck.coreExecutables
+        for (var i = 0; i < list.length; ++i) {
+            var name = String(list[i].name || "").toLowerCase()
+            if (name.indexOf(key) >= 0) return list[i]
+        }
+        return ({ installed: false, path: "" })
+    }
+    function instancesUsingCore(key) {
+        var names = []
+        for (var i = 0; i < coreDeck.instances.length; ++i) {
+            var coreName = String(coreDeck.instances[i].core || "").toLowerCase()
+            if (coreName.indexOf(key) >= 0) names.push(coreDeck.instances[i].name)
+        }
+        return names.length ? names.join(", ") : "No Instances assigned"
+    }
+
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -1331,56 +1348,126 @@ Item {
                     visible: pageName === "Core Manager"
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "Core Manager"; color: textPrimary; font.pixelSize: 24; font.bold: true }
-                        Item { Layout.fillWidth: true }
-                    }
-                    Text { text: "Core binaries are managed separately from CoreDeck. Leave a path empty to use automatic PATH and portable-directory discovery."; color: textMuted; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 184
-                        color: card
-                        border.color: line
-                        radius: 10
                         ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 16
-                            spacing: 10
-                            Text { text: "EXECUTABLE PATHS"; color: textMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.8 }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Text { text: "Xray"; color: textPrimary; Layout.preferredWidth: 100; font.pixelSize: 12 }
-                                TextField { id: xrayCorePath; Layout.fillWidth: true; placeholderText: "Automatic discovery"; text: coreDeck.coreExecutables.length > 0 ? (coreDeck.coreExecutables[0].path || "") : "" }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Text { text: "sing-box"; color: textPrimary; Layout.preferredWidth: 100; font.pixelSize: 12 }
-                                TextField { id: singBoxCorePath; Layout.fillWidth: true; placeholderText: "Automatic discovery"; text: coreDeck.coreExecutables.length > 1 ? (coreDeck.coreExecutables[1].path || "") : "" }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Text { Layout.fillWidth: true; text: coreManagerStatus; color: coreManagerStatus.indexOf("passed") >= 0 ? success : textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap }
-                                Button { text: "Save & Validate"; highlighted: true; onClicked: coreDeck.saveCorePathsFromUi(xrayCorePath.text, singBoxCorePath.text) }
+                            spacing: 3
+                            Text { text: "Core Manager"; color: textPrimary; font.pixelSize: 26; font.bold: true }
+                            Text { text: "Manage the external core binaries used by your Instances."; color: textMuted; font.pixelSize: 12 }
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button {
+                            text: "Open release pages"
+                            onClicked: {
+                                Qt.openUrlExternally("https://github.com/XTLS/Xray-core/releases")
+                                Qt.openUrlExternally("https://github.com/SagerNet/sing-box/releases")
                             }
                         }
                     }
-                    Text { text: "DETECTED RUNTIMES"; color: textMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.8 }
-                    Repeater {
-                        model: coreDeck.coreExecutables
-                        delegate: Rectangle {
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width < 900 ? 1 : 2
+                        columnSpacing: 12
+                        rowSpacing: 12
+                        Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 68
-                            radius: 8
-                            color: card
-                            border.color: line
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 14
-                                ColumnLayout {
+                            Layout.preferredHeight: 224
+                            color: card; border.color: line; radius: 10
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 16; spacing: 9
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true }
-                                    Text { text: modelData.installed ? modelData.path : "Not installed or not found"; color: textMuted; font.pixelSize: 10; elide: Text.ElideMiddle }
+                                    Text { text: "Xray-core"; color: textPrimary; font.pixelSize: 17; font.bold: true }
+                                    Item { Layout.fillWidth: true }
+                                    Text {
+                                        text: window.coreExecutableInfo("xray").installed ? "READY" : "NOT INSTALLED"
+                                        color: window.coreExecutableInfo("xray").installed ? success : warn
+                                        font.pixelSize: 9; font.bold: true
+                                    }
                                 }
-                                Text { text: modelData.installed ? "READY" : "NOT FOUND"; color: modelData.installed ? success : warn; font.pixelSize: 9; font.bold: true }
+                                Text { text: "VLESS · VMess · Trojan · Shadowsocks · Reality"; color: textMuted; font.pixelSize: 11 }
+                                Text { text: "BINARY PATH"; color: textMuted; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.7 }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    TextField {
+                                        id: xrayCorePath
+                                        Layout.fillWidth: true
+                                        placeholderText: "Automatic PATH / portable discovery"
+                                        text: window.coreExecutableInfo("xray").path || ""
+                                    }
+                                    Button { text: "Browse"; onClicked: { corePathTarget = "xray"; coreBinaryDialog.open() } }
+                                }
+                                Text { text: "Used by: " + window.instancesUsingCore("xray"); color: textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Button { text: "View releases"; onClicked: Qt.openUrlExternally("https://github.com/XTLS/Xray-core/releases") }
+                                    Item { Layout.fillWidth: true }
+                                    Text { text: window.coreExecutableInfo("xray").installed ? "Detected" : "Choose a binary"; color: textMuted; font.pixelSize: 10 }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 224
+                            color: card; border.color: line; radius: 10
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 16; spacing: 9
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: "sing-box"; color: textPrimary; font.pixelSize: 17; font.bold: true }
+                                    Item { Layout.fillWidth: true }
+                                    Text {
+                                        text: window.coreExecutableInfo("sing-box").installed ? "READY" : "NOT INSTALLED"
+                                        color: window.coreExecutableInfo("sing-box").installed ? success : warn
+                                        font.pixelSize: 9; font.bold: true
+                                    }
+                                }
+                                Text { text: "Hysteria2 · TUIC · WireGuard · TUN"; color: textMuted; font.pixelSize: 11 }
+                                Text { text: "BINARY PATH"; color: textMuted; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.7 }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    TextField {
+                                        id: singBoxCorePath
+                                        Layout.fillWidth: true
+                                        placeholderText: "Automatic PATH / portable discovery"
+                                        text: window.coreExecutableInfo("sing-box").path || ""
+                                    }
+                                    Button { text: "Browse"; onClicked: { corePathTarget = "sing-box"; coreBinaryDialog.open() } }
+                                }
+                                Text { text: "Used by: " + window.instancesUsingCore("sing-box"); color: textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Button { text: "View releases"; onClicked: Qt.openUrlExternally("https://github.com/SagerNet/sing-box/releases") }
+                                    Item { Layout.fillWidth: true }
+                                    Text { text: window.coreExecutableInfo("sing-box").installed ? "Detected" : "Choose a binary"; color: textMuted; font.pixelSize: 10 }
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Button {
+                            text: "Save & validate paths"
+                            highlighted: true
+                            onClicked: coreDeck.saveCorePathsFromUi(xrayCorePath.text, singBoxCorePath.text)
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: coreManagerStatus
+                            color: coreManagerStatus.toLowerCase().indexOf("passed") >= 0 || coreManagerStatus.toLowerCase().indexOf("saved") >= 0 ? success : textMuted
+                            font.pixelSize: 10
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 104
+                        color: card; border.color: line; radius: 10
+                        ColumnLayout {
+                            anchors.fill: parent; anchors.margins: 14; spacing: 5
+                            Text { text: "MANUAL UPDATE POLICY"; color: textMuted; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.8 }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "CoreDeck intentionally does not bundle, download or silently replace core binaries. Install updates yourself, then select or validate the executable above. GeoIP / GeoSite files remain at the paths referenced by each core configuration."
+                                color: textPrimary; font.pixelSize: 11; wrapMode: Text.WordWrap
                             }
                         }
                     }
@@ -2141,6 +2228,18 @@ Item {
                         }
                     }
                 }
+    FileDialog {
+        id: coreBinaryDialog
+        title: corePathTarget === "xray" ? "Select Xray-core executable" : "Select sing-box executable"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["Executable files (*)", "All files (*)"]
+        onAccepted: {
+            var localPath = selectedFile.toLocalFile()
+            if (!localPath.length) localPath = selectedFile.toString()
+            if (corePathTarget === "xray") xrayCorePath.text = localPath
+            else singBoxCorePath.text = localPath
+        }
+    }
     FileDialog {
         id: logsExportDialog
         title: "Export logs"
