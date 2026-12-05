@@ -53,6 +53,17 @@ Popup {
         property var ownerMenu: root
     }
 
+    onOpened: {
+        forceActiveFocus()
+        for (let i = 0; i < menuColumn.children.length; ++i) {
+            const entry = menuColumn.children[i]
+            if (entry.visible && entry.enabled && entry.activeFocusOnTab) {
+                entry.forceActiveFocus()
+                break
+            }
+        }
+    }
+
     function openAt(item, localX, localY) {
         if (!item || !Overlay.overlay)
             return
