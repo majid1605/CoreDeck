@@ -179,8 +179,11 @@ private slots:
         QFile mainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString mainSource = QString::fromUtf8(mainFile.readAll());
-        QVERIFY(mainSource.contains(QStringLiteral("menu.popup(window, Qt.point(px, py))")));
+        QVERIFY(mainSource.contains(QStringLiteral("menu.popup(contentRoot, Qt.point(px, py))")));
         QVERIFY(!mainSource.contains(QStringLiteral("popupType: Popup.Window")));
+        QVERIFY(mainSource.startsWith(QStringLiteral("import QtQuick\\nimport QtQuick.Controls\\nimport QtQuick.Layouts\\nimport QtQuick.Dialogs\\n\\nApplicationWindow {")));
+        QVERIFY(mainSource.contains(QStringLiteral("id: contentRoot")));
+        QVERIFY(mainSource.contains(QStringLiteral("LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft")));
 
         QFile instanceMenuFile(QStringLiteral(COREDECK_SOURCE_DIR) +
                                QStringLiteral("/src/ui/qml/InstanceContextMenu.qml"));
@@ -193,6 +196,23 @@ private slots:
         QVERIFY(sharedMenuFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString sharedMenuSource = QString::fromUtf8(sharedMenuFile.readAll());
         QVERIFY(sharedMenuSource.contains(QStringLiteral("popupType: Popup.Item")));
+    }
+
+    void applicationUsesQmlApplicationWindowRoot() {
+        QFile qmlFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(qmlFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString qmlSource = QString::fromUtf8(qmlFile.readAll());
+        QVERIFY(qmlSource.startsWith(QStringLiteral("import QtQuick\\nimport QtQuick.Controls\\nimport QtQuick.Layouts\\nimport QtQuick.Dialogs\\n\\nApplicationWindow {")));
+        QVERIFY(qmlSource.contains(QStringLiteral("visible: true")));
+        QVERIFY(qmlSource.contains(QStringLiteral("id: contentRoot")));
+        QVERIFY(qmlSource.contains(QStringLiteral("menu.popup(contentRoot, Qt.point(px, py))")));
+
+        QFile cppFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/main.cpp"));
+        QVERIFY(cppFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString cppSource = QString::fromUtf8(cppFile.readAll());
+        QVERIFY(cppSource.contains(QStringLiteral("QQmlApplicationEngine engine")));
+        QVERIFY(cppSource.contains(QStringLiteral("qobject_cast<QWindow*>")));
+        QVERIFY(!cppSource.contains(QStringLiteral("QQuickView")));
     }
 
     void coreDeckMenuCanBeCreated() {
