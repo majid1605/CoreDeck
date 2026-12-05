@@ -9,6 +9,7 @@ Dialog {
     width: Math.min(920, parent ? parent.width - 40 : 920)
     height: Math.min(820, parent ? parent.height - 40 : 820)
     title: editingServerId.length ? "Edit server" : (chainType ? "New chain" : "Add server")
+    signal importRequested()
     property string protocol: "vless"
     property string editingServerId: ""
     property var localHopDialog: null
@@ -27,6 +28,9 @@ Dialog {
     readonly property color secondaryText: lightTheme ? "#3B4350" : "#B4BCC8"
     readonly property color mutedText: lightTheme ? "#5E6875" : "#8B95A3"
     readonly property color accent: lightTheme ? "#2F6BEF" : "#5B8CFF"
+    readonly property color accentSoft: lightTheme ? "#EAF0FF" : "#1B2740"
+    readonly property color warn: lightTheme ? "#A15C00" : "#F5A524"
+    readonly property color warnSoft: lightTheme ? "#FFF3DF" : "#332817"
 
     function templateFor(type) {
         switch (type) {
@@ -94,16 +98,17 @@ Dialog {
         settingsField.text = JSON.stringify(parsed, null, 2)
     }
     function openForCreate(type) {
-        protocol = type
+        var requestedType = type || ""
+        protocol = requestedType.length ? requestedType : "vless"
         editingServerId = ""
-        nameField.text = type === "chain" ? "New chain" : type.toUpperCase() + " Server"
+        nameField.text = protocol === "chain" ? "New chain" : protocol.toUpperCase() + " Server"
         chainNameField.text = "New chain"
         addressField.text = ""
-        portField.text = type === "socks" ? "1080" : (type === "http" ? "8080" : (type === "wireguard" ? "51820" : "443"))
-        loadSettings(templateFor(type))
+        portField.text = protocol === "socks" ? "1080" : (protocol === "http" ? "8080" : (protocol === "wireguard" ? "51820" : "443"))
+        loadSettings(templateFor(protocol))
         showRawJson = false
-        currentStep = 2
-        chainMode = type === "chain" ? "Multi-hop chain" : "Direct"
+        currentStep = requestedType.length ? 2 : 1
+        chainMode = protocol === "chain" ? "Multi-hop chain" : "Direct"
         selectedHops = []
         open()
     }
@@ -147,13 +152,13 @@ Dialog {
             Layout.rightMargin: 24
             Layout.bottomMargin: 14
             spacing: 10
-            Rectangle { width: 25; height: 25; radius: 13; color: root.accent; Label { anchors.centerIn: parent; text: "✓"; color: "#FFFFFF"; font.bold: true } }
-            Label { text: "Type"; color: root.mutedText; font.pixelSize: 12 }
+            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 1 ? root.accent : root.accentSoft; Label { anchors.centerIn: parent; text: root.currentStep > 1 ? "✓" : "1"; color: root.currentStep === 1 ? "#FFFFFF" : root.accent; font.bold: true } }
+            Label { text: "Type"; color: root.currentStep === 1 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 1 }
             Rectangle { width: 34; height: 1; color: root.borderColor }
-            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 2 ? root.accent : root.accentSoft; Label { anchors.centerIn: parent; text: root.currentStep > 2 ? "✓" : "2"; color: root.currentStep === 2 ? "#FFFFFF" : root.accent; font.bold: true } }
+            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 2 ? root.accent : root.surface2; border.color: root.currentStep === 2 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: root.currentStep > 2 ? "✓" : "2"; color: root.currentStep === 2 ? "#FFFFFF" : root.mutedText; font.bold: root.currentStep === 2 } }
             Label { text: root.chainType ? "Hops & review" : "Parameters"; color: root.currentStep === 2 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 2 }
             Rectangle { visible: !root.chainType; width: 34; height: 1; color: root.borderColor }
-            Rectangle { visible: !root.chainType; width: 25; height: 25; radius: 13; color: root.currentStep === 3 ? root.accent : root.surface2; border.color: root.currentStep === 3 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: "3"; color: root.currentStep === 3 ? "#FFFFFF" : root.mutedText } }
+            Rectangle { visible: !root.chainType; width: 25; height: 25; radius: 13; color: root.currentStep === 3 ? root.accent : root.surface2; border.color: root.currentStep === 3 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: "3"; color: root.currentStep === 3 ? "#FFFFFF" : root.mutedText; font.bold: root.currentStep === 3 } }
             Label { visible: !root.chainType; text: "Chain & review"; color: root.currentStep === 3 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 3 }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: root.borderColor }
@@ -161,12 +166,121 @@ Dialog {
     contentItem: Flickable {
         clip: true
         contentWidth: width
-        contentHeight: root.chainStepVisible ? chainColumn.implicitHeight : formColumn.implicitHeight
+        contentHeight: root.currentStep === 1 ? typeColumn.implicitHeight : (root.chainStepVisible ? chainColumn.implicitHeight : formColumn.implicitHeight)
+        ColumnLayout {
+            id: typeColumn
+            width: parent.width
+            spacing: 14
+            visible: root.currentStep === 1
+            Label { text: "STANDARD · XRAY & SING-BOX"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width > 760 ? 4 : 2
+                columnSpacing: 10
+                rowSpacing: 10
+                Repeater {
+                    model: [
+                        { name: "VLESS", type: "vless", abbr: "VL", desc: "Lightweight; supports REALITY and XTLS Vision", core: "BOTH" },
+                        { name: "VMess", type: "vmess", abbr: "VM", desc: "Classic V2Ray protocol with built-in encryption", core: "BOTH" },
+                        { name: "Trojan", type: "trojan", abbr: "TJ", desc: "Password auth that looks like normal HTTPS", core: "BOTH" },
+                        { name: "Shadowsocks", type: "shadowsocks", abbr: "SS", desc: "AEAD and 2022 ciphers, simple and fast", core: "BOTH" },
+                        { name: "SOCKS", type: "socks", abbr: "S5", desc: "Upstream SOCKS5 proxy, often a chain hop", core: "BOTH" },
+                        { name: "HTTP", type: "http", abbr: "HT", desc: "Upstream HTTP / HTTPS proxy", core: "BOTH" },
+                        { name: "WireGuard", type: "wireguard", abbr: "WG", desc: "WireGuard tunnel used as an outbound", core: "BOTH" }
+                    ]
+                    delegate: Button {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 104
+                        onClicked: root.protocol = modelData.type
+                        contentItem: ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 9
+                            spacing: 5
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Rectangle { Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 8; color: root.accentSoft; border.color: root.borderColor; Label { anchors.centerIn: parent; text: modelData.abbr; color: root.accent; font.pixelSize: 10; font.bold: true } }
+                                Label { text: modelData.name; color: root.primaryText; font.pixelSize: 13; font.bold: true; Layout.fillWidth: true }
+                                Label { text: modelData.core; color: root.mutedText; font.pixelSize: 8; font.bold: true }
+                            }
+                            Label { text: modelData.desc; color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        }
+                        background: Rectangle { color: root.protocol === modelData.type ? root.accentSoft : root.surface2; border.color: root.protocol === modelData.type ? root.accent : root.borderColor; border.width: root.protocol === modelData.type ? 1.5 : 1; radius: 9 }
+                    }
+                }
+            }
+            Label { text: "QUIC & TUNNELS · NEEDS SING-BOX"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width > 760 ? 4 : 2
+                columnSpacing: 10
+                rowSpacing: 10
+                Repeater {
+                    model: [
+                        { name: "Hysteria2", type: "hysteria2", abbr: "H2", desc: "QUIC-based, fast on lossy links, port hopping" },
+                        { name: "TUIC", type: "tuic", abbr: "TU", desc: "QUIC-based v5 with UUID + password" },
+                        { name: "ShadowTLS", type: "shadowtls", abbr: "ST", desc: "Hides Shadowsocks behind a real TLS handshake" },
+                        { name: "SSH", type: "ssh", abbr: "SH", desc: "Tunnel through an SSH server" }
+                    ]
+                    delegate: Button {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 104
+                        onClicked: root.protocol = modelData.type
+                        contentItem: ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 9
+                            spacing: 5
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Rectangle { Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 8; color: root.warnSoft; border.color: root.borderColor; Label { anchors.centerIn: parent; text: modelData.abbr; color: root.warn; font.pixelSize: 10; font.bold: true } }
+                                Label { text: modelData.name; color: root.primaryText; font.pixelSize: 13; font.bold: true; Layout.fillWidth: true }
+                                Label { text: "SING-BOX"; color: root.warn; font.pixelSize: 8; font.bold: true }
+                            }
+                            Label { text: modelData.desc; color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        }
+                        background: Rectangle { color: root.protocol === modelData.type ? root.accentSoft : root.surface2; border.color: root.protocol === modelData.type ? root.accent : root.borderColor; border.width: root.protocol === modelData.type ? 1.5 : 1; radius: 9 }
+                    }
+                }
+            }
+            Label { text: "SPECIAL"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width > 760 ? 4 : 2
+                columnSpacing: 10
+                rowSpacing: 10
+                Repeater {
+                    model: [
+                        { name: "Chain", type: "chain", abbr: "⇢", desc: "Join existing servers into one ordered multi-hop route" },
+                        { name: "Import", type: "import", abbr: "⧉", desc: "Paste share links, a subscription body, or scan a QR code" }
+                    ]
+                    delegate: Button {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 104
+                        onClicked: root.protocol = modelData.type
+                        contentItem: ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 9
+                            spacing: 5
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Rectangle { Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 8; color: root.accentSoft; border.color: root.borderColor; Label { anchors.centerIn: parent; text: modelData.abbr; color: root.accent; font.pixelSize: 13; font.bold: true } }
+                                Label { text: modelData.name; color: root.primaryText; font.pixelSize: 13; font.bold: true; Layout.fillWidth: true }
+                                Label { text: "BOTH"; color: root.accent; font.pixelSize: 8; font.bold: true }
+                            }
+                            Label { text: modelData.desc; color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        }
+                        background: Rectangle { color: root.protocol === modelData.type ? root.accentSoft : root.surface2; border.color: root.protocol === modelData.type ? root.accent : root.borderColor; border.width: root.protocol === modelData.type ? 1.5 : 1; radius: 9 }
+                    }
+                }
+            }
+        }
         ColumnLayout {
             id: formColumn
             width: parent.width
             spacing: 16
-            visible: root.currentStep === 2 && !root.chainType
+            visible: root.currentStep === 2 && !root.chainType && root.protocol !== "import"
             Label { text: "CONNECTION & AUTH"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
             GridLayout {
                 Layout.fillWidth: true
@@ -404,6 +518,22 @@ Dialog {
     }
     footer: DialogButtonBox {
         standardButtons: DialogButtonBox.Cancel
+        Button {
+            visible: root.currentStep === 1
+            text: "Next →"
+            highlighted: true
+            onClicked: {
+                if (root.protocol === "import") {
+                    root.reject()
+                    root.importRequested()
+                } else {
+                    root.nameField.text = root.protocol === "chain" ? "New chain" : root.protocol.toUpperCase() + " Server"
+                    root.loadSettings(root.templateFor(root.protocol))
+                    root.chainMode = root.protocol === "chain" ? "Multi-hop chain" : "Direct"
+                    root.currentStep = 2
+                }
+            }
+        }
         Button { visible: root.currentStep === 3 && !root.chainType; text: "← Back"; onClicked: root.currentStep = 2 }
         Button { visible: root.currentStep === 2 && !root.chainType; text: "Next →"; highlighted: true; onClicked: root.currentStep = 3 }
         Button {
