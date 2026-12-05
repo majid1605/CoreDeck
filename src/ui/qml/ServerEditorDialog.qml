@@ -41,7 +41,7 @@ Dialog {
         case "socks": return '{"user":"","password":""}'
         case "http": return '{"user":"","password":"","tls":false}'
         case "wireguard": return '{"privateKey":"","peerPublicKey":"","preSharedKey":"","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0, ::/0","keepalive":"25","mtu":"1408","reserved":""}'
-        case "hysteria2": return '{"password":"","sni":"","fp":"chrome","allowInsecure":false,"obfsType":"","obfsPassword":"","upMbps":"","downMbps":""}'
+        case "hysteria2": return '{"password":"","sni":"","alpn":"h3","fp":"chrome","allowInsecure":false,"obfsType":"none","obfsPassword":"","upMbps":"50","downMbps":"200","portHoppingRange":""}'
         case "tuic": return '{"uuid":"","password":"","congestionControl":"bbr","udpRelayMode":"native","zeroRtt":false,"sni":"","fp":"chrome","allowInsecure":false}'
         case "shadowtls": return '{"shadowtlsVersion":"3","shadowtlsPassword":"","innerMethod":"2022-blake3-aes-128-gcm","innerPassword":"","sni":"","fp":"chrome","allowInsecure":false}'
         case "ssh": return '{"sshUser":"root","sshPassword":"","sshPrivateKeyPath":"","sshHostKey":""}'
@@ -57,6 +57,28 @@ Dialog {
         Object.keys(parsed).forEach(function(key) { if (key !== "dialerServerIds") rows.push({ key: key, value: parsed[key] }) })
         settingsModel = rows
         settingsField.text = JSON.stringify(parsed, null, 2)
+    }
+    function protocolDescription(type) {
+        var descriptions = {
+            vless: "Lightweight; supports REALITY and XTLS Vision",
+            vmess: "Classic V2Ray protocol with built-in encryption",
+            trojan: "Password authentication over TLS",
+            shadowsocks: "AEAD and 2022 ciphers, simple and fast",
+            socks: "Upstream SOCKS proxy, often used as a chain hop",
+            http: "Upstream HTTP or HTTPS proxy",
+            wireguard: "WireGuard tunnel used as an outbound",
+            hysteria2: "QUIC-based, fast on lossy links, port hopping",
+            tuic: "QUIC-based v5 with UUID and password",
+            shadowtls: "Hides Shadowsocks behind a real TLS handshake",
+            ssh: "Tunnel through an SSH server",
+            chain: "Join existing servers into one ordered multi-hop route",
+            import: "Paste share links or a subscription body"
+        }
+        return descriptions[type] || "Connection details"
+    }
+    function protocolAbbreviation(type) {
+        var abbreviations = { vless:"VL", vmess:"VM", trojan:"TJ", shadowsocks:"SS", socks:"S5", http:"HT", wireguard:"WG", hysteria2:"H2", tuic:"TU", shadowtls:"ST", ssh:"SH", chain:"⇢", import:"⧉" }
+        return abbreviations[type] || type.slice(0, 2).toUpperCase()
     }
     function settingValue(key, fallback) {
         try {
@@ -303,13 +325,13 @@ Dialog {
                     Rectangle {
                         width: 30; height: 30; radius: 8
                         color: root.accent
-                        Label { anchors.centerIn: parent; text: root.protocol === "chain" ? "⇢" : root.protocol.slice(0,2).toUpperCase(); color: "#FFFFFF"; font.pixelSize: 10; font.bold: true }
+                        Label { anchors.centerIn: parent; text: root.protocolAbbreviation(root.protocol); color: "#FFFFFF"; font.pixelSize: 10; font.bold: true }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
                         Label { text: root.protocol === "chain" ? "Chain" : root.protocol.toUpperCase(); color: root.primaryText; font.pixelSize: 12; font.bold: true }
-                        Label { text: "Connection details for " + coreDeck.selectedProfileName; color: root.mutedText; font.pixelSize: 10 }
+                        Label { text: root.protocolDescription(root.protocol) + " · " + coreDeck.selectedProfileName; color: root.mutedText; font.pixelSize: 10 }
                     }
                     Button { text: "Change type"; flat: true; onClicked: root.currentStep = 1 }
                 }
@@ -464,8 +486,39 @@ Dialog {
                     ColumnLayout { Layout.fillWidth: true; Label { text: "SpiderX"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("spx", "/"); onEditingFinished: root.updateSetting("spx", text) } }
                 }
             }
+            ColumnLayout {
+                visible: root.protocol === "hysteria2"
+                Layout.fillWidth: true
+                spacing: 12
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Label { text: "Password"; color: root.secondaryText; font.pixelSize: 11 }
+                    TextField { Layout.fillWidth: true; text: root.settingValue("password", ""); echoMode: TextInput.Password; placeholderText: "Authentication password"; onEditingFinished: root.updateSetting("password", text) }
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: width > 650 ? 4 : 2
+                    columnSpacing: 12
+                    rowSpacing: 10
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Upload Mbps"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("upMbps", "50"); inputMethodHints: Qt.ImhDigitsOnly; onEditingFinished: root.updateSetting("upMbps", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Download Mbps"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("downMbps", "200"); inputMethodHints: Qt.ImhDigitsOnly; onEditingFinished: root.updateSetting("downMbps", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs"; color: root.secondaryText; font.pixelSize: 11 }; ComboBox { Layout.fillWidth: true; model: ["none", "salamander"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("obfsType", "none"))); onActivated: root.updateSetting("obfsType", currentText) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs password"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; enabled: root.settingValue("obfsType", "none") === "salamander"; text: root.settingValue("obfsPassword", ""); echoMode: TextInput.Password; placeholderText: "When obfs is on"; onEditingFinished: root.updateSetting("obfsPassword", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Port hopping range"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("portHoppingRange", ""); placeholderText: "Optional, e.g. 20000-50000"; onEditingFinished: root.updateSetting("portHoppingRange", text) } }
+                }
+                Label { text: "SECURITY"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: width > 650 ? 3 : 1
+                    columnSpacing: 12
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "SNI"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("sni", "") || addressField.text; onEditingFinished: root.updateSetting("sni", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "ALPN"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("alpn", "h3"); onEditingFinished: root.updateSetting("alpn", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Fingerprint (uTLS)"; color: root.secondaryText; font.pixelSize: 11 }; ComboBox { Layout.fillWidth: true; model: ["chrome", "firefox", "safari", "ios", "edge", "random", "randomized"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("fp", "chrome"))); onActivated: root.updateSetting("fp", currentText) } }
+                }
+                CheckBox { text: "Allow insecure certificate"; checked: root.settingValue("allowInsecure", false); onToggled: root.updateSetting("allowInsecure", checked) }
+            }
             GridLayout {
-                visible: root.protocol !== "vless"
+                visible: root.protocol !== "vless" && root.protocol !== "hysteria2"
                 Layout.fillWidth: true
                 columns: width > 650 ? 2 : 1
                 columnSpacing: 14
