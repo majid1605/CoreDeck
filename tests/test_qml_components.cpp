@@ -419,6 +419,19 @@ private slots:
         QVERIFY(!source.contains(QStringLiteral("accentSoft: root.customThemeTokens.accentSoft || {")));
     }
 
+    void appearanceUsesPendingPreviewAndExplicitApply() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("property string pendingTheme: coreDeck.currentTheme")));
+        QVERIFY(source.contains(QStringLiteral("property string pendingAccent: coreDeck.currentAccent")));
+        QVERIFY(source.contains(QStringLiteral("enabled: pendingTheme !== coreDeck.currentTheme || pendingAccent !== coreDeck.currentAccent")));
+        QVERIFY(source.contains(QStringLiteral("onClicked: pendingTheme = modelData.value")));
+        QVERIFY(source.contains(QStringLiteral("onClicked: pendingAccent = modelData.name")));
+        QVERIFY(source.contains(QStringLiteral("text: \"Follow system light/dark setting\"")));
+        QVERIFY(source.contains(QStringLiteral("background: String(pendingPalette.background)")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)

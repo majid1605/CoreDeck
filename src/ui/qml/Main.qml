@@ -10,6 +10,76 @@ Item {
     width: 1440
     height: 900
     readonly property var customThemeTokens: coreDeck.appSettings.customTokens || ({})
+    property string pendingTheme: coreDeck.currentTheme
+    property string pendingAccent: coreDeck.currentAccent
+    readonly property var pendingPalette: {
+        var theme = pendingTheme
+        var light = theme === "paper-light" || theme === "sand-light" || theme === "light" || (theme === "system" && coreDeck.systemPrefersLight)
+        var p
+        if (theme === "midnight-navy") {
+            p = { light:false, background:"#0F1A2B", panel:"#13203A", surface:"#18263F", secondarySurface:"#1E2D49", border:"#2A3A57", borderStrong:"#3A4B69", text:"#E8EEF8", secondaryText:"#C0CBDD", muted:"#94A3BB", sunken:"#0F1A2B", success:"#3FCF8E", successSoft:"#143A33", warning:"#F5A524", warningSoft:"#3A2D1C", danger:"#F26D6D", dangerSoft:"#3A2028", amber:"#F5A524" }
+        } else if (theme === "oled-black") {
+            p = { light:false, background:"#000000", panel:"#050505", surface:"#0D0D0F", secondarySurface:"#141418", border:"#1F1F24", borderStrong:"#2D2D34", text:"#F2F2F2", secondaryText:"#B8B8C0", muted:"#8E8E96", sunken:"#000000", success:"#3FCF8E", successSoft:"#102B23", warning:"#F5A524", warningSoft:"#2C2113", danger:"#F26D6D", dangerSoft:"#2B151A", amber:"#F5A524" }
+        } else if (theme === "sand-light") {
+            p = { light:true, background:"#F5F1EA", panel:"#FFFDF9", surface:"#FFFDF9", secondarySurface:"#F1ECE3", border:"#E6DED2", borderStrong:"#D8CFC0", text:"#29251F", secondaryText:"#554F46", muted:"#777064", sunken:"#F8F4ED", success:"#1C8054", successSoft:"#E8F4EB", warning:"#986000", warningSoft:"#F7EEDC", danger:"#B83C38", dangerSoft:"#F9E8E5", amber:"#F5A524" }
+        } else if (light) {
+            p = { light:true, background:"#F4F6F9", panel:"#FFFFFF", surface:"#FFFFFF", secondarySurface:"#F0F2F5", border:"#E1E5EB", borderStrong:"#CDD3DB", text:"#12161D", secondaryText:"#3B4350", muted:"#5E6875", sunken:"#F7F8FA", success:"#0F7F50", successSoft:"#E6F6EE", warning:"#A15C00", warningSoft:"#FFF3DF", danger:"#C9302C", dangerSoft:"#FDECEC", amber:"#F5A524" }
+        } else {
+            p = { light:false, background:"#0B0E13", panel:"#0E1218", surface:"#12161D", secondarySurface:"#171C24", border:"#222934", borderStrong:"#2A313C", text:"#E6EAF0", secondaryText:"#B4BCC8", muted:"#8B95A3", sunken:"#0B0E13", success:"#3FCF8E", successSoft:"#153426", warning:"#F5A524", warningSoft:"#332817", danger:"#F26D6D", dangerSoft:"#3A2020", amber:"#F5A524" }
+        }
+        if (pendingTheme === coreDeck.currentTheme) {
+            p.background = customThemeTokens.background || p.background
+            p.panel = customThemeTokens.panel || p.panel
+            p.surface = customThemeTokens.surface || p.surface
+            p.secondarySurface = customThemeTokens.secondarySurface || p.secondarySurface
+            p.border = customThemeTokens.border || p.border
+            p.borderStrong = customThemeTokens.borderStrong || p.borderStrong
+            p.text = customThemeTokens.text || p.text
+            p.secondaryText = customThemeTokens.secondaryText || p.secondaryText
+            p.muted = customThemeTokens.muted || p.muted
+            p.sunken = customThemeTokens.sunken || p.sunken
+            p.success = customThemeTokens.success || p.success
+            p.successSoft = customThemeTokens.successSoft || p.successSoft
+            p.warning = customThemeTokens.warning || p.warning
+            p.warningSoft = customThemeTokens.warningSoft || p.warningSoft
+            p.danger = customThemeTokens.danger || p.danger
+            p.dangerSoft = customThemeTokens.dangerSoft || p.dangerSoft
+            p.amber = customThemeTokens.amber || p.amber
+        }
+        return p
+    }
+    function previewAccentFor(name) {
+        var light = pendingPalette.light
+        if (name === "teal") return light ? "#0E8577" : "#22B8A6"
+        if (name === "violet") return light ? "#6A4BD8" : "#9B7BFF"
+        if (name === "amber") return light ? "#A15C00" : "#F5A524"
+        if (name === "rose") return light ? "#C23A61" : "#F06A8D"
+        return light ? "#2F6BEF" : "#5B8CFF"
+    }
+    function previewAccentText() {
+        if (pendingTheme === coreDeck.currentTheme && pendingAccent === coreDeck.currentAccent && customThemeTokens.accentText)
+            return customThemeTokens.accentText
+        var light = pendingPalette.light
+        if (pendingAccent === "teal") return light ? "#0E8577" : "#72D9CD"
+        if (pendingAccent === "violet") return light ? "#6A4BD8" : "#B9A5FF"
+        if (pendingAccent === "amber") return light ? "#A15C00" : "#FFC15C"
+        if (pendingAccent === "rose") return light ? "#C23A61" : "#FFA0B6"
+        return light ? "#2556CC" : "#8FB0FF"
+    }
+    function previewAccentSoft() {
+        if (pendingTheme === coreDeck.currentTheme && pendingAccent === coreDeck.currentAccent && customThemeTokens.accentSoft)
+            return customThemeTokens.accentSoft
+        if (pendingAccent === "teal") return pendingPalette.light ? "#E3F6F3" : (pendingTheme === "midnight-navy" ? "#153B3A" : "#12332F")
+        if (pendingAccent === "violet") return pendingPalette.light ? "#F0EBFF" : (pendingTheme === "midnight-navy" ? "#30264D" : "#29213F")
+        if (pendingAccent === "amber") return pendingPalette.light ? "#FFF3DF" : (pendingTheme === "midnight-navy" ? "#3B301E" : "#332817")
+        if (pendingAccent === "rose") return pendingPalette.light ? "#FDEBF0" : (pendingTheme === "midnight-navy" ? "#3C2535" : "#3A202B")
+        return pendingPalette.light ? "#EAF0FF" : (pendingTheme === "midnight-navy" ? "#203253" : "#1B2740")
+    }
+    function previewOnAccent() {
+        if (pendingTheme === coreDeck.currentTheme && pendingAccent === coreDeck.currentAccent && customThemeTokens.onAccent)
+            return customThemeTokens.onAccent
+        return pendingPalette.light ? "#FFFFFF" : (pendingTheme === "oled-black" ? "#000000" : (pendingTheme === "midnight-navy" ? "#0F1A2B" : "#0B0E13"))
+    }
     readonly property bool navyTheme: coreDeck.currentTheme === "midnight-navy"
     readonly property bool oledTheme: coreDeck.currentTheme === "oled-black"
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
@@ -424,35 +494,35 @@ Item {
     }
     function themeTokensJson() {
         return JSON.stringify({
-            theme: coreDeck.currentTheme,
-            accent: coreDeck.currentAccent,
+            theme: pendingTheme,
+            accent: pendingAccent,
             density: coreDeck.appSettings.density,
             uiFont: coreDeck.appSettings.uiFont,
             codeFont: coreDeck.appSettings.codeFont,
             cornerRadius: coreDeck.appSettings.cornerRadius,
             uiScale: coreDeck.appSettings.uiScale,
             tokens: {
-                background: page,
-                panel: panel,
-                surface: card,
-                secondarySurface: surface2,
-                border: line,
-                borderStrong: borderStrong,
-                text: textPrimary,
-                secondaryText: textSecondary,
-                muted: textMuted,
-                accentText: accentText,
-                onAccent: onAccent,
-                success: success,
-                successSoft: successSoft,
-                warning: warn,
-                warningSoft: warningSoft,
-                danger: danger,
-                dangerSoft: dangerSoft,
-                sunken: sunken,
-                amber: amber,
-                accentSoft: accentSoft,
-                accentRing: accentRing
+                background: String(pendingPalette.background),
+                panel: String(pendingPalette.panel),
+                surface: String(pendingPalette.surface),
+                secondarySurface: String(pendingPalette.secondarySurface),
+                border: String(pendingPalette.border),
+                borderStrong: String(pendingPalette.borderStrong),
+                text: String(pendingPalette.text),
+                secondaryText: String(pendingPalette.secondaryText),
+                muted: String(pendingPalette.muted),
+                accentText: String(previewAccentText()),
+                onAccent: String(previewOnAccent()),
+                success: String(pendingPalette.success),
+                successSoft: String(pendingPalette.successSoft),
+                warning: String(pendingPalette.warning),
+                warningSoft: String(pendingPalette.warningSoft),
+                danger: String(pendingPalette.danger),
+                dangerSoft: String(pendingPalette.dangerSoft),
+                sunken: String(pendingPalette.sunken),
+                amber: String(pendingPalette.amber),
+                accentSoft: String(previewAccentSoft()),
+                accentRing: String(accentRing)
             }
         }, null, 2)
     }
@@ -1285,7 +1355,7 @@ Item {
                                 Item { Layout.fillWidth: true }
 
                             }
-                            Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: pendingPalette.border }
                             RowLayout {
                                 visible: profileTab === "Manual"
                                 Layout.fillWidth: true
@@ -2397,8 +2467,8 @@ Item {
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                color: card
-                                border.color: line
+                                color: pendingPalette.surface
+                                border.color: pendingPalette.border
                                 radius: window.cardRadius
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -2422,15 +2492,24 @@ Item {
                     anchors.bottomMargin: 28
                     spacing: 16
                     visible: pageName === "Appearance"
+                    onVisibleChanged: if (visible) { pendingTheme = coreDeck.currentTheme; pendingAccent = coreDeck.currentAccent }
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout {
                             spacing: 4
                             Text { text: "Appearance"; color: textPrimary; font.pixelSize: 26; font.bold: true }
-                            Text { text: "Pick a theme and accent. The preview updates live and applies across CoreDeck."; color: textMuted; font.pixelSize: 13 }
+                            Text { text: "Preview your theme and accent here. Apply saves your choice across CoreDeck."; color: textMuted; font.pixelSize: 13 }
                         }
                         Item { Layout.fillWidth: true }
-                        Button { text: "Apply"; highlighted: true; onClicked: coreDeck.setThemeFromUi(coreDeck.currentTheme) }
+                        Button {
+                            text: "Apply"
+                            highlighted: true
+                            enabled: pendingTheme !== coreDeck.currentTheme || pendingAccent !== coreDeck.currentAccent
+                            onClicked: {
+                                coreDeck.setThemeFromUi(pendingTheme)
+                                coreDeck.setAccentFromUi(pendingAccent)
+                            }
+                        }
                     }
                     GridLayout {
                         Layout.fillWidth: true
@@ -2453,18 +2532,17 @@ Item {
                                 rowSpacing: 10
                                 Repeater {
                                     model: [
-                                        {name:"Graphite",value:"graphite",bg:page,surface:card},
+                                        {name:"Graphite",value:"graphite",bg:"#0B0E13",surface:"#12161D"},
                                         {name:"Midnight Navy",value:"midnight-navy",bg:"#0F1A2B",surface:"#18263F"},
                                         {name:"OLED Black",value:"oled-black",bg:"#000000",surface:"#0D0D0F"},
                                         {name:"Paper Light",value:"paper-light",bg:"#F4F6F9",surface:"#FFFFFF"},
-                                        {name:"Sand Light",value:"sand-light",bg:"#F5F1EA",surface:"#FFFDF9"},
-                                        {name:"Follow system",value:"system",bg:coreDeck.systemPrefersLight ? "#F4F6F9" : page,surface:coreDeck.systemPrefersLight ? "#FFFFFF" : card}
+                                        {name:"Sand Light",value:"sand-light",bg:"#F5F1EA",surface:"#FFFDF9"}
                                     ]
                                     delegate: Button {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 100
-                                        highlighted: coreDeck.currentTheme === modelData.value || (modelData.value === "paper-light" && coreDeck.currentTheme === "light")
-                                        onClicked: coreDeck.setThemeFromUi(modelData.value)
+                                        highlighted: pendingTheme === modelData.value || (modelData.value === "paper-light" && pendingTheme === "light")
+                                        onClicked: pendingTheme = modelData.value
                                         contentItem: ColumnLayout {
                                             anchors.fill: parent
                                             anchors.margins: 8
@@ -2475,7 +2553,7 @@ Item {
                                                 radius: 7
                                                 color: modelData.bg
                                                 border.color: line
-                                                Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8; height: 7; radius: 3; color: accent }
+                                                Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8; height: 7; radius: 3; color: window.previewAccentFor(window.pendingAccent) }
                                                 Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 8; height: 20; radius: 4; color: modelData.surface }
                                             }
                                             Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
@@ -2483,22 +2561,27 @@ Item {
                                     }
                                 }
                             }
+                            CheckBox {
+                                text: "Follow system light/dark setting"
+                                checked: pendingTheme === "system"
+                                onToggled: pendingTheme = checked ? "system" : (coreDeck.systemPrefersLight ? "paper-light" : "graphite")
+                            }
                             Text { text: "ACCENT"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
                             RowLayout {
                                 spacing: 12
                                 Repeater {
                                     model: [
-                                        {name:"blue",color:accent},
-                                        {name:"teal",color:"#22B8A6"},
-                                        {name:"violet",color:"#9B7BFF"},
-                                        {name:"amber",color:amber},
-                                        {name:"rose",color:"#F06A8D"}
+                                        {name:"blue",color:window.previewAccentFor("blue")},
+                                        {name:"teal",color:window.previewAccentFor("teal")},
+                                        {name:"violet",color:window.previewAccentFor("violet")},
+                                        {name:"amber",color:window.previewAccentFor("amber")},
+                                        {name:"rose",color:window.previewAccentFor("rose")}
                                     ]
                                     delegate: Button {
                                         Layout.preferredWidth: 42
                                         Layout.preferredHeight: 42
-                                        onClicked: coreDeck.setAccentFromUi(modelData.name)
-                                        background: Rectangle { radius: width / 2; color: modelData.color; border.width: coreDeck.currentAccent === modelData.name ? 3 : 1; border.color: coreDeck.currentAccent === modelData.name ? textPrimary : line }
+                                        onClicked: pendingAccent = modelData.name
+                                        background: Rectangle { radius: width / 2; color: modelData.color; border.width: pendingAccent === modelData.name ? 3 : 1; border.color: pendingAccent === modelData.name ? textPrimary : line }
                                     }
                                 }
                             }
@@ -2569,8 +2652,8 @@ Item {
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 270
-                                color: panel
-                                border.color: line
+                                color: pendingPalette.panel
+                                border.color: pendingPalette.border
                                 radius: window.cardRadius
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -2580,10 +2663,10 @@ Item {
                                         Layout.preferredHeight: 48
                                         Layout.leftMargin: 14
                                         Layout.rightMargin: 14
-                                        Rectangle { width: 26; height: 26; radius: 7; color: accent; Text { anchors.centerIn: parent; text: "◇"; color: onAccent; font.bold: true } }
-                                        Text { text: "CoreDeck"; color: textPrimary; font.pixelSize: 14; font.bold: true }
+                                        Rectangle { width: 26; height: 26; radius: 7; color: window.previewAccentFor(pendingAccent); Text { anchors.centerIn: parent; text: "◇"; color: window.previewOnAccent(); font.bold: true } }
+                                        Text { text: "CoreDeck"; color: pendingPalette.text; font.pixelSize: 14; font.bold: true }
                                         Item { Layout.fillWidth: true }
-                                        Text { text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " running"; color: textMuted; font.pixelSize: 10 }
+                                        Text { text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " running"; color: pendingPalette.muted; font.pixelSize: 10 }
                                     }
                                     Rectangle { Layout.fillWidth: true; height: 1; color: line }
                                     RowLayout {
@@ -2593,27 +2676,27 @@ Item {
                                         Rectangle {
                                             Layout.preferredWidth: 118
                                             Layout.fillHeight: true
-                                            color: panel
+                                            color: pendingPalette.panel
                                             ColumnLayout {
                                                 anchors.fill: parent
                                                 anchors.margins: 8
-                                                Text { text: "Dashboard"; color: accent; font.pixelSize: 11; font.bold: true }
-                                                Text { text: "Instances"; color: textMuted; font.pixelSize: 10 }
-                                                Text { text: "Profiles"; color: textMuted; font.pixelSize: 10 }
-                                                Text { text: "Logs"; color: textMuted; font.pixelSize: 10 }
+                                                Text { text: "Dashboard"; color: window.previewAccentText(); font.pixelSize: 11; font.bold: true }
+                                                Text { text: "Instances"; color: pendingPalette.muted; font.pixelSize: 10 }
+                                                Text { text: "Profiles"; color: pendingPalette.muted; font.pixelSize: 10 }
+                                                Text { text: "Logs"; color: pendingPalette.muted; font.pixelSize: 10 }
                                             }
                                         }
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
-                                            color: page
+                                            color: pendingPalette.background
                                             ColumnLayout {
                                                 anchors.fill: parent
                                                 anchors.margins: 12
                                                 spacing: 8
-                                                RowLayout { Text { text: coreDeck.selectedInstanceData.name || "Brave"; color: textPrimary; font.pixelSize: 14; font.bold: true } Item { Layout.fillWidth: true } Text { text: "RUNNING"; color: success; font.pixelSize: 9; font.bold: true } }
-                                                Text { text: coreDeck.selectedInstanceData.server || "DE-Frankfurt · VLESS Reality"; color: textMuted; font.pixelSize: 10 }
-                                                Rectangle { Layout.fillWidth: true; height: 2; color: accent }
+                                                RowLayout { Text { text: coreDeck.selectedInstanceData.name || "Brave"; color: pendingPalette.text; font.pixelSize: 14; font.bold: true } Item { Layout.fillWidth: true } Text { text: "RUNNING"; color: pendingPalette.success; font.pixelSize: 9; font.bold: true } }
+                                                Text { text: coreDeck.selectedInstanceData.server || "DE-Frankfurt · VLESS Reality"; color: pendingPalette.muted; font.pixelSize: 10 }
+                                                Rectangle { Layout.fillWidth: true; height: 2; color: window.previewAccentFor(pendingAccent) }
                                                 RowLayout {
                                                     Button { text: "Start"; highlighted: true; enabled: false }
                                                     Button { text: "Restart"; enabled: false }
@@ -2635,7 +2718,7 @@ Item {
                                     spacing: 8
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { text: "THEME TOKENS"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                        Text { text: "THEME TOKENS"; color: pendingPalette.muted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
                                         Item { Layout.fillWidth: true }
                                         Button { text: "Export .json"; onClicked: { themeStatus = ""; themeExportFileDialog.open() } }
                                         Button { text: "Import theme…"; onClicked: { themeStatus = ""; themeImportFileDialog.open() } }
@@ -2651,7 +2734,7 @@ Item {
                                         Layout.fillHeight: true
                                         readOnly: true
                                         wrapMode: TextEdit.NoWrap
-                                        color: textMuted
+                                        color: pendingPalette.muted
                                         font.family: window.codeFontFamily
                                         font.pixelSize: 10
                                         text: window.themeTokensJson()
@@ -3038,9 +3121,11 @@ Item {
         title: "Import CoreDeck theme"
         fileMode: FileDialog.OpenFile
         nameFilters: ["CoreDeck Theme (*.coredeck-theme.json *.json)", "All files (*)"]
-        onAccepted: themeStatus = coreDeck.importThemeFromFile(selectedFile.toString())
-            ? "Theme imported successfully."
-            : "Invalid theme file. Choose a valid CoreDeck theme JSON."
+        onAccepted: {
+            const imported = coreDeck.importThemeFromFile(selectedFile.toString())
+            themeStatus = imported ? "Theme imported successfully." : "Invalid theme file. Choose a valid CoreDeck theme JSON."
+            if (imported) { pendingTheme = coreDeck.currentTheme; pendingAccent = coreDeck.currentAccent }
+        }
     }
     FileDialog {
         id: profileExportFileDialog
