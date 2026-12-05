@@ -732,22 +732,10 @@ Dialog {
                     property int dragStartIndex: index
                     width: ListView.view.width; height: 52; radius: 8
                     color: root.surface2; border.color: root.borderColor
-                    Drag.active: hopDrag.active
+                    Drag.active: hopHandleDrag.active
                     Drag.source: hopRow
                     Drag.hotSpot.x: width / 2
                     Drag.hotSpot.y: height / 2
-                    DragHandler {
-                        id: hopDrag
-                        target: null
-                        onActiveChanged: {
-                            if (active) {
-                                hopRow.dragStartIndex = hopRow.hopIndex
-                                hopRow.Drag.start()
-                            } else {
-                                hopRow.Drag.drop()
-                            }
-                        }
-                    }
                     DropArea {
                         anchors.fill: parent
                         onDropped: function(drag) {
