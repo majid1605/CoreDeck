@@ -68,7 +68,19 @@ Item {
     property string dnsRoutingStatus: coreDeck.dnsRoutingStatus
     property string proxyChainStatus: coreDeck.proxyChainStatus
     property string editingSubscriptionId: ""
-    property string logText: ""
+    property string logsSelectedInstanceId: ""
+    property string logsActiveTab: "Core output"
+    property string logsFilterText: ""
+    property bool logsPaused: false
+    property bool logsFollowTail: true
+    property bool logsTraceEnabled: true
+    property bool logsDebugEnabled: true
+    property bool logsInfoEnabled: true
+    property bool logsWarnEnabled: true
+    property bool logsErrorEnabled: true
+    property string logsRawText: ""
+    property string logsDisplayText: ""
+    property string logsStatus: ""
     property string pendingDeleteSubscriptionId: ""
     property string pendingDeleteServerId: ""
     property string exportingChainProfileId: ""
@@ -89,12 +101,61 @@ Item {
     function backupDataArchive() { backupFileDialog.open() }
     function restoreDataArchive() { restoreFileDialog.open() }
     function openInstanceLogs(id) {
-        var targetId = id || coreDeck.selectedInstanceId
-        if (!targetId) return
-        coreDeck.selectInstanceFromUi(targetId)
+        logsSelectedInstanceId = id || ""
+        logsActiveTab = "Core output"
+        if (logsSelectedInstanceId.length) coreDeck.selectInstanceFromUi(logsSelectedInstanceId)
         pageName = "Logs"
         coreDeck.openPageFromUi(6)
-        logText = coreDeck.instanceLogsFromUi(targetId)
+        refreshLogView()
+    }
+    function refreshLogView() {
+        if (logsActiveTab === "CoreDeck events") {
+            logsRawText = coreDeck.recentEvents
+        } else if (logsSelectedInstanceId.length) {
+            logsRawText = logsActiveTab === "Access log"
+                ? coreDeck.instanceAccessLogsFromUi(logsSelectedInstanceId)
+                : coreDeck.instanceLogsFromUi(logsSelectedInstanceId)
+        } else {
+            var chunks = []
+            for (var i = 0; i < coreDeck.instances.length; ++i) {
+                var instance = coreDeck.instances[i]
+                chunks.push("=== " + instance.name + " ===")
+                chunks.push(logsActiveTab === "Access log"
+                    ? coreDeck.instanceAccessLogsFromUi(instance.id)
+                    : coreDeck.instanceLogsFromUi(instance.id))
+            }
+            logsRawText = chunks.join("\\n")
+        }
+        applyLogFilters()
+    }
+    function applyLogFilters() {
+        var filter = logsFilterText.trim()
+        var matcher = null
+        if (filter.length) {
+            try { matcher = new RegExp(filter, "i") } catch (error) { matcher = null }
+        }
+        var visible = []
+        var lines = logsRawText.split("\\n")
+        for (var i = 0; i < lines.length; ++i) {
+            var line = lines[i]
+            if (filter.length) {
+                if (matcher ? !matcher.test(line) : line.toLowerCase().indexOf(filter.toLowerCase()) < 0)
+                    continue
+            }
+            var levelMatch = line.match(/\\[(TRACE|DEBUG|INFO|WARN|WARNING|ERROR)\\]/i)
+            if (levelMatch) {
+                var level = levelMatch[1].toUpperCase()
+                if (level === "WARNING") level = "WARN"
+                if (level === "TRACE" && !logsTraceEnabled) continue
+                if (level === "DEBUG" && !logsDebugEnabled) continue
+                if (level === "INFO" && !logsInfoEnabled) continue
+                if (level === "WARN" && !logsWarnEnabled) continue
+                if (level === "ERROR" && !logsErrorEnabled) continue
+            }
+            visible.push(line)
+        }
+        logsDisplayText = visible.join("\\n")
+        logsStatus = filter.length && matcher === null ? "Invalid regular expression; using plain-text search." : ""
     }
     function openSubscriptionEditor(id) {
         editingSubscriptionId = id || ""
@@ -359,7 +420,7 @@ Item {
                     }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Logs"
-                        onClicked: window.openInstanceLogs(coreDeck.selectedInstanceId)
+                        onClicked: window.openInstanceLogs("")
                         contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Logs" ? accent : textMuted; font.pixelSize: 15 } Text { text: "Logs"; color: textPrimary; font.pixelSize: 13 } }
                         background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                     }
@@ -1337,29 +1398,94 @@ Item {
                     anchors.margins: 24
                     spacing: 12
                     visible: pageName === "Logs"
+                    onVisibleChanged: if (visible) window.refreshLogView()
                     RowLayout {
-                        Text { text: "Logs"; color: textPrimary; font.pixelSize: 24; font.bold: true }
+                        Layout.fillWidth: true
+                        ColumnLayout {
+                            spacing: 3
+                            Text { text: "Logs"; color: textPrimary; font.pixelSize: 26; font.bold: true }
+                            Text { text: "Core output, access log and CoreDeck events, per Instance."; color: textMuted; font.pixelSize: 12 }
+                        }
                         Item { Layout.fillWidth: true }
+                        Button { text: logsPaused ? "Resume" : "Pause"; onClicked: logsPaused = !logsPaused }
+                        Button { text: "Clear"; onClicked: { logsRawText = ""; logsDisplayText = ""; logsStatus = "" } }
+                        Button { text: "Export .log"; highlighted: true; onClicked: logsExportDialog.open() }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Button { text: "Core output"; highlighted: logsActiveTab === "Core output"; onClicked: { logsActiveTab = "Core output"; window.refreshLogView() } }
+                        Button { text: "Access log"; highlighted: logsActiveTab === "Access log"; onClicked: { logsActiveTab = "Access log"; window.refreshLogView() } }
+                        Button { text: "CoreDeck events"; highlighted: logsActiveTab === "CoreDeck events"; onClicked: { logsActiveTab = "CoreDeck events"; window.refreshLogView() } }
+                        Item { Layout.fillWidth: true }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        TextField {
+                            Layout.fillWidth: true
+                            placeholderText: "Filter text or regex…"
+                            text: logsFilterText
+                            onTextChanged: { logsFilterText = text; window.applyLogFilters() }
+                        }
                         ComboBox {
                             id: logsInstanceSelector
-                            Layout.preferredWidth: 220
-                            model: coreDeck.instances
+                            Layout.preferredWidth: 170
+                            enabled: logsActiveTab !== "CoreDeck events"
+                            model: [{ id: "", name: "All instances" }].concat(coreDeck.instances.map(function(instance) {
+                                return { id: instance.id, name: instance.name }
+                            }))
                             textRole: "name"
                             valueRole: "id"
-                            onActivated: window.openInstanceLogs(currentValue)
-                            Component.onCompleted: currentIndex = coreDeck.instances.findIndex(function(instance) { return instance.id === coreDeck.selectedInstanceId })
+                            currentIndex: logsSelectedInstanceId.length === 0 ? 0 : coreDeck.instances.findIndex(function(instance) {
+                                return instance.id === logsSelectedInstanceId
+                            }) + 1
+                            onActivated: { logsSelectedInstanceId = currentValue; window.refreshLogView() }
                         }
-                        Button { text: "Refresh"; onClicked: logText = coreDeck.instanceLogsFromUi(coreDeck.selectedInstanceId) }
+                        CheckBox { text: "Debug"; checked: logsDebugEnabled; onToggled: { logsDebugEnabled = checked; window.applyLogFilters() } }
+                        CheckBox { text: "Info"; checked: logsInfoEnabled; onToggled: { logsInfoEnabled = checked; window.applyLogFilters() } }
+                        CheckBox { text: "Warning"; checked: logsWarnEnabled; onToggled: { logsWarnEnabled = checked; window.applyLogFilters() } }
+                        CheckBox { text: "Error"; checked: logsErrorEnabled; onToggled: { logsErrorEnabled = checked; window.applyLogFilters() } }
                     }
-                    TextArea {
+                    Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        readOnly: true
-                        selectByMouse: true
-                        wrapMode: TextEdit.NoWrap
-                        text: coreDeck.recentEvents
-                        color: textPrimary
-                        background: Rectangle { color: card; border.color: line; radius: 5 }
+                        color: card
+                        border.color: line
+                        radius: 10
+                        clip: true
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 6
+                            TextArea {
+                                id: logsOutput
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.NoWrap
+                                text: logsDisplayText
+                                color: textPrimary
+                                font.family: "JetBrains Mono"
+                                font.pixelSize: 11
+                                background: Rectangle { color: sunken; radius: 6 }
+                                onTextChanged: if (logsFollowTail) cursorPosition = length
+                            }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: (logsDisplayText.length ? logsDisplayText.split("\\n").length : 0) + " lines shown · buffer 5,000 lines"
+                                    color: textMuted
+                                    font.family: "JetBrains Mono"
+                                    font.pixelSize: 10
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text { visible: logsStatus.length > 0; text: logsStatus; color: warn; font.pixelSize: 10 }
+                                Text { text: logsPaused ? "Ⅱ paused" : "● following tail"; color: logsPaused ? warn : success; font.family: "JetBrains Mono"; font.pixelSize: 10 }
+                            }
+                        }
                     }
                 }
                 ColumnLayout {
@@ -1822,6 +1948,17 @@ Item {
                         }
                     }
                 }
+    FileDialog {
+        id: logsExportDialog
+        title: "Export logs"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "log"
+        nameFilters: ["Log files (*.log)", "Text files (*.txt)"]
+        onAccepted: {
+            var saved = coreDeck.saveTextFileFromUi(window.logsDisplayText, selectedFile.toString())
+            window.logsStatus = saved ? "Log exported." : "Log export failed."
+        }
+    }
     Dialog {
         id: subscriptionEditorDialog
         modal: true
@@ -2137,6 +2274,13 @@ Item {
     }
     Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 8; height: 8; color: "transparent"; z: 101
         MouseArea { anchors.fill: parent; cursorShape: Qt.SizeFDiagCursor; onPressed: coreDeck.startWindowResize(7) }
+    }
+    Timer {
+        id: logsRefreshTimer
+        interval: 2000
+        repeat: true
+        running: pageName === "Logs" && !logsPaused
+        onTriggered: window.refreshLogView()
     }
     Timer {
         interval: 1000
