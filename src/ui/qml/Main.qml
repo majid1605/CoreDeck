@@ -655,7 +655,7 @@ Item {
                         spacing: 12
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 760
+                            Layout.preferredWidth: 2
                             Layout.preferredHeight: 250
                             radius: 12
                             color: card
@@ -699,7 +699,7 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 380
+                            Layout.preferredWidth: 1
                             Layout.preferredHeight: 250
                             radius: 12
                             color: card
@@ -1466,7 +1466,7 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 92
+                            Layout.preferredHeight: 86
                             color: card; border.color: line; radius: 10
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 6
@@ -1476,7 +1476,7 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 92
+                            Layout.preferredHeight: 86
                             color: card; border.color: line; radius: 10
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 6
@@ -1486,7 +1486,7 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 92
+                            Layout.preferredHeight: 86
                             color: card; border.color: line; radius: 10
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 6
