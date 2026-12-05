@@ -151,6 +151,15 @@ private slots:
     }
 
 
+    void appearancePreviewUsesDesignTokenSurfaces() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("name:\"Graphite\",value:\"graphite\",bg:page,surface:card")));
+        QVERIFY(source.contains(QStringLiteral("bg:\"#0F1A2B\",surface:\"#18263F\"")));
+        QVERIFY(source.contains(QStringLiteral("modelData.value === \"paper-light\" && coreDeck.currentTheme === \"light\"")));
+    }
+
     void appearanceSupportsThemeImportAndExport() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));

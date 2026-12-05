@@ -2369,17 +2369,17 @@ Item {
                                 rowSpacing: 10
                                 Repeater {
                                     model: [
-                                        {name:"Graphite",value:"graphite",bg:page,surface:textPrimary},
-                                        {name:"Midnight Navy",value:"midnight-navy",bg:"#0B1422",surface:"#18263F"},
+                                        {name:"Graphite",value:"graphite",bg:page,surface:card},
+                                        {name:"Midnight Navy",value:"midnight-navy",bg:"#0F1A2B",surface:"#18263F"},
                                         {name:"OLED Black",value:"oled-black",bg:"#000000",surface:"#0D0D0F"},
                                         {name:"Paper Light",value:"paper-light",bg:"#F4F6F9",surface:"#FFFFFF"},
                                         {name:"Sand Light",value:"sand-light",bg:"#F5F1EA",surface:"#FFFDF9"},
-                                        {name:"Follow system",value:"system",bg:coreDeck.systemPrefersLight ? "#F4F6F9" : page,surface:coreDeck.systemPrefersLight ? "#FFFFFF" : textPrimary}
+                                        {name:"Follow system",value:"system",bg:coreDeck.systemPrefersLight ? "#F4F6F9" : page,surface:coreDeck.systemPrefersLight ? "#FFFFFF" : card}
                                     ]
                                     delegate: Button {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 100
-                                        highlighted: coreDeck.currentTheme === modelData.value
+                                        highlighted: coreDeck.currentTheme === modelData.value || (modelData.value === "paper-light" && coreDeck.currentTheme === "light")
                                         onClicked: coreDeck.setThemeFromUi(modelData.value)
                                         contentItem: ColumnLayout {
                                             anchors.fill: parent
