@@ -4809,7 +4809,17 @@ void MainWindow::refreshProfileSubscriptionsFromUi() {
 QVariantList MainWindow::selectedProfileServers() const {
     QVariantList result;
     if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return result;
-    for (const auto& server : profileRepository_->servers(qmlSelectedProfileId_)) {
+    const auto profileServers=profileRepository_->servers(qmlSelectedProfileId_);
+    QSet<QUuid> chainDependencies,dialerDependencies;
+    for(const auto& server:profileServers){
+        const auto settings=QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+        if(server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+            for(const auto& value:settings.value(QStringLiteral("serverIds")).toArray())chainDependencies.insert(QUuid(value.toString()));
+        }else{
+            for(const auto& value:settings.value(QStringLiteral("dialerServerIds")).toArray())dialerDependencies.insert(QUuid(value.toString()));
+        }
+    }
+    for (const auto& server : profileServers) {
         QVariantMap item;
         item.insert(QStringLiteral("id"), server.id.toString(QUuid::WithoutBraces));
         item.insert(QStringLiteral("name"), server.name);
@@ -4819,6 +4829,8 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("enabled"), server.enabled);
         item.insert(QStringLiteral("pinned"), server.pinned);
         item.insert(QStringLiteral("chain"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0);
+        item.insert(QStringLiteral("isChainDependency"),chainDependencies.contains(server.id));
+        item.insert(QStringLiteral("isDialerDependency"),dialerDependencies.contains(server.id));
         item.insert(QStringLiteral("subscription"), !server.subscriptionId.isNull());
         item.insert(QStringLiteral("subscriptionId"), server.subscriptionId.toString(QUuid::WithoutBraces));
         const QJsonObject protocolSettings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
