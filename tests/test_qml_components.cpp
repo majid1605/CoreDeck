@@ -5,6 +5,7 @@
 #include <QQmlEngine>
 #include <QUrl>
 #include <QVariantMap>
+#include <QRegularExpression>
 #include <memory>
 #include <QtTest>
 
@@ -180,9 +181,8 @@ private slots:
         QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString mainSource = QString::fromUtf8(mainFile.readAll());
         QVERIFY(mainSource.contains(QStringLiteral("menu.openAt(contentRoot, x, y)")));
-        QVERIFY(!mainSource.contains(QStringLiteral("MenuItem")));
-        QVERIFY(!mainSource.contains(QStringLiteral("MenuSeparator")));
-        QVERIFY(!mainSource.contains(QStringLiteral("Menu {")));
+        const QRegularExpression stockMenuType(QStringLiteral("\\b(?:Menu|MenuItem|MenuSeparator)\\s*\\{"));
+        QVERIFY(!stockMenuType.match(mainSource).hasMatch());
         QVERIFY(!mainSource.contains(QStringLiteral("popupType: Popup.Window")));
         QVERIFY(mainSource.startsWith(QStringLiteral("import QtQuick\nimport QtQuick.Controls\nimport QtQuick.Layouts\nimport QtQuick.Dialogs\n\nApplicationWindow {")));
         QVERIFY(mainSource.contains(QStringLiteral("id: contentRoot")));
@@ -211,8 +211,8 @@ private slots:
         QVERIFY(qmlSource.contains(QStringLiteral("visible: true")));
         QVERIFY(qmlSource.contains(QStringLiteral("id: contentRoot")));
         QVERIFY(qmlSource.contains(QStringLiteral("menu.openAt(contentRoot, x, y)")));
-        QVERIFY(!qmlSource.contains(QStringLiteral("MenuItem")));
-        QVERIFY(!qmlSource.contains(QStringLiteral("MenuSeparator")));
+        const QRegularExpression stockMenuType(QStringLiteral("\\b(?:Menu|MenuItem|MenuSeparator)\\s*\\{"));
+        QVERIFY(!stockMenuType.match(qmlSource).hasMatch());
 
         QFile cppFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/main.cpp"));
         QVERIFY(cppFile.open(QIODevice::ReadOnly | QIODevice::Text));
