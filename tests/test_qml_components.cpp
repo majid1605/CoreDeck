@@ -1,4 +1,6 @@
 #include <QGuiApplication>
+#include <QFile>
+#include <QVector>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QUrl>
@@ -15,7 +17,98 @@ private:
                                    QStringLiteral("/src/ui/qml/") + name);
     }
 
+
+    static QVector<QVector<int>> pageParentStacks(const QString& source, bool* balanced) {
+        enum class State { Code, String, LineComment, BlockComment };
+        State state = State::Code;
+        QChar quote;
+        bool escaped = false;
+        bool ok = true;
+        int line = 1;
+        QString lineText;
+        QVector<int> stack;
+        QVector<QVector<int>> parents;
+
+        for (qsizetype i = 0; i < source.size(); ++i) {
+            const QChar ch = source.at(i);
+            const QChar next = i + 1 < source.size() ? source.at(i + 1) : QChar();
+
+            if (ch == QLatin1Char('\n')) {
+                if (lineText.contains(QStringLiteral("visible: pageName ==="))) {
+                    QVector<int> parent = stack;
+                    if (!parent.isEmpty()) parent.removeLast();
+                    parents.append(parent);
+                }
+                lineText.clear();
+                ++line;
+                if (state == State::LineComment) state = State::Code;
+                continue;
+            }
+            lineText.append(ch);
+
+            if (state == State::LineComment) continue;
+            if (state == State::BlockComment) {
+                if (ch == QLatin1Char('*') && next == QLatin1Char('/')) {
+                    state = State::Code;
+                    lineText.append(next);
+                    ++i;
+                }
+                continue;
+            }
+            if (state == State::String) {
+                if (escaped) { escaped = false; continue; }
+                if (ch == QLatin1Char('\\')) { escaped = true; continue; }
+                if (ch == quote) state = State::Code;
+                continue;
+            }
+            if (ch == QLatin1Char('/') && next == QLatin1Char('/')) {
+                state = State::LineComment;
+                lineText.append(next);
+                ++i;
+                continue;
+            }
+            if (ch == QLatin1Char('/') && next == QLatin1Char('*')) {
+                state = State::BlockComment;
+                lineText.append(next);
+                ++i;
+                continue;
+            }
+            if (ch == QLatin1Char('"') || ch == QLatin1Char('\'')) {
+                state = State::String;
+                quote = ch;
+                continue;
+            }
+            if (ch == QLatin1Char('{')) stack.append(line);
+            if (ch == QLatin1Char('}')) {
+                if (stack.isEmpty()) ok = false;
+                else stack.removeLast();
+            }
+        }
+
+        if (lineText.contains(QStringLiteral("visible: pageName ==="))) {
+            QVector<int> parent = stack;
+            if (!parent.isEmpty()) parent.removeLast();
+            parents.append(parent);
+        }
+        if (!stack.isEmpty()) ok = false;
+        if (balanced) *balanced = ok;
+        return parents;
+    }
+
 private slots:
+    void mainPageRootsShareContentContainer() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        bool balanced = false;
+        const auto parents = pageParentStacks(QString::fromUtf8(file.readAll()), &balanced);
+        QVERIFY2(balanced, "Main.qml contains unmatched layout braces");
+        QCOMPARE(parents.size(), 9);
+        QVERIFY(!parents.isEmpty());
+        for (int i = 1; i < parents.size(); ++i)
+            QVERIFY2(parents.at(i) == parents.first(),
+                     "All top-level pages must be siblings in the same content container");
+    }
+
     void mainWindowQmlParses() {
         QQmlEngine engine;
         QQmlComponent component(&engine, qmlFile(QStringLiteral("Main.qml")));
