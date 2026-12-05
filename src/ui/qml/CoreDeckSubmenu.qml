@@ -4,6 +4,7 @@ import QtQuick.Controls
 Item {
     id: root
     property string title: ""
+    property var popupLayer: parent ? parent.popupLayer : null
     property string sourceProfileId: ""
     property string sourceServerId: ""
     property color menuSurface: parent && parent.menuSurface ? parent.menuSurface : "#12161D"
@@ -25,10 +26,10 @@ Item {
 
     function openSubmenu() {
         if (!enabled) return
-        const overlay = Overlay.overlay
-        if (!overlay) return
-        const topLeft = root.mapToItem(overlay, 0, 0)
-        const rightPoint = root.mapToItem(overlay, root.width + 3, 0)
+        const layer = root.popupLayer
+        if (!layer) return
+        const topLeft = root.mapToItem(layer, 0, 0)
+        const rightPoint = root.mapToItem(layer, root.width + 3, 0)
         const edge = 8
         const submenuWidth = submenuMenu.width
         const submenuHeight = submenuMenu.implicitHeight
@@ -36,10 +37,10 @@ Item {
         let x = rtl ? topLeft.x - submenuWidth - 3 : rightPoint.x
         if (rtl && x < edge)
             x = rightPoint.x
-        else if (!rtl && x + submenuWidth > overlay.width - edge)
+        else if (!rtl && x + submenuWidth > layer.width - edge)
             x = topLeft.x - submenuWidth - 3
-        submenuMenu.x = Math.round(Math.max(edge, Math.min(x, overlay.width - submenuWidth - edge)))
-        submenuMenu.y = Math.round(Math.max(edge, Math.min(topLeft.y, overlay.height - submenuHeight - edge)))
+        submenuMenu.x = Math.round(Math.max(edge, Math.min(x, layer.width - submenuWidth - edge)))
+        submenuMenu.y = Math.round(Math.max(edge, Math.min(topLeft.y, layer.height - submenuHeight - edge)))
         submenuMenu.open()
     }
 
@@ -52,6 +53,7 @@ Item {
         id: submenuMenu
         title: root.title
         parentMenu: root.parent ? root.parent.ownerMenu : null
+        popupLayer: root.popupLayer
         menuSurface: root.menuSurface
         menuBorder: root.menuBorder
         menuText: root.menuText
