@@ -26,12 +26,12 @@ ItemDelegate {
         color: control.active ? control.accentBackground
                               : (control.hovered ? control.hoverBackground : "transparent")
         border.width: control.active ? 1 : 0
-        border.color: control.active ? Qt.alpha(control.palette.highlight, 0.38) : "transparent"
+        border.color: control.active ? control.activeBorder : "transparent"
         Rectangle {
             visible: control.active
             width: 3
             radius: 2
-            color: control.palette.highlight
+            color: control.accentColor
             anchors.left: parent.left
             anchors.leftMargin: 1
             anchors.verticalCenter: parent.verticalCenter
@@ -44,7 +44,7 @@ ItemDelegate {
         Item { width: 5 }
         Text {
             text: control.glyph
-            color: control.active ? control.palette.highlight : control.mutedText
+            color: control.active ? control.accentColor : control.mutedText
             font.pixelSize: 16
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
@@ -57,12 +57,6 @@ ItemDelegate {
             font.weight: control.active ? Font.DemiBold : Font.Medium
             elide: Text.ElideRight
             Layout.fillWidth: true
-        }
-        Text {
-            visible: control.countText.length > 0
-            text: control.countText
-            color: control.active ? control.palette.highlight : control.palette.mid
-            font.pixelSize: 11
         }
         Item { width: 4 }
     }

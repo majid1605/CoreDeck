@@ -548,7 +548,22 @@ Item {
                             if (coreDeck.profiles.length > 0) { pageName = "Profile"; coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) }
                         }
                         contentItem: RowLayout { spacing: 10; Text { text: "▱"; color: pageName === "Profile" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Profiles & Servers"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.profiles.length; color: textMuted; font.pixelSize: 11 } Text { text: profilesExpanded ? "▾" : "›"; color: textMuted } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle {
+                            radius: 8
+                            color: highlighted ? accentSoft : (parent.hovered ? surface2 : "transparent")
+                            border.width: highlighted ? 1 : 0
+                            border.color: highlighted ? accentRing : "transparent"
+                            Rectangle {
+                                visible: highlighted
+                                width: 3
+                                radius: 2
+                                color: accent
+                                anchors.left: parent.left
+                                anchors.leftMargin: 1
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: 20
+                            }
+                        }
                         Menu {
                             id: profilesSectionMenu
                             popupType: Popup.Window
