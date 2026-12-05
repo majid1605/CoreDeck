@@ -23,6 +23,7 @@ Popup {
     padding: 6
     margins: 8
     width: 236
+    implicitWidth: 236
     contentWidth: width - leftPadding - rightPadding
     contentHeight: menuColumn.implicitHeight
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
