@@ -689,6 +689,8 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
         QString protocol;
         QString address;
         quint16 port{0};
+        int sortOrder{0};
+        int pinnedOrder{0};
         QJsonObject settings;
         bool enabled{true};
         bool pinned{false};
@@ -717,6 +719,8 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
         }
         definition.enabled=object.value(QStringLiteral("enabled")).toBool(true);
         definition.pinned=object.value(QStringLiteral("pinned")).toBool(false);
+        definition.sortOrder=qMax(0,object.value(QStringLiteral("sortOrder")).toInt(static_cast<int>(definitions.size())));
+        definition.pinnedOrder=qMax(0,object.value(QStringLiteral("pinnedOrder")).toInt(static_cast<int>(definitions.size())));
         definitionIndex.insert(definition.sourceId,definitions.size());
         definitions.append(definition);
     }
@@ -751,8 +755,6 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
     QHash<QUuid,QUuid> mappedIds;
     for(const auto& definition:definitions)mappedIds.insert(definition.sourceId,QUuid::createUuid());
     QSet<QString> usedServerNames;
-    int nextSortOrder=0;
-    int nextPinnedOrder=0;
     for(int pass=0;pass<2;++pass){
         for(const auto& definition:definitions){
             const bool isChain=definition.protocol==QStringLiteral("chain");
@@ -781,8 +783,8 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
             server.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
             server.enabled=definition.enabled;
             server.pinned=definition.pinned;
-            server.sortOrder=nextSortOrder++;
-            server.pinnedOrder=server.pinned?nextPinnedOrder++:0;
+            server.sortOrder=definition.sortOrder;
+            server.pinnedOrder=server.pinned?definition.pinnedOrder:0;
             if(!saveServer(server)){
                 lastError_=QStringLiteral("Cannot import Server '%1': %2").arg(server.name,lastError_);return false;
             }
