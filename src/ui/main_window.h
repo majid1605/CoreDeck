@@ -92,7 +92,7 @@ public:
     Q_INVOKABLE bool toggleServerEnabledFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE bool moveServerFromUi(const QString& profileId, const QString& serverId, int direction);
     Q_INVOKABLE bool moveServerToProfileFromUi(const QString& profileId, const QString& serverId, const QString& targetProfileId);
-    Q_INVOKABLE bool assignServerToInstanceFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE bool assignServerToInstanceFromUi(const QString& profileId, const QString& serverId, const QString& instanceId);
     Q_INVOKABLE void copyServerToClipboardFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void testServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE bool saveChainFromUi(const QString& name, const QVariantList& orderedHopIds, const QString& chainId);
