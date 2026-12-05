@@ -507,7 +507,7 @@ private slots:
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString source = QString::fromUtf8(file.readAll());
-        const int profileStart = source.indexOf(QStringLiteral("visible: pageName === \"Profiles\""));
+        const int profileStart = source.indexOf(QStringLiteral("visible: pageName === \"Profile\""));
         const int appearanceStart = source.indexOf(QStringLiteral("visible: pageName === \"Appearance\""));
         QVERIFY(profileStart >= 0);
         QVERIFY(appearanceStart > profileStart);
