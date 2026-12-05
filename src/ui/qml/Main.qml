@@ -1388,7 +1388,6 @@ Item {
                                     }
                                 }
                                 CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                                    popupType: Popup.Window
                                     id: profileCardMenu
                                     MenuItem { text: "Open Profile"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
                                     MenuItem {
@@ -1639,7 +1638,6 @@ Item {
                                         }
                                     }
                                     CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                                popupType: Popup.Window
                                         id: serverMenu
                                         MenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
                                         MenuItem { text: "Duplicate server"; enabled: !modelData.subscription; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
@@ -1650,7 +1648,6 @@ Item {
                                         }
                                         MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                                    popupType: Popup.Window
                                     id: assignServerToInstanceMenu
                                     title: "Assign to Instance"
                                     property string sourceProfileId: coreDeck.selectedProfileId
@@ -1673,7 +1670,6 @@ Item {
                                         MenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
                                         MenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
                                         CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                                            popupType: Popup.Window
                                             id: moveServerToProfileMenu
                                             title: "Move to profile"
                                             enabled: !modelData.subscription && !modelData.chain && !modelData.hasDialerRoute && !modelData.isChainDependency && !modelData.isDialerDependency && !modelData.isAssignedToInstance
@@ -1785,7 +1781,6 @@ Item {
                         }
                     }
                     CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                                popupType: Popup.Window
                         id: profileContextMenu
                         MenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
                         MenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
