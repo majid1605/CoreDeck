@@ -398,6 +398,18 @@ private slots:
         QVERIFY(source.contains(QStringLiteral("root.instanceData.server || \"—\"")));
     }
 
+    void editorDialogsReceiveImportedCustomThemeTokens() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("customThemeTokens: window.customThemeTokens")));
+        QFile dialogFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ServerEditorDialog.qml"));
+        QVERIFY(dialogFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString dialogSource = QString::fromUtf8(dialogFile.readAll());
+        QVERIFY(dialogSource.contains(QStringLiteral("root.customThemeTokens.surface")));
+        QVERIFY(dialogSource.contains(QStringLiteral("root.customThemeTokens.accentSoft")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)

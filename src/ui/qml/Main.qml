@@ -3190,9 +3190,9 @@ Item {
             onRejected: profileEditorDialog.reject()
         }
     }
-    LocalHopDialog { id: localHopPopup; uiScaleFactor: window.uiScaleFactor; cardRadius: window.cardRadius }
-    ImportServersDialog { id: importServersDialog; codeFontFamily: window.codeFontFamily; uiScaleFactor: window.uiScaleFactor; cardRadius: window.cardRadius }
-    ServerEditorDialog { id: serverEditorDialog; localHopDialog: localHopPopup; codeFontFamily: window.codeFontFamily; uiScaleFactor: window.uiScaleFactor; cardRadius: window.cardRadius; onImportRequested: Qt.callLater(function() { importServersDialog.openForCreate() }) }
+    LocalHopDialog { id: localHopPopup; uiScaleFactor: window.uiScaleFactor; cardRadius: window.cardRadius; customThemeTokens: window.customThemeTokens }
+    ImportServersDialog { id: importServersDialog; codeFontFamily: window.codeFontFamily; uiScaleFactor: window.uiScaleFactor; cardRadius: window.cardRadius; customThemeTokens: window.customThemeTokens }
+    ServerEditorDialog { id: serverEditorDialog; localHopDialog: localHopPopup; codeFontFamily: window.codeFontFamily; uiScaleFactor: window.uiScaleFactor; cardRadius: window.cardRadius; customThemeTokens: window.customThemeTokens; onImportRequested: Qt.callLater(function() { importServersDialog.openForCreate() }) }
     Connections {
         target: coreDeck
         function onUiDataChanged() {

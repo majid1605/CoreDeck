@@ -8,6 +8,7 @@ Dialog {
     anchors.centerIn: Overlay.overlay
     property real uiScaleFactor: 1
     property int cardRadius: 12
+    property var customThemeTokens: ({})
     property string codeFontFamily: "monospace"
     width: Math.min(920 * uiScaleFactor, parent ? parent.width - 40 : 920 * uiScaleFactor)
     height: Math.min(820 * uiScaleFactor, parent ? parent.height - 40 : 820 * uiScaleFactor)
@@ -26,12 +27,12 @@ Dialog {
     readonly property bool chainType: protocol === "chain"
     readonly property bool chainStepVisible: chainType ? currentStep === 2 : currentStep === 3
     property string chainMode: "Direct"
-    readonly property color surface: navyTheme ? "#18263F" : (oledTheme ? "#0D0D0F" : (lightTheme ? "#FFFFFF" : "#12161D"))
-    readonly property color surface2: navyTheme ? "#1E2D49" : (oledTheme ? "#141418" : (lightTheme ? "#F0F2F5" : "#171C24"))
-    readonly property color borderColor: navyTheme ? "#2A3A57" : (oledTheme ? "#1F1F24" : (lightTheme ? "#E1E5EB" : "#222934"))
-    readonly property color primaryText: navyTheme ? "#E8EEF8" : (oledTheme ? "#F2F2F2" : (lightTheme ? "#12161D" : "#E6EAF0"))
-    readonly property color secondaryText: navyTheme ? "#C0CBDD" : (oledTheme ? "#B8B8C0" : (lightTheme ? "#3B4350" : "#B4BCC8"))
-    readonly property color mutedText: navyTheme ? "#94A3BB" : (oledTheme ? "#8E8E96" : (lightTheme ? "#5E6875" : "#8B95A3"))
+    readonly property color surface: root.customThemeTokens.surface || (navyTheme ? "#18263F" : (oledTheme ? "#0D0D0F" : (lightTheme ? "#FFFFFF" : "#12161D")))
+    readonly property color surface2: root.customThemeTokens.secondarySurface || (navyTheme ? "#1E2D49" : (oledTheme ? "#141418" : (lightTheme ? "#F0F2F5" : "#171C24")))
+    readonly property color borderColor: root.customThemeTokens.border || (navyTheme ? "#2A3A57" : (oledTheme ? "#1F1F24" : (lightTheme ? "#E1E5EB" : "#222934")))
+    readonly property color primaryText: root.customThemeTokens.text || (navyTheme ? "#E8EEF8" : (oledTheme ? "#F2F2F2" : (lightTheme ? "#12161D" : "#E6EAF0")))
+    readonly property color secondaryText: root.customThemeTokens.secondaryText || (navyTheme ? "#C0CBDD" : (oledTheme ? "#B8B8C0" : (lightTheme ? "#3B4350" : "#B4BCC8")))
+    readonly property color mutedText: root.customThemeTokens.muted || (navyTheme ? "#94A3BB" : (oledTheme ? "#8E8E96" : (lightTheme ? "#5E6875" : "#8B95A3")))
     readonly property color accent: {
         if (coreDeck.currentAccent === "teal") return lightTheme ? "#0E8577" : "#22B8A6"
         if (coreDeck.currentAccent === "violet") return lightTheme ? "#6A4BD8" : "#9B7BFF"
@@ -39,8 +40,8 @@ Dialog {
         if (coreDeck.currentAccent === "rose") return lightTheme ? "#C23A61" : "#F06A8D"
         return lightTheme ? "#2F6BEF" : "#5B8CFF"
     }
-    readonly property color onAccent: lightTheme ? "#FFFFFF" : (oledTheme ? "#000000" : (navyTheme ? "#0F1A2B" : "#0B0E13"))
-    readonly property color accentSoft: {
+    readonly property color onAccent: root.customThemeTokens.onAccent || (lightTheme ? "#FFFFFF" : (oledTheme ? "#000000" : (navyTheme ? "#0F1A2B" : "#0B0E13")))
+    readonly property color accentSoft: root.customThemeTokens.accentSoft || {
         if (coreDeck.currentAccent === "teal") return lightTheme ? "#E3F6F3" : "#12332F"
         if (coreDeck.currentAccent === "violet") return lightTheme ? "#F0EBFF" : "#29213F"
         if (coreDeck.currentAccent === "amber") return lightTheme ? "#FFF3DF" : "#332817"
@@ -48,9 +49,9 @@ Dialog {
         return lightTheme ? "#EAF0FF" : "#1B2740"
     }
     readonly property color warn: lightTheme ? "#A15C00" : "#F5A524"
-    readonly property color warnSoft: navyTheme ? "#3A2D1C" : (oledTheme ? "#2C2113" : (lightTheme ? "#FFF3DF" : "#332817"))
+    readonly property color warnSoft: root.customThemeTokens.warningSoft || (navyTheme ? "#3A2D1C" : (oledTheme ? "#2C2113" : (lightTheme ? "#FFF3DF" : "#332817")))
     readonly property color danger: lightTheme ? "#C9302C" : "#F26D6D"
-    readonly property color codeSurface: navyTheme ? "#0F1A2B" : (oledTheme ? "#000000" : (lightTheme ? "#F7F8FA" : "#0A0D12"))
+    readonly property color codeSurface: root.customThemeTokens.sunken || (navyTheme ? "#0F1A2B" : (oledTheme ? "#000000" : (lightTheme ? "#F7F8FA" : "#0A0D12")))
 
     function templateFor(type) {
         switch (type) {
