@@ -284,6 +284,22 @@ Item {
                         onClicked: { instancesExpanded = !instancesExpanded; pageName = "Instances"; coreDeck.openPageFromUi(1) }
                         contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Instances" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Instances"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.instances.length; color: textMuted; font.pixelSize: 11 } Text { text: instancesExpanded ? "▾" : "›"; color: textMuted } }
                         background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        Menu {
+                            id: instancesSectionMenu
+                            popupType: Popup.Item
+                            MenuItem { text: "New Instance…"; onTriggered: coreDeck.addInstanceFromUi() }
+                            MenuItem { text: "Start All"; onTriggered: coreDeck.startAllFromUi() }
+                            MenuItem { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() }
+                            MenuItem { text: "Open Instances"; onTriggered: { pageName = "Instances"; coreDeck.openPageFromUi(1) } }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.RightButton
+                            onClicked: {
+                                var p = mapToItem(window, mouse.x, mouse.y)
+                                instancesSectionMenu.popup(window, p.x, p.y)
+                            }
+                        }
                     }
                     Repeater {
                         model: instancesExpanded ? coreDeck.instances : []
@@ -338,6 +354,23 @@ Item {
                         }
                         contentItem: RowLayout { spacing: 10; Text { text: "▱"; color: pageName === "Profile" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Profiles & Servers"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.profiles.length; color: textMuted; font.pixelSize: 11 } Text { text: profilesExpanded ? "▾" : "›"; color: textMuted } }
                         background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        Menu {
+                            id: profilesSectionMenu
+                            popupType: Popup.Item
+                            MenuItem { text: "New Profile…"; onTriggered: window.createProfile() }
+                            MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
+                            MenuItem { text: "Export Selected Profile…"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
+                            MenuItem { text: "Test All Servers"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+                            MenuItem { text: "Open Profiles"; onTriggered: { pageName = "Profile"; profilesExpanded = true; if (coreDeck.profiles.length > 0) coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) } }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.RightButton
+                            onClicked: {
+                                var p = mapToItem(window, mouse.x, mouse.y)
+                                profilesSectionMenu.popup(window, p.x, p.y)
+                            }
+                        }
                     }
                     Repeater {
                         model: profilesExpanded ? coreDeck.profiles : []
