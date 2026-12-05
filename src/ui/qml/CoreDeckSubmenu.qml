@@ -19,6 +19,31 @@ Item {
     height: implicitHeight
     width: parent ? parent.width : 224
     opacity: enabled ? 1.0 : 0.46
+    activeFocusOnTab: true
+    Accessible.role: Accessible.MenuItem
+    Accessible.name: title
+
+    function openSubmenu() {
+        if (!enabled) return
+        const overlay = Overlay.overlay
+        if (!overlay) return
+        const topLeft = root.mapToItem(overlay, 0, 0)
+        const rightPoint = root.mapToItem(overlay, root.width + 3, 0)
+        const edge = 8
+        const submenuWidth = submenuMenu.width
+        const submenuHeight = submenuMenu.implicitHeight
+        let x = rightPoint.x
+        if (x + submenuWidth > overlay.width - edge)
+            x = topLeft.x - submenuWidth - 3
+        submenuMenu.x = Math.round(Math.max(edge, Math.min(x, overlay.width - submenuWidth - edge)))
+        submenuMenu.y = Math.round(Math.max(edge, Math.min(topLeft.y, overlay.height - submenuHeight - edge)))
+        submenuMenu.open()
+    }
+
+    Keys.onReturnPressed: openSubmenu()
+    Keys.onEnterPressed: openSubmenu()
+    Keys.onSpacePressed: openSubmenu()
+    Keys.onRightPressed: openSubmenu()
 
     CoreDeckMenu {
         id: submenuMenu
@@ -64,21 +89,6 @@ Item {
         enabled: root.enabled
         hoverEnabled: true
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: {
-            const overlay = Overlay.overlay
-            if (!overlay)
-                return
-            const topLeft = root.mapToItem(overlay, 0, 0)
-            const rightPoint = root.mapToItem(overlay, root.width + 3, 0)
-            const edge = 8
-            const submenuWidth = submenuMenu.width
-            const submenuHeight = submenuMenu.implicitHeight
-            let x = rightPoint.x
-            if (x + submenuWidth > overlay.width - edge)
-                x = topLeft.x - submenuWidth - 3
-            submenuMenu.x = Math.round(Math.max(edge, Math.min(x, overlay.width - submenuWidth - edge)))
-            submenuMenu.y = Math.round(Math.max(edge, Math.min(topLeft.y, overlay.height - submenuHeight - edge)))
-            submenuMenu.open()
-        }
+        onClicked: root.openSubmenu()
     }
 }
