@@ -3,6 +3,7 @@ import QtQuick.Controls
 
 Menu {
     id: root
+    popupType: Popup.Item
     property var instanceData: ({})
     readonly property string runtimeState: instanceData.state || (instanceData.running ? "Running" : "Stopped")
     readonly property bool canStart: runtimeState === "Stopped" || runtimeState === "Failed"
