@@ -5475,6 +5475,15 @@ void MainWindow::removeInstanceFromUi(const QString& value) {
 }
 void MainWindow::toggleInstanceAutoStartFromUi(const QString& value) { selectInstanceFromUi(value); toggleAutoStart(); emit uiDataChanged(); }
 void MainWindow::viewInstanceLogsFromUi(const QString& value) { selectInstanceFromUi(value); }
+QString MainWindow::applicationLogsFromUi() const {
+    const QString path = StoragePaths::dataDirectory() + QStringLiteral("/coredeck.log");
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return QStringLiteral("No CoreDeck events have been recorded yet.");
+    constexpr qint64 maxBytes = 1024 * 1024;
+    if (file.size() > maxBytes) file.seek(file.size() - maxBytes);
+    return QString::fromUtf8(file.readAll());
+}
 QString MainWindow::instanceAccessLogsFromUi(const QString& value) const {
     const QUuid id(value);
     if (id.isNull() || !registry_.find(id))
