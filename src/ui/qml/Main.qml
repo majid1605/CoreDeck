@@ -331,12 +331,23 @@ ApplicationWindow {
 
 
     function popupContextMenu(menu, x, y) {
-        // Keep context menus next to the pointer and inside the application.
-        var menuWidth = Math.max(200, menu.implicitWidth || menu.width || 0)
-        var menuHeight = Math.max(80, menu.implicitHeight || menu.height || 0)
-        var px = Math.max(8, Math.min(x, window.width - menuWidth - 8))
-        var py = Math.max(8, Math.min(y, window.height - menuHeight - 8))
-        menu.popup(contentRoot, Qt.point(px, py))
+        // All callers report coordinates in contentRoot space. Popup.Item
+        // menus must be positioned in the coordinate system of the window
+        // overlay, not in the content item's local coordinate system.
+        var overlay = Overlay.overlay
+        if (!overlay || !menu)
+            return
+
+        var anchor = contentRoot.mapToItem(overlay, x, y)
+        var menuWidth = Math.max(200, menu.implicitWidth || menu.width || 236)
+        var menuHeight = Math.max(80, menu.implicitHeight || menu.height || 80)
+        var margin = 8
+        var px = Math.max(margin, Math.min(anchor.x, overlay.width - menuWidth - margin))
+        var py = Math.max(margin, Math.min(anchor.y, overlay.height - menuHeight - margin))
+
+        // Passing Overlay.overlay as the popup parent makes x/y unambiguously
+        // window-relative and avoids platform/style-dependent centering.
+        menu.popup(overlay, Qt.point(Math.round(px), Math.round(py)))
     }
 
     function showAbout() { aboutDialog.open() }
