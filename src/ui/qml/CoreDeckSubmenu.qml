@@ -4,7 +4,6 @@ import QtQuick.Controls
 Item {
     id: root
     property string title: ""
-    property bool enabled: true
     property string sourceProfileId: ""
     property string sourceServerId: ""
     property color menuSurface: parent && parent.menuSurface ? parent.menuSurface : "#12161D"
