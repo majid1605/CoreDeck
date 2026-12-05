@@ -793,11 +793,12 @@ Item {
                                     title: "Assign to Instance"
                                     property string sourceProfileId: coreDeck.selectedProfileId
                                     property string sourceServerId: modelData.id
-                                    enabled: coreDeck.instances.some(function(instance) { return instance.profileId === assignServerToInstanceMenu.sourceProfileId })
+                                    enabled: modelData.enabled && coreDeck.instances.some(function(instance) { return instance.profileId === assignServerToInstanceMenu.sourceProfileId })
                                     Repeater {
                                         model: coreDeck.instances.filter(function(instance) { return instance.profileId === assignServerToInstanceMenu.sourceProfileId })
                                         delegate: MenuItem {
                                             text: modelData.name
+                                            enabled: !modelData.running
                                             onTriggered: coreDeck.assignServerToInstanceFromUi(assignServerToInstanceMenu.sourceProfileId, assignServerToInstanceMenu.sourceServerId, modelData.id)
                                         }
                                     }
