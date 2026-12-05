@@ -538,7 +538,7 @@ Dialog {
         Button { visible: root.currentStep === 2 && !root.chainType; text: "Next →"; highlighted: true; onClicked: root.currentStep = 3 }
         Button {
             visible: root.chainType ? root.currentStep === 2 : root.currentStep === 3
-            enabled: root.chainType ? root.selectedHops.length >= 2 : (root.chainMode === "Direct" || (root.chainMode === "Through one server" && root.selectedHops.length === 1) || (root.chainMode === "Multi-hop chain" && root.selectedHops.length >= 2))
+            enabled: root.chainType ? root.selectedHops.length >= 1 : (root.chainMode === "Direct" || (root.chainMode === "Through one server" && root.selectedHops.length === 1) || (root.chainMode === "Multi-hop chain" && root.selectedHops.length >= 2))
             text: root.editingServerId.length ? "Save changes" : (root.chainType ? "Save chain to profile" : "Save to profile")
             highlighted: true
             onClicked: {
