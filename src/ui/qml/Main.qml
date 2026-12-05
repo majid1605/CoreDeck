@@ -834,7 +834,7 @@ Item {
                                 popupType: Popup.Item
                                         id: serverMenu
                                         MenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
-                                        MenuItem { text: "Duplicate server"; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Duplicate server"; enabled: !modelData.subscription; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem {
                                             text: modelData.enabled ? ((modelData.isChainDependency || modelData.isDialerDependency || modelData.isAssignedToInstance) ? "Disable server (in use)" : "Disable server") : "Enable server"
                                             enabled: !modelData.enabled || (!modelData.isChainDependency && !modelData.isDialerDependency && !modelData.isAssignedToInstance)
@@ -879,7 +879,7 @@ Item {
                                                 }
                                             }
                                         }
-                                        MenuItem { text: "Test latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Test latency"; enabled: modelData.enabled && !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuSeparator {}
                                         MenuItem { text: "Export proxy chain…"; visible: modelData.chain; onTriggered: window.exportProxyChainArchive(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem {
