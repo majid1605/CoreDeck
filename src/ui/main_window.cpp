@@ -2503,17 +2503,19 @@ void MainWindow::runNextTrafficStats(){
                 if(match.captured(1).contains(QStringLiteral("traffic>>>downlink"))){down+=value;foundCounter=true;}
             }
             if(foundCounter){
-                const auto previous=trafficCounters_.value(id);
-                const quint64 uploadDelta=up>=previous.first?up-previous.first:up;
-                const quint64 downloadDelta=down>=previous.second?down-previous.second:down;
+                const auto previousRaw=trafficCoreCounters_.value(id);
+                const auto previousSession=trafficCounters_.value(id);
+                const quint64 uploadDelta=up>=previousRaw.first?up-previousRaw.first:up;
+                const quint64 downloadDelta=down>=previousRaw.second?down-previousRaw.second:down;
                 addDailyTraffic(uploadDelta,downloadDelta);
                 const qint64 now=QDateTime::currentMSecsSinceEpoch();
                 const qint64 elapsed=now-trafficSampleTimes_.value(id,now);
-                const quint64 upRate=elapsed>0&&up>=previous.first?(up-previous.first)*1000/static_cast<quint64>(elapsed):0;
-                const quint64 downRate=elapsed>0&&down>=previous.second?(down-previous.second)*1000/static_cast<quint64>(elapsed):0;
+                const quint64 upRate=elapsed>0&&up>=previousRaw.first?(up-previousRaw.first)*1000/static_cast<quint64>(elapsed):0;
+                const quint64 downRate=elapsed>0&&down>=previousRaw.second?(down-previousRaw.second)*1000/static_cast<quint64>(elapsed):0;
                 trafficSampleTimes_.insert(id,now);
                 trafficRates_.insert(id,qMakePair(upRate,downRate));
-                trafficCounters_.insert(id,qMakePair(up,down));
+                trafficCoreCounters_.insert(id,qMakePair(up,down));
+                trafficCounters_.insert(id,qMakePair(previousSession.first+uploadDelta,previousSession.second+downloadDelta));
                 updateTrafficPresentation();
             }
         }
@@ -2632,7 +2634,7 @@ void MainWindow::removeSelectedInstance(){
     }
     QString error;
     if(!registry_.remove(id,&error)){QMessageBox::warning(this,QStringLiteral("Cannot remove"),error);return;}
-    stopSingBoxTrafficStream(id);trafficReplies_.remove(id);trafficBuffers_.remove(id);trafficStreamFailures_.remove(id);singBoxApiSecrets_.remove(id);trafficCounters_.remove(id);trafficRates_.remove(id);trafficSampleTimes_.remove(id);
+    stopSingBoxTrafficStream(id);trafficReplies_.remove(id);trafficBuffers_.remove(id);trafficStreamFailures_.remove(id);singBoxApiSecrets_.remove(id);trafficCounters_.remove(id);trafficCoreCounters_.remove(id);trafficRates_.remove(id);trafficSampleTimes_.remove(id);
     crashRestartAttempts_.remove(id);egressInfo_.remove(id);egressRequests_.remove(id);
     const QString instanceDirectory=StoragePaths::instanceDirectory(id);
     QDir files(instanceDirectory);
@@ -3597,6 +3599,7 @@ void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){
     if(item)appendCoreDeckEvent(QStringLiteral("Instance '%1' changed state to %2").arg(item->name,instanceStateName(state)));
     if(state==InstanceState::Starting){
         trafficCounters_.insert(id,qMakePair(quint64(0),quint64(0)));
+        trafficCoreCounters_.insert(id,qMakePair(quint64(0),quint64(0)));
         trafficRates_.insert(id,qMakePair(quint64(0),quint64(0)));
         trafficSampleTimes_.remove(id);
     }
@@ -4724,6 +4727,20 @@ QVariantMap MainWindow::dashboardTraffic() const {
     result.insert(QStringLiteral("uploadedBytes"), QVariant::fromValue(uploadedBytes));
     result.insert(QStringLiteral("downloadedBytes"), QVariant::fromValue(downloadedBytes));
     return result;
+}
+void MainWindow::resetTrafficCountersFromUi() {
+    const QDate today = QDate::currentDate();
+    trafficCounters_.clear();
+    for (const auto& instance : registry_.all())
+        trafficCounters_.insert(instance.id, qMakePair(quint64(0), quint64(0)));
+    dailyTrafficTotals_ = qMakePair(quint64(0), quint64(0));
+    dailyTrafficDate_ = today;
+    QSettings settings;
+    settings.setValue(QStringLiteral("traffic/daily/date"), today.toString(Qt::ISODate));
+    settings.setValue(QStringLiteral("traffic/daily/upload"), QVariant::fromValue<qulonglong>(0));
+    settings.setValue(QStringLiteral("traffic/daily/download"), QVariant::fromValue<qulonglong>(0));
+    updateTrafficPresentation();
+    emit uiDataChanged();
 }
 QVariantMap MainWindow::dashboardDailyTraffic() const {
     QVariantMap result;
