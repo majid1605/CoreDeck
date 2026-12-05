@@ -732,11 +732,12 @@ Dialog {
         implicitHeight: footerRow.implicitHeight + 26
         RowLayout {
             id: footerRow
-            anchors.fill: parent
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
             anchors.leftMargin: 24
             anchors.rightMargin: 24
             anchors.topMargin: 10
-            anchors.bottomMargin: 16
             spacing: 8
         Button {
             visible: root.currentStep === 2 || root.currentStep === 3
