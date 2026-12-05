@@ -4378,12 +4378,16 @@ QVariantList MainWindow::dashboardInstances() const {
         for (const auto& profile : allProfiles)
             if (profile.id == instance.profileId) { profileName = profile.name; break; }
         QString serverName = QStringLiteral("No server selected");
+        QString serverAddress;
+        quint16 serverPort = 0;
         QString chainDescription = QStringLiteral("Direct");
         if (profileRepository_ && !instance.profileId.isNull()) {
             const auto servers = profileRepository_->servers(instance.profileId);
             for (const auto& server : servers) {
                 if (server.id != instance.serverId) continue;
                 serverName = server.name;
+                serverAddress = server.address;
+                serverPort = server.port;
                 const QJsonObject settings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
                 const QJsonArray dialerIds = settings.value(QStringLiteral("dialerServerIds")).toArray();
                 if (server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
@@ -4414,6 +4418,8 @@ QVariantList MainWindow::dashboardInstances() const {
         item.insert(QStringLiteral("profileId"), instance.profileId.toString(QUuid::WithoutBraces));
         item.insert(QStringLiteral("serverId"), instance.serverId.toString(QUuid::WithoutBraces));
         item.insert(QStringLiteral("server"), serverName);
+        item.insert(QStringLiteral("serverAddress"), serverAddress);
+        item.insert(QStringLiteral("serverPort"), serverPort);
         item.insert(QStringLiteral("chain"), chainDescription);
         item.insert(QStringLiteral("socksPort"), instance.socksPort);
         item.insert(QStringLiteral("httpPort"), instance.httpPort);

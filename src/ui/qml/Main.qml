@@ -1031,14 +1031,14 @@ Item {
                     ListView {
                         id: profileCards
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 96
+                        Layout.preferredHeight: 112
                         orientation: ListView.Horizontal
                         spacing: 10
                         clip: true
                         model: coreDeck.profiles
                         delegate: Rectangle {
                                 width: 360
-                                height: 92
+                                height: 108
                                 radius: 10
                                 color: modelData.id === coreDeck.selectedProfileId ? (lightTheme ? accentSoft : accentSoft) : card
                                 border.width: modelData.id === coreDeck.selectedProfileId ? 1.5 : 1
@@ -1119,11 +1119,17 @@ Item {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text {
-                                            text: modelData.manualCount + " manual · " + modelData.subscriptionCount + " subscription"
+                                            Layout.fillWidth: true
+                                            text: profileInstance(modelData.id)
+                                                ? (profileInstance(modelData.id).serverAddress.length
+                                                    ? profileInstance(modelData.id).serverAddress + ":" + profileInstance(modelData.id).serverPort
+                                                    : profileInstance(modelData.id).server)
+                                                : modelData.manualCount + " manual · " + modelData.subscriptionCount + " subscription"
                                             color: textMuted
                                             font.pixelSize: 9
+                                            font.family: "monospace"
+                                            elide: Text.ElideMiddle
                                         }
-                                        Item { Layout.fillWidth: true }
                                         Text {
                                             visible: !!profileInstance(modelData.id)
                                             text: window.formatBytes(Number(profileInstance(modelData.id).uploadedBytes || 0) + Number(profileInstance(modelData.id).downloadedBytes || 0)) + " used"
@@ -1131,6 +1137,12 @@ Item {
                                             font.pixelSize: 9
                                             font.family: "monospace"
                                         }
+                                    }
+                                    Text {
+                                        visible: !!profileInstance(modelData.id)
+                                        text: modelData.manualCount + " manual · " + modelData.subscriptionCount + " subscription"
+                                        color: textMuted
+                                        font.pixelSize: 8
                                     }
                                 }
                             }
