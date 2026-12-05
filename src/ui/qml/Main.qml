@@ -103,6 +103,7 @@ Item {
     function openInstanceLogs(id) {
         logsSelectedInstanceId = id || ""
         logsActiveTab = "Core output"
+        logsPaused = false
         if (logsSelectedInstanceId.length) coreDeck.selectInstanceFromUi(logsSelectedInstanceId)
         pageName = "Logs"
         coreDeck.openPageFromUi(6)
@@ -110,7 +111,7 @@ Item {
     }
     function refreshLogView() {
         if (logsActiveTab === "CoreDeck events") {
-            logsRawText = coreDeck.recentEvents
+            logsRawText = coreDeck.applicationLogsFromUi()
         } else if (logsSelectedInstanceId.length) {
             logsRawText = logsActiveTab === "Access log"
                 ? coreDeck.instanceAccessLogsFromUi(logsSelectedInstanceId)
@@ -136,6 +137,7 @@ Item {
         }
         var visible = []
         var lines = logsRawText.split("\n")
+        if (lines.length > 5000) lines = lines.slice(lines.length - 5000)
         for (var i = 0; i < lines.length; ++i) {
             var line = lines[i]
             if (filter.length) {
