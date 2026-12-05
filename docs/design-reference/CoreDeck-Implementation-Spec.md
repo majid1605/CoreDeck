@@ -16,6 +16,32 @@ You are a senior desktop-app engineer. Build the UI and app logic for **CoreDeck
 
 Deliver working code, not a mock. Mock only the network/core parts you cannot run (they must sit behind interfaces so a real implementation can replace them).
 
+### 0.1 Authoritative source package and precedence
+
+The user-supplied design package is the visual source of truth:
+
+- `CoreDeck Redesign-project14050912.zip`: the `.dc.html` artboards, `canvas.json`, and their local runtime.
+- `CoreDeck Redesign-png.zip`: the matching artboard screenshots.
+- The package README and `canvas.json` define the artboard names, dimensions, and layout. The pages include Dashboard, Instances, Profiles & Servers (manual and subscription variants), Add Server / Chain Builder, Config Editor, Core Manager, Traffic Monitor, Logs, Settings, Appearance, and the shared Sidebar.
+
+Use the screenshots for exact layout, spacing, typography, colour, density, and component appearance. Use the HTML prototypes to understand states and interactions. Prototype sample rows and sample metrics are **not production data**: never copy them into the running application as fake values. Every displayed live value must come from the backend. If the backend does not expose a value, show a truthful unavailable/empty state rather than invented rows or counters.
+
+The following later user clarifications override any conflicting prototype detail:
+
+1. Xray is the first-priority core; sing-box is secondary. Core binaries are external, manually supplied, and must not be bundled. Do not add v2fly unless the user explicitly requests it.
+2. There is no global Servers page. Every server belongs to a Profile. The Profiles page shows one card per Profile; selecting a Profile opens its Manual servers and Subscription tabs.
+3. The Dashboard shows one card per Instance. The Instances page is for Instance configuration and lifecycle.
+4. Chain is a server type created inside the Add Server flow (the Chain & review step). Do not add a standalone Chain item to the sidebar.
+5. Subscription servers remain read-only. Subscription import is not part of the current UI scope.
+6. Profile and Instance sidebar submenus must expose their respective lists. Keep shared context-menu actions consistent between sidebar items and cards.
+7. Every visible control must execute its real backend action and have a relevant test. A visual-only button, mock menu, fake progress indicator, or fabricated table row is not a completed feature.
+8. Commit directly to `master`; do not create extra branches.
+
+### 0.2 QML page-shell invariant
+
+All top-level pages (Dashboard, Profile, Instances, Core Manager, Traffic Monitor, Logs, Config Editor, Appearance, Settings) must be sibling page roots inside the same main content container. The Dashboard ScrollView must close before the next page root. A page must never be nested under the Dashboard ScrollView, and the main content container and shell layouts must close only after the final page. Keep a QML load/navigation test so a future page edit cannot silently break the shell hierarchy.
+
+
 ---
 
 ## 1. Product model (read this first)
