@@ -607,7 +607,32 @@ Item {
                                 color: modelData.id === coreDeck.selectedProfileId ? (lightTheme ? accentSoft : accentSoft) : card
                                 border.width: modelData.id === coreDeck.selectedProfileId ? 1.5 : 1
                                 border.color: modelData.id === coreDeck.selectedProfileId ? accent : line
-                                MouseArea { anchors.fill: parent; onClicked: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onClicked: function(mouse) {
+                                        if (mouse.button === Qt.RightButton) {
+                                            var point = mapToItem(window, mouse.x, mouse.y)
+                                            profileCardMenu.popup(window, point.x, point.y)
+                                        } else {
+                                            coreDeck.openProfileFromUi(modelData.id)
+                                            profileTab = "Manual"
+                                            profileSearchText = ""
+                                        }
+                                    }
+                                }
+                                Menu {
+                                    popupType: Popup.Item
+                                    id: profileCardMenu
+                                    MenuItem { text: "Open Profile"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
+                                    MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
+                                    MenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
+                                    MenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
+                                    MenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
+                                    MenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
+                                    MenuSeparator {}
+                                    MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
+                                }
                                 ColumnLayout {
                                     anchors.fill: parent
                                     anchors.margins: 12
