@@ -606,32 +606,50 @@ Item {
             Layout.fillHeight: true
             spacing: 0
             Rectangle {
-                Layout.preferredWidth: compactSidebar ? 64 : 252
+                id: applicationSidebar
+                Layout.preferredWidth: compactSidebar ? 64 : 240
+                Layout.minimumWidth: compactSidebar ? 64 : 240
+                Layout.maximumWidth: compactSidebar ? 64 : 240
                 Layout.fillHeight: true
                 color: panel
                 border.color: line
+                border.width: 1
+
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: compactSidebar ? 8 : 14
-                    spacing: compactSidebar ? 7 : 9
+                    spacing: 12
+
+                    // Focused instance card — follows the supplied Sidebar artboard.
                     Rectangle {
                         visible: !compactSidebar
                         Layout.fillWidth: true
                         Layout.preferredHeight: 178
-                        radius: window.cardRadius
+                        radius: 12
                         color: card
                         border.color: line
+
                         ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: 12
                             spacing: 9
+
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "FOCUSED INSTANCE"; color: textMuted; font.bold: true; font.pixelSize: 10; font.letterSpacing: 0.8 }
+                                spacing: 6
+                                Text {
+                                    text: "FOCUSED INSTANCE"
+                                    color: textMuted
+                                    font.pixelSize: 11
+                                    font.weight: Font.Bold
+                                    font.letterSpacing: 0.6
+                                }
                                 Item { Layout.fillWidth: true }
                                 Rectangle {
                                     radius: 999
-                                    color: coreDeck.selectedInstanceData.state === "Running" ? successSoft : (coreDeck.selectedInstanceData.state === "Starting" || coreDeck.selectedInstanceData.state === "Stopping" ? warningSoft : (coreDeck.selectedInstanceData.state === "Failed" ? dangerSoft : surface2))
+                                    color: coreDeck.selectedInstanceData.state === "Running" ? successSoft
+                                           : (coreDeck.selectedInstanceData.state === "Starting" || coreDeck.selectedInstanceData.state === "Stopping" ? warningSoft
+                                           : (coreDeck.selectedInstanceData.state === "Failed" ? dangerSoft : surface2))
                                     implicitWidth: focusedState.implicitWidth + 16
                                     height: 21
                                     Text {
@@ -640,14 +658,15 @@ Item {
                                         text: String(coreDeck.selectedInstanceData.state || (coreDeck.selectedInstanceData.running ? "Running" : "Stopped")).toUpperCase()
                                         color: coreDeck.selectedInstanceData.running ? success : textMuted
                                         font.pixelSize: 9
-                                        font.bold: true
+                                        font.weight: Font.Bold
                                     }
                                 }
                             }
+
                             ComboBox {
                                 id: activeInstanceBox
                                 Layout.fillWidth: true
-                                implicitHeight: 34
+                                implicitHeight: 38
                                 model: coreDeck.instances
                                 textRole: "name"
                                 valueRole: "id"
@@ -659,7 +678,7 @@ Item {
                                     rightPadding: 26
                                     text: activeInstanceBox.displayText
                                     color: textPrimary
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                     verticalAlignment: Text.AlignVCenter
                                     elide: Text.ElideRight
                                 }
@@ -672,296 +691,444 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 background: Rectangle {
-                                    radius: 7
+                                    radius: 8
                                     color: sunken
                                     border.width: 1
                                     border.color: borderStrong
                                 }
                             }
-                            RowLayout {
+
+                            Text {
                                 Layout.fillWidth: true
-                                spacing: 7
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    height: 27
-                                    radius: 6
-                                    color: sunken
-                                    border.color: line
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 8
-                                        anchors.rightMargin: 8
-                                        Text { text: "SOCKS"; color: textMuted; font.pixelSize: 9; font.bold: true }
-                                        Item { Layout.fillWidth: true }
-                                        Text { text: coreDeck.selectedInstanceData.socksPort || "—"; color: textPrimary; font.family: window.codeFontFamily; font.pixelSize: 10 }
-                                    }
-                                }
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    height: 27
-                                    radius: 6
-                                    color: sunken
-                                    border.color: line
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 8
-                                        anchors.rightMargin: 8
-                                        Text { text: "HTTP"; color: textMuted; font.pixelSize: 9; font.bold: true }
-                                        Item { Layout.fillWidth: true }
-                                        Text { text: coreDeck.selectedInstanceData.httpPort || "—"; color: textPrimary; font.family: window.codeFontFamily; font.pixelSize: 10 }
-                                    }
-                                }
+                                text: "SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—")
+                                      + "   ·   HTTP " + (coreDeck.selectedInstanceData.httpPort || "—")
+                                color: textSecondary
+                                font.family: window.codeFontFamily
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
                             }
+
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 6
                                 Button {
                                     text: coreDeck.selectedInstanceData.state === "Starting" ? "Starting…" : "Start"
                                     Layout.fillWidth: true
-                                    enabled: activeInstanceBox.currentIndex >= 0 && (coreDeck.selectedInstanceData.state === "Stopped" || coreDeck.selectedInstanceData.state === "Failed")
+                                    implicitHeight: 36
+                                    enabled: activeInstanceBox.currentIndex >= 0
+                                             && (coreDeck.selectedInstanceData.state === "Stopped" || coreDeck.selectedInstanceData.state === "Failed")
                                     onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.startInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id)
-                                    background: Rectangle { radius: 6; color: successSoft; border.color: success }
-                                    contentItem: Text { text: parent.text; color: success; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    background: Rectangle { radius: 8; color: successSoft; border.color: success }
+                                    contentItem: Text { text: parent.text; color: success; font.pixelSize: 12; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 }
                                 Button {
                                     text: coreDeck.selectedInstanceData.state === "Stopping" ? "Stopping…" : "Stop"
                                     Layout.fillWidth: true
-                                    enabled: activeInstanceBox.currentIndex >= 0 && (coreDeck.selectedInstanceData.state === "Running" || coreDeck.selectedInstanceData.state === "Starting")
+                                    implicitHeight: 36
+                                    enabled: activeInstanceBox.currentIndex >= 0
+                                             && (coreDeck.selectedInstanceData.state === "Running" || coreDeck.selectedInstanceData.state === "Starting")
                                     onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.stopInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id)
-                                    background: Rectangle { radius: 6; color: dangerSoft; border.color: danger }
-                                    contentItem: Text { text: parent.text; color: danger; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    background: Rectangle { radius: 8; color: dangerSoft; border.color: danger }
+                                    contentItem: Text { text: parent.text; color: danger; font.pixelSize: 12; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 }
                                 ToolButton {
                                     text: "↻"
+                                    implicitWidth: 36
+                                    implicitHeight: 36
                                     Accessible.name: "Restart focused instance"
                                     enabled: activeInstanceBox.currentIndex >= 0
                                     onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.restartInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id)
-                                    background: Rectangle { radius: 6; color: surface2; border.color: borderStrong }
-                                    contentItem: Text { text: parent.text; color: textSecondary; font.pixelSize: 16; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    background: Rectangle { radius: 8; color: surface2; border.color: borderStrong }
+                                    contentItem: Text { text: parent.text; color: textSecondary; font.pixelSize: 17; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 }
                             }
                         }
                     }
+
                     SidebarNavItem {
                         visible: compactSidebar
+                        Layout.fillWidth: true
                         compact: true
                         accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
                         primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                         label: "Focused instance"; iconName: "focus"
                         onActivated: { pageName = "Instances"; coreDeck.openPageFromUi(1) }
                     }
-                    Label { visible: !compactSidebar; text: "RUNTIME"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 4 }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Dashboard"; iconName: "dashboard"; active: pageName === "Dashboard"; onActivated: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) } }
-                    Item {
+
+                    // The navigation scrolls independently; the action footer remains anchored.
+                    Flickable {
+                        id: sidebarNavigationScroll
                         Layout.fillWidth: true
-                        height: 38
-                        SidebarNavItem {
-                            anchors.fill: parent
-                            compact: compactSidebar
-                            accentColor: accent
-                            accentBackground: accentSoft
-                            hoverBackground: surface2
-                            primaryText: textPrimary
-                            mutedText: textMuted
-                            activeBorder: accentRing
-                            label: "Instances"
-                            iconName: "instances"
-                            active: pageName === "Instances"
-                            badgeText: String(coreDeck.instances.length)
-                            expandable: true
-                            expanded: instancesExpanded
-                            onActivated: {
-                                instancesExpanded = !instancesExpanded
-                                pageName = "Instances"
-                                coreDeck.openPageFromUi(1)
+                        Layout.fillHeight: true
+                        clip: true
+                        contentWidth: width
+                        contentHeight: sidebarNavigation.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                        ColumnLayout {
+                            id: sidebarNavigation
+                            width: sidebarNavigationScroll.width
+                            spacing: 3
+
+                            Label {
+                                visible: !compactSidebar
+                                text: "RUNTIME"
+                                color: textMuted
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.0
+                                Layout.leftMargin: 12
+                                Layout.topMargin: 3
+                                Layout.bottomMargin: 3
                             }
-                        }
-                        CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                            id: instancesSectionMenu
-                            popupType: Popup.Window
-                            MenuItem { text: "New Instance…"; onTriggered: coreDeck.addInstanceFromUi() }
-                            MenuItem { text: "Start All"; onTriggered: coreDeck.startAllFromUi() }
-                            MenuItem { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() }
-                            MenuItem { text: "Open Instances"; onTriggered: { pageName = "Instances"; coreDeck.openPageFromUi(1) } }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            acceptedButtons: Qt.RightButton
-                            z: 2
-                            onClicked: function(mouse) {
-                                var p = mapToItem(window, mouse.x, mouse.y)
-                                window.popupContextMenu(instancesSectionMenu, p.x, p.y)
+                            SidebarNavItem {
+                                compact: compactSidebar
+                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
+                                label: "Dashboard"; iconName: "dashboard"
+                                active: pageName === "Dashboard"
+                                onActivated: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) }
                             }
-                        }
-                    }
-                    Repeater {
-                        model: !compactSidebar && instancesExpanded ? coreDeck.instances : []
-                        delegate: ItemDelegate {
-                            Layout.fillWidth: true; height: 34
-                            highlighted: modelData.id === coreDeck.selectedInstanceId
-                            hoverEnabled: true
-                            background: Rectangle {
-                                radius: 7
-                                color: parent.highlighted ? accentSoft : (parent.hovered ? surface2 : "transparent")
-                                border.width: parent.highlighted ? 1 : 0
-                                border.color: parent.highlighted ? accentRing : "transparent"
-                            }
-                            onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
-                            contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? success : textMuted } Text { text: modelData.name; color: modelData.id === coreDeck.selectedInstanceId ? accentText : textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 10 } }
-                            InstanceContextMenu {
-                                id: instanceSidebarMenu
-                                instanceData: modelData
-                                menuSurface: card
-                                menuBorder: borderStrong
-                                menuText: textPrimary
-                                menuMuted: textMuted
-                                menuHover: accentSoft
-                                menuAccent: accent
-                                onOpenRequested: { pageName = "Dashboard"; coreDeck.openPageFromUi(0); coreDeck.selectInstanceFromUi(modelData.id) }
-                                onAddServerRequested: { coreDeck.openProfileFromUi(modelData.profileId); pageName = "Profile"; serverEditorDialog.openForCreate() }
-                                onStartRequested: coreDeck.startInstanceFromUi(modelData.id)
-                                onStopRequested: coreDeck.stopInstanceFromUi(modelData.id)
-                                onRestartRequested: coreDeck.restartInstanceFromUi(modelData.id)
-                                onEditRequested: window.editInstance(modelData.id)
-                                onDuplicateRequested: coreDeck.duplicateInstanceFromUi(modelData.id)
-                                onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(modelData.id)
-                                onDnsRoutingRequested: window.openDnsRouting(modelData.id)
-                                onLogsRequested: window.openInstanceLogs(modelData.id)
-                                onRemoveRequested: window.confirmDeleteInstance(modelData.id)
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                acceptedButtons: Qt.RightButton
-                                z: 2
-                                onClicked: function(mouse) {
-                                    var point = mapToItem(window, mouse.x, mouse.y)
-                                    window.popupContextMenu(instanceSidebarMenu, point.x, point.y)
+
+                            Item {
+                                Layout.fillWidth: true
+                                implicitHeight: 38
+                                SidebarNavItem {
+                                    anchors.fill: parent
+                                    compact: compactSidebar
+                                    accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                    primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
+                                    label: "Instances"; iconName: "instances"
+                                    active: pageName === "Instances"
+                                    badgeText: String(coreDeck.instances.length)
+                                    expandable: true
+                                    expanded: instancesExpanded
+                                    onActivated: {
+                                        instancesExpanded = !instancesExpanded
+                                        pageName = "Instances"
+                                        coreDeck.openPageFromUi(1)
+                                    }
+                                }
+                                CoreDeckMenu {
+                                    id: instancesSectionMenu
+                                    menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
+                                    menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
+                                    MenuItem { text: "New Instance…"; onTriggered: coreDeck.addInstanceFromUi() }
+                                    MenuItem { text: "Start All"; onTriggered: coreDeck.startAllFromUi() }
+                                    MenuItem { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() }
+                                    MenuItem { text: "Open Instances"; onTriggered: { pageName = "Instances"; instancesExpanded = true; coreDeck.openPageFromUi(1) } }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.RightButton
+                                    z: 2
+                                    onClicked: function(mouse) {
+                                        var point = mapToItem(window, mouse.x, mouse.y)
+                                        window.popupContextMenu(instancesSectionMenu, point.x, point.y)
+                                    }
                                 }
                             }
-                        }
-                    }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Traffic Monitor"; iconName: "traffic"; active: pageName === "Traffic Monitor"; onActivated: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Logs"; iconName: "logs"; active: pageName === "Logs"; onActivated: window.openInstanceLogs("") }
-                    Label { visible: !compactSidebar; text: "CONFIGURE"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
-                    Item {
-                        Layout.fillWidth: true
-                        height: 38
-                        SidebarNavItem {
-                            anchors.fill: parent
-                            accentColor: accent
-                            accentBackground: accentSoft
-                            hoverBackground: surface2
-                            primaryText: textPrimary
-                            mutedText: textMuted
-                            activeBorder: accentRing
-                            label: "Profiles & Servers"
-                            iconName: "profiles"
-                            active: pageName === "Profile"
-                            badgeText: String(coreDeck.profiles.length)
-                            expandable: true
-                            expanded: profilesExpanded
-                            onActivated: {
-                                profilesExpanded = !profilesExpanded
-                                if (coreDeck.profiles.length > 0) {
-                                    pageName = "Profile"
-                                    coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id)
+
+                            Repeater {
+                                model: !compactSidebar && instancesExpanded ? coreDeck.instances : []
+                                delegate: ItemDelegate {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 18
+                                    implicitHeight: 34
+                                    highlighted: modelData.id === coreDeck.selectedInstanceId
+                                    hoverEnabled: true
+                                    background: Rectangle {
+                                        radius: 7
+                                        color: parent.highlighted ? accentSoft : (parent.hovered ? surface2 : "transparent")
+                                        border.width: parent.highlighted ? 1 : 0
+                                        border.color: parent.highlighted ? accentRing : "transparent"
+                                    }
+                                    onClicked: {
+                                        pageName = "Instances"
+                                        coreDeck.openPageFromUi(1)
+                                        coreDeck.selectInstanceFromUi(modelData.id)
+                                        window.loadSelectedInstance()
+                                    }
+                                    contentItem: RowLayout {
+                                        spacing: 8
+                                        Item { width: 7 }
+                                        Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? success : textMuted }
+                                        Text {
+                                            text: modelData.name
+                                            color: modelData.id === coreDeck.selectedInstanceId ? accentText : textPrimary
+                                            font.pixelSize: 12
+                                            Layout.fillWidth: true
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            text: ":" + modelData.socksPort
+                                            color: textMuted
+                                            font.family: window.codeFontFamily
+                                            font.pixelSize: 10
+                                        }
+                                    }
+                                    InstanceContextMenu {
+                                        id: instanceSidebarMenu
+                                        instanceData: modelData
+                                        menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
+                                        menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
+                                        onOpenRequested: { pageName = "Dashboard"; coreDeck.openPageFromUi(0); coreDeck.selectInstanceFromUi(modelData.id) }
+                                        onAddServerRequested: { coreDeck.openProfileFromUi(modelData.profileId); pageName = "Profile"; serverEditorDialog.openForCreate() }
+                                        onStartRequested: coreDeck.startInstanceFromUi(modelData.id)
+                                        onStopRequested: coreDeck.stopInstanceFromUi(modelData.id)
+                                        onRestartRequested: coreDeck.restartInstanceFromUi(modelData.id)
+                                        onEditRequested: window.editInstance(modelData.id)
+                                        onDuplicateRequested: coreDeck.duplicateInstanceFromUi(modelData.id)
+                                        onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(modelData.id)
+                                        onDnsRoutingRequested: window.openDnsRouting(modelData.id)
+                                        onLogsRequested: window.openInstanceLogs(modelData.id)
+                                        onRemoveRequested: window.confirmDeleteInstance(modelData.id)
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        acceptedButtons: Qt.RightButton
+                                        z: 2
+                                        onClicked: function(mouse) {
+                                            var point = mapToItem(window, mouse.x, mouse.y)
+                                            window.popupContextMenu(instanceSidebarMenu, point.x, point.y)
+                                        }
+                                    }
                                 }
                             }
-                        }
-                        CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                            id: profilesSectionMenu
-                            popupType: Popup.Window
-                            MenuItem { text: "New Profile…"; onTriggered: window.createProfile() }
-                            MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
-                            MenuItem { text: "Export Selected Profile…"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
-                            MenuItem { text: "Test All Servers"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
-                            MenuItem { text: "Open Profiles"; onTriggered: { pageName = "Profile"; profilesExpanded = true; if (coreDeck.profiles.length > 0) coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) } }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            acceptedButtons: Qt.RightButton
-                            z: 2
-                            onClicked: function(mouse) {
-                                var p = mapToItem(window, mouse.x, mouse.y)
-                                window.popupContextMenu(profilesSectionMenu, p.x, p.y)
+
+                            SidebarNavItem {
+                                compact: compactSidebar
+                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
+                                label: "Traffic Monitor"; iconName: "traffic"
+                                active: pageName === "Traffic Monitor"
+                                onActivated: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) }
+                            }
+                            SidebarNavItem {
+                                compact: compactSidebar
+                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
+                                label: "Logs"; iconName: "logs"
+                                active: pageName === "Logs"
+                                onActivated: window.openInstanceLogs("")
+                            }
+
+                            Label {
+                                visible: !compactSidebar
+                                text: "CONFIGURE"
+                                color: textMuted
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.0
+                                Layout.leftMargin: 12
+                                Layout.topMargin: 12
+                                Layout.bottomMargin: 3
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                                implicitHeight: 38
+                                SidebarNavItem {
+                                    anchors.fill: parent
+                                    accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                    primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
+                                    label: "Profiles & Servers"; iconName: "profiles"
+                                    active: pageName === "Profile"
+                                    badgeText: String(coreDeck.profiles.length)
+                                    expandable: true
+                                    expanded: profilesExpanded
+                                    onActivated: {
+                                        profilesExpanded = !profilesExpanded
+                                        if (coreDeck.profiles.length > 0) {
+                                            pageName = "Profile"
+                                            coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id)
+                                        }
+                                    }
+                                }
+                                CoreDeckMenu {
+                                    id: profilesSectionMenu
+                                    menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
+                                    menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
+                                    MenuItem { text: "New Profile…"; onTriggered: window.createProfile() }
+                                    MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
+                                    MenuItem { text: "Export Selected Profile…"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
+                                    MenuItem { text: "Test All Servers"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+                                    MenuItem { text: "Open Profiles"; onTriggered: { pageName = "Profile"; profilesExpanded = true; if (coreDeck.profiles.length > 0) coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) } }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.RightButton
+                                    z: 2
+                                    onClicked: function(mouse) {
+                                        var point = mapToItem(window, mouse.x, mouse.y)
+                                        window.popupContextMenu(profilesSectionMenu, point.x, point.y)
+                                    }
+                                }
+                            }
+
+                            Repeater {
+                                model: !compactSidebar && profilesExpanded ? coreDeck.profiles : []
+                                delegate: ItemDelegate {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 18
+                                    implicitHeight: 34
+                                    highlighted: modelData.id === coreDeck.selectedProfileId
+                                    hoverEnabled: true
+                                    background: Rectangle {
+                                        radius: 7
+                                        color: parent.highlighted ? accentSoft : (parent.hovered ? surface2 : "transparent")
+                                        border.width: parent.highlighted ? 1 : 0
+                                        border.color: parent.highlighted ? accentRing : "transparent"
+                                    }
+                                    onClicked: {
+                                        pageName = "Profile"
+                                        profileServersVisible = false
+                                        coreDeck.openProfileFromUi(modelData.id)
+                                    }
+                                    contentItem: RowLayout {
+                                        spacing: 8
+                                        Item { width: 7 }
+                                        Rectangle { width: 6; height: 6; radius: 2; color: modelData.id === coreDeck.selectedProfileId ? accent : textMuted }
+                                        Text {
+                                            text: modelData.name
+                                            color: modelData.id === coreDeck.selectedProfileId ? accentText : textPrimary
+                                            font.pixelSize: 12
+                                            Layout.fillWidth: true
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                    CoreDeckMenu {
+                                        id: profileMenu
+                                        menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
+                                        menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
+                                        MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
+                                        MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
+                                        MenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
+                                        MenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
+                                        MenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
+                                        MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
+                                        MenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(modelData.id) }
+                                        MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
+                                        MenuSeparator {}
+                                        MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        acceptedButtons: Qt.RightButton
+                                        z: 2
+                                        onClicked: function(mouse) {
+                                            var point = mapToItem(window, mouse.x, mouse.y)
+                                            window.popupContextMenu(profileMenu, point.x, point.y)
+                                        }
+                                    }
+                                }
+                            }
+
+                            SidebarNavItem {
+                                compact: compactSidebar
+                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
+                                label: "Config Editor"; iconName: "config"
+                                active: pageName === "Config Editor"
+                                onActivated: {
+                                    pageName = "Config Editor"
+                                    configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : "")
+                                    coreDeck.openPageFromUi(8)
+                                    coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode)
+                                    configEditorText = coreDeck.configEditorJson
+                                }
+                            }
+                            SidebarNavItem {
+                                compact: compactSidebar
+                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
+                                label: "Core Manager"; iconName: "cores"
+                                active: pageName === "Core Manager"
+                                onActivated: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) }
+                            }
+
+                            Label {
+                                visible: !compactSidebar
+                                text: "APP"
+                                color: textMuted
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.0
+                                Layout.leftMargin: 12
+                                Layout.topMargin: 12
+                                Layout.bottomMargin: 3
+                            }
+                            SidebarNavItem {
+                                compact: compactSidebar
+                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
+                                label: "Settings"; iconName: "settings"
+                                active: pageName === "Settings"
+                                onActivated: { pageName = "Settings"; coreDeck.openPageFromUi(7) }
+                            }
+                            SidebarNavItem {
+                                compact: compactSidebar
+                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
+                                label: "Appearance"; iconName: "appearance"
+                                active: pageName === "Appearance"
+                                onActivated: { pageName = "Appearance"; coreDeck.openPageFromUi(9) }
                             }
                         }
                     }
-                    Repeater {
-                        model: !compactSidebar && profilesExpanded ? coreDeck.profiles : []
-                        delegate: ItemDelegate {
-                            Layout.fillWidth: true; height: 34
-                            highlighted: modelData.id === coreDeck.selectedProfileId
-                            hoverEnabled: true
-                            background: Rectangle {
-                                radius: 7
-                                color: parent.highlighted ? accentSoft : (parent.hovered ? surface2 : "transparent")
-                                border.width: parent.highlighted ? 1 : 0
-                                border.color: parent.highlighted ? accentRing : "transparent"
-                            }
-                            onClicked: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) }
-                            contentItem: RowLayout { Item { width: 12 } Text { text: "▱"; color: textMuted; font.pixelSize: 13 } Text { text: modelData.name; color: modelData.id === coreDeck.selectedProfileId ? accentText : textPrimary; font.pixelSize: 12; Layout.fillWidth: true } }
-                            CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                                popupType: Popup.Window
-                                id: profileMenu
-                                MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
-                                MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
-                                MenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
-                                MenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
-                                MenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
-                                MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
-                                MenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(modelData.id) }
-                                MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
-                                MenuSeparator {}
-                                MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
-                            }
-                            MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; z: 2; onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); window.popupContextMenu(profileMenu, point.x, point.y) } }
-                        }
-                    }
-                    RowLayout {
-                        visible: !compactSidebar
-                        Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: window.createProfile() }
-                        Button { text: "Import"; onClicked: window.importProfileArchive() }
-                    }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Config Editor"; iconName: "config"; active: pageName === "Config Editor"; onActivated: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson } }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Core Manager"; iconName: "cores"; active: pageName === "Core Manager"; onActivated: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
-                    Label { visible: !compactSidebar; text: "APP"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Settings"; iconName: "settings"; active: pageName === "Settings"; onActivated: { pageName = "Settings"; coreDeck.openPageFromUi(7) } }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Appearance"; iconName: "appearance"; active: pageName === "Appearance"; onActivated: { pageName = "Appearance"; coreDeck.openPageFromUi(9) } }
-                    Item { Layout.fillHeight: true }
+
                     ColumnLayout {
                         visible: !compactSidebar
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 8
                         RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
                             Button {
                                 text: "Start all"
                                 Layout.fillWidth: true
+                                implicitHeight: 36
                                 onClicked: coreDeck.startAllFromUi()
-                                background: Rectangle { radius: 7; color: successSoft; border.color: success }
-                                contentItem: Text { text: parent.text; color: success; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                background: Rectangle { radius: 8; color: successSoft; border.color: success }
+                                contentItem: Text { text: parent.text; color: success; font.pixelSize: 12; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                             }
                             Button {
                                 text: "Stop all"
                                 Layout.fillWidth: true
+                                implicitHeight: 36
                                 onClicked: coreDeck.stopAllFromUi()
-                                background: Rectangle { radius: 7; color: dangerSoft; border.color: danger }
-                                contentItem: Text { text: parent.text; color: danger; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                background: Rectangle { radius: 8; color: dangerSoft; border.color: danger }
+                                contentItem: Text { text: parent.text; color: danger; font.pixelSize: 12; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                             }
                         }
-                        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " instances running"; color: textMuted; font.pixelSize: 11 }
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: coreDeck.instances.filter(function(instance) { return instance.running }).length
+                                  + " / " + coreDeck.instances.length + " instances running"
+                            color: textMuted
+                            font.pixelSize: 11
+                        }
                     }
+
                     RowLayout {
                         visible: compactSidebar
                         Layout.fillWidth: true
+                        spacing: 6
                         ToolButton {
-                            text: "▶"; Accessible.name: "Start all instances"; ToolTip.text: "Start all"
+                            Layout.fillWidth: true
+                            text: "▶"
+                            Accessible.name: "Start all instances"
+                            ToolTip.text: "Start all"
                             onClicked: coreDeck.startAllFromUi()
                             background: Rectangle { radius: 7; color: successSoft; border.color: success }
                             contentItem: Text { text: parent.text; color: success; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                         }
                         ToolButton {
-                            text: "■"; Accessible.name: "Stop all instances"; ToolTip.text: "Stop all"
+                            Layout.fillWidth: true
+                            text: "■"
+                            Accessible.name: "Stop all instances"
+                            ToolTip.text: "Stop all"
                             onClicked: coreDeck.stopAllFromUi()
                             background: Rectangle { radius: 7; color: dangerSoft; border.color: danger }
                             contentItem: Text { text: parent.text; color: danger; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
