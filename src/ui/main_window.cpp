@@ -53,6 +53,8 @@
 #include <QTemporaryDir>
 #include <QThread>
 #include <QFile>
+#include <QFont>
+#include <QFontDatabase>
 #include <QFileDialog>
 #include <QSaveFile>
 #include <QSqlDatabase>
@@ -327,6 +329,14 @@ private:QVector<qreal> download_,upload_;
 };
 }
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
+    {
+        const QString fontSetting = QSettings().value(QStringLiteral("ui/font"), QStringLiteral("system")).toString();
+        QFont appFont = QApplication::font();
+        appFont.setFamily(fontSetting == QStringLiteral("system")
+            ? QFontDatabase::systemFont(QFontDatabase::GeneralFont).family()
+            : fontSetting);
+        QApplication::setFont(appFont);
+    }
     setWindowTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));setWindowFlag(Qt::FramelessWindowHint, true);resize(1440,900);setMinimumSize(1100,700);
     QSettings themeSettings;
     const QString startupTheme=themeSettings.value(QStringLiteral("ui/theme"),QStringLiteral("dark")).toString();
@@ -4578,7 +4588,12 @@ QVariantMap MainWindow::appSettings() const {
         {QStringLiteral("confirmDestructive"), settings.value(QStringLiteral("general/confirmDestructive"), true).toBool()},
         {QStringLiteral("defaultCore"), defaultCore == static_cast<int>(CoreType::SingBox) ? QStringLiteral("sing-box") : QStringLiteral("xray")},
         {QStringLiteral("dataPath"), StoragePaths::dataDirectory()},
-        {QStringLiteral("version"), QCoreApplication::applicationVersion().isEmpty() ? QStringLiteral("Unknown") : QCoreApplication::applicationVersion()}
+        {QStringLiteral("version"), QCoreApplication::applicationVersion().isEmpty() ? QStringLiteral("Unknown") : QCoreApplication::applicationVersion()},
+        {QStringLiteral("density"), settings.value(QStringLiteral("ui/density"), QStringLiteral("comfortable")).toString()},
+        {QStringLiteral("uiFont"), settings.value(QStringLiteral("ui/font"), QStringLiteral("system")).toString()},
+        {QStringLiteral("codeFont"), settings.value(QStringLiteral("ui/codeFont"), QStringLiteral("JetBrains Mono")).toString()},
+        {QStringLiteral("cornerRadius"), settings.value(QStringLiteral("ui/cornerRadius"), 12).toInt()},
+        {QStringLiteral("uiScale"), settings.value(QStringLiteral("ui/scale"), 100).toInt()}
     };
 }
 void MainWindow::setGeneralPreferenceFromUi(const QString& keyValue, bool value) {
@@ -4595,6 +4610,41 @@ void MainWindow::setDefaultCoreFromUi(const QString& coreValue) {
     settings.setValue(QStringLiteral("cores/defaultType"), core == QStringLiteral("sing-box") ? static_cast<int>(CoreType::SingBox) : static_cast<int>(CoreType::Xray));
     emit uiDataChanged();
 }
+bool MainWindow::setAppearancePreferenceFromUi(const QString& keyValue, const QVariant& value) {
+    const QString key = keyValue.trimmed();
+    QSettings settings;
+    if (key == QStringLiteral("density")) {
+        const QString density = value.toString().trimmed().toLower();
+        if (density != QStringLiteral("compact") && density != QStringLiteral("comfortable") && density != QStringLiteral("spacious")) return false;
+        settings.setValue(QStringLiteral("ui/density"), density);
+    } else if (key == QStringLiteral("uiFont")) {
+        const QString font = value.toString().trimmed();
+        if (font != QStringLiteral("system") && font != QStringLiteral("Inter") && font != QStringLiteral("Vazirmatn")) return false;
+        settings.setValue(QStringLiteral("ui/font"), font);
+        QFont appFont = QApplication::font();
+        appFont.setFamily(font == QStringLiteral("system") ? QFontDatabase::systemFont(QFontDatabase::GeneralFont).family() : font);
+        QApplication::setFont(appFont);
+    } else if (key == QStringLiteral("codeFont")) {
+        const QString font = value.toString().trimmed();
+        if (font != QStringLiteral("JetBrains Mono") && font != QStringLiteral("Monospace")) return false;
+        settings.setValue(QStringLiteral("ui/codeFont"), font);
+    } else if (key == QStringLiteral("cornerRadius")) {
+        bool ok = false;
+        const int radius = value.toInt(&ok);
+        if (!ok || radius < 0 || radius > 20) return false;
+        settings.setValue(QStringLiteral("ui/cornerRadius"), radius);
+    } else if (key == QStringLiteral("uiScale")) {
+        bool ok = false;
+        const int scale = value.toInt(&ok);
+        if (!ok || scale < 80 || scale > 140 || scale % 5 != 0) return false;
+        settings.setValue(QStringLiteral("ui/scale"), scale);
+    } else {
+        return false;
+    }
+    emit uiDataChanged();
+    return true;
+}
+
 void MainWindow::openReleasesFromUi() {
     QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/majid1605/CoreDeck/releases")));
 }
@@ -4694,8 +4744,23 @@ bool MainWindow::importThemeFromFile(const QString& path) {
         QStringLiteral("amber"), QStringLiteral("rose")
     };
     if (!supportedThemes.contains(theme) || !supportedAccents.contains(accent)) return false;
+    const QString density = object.value(QStringLiteral("density")).toString(QStringLiteral("comfortable")).toLower();
+    const QString uiFont = object.value(QStringLiteral("uiFont")).toString(QStringLiteral("system"));
+    const QString codeFont = object.value(QStringLiteral("codeFont")).toString(QStringLiteral("JetBrains Mono"));
+    const int cornerRadius = object.value(QStringLiteral("cornerRadius")).toInt(12);
+    const int uiScale = object.value(QStringLiteral("uiScale")).toInt(100);
+    if ((density != QStringLiteral("compact") && density != QStringLiteral("comfortable") && density != QStringLiteral("spacious")) ||
+        (uiFont != QStringLiteral("system") && uiFont != QStringLiteral("Inter") && uiFont != QStringLiteral("Vazirmatn")) ||
+        (codeFont != QStringLiteral("JetBrains Mono") && codeFont != QStringLiteral("Monospace")) ||
+        cornerRadius < 0 || cornerRadius > 20 || uiScale < 80 || uiScale > 140 || uiScale % 5 != 0)
+        return false;
     setThemeFromUi(theme);
     setAccentFromUi(accent);
+    setAppearancePreferenceFromUi(QStringLiteral("density"), density);
+    setAppearancePreferenceFromUi(QStringLiteral("uiFont"), uiFont);
+    setAppearancePreferenceFromUi(QStringLiteral("codeFont"), codeFont);
+    setAppearancePreferenceFromUi(QStringLiteral("cornerRadius"), cornerRadius);
+    setAppearancePreferenceFromUi(QStringLiteral("uiScale"), uiScale);
     return true;
 }
 QVariantList MainWindow::coreExecutables() const {

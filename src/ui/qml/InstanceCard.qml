@@ -25,6 +25,8 @@ Rectangle {
     property color neutralSoftColor: "#202630"
     property color uploadColor: "#F5A524"
     property string monoFont: "monospace"
+    property int cardPadding: 14
+    property int cardRadius: 12
     property var history: []
     property string historyInstanceId: ""
     onInstanceDataChanged: {
@@ -46,7 +48,7 @@ Rectangle {
 
     color: root.cardColor
     border.color: root.borderColor
-    radius: 12
+    radius: root.cardRadius
 
     Timer {
         interval: 1000
@@ -70,7 +72,7 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: root.cardPadding
         spacing: 7
         RowLayout {
             Layout.fillWidth: true

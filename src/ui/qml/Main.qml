@@ -64,7 +64,7 @@ Item {
     property string profileSearchText: ""
     property bool instancesExpanded: true
     property bool profilesExpanded: true
-    readonly property bool compactSidebar: width < 1100
+    readonly property bool compactSidebar: width / uiScaleFactor < 1100
     property var bandwidthHistory: []
     property var liveConnections: []
     property double lastTrafficSampleAt: 0
@@ -102,6 +102,10 @@ Item {
     property string exportingChainId: ""
     property string exportingProfileId: ""
     property string themeStatus: ""
+    readonly property real uiScaleFactor: Math.max(0.8, Math.min(1.4, Number(coreDeck.appSettings.uiScale || 100) / 100))
+    readonly property int cardPadding: coreDeck.appSettings.density === "compact" ? 10 : (coreDeck.appSettings.density === "spacious" ? 20 : 14)
+    readonly property int cardRadius: Math.max(0, Math.min(20, Number(coreDeck.appSettings.cornerRadius === undefined ? 12 : coreDeck.appSettings.cornerRadius)))
+    readonly property string codeFontFamily: coreDeck.appSettings.codeFont || "JetBrains Mono"
     function trafficSelectedInstances() {
         return trafficSelectedInstanceId.length
             ? coreDeck.instances.filter(function(instance) { return instance.id === trafficSelectedInstanceId })
@@ -417,6 +421,11 @@ Item {
         return JSON.stringify({
             theme: coreDeck.currentTheme,
             accent: coreDeck.currentAccent,
+            density: coreDeck.appSettings.density,
+            uiFont: coreDeck.appSettings.uiFont,
+            codeFont: coreDeck.appSettings.codeFont,
+            cornerRadius: coreDeck.appSettings.cornerRadius,
+            uiScale: coreDeck.appSettings.uiScale,
             tokens: {
                 background: page,
                 surface: card,
@@ -433,7 +442,14 @@ Item {
     }
 
     ColumnLayout {
-        anchors.fill: parent
+        width: parent.width / window.uiScaleFactor
+        height: parent.height / window.uiScaleFactor
+        transform: Scale {
+            origin.x: 0
+            origin.y: 0
+            xScale: window.uiScaleFactor
+            yScale: window.uiScaleFactor
+        }
         spacing: 0
 
         ColumnLayout {
@@ -463,7 +479,7 @@ Item {
                     Layout.fillWidth: true
                     MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onPressed: coreDeck.startWindowDrag() }
                 }
-                Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadRate) + "/s  ·  ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadRate) + "/s"; color: textMuted; font.family: "monospace"; font.pixelSize: 11 }
+                Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadRate) + "/s  ·  ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadRate) + "/s"; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 11 }
                 Rectangle { radius: 999; color: "transparent"; border.color: line; height: 30; Layout.preferredWidth: 250
                     RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
                         Rectangle { width: 7; height: 7; radius: 4; color: coreDeck.selectedInstanceData.state === "Running" ? success : (coreDeck.selectedInstanceData.state === "Failed" ? danger : (coreDeck.selectedInstanceData.state === "Starting" || coreDeck.selectedInstanceData.state === "Stopping" ? warn : textMuted)) }
@@ -507,7 +523,7 @@ Item {
                         visible: !compactSidebar
                         Layout.fillWidth: true
                         Layout.preferredHeight: 178
-                        radius: 12
+                        radius: window.cardRadius
                         color: card
                         border.color: line
                         ColumnLayout {
@@ -582,7 +598,7 @@ Item {
                                         anchors.rightMargin: 8
                                         Text { text: "SOCKS"; color: textMuted; font.pixelSize: 9; font.bold: true }
                                         Item { Layout.fillWidth: true }
-                                        Text { text: coreDeck.selectedInstanceData.socksPort || "—"; color: textPrimary; font.family: "JetBrains Mono"; font.pixelSize: 10 }
+                                        Text { text: coreDeck.selectedInstanceData.socksPort || "—"; color: textPrimary; font.family: window.codeFontFamily; font.pixelSize: 10 }
                                     }
                                 }
                                 Rectangle {
@@ -597,7 +613,7 @@ Item {
                                         anchors.rightMargin: 8
                                         Text { text: "HTTP"; color: textMuted; font.pixelSize: 9; font.bold: true }
                                         Item { Layout.fillWidth: true }
-                                        Text { text: coreDeck.selectedInstanceData.httpPort || "—"; color: textPrimary; font.family: "JetBrains Mono"; font.pixelSize: 10 }
+                                        Text { text: coreDeck.selectedInstanceData.httpPort || "—"; color: textPrimary; font.family: window.codeFontFamily; font.pixelSize: 10 }
                                     }
                                 }
                             }
@@ -696,7 +712,7 @@ Item {
                                 border.color: parent.highlighted ? accentRing : "transparent"
                             }
                             onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
-                            contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? success : textMuted } Text { text: modelData.name; color: modelData.id === coreDeck.selectedInstanceId ? accentText : textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 } }
+                            contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? success : textMuted } Text { text: modelData.name; color: modelData.id === coreDeck.selectedInstanceId ? accentText : textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 10 } }
                             InstanceContextMenu {
                                 id: instanceSidebarMenu
                                 instanceData: modelData
@@ -894,8 +910,8 @@ Item {
                             delegate: Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 108
-                                color: card; border.color: line; radius: 12
-                                Column { anchors.fill: parent; anchors.margins: 16; spacing: 5
+                                color: card; border.color: line; radius: window.cardRadius
+                                Column { anchors.fill: parent; anchors.margins: window.cardPadding; spacing: 5
                                     Text { text: modelData.label; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.6 }
                                     Text { text: modelData.value; color: modelData.valueColor; font.pixelSize: 30; font.bold: true }
                                     Text { text: modelData.detail; color: textMuted; font.pixelSize: 12; elide: Text.ElideRight }
@@ -931,7 +947,9 @@ Item {
                             dangerColor: danger
                             dangerSoftColor: dangerSoft
                             neutralSoftColor: surface2
-                            monoFont: "JetBrains Mono"
+                            monoFont: window.codeFontFamily
+                            cardPadding: window.cardPadding
+                            cardRadius: window.cardRadius
                             onFocusRequested: { pageName = "Dashboard"; coreDeck.openPageFromUi(0); coreDeck.selectInstanceFromUi(instanceData.id) }
                             onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
                             onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
@@ -960,7 +978,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 2
                             Layout.preferredHeight: 250
-                            radius: 12
+                            radius: window.cardRadius
                             color: card
                             border.color: line
                             Canvas {
@@ -1004,7 +1022,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             Layout.preferredHeight: 250
-                            radius: 12
+                            radius: window.cardRadius
                             color: card
                             border.color: line
                             ColumnLayout {
@@ -1034,7 +1052,7 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 150
-                        radius: 12
+                        radius: window.cardRadius
                         color: card
                         border.color: line
                         ColumnLayout {
@@ -1127,7 +1145,7 @@ Item {
                                 }
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 11
+                                    anchors.margins: window.cardPadding
                                     spacing: 5
                                     RowLayout {
                                         Layout.fillWidth: true
@@ -1161,7 +1179,7 @@ Item {
                                             visible: !!profileInstance(modelData.id)
                                             text: "SOCKS " + profileInstance(modelData.id).socksPort
                                             color: textMuted
-                                            font.family: "monospace"
+                                            font.family: window.codeFontFamily
                                             font.pixelSize: 9
                                         }
                                     }
@@ -1176,7 +1194,7 @@ Item {
                                                 : modelData.manualCount + " manual · " + modelData.subscriptionCount + " subscription"
                                             color: textMuted
                                             font.pixelSize: 9
-                                            font.family: "monospace"
+                                            font.family: window.codeFontFamily
                                             elide: Text.ElideMiddle
                                         }
                                         Text {
@@ -1184,7 +1202,7 @@ Item {
                                             text: window.formatBytes(Number(profileInstance(modelData.id).uploadedBytes || 0) + Number(profileInstance(modelData.id).downloadedBytes || 0)) + " used"
                                             color: textMuted
                                             font.pixelSize: 9
-                                            font.family: "monospace"
+                                            font.family: window.codeFontFamily
                                         }
                                     }
                                     Text {
@@ -1199,7 +1217,7 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        radius: 12
+                        radius: window.cardRadius
                         color: card
                         border.color: line
                         ColumnLayout {
@@ -1320,7 +1338,7 @@ Item {
                                             Layout.fillWidth: true
                                             spacing: 3
                                             Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
-                                            Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
+                                            Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 10 }
                                         }
                                         Rectangle {
                                             radius: 5; color: surface2; border.color: line
@@ -1337,7 +1355,7 @@ Item {
                                             Layout.preferredWidth: 110
                                             elide: Text.ElideRight
                                         }
-                                        Text { text: modelData.ping; color: textMuted; font.family: "monospace"; font.pixelSize: 10; Layout.preferredWidth: 60 }
+                                        Text { text: modelData.ping; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 10; Layout.preferredWidth: 60 }
                                         ToolButton { text: "✎"; Accessible.name: "Edit server"; onClicked: serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) }
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
@@ -1491,11 +1509,11 @@ Item {
                                             ColumnLayout {
                                                 Layout.fillWidth: true; spacing: 3
                                                 Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
-                                                Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: "monospace"; font.pixelSize: 9; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                                                Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 9; elide: Text.ElideMiddle; Layout.fillWidth: true }
                                             }
                                             Text { text: modelData.protocol; color: window.protocolAccent(modelData.protocol); font.pixelSize: 9 }
                                             Text { text: modelData.transportSecurity; color: textMuted; font.pixelSize: 9 }
-                                            Text { text: modelData.ping; color: textMuted; font.family: "monospace"; font.pixelSize: 9 }
+                                            Text { text: modelData.ping; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 9 }
                                             ToolButton { text: "Test"; Accessible.name: "Test subscription server"; onClicked: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         }
                                     }
@@ -1546,7 +1564,7 @@ Item {
                             Layout.preferredHeight: parent.narrowLayout ? 260 : -1
                             Layout.fillWidth: parent.narrowLayout
                             Layout.fillHeight: !parent.narrowLayout
-                            radius: 12
+                            radius: window.cardRadius
                             color: card
                             border.color: line
                             ColumnLayout {
@@ -1587,7 +1605,7 @@ Item {
                                                 Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
                                                 Text { text: modelData.core + " · " + modelData.server; color: textMuted; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
                                             }
-                                            Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
+                                            Text { text: ":" + modelData.socksPort; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 10 }
                                         }
                                     }
                                 }
@@ -1612,7 +1630,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: parent.narrowLayout ? 620 : -1
                             Layout.fillHeight: !parent.narrowLayout
-                            radius: 12
+                            radius: window.cardRadius
                             color: card
                             border.color: line
                             visible: coreDeck.selectedInstanceData.id !== undefined
@@ -1736,7 +1754,7 @@ Item {
                             visible: coreDeck.selectedInstanceData.id === undefined
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             Text { anchors.centerIn: parent; text: "Select an Instance to edit its settings."; color: textMuted; font.pixelSize: 13 }
                         }
                     }
@@ -1937,7 +1955,7 @@ Item {
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 6
                                 Text { text: "DOWNLOAD NOW"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                Text { text: window.formatBytes(window.trafficCurrentRate("downloadRate")) + "/s"; color: accentText; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
+                                Text { text: window.formatBytes(window.trafficCurrentRate("downloadRate")) + "/s"; color: accentText; font.pixelSize: 21; font.bold: true; font.family: window.codeFontFamily }
                             }
                         }
                         Rectangle {
@@ -1947,7 +1965,7 @@ Item {
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 6
                                 Text { text: "UPLOAD NOW"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                Text { text: window.formatBytes(window.trafficCurrentRate("uploadRate")) + "/s"; color: amber; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
+                                Text { text: window.formatBytes(window.trafficCurrentRate("uploadRate")) + "/s"; color: amber; font.pixelSize: 21; font.bold: true; font.family: window.codeFontFamily }
                             }
                         }
                         Rectangle {
@@ -1957,7 +1975,7 @@ Item {
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 6
                                 Text { text: "SESSION TOTAL"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                Text { text: window.formatBytes(window.trafficTotalBytes()); color: textPrimary; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
+                                Text { text: window.formatBytes(window.trafficTotalBytes()); color: textPrimary; font.pixelSize: 21; font.bold: true; font.family: window.codeFontFamily }
                             }
                         }
                         Rectangle {
@@ -1967,7 +1985,7 @@ Item {
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 6
                                 Text { text: "RECENT CONNECTIONS"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                Text { text: String(window.liveConnections.length); color: success; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
+                                Text { text: String(window.liveConnections.length); color: success; font.pixelSize: 21; font.bold: true; font.family: window.codeFontFamily }
                             }
                         }
                     }
@@ -2051,7 +2069,7 @@ Item {
                                         RowLayout {
                                             Layout.fillWidth: true
                                             Text { text: modelData.tag; color: textPrimary; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
-                                            Text { text: modelData.count + " recent"; color: textMuted; font.pixelSize: 10; font.family: "JetBrains Mono" }
+                                            Text { text: modelData.count + " recent"; color: textMuted; font.pixelSize: 10; font.family: window.codeFontFamily }
                                         }
                                         Rectangle {
                                             Layout.fillWidth: true
@@ -2197,7 +2215,7 @@ Item {
                                 wrapMode: TextEdit.NoWrap
                                 text: logsDisplayText
                                 color: textPrimary
-                                font.family: "JetBrains Mono"
+                                font.family: window.codeFontFamily
                                 font.pixelSize: 11
                                 background: Rectangle { color: sunken; radius: 6 }
                                 onTextChanged: if (logsFollowTail) cursorPosition = length
@@ -2208,12 +2226,12 @@ Item {
                                 Text {
                                     text: (logsDisplayText.length ? logsDisplayText.split("\n").length : 0) + " lines shown · buffer 5,000 lines"
                                     color: textMuted
-                                    font.family: "JetBrains Mono"
+                                    font.family: window.codeFontFamily
                                     font.pixelSize: 10
                                 }
                                 Item { Layout.fillWidth: true }
                                 Text { visible: logsStatus.length > 0; text: logsStatus; color: warn; font.pixelSize: 10 }
-                                Text { text: logsPaused ? "Ⅱ paused" : "● following tail"; color: logsPaused ? warn : success; font.family: "JetBrains Mono"; font.pixelSize: 10 }
+                                Text { text: logsPaused ? "Ⅱ paused" : "● following tail"; color: logsPaused ? warn : success; font.family: window.codeFontFamily; font.pixelSize: 10 }
                             }
                         }
                     }
@@ -2267,7 +2285,7 @@ Item {
                             Layout.fillHeight: parent.layoutColumns === 3
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 12
@@ -2306,7 +2324,7 @@ Item {
                             Layout.fillHeight: parent.layoutColumns === 3
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             clip: true
                             ColumnLayout {
                                 anchors.fill: parent
@@ -2316,7 +2334,7 @@ Item {
                                     Layout.preferredHeight: 48
                                     Layout.leftMargin: 14
                                     Layout.rightMargin: 10
-                                    Text { text: "config.json"; color: textPrimary; font.family: "monospace"; font.pixelSize: 12 }
+                                    Text { text: "config.json"; color: textPrimary; font.family: window.codeFontFamily; font.pixelSize: 12 }
                                     Rectangle { radius: 5; color: panel; border.color: line; height: 22; width: 116
                                         Text { anchors.centerIn: parent; text: window.configEditorSelectedMode === "raw" ? "RAW OVERRIDE" : "GENERATED · READ-ONLY"; color: textMuted; font.pixelSize: 8; font.bold: true }
                                     }
@@ -2337,7 +2355,7 @@ Item {
                                     color: textPrimary
                                     selectedTextColor: onAccent
                                     selectionColor: accent
-                                    font.family: "monospace"
+                                    font.family: window.codeFontFamily
                                     font.pixelSize: 12
                                     background: Rectangle { color: "transparent" }
                                 }
@@ -2347,7 +2365,7 @@ Item {
                                     Layout.preferredHeight: 32
                                     Layout.leftMargin: 14
                                     Layout.rightMargin: 14
-                                    Text { text: window.configEditorText.split("\n").length + " lines  ·  UTF-8  ·  JSON"; color: textMuted; font.pixelSize: 10; font.family: "monospace" }
+                                    Text { text: window.configEditorText.split("\n").length + " lines  ·  UTF-8  ·  JSON"; color: textMuted; font.pixelSize: 10; font.family: window.codeFontFamily }
                                     Item { Layout.fillWidth: true }
                                     Text { text: window.configEditorSelectedMode === "raw" ? "RAW EDIT MODE" : "GENERATED · READ-ONLY"; color: window.configEditorSelectedMode === "raw" ? amber : success; font.pixelSize: 10; font.bold: true }
                                 }
@@ -2365,7 +2383,7 @@ Item {
                                 Layout.fillHeight: true
                                 color: card
                                 border.color: line
-                                radius: 12
+                                radius: window.cardRadius
                                 ColumnLayout {
                                     anchors.fill: parent
                                     anchors.margins: 14
@@ -2469,6 +2487,61 @@ Item {
                                 }
                             }
                             Text { text: "The active accent updates controls, selection states and focus indicators."; color: textMuted; font.pixelSize: 11; wrapMode: Text.WordWrap }
+                            Text { text: "DENSITY"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
+                            ComboBox {
+                                Layout.fillWidth: true
+                                model: ["Compact", "Comfortable", "Spacious"]
+                                currentIndex: coreDeck.appSettings.density === "compact" ? 0 : (coreDeck.appSettings.density === "spacious" ? 2 : 1)
+                                onActivated: coreDeck.setAppearancePreferenceFromUi("density", currentText.toLowerCase())
+                            }
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                columnSpacing: 10
+                                rowSpacing: 8
+                                Text { text: "UI FONT"; color: textMuted; font.pixelSize: 11; font.bold: true }
+                                Text { text: "CODE FONT"; color: textMuted; font.pixelSize: 11; font.bold: true }
+                                ComboBox {
+                                    Layout.fillWidth: true
+                                    model: ["System", "Inter", "Vazirmatn"]
+                                    currentIndex: coreDeck.appSettings.uiFont === "Inter" ? 1 : (coreDeck.appSettings.uiFont === "Vazirmatn" ? 2 : 0)
+                                    onActivated: coreDeck.setAppearancePreferenceFromUi("uiFont", currentText === "System" ? "system" : currentText)
+                                }
+                                ComboBox {
+                                    Layout.fillWidth: true
+                                    model: ["JetBrains Mono", "Monospace"]
+                                    currentIndex: coreDeck.appSettings.codeFont === "Monospace" ? 1 : 0
+                                    onActivated: coreDeck.setAppearancePreferenceFromUi("codeFont", currentText)
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: "CORNER RADIUS"; color: textMuted; font.pixelSize: 11; font.bold: true }
+                                Item { Layout.fillWidth: true }
+                                Text { text: coreDeck.appSettings.cornerRadius + " px"; color: textSecondary; font.family: window.codeFontFamily; font.pixelSize: 10 }
+                            }
+                            Slider {
+                                Layout.fillWidth: true
+                                from: 0
+                                to: 20
+                                stepSize: 1
+                                value: coreDeck.appSettings.cornerRadius
+                                onMoved: coreDeck.setAppearancePreferenceFromUi("cornerRadius", Math.round(value))
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: "UI SCALE"; color: textMuted; font.pixelSize: 11; font.bold: true }
+                                Item { Layout.fillWidth: true }
+                                Text { text: coreDeck.appSettings.uiScale + "%"; color: textSecondary; font.family: window.codeFontFamily; font.pixelSize: 10 }
+                            }
+                            Slider {
+                                Layout.fillWidth: true
+                                from: 80
+                                to: 140
+                                stepSize: 5
+                                value: coreDeck.appSettings.uiScale
+                                onMoved: coreDeck.setAppearancePreferenceFromUi("uiScale", Math.round(value / 5) * 5)
+                            }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -2482,7 +2555,7 @@ Item {
                                 Layout.preferredHeight: 270
                                 color: panel
                                 border.color: line
-                                radius: 12
+                                radius: window.cardRadius
                                 ColumnLayout {
                                     anchors.fill: parent
                                     spacing: 0
@@ -2539,7 +2612,7 @@ Item {
                                 Layout.fillHeight: true
                                 color: card
                                 border.color: line
-                                radius: 12
+                                radius: window.cardRadius
                                 ColumnLayout {
                                     anchors.fill: parent
                                     anchors.margins: 14
@@ -2563,7 +2636,7 @@ Item {
                                         readOnly: true
                                         wrapMode: TextEdit.NoWrap
                                         color: textMuted
-                                        font.family: "monospace"
+                                        font.family: window.codeFontFamily
                                         font.pixelSize: 10
                                         text: window.themeTokensJson()
                                         background: Rectangle { color: "transparent" }
@@ -2604,7 +2677,7 @@ Item {
                             Layout.fillHeight: !parent.narrowLayout
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 12
@@ -2636,7 +2709,7 @@ Item {
                                     visible: settingsSection === "System Proxy & TUN"
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 176
-                                    color: card; border.color: line; radius: 12
+                                    color: card; border.color: line; radius: window.cardRadius
                                     ColumnLayout {
                                         anchors.fill: parent; anchors.margins: 16; spacing: 10
                                         Text { text: "SYSTEM PROXY & TUN"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
@@ -2649,7 +2722,7 @@ Item {
                                     visible: settingsSection === "Ports & Instances"
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 176
-                                    color: card; border.color: line; radius: 12
+                                    color: card; border.color: line; radius: window.cardRadius
                                     ColumnLayout {
                                         anchors.fill: parent; anchors.margins: 16; spacing: 10
                                         Text { text: "PORTS & INSTANCES"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
@@ -2664,7 +2737,7 @@ Item {
                             Layout.preferredHeight: 180
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 16
@@ -2680,7 +2753,7 @@ Item {
                             Layout.preferredHeight: 180
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 16
@@ -2697,7 +2770,7 @@ Item {
                             Layout.preferredHeight: 180
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 16
@@ -2720,13 +2793,13 @@ Item {
                             Layout.preferredHeight: 180
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 16
                                 spacing: 10
                                 Text { text: "BACKUP & DATA"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
-                                Text { text: coreDeck.appSettings.dataPath; color: textMuted; font.pixelSize: 11; font.family: "monospace"; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+                                Text { text: coreDeck.appSettings.dataPath; color: textMuted; font.pixelSize: 11; font.family: window.codeFontFamily; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
                                 Item { Layout.fillHeight: true }
                                 RowLayout {
                                     Button { text: "Backup data…"; highlighted: true; onClicked: window.backupDataArchive() }
@@ -2740,7 +2813,7 @@ Item {
                             Layout.preferredHeight: 180
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 16
@@ -2760,7 +2833,7 @@ Item {
                             Layout.preferredHeight: 180
                             color: card
                             border.color: line
-                            radius: 12
+                            radius: window.cardRadius
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 16
@@ -2808,7 +2881,7 @@ Item {
         width: Math.min(520, parent ? parent.width - 32 : 520)
         title: "Add Subscription"
         standardButtons: Dialog.Cancel
-        background: Rectangle { color: card; border.color: line; radius: 12 }
+        background: Rectangle { color: card; border.color: line; radius: window.cardRadius }
         contentItem: ColumnLayout {
             spacing: 10
             Text { text: "SUBSCRIPTION DETAILS"; color: textMuted; font.pixelSize: 10; font.bold: true }
@@ -2838,7 +2911,7 @@ Item {
         width: Math.min(440, parent ? parent.width - 32 : 440)
         title: "Remove Server"
         standardButtons: Dialog.Cancel
-        background: Rectangle { color: card; border.color: line; radius: 12 }
+        background: Rectangle { color: card; border.color: line; radius: window.cardRadius }
         contentItem: Text { text: "Remove this server? If it is assigned to an Instance or used by a Proxy Chain, CoreDeck will prevent deletion until those dependencies are resolved."; color: textPrimary; wrapMode: Text.WordWrap }
         footer: DialogButtonBox {
             standardButtons: DialogButtonBox.Cancel
@@ -2853,7 +2926,7 @@ Item {
         width: Math.min(420, parent ? parent.width - 32 : 420)
         title: "Remove Subscription"
         standardButtons: Dialog.Cancel
-        background: Rectangle { color: card; border.color: line; radius: 12 }
+        background: Rectangle { color: card; border.color: line; radius: window.cardRadius }
         contentItem: Text { text: "Remove this subscription and its managed server list?"; color: textPrimary; wrapMode: Text.WordWrap }
         footer: DialogButtonBox {
             standardButtons: DialogButtonBox.Cancel
@@ -2868,7 +2941,7 @@ Item {
         width: Math.min(500, parent ? parent.width - 32 : 500)
         title: "About CoreDeck"
         standardButtons: Dialog.Ok
-        background: Rectangle { color: card; border.color: line; radius: 12 }
+        background: Rectangle { color: card; border.color: line; radius: window.cardRadius }
         contentItem: ColumnLayout {
             spacing: 10
             RowLayout {
@@ -2968,7 +3041,7 @@ Item {
         width: Math.min(460, parent ? parent.width - 32 : 460)
         title: "Proxy Chain"
         standardButtons: Dialog.Ok
-        background: Rectangle { color: card; border.color: line; radius: 12 }
+        background: Rectangle { color: card; border.color: line; radius: window.cardRadius }
         contentItem: Text { text: proxyChainStatus; color: textPrimary; wrapMode: Text.WordWrap }
     }
     Dialog {
@@ -2979,7 +3052,7 @@ Item {
         height: Math.min(700, parent ? parent.height - 40 : 700)
         title: "DNS & Routing"
         standardButtons: Dialog.Cancel
-        background: Rectangle { color: card; border.color: line; radius: 12 }
+        background: Rectangle { color: card; border.color: line; radius: window.cardRadius }
         contentItem: ColumnLayout {
             spacing: 10
             Text { text: "DNS JSON object · " + dnsInstanceName.text; color: textPrimary; font.pixelSize: 17; font.bold: true }
@@ -2989,7 +3062,7 @@ Item {
                 Layout.fillHeight: true
                 Layout.minimumHeight: 140
                 wrapMode: TextEdit.NoWrap
-                font.family: "monospace"
+                font.family: window.codeFontFamily
                 font.pixelSize: 11
                 color: textPrimary
                 background: Rectangle { color: panel; border.color: line; radius: 6 }
@@ -3001,7 +3074,7 @@ Item {
                 Layout.fillHeight: true
                 Layout.minimumHeight: 180
                 wrapMode: TextEdit.NoWrap
-                font.family: "monospace"
+                font.family: window.codeFontFamily
                 font.pixelSize: 11
                 color: textPrimary
                 background: Rectangle { color: panel; border.color: line; radius: 6 }
@@ -3030,7 +3103,7 @@ Item {
         width: Math.min(440, parent ? parent.width - 32 : 440)
         title: "Remove Instance"
         standardButtons: Dialog.Cancel
-        background: Rectangle { color: card; border.color: line; radius: 12 }
+        background: Rectangle { color: card; border.color: line; radius: window.cardRadius }
         contentItem: Text {
             text: "Remove this Instance? Its generated configurations and local logs will also be deleted. This cannot be undone."
             color: textPrimary
@@ -3056,7 +3129,7 @@ Item {
         width: Math.min(420, parent ? parent.width - 32 : 420)
         title: "Delete Profile"
         standardButtons: Dialog.Cancel
-        background: Rectangle { color: card; border.color: line; radius: 12 }
+        background: Rectangle { color: card; border.color: line; radius: window.cardRadius }
         contentItem: Text {
             text: "Delete this Profile and all of its servers and subscriptions? This action cannot be undone."
             color: textPrimary
@@ -3084,7 +3157,7 @@ Item {
         width: Math.min(440, parent ? parent.width - 32 : 440)
         title: "Create Profile"
         standardButtons: Dialog.Cancel
-        background: Rectangle { color: card; border.color: line; radius: 12 }
+        background: Rectangle { color: card; border.color: line; radius: window.cardRadius }
         contentItem: ColumnLayout {
             spacing: 10
             Text { text: profileEditorDialog.title; color: textPrimary; font.pixelSize: 18; font.bold: true }

@@ -83,6 +83,7 @@ public:
     QVariantMap appSettings() const;
     Q_INVOKABLE void setGeneralPreferenceFromUi(const QString& key, bool value);
     Q_INVOKABLE void setDefaultCoreFromUi(const QString& core);
+    Q_INVOKABLE bool setAppearancePreferenceFromUi(const QString& key, const QVariant& value);
     Q_INVOKABLE void openReleasesFromUi();
     Q_INVOKABLE void openDnsRoutingFromUi();
     Q_INVOKABLE QVariantMap instanceDnsRoutingData(const QString& instanceId) const;
