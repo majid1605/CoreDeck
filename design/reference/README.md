@@ -4,7 +4,7 @@ This folder is the canonical home for the user-supplied design export from 2026-
 
 - `canvas.json` preserves the artboard positions, dimensions, titles, and interactive flags.
 - The authoritative full implementation contract is `docs/UI_IMPLEMENTATION_SPEC.md`.
-- The original HTML export contains 19 pages plus `_runtime/`, `canvas.json`, and its README.
+- The original HTML export contains 18 pages plus `_runtime/`, `canvas.json`, and its README.
 - The matching PNG export contains 18 artboards.
 
 ## Original artboards
