@@ -3594,7 +3594,12 @@ void MainWindow::launchValidatedInstance(const QUuid& id,const QString& executab
 }
 void MainWindow::updateRuntimeState(const QUuid& id,InstanceState state){
     QString error;if(!registry_.setState(id,state,&error))return;
-    if(state==InstanceState::Running)crashRestartAttempts_.remove(id);
+    if(state==InstanceState::Running) {
+        runtimeStartedAt_.insert(id,QDateTime::currentDateTimeUtc());
+        crashRestartAttempts_.remove(id);
+    } else if(state==InstanceState::Stopped||state==InstanceState::Failed) {
+        runtimeStartedAt_.remove(id);
+    }
     const Instance* item=registry_.find(id);
     if(item)appendCoreDeckEvent(QStringLiteral("Instance '%1' changed state to %2").arg(item->name,instanceStateName(state)));
     if(state==InstanceState::Starting){
@@ -4430,6 +4435,15 @@ QVariantList MainWindow::dashboardInstances() const {
         item.insert(QStringLiteral("downloadRate"), QVariant::fromValue(rates.second));
         item.insert(QStringLiteral("uploadedBytes"), QVariant::fromValue(totals.first));
         item.insert(QStringLiteral("downloadedBytes"), QVariant::fromValue(totals.second));
+        QString uptime = QStringLiteral("—");
+        if (instance.state == InstanceState::Running && runtimeStartedAt_.contains(instance.id)) {
+            const qint64 seconds = qMax<qint64>(0, runtimeStartedAt_.value(instance.id).secsTo(QDateTime::currentDateTimeUtc()));
+            uptime = QStringLiteral("%1:%2:%3")
+                .arg(seconds / 3600, 2, 10, QLatin1Char('0'))
+                .arg((seconds % 3600) / 60, 2, 10, QLatin1Char('0'))
+                .arg(seconds % 60, 2, 10, QLatin1Char('0'));
+        }
+        item.insert(QStringLiteral("uptime"), uptime);
         result.append(item);
     }
     return result;

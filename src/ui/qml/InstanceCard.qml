@@ -128,7 +128,7 @@ Rectangle {
         Canvas {
             id: sparkline
             Layout.fillWidth: true
-            Layout.preferredHeight: 60
+            Layout.preferredHeight: 48
             onPaint: {
                 var ctx = getContext("2d")
                 ctx.clearRect(0, 0, width, height)
@@ -167,6 +167,8 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             Text { text: "↓ " + root.formatBytes(root.instanceData.downloadedBytes || 0); color: root.secondaryText; font.pixelSize: 9 }
+            Item { Layout.fillWidth: true }
+            Text { text: "UP " + (root.instanceData.uptime || "—"); color: root.secondaryText; font.pixelSize: 9; font.family: root.monoFont }
             Item { Layout.fillWidth: true }
             Text { text: "↑ " + root.formatBytes(root.instanceData.uploadedBytes || 0); color: root.secondaryText; font.pixelSize: 9 }
         }

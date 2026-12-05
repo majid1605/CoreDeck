@@ -151,6 +151,14 @@ private slots:
     }
 
 
+    void instanceCardShowsLiveUptime() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/InstanceCard.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("root.instanceData.uptime")));
+        QVERIFY(source.contains(QStringLiteral("Layout.preferredHeight: 48")));
+    }
+
     void profileServersShowDialerRoutesAndProtocolColours() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
