@@ -57,6 +57,7 @@ Item {
     property bool instancesExpanded: true
     property bool profilesExpanded: true
     property var bandwidthHistory: []
+    property var liveConnections: []
     property double lastTrafficSampleAt: 0
     property string trafficSelectedInstanceId: ""
     property string trafficRange: "15m"
@@ -122,6 +123,51 @@ Item {
         if (!trafficSelectedInstanceId.length) return Number(sample[key] || 0)
         var perInstance = sample.byInstance ? sample.byInstance[trafficSelectedInstanceId] : null
         return perInstance ? Number(perInstance[key] || 0) : 0
+    }
+
+    function refreshLiveConnections() {
+        var rows = []
+        var instances = trafficSelectedInstances()
+        for (var i = 0; i < instances.length; ++i) {
+            var instance = instances[i]
+            var raw = coreDeck.instanceAccessLogsFromUi(instance.id)
+            var lines = String(raw || "").split(/\r?\n/)
+            for (var j = Math.max(0, lines.length - 100); j < lines.length; ++j) {
+                var line = lines[j]
+                var hostMatch = line.match(/\baccepted\s+(?:tcp|udp):([^\s\[]+)/i)
+                if (!hostMatch) hostMatch = line.match(/\b(?:to|destination)\s+([^\s\[]+)/i)
+                if (!hostMatch) continue
+                var routeMatch = line.match(/outbound\/[^\[]*\[([^\]]+)\]/i)
+                if (!routeMatch) routeMatch = line.match(/\[([^\]]+)\]/)
+                var ruleMatch = line.match(/\b(?:rule|matched)\s*[:=]\s*([^\s,]+)/i)
+                var timeMatch = line.match(/^(\d{4}[/-]\d{2}[/-]\d{2}[ T]\d{2}:\d{2}:\d{2})/)
+                rows.push({
+                    host: hostMatch[1],
+                    instance: instance.name,
+                    route: routeMatch ? routeMatch[1] : "—",
+                    rule: ruleMatch ? ruleMatch[1] : "—",
+                    download: "—",
+                    upload: "—",
+                    time: timeMatch ? timeMatch[1] : ""
+                })
+            }
+        }
+        window.liveConnections = rows.slice(-100).reverse()
+    }
+    function trafficOutboundTags() {
+        var counts = ({})
+        for (var i = 0; i < liveConnections.length; ++i) {
+            var tag = String(liveConnections[i].route || "").trim()
+            if (!tag.length || tag === "—") continue
+            counts[tag] = (counts[tag] || 0) + 1
+        }
+        var tags = []
+        var maximum = 1
+        for (var key in counts) maximum = Math.max(maximum, counts[key])
+        for (var key in counts)
+            tags.push({ tag: key, count: counts[key], ratio: counts[key] / maximum })
+        tags.sort(function(a, b) { return b.count - a.count })
+        return tags
     }
 
     function coreExecutableInfo(key) {
@@ -1478,7 +1524,7 @@ Item {
                     anchors.margins: 24
                     spacing: 12
                     visible: pageName === "Traffic Monitor"
-                    onVisibleChanged: if (visible) trafficChart.requestPaint()
+                    onVisibleChanged: if (visible) { trafficChart.requestPaint(); window.refreshLiveConnections() }
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout {
@@ -1505,14 +1551,14 @@ Item {
                         Button {
                             text: "All instances"
                             highlighted: trafficSelectedInstanceId.length === 0
-                            onClicked: { trafficSelectedInstanceId = ""; trafficChart.requestPaint() }
+                            onClicked: { trafficSelectedInstanceId = ""; trafficChart.requestPaint(); window.refreshLiveConnections() }
                         }
                         Repeater {
                             model: coreDeck.instances
                             delegate: Button {
                                 text: modelData.name
                                 highlighted: trafficSelectedInstanceId === modelData.id
-                                onClicked: { trafficSelectedInstanceId = modelData.id; trafficChart.requestPaint() }
+                                onClicked: { trafficSelectedInstanceId = modelData.id; trafficChart.requestPaint(); window.refreshLiveConnections() }
                             }
                         }
                     }
@@ -1527,7 +1573,7 @@ Item {
                     }
                     GridLayout {
                         Layout.fillWidth: true
-                        columns: width < 900 ? 2 : 4
+                        columns: width < 760 ? 2 : 4
                         columnSpacing: 10
                         rowSpacing: 10
                         Rectangle {
@@ -1566,8 +1612,8 @@ Item {
                             color: card; border.color: line; radius: 10
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 6
-                                Text { text: "ACTIVE INSTANCES"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                Text { text: window.trafficActiveCount() + " / " + window.trafficSelectedInstances().length; color: success; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
+                                Text { text: "RECENT CONNECTIONS"; color: textMuted; font.pixelSize: 10; font.bold: true }
+                                Text { text: String(window.liveConnections.length); color: success; font.pixelSize: 21; font.bold: true; font.family: "JetBrains Mono" }
                             }
                         }
                     }
@@ -1629,29 +1675,8 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.max(135, Math.min(190, window.height * 0.21))
+                        Layout.preferredHeight: Math.max(150, Math.min(230, window.height * 0.26))
                         spacing: 10
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 2
-                            Layout.fillHeight: true
-                            color: card; border.color: line; radius: 10
-                            ColumnLayout {
-                                anchors.fill: parent; anchors.margins: 12; spacing: 8
-                                Text { text: "BY INSTANCE"; color: textPrimary; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.7 }
-                                Repeater {
-                                    model: window.trafficSelectedInstances()
-                                    delegate: RowLayout {
-                                        Layout.fillWidth: true
-                                        Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
-                                        Text { text: "↓ " + window.formatBytes(modelData.downloadRate) + "/s"; color: accent; font.pixelSize: 10; font.family: "JetBrains Mono" }
-                                        Text { text: "↑ " + window.formatBytes(modelData.uploadRate) + "/s"; color: amber; font.pixelSize: 10; font.family: "JetBrains Mono" }
-                                        Text { text: window.formatBytes(modelData.uploadedBytes + modelData.downloadedBytes); color: textMuted; font.pixelSize: 10; font.family: "JetBrains Mono" }
-                                    }
-                                }
-                                Text { visible: window.trafficSelectedInstances().length === 0; text: "No instances available."; color: textMuted; font.pixelSize: 11 }
-                            }
-                        }
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
@@ -1659,16 +1684,82 @@ Item {
                             color: card; border.color: line; radius: 10
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 12; spacing: 8
-                                Text { text: "LIVE CONNECTIONS"; color: textPrimary; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.7 }
-                                Item { Layout.fillHeight: true }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "The current Xray StatsService and sing-box traffic stream expose per-instance byte counters, but not active connection identities. CoreDeck keeps this panel empty rather than showing fabricated rows."
-                                    color: textMuted
-                                    font.pixelSize: 11
-                                    wrapMode: Text.WordWrap
+                                Text { text: "BY OUTBOUND TAG"; color: textPrimary; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.7 }
+                                Repeater {
+                                    model: window.trafficOutboundTags()
+                                    delegate: ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 4
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Text { text: modelData.tag; color: textPrimary; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
+                                            Text { text: modelData.count + " recent"; color: textMuted; font.pixelSize: 10; font.family: "JetBrains Mono" }
+                                        }
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            height: 5
+                                            radius: 3
+                                            color: line
+                                            Rectangle {
+                                                width: parent.width * modelData.ratio
+                                                height: parent.height
+                                                radius: 3
+                                                color: modelData.tag.toLowerCase().indexOf("direct") >= 0 ? success : accent
+                                            }
+                                        }
+                                    }
                                 }
-                                Item { Layout.fillHeight: true }
+                                Text { visible: window.trafficOutboundTags().length === 0; text: "No route tags in recent access logs."; color: textMuted; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 2
+                            Layout.fillHeight: true
+                            color: card; border.color: line; radius: 10
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 12; spacing: 6
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text { text: "RECENT CONNECTIONS"; color: textPrimary; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.7 }
+                                    Item { Layout.fillWidth: true }
+                                    Text { text: "access log · refresh 2 s"; color: textMuted; font.pixelSize: 9 }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    Text { text: "HOST"; color: textMuted; font.pixelSize: 9; Layout.fillWidth: true }
+                                    Text { text: "INSTANCE"; color: textMuted; font.pixelSize: 9; Layout.preferredWidth: 78 }
+                                    Text { text: "ROUTE"; color: textMuted; font.pixelSize: 9; Layout.preferredWidth: 72 }
+                                    Text { text: "RULE"; color: textMuted; font.pixelSize: 9; Layout.preferredWidth: 70 }
+                                    Text { text: "↓"; color: textMuted; font.pixelSize: 9; Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight }
+                                    Text { text: "↑"; color: textMuted; font.pixelSize: 9; Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight }
+                                }
+                                ListView {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+                                    spacing: 2
+                                    model: window.liveConnections
+                                    ScrollBar.vertical: ScrollBar {}
+                                    delegate: RowLayout {
+                                        width: ListView.view.width
+                                        height: 24
+                                        spacing: 6
+                                        Text { text: modelData.host; color: textPrimary; font.pixelSize: 10; Layout.fillWidth: true; elide: Text.ElideRight }
+                                        Text { text: modelData.instance; color: textMuted; font.pixelSize: 10; Layout.preferredWidth: 78; elide: Text.ElideRight }
+                                        Text { text: modelData.route; color: modelData.route.toLowerCase().indexOf("direct") >= 0 ? success : accentText; font.pixelSize: 10; Layout.preferredWidth: 72; elide: Text.ElideRight }
+                                        Text { text: modelData.rule; color: textMuted; font.pixelSize: 10; Layout.preferredWidth: 70; elide: Text.ElideRight }
+                                        Text { text: modelData.download; color: textMuted; font.pixelSize: 10; Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight }
+                                        Text { text: modelData.upload; color: textMuted; font.pixelSize: 10; Layout.preferredWidth: 42; horizontalAlignment: Text.AlignRight }
+                                    }
+                                }
+                                Text {
+                                    visible: window.liveConnections.length === 0
+                                    Layout.fillWidth: true
+                                    text: "No recent access-log connections. Enable access logging in the core configuration. Byte totals are not included in access-log records."
+                                    color: textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap
+                                }
                             }
                         }
                     }
@@ -2566,6 +2657,13 @@ Item {
     }
     Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; width: 8; height: 8; color: "transparent"; z: 101
         MouseArea { anchors.fill: parent; cursorShape: Qt.SizeFDiagCursor; onPressed: coreDeck.startWindowResize(7) }
+    }
+    Timer {
+        id: liveConnectionsRefreshTimer
+        interval: 2000
+        repeat: true
+        running: pageName === "Traffic Monitor"
+        onTriggered: window.refreshLiveConnections()
     }
     Timer {
         id: logsRefreshTimer
