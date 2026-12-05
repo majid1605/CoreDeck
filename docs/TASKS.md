@@ -372,7 +372,7 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 
 ## 15. Authoritative QML redesign — source of truth and completion gate
 
-The complete design contract is `docs/UI_IMPLEMENTATION_SPEC.md`. The user-supplied export dated 2026-12-04 contains 18 PNG artboards (`CoreDeck Redesign-png.zip`) and 19 HTML design pages plus `canvas.json` (`CoreDeck Redesign-project14050912.zip`). These are authoritative; do not replace them with a generic redesign. Preserve the original assets unchanged under `design/reference/` when imported. QML is the presentation technology; the artboards define the actual UI.
+The complete design contract is `docs/UI_IMPLEMENTATION_SPEC.md`. The user-supplied export dated 2026-12-04 contains 18 PNG artboards (`CoreDeck Redesign-png.zip`) and 18 HTML design pages plus `canvas.json` (`CoreDeck Redesign-project14050912.zip`). These are authoritative; do not replace them with a generic redesign. Preserve the original assets unchanged under `design/reference/` when imported. QML is the presentation technology; the artboards define the actual UI.
 
 - [~] REDESIGN-001 — Import the original HTML artboards, canvas metadata, and PNG screenshots into `design/reference/` without modification; add an index mapping every artboard to its page and screenshot.
 - [~] REDESIGN-002 — Rebuild the app shell and shared Sidebar to match the supplied artboards exactly, including top bar, 240 px sidebar, focused-instance card, nav groups, spacing, typography, tokens, active states, and responsive collapse.
