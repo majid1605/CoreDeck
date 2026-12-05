@@ -34,21 +34,11 @@ ItemDelegate {
                               : (control.hovered ? control.hoverBackground : "transparent")
         border.width: control.active ? 1 : 0
         border.color: control.active ? control.activeBorder : "transparent"
-        Rectangle {
-            visible: control.active
-            width: 3
-            radius: 2
-            color: control.accentColor
-            anchors.left: parent.left
-            anchors.leftMargin: 1
-            anchors.verticalCenter: parent.verticalCenter
-            height: 20
-        }
     }
 
     contentItem: RowLayout {
         spacing: control.compact ? 0 : 10
-        Item { width: control.compact ? 0 : 5 }
+        Item { width: control.compact ? 0 : 5; Layout.fillWidth: control.compact }
         Canvas {
             id: iconCanvas
             property color iconColor: control.active ? control.accentColor : control.mutedText
@@ -142,6 +132,6 @@ ItemDelegate {
             color: control.mutedText
             font.pixelSize: 15
         }
-        Item { width: 4 }
+        Item { width: control.compact ? 0 : 4; Layout.fillWidth: control.compact }
     }
 }
