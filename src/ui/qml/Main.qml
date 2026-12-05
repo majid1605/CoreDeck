@@ -313,6 +313,7 @@ Item {
                             onClicked: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) }
                             contentItem: RowLayout { Item { width: 12 } Text { text: "▱"; color: textMuted; font.pixelSize: 13 } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } }
                             Menu {
+                                popupType: Popup.Item
                                 id: profileMenu
                                 MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
                                 MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
@@ -729,6 +730,7 @@ Item {
                                         }
                                     }
                                     Menu {
+                                popupType: Popup.Item
                                         id: serverMenu
                                         MenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
                                         MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
@@ -809,6 +811,7 @@ Item {
                         }
                     }
                     Menu {
+                                popupType: Popup.Item
                         id: profileContextMenu
                         MenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
                         MenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
