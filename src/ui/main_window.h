@@ -100,6 +100,8 @@ public:
     Q_INVOKABLE void importProxyChainFromUi();
     Q_INVOKABLE bool importProxyChainFromFile(const QString& urlOrPath);
     Q_INVOKABLE bool exportProxyChainToFile(const QString& profileId, const QString& chainId, const QString& urlOrPath);
+    Q_INVOKABLE bool exportProfileToFile(const QString& profileId, const QString& urlOrPath);
+    Q_INVOKABLE bool importProfileFromFile(const QString& urlOrPath);
     Q_INVOKABLE QVariantMap serverEditorData(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE bool saveServerFromUi(const QString& name, const QString& protocol, const QString& address, int port, const QString& settingsJson, const QString& serverId);
     Q_INVOKABLE void refreshUiData();
