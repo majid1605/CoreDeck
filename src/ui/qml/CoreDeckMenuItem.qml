@@ -36,6 +36,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 6
+        border.width: root.activeFocus ? 2 : 0
+        border.color: root.parent && root.parent.menuAccent ? root.parent.menuAccent : "#5B8CFF"
         color: mouseArea.containsMouse && root.enabled ? (root.parent && root.parent.menuHover ? root.parent.menuHover : "#1B2740") : "transparent"
     }
     Text {
