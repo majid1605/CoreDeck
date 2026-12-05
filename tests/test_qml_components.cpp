@@ -218,6 +218,7 @@ private slots:
         QVERIFY(qmlSource.contains(QStringLiteral("visible: true")));
         QVERIFY(qmlSource.contains(QStringLiteral("id: contentRoot")));
         QVERIFY(qmlSource.contains(QStringLiteral("menu.openAt(anchorItem, x, y)")));
+        QVERIFY(qmlSource.contains(QStringLiteral("parent: Overlay.overlay")));
         QVERIFY(qmlSource.contains(QStringLiteral("window.popupContextMenu(serverMenu, serverMouse, mouse.x, mouse.y)")));
         QVERIFY(!qmlSource.contains(QStringLiteral("mapToItem(contentRoot")));
         const QRegularExpression stockMenuType(QStringLiteral("\\b(?:Menu|MenuItem|MenuSeparator)\\s*\\{"));
