@@ -4982,20 +4982,18 @@ bool MainWindow::moveServerToProfileFromUi(const QString& profileValue, const QS
     emit uiDataChanged();
     return true;
 }
-bool MainWindow::assignServerToInstanceFromUi(const QString& profileValue, const QString& serverValue) {
-    const QUuid profileId(profileValue), serverId(serverValue);
-    if (!profileRepository_ || profileId.isNull() || serverId.isNull() || !repository_) return false;
+bool MainWindow::assignServerToInstanceFromUi(const QString& profileValue, const QString& serverValue, const QString& instanceValue) {
+    const QUuid profileId(profileValue), serverId(serverValue), instanceId(instanceValue);
+    if (!profileRepository_ || profileId.isNull() || serverId.isNull() || instanceId.isNull() || !repository_) return false;
     const auto servers = profileRepository_->servers(profileId);
     const auto server = std::find_if(servers.cbegin(), servers.cend(), [&](const Server& item) { return item.id == serverId; });
     if (server == servers.cend() || !server->enabled) {
         QMessageBox::warning(this, QStringLiteral("Assign server"), QStringLiteral("The selected server is missing or disabled."));
         return false;
     }
-    const Instance* owner = nullptr;
-    if (const Instance* selected = registry_.find(qmlSelectedInstanceId_); selected && selected->profileId == profileId) owner = selected;
-    if (!owner) for (const auto& item : registry_.all()) if (item.profileId == profileId) { owner = registry_.find(item.id); break; }
-    if (!owner) {
-        QMessageBox::information(this, QStringLiteral("No Instance assigned"), QStringLiteral("Create an Instance for this Profile first."));
+    const Instance* owner = registry_.find(instanceId);
+    if (!owner || owner->profileId != profileId) {
+        QMessageBox::warning(this, QStringLiteral("Assign server"), QStringLiteral("The selected Instance does not use this Profile."));
         return false;
     }
     if (owner->state != InstanceState::Stopped && owner->state != InstanceState::Failed) {
@@ -5010,10 +5008,13 @@ bool MainWindow::assignServerToInstanceFromUi(const QString& profileValue, const
         return false;
     }
     registry_.update(updated);
+    qmlSelectedInstanceId_ = instanceId;
     refreshInstances();
+    refreshInstanceDetails();
     emit uiDataChanged();
     return true;
 }
+
 void MainWindow::copyServerToClipboardFromUi(const QString& profileValue, const QString& serverValue) {
     const QUuid profileId(profileValue), serverId(serverValue);
     if (!profileRepository_ || profileId.isNull() || serverId.isNull()) return;
