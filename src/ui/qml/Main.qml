@@ -98,7 +98,9 @@ Item {
     function importProfileArchive() { profileImportFileDialog.open() }
     function exportProfileArchive(profileId) {
         exportingProfileId = profileId
-        profileExportFileDialog.currentFile = "file:///profile.coredeck-profile.json"
+        var profile = coreDeck.profiles.find(function(item) { return item.id === profileId })
+        var safeName = profile ? profile.name.trim().replace(/[^A-Za-z0-9._-]+/g, "-") : "profile"
+        profileExportFileDialog.currentFile = "file:///" + safeName + ".coredeck-profile.json"
         profileExportFileDialog.open()
     }
     function addServer(type) {
