@@ -65,6 +65,7 @@ Item {
     property string configEditorSelectedInstance: ""
     property string configEditorSelectedMode: "generated"
     property string coreManagerStatus: coreDeck.coreManagerStatus
+    property string corePathTarget: "xray"
     property string editingProfileId: ""
     property string pendingDeleteProfileId: ""
     property string pendingDeleteInstanceId: ""
@@ -1100,6 +1101,7 @@ Item {
                                     Button { text: "+ Add subscription"; highlighted: true; onClicked: window.openSubscriptionEditor("") }
                                 }
                                 ListView {
+                                    visible: window.liveConnections.length > 0
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: Math.min(230, contentHeight)
                                     clip: true
@@ -1410,7 +1412,7 @@ Item {
                     }
                     GridLayout {
                         Layout.fillWidth: true
-                        columns: width < 900 ? 1 : 2
+                        columns: width < 700 ? 1 : 2
                         columnSpacing: 12
                         rowSpacing: 12
                         Rectangle {
@@ -1530,7 +1532,7 @@ Item {
                         ColumnLayout {
                             spacing: 3
                             Text { text: "Traffic Monitor"; color: textPrimary; font.pixelSize: 26; font.bold: true }
-                            Text { text: "Live rates and session totals collected from each running core."; color: textMuted; font.pixelSize: 12 }
+                            Text { text: "Live rates, route tags and recent connection records from core access logs."; color: textMuted; font.pixelSize: 12 }
                         }
                         Item { Layout.fillWidth: true }
                         Button {
