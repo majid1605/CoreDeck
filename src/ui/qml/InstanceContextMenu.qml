@@ -24,7 +24,7 @@ Menu {
     signal removeRequested()
 
     MenuItem { text: "Open Instance"; onTriggered: root.openRequested() }
-    MenuItem { text: "Add Server"; onTriggered: root.addServerRequested() }
+    MenuItem { text: "Add Server"; enabled: !!root.instanceData.profileId; onTriggered: root.addServerRequested() }
     MenuSeparator {}
     MenuItem { text: "Start Instance"; enabled: root.canStart; onTriggered: root.startRequested() }
     MenuItem { text: "Stop Instance"; enabled: root.canStop; onTriggered: root.stopRequested() }
