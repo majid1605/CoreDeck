@@ -5071,7 +5071,11 @@ bool MainWindow::moveServerToProfileFromUi(const QString& profileValue, const QS
                 QMessageBox::warning(this,QStringLiteral("Move server"),QStringLiteral("Cannot safely move this Server because Proxy Chain '%1' has malformed dependencies.").arg(chain.name));return false;
             }
             for (const auto& hop : chainDocument.object().value(QStringLiteral("serverIds")).toArray()) {
-                if (QUuid(hop.toString()) == serverId) {
+                const QUuid hopId(hop.toString());
+                if(!hop.isString()||hopId.isNull()){
+                    QMessageBox::warning(this,QStringLiteral("Move server"),QStringLiteral("Cannot safely move this Server because Proxy Chain '%1' contains an invalid Hop ID.").arg(chain.name));return false;
+                }
+                if (hopId == serverId) {
                     QMessageBox::warning(this, QStringLiteral("Server is a chain dependency"), QStringLiteral("Edit Proxy Chain '%1' before moving this hop.").arg(chain.name));
                     return false;
                 }
@@ -5086,8 +5090,14 @@ bool MainWindow::moveServerToProfileFromUi(const QString& profileValue, const QS
             if(!dialerIds.isUndefined()&&!dialerIds.isArray()){
                 QMessageBox::warning(this,QStringLiteral("Move server"),QStringLiteral("Cannot safely move this Server because '%1' has malformed dial-through dependencies.").arg(chain.name));return false;
             }
-            for(const auto& hop:dialerIds.toArray())if(QUuid(hop.toString())==serverId){
-                QMessageBox::warning(this,QStringLiteral("Server is a dial-through dependency"),QStringLiteral("Edit or remove the dial-through route on '%1' before moving this Hop.").arg(chain.name));return false;
+            for(const auto& hop:dialerIds.toArray()){
+                const QUuid hopId(hop.toString());
+                if(!hop.isString()||hopId.isNull()){
+                    QMessageBox::warning(this,QStringLiteral("Move server"),QStringLiteral("Cannot safely move this Server because '%1' contains an invalid dial-through Hop ID.").arg(chain.name));return false;
+                }
+                if(hopId==serverId){
+                    QMessageBox::warning(this,QStringLiteral("Server is a dial-through dependency"),QStringLiteral("Edit or remove the dial-through route on '%1' before moving this Hop.").arg(chain.name));return false;
+                }
             }
         }
     }
