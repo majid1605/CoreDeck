@@ -600,4 +600,196 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
     transaction.committed=true;if(importedChainId)*importedChainId=chain.id;lastError_.clear();return true;
 }
 
+
+QJsonDocument ProfileRepository::exportProfile(const QUuid& profileId) const {
+    lastError_.clear();
+    if(profileId.isNull()){lastError_=QStringLiteral("A Profile ID is required.");return {};}
+    const auto allProfiles=profiles();
+    const auto profile=std::find_if(allProfiles.cbegin(),allProfiles.cend(),[&](const Profile& item){return item.id==profileId;});
+    if(profile==allProfiles.cend()){lastError_=QStringLiteral("Profile was not found.");return {};}
+    const auto allServers=servers(profileId);
+    if(!lastError_.isEmpty())return {};
+    QHash<QUuid,const Server*> serverById;
+    for(const auto& server:allServers){
+        if(server.id.isNull()||server.name.trimmed().isEmpty()||server.protocol.trimmed().isEmpty()||server.address.trimmed().isEmpty()||server.port==0){
+            lastError_=QStringLiteral("Profile contains a Server with missing identity or endpoint data.");return {};
+        }
+        serverById.insert(server.id,&server);
+    }
+    QJsonArray exportedServers;
+    for(const auto& server:allServers){
+        QJsonObject settings;
+        if(!server.settingsJson.trimmed().isEmpty()){
+            QJsonParseError parseError;
+            const auto document=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&parseError);
+            if(parseError.error!=QJsonParseError::NoError||!document.isObject()){
+                lastError_=QStringLiteral("Server '%1' has malformed settings JSON.").arg(server.name);return {};
+            }
+            settings=document.object();
+        }
+        if(server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+            const auto ids=settings.value(QStringLiteral("serverIds")).toArray();
+            if(ids.size()<2){lastError_=QStringLiteral("Proxy Chain '%1' has fewer than two Hops.").arg(server.name);return {};}
+            QSet<QUuid> seen;
+            for(const auto& value:ids){
+                const QUuid hopId(value.toString());
+                if(!value.isString()||hopId.isNull()||seen.contains(hopId)){
+                    lastError_=QStringLiteral("Proxy Chain '%1' contains an invalid or duplicate Hop.").arg(server.name);return {};
+                }
+                seen.insert(hopId);
+                const Server* hop=serverById.value(hopId,nullptr);
+                if(!hop||hop->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0||(server.enabled&&!hop->enabled)){
+                    lastError_=QStringLiteral("Proxy Chain '%1' has a missing, nested, or disabled Hop.").arg(server.name);return {};
+                }
+            }
+        }
+        exportedServers.append(QJsonObject{
+            {QStringLiteral("sourceId"),server.id.toString(QUuid::WithoutBraces)},
+            {QStringLiteral("name"),server.name},
+            {QStringLiteral("protocol"),server.protocol},
+            {QStringLiteral("address"),server.address},
+            {QStringLiteral("port"),static_cast<int>(server.port)},
+            {QStringLiteral("settings"),settings},
+            {QStringLiteral("enabled"),server.enabled},
+            {QStringLiteral("pinned"),server.pinned},
+            {QStringLiteral("pinnedOrder"),server.pinnedOrder},
+            {QStringLiteral("sortOrder"),server.sortOrder}
+        });
+    }
+    lastError_.clear();
+    return QJsonDocument(QJsonObject{
+        {QStringLiteral("format"),QStringLiteral("coredeck.profile")},
+        {QStringLiteral("version"),1},
+        {QStringLiteral("profile"),QJsonObject{{QStringLiteral("name"),profile->name}}},
+        {QStringLiteral("servers"),exportedServers},
+        {QStringLiteral("subscriptionsIncluded"),false},
+        {QStringLiteral("subscriptionServersImportedAsManual"),true}
+    });
+}
+
+bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* importedProfile) {
+    lastError_.clear();
+    if(importedProfile)*importedProfile={};
+    if(!database_.isOpen()||!archive.isObject()){
+        lastError_=QStringLiteral("Import requires an open database and a Profile archive object.");return false;
+    }
+    const auto root=archive.object();
+    if(root.value(QStringLiteral("format")).toString()!=QStringLiteral("coredeck.profile")||root.value(QStringLiteral("version")).toInt()!=1){
+        lastError_=QStringLiteral("Unsupported Profile archive format or version.");return false;
+    }
+    const QString requestedName=root.value(QStringLiteral("profile")).toObject().value(QStringLiteral("name")).toString().trimmed();
+    const auto serverArray=root.value(QStringLiteral("servers")).toArray();
+    if(requestedName.isEmpty()){
+        lastError_=QStringLiteral("Profile archive does not contain a valid Profile name.");return false;
+    }
+    struct ServerDefinition {
+        QUuid sourceId;
+        QString name;
+        QString protocol;
+        QString address;
+        quint16 port{0};
+        QJsonObject settings;
+        bool enabled{true};
+        bool pinned{false};
+    };
+    QList<ServerDefinition> definitions;
+    QHash<QUuid,int> definitionIndex;
+    for(const auto& value:serverArray){
+        if(!value.isObject()){lastError_=QStringLiteral("Profile archive contains a malformed Server entry.");return false;}
+        const auto object=value.toObject();
+        ServerDefinition definition;
+        definition.sourceId=QUuid(object.value(QStringLiteral("sourceId")).toString());
+        definition.name=object.value(QStringLiteral("name")).toString().trimmed();
+        definition.protocol=object.value(QStringLiteral("protocol")).toString().trimmed().toLower();
+        definition.address=object.value(QStringLiteral("address")).toString().trimmed();
+        const int port=object.value(QStringLiteral("port")).toInt();
+        if(definition.sourceId.isNull()||definitionIndex.contains(definition.sourceId)||definition.name.isEmpty()||definition.protocol.isEmpty()||definition.address.isEmpty()||port<1||port>65535||!object.value(QStringLiteral("settings")).isObject()){
+            lastError_=QStringLiteral("Profile archive contains a Server with invalid identity, endpoint, or settings.");return false;
+        }
+        definition.port=static_cast<quint16>(port);
+        definition.settings=object.value(QStringLiteral("settings")).toObject();
+        if(object.contains(QStringLiteral("enabled"))&&!object.value(QStringLiteral("enabled")).isBool()){
+            lastError_=QStringLiteral("Profile archive contains a Server with an invalid enabled flag.");return false;
+        }
+        if(object.contains(QStringLiteral("pinned"))&&!object.value(QStringLiteral("pinned")).isBool()){
+            lastError_=QStringLiteral("Profile archive contains a Server with an invalid pinned flag.");return false;
+        }
+        definition.enabled=object.value(QStringLiteral("enabled")).toBool(true);
+        definition.pinned=object.value(QStringLiteral("pinned")).toBool(false);
+        definitionIndex.insert(definition.sourceId,definitions.size());
+        definitions.append(definition);
+    }
+    for(const auto& definition:definitions){
+        if(definition.protocol!=QStringLiteral("chain"))continue;
+        const auto ids=definition.settings.value(QStringLiteral("serverIds")).toArray();
+        if(ids.size()<2){lastError_=QStringLiteral("Proxy Chain '%1' must contain at least two Hops.").arg(definition.name);return false;}
+        QSet<QUuid> seen;
+        for(const auto& value:ids){
+            const QUuid hopId(value.toString());
+            if(!value.isString()||hopId.isNull()||seen.contains(hopId)||!definitionIndex.contains(hopId)){
+                lastError_=QStringLiteral("Proxy Chain '%1' contains a missing, invalid, or duplicate Hop.").arg(definition.name);return false;
+            }
+            seen.insert(hopId);
+            const auto& hop=definitions.at(definitionIndex.value(hopId));
+            if(hop.protocol==QStringLiteral("chain")||(definition.enabled&&!hop.enabled)){
+                lastError_=QStringLiteral("Proxy Chain '%1' contains a nested or disabled Hop.").arg(definition.name);return false;
+            }
+        }
+    }
+    QSet<QString> existingProfileNames;
+    for(const auto& item:profiles())existingProfileNames.insert(item.name.toCaseFolded());
+    QString profileName=requestedName;
+    int profileSuffix=1;
+    while(existingProfileNames.contains(profileName.toCaseFolded()))profileName=QStringLiteral("%1 (Imported %2)").arg(requestedName).arg(profileSuffix++);
+    if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
+    struct TransactionRollback {QSqlDatabase& database;bool committed{false};~TransactionRollback(){if(!committed)database.rollback();}} transaction{database_};
+    Profile createdProfile;createdProfile.name=profileName;
+    if(!saveProfile(createdProfile))return false;
+    QHash<QUuid,QUuid> mappedIds;
+    for(const auto& definition:definitions)mappedIds.insert(definition.sourceId,QUuid::createUuid());
+    QSet<QString> usedServerNames;
+    int nextSortOrder=0;
+    int nextPinnedOrder=0;
+    for(int pass=0;pass<2;++pass){
+        for(const auto& definition:definitions){
+            const bool isChain=definition.protocol==QStringLiteral("chain");
+            if(isChain!=(pass==1))continue;
+            Server server;
+            server.id=mappedIds.value(definition.sourceId);
+            server.profileId=createdProfile.id;
+            server.name=definition.name;
+            const QString baseName=definition.name;
+            int suffix=1;
+            while(usedServerNames.contains(server.name.toCaseFolded()))server.name=QStringLiteral("%1 (Imported %2)").arg(baseName).arg(suffix++);
+            usedServerNames.insert(server.name.toCaseFolded());
+            server.protocol=definition.protocol;
+            server.address=isChain?QStringLiteral("chain"):definition.address;
+            server.port=isChain?1:definition.port;
+            QJsonObject settings=definition.settings;
+            if(isChain){
+                QJsonArray remappedIds;
+                for(const auto& value:definition.settings.value(QStringLiteral("serverIds")).toArray()){
+                    const QUuid mapped=mappedIds.value(QUuid(value.toString()));
+                    if(mapped.isNull()){lastError_=QStringLiteral("A Proxy Chain dependency could not be remapped.");return false;}
+                    remappedIds.append(mapped.toString(QUuid::WithoutBraces));
+                }
+                settings.insert(QStringLiteral("serverIds"),remappedIds);
+            }
+            server.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+            server.enabled=definition.enabled;
+            server.pinned=definition.pinned;
+            server.sortOrder=nextSortOrder++;
+            server.pinnedOrder=server.pinned?nextPinnedOrder++:0;
+            if(!saveServer(server)){
+                lastError_=QStringLiteral("Cannot import Server '%1': %2").arg(server.name,lastError_);return false;
+            }
+        }
+    }
+    if(!database_.commit()){lastError_=database_.lastError().text();return false;}
+    transaction.committed=true;
+    lastError_.clear();
+    if(importedProfile)*importedProfile=createdProfile;
+    return true;
+}
+
 } // namespace coredeck
