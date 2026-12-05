@@ -5475,6 +5475,30 @@ void MainWindow::removeInstanceFromUi(const QString& value) {
 }
 void MainWindow::toggleInstanceAutoStartFromUi(const QString& value) { selectInstanceFromUi(value); toggleAutoStart(); emit uiDataChanged(); }
 void MainWindow::viewInstanceLogsFromUi(const QString& value) { selectInstanceFromUi(value); }
+QString MainWindow::instanceAccessLogsFromUi(const QString& value) const {
+    const QUuid id(value);
+    if (id.isNull() || !registry_.find(id))
+        return QStringLiteral("Select an Instance to view its access log.");
+    const QString path = StoragePaths::instanceDirectory(id) + QStringLiteral("/access.log");
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return QStringLiteral("No access log file exists for this Instance. Enable access logging in its core configuration to populate this view.");
+    constexpr qint64 maxBytes = 1024 * 1024;
+    if (file.size() > maxBytes) file.seek(file.size() - maxBytes);
+    return QString::fromUtf8(file.readAll());
+}
+bool MainWindow::saveTextFileFromUi(const QString& text, const QString& path) const {
+    const QString requestedPath = path.trimmed();
+    if (requestedPath.isEmpty()) return false;
+    const QUrl url(requestedPath);
+    const QString localPath = url.isLocalFile() ? url.toLocalFile() : requestedPath;
+    if (localPath.isEmpty()) return false;
+    QSaveFile file(localPath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return false;
+    const QByteArray bytes = text.toUtf8();
+    if (file.write(bytes) != bytes.size()) return false;
+    return file.commit();
+}
 QString MainWindow::instanceLogsFromUi(const QString& value) const {
     const QUuid id(value);
     if (id.isNull() || !registry_.find(id)) return {};
