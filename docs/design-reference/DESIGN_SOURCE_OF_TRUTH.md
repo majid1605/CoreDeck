@@ -1,6 +1,6 @@
 # CoreDeck UI redesign — authoritative design specification
 
-> This document is the binding implementation contract for the complete UI rewrite. The source HTML pages and artboard screenshots stored beside this document are the visual source of truth. Do not substitute an independently invented design.
+> This document is the binding implementation contract for the complete UI rewrite. The source HTML pages and artboard screenshots under `docs/design-reference/` are the visual source of truth. Do not substitute an independently invented design.
 
 ## Technology and implementation boundary
 
@@ -124,6 +124,10 @@ Implement every source screen and corresponding states, including both themes:
 - No global Servers page; chain appears as a server in profile; no separate chain navigation.
 - All screens dark/light; tokens only; contrast; runtime theme switching; RTL.
 - Build, automated tests, QML load/runtime smoke test and screenshot comparison are required before calling the redesign complete.
+
+## Asset import status
+
+The 18 HTML pages, local runtime, package README and original `canvas.json` are checked in under `html/`. The 18 matching PNG screenshots are still pending import under `artboards/`; REDESIGN-001 remains open until those exact artboards are checked in and compared against the running QML application.
 
 ## Source assets
 

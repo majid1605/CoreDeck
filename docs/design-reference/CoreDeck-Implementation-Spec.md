@@ -22,6 +22,8 @@ The user-supplied design package is the visual source of truth:
 
 - `CoreDeck Redesign-project14050912.zip`: the `.dc.html` artboards, `canvas.json`, and their local runtime.
 - `CoreDeck Redesign-png.zip`: the matching artboard screenshots.
+- Repository copy of the HTML export: `docs/design-reference/html/` (18 pages, `_runtime/`, `canvas.json`, and README).
+- Repository destination for screenshots: `docs/design-reference/artboards/` (all 18 original PNGs; import still pending).
 - The package README and `canvas.json` define the artboard names, dimensions, and layout. The pages include Dashboard, Instances, Profiles & Servers (manual and subscription variants), Add Server / Chain Builder, Config Editor, Core Manager, Traffic Monitor, Logs, Settings, Appearance, and the shared Sidebar.
 
 Use the screenshots for exact layout, spacing, typography, colour, density, and component appearance. Use the HTML prototypes to understand states and interactions. Prototype sample rows and sample metrics are **not production data**: never copy them into the running application as fake values. Every displayed live value must come from the backend. If the backend does not expose a value, show a truthful unavailable/empty state rather than invented rows or counters.

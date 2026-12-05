@@ -3,9 +3,9 @@
 This folder is the canonical home for the user-supplied design export from 2026-12-04.
 
 - `canvas.json` preserves the artboard positions, dimensions, titles, and interactive flags.
-- The authoritative full implementation contract is `docs/UI_IMPLEMENTATION_SPEC.md`.
-- The original HTML export contains 18 pages plus `_runtime/`, `canvas.json`, and its README.
-- The matching PNG export contains 18 artboards.
+- The binding contract is `docs/design-reference/DESIGN_SOURCE_OF_TRUTH.md`; the original full prompt is `docs/design-reference/CoreDeck-Implementation-Spec.md`.
+- The original HTML export contains 18 pages plus `_runtime/`, `canvas.json`, and its README. The extracted files are committed unchanged under `docs/design-reference/html/`.
+- The matching PNG export contains 18 artboards. The screenshot payload is not yet committed; see `docs/design-reference/artboards/README.md` and keep REDESIGN-001 open until all 18 PNGs are checked in.
 
 ## Original artboards
 
@@ -30,4 +30,4 @@ This folder is the canonical home for the user-supplied design export from 2026-
 | Appearance | `Themes.dc.html` | `Appearance - Themes.png` |
 | Shared sidebar | `Sidebar.dc.html` | `Sidebar (shared component).png` |
 
-**Import status:** The original ZIPs are still the source copies in the user's uploaded files. The HTML/PNG payloads and runtime have not yet been committed here; do not treat this metadata-only folder as the complete asset import. Preserve original bytes and filenames when importing them. Track this under REDESIGN-001 in `docs/TASKS.md`.
+**Import status:** All 18 HTML pages, their local runtime, the package README and `canvas.json` are committed under `docs/design-reference/html/`. The 18 PNG artboards remain pending binary import under `docs/design-reference/artboards/`. Preserve the source screenshots and do not close REDESIGN-001 until the full PNG set is committed and visually checked.

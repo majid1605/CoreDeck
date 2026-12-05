@@ -26,8 +26,10 @@ The complete UI rewrite is governed by the checked-in design reference package. 
 - [Profile and Proxy Chain archive formats and dependency rules](docs/PROFILE_AND_CHAIN_ARCHIVES.md)
 - [Reference asset index and original artboard manifest](design/reference/README.md)
 - [Artboard canvas metadata](design/reference/canvas.json)
+- [Imported HTML prototypes](docs/design-reference/html/README.md)
+- [PNG artboard import status](docs/design-reference/artboards/README.md)
 
-The original HTML and PNG export archives are not yet checked into this repository; the files currently checked in here are the implementation prompt, design contract, asset index and canvas metadata. Do not treat this metadata as the complete visual reference package.
+The original 18-page HTML export, local React runtime, package README and canvas metadata are checked in under `docs/design-reference/html/`. The matching 18 PNG artboards are still pending import under `docs/design-reference/artboards/`; do not treat the HTML export alone as completion of the visual audit.
 
 Implementation stack for the redesign is **Qt 6 Quick / QML (UI only) with the existing C++ backend**. The supplied artboards are the visual source of truth; the HTML exports are the structural source. Where visuals conflict with prose, screenshots win; where behavior conflicts, the implementation prompt wins. The UI must cover every supplied screen, dark/light themes, RTL and responsive states. No global Servers page; Proxy Chain is created within Add Server and appears as a server in the selected Profile.
 
