@@ -181,7 +181,7 @@ private slots:
         const QString mainSource = QString::fromUtf8(mainFile.readAll());
         QVERIFY(mainSource.contains(QStringLiteral("menu.popup(contentRoot, Qt.point(px, py))")));
         QVERIFY(!mainSource.contains(QStringLiteral("popupType: Popup.Window")));
-        QVERIFY(mainSource.startsWith(QStringLiteral("import QtQuick\\nimport QtQuick.Controls\\nimport QtQuick.Layouts\\nimport QtQuick.Dialogs\\n\\nApplicationWindow {")));
+        QVERIFY(mainSource.startsWith(QStringLiteral("import QtQuick\nimport QtQuick.Controls\nimport QtQuick.Layouts\nimport QtQuick.Dialogs\n\nApplicationWindow {")));
         QVERIFY(mainSource.contains(QStringLiteral("id: contentRoot")));
         QVERIFY(mainSource.contains(QStringLiteral("LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft")));
 
@@ -202,7 +202,7 @@ private slots:
         QFile qmlFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(qmlFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString qmlSource = QString::fromUtf8(qmlFile.readAll());
-        QVERIFY(qmlSource.startsWith(QStringLiteral("import QtQuick\\nimport QtQuick.Controls\\nimport QtQuick.Layouts\\nimport QtQuick.Dialogs\\n\\nApplicationWindow {")));
+        QVERIFY(qmlSource.startsWith(QStringLiteral("import QtQuick\nimport QtQuick.Controls\nimport QtQuick.Layouts\nimport QtQuick.Dialogs\n\nApplicationWindow {")));
         QVERIFY(qmlSource.contains(QStringLiteral("visible: true")));
         QVERIFY(qmlSource.contains(QStringLiteral("id: contentRoot")));
         QVERIFY(qmlSource.contains(QStringLiteral("menu.popup(contentRoot, Qt.point(px, py))")));
