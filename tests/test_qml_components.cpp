@@ -268,7 +268,7 @@ private slots:
         const QString source = QString::fromUtf8(file.readAll());
         QVERIFY(source.contains(QStringLiteral("name:\"Graphite\",value:\"graphite\",bg:\"#0B0E13\",surface:\"#12161D\"")));
         QVERIFY(source.contains(QStringLiteral("bg:\"#0F1A2B\",surface:\"#18263F\"")));
-        QVERIFY(source.contains(QStringLiteral("modelData.value === \"paper-light\" && coreDeck.currentTheme === \"light\"")));
+        QVERIFY(source.contains(QStringLiteral("modelData.value === \"paper-light\" && pendingTheme === \"light\"")));
     }
 
     void appearanceControlsAreBackedByPersistedSettings() {
