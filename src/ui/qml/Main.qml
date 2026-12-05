@@ -930,6 +930,7 @@ Item {
                                 implicitHeight: 38
                                 SidebarNavItem {
                                     anchors.fill: parent
+                                    compact: compactSidebar
                                     accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                     primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                     label: "Profiles & Servers"; iconName: "profiles"
