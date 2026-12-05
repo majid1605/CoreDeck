@@ -11,7 +11,11 @@ Rectangle {
     property color primaryText: "#E6EAF0"
     property color secondaryText: "#B4BCC8"
     property color accentColor: "#5B8CFF"
+    property color successColor: "#3FCF8E"
+    property color successSoftColor: "#153426"
+    property color neutralSoftColor: "#202630"
     property color uploadColor: "#F5A524"
+    property string monoFont: "monospace"
     property var history: []
     property string historyInstanceId: ""
     onInstanceDataChanged: {
@@ -73,10 +77,10 @@ Rectangle {
             Item { Layout.fillWidth: true }
             Rectangle {
                 radius: 10
-                color: root.instanceData.running ? "#153426" : "#202630"
+                color: root.instanceData.running ? root.successSoftColor : root.neutralSoftColor
                 Layout.preferredHeight: 22
                 Layout.preferredWidth: statusLabel.implicitWidth + 18
-                Text { id: statusLabel; anchors.centerIn: parent; text: root.instanceData.running ? "RUNNING" : "STOPPED"; color: root.instanceData.running ? "#3FCF8E" : root.secondaryText; font.pixelSize: 9; font.bold: true }
+                Text { id: statusLabel; anchors.centerIn: parent; text: root.instanceData.running ? "RUNNING" : "STOPPED"; color: root.instanceData.running ? root.successColor : root.secondaryText; font.pixelSize: 9; font.bold: true }
             }
         }
         GridLayout {
@@ -91,7 +95,7 @@ Rectangle {
             Text { text: "CHAIN"; color: root.secondaryText; font.pixelSize: 10 }
             Text { text: root.instanceData.chain || "Direct"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
             Text { text: "PORTS"; color: root.secondaryText; font.pixelSize: 10 }
-            Text { text: "SOCKS " + (root.instanceData.socksPort || "—") + " · HTTP " + (root.instanceData.httpPort || "—"); color: root.primaryText; font.family: "monospace"; font.pixelSize: 10 }
+            Text { text: "SOCKS " + (root.instanceData.socksPort || "—") + " · HTTP " + (root.instanceData.httpPort || "—"); color: root.primaryText; font.family: root.monoFont; font.pixelSize: 10 }
         }
         Canvas {
             id: sparkline
