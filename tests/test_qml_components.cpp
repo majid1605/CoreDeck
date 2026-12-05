@@ -245,11 +245,28 @@ private slots:
         QQmlComponent layerComponent(&engine);
         layerComponent.setData(
             QByteArrayLiteral(
-                "import QtQuick\n"
-                "Item { objectName: 'layer'; width: 800; height: 600; property int openMenuCount: 0; "
-                "Item { objectName: 'scaledContent'; x: 40; y: 30; width: 500; height: 400; "
-                "transform: Scale { origin.x: 0; origin.y: 0; xScale: 1.5; yScale: 1.5 }; "
-                "Item { objectName: 'anchor'; x: 100; y: 120; width: 40; height: 20 } } }"),
+                "import QtQuick\\n"
+                "Item {\\n"
+                "    objectName: 'layer'\\n"
+                "    width: 800\\n"
+                "    height: 600\\n"
+                "    property int openMenuCount: 0\\n"
+                "    Item {\\n"
+                "        objectName: 'scaledContent'\\n"
+                "        x: 40\\n"
+                "        y: 30\\n"
+                "        width: 500\\n"
+                "        height: 400\\n"
+                "        transform: Scale { origin.x: 0; origin.y: 0; xScale: 1.5; yScale: 1.5 }\\n"
+                "        Item {\\n"
+                "            objectName: 'anchor'\\n"
+                "            x: 100\\n"
+                "            y: 120\\n"
+                "            width: 40\\n"
+                "            height: 20\\n"
+                "        }\\n"
+                "    }\\n"
+                "}\\n"),
             QUrl());
         std::unique_ptr<QObject> layerObject(layerComponent.create());
         QVERIFY2(layerObject != nullptr, qPrintable(layerComponent.errorString()));
