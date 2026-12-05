@@ -179,7 +179,10 @@ private slots:
         QFile mainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString mainSource = QString::fromUtf8(mainFile.readAll());
-        QVERIFY(mainSource.contains(QStringLiteral("menu.popup(contentRoot, Qt.point(px, py))")));
+        QVERIFY(mainSource.contains(QStringLiteral("menu.openAt(contentRoot, x, y)")));
+        QVERIFY(!mainSource.contains(QStringLiteral("MenuItem")));
+        QVERIFY(!mainSource.contains(QStringLiteral("MenuSeparator")));
+        QVERIFY(!mainSource.contains(QStringLiteral("Menu {")));
         QVERIFY(!mainSource.contains(QStringLiteral("popupType: Popup.Window")));
         QVERIFY(mainSource.startsWith(QStringLiteral("import QtQuick\nimport QtQuick.Controls\nimport QtQuick.Layouts\nimport QtQuick.Dialogs\n\nApplicationWindow {")));
         QVERIFY(mainSource.contains(QStringLiteral("id: contentRoot")));
@@ -196,6 +199,8 @@ private slots:
         QVERIFY(sharedMenuFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString sharedMenuSource = QString::fromUtf8(sharedMenuFile.readAll());
         QVERIFY(sharedMenuSource.contains(QStringLiteral("popupType: Popup.Item")));
+        QVERIFY(sharedMenuSource.contains(QStringLiteral("function openAt(item, localX, localY)")));
+        QVERIFY(sharedMenuSource.contains(QStringLiteral("parent: Overlay.overlay")));
     }
 
     void applicationUsesQmlApplicationWindowRoot() {
@@ -205,7 +210,9 @@ private slots:
         QVERIFY(qmlSource.startsWith(QStringLiteral("import QtQuick\nimport QtQuick.Controls\nimport QtQuick.Layouts\nimport QtQuick.Dialogs\n\nApplicationWindow {")));
         QVERIFY(qmlSource.contains(QStringLiteral("visible: true")));
         QVERIFY(qmlSource.contains(QStringLiteral("id: contentRoot")));
-        QVERIFY(qmlSource.contains(QStringLiteral("menu.popup(contentRoot, Qt.point(px, py))")));
+        QVERIFY(qmlSource.contains(QStringLiteral("menu.openAt(contentRoot, x, y)")));
+        QVERIFY(!qmlSource.contains(QStringLiteral("MenuItem")));
+        QVERIFY(!qmlSource.contains(QStringLiteral("MenuSeparator")));
 
         QFile cppFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/main.cpp"));
         QVERIFY(cppFile.open(QIODevice::ReadOnly | QIODevice::Text));
@@ -233,6 +240,20 @@ private slots:
         QObject* object = component.create();
         QVERIFY2(object != nullptr, qPrintable(component.errorString()));
         delete object;
+    }
+
+    void customMenuPrimitivesCanBeCreated() {
+        QQmlEngine engine;
+        for (const QString& name : {QStringLiteral("CoreDeckMenuItem.qml"),
+                                    QStringLiteral("CoreDeckMenuSeparator.qml"),
+                                    QStringLiteral("CoreDeckSubmenu.qml")}) {
+            QQmlComponent component(&engine, qmlFile(name));
+            QVERIFY2(component.status() == QQmlComponent::Ready,
+                     qPrintable(name + QStringLiteral(": ") + component.errorString()));
+            std::unique_ptr<QObject> object(component.create());
+            QVERIFY2(object != nullptr,
+                     qPrintable(name + QStringLiteral(": ") + component.errorString()));
+        }
     }
 
     void appearanceStacksPreviewBelowControlsOnNarrowViewports() {
