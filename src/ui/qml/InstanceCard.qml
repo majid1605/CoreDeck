@@ -186,21 +186,18 @@ Rectangle {
         z: 2
         onClicked: function(mouse) { var point = root.popupTarget ? mapToItem(root.popupTarget, mouse.x, mouse.y) : mapToItem(root, mouse.x, mouse.y); contextMenu.popup(root.popupTarget || root, point.x, point.y) }
     }
-    Menu {
-        popupType: Popup.Item
+    InstanceContextMenu {
         id: contextMenu
-        MenuItem { text: "Add Server"; onTriggered: root.addServerRequested() }
-        MenuItem { text: "Edit Instance"; enabled: root.inactive; onTriggered: root.editRequested() }
-        MenuSeparator {}
-        MenuItem { text: "Start Instance"; enabled: root.canStart; onTriggered: root.startRequested() }
-        MenuItem { text: "Stop Instance"; enabled: root.canStop; onTriggered: root.stopRequested() }
-        MenuItem { text: "Restart Instance"; enabled: root.canRestart; onTriggered: root.restartRequested() }
-        MenuSeparator {}
-        MenuItem { text: "Duplicate Instance"; onTriggered: root.duplicateRequested() }
-        MenuItem { text: root.instanceData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: root.autoStartRequested() }
-        MenuItem { text: "DNS & Routing…"; onTriggered: root.dnsRequested() }
-        MenuItem { text: "View Logs"; onTriggered: root.logsRequested() }
-        MenuSeparator {}
-        MenuItem { text: "Remove Instance"; enabled: root.inactive; onTriggered: root.removeRequested() }
-    }
-}
+        instanceData: root.instanceData
+        onOpenRequested: root.editRequested()
+        onAddServerRequested: root.addServerRequested()
+        onStartRequested: root.startRequested()
+        onStopRequested: root.stopRequested()
+        onRestartRequested: root.restartRequested()
+        onEditRequested: root.editRequested()
+        onDuplicateRequested: root.duplicateRequested()
+        onAutoStartRequested: root.autoStartRequested()
+        onDnsRoutingRequested: root.dnsRequested()
+        onLogsRequested: root.logsRequested()
+        onRemoveRequested: root.removeRequested()
+    }}
