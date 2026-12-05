@@ -37,7 +37,7 @@ private slots:
         const auto copiedSubscriptions=repository.subscriptions(duplicate.id);QCOMPARE(copiedSubscriptions.size(),1);
         QVERIFY(copiedSubscriptions.first().id!=feed.id);QCOMPARE(copiedSubscriptions.first().profileId,duplicate.id);
         QCOMPARE(copiedSubscriptions.first().lastUpdatedUtc,feed.lastUpdatedUtc);
-        const auto copiedServers=repository.servers(duplicate.id);QCOMPARE(copiedServers.size(),4);
+        const auto copiedServers=repository.servers(duplicate.id);QCOMPARE(copiedServers.size(),6);
         QHash<QString,Server> byName;for(const auto& server:copiedServers)byName.insert(server.name,server);
         const Server copiedFirst=byName.value(QStringLiteral("First hop"));
         const Server copiedSecond=byName.value(QStringLiteral("Second hop"));
@@ -58,7 +58,7 @@ private slots:
         Profile collision;
         QVERIFY(!repository.duplicateProfile(source.id,QStringLiteral("Source workspace Copy"),&collision));
         QCOMPARE(repository.profiles().size(),2);
-        QCOMPARE(repository.servers(duplicate.id).size(),4);
+        QCOMPARE(repository.servers(duplicate.id).size(),6);
         Server brokenChain;brokenChain.profileId=source.id;brokenChain.name=QStringLiteral("Broken chain");brokenChain.protocol=QStringLiteral("chain");brokenChain.address=QStringLiteral("chain");brokenChain.port=1;brokenChain.sortOrder=99;
         brokenChain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
         QVERIFY(repository.saveServer(brokenChain));
@@ -366,6 +366,9 @@ private slots:
         Server second;second.profileId=source.id;second.name=QStringLiteral("Second hop");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=8443;second.settingsJson=QStringLiteral(R"({"password":"secret"})");second.sortOrder=0;QVERIFY(repository.saveServer(second));
         Server routed;routed.profileId=source.id;routed.name=QStringLiteral("Dial-through route");routed.protocol=QStringLiteral("vmess");routed.address=QStringLiteral("routed.example.net");routed.port=443;routed.sortOrder=1;
         routed.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("dialerServerIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(routed));
+        Server offlineHop;offlineHop.profileId=source.id;offlineHop.name=QStringLiteral("Offline dependency");offlineHop.protocol=QStringLiteral("socks");offlineHop.address=QStringLiteral("offline.example.net");offlineHop.port=1080;offlineHop.enabled=false;offlineHop.sortOrder=5;QVERIFY(repository.saveServer(offlineHop));
+        Server offlineRoute;offlineRoute.profileId=source.id;offlineRoute.name=QStringLiteral("Offline route");offlineRoute.protocol=QStringLiteral("vless");offlineRoute.address=QStringLiteral("offline-route.example.net");offlineRoute.port=443;offlineRoute.enabled=false;offlineRoute.sortOrder=4;
+        offlineRoute.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("dialerServerIds"),QJsonArray{offlineHop.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(offlineRoute));
         Server chain;chain.profileId=source.id;chain.name=QStringLiteral("Office route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;chain.pinned=true;chain.pinnedOrder=1;
         chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces),second.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(chain));
 
