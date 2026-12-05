@@ -897,7 +897,7 @@ Item {
                                         anchors.fill: parent
                                         anchors.margins: 12
                                         spacing: 5
-                                        Text { text: "TIP"; color: textMuted; font.pixelSize: 10; font.bold: true; letterSpacing: 0.7 }
+                                        Text { text: "TIP"; color: textMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.7 }
                                         Text { Layout.fillWidth: true; text: "Give each browser its own Instance and port. Point its proxy setting to socks5://127.0.0.1:" + (coreDeck.selectedInstanceData.socksPort || "10808"); color: textMuted; font.pixelSize: 11; wrapMode: Text.WordWrap }
                                     }
                                 }
