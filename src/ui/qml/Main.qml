@@ -1512,13 +1512,18 @@ Item {
                         Button { text: "Duplicate"; enabled: coreDeck.selectedInstanceId.length > 0; onClicked: coreDeck.duplicateInstanceFromUi(coreDeck.selectedInstanceId) }
                         Button { text: "+ New instance"; highlighted: true; onClicked: coreDeck.addInstanceFromUi() }
                     }
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 14
+                        property bool narrowLayout: width < 760
+                        columns: narrowLayout ? 1 : 2
+                        columnSpacing: 14
+                        rowSpacing: 14
                         Rectangle {
-                            Layout.preferredWidth: 396
-                            Layout.fillHeight: true
+                            Layout.preferredWidth: parent.narrowLayout ? parent.width : 396
+                            Layout.preferredHeight: parent.narrowLayout ? 260 : -1
+                            Layout.fillWidth: parent.narrowLayout
+                            Layout.fillHeight: !parent.narrowLayout
                             radius: 12
                             color: card
                             border.color: line
@@ -1583,7 +1588,8 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
+                            Layout.preferredHeight: parent.narrowLayout ? 620 : -1
+                            Layout.fillHeight: !parent.narrowLayout
                             radius: 12
                             color: card
                             border.color: line
@@ -1703,7 +1709,8 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
+                            Layout.preferredHeight: parent.narrowLayout ? 620 : -1
+                            Layout.fillHeight: !parent.narrowLayout
                             visible: coreDeck.selectedInstanceData.id === undefined
                             color: card
                             border.color: line
