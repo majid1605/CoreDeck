@@ -502,6 +502,10 @@ Item {
                             primaryText: textPrimary
                             secondaryText: textMuted
                             accentColor: accent
+                            successColor: success
+                            successSoftColor: lightTheme ? "#E6F6EE" : "#153426"
+                            neutralSoftColor: surface2
+                            monoFont: "JetBrains Mono"
                             onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
                             onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
                             onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
