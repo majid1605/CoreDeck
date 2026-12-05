@@ -143,6 +143,9 @@ bool ProfileRepository::duplicateProfile(const QUuid& sourceId,const QString& ne
             if(mappedSubscription.isNull()){lastError_=QStringLiteral("A source Server references a missing Subscription; Profile duplication was rolled back.");return false;}
             duplicated.subscriptionId=mappedSubscription;
         }
+        if(original.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0&&original.settingsJson.trimmed().isEmpty()){
+            lastError_=QStringLiteral("A source Chain has no settings; Profile duplication was rolled back.");return false;
+        }
         if(!original.settingsJson.trimmed().isEmpty()){
             QJsonParseError parseError;
             const QJsonDocument definition=QJsonDocument::fromJson(original.settingsJson.toUtf8(),&parseError);
