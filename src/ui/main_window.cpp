@@ -4714,6 +4714,15 @@ void MainWindow::setAccentFromUi(const QString& accentValue) {
     if (!supported.contains(accent)) return;
     QSettings settings;
     settings.setValue(QStringLiteral("ui/accent"), accent);
+    QVariantMap customTokens = appSettings().value(QStringLiteral("customTokens")).toMap();
+    customTokens.remove(QStringLiteral("accent"));
+    customTokens.remove(QStringLiteral("accentText"));
+    customTokens.remove(QStringLiteral("onAccent"));
+    customTokens.remove(QStringLiteral("accentSoft"));
+    customTokens.remove(QStringLiteral("accentRing"));
+    if (customTokens.isEmpty()) settings.remove(QStringLiteral("ui/customTokens"));
+    else settings.setValue(QStringLiteral("ui/customTokens"),
+                           QJsonDocument(QJsonObject::fromVariantMap(customTokens)).toJson(QJsonDocument::Compact));
     QApplication::setPalette(coreDeckPalette(currentTheme()));
     refreshJsonHighlighters(this);
     emit uiDataChanged();
@@ -4763,7 +4772,7 @@ bool MainWindow::importThemeFromFile(const QString& path) {
             QStringLiteral("background"), QStringLiteral("panel"), QStringLiteral("surface"),
             QStringLiteral("secondarySurface"), QStringLiteral("border"), QStringLiteral("borderStrong"),
             QStringLiteral("text"), QStringLiteral("secondaryText"), QStringLiteral("muted"),
-            QStringLiteral("accent"), QStringLiteral("accentText"), QStringLiteral("onAccent"),
+            QStringLiteral("accentText"), QStringLiteral("onAccent"),
             QStringLiteral("success"), QStringLiteral("successSoft"), QStringLiteral("warning"),
             QStringLiteral("warningSoft"), QStringLiteral("danger"), QStringLiteral("dangerSoft"),
             QStringLiteral("sunken"), QStringLiteral("amber"), QStringLiteral("accentSoft"),

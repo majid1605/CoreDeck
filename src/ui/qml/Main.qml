@@ -47,7 +47,7 @@ Item {
     property color line: customThemeTokens.border || (navyTheme ? "#2A3A57" : (oledTheme ? "#1F1F24" : (lightTheme ? "#E1E5EB" : "#222934")))
     property color textPrimary: customThemeTokens.text || (navyTheme ? "#E8EEF8" : (oledTheme ? "#F2F2F2" : (lightTheme ? "#12161D" : "#E6EAF0")))
     property color textMuted: customThemeTokens.muted || (navyTheme ? "#94A3BB" : (oledTheme ? "#8E8E96" : (lightTheme ? "#5E6875" : "#8B95A3")))
-    property color accent: customThemeTokens.accent || presetAccent()
+    property color accent: presetAccent()
     property color surface2: customThemeTokens.secondarySurface || (navyTheme ? "#1E2D49" : (oledTheme ? "#141418" : (lightTheme ? "#F0F2F5" : "#171C24")))
     property color sunken: customThemeTokens.sunken || (navyTheme ? "#0F1A2B" : (oledTheme ? "#000000" : (lightTheme ? "#F7F8FA" : "#0B0E13")))
     property color borderStrong: customThemeTokens.borderStrong || (navyTheme ? "#3A4B69" : (oledTheme ? "#2D2D34" : (lightTheme ? "#CDD3DB" : "#2A313C")))
@@ -441,7 +441,6 @@ Item {
                 text: textPrimary,
                 secondaryText: textSecondary,
                 muted: textMuted,
-                accent: accent,
                 accentText: accentText,
                 onAccent: onAccent,
                 success: success,
