@@ -92,9 +92,6 @@ set_source_files_properties(
     src/ui/qml/InstanceCard.qml PROPERTIES QT_RESOURCE_ALIAS InstanceCard.qml
 )
 set_source_files_properties(
-    src/ui/qml/ServerTypeDialog.qml PROPERTIES QT_RESOURCE_ALIAS ServerTypeDialog.qml
-)
-set_source_files_properties(
     src/ui/qml/ChainBuilderDialog.qml PROPERTIES QT_RESOURCE_ALIAS ChainBuilderDialog.qml
 )
 set_source_files_properties(
@@ -113,7 +110,6 @@ qt_add_qml_module(coredeck
     QML_FILES
         src/ui/qml/Main.qml
         src/ui/qml/InstanceCard.qml
-        src/ui/qml/ServerTypeDialog.qml
         src/ui/qml/ChainBuilderDialog.qml
         src/ui/qml/ServerEditorDialog.qml
         src/ui/qml/LocalHopDialog.qml
