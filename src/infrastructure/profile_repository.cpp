@@ -475,34 +475,27 @@ QJsonDocument ProfileRepository::exportChain(const QUuid& profileId,const QUuid&
     if(parseError.error!=QJsonParseError::NoError||!settingsDocument.isObject()){lastError_=QStringLiteral("Proxy Chain settings are malformed.");return {};}
     const auto ids=settingsDocument.object().value(QStringLiteral("serverIds")).toArray();
     if(ids.size()<2){lastError_=QStringLiteral("A Proxy Chain must contain at least two Hops.");return {};}
+    const auto resolution=resolveChainServers(allServers,*chainIt);
+    if(!resolution.ok()){lastError_=QStringLiteral("Cannot export Proxy Chain '%1': %2").arg(chainIt->name,resolution.error);return {};}
     QJsonArray hops;
-    QSet<QUuid> seen;
-    for(const auto& value:ids){
-        if(!value.isString()){lastError_=QStringLiteral("A Proxy Chain contains an invalid Hop reference.");return {};}
-        const QUuid id(value.toString());
-        if(id.isNull()||seen.contains(id)){lastError_=QStringLiteral("A Proxy Chain contains an invalid or duplicate Hop.");return {};}
-        seen.insert(id);
-        const auto hop=std::find_if(allServers.cbegin(),allServers.cend(),[&](const Server& server){return server.id==id;});
-        if(hop==allServers.cend()||!hop->enabled||hop->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0||hop->address.trimmed().isEmpty()||hop->port==0){
-            lastError_=QStringLiteral("Proxy Chain '%1' has a missing, disabled, nested, or invalid Hop.").arg(chainIt->name);return {};
-        }
+    for(const auto& hop:resolution.servers){
         QJsonParseError hopError;
-        const auto hopSettings=QJsonDocument::fromJson(hop->settingsJson.toUtf8(),&hopError);
-        if(hopError.error!=QJsonParseError::NoError||!hopSettings.isObject()){lastError_=QStringLiteral("A Proxy Chain Hop has malformed settings.");return {};}
+        const auto hopSettings=QJsonDocument::fromJson(hop.settingsJson.toUtf8(),&hopError);
+        if(hopError.error!=QJsonParseError::NoError||!hopSettings.isObject()){lastError_=QStringLiteral("Proxy Chain dependency '%1' has malformed settings.").arg(hop.name);return {};}
         hops.append(QJsonObject{
-            {QStringLiteral("sourceId"),id.toString(QUuid::WithoutBraces)},
-            {QStringLiteral("name"),hop->name},
-            {QStringLiteral("protocol"),hop->protocol},
-            {QStringLiteral("address"),hop->address},
-            {QStringLiteral("port"),static_cast<int>(hop->port)},
+            {QStringLiteral("sourceId"),hop.id.toString(QUuid::WithoutBraces)},
+            {QStringLiteral("name"),hop.name},
+            {QStringLiteral("protocol"),hop.protocol},
+            {QStringLiteral("address"),hop.address},
+            {QStringLiteral("port"),static_cast<int>(hop.port)},
             {QStringLiteral("settings"),hopSettings.object()},
-            {QStringLiteral("enabled"),hop->enabled}
+            {QStringLiteral("enabled"),hop.enabled}
         });
     }
     lastError_.clear();
     return QJsonDocument(QJsonObject{
         {QStringLiteral("format"),QStringLiteral("coredeck.proxy-chain")},
-        {QStringLiteral("version"),1},
+        {QStringLiteral("version"),2},
         {QStringLiteral("chain"),QJsonObject{
             {QStringLiteral("name"),chainIt->name},
             {QStringLiteral("settings"),settingsDocument.object()},
