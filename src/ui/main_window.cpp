@@ -5065,8 +5065,12 @@ bool MainWindow::moveServerToProfileFromUi(const QString& profileValue, const QS
     }
     for (const auto& chain : servers) {
         if (chain.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
-            const auto definition = QJsonDocument::fromJson(chain.settingsJson.toUtf8()).object();
-            for (const auto& hop : definition.value(QStringLiteral("serverIds")).toArray()) {
+            QJsonParseError chainError;
+            const auto chainDocument=QJsonDocument::fromJson(chain.settingsJson.toUtf8(),&chainError);
+            if(chainError.error!=QJsonParseError::NoError||!chainDocument.isObject()||!chainDocument.object().value(QStringLiteral("serverIds")).isArray()){
+                QMessageBox::warning(this,QStringLiteral("Move server"),QStringLiteral("Cannot safely move this Server because Proxy Chain '%1' has malformed dependencies.").arg(chain.name));return false;
+            }
+            for (const auto& hop : chainDocument.object().value(QStringLiteral("serverIds")).toArray()) {
                 if (QUuid(hop.toString()) == serverId) {
                     QMessageBox::warning(this, QStringLiteral("Server is a chain dependency"), QStringLiteral("Edit Proxy Chain '%1' before moving this hop.").arg(chain.name));
                     return false;
