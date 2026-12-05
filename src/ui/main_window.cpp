@@ -4823,7 +4823,8 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("subscriptionId"), server.subscriptionId.toString(QUuid::WithoutBraces));
         const QJsonObject protocolSettings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
         item.insert(QStringLiteral("chainHopCount"), protocolSettings.value(QStringLiteral("serverIds")).toArray().size());
-        item.insert(QStringLiteral("hasDialerRoute"), !protocolSettings.value(QStringLiteral("dialerServerIds")).toArray().isEmpty());
+        const auto dialerValue=protocolSettings.value(QStringLiteral("dialerServerIds"));
+        item.insert(QStringLiteral("hasDialerRoute"), !dialerValue.isUndefined()&&(!dialerValue.isArray()||!dialerValue.toArray().isEmpty()));
         const QString transport = protocolSettings.value(QStringLiteral("net")).toString(QStringLiteral("raw"));
         const QString security = protocolSettings.value(QStringLiteral("security")).toString(QStringLiteral("none"));
         item.insert(QStringLiteral("transport"), transport);
@@ -5124,8 +5125,14 @@ void MainWindow::copyServerToClipboardFromUi(const QString& profileValue, const 
         QMessageBox::information(this,QStringLiteral("Copy Proxy Chain"),QStringLiteral("Use Export Proxy Chain to copy a Chain together with all of its Hop dependencies."));
         return;
     }
-    const QJsonObject settings=QJsonDocument::fromJson(found->settingsJson.toUtf8()).object();
-    if(!settings.value(QStringLiteral("dialerServerIds")).toArray().isEmpty()){
+    QJsonParseError settingsError;
+    const auto settingsDocument=QJsonDocument::fromJson(found->settingsJson.toUtf8(),&settingsError);
+    if(settingsError.error!=QJsonParseError::NoError||!settingsDocument.isObject()){
+        QMessageBox::warning(this,QStringLiteral("Copy server JSON"),QStringLiteral("This Server has malformed settings JSON and cannot be copied."));return;
+    }
+    const QJsonObject settings=settingsDocument.object();
+    const auto dialerValue=settings.value(QStringLiteral("dialerServerIds"));
+    if(!dialerValue.isUndefined()&&(!dialerValue.isArray()||!dialerValue.toArray().isEmpty())){
         QMessageBox::information(this,QStringLiteral("Copy routed Server"),QStringLiteral("This Server uses a dial-through route. Export its Profile to preserve all required dependencies."));
         return;
     }
