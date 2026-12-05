@@ -28,6 +28,30 @@ QStringList csvValues(const QString& value) {
     }
     return values;
 }
+bool parseHysteria2PortRanges(const QString& input,QJsonArray* ports,QString* error) {
+    if(!ports||!error)return false;
+    const QStringList ranges=input.split(QLatin1Char(','),Qt::SkipEmptyParts);
+    const QRegularExpression rangeExpression(QStringLiteral("^\\s*(\\d{1,5})\\s*[-:]\\s*(\\d{1,5})\\s*$"));
+    const QRegularExpression singleExpression(QStringLiteral("^\\s*(\\d{1,5})\\s*$"));
+    for(const QString& raw:ranges){
+        const QString value=raw.trimmed();
+        auto match=rangeExpression.match(value);
+        int first=0,last=0;
+        if(match.hasMatch()){
+            bool firstOk=false,lastOk=false;
+            first=match.captured(1).toInt(&firstOk);last=match.captured(2).toInt(&lastOk);
+            if(!firstOk||!lastOk){*error=QStringLiteral("Hysteria2 port ranges must use valid numeric ports.");return false;}
+        }else{
+            match=singleExpression.match(value);
+            if(!match.hasMatch()){*error=QStringLiteral("Hysteria2 port hopping must use ports like 20000-30000 or 20000:30000, separated by commas.");return false;}
+            bool ok=false;first=match.captured(1).toInt(&ok);if(!ok){*error=QStringLiteral("Hysteria2 port ranges must use valid numeric ports.");return false;}last=first;
+        }
+        if(first<1||last>65535||first>last){*error=QStringLiteral("Hysteria2 port ranges must be ordered between 1 and 65535.");return false;}
+        ports->append(QStringLiteral("%1:%2").arg(first).arg(last));
+    }
+    if(ports->isEmpty()){*error=QStringLiteral("Hysteria2 port hopping range is empty.");return false;}
+    return true;
+}
 QJsonArray stringArray(const QStringList& values) {
     QJsonArray array;for(const auto& value:values)array.append(value);return array;
 }
@@ -78,6 +102,19 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
         out.insert(QStringLiteral("type"),QStringLiteral("hysteria2"));
         out.insert(QStringLiteral("password"),password);
         out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+        const QString portHoppingRange=stringValue(s,QStringLiteral("portHoppingRange")).trimmed();
+        if(!portHoppingRange.isEmpty()){
+            QJsonArray serverPorts;
+            if(!parseHysteria2PortRanges(portHoppingRange,&serverPorts,error))return {};
+            out.remove(QStringLiteral("server_port"));
+            out.insert(QStringLiteral("server_ports"),serverPorts);
+            const QString hopInterval=stringValue(s,QStringLiteral("hopInterval"),QStringLiteral("30s")).trimmed();
+            const QRegularExpression durationExpression(QStringLiteral("^[1-9]\\d*(ms|s|m|h)$"));
+            if(!durationExpression.match(hopInterval).hasMatch()){
+                *error=QStringLiteral("Hysteria2 hop interval must be a positive duration such as 30s or 1m.");return {};
+            }
+            out.insert(QStringLiteral("hop_interval"),hopInterval);
+        }
         const QString obfsType=stringValue(s,QStringLiteral("obfsType"));
         if(!obfsType.isEmpty()) out.insert(QStringLiteral("obfs"),QJsonObject{{QStringLiteral("type"),obfsType},{QStringLiteral("password"),stringValue(s,QStringLiteral("obfsPassword"))}});
         bool ok=false;const int up=stringValue(s,QStringLiteral("upMbps")).toInt(&ok);if(ok&&up>0)out.insert(QStringLiteral("up_mbps"),up);
