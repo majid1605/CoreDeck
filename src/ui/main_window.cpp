@@ -3221,6 +3221,54 @@ bool MainWindow::exportProxyChainToFile(const QString& profileValue, const QStri
     emit uiDataChanged();
     return true;
 }
+bool MainWindow::exportProfileToFile(const QString& profileValue,const QString& urlOrPath) {
+    const QUuid profileId(profileValue);
+    if(!profileRepository_||profileId.isNull())return false;
+    const QUrl url(urlOrPath);
+    const QString path=url.isLocalFile()?url.toLocalFile():urlOrPath;
+    if(path.trimmed().isEmpty())return false;
+    const QJsonDocument archive=profileRepository_->exportProfile(profileId);
+    if(!archive.isObject()){
+        QMessageBox::warning(this,QStringLiteral("Export Profile"),profileRepository_->lastError());return false;
+    }
+    QSaveFile file(path);
+    const QByteArray payload=archive.toJson(QJsonDocument::Indented);
+    if(!file.open(QIODevice::WriteOnly)||file.write(payload)!=payload.size()||!file.commit()){
+        const QString error=file.errorString();file.cancelWriting();
+        QMessageBox::warning(this,QStringLiteral("Export Profile"),error);return false;
+    }
+    QString profileName=QStringLiteral("Profile");
+    for(const auto& profile:profileRepository_->profiles())if(profile.id==profileId){profileName=profile.name;break;}
+    statusBar()->showMessage(QStringLiteral("Exported Profile '%1'. Subscription sources are omitted; their server entries are included as manual servers.").arg(profileName),8000);
+    return true;
+}
+bool MainWindow::importProfileFromFile(const QString& urlOrPath) {
+    if(!profileRepository_)return false;
+    const QUrl url(urlOrPath);
+    const QString path=url.isLocalFile()?url.toLocalFile():urlOrPath;
+    const QFileInfo info(path);
+    if(!info.exists()||!info.isFile()||info.size()>16*1024*1024){
+        QMessageBox::warning(this,QStringLiteral("Import Profile"),QStringLiteral("Select a readable Profile archive smaller than 16 MiB."));return false;
+    }
+    QFile file(path);
+    if(!file.open(QIODevice::ReadOnly)){
+        QMessageBox::warning(this,QStringLiteral("Import Profile"),file.errorString());return false;
+    }
+    const QByteArray payload=file.readAll();
+    QJsonParseError parseError;
+    const QJsonDocument archive=QJsonDocument::fromJson(payload,&parseError);
+    if(parseError.error!=QJsonParseError::NoError||!archive.isObject()){
+        QMessageBox::warning(this,QStringLiteral("Import Profile"),QStringLiteral("Invalid Profile JSON: %1").arg(parseError.errorString()));return false;
+    }
+    Profile imported;
+    if(!profileRepository_->importProfile(archive,&imported)){
+        QMessageBox::warning(this,QStringLiteral("Import Profile"),profileRepository_->lastError());return false;
+    }
+    openProfileFromUi(imported.id.toString(QUuid::WithoutBraces));
+    QMessageBox::information(this,QStringLiteral("Profile imported"),QStringLiteral("Profile '%1' was imported. Subscription URLs and update schedules are not included; their server entries were imported as manual servers.").arg(imported.name));
+    statusBar()->showMessage(QStringLiteral("Imported Profile '%1' with its Servers and Proxy Chain dependencies.").arg(imported.name),7000);
+    return true;
+}
 void MainWindow::importProxyChain(){
     const QUuid profileId=activeProfileId();
     if(profileId.isNull()||!profileRepository_){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open the destination Profile before importing a Proxy Chain."));return;}
