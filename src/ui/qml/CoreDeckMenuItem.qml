@@ -9,10 +9,29 @@ Item {
     property string shortcut: ""
     signal triggered()
 
+    activeFocusOnTab: true
+    Accessible.role: Accessible.MenuItem
+    Accessible.name: text
+
     implicitHeight: 34
     height: implicitHeight
     width: parent ? parent.width : 224
     opacity: enabled ? 1.0 : 0.46
+
+    function activate() {
+        if (!enabled) return
+        triggered()
+        var owner = parent ? parent.ownerMenu : null
+        while (owner) {
+            const parentMenu = owner.parentMenu
+            owner.close()
+            owner = parentMenu
+        }
+    }
+
+    Keys.onReturnPressed: activate()
+    Keys.onEnterPressed: activate()
+    Keys.onSpacePressed: activate()
 
     Rectangle {
         anchors.fill: parent
@@ -47,14 +66,6 @@ Item {
         enabled: root.enabled
         hoverEnabled: true
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: {
-            root.triggered()
-            var owner = root.parent ? root.parent.ownerMenu : null
-            while (owner) {
-                const parentMenu = owner.parentMenu
-                owner.close()
-                owner = parentMenu
-            }
-        }
+        onClicked: root.activate()
     }
 }
