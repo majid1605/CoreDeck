@@ -66,6 +66,7 @@ Item {
     property string configEditorSelectedMode: "generated"
     property string coreManagerStatus: coreDeck.coreManagerStatus
     property string corePathTarget: "xray"
+    property string settingsSection: "General"
     property string editingProfileId: ""
     property string pendingDeleteProfileId: ""
     property string pendingDeleteInstanceId: ""
@@ -2203,13 +2204,69 @@ Item {
                         }
                         Item { Layout.fillWidth: true }
                     }
-                    GridLayout {
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        spacing: 16
+                        Rectangle {
+                            Layout.preferredWidth: 210
+                            Layout.fillHeight: true
+                            color: card
+                            border.color: line
+                            radius: 12
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 6
+                                Text { text: "SETTINGS"; color: textMuted; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.9; leftPadding: 8; bottomPadding: 6 }
+                                Button { Layout.fillWidth: true; text: "General"; highlighted: settingsSection === "General"; onClicked: settingsSection = "General" }
+                                Button { Layout.fillWidth: true; text: "System Proxy & TUN"; highlighted: settingsSection === "System Proxy & TUN"; onClicked: settingsSection = "System Proxy & TUN" }
+                                Button { Layout.fillWidth: true; text: "Ports & Instances"; highlighted: settingsSection === "Ports & Instances"; onClicked: settingsSection = "Ports & Instances" }
+                                Button { Layout.fillWidth: true; text: "Updates"; highlighted: settingsSection === "Updates"; onClicked: settingsSection = "Updates" }
+                                Button { Layout.fillWidth: true; text: "Backup & Data"; highlighted: settingsSection === "Backup & Data"; onClicked: settingsSection = "Backup & Data" }
+                                Button { Layout.fillWidth: true; text: "Advanced"; highlighted: settingsSection === "Advanced"; onClicked: settingsSection = "Advanced" }
+                                Item { Layout.fillHeight: true }
+                            }
+                        }
+                        ScrollView {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            ColumnLayout {
+                                width: parent.width
+                                spacing: 14
+                                Rectangle {
+                                    visible: settingsSection === "System Proxy & TUN"
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 176
+                                    color: card; border.color: line; radius: 12
+                                    ColumnLayout {
+                                        anchors.fill: parent; anchors.margins: 16; spacing: 10
+                                        Text { text: "SYSTEM PROXY & TUN"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                        Text { text: "System-wide proxy and TUN control are not exposed by this build. CoreDeck keeps proxy listeners isolated per Instance instead of changing desktop networking behind your back."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                        Item { Layout.fillHeight: true }
+                                        Button { text: "Open Instances"; highlighted: true; onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1) } }
+                                    }
+                                }
+                                Rectangle {
+                                    visible: settingsSection === "Ports & Instances"
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 176
+                                    color: card; border.color: line; radius: 12
+                                    ColumnLayout {
+                                        anchors.fill: parent; anchors.margins: 16; spacing: 10
+                                        Text { text: "PORTS & INSTANCES"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                        Text { text: "Each Instance owns its local SOCKS / HTTP listener ports and lifecycle settings. Configure the port and core for an Instance from its settings panel."; color: textPrimary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                        Item { Layout.fillHeight: true }
+                                        Button { text: "Manage Instances"; highlighted: true; onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1) } }
+                                    }
+                                }
+                        Layout.fillWidth: true
                         columns: width > 650 ? 2 : 1
                         columnSpacing: 14
                         rowSpacing: 14
                         Rectangle {
+                            visible: settingsSection === "General"
                             Layout.fillWidth: true
                             Layout.preferredHeight: 180
                             color: card
@@ -2225,6 +2282,7 @@ Item {
                             }
                         }
                         Rectangle {
+                            visible: settingsSection === "Advanced"
                             Layout.fillWidth: true
                             Layout.preferredHeight: 180
                             color: card
@@ -2241,6 +2299,7 @@ Item {
                             }
                         }
                         Rectangle {
+                            visible: settingsSection === "General"
                             Layout.fillWidth: true
                             Layout.preferredHeight: 180
                             color: card
@@ -2263,6 +2322,7 @@ Item {
                             }
                         }
                         Rectangle {
+                            visible: settingsSection === "Backup & Data"
                             Layout.fillWidth: true
                             Layout.preferredHeight: 180
                             color: card
@@ -2282,6 +2342,7 @@ Item {
                             }
                         }
                         Rectangle {
+                            visible: settingsSection === "Updates"
                             Layout.fillWidth: true
                             Layout.preferredHeight: 180
                             color: card
@@ -2301,6 +2362,7 @@ Item {
                             }
                         }
                         Rectangle {
+                            visible: settingsSection === "Advanced"
                             Layout.fillWidth: true
                             Layout.preferredHeight: 180
                             color: card
@@ -2317,6 +2379,8 @@ Item {
                                     Button { text: "Config Editor"; onClicked: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId; coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson } }
                                     Button { text: "DNS / Routing"; onClicked: window.openDnsRouting(coreDeck.selectedInstanceId) }
                                 }
+                            }
+                        }
                             }
                         }
                     }
