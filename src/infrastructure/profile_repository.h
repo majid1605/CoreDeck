@@ -32,6 +32,8 @@ public:
     bool markSubscriptionUpdated(const QUuid& subscriptionId, const QString& utcTimestamp);
     [[nodiscard]] QJsonDocument exportChain(const QUuid& profileId,const QUuid& chainId) const;
     bool importChain(const QUuid& profileId,const QJsonDocument& archive,QUuid* importedChainId = nullptr);
+    [[nodiscard]] QJsonDocument exportProfile(const QUuid& profileId) const;
+    bool importProfile(const QJsonDocument& archive,Profile* importedProfile = nullptr);
 private:
     bool initializeSchema();
     QString connectionName_;
