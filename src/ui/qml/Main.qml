@@ -518,6 +518,10 @@ Item {
                             accentColor: accent
                             successColor: success
                             successSoftColor: lightTheme ? "#E6F6EE" : "#153426"
+                            warningColor: warn
+                            warningSoftColor: lightTheme ? "#FFF3DF" : "#332817"
+                            dangerColor: danger
+                            dangerSoftColor: lightTheme ? "#FDECEC" : "#3A2020"
                             neutralSoftColor: surface2
                             monoFont: "JetBrains Mono"
                             onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
