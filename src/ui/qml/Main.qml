@@ -473,11 +473,11 @@ Item {
                         compact: true
                         accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
                         primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
-                        label: "Focused instance"; glyph: "◉"
+                        label: "Focused instance"; iconName: "focus"
                         onActivated: { pageName = "Instances"; coreDeck.openPageFromUi(1) }
                     }
                     Label { visible: !compactSidebar; text: "RUNTIME"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 4 }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Dashboard"; glyph: "▦"; active: pageName === "Dashboard"; onActivated: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) } }
+                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Dashboard"; iconName: "dashboard"; active: pageName === "Dashboard"; onActivated: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) } }
                     Item {
                         Layout.fillWidth: true
                         height: 38
@@ -491,7 +491,7 @@ Item {
                             mutedText: textMuted
                             activeBorder: accentRing
                             label: "Instances"
-                            glyph: "▤"
+                            iconName: "instances"
                             active: pageName === "Instances"
                             badgeText: String(coreDeck.instances.length)
                             expandable: true
@@ -566,8 +566,8 @@ Item {
                             }
                         }
                     }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Traffic Monitor"; glyph: "⌁"; active: pageName === "Traffic Monitor"; onActivated: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Logs"; glyph: "▤"; active: pageName === "Logs"; onActivated: window.openInstanceLogs("") }
+                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Traffic Monitor"; iconName: "traffic"; active: pageName === "Traffic Monitor"; onActivated: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } }
+                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Logs"; iconName: "logs"; active: pageName === "Logs"; onActivated: window.openInstanceLogs("") }
                     Label { visible: !compactSidebar; text: "CONFIGURE"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
                     Item {
                         Layout.fillWidth: true
@@ -581,7 +581,7 @@ Item {
                             mutedText: textMuted
                             activeBorder: accentRing
                             label: "Profiles & Servers"
-                            glyph: "▱"
+                            iconName: "profiles"
                             active: pageName === "Profile"
                             badgeText: String(coreDeck.profiles.length)
                             expandable: true
@@ -649,11 +649,11 @@ Item {
                         Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: window.createProfile() }
                         Button { text: "Import"; onClicked: window.importProfileArchive() }
                     }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Config Editor"; glyph: "</>"; active: pageName === "Config Editor"; onActivated: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson } }
+                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Config Editor"; iconName: "config"; active: pageName === "Config Editor"; onActivated: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson } }
                     SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Core Manager"; glyph: "▦"; active: pageName === "Core Manager"; onActivated: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
                     Label { visible: !compactSidebar; text: "APP"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Settings"; glyph: "☷"; active: pageName === "Settings"; onActivated: { pageName = "Settings"; coreDeck.openPageFromUi(7) } }
-                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Appearance"; glyph: "◐"; active: pageName === "Appearance"; onActivated: { pageName = "Appearance"; coreDeck.openPageFromUi(9) } }
+                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Settings"; iconName: "settings"; active: pageName === "Settings"; onActivated: { pageName = "Settings"; coreDeck.openPageFromUi(7) } }
+                    SidebarNavItem { compact: compactSidebar; accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Appearance"; iconName: "appearance"; active: pageName === "Appearance"; onActivated: { pageName = "Appearance"; coreDeck.openPageFromUi(9) } }
                     Item { Layout.fillHeight: true }
                     ColumnLayout {
                         visible: !compactSidebar
