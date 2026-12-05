@@ -31,7 +31,20 @@ Item {
     property color warn: lightTheme ? "#A15C00" : "#F5A524"
     property color danger: lightTheme ? "#C9302C" : "#F26D6D"
     property color amber: "#F5A524"
-    property color accentSoft: lightTheme ? "#EAF0FF" : "#1B2740"
+    property color accentSoft: {
+        if (coreDeck.currentAccent === "teal") return lightTheme ? "#E3F6F3" : "#12332F"
+        if (coreDeck.currentAccent === "violet") return lightTheme ? "#F0EBFF" : "#29213F"
+        if (coreDeck.currentAccent === "amber") return lightTheme ? "#FFF3DF" : "#332817"
+        if (coreDeck.currentAccent === "rose") return lightTheme ? "#FDEBF0" : "#3A202B"
+        return lightTheme ? "#EAF0FF" : "#1B2740"
+    }
+    property color accentRing: {
+        if (coreDeck.currentAccent === "teal") return lightTheme ? "#590E8577" : "#5922B8A6"
+        if (coreDeck.currentAccent === "violet") return lightTheme ? "#596A4BD8" : "#599B7BFF"
+        if (coreDeck.currentAccent === "amber") return lightTheme ? "#59A15C00" : "#59F5A524"
+        if (coreDeck.currentAccent === "rose") return lightTheme ? "#59C23A61" : "#59F06A8D"
+        return lightTheme ? "#592F6BEF" : "#595B8CFF"
+    }
     property string pageName: "Dashboard"
     property bool profileServersVisible: true
     property string profileTab: "Manual"
