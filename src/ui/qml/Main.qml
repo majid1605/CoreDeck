@@ -733,7 +733,27 @@ Item {
                                 popupType: Popup.Item
                                         id: serverMenu
                                         MenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
+                                        MenuItem { text: "Duplicate server"; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: modelData.enabled ? "Disable server" : "Enable server"; onTriggered: coreDeck.toggleServerEnabledFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Assign to Profile instance"; onTriggered: coreDeck.assignServerToInstanceFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Copy server JSON"; onTriggered: coreDeck.copyServerToClipboardFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
+                                        MenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
+                                        Menu {
+                                            id: moveServerToProfileMenu
+                                            title: "Move to profile"
+                                            enabled: !modelData.subscription && !modelData.chain
+                                            property string sourceProfileId: coreDeck.selectedProfileId
+                                            property string sourceServerId: modelData.id
+                                            Repeater {
+                                                model: coreDeck.profiles.filter(function(profile) { return profile.id !== moveServerToProfileMenu.sourceProfileId })
+                                                delegate: MenuItem {
+                                                    text: modelData.name
+                                                    onTriggered: coreDeck.moveServerToProfileFromUi(moveServerToProfileMenu.sourceProfileId, moveServerToProfileMenu.sourceServerId, modelData.id)
+                                                }
+                                            }
+                                        }
                                         MenuItem { text: "Test latency"; enabled: !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuSeparator {}
                                         MenuItem { text: "Export proxy chain…"; visible: modelData.chain; onTriggered: window.exportProxyChainArchive(coreDeck.selectedProfileId, modelData.id) }
@@ -816,6 +836,8 @@ Item {
                         MenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
                         MenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
                         MenuItem { text: "Import Proxy Chain…"; onTriggered: window.importProxyChainArchive() }
+                        MenuItem { text: "Paste servers from clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
+                        MenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
                         MenuSeparator {}
                         MenuItem { text: "Delete profile"; onTriggered: window.confirmDeleteProfile(coreDeck.selectedProfileId) }
                     }
