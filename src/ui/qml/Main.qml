@@ -93,6 +93,7 @@ Item {
     property string exportingChainProfileId: ""
     property string exportingChainId: ""
     property string exportingProfileId: ""
+    property string themeStatus: ""
     function trafficSelectedInstances() {
         return trafficSelectedInstanceId.length
             ? coreDeck.instances.filter(function(instance) { return instance.id === trafficSelectedInstanceId })
@@ -389,6 +390,24 @@ Item {
         if (value >= 1048576) return (value / 1048576).toFixed(1) + " MB"
         if (value >= 1024) return (value / 1024).toFixed(1) + " KB"
         return value + " B"
+    }
+    function themeTokensJson() {
+        return JSON.stringify({
+            theme: coreDeck.currentTheme,
+            accent: coreDeck.currentAccent,
+            tokens: {
+                background: page,
+                surface: card,
+                secondarySurface: surface2,
+                border: line,
+                text: textPrimary,
+                secondaryText: textSecondary,
+                muted: textMuted,
+                success: success,
+                warning: warn,
+                danger: danger
+            }
+        }, null, 2)
     }
 
     ColumnLayout {
@@ -2473,7 +2492,19 @@ Item {
                                     anchors.fill: parent
                                     anchors.margins: 14
                                     spacing: 8
-                                    Text { text: "THEME TOKENS"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Text { text: "THEME TOKENS"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.8 }
+                                        Item { Layout.fillWidth: true }
+                                        Button { text: "Export .json"; onClicked: { themeStatus = ""; themeExportFileDialog.open() } }
+                                        Button { text: "Import theme…"; onClicked: { themeStatus = ""; themeImportFileDialog.open() } }
+                                    }
+                                    Text {
+                                        visible: themeStatus.length > 0
+                                        text: themeStatus
+                                        color: themeStatus.indexOf("Could not") === 0 || themeStatus.indexOf("Invalid") === 0 ? danger : success
+                                        font.pixelSize: 10
+                                    }
                                     TextArea {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
@@ -2482,7 +2513,7 @@ Item {
                                         color: textMuted
                                         font.family: "monospace"
                                         font.pixelSize: 10
-                                        text: "{\n  \"theme\": \"" + coreDeck.currentTheme + "\",\n  \"accent\": \"" + coreDeck.currentAccent + "\",\n  \"background\": \"" + page + "\",\n  \"surface\": \"" + card + "\",\n  \"text\": \"" + textPrimary + "\"\n}"
+                                        text: window.themeTokensJson()
                                         background: Rectangle { color: "transparent" }
                                     }
                                 }
@@ -2844,6 +2875,25 @@ Item {
                 profileTab = "Manual"
             }
         }
+    }
+    FileDialog {
+        id: themeExportFileDialog
+        title: "Export CoreDeck theme"
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["CoreDeck Theme (*.coredeck-theme.json)", "JSON files (*.json)"]
+        currentFile: "file:///coredeck-theme.coredeck-theme.json"
+        onAccepted: themeStatus = coreDeck.saveTextFileFromUi(window.themeTokensJson(), selectedFile.toString())
+            ? "Theme exported successfully."
+            : "Could not export the theme file."
+    }
+    FileDialog {
+        id: themeImportFileDialog
+        title: "Import CoreDeck theme"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["CoreDeck Theme (*.coredeck-theme.json *.json)", "All files (*)"]
+        onAccepted: themeStatus = coreDeck.importThemeFromFile(selectedFile.toString())
+            ? "Theme imported successfully."
+            : "Invalid theme file. Choose a valid CoreDeck theme JSON."
     }
     FileDialog {
         id: profileExportFileDialog

@@ -4672,6 +4672,32 @@ void MainWindow::setThemeFromUi(const QString& themeValue) {
     refreshJsonHighlighters(this);
     emit uiDataChanged();
 }
+bool MainWindow::importThemeFromFile(const QString& path) {
+    const QUrl url(path.trimmed());
+    const QString localPath = url.isLocalFile() ? url.toLocalFile() : path.trimmed();
+    if (localPath.isEmpty()) return false;
+    QFile file(localPath);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text) || file.size() > 64 * 1024) return false;
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) return false;
+    const QJsonObject object = document.object();
+    const QString theme = object.value(QStringLiteral("theme")).toString().trimmed().toLower();
+    const QString accent = object.value(QStringLiteral("accent")).toString().trimmed().toLower();
+    static const QSet<QString> supportedThemes{
+        QStringLiteral("graphite"), QStringLiteral("midnight-navy"), QStringLiteral("oled-black"),
+        QStringLiteral("light"), QStringLiteral("paper-light"), QStringLiteral("sand-light"),
+        QStringLiteral("system")
+    };
+    static const QSet<QString> supportedAccents{
+        QStringLiteral("blue"), QStringLiteral("teal"), QStringLiteral("violet"),
+        QStringLiteral("amber"), QStringLiteral("rose")
+    };
+    if (!supportedThemes.contains(theme) || !supportedAccents.contains(accent)) return false;
+    setThemeFromUi(theme);
+    setAccentFromUi(accent);
+    return true;
+}
 QVariantList MainWindow::coreExecutables() const {
     QVariantList result;
     const QString appDirectory = QCoreApplication::applicationDirPath();

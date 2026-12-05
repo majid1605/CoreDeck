@@ -72,6 +72,7 @@ public:
     bool systemPrefersLight() const;
     Q_INVOKABLE void setAccentFromUi(const QString& accent);
     Q_INVOKABLE void setThemeFromUi(const QString& theme);
+    Q_INVOKABLE bool importThemeFromFile(const QString& path);
     Q_INVOKABLE void openCoreManagerDialogFromUi();
     Q_INVOKABLE bool saveCorePathsFromUi(const QString& xrayPath, const QString& singBoxPath);
     Q_INVOKABLE bool reorderPinnedServersFromUi(const QVariantList& orderedIds);

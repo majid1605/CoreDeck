@@ -151,6 +151,17 @@ private slots:
     }
 
 
+    void appearanceSupportsThemeImportAndExport() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("function themeTokensJson()")));
+        QVERIFY(source.contains(QStringLiteral("themeExportFileDialog")));
+        QVERIFY(source.contains(QStringLiteral("themeImportFileDialog")));
+        QVERIFY(source.contains(QStringLiteral("coreDeck.importThemeFromFile(selectedFile.toString())")));
+        QVERIFY(source.contains(QStringLiteral("coreDeck.saveTextFileFromUi(window.themeTokensJson(), selectedFile.toString())")));
+    }
+
     void instanceCardShowsLiveUptime() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/InstanceCard.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
