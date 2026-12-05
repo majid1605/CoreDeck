@@ -27,10 +27,25 @@ Dialog {
     readonly property color primaryText: lightTheme ? "#12161D" : "#E6EAF0"
     readonly property color secondaryText: lightTheme ? "#3B4350" : "#B4BCC8"
     readonly property color mutedText: lightTheme ? "#5E6875" : "#8B95A3"
-    readonly property color accent: lightTheme ? "#2F6BEF" : "#5B8CFF"
-    readonly property color accentSoft: lightTheme ? "#EAF0FF" : "#1B2740"
+    readonly property color accent: {
+        if (coreDeck.currentAccent === "teal") return lightTheme ? "#0E8577" : "#22B8A6"
+        if (coreDeck.currentAccent === "violet") return lightTheme ? "#6A4BD8" : "#9B7BFF"
+        if (coreDeck.currentAccent === "amber") return lightTheme ? "#A15C00" : "#F5A524"
+        if (coreDeck.currentAccent === "rose") return lightTheme ? "#C23A61" : "#F06A8D"
+        return lightTheme ? "#2F6BEF" : "#5B8CFF"
+    }
+    readonly property color onAccent: lightTheme ? "#FFFFFF" : "#0B0E13"
+    readonly property color accentSoft: {
+        if (coreDeck.currentAccent === "teal") return lightTheme ? "#E3F6F3" : "#12332F"
+        if (coreDeck.currentAccent === "violet") return lightTheme ? "#F0EBFF" : "#29213F"
+        if (coreDeck.currentAccent === "amber") return lightTheme ? "#FFF3DF" : "#332817"
+        if (coreDeck.currentAccent === "rose") return lightTheme ? "#FDEBF0" : "#3A202B"
+        return lightTheme ? "#EAF0FF" : "#1B2740"
+    }
     readonly property color warn: lightTheme ? "#A15C00" : "#F5A524"
     readonly property color warnSoft: lightTheme ? "#FFF3DF" : "#332817"
+    readonly property color danger: lightTheme ? "#C9302C" : "#F26D6D"
+    readonly property color codeSurface: lightTheme ? "#F7F8FA" : "#0A0D12"
 
     function templateFor(type) {
         switch (type) {
@@ -215,13 +230,13 @@ Dialog {
             Layout.rightMargin: 24
             Layout.bottomMargin: 14
             spacing: 10
-            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 1 ? root.accent : root.accentSoft; Label { anchors.centerIn: parent; text: root.currentStep > 1 ? "✓" : "1"; color: root.currentStep === 1 ? "#FFFFFF" : root.accent; font.bold: true } }
+            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 1 ? root.accent : root.accentSoft; Label { anchors.centerIn: parent; text: root.currentStep > 1 ? "✓" : "1"; color: root.currentStep === 1 ? root.onAccent : root.accent; font.bold: true } }
             Label { text: "Type"; color: root.currentStep === 1 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 1 }
             Rectangle { width: 34; height: 1; color: root.borderColor }
-            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 2 ? root.accent : root.surface2; border.color: root.currentStep === 2 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: root.currentStep > 2 ? "✓" : "2"; color: root.currentStep === 2 ? "#FFFFFF" : root.mutedText; font.bold: root.currentStep === 2 } }
+            Rectangle { width: 25; height: 25; radius: 13; color: root.currentStep === 2 ? root.accent : root.surface2; border.color: root.currentStep === 2 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: root.currentStep > 2 ? "✓" : "2"; color: root.currentStep === 2 ? root.onAccent : root.mutedText; font.bold: root.currentStep === 2 } }
             Label { text: root.chainType ? "Hops & review" : "Parameters"; color: root.currentStep === 2 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 2 }
             Rectangle { visible: !root.chainType; width: 34; height: 1; color: root.borderColor }
-            Rectangle { visible: !root.chainType; width: 25; height: 25; radius: 13; color: root.currentStep === 3 ? root.accent : root.surface2; border.color: root.currentStep === 3 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: "3"; color: root.currentStep === 3 ? "#FFFFFF" : root.mutedText; font.bold: root.currentStep === 3 } }
+            Rectangle { visible: !root.chainType; width: 25; height: 25; radius: 13; color: root.currentStep === 3 ? root.accent : root.surface2; border.color: root.currentStep === 3 ? root.accent : root.borderColor; Label { anchors.centerIn: parent; text: "3"; color: root.currentStep === 3 ? root.onAccent : root.mutedText; font.bold: root.currentStep === 3 } }
             Label { visible: !root.chainType; text: "Chain & review"; color: root.currentStep === 3 ? root.primaryText : root.mutedText; font.pixelSize: 12; font.bold: root.currentStep === 3 }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: root.borderColor }
@@ -360,7 +375,7 @@ Dialog {
                     Rectangle {
                         width: 30; height: 30; radius: 8
                         color: root.accent
-                        Label { anchors.centerIn: parent; text: root.protocolAbbreviation(root.protocol); color: "#FFFFFF"; font.pixelSize: 10; font.bold: true }
+                        Label { anchors.centerIn: parent; text: root.protocolAbbreviation(root.protocol); color: root.onAccent; font.pixelSize: 10; font.bold: true }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -606,10 +621,10 @@ Dialog {
                 font.family: "monospace"
                 font.pixelSize: 11
                 color: root.primaryText
-                background: Rectangle { color: root.lightTheme ? "#F7F8FA" : "#0A0D12"; border.color: root.borderColor; radius: 8 }
+                background: Rectangle { color: root.codeSurface; border.color: root.borderColor; radius: 8 }
             }
             Button { visible: root.showRawJson; text: "Apply JSON"; onClicked: if (!root.applyRawJson()) rawJsonError.visible = true; else rawJsonError.visible = false }
-            Label { id: rawJsonError; visible: false; text: "Invalid JSON object. Correct it before applying."; color: root.lightTheme ? "#C9302C" : "#F26D6D"; font.pixelSize: 10 }
+            Label { id: rawJsonError; visible: false; text: "Invalid JSON object. Correct it before applying."; color: root.danger; font.pixelSize: 10 }
             Label {
                 text: "Credentials are saved with this Profile. Sensitive fields are hidden in the editor and redacted from logs."
                 color: root.mutedText; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true
