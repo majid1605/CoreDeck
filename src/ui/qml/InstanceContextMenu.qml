@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 
 CoreDeckMenu {
     menuSurface: "#12161D"
@@ -28,18 +27,18 @@ CoreDeckMenu {
     signal logsRequested()
     signal removeRequested()
 
-    MenuItem { text: "Open Instance"; onTriggered: root.openRequested() }
-    MenuItem { objectName: "addServerAction"; text: "Add Server"; enabled: !!root.instanceData.profileId; onTriggered: root.addServerRequested() }
-    MenuSeparator {}
-    MenuItem { objectName: "startInstanceAction"; text: "Start Instance"; enabled: root.canStart; onTriggered: root.startRequested() }
-    MenuItem { objectName: "stopInstanceAction"; text: "Stop Instance"; enabled: root.canStop; onTriggered: root.stopRequested() }
-    MenuItem { text: "Restart Instance"; enabled: root.canRestart; onTriggered: root.restartRequested() }
-    MenuSeparator {}
-    MenuItem { objectName: "editInstanceAction"; text: "Edit Instance"; enabled: root.inactive; onTriggered: root.editRequested() }
-    MenuItem { text: "Duplicate Instance"; onTriggered: root.duplicateRequested() }
-    MenuItem { text: root.instanceData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: root.autoStartRequested() }
-    MenuItem { text: "DNS & Routing…"; onTriggered: root.dnsRoutingRequested() }
-    MenuItem { text: "View Logs"; onTriggered: root.logsRequested() }
-    MenuSeparator {}
-    MenuItem { objectName: "removeInstanceAction"; text: "Remove Instance"; enabled: root.inactive; onTriggered: root.removeRequested() }
+    CoreDeckMenuItem { text: "Open Instance"; onTriggered: root.openRequested() }
+    CoreDeckMenuItem { objectName: "addServerAction"; text: "Add Server"; enabled: !!root.instanceData.profileId; onTriggered: root.addServerRequested() }
+    CoreDeckMenuSeparator {}
+    CoreDeckMenuItem { objectName: "startInstanceAction"; text: "Start Instance"; enabled: root.canStart; onTriggered: root.startRequested() }
+    CoreDeckMenuItem { objectName: "stopInstanceAction"; text: "Stop Instance"; enabled: root.canStop; onTriggered: root.stopRequested() }
+    CoreDeckMenuItem { text: "Restart Instance"; enabled: root.canRestart; onTriggered: root.restartRequested() }
+    CoreDeckMenuSeparator {}
+    CoreDeckMenuItem { objectName: "editInstanceAction"; text: "Edit Instance"; enabled: root.inactive; onTriggered: root.editRequested() }
+    CoreDeckMenuItem { text: "Duplicate Instance"; onTriggered: root.duplicateRequested() }
+    CoreDeckMenuItem { text: root.instanceData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: root.autoStartRequested() }
+    CoreDeckMenuItem { text: "DNS & Routing…"; onTriggered: root.dnsRoutingRequested() }
+    CoreDeckMenuItem { text: "View Logs"; onTriggered: root.logsRequested() }
+    CoreDeckMenuSeparator {}
+    CoreDeckMenuItem { objectName: "removeInstanceAction"; text: "Remove Instance"; enabled: root.inactive; onTriggered: root.removeRequested() }
 }
