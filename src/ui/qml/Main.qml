@@ -1364,7 +1364,7 @@ Item {
                                 Item { Layout.fillWidth: true }
 
                             }
-                            Rectangle { Layout.fillWidth: true; height: 1; color: pendingPalette.border }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: line }
                             RowLayout {
                                 visible: profileTab === "Manual"
                                 Layout.fillWidth: true
@@ -2476,8 +2476,8 @@ Item {
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                color: pendingPalette.surface
-                                border.color: pendingPalette.border
+                                color: card
+                                border.color: line
                                 radius: window.cardRadius
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -2659,7 +2659,7 @@ Item {
                             Layout.preferredHeight: parent.narrowLayout ? 560 : -1
                             Layout.preferredWidth: 1
                             spacing: 12
-                            Text { text: "LIVE PREVIEW"; color: textMuted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
+                            Text { text: "LIVE PREVIEW"; color: pendingPalette.muted; font.pixelSize: 12; font.bold: true; font.letterSpacing: 0.8 }
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 270
@@ -2679,7 +2679,7 @@ Item {
                                         Item { Layout.fillWidth: true }
                                         Text { text: coreDeck.instances.filter(function(i) { return i.running }).length + " / " + coreDeck.instances.length + " running"; color: pendingPalette.muted; font.pixelSize: 10 }
                                     }
-                                    Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                                    Rectangle { Layout.fillWidth: true; height: 1; color: pendingPalette.border }
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
@@ -2709,8 +2709,17 @@ Item {
                                                 Text { text: coreDeck.selectedInstanceData.server || "DE-Frankfurt · VLESS Reality"; color: pendingPalette.muted; font.pixelSize: 10 }
                                                 Rectangle { Layout.fillWidth: true; height: 2; color: window.previewAccentFor(pendingAccent) }
                                                 RowLayout {
-                                                    Button { text: "Start"; highlighted: true; enabled: false }
-                                                    Button { text: "Restart"; enabled: false }
+                                                    Rectangle {
+                                                        width: 52; height: 25; radius: 6
+                                                        color: window.previewAccentFor(pendingAccent)
+                                                        Text { anchors.centerIn: parent; text: "Start"; color: window.previewOnAccent(); font.pixelSize: 10; font.bold: true }
+                                                    }
+                                                    Rectangle {
+                                                        width: 62; height: 25; radius: 6
+                                                        color: pendingPalette.surface
+                                                        border.color: pendingPalette.border
+                                                        Text { anchors.centerIn: parent; text: "Restart"; color: pendingPalette.text; font.pixelSize: 10 }
+                                                    }
                                                 }
                                             }
                                         }
@@ -2720,8 +2729,8 @@ Item {
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                color: card
-                                border.color: line
+                                color: pendingPalette.surface
+                                border.color: pendingPalette.border
                                 radius: window.cardRadius
                                 ColumnLayout {
                                     anchors.fill: parent

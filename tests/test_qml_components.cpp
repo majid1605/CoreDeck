@@ -442,6 +442,20 @@ private slots:
         QVERIFY(source.contains(QStringLiteral("accentRing: String(previewAccentRing())")));
     }
 
+    void pendingAppearancePreviewDoesNotRecolorOtherPages() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        const int profileStart = source.indexOf(QStringLiteral("visible: pageName === \"Profiles\""));
+        const int appearanceStart = source.indexOf(QStringLiteral("visible: pageName === \"Appearance\""));
+        QVERIFY(profileStart >= 0);
+        QVERIFY(appearanceStart > profileStart);
+        const QString profilePage = source.mid(profileStart, appearanceStart - profileStart);
+        QVERIFY(profilePage.contains(QStringLiteral("height: 1; color: line")));
+        QVERIFY(!profilePage.contains(QStringLiteral("pendingPalette")));
+        QVERIFY(source.contains(QStringLiteral("Text { text: \"LIVE PREVIEW\"; color: pendingPalette.muted")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)
