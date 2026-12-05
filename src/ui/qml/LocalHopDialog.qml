@@ -6,14 +6,18 @@ Dialog {
     id: root
     modal: true
     anchors.centerIn: Overlay.overlay
-    width: Math.min(520, parent ? parent.width - 32 : 520)
+    property real uiScaleFactor: 1
+    property int cardRadius: 12
+    width: Math.min(520 * uiScaleFactor, parent ? parent.width - 32 : 520 * uiScaleFactor)
     title: "Add local proxy hop"
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
-    readonly property color surface: lightTheme ? "#FFFFFF" : "#12161D"
-    readonly property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
-    readonly property color borderColor: lightTheme ? "#E1E5EB" : "#222934"
-    readonly property color primaryText: lightTheme ? "#12161D" : "#E6EAF0"
-    readonly property color mutedText: lightTheme ? "#5E6875" : "#8B95A3"
+    readonly property bool navyTheme: coreDeck.currentTheme === "midnight-navy"
+    readonly property bool oledTheme: coreDeck.currentTheme === "oled-black"
+    readonly property color surface: navyTheme ? "#18263F" : (oledTheme ? "#0D0D0F" : (lightTheme ? "#FFFFFF" : "#12161D"))
+    readonly property color surface2: navyTheme ? "#1E2D49" : (oledTheme ? "#141418" : (lightTheme ? "#F0F2F5" : "#171C24"))
+    readonly property color borderColor: navyTheme ? "#2A3A57" : (oledTheme ? "#1F1F24" : (lightTheme ? "#E1E5EB" : "#222934"))
+    readonly property color primaryText: navyTheme ? "#E8EEF8" : (oledTheme ? "#F2F2F2" : (lightTheme ? "#12161D" : "#E6EAF0"))
+    readonly property color mutedText: navyTheme ? "#94A3BB" : (oledTheme ? "#8E8E96" : (lightTheme ? "#5E6875" : "#8B95A3"))
 
     function openForCreate() {
         nameField.text = "Local SOCKS hop"
@@ -23,7 +27,7 @@ Dialog {
         open()
     }
 
-    background: Rectangle { color: root.surface; border.color: root.borderColor; radius: 14 }
+    background: Rectangle { color: root.surface; border.color: root.borderColor; radius: root.cardRadius }
     header: ColumnLayout {
         spacing: 4
         Label { text: "Add local proxy hop"; color: root.primaryText; font.pixelSize: 20; font.bold: true }

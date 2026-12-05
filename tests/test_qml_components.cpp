@@ -381,6 +381,15 @@ private slots:
         QVERIFY(importSource.contains(QStringLiteral("font.family: root.codeFontFamily")));
     }
 
+    void localHopDialogUsesThemeTokensAndScale() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/LocalHopDialog.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("readonly property bool navyTheme")));
+        QVERIFY(source.contains(QStringLiteral("property real uiScaleFactor")));
+        QVERIFY(source.contains(QStringLiteral("radius: root.cardRadius")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)
