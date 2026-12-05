@@ -40,6 +40,8 @@ Popup {
         id: menuColumn
         width: root.contentWidth
         spacing: 2
+        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+        LayoutMirroring.childrenInherit: true
 
         property color menuSurface: root.menuSurface
         property color menuBorder: root.menuBorder
