@@ -1441,13 +1441,21 @@ Item {
                                         width: ListView.view.width; height: 54; color: "transparent"; border.color: line
                                         RowLayout {
                                             anchors.fill: parent; anchors.margins: 10
+                                            spacing: 9
+                                            RadioButton {
+                                                checked: modelData.id === coreDeck.selectedInstanceData.serverId
+                                                enabled: modelData.enabled && coreDeck.selectedInstanceData.profileId === coreDeck.selectedProfileId
+                                                onClicked: coreDeck.selectServerForInstanceFromUi(coreDeck.selectedInstanceId, modelData.id)
+                                            }
                                             ColumnLayout {
                                                 Layout.fillWidth: true; spacing: 3
-                                                Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; font.bold: true }
-                                                Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: "monospace"; font.pixelSize: 9 }
+                                                Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                                                Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: "monospace"; font.pixelSize: 9; elide: Text.ElideMiddle; Layout.fillWidth: true }
                                             }
                                             Text { text: modelData.protocol; color: window.protocolAccent(modelData.protocol); font.pixelSize: 9 }
-                                            ToolButton { text: "Test"; onClicked: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                            Text { text: modelData.transportSecurity; color: textMuted; font.pixelSize: 9 }
+                                            Text { text: modelData.ping; color: textMuted; font.family: "monospace"; font.pixelSize: 9 }
+                                            ToolButton { text: "Test"; Accessible.name: "Test subscription server"; onClicked: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         }
                                     }
                                 }
