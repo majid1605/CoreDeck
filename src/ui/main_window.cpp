@@ -3222,6 +3222,7 @@ bool MainWindow::exportProxyChainToFile(const QString& profileValue, const QStri
     return true;
 }
 bool MainWindow::exportProfileToFile(const QString& profileValue,const QString& urlOrPath) {
+    if(QMessageBox::warning(this,QStringLiteral("Export Profile"),QStringLiteral("This archive contains server credentials, passwords and private keys. Store it securely. Continue?"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return false;
     const QUuid profileId(profileValue);
     if(!profileRepository_||profileId.isNull())return false;
     const QUrl url(urlOrPath);
