@@ -23,6 +23,7 @@ The complete UI rewrite is governed by the checked-in design reference package. 
 
 - [Binding design specification](docs/design-reference/DESIGN_SOURCE_OF_TRUTH.md)
 - [Original full implementation prompt](docs/design-reference/CoreDeck-Implementation-Spec.md)
+- [Profile and Proxy Chain archive formats and dependency rules](docs/PROFILE_AND_CHAIN_ARCHIVES.md)
 - [Reference asset index and original artboard manifest](design/reference/README.md)
 - [Artboard canvas metadata](design/reference/canvas.json)
 
