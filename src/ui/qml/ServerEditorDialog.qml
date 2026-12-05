@@ -701,7 +701,7 @@ Dialog {
                 Label { visible: root.selectedHops.length > 0; text: "→"; color: root.mutedText }
                 Rectangle {
                     radius: 6; color: root.accent; Layout.preferredHeight: 30; Layout.preferredWidth: 140
-                    Label { anchors.centerIn: parent; text: root.chainType ? "Chain" : "This " + root.protocol.toUpperCase() + " server"; color: "#FFFFFF"; font.pixelSize: 10; font.bold: true }
+                    Label { anchors.centerIn: parent; text: root.chainType ? "Chain" : "This " + root.protocol.toUpperCase() + " server"; color: root.onAccent; font.pixelSize: 10; font.bold: true }
                 }
                 Label { text: "→ Internet"; color: root.mutedText; font.pixelSize: 10 }
                 Item { Layout.fillWidth: true }
