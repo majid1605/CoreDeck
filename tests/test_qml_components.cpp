@@ -240,7 +240,7 @@ private slots:
         QQmlEngine engine;
         QQmlComponent layerComponent(&engine);
         layerComponent.setData(
-            QByteArrayLiteral("import QtQuick\\nItem { width: 800; height: 600; property int openMenuCount: 0 }"),
+            QByteArrayLiteral("import QtQuick\nItem { width: 800; height: 600; property int openMenuCount: 0 }"),
             QUrl());
         std::unique_ptr<QObject> layerObject(layerComponent.create());
         QVERIFY2(layerObject != nullptr, qPrintable(layerComponent.errorString()));
