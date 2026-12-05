@@ -787,7 +787,21 @@ Item {
                                         MenuItem { text: "Duplicate server"; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem { text: modelData.enabled ? "Disable server" : "Enable server"; onTriggered: coreDeck.toggleServerEnabledFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
-                                        MenuItem { text: "Assign to Profile instance"; onTriggered: coreDeck.assignServerToInstanceFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        Menu {
+                                    popupType: Popup.Item
+                                    id: assignServerToInstanceMenu
+                                    title: "Assign to Instance"
+                                    property string sourceProfileId: coreDeck.selectedProfileId
+                                    property string sourceServerId: modelData.id
+                                    enabled: coreDeck.instances.some(function(instance) { return instance.profileId === assignServerToInstanceMenu.sourceProfileId })
+                                    Repeater {
+                                        model: coreDeck.instances.filter(function(instance) { return instance.profileId === assignServerToInstanceMenu.sourceProfileId })
+                                        delegate: MenuItem {
+                                            text: modelData.name
+                                            onTriggered: coreDeck.assignServerToInstanceFromUi(assignServerToInstanceMenu.sourceProfileId, assignServerToInstanceMenu.sourceServerId, modelData.id)
+                                        }
+                                    }
+                                }
                                         MenuItem { text: "Copy server JSON"; onTriggered: coreDeck.copyServerToClipboardFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
                                         MenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
