@@ -17,6 +17,28 @@ private slots:
         QCOMPARE(out.value(QStringLiteral("tls")).toObject().value(QStringLiteral("server_name")).toString(),QStringLiteral("cdn.example.org"));
         QCOMPARE(out.value(QStringLiteral("obfs")).toObject().value(QStringLiteral("password")).toString(),QStringLiteral("obfs"));
     }
+    void buildsHysteria2PortHopping() {
+        Instance instance;instance.name=QStringLiteral("HY2 hopping");
+        Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("hy.example.org");server.port=443;
+        server.settingsJson=QStringLiteral(R"({"password":"secret","sni":"hy.example.org","obfsType":"","portHoppingRange":"20000-30000,31000:32000","hopInterval":"45s"})");
+        const auto result=SingBoxConfigBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
+        const auto out=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        QVERIFY(!out.contains(QStringLiteral("server_port")));
+        const auto ports=out.value(QStringLiteral("server_ports")).toArray();
+        QCOMPARE(ports.size(),2);
+        QCOMPARE(ports.at(0).toString(),QStringLiteral("20000:30000"));
+        QCOMPARE(ports.at(1).toString(),QStringLiteral("31000:32000"));
+        QCOMPARE(out.value(QStringLiteral("hop_interval")).toString(),QStringLiteral("45s"));
+        QVERIFY(!out.contains(QStringLiteral("obfs")));
+    }
+    void rejectsInvalidHysteria2PortHopping() {
+        Instance instance;instance.name=QStringLiteral("HY2 invalid hopping");
+        Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("hy.example.org");server.port=443;
+        server.settingsJson=QStringLiteral(R"({"password":"secret","portHoppingRange":"30000-20000"})");
+        const auto result=SingBoxConfigBuilder().build(instance,server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("ordered")));
+    }
     void buildsTuic() {
         Instance instance;instance.name=QStringLiteral("TUIC");
         Server server;server.protocol=QStringLiteral("tuic");server.address=QStringLiteral("tuic.example.org");server.port=443;
