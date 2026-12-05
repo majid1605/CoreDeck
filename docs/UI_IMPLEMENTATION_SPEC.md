@@ -526,7 +526,7 @@ Screens shown only in dark must be built for light as well, by swapping tokens p
 ## Implementation authority and repository policy
 
 - This file is the canonical implementation contract for the complete CoreDeck UI redesign.
-- The 18 PNG artboards in `CoreDeck Redesign-png.zip` and 19 design HTML pages plus `canvas.json` in `CoreDeck Redesign-project14050912.zip` are the original source assets. They must be preserved unchanged in the repository under `design/reference/` when the source archives are imported.
+- The 18 PNG artboards in `CoreDeck Redesign-png.zip` and 18 design HTML pages plus `canvas.json` in `CoreDeck Redesign-project14050912.zip` are the original source assets. They must be preserved unchanged in the repository under `design/reference/` when the source archives are imported.
 - Do not use the prior generic Widgets UI or an independently invented QML design as a substitute for these references. QML is the implementation technology; the screenshots and HTML define the appearance and interactions.
 - Preserve the existing C++ domain, repositories, runtime, core adapters, and tested backend behaviour. Replace/complete the presentation layer without creating visual-only controls.
 - Keep all work directly on `master`; do not create extra branches. Every UI action must call a real backend operation and have an applicable test. Do not mark a requirement complete until its test and visual QA pass.
