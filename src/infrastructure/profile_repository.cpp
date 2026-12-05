@@ -257,8 +257,10 @@ bool ProfileRepository::saveServer(const Server& x){
             }
             const auto dialerIds=settings.value(QStringLiteral("dialerServerIds"));
             if(!dialerIds.isUndefined()&&!dialerIds.isArray()){lastError_=QStringLiteral("Cannot safely disable Servers because '%1' has malformed dial-through dependencies.").arg(dialers.value(0).toString());return false;}
-            for(const auto& hop:dialerIds.toArray())if(QUuid(hop.toString())==x.id){
-                lastError_=QStringLiteral("Cannot disable a Server used as a dial-through Hop by '%1'. Edit that route first.").arg(dialers.value(0).toString());return false;
+            for(const auto& hop:dialerIds.toArray()){
+                const QUuid hopId(hop.toString());
+                if(!hop.isString()||hopId.isNull()){lastError_=QStringLiteral("Cannot safely disable Servers because '%1' has an invalid dial-through Hop ID.").arg(dialers.value(0).toString());return false;}
+                if(hopId==x.id){lastError_=QStringLiteral("Cannot disable a Server used as a dial-through Hop by '%1'. Edit that route first.").arg(dialers.value(0).toString());return false;}
             }
         }
     }
@@ -323,9 +325,13 @@ bool ProfileRepository::removeServers(const QList<QUuid>& ids){
         }
         const auto dialerIds=settings.value(QStringLiteral("dialerServerIds"));
         if(!dialerIds.isUndefined()&&!dialerIds.isArray()){lastError_=QStringLiteral("Cannot safely remove Servers because '%1' has malformed dial-through dependencies.").arg(dialers.value(1).toString());dialers.finish();return false;}
-        for(const auto& hop:dialerIds.toArray())if(selectedIds.contains(QUuid(hop.toString()))){
-            lastError_=QStringLiteral("Cannot remove selected Servers because one is a dial-through Hop used by '%1'. Edit or remove that route first.").arg(dialers.value(1).toString());
-            dialers.finish();return false;
+        for(const auto& hop:dialerIds.toArray()){
+            const QUuid hopId(hop.toString());
+            if(!hop.isString()||hopId.isNull()){lastError_=QStringLiteral("Cannot safely remove Servers because '%1' has an invalid dial-through Hop ID.").arg(dialers.value(1).toString());dialers.finish();return false;}
+            if(selectedIds.contains(hopId)){
+                lastError_=QStringLiteral("Cannot remove selected Servers because one is a dial-through Hop used by '%1'. Edit or remove that route first.").arg(dialers.value(1).toString());
+                dialers.finish();return false;
+            }
         }
     }
     dialers.finish();
