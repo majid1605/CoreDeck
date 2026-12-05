@@ -3115,25 +3115,72 @@ void MainWindow::copySelectedServer(){
     statusBar()->showMessage(QStringLiteral("Copied %1 server(s). Select another Profile and paste.").arg(array.size()),5000);
 }
 void MainWindow::pasteServers(){
-    const QUuid pid=activeProfileId();if(pid.isNull()||!profileRepository_)return;
-    const QString clipboard=QApplication::clipboard()->text().trimmed();if(clipboard.isEmpty())return;
-    QJsonParseError jsonError;const auto document=QJsonDocument::fromJson(clipboard.toUtf8(),&jsonError);QList<Server> imported;QStringList failures;
+    const QUuid profileId=activeProfileId();
+    if(profileId.isNull()||!profileRepository_)return;
+    const QString clipboard=QApplication::clipboard()->text().trimmed();
+    if(clipboard.isEmpty())return;
+    QJsonParseError jsonError;
+    const auto document=QJsonDocument::fromJson(clipboard.toUtf8(),&jsonError);
+    QList<Server> imported;
+    QStringList failures;
     if(jsonError.error==QJsonParseError::NoError&&document.isArray()){
-        for(const auto& value:document.array()){if(!value.isObject())continue;const auto object=value.toObject();Server server;server.profileId=pid;server.name=object.value(QStringLiteral("name")).toString();server.protocol=object.value(QStringLiteral("protocol")).toString().toLower();server.address=object.value(QStringLiteral("address")).toString();const int port=object.value(QStringLiteral("port")).toInt();if(port<1||port>65535||server.name.isEmpty()||server.address.isEmpty()){failures.append(QStringLiteral("Skipped an invalid copied server entry."));continue;}server.port=static_cast<quint16>(port);server.settingsJson=QString::fromUtf8(QJsonDocument(object.value(QStringLiteral("settings")).toObject()).toJson(QJsonDocument::Compact));
-            if(server.protocol==QStringLiteral("chain")){
-                if(QUuid(object.value(QStringLiteral("sourceProfileId")).toString())!=pid){failures.append(server.name+QStringLiteral(": Chains can only be pasted into their source Profile; duplicate the whole Profile to copy its routes."));continue;}
-                const auto hopIds=QJsonDocument::fromJson(server.settingsJson.toUtf8()).object().value(QStringLiteral("serverIds")).toArray();
-                const auto available=profileRepository_->servers(pid);bool valid=hopIds.size()>=2;
-                for(const auto& hop:hopIds){const QUuid hopId(hop.toString());const auto found=std::find_if(available.cbegin(),available.cend(),[&](const Server& candidate){return candidate.id==hopId&&candidate.protocol!=QStringLiteral("chain")&&candidate.enabled;});if(found==available.cend())valid=false;}
-                if(!valid){failures.append(server.name+QStringLiteral(": one or more Chain hops are missing or disabled."));continue;}
-                server.name+=QStringLiteral(" Copy");
+        const auto available=profileRepository_->servers(profileId);
+        for(const auto& value:document.array()){
+            if(!value.isObject()){failures.append(QStringLiteral("Skipped a malformed copied server entry."));continue;}
+            const auto object=value.toObject();
+            Server server;server.profileId=profileId;server.name=object.value(QStringLiteral("name")).toString().trimmed();
+            server.protocol=object.value(QStringLiteral("protocol")).toString().trimmed().toLower();
+            server.address=object.value(QStringLiteral("address")).toString().trimmed();
+            const int port=object.value(QStringLiteral("port")).toInt();
+            const QUuid sourceProfileId(object.value(QStringLiteral("sourceProfileId")).toString());
+            const auto settingsValue=object.value(QStringLiteral("settings"));
+            if(port<1||port>65535||server.name.isEmpty()||server.protocol.isEmpty()||server.address.isEmpty()||!settingsValue.isObject()){
+                failures.append(QStringLiteral("Skipped an invalid copied server entry."));continue;
             }
-            server.id=QUuid::createUuid();imported.append(server);}
+            server.port=static_cast<quint16>(port);
+            server.settingsJson=QString::fromUtf8(QJsonDocument(settingsValue.toObject()).toJson(QJsonDocument::Compact));
+            server.id=QUuid::createUuid();
+            if(server.protocol==QStringLiteral("chain")){
+                if(sourceProfileId!=profileId){failures.append(server.name+QStringLiteral(": Chains can only be pasted into their source Profile; use Export Proxy Chain to move them with their dependencies."));continue;}
+                const auto resolution=resolveChainServers(available,server);
+                if(!resolution.ok()){failures.append(server.name+QStringLiteral(": ")+resolution.error);continue;}
+                server.name+=QStringLiteral(" Copy");
+            }else{
+                const auto dialerValue=settingsValue.toObject().value(QStringLiteral("dialerServerIds"));
+                if(!dialerValue.isUndefined()){
+                    if(!dialerValue.isArray()){
+                        failures.append(server.name+QStringLiteral(": invalid dial-through definition."));continue;
+                    }
+                    if(!dialerValue.toArray().isEmpty()&&sourceProfileId!=profileId){
+                        failures.append(server.name+QStringLiteral(": this Server depends on dial-through Hops in another Profile. Export the entire Profile to preserve its dependencies."));continue;
+                    }
+                    if(!dialerValue.toArray().isEmpty()){
+                        QList<Server> validationServers=available;validationServers.append(server);
+                        const auto resolution=resolveChainServers(validationServers,server);
+                        if(!resolution.ok()){failures.append(server.name+QStringLiteral(": ")+resolution.error);continue;}
+                    }
+                }
+            }
+            imported.append(server);
+        }
     }else{
-        ShareLinkParser parser;const auto results=parser.parseMany(clipboard,pid);for(qsizetype i=0;i<results.size();++i){if(!results.at(i).server){failures.append(QStringLiteral("Line %1: %2").arg(i+1).arg(results.at(i).error));continue;}imported.append(*results.at(i).server);}
+        ShareLinkParser parser;
+        const auto results=parser.parseMany(clipboard,profileId);
+        for(qsizetype i=0;i<results.size();++i){
+            if(!results.at(i).server){failures.append(QStringLiteral("Line %1: %2").arg(i+1).arg(results.at(i).error));continue;}
+            imported.append(*results.at(i).server);
+        }
     }
-    int copied=0;for(auto server:imported){server.profileId=pid;server.subscriptionId={};if(!profileRepository_->saveServer(server))failures.append(server.name+QStringLiteral(": ")+profileRepository_->lastError());else ++copied;}
-    refreshProfileServers(pid);QString summary=QStringLiteral("Added %1 server(s) to this Profile.").arg(copied);if(!failures.isEmpty())summary+=QStringLiteral("\n\n")+failures.join(QLatin1Char('\n'));QMessageBox::information(this,QStringLiteral("Paste servers"),summary);
+    int copied=0;
+    for(auto server:imported){
+        server.profileId=profileId;server.subscriptionId={};
+        if(!profileRepository_->saveServer(server))failures.append(server.name+QStringLiteral(": ")+profileRepository_->lastError());
+        else ++copied;
+    }
+    refreshProfileServers(profileId);
+    QString summary=QStringLiteral("Added %1 server(s) to this Profile.").arg(copied);
+    if(!failures.isEmpty())summary+=QStringLiteral("\n\n")+failures.join(QLatin1Char('\n'));
+    QMessageBox::information(this,QStringLiteral("Paste servers"),summary);
 }
 
 void MainWindow::editSelectedServer(){
