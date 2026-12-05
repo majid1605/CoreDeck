@@ -467,12 +467,27 @@ Item {
                         }
                     }
                     Label { text: "RUNTIME"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 4 }
-                    SidebarNavItem { label: "Dashboard"; glyph: "▦"; active: pageName === "Dashboard"; onActivated: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) } }
+                    SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Dashboard"; glyph: "▦"; active: pageName === "Dashboard"; onActivated: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) } }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Instances"; hoverEnabled: true
                         onClicked: { instancesExpanded = !instancesExpanded; pageName = "Instances"; coreDeck.openPageFromUi(1) }
                         contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Instances" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Instances"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.instances.length; color: textMuted; font.pixelSize: 11 } Text { text: instancesExpanded ? "▾" : "›"; color: textMuted } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
+                        background: Rectangle {
+                            radius: 8
+                            color: highlighted ? accentSoft : (parent.hovered ? surface2 : "transparent")
+                            border.width: highlighted ? 1 : 0
+                            border.color: highlighted ? accentRing : "transparent"
+                            Rectangle {
+                                visible: highlighted
+                                width: 3
+                                radius: 2
+                                color: accent
+                                anchors.left: parent.left
+                                anchors.leftMargin: 1
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: 20
+                            }
+                        }
                         Menu {
                             id: instancesSectionMenu
                             popupType: Popup.Window
@@ -523,8 +538,8 @@ Item {
                             }
                         }
                     }
-                    SidebarNavItem { label: "Traffic Monitor"; glyph: "⌁"; active: pageName === "Traffic Monitor"; onActivated: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } }
-                    SidebarNavItem { label: "Logs"; glyph: "▤"; active: pageName === "Logs"; onActivated: window.openInstanceLogs("") }
+                    SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Traffic Monitor"; glyph: "⌁"; active: pageName === "Traffic Monitor"; onActivated: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } }
+                    SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Logs"; glyph: "▤"; active: pageName === "Logs"; onActivated: window.openInstanceLogs("") }
                     Label { text: "CONFIGURE"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
                     ItemDelegate {
                         Layout.fillWidth: true; height: 38; highlighted: pageName === "Profile"; hoverEnabled: true
@@ -580,11 +595,11 @@ Item {
                         Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: window.createProfile() }
                         Button { text: "Import"; onClicked: window.importProfileArchive() }
                     }
-                    SidebarNavItem { label: "Config Editor"; glyph: "</>"; active: pageName === "Config Editor"; onActivated: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson } }
-                    SidebarNavItem { label: "Core Manager"; glyph: "▦"; active: pageName === "Core Manager"; onActivated: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
+                    SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Config Editor"; glyph: "</>"; active: pageName === "Config Editor"; onActivated: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson } }
+                    SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Core Manager"; glyph: "▦"; active: pageName === "Core Manager"; onActivated: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
                     Label { text: "APP"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
-                    SidebarNavItem { label: "Settings"; glyph: "☷"; active: pageName === "Settings"; onActivated: { pageName = "Settings"; coreDeck.openPageFromUi(7) } }
-                    SidebarNavItem { label: "Appearance"; glyph: "◐"; active: pageName === "Appearance"; onActivated: { pageName = "Appearance"; coreDeck.openPageFromUi(9) } }
+                    SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Settings"; glyph: "☷"; active: pageName === "Settings"; onActivated: { pageName = "Settings"; coreDeck.openPageFromUi(7) } }
+                    SidebarNavItem { accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2; primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing; label: "Appearance"; glyph: "◐"; active: pageName === "Appearance"; onActivated: { pageName = "Appearance"; coreDeck.openPageFromUi(9) } }
                     Item { Layout.fillHeight: true }
                     ColumnLayout {
                         Layout.fillWidth: true
