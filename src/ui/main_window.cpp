@@ -4842,6 +4842,191 @@ void MainWindow::toggleServerPinnedFromUi(const QString& profileValue, const QSt
     else QMessageBox::warning(this, QStringLiteral("Pin server"), profileRepository_->lastError());
     emit uiDataChanged();
 }
+bool MainWindow::duplicateServerFromUi(const QString& profileValue, const QString& serverValue) {
+    const QUuid profileId(profileValue), serverId(serverValue);
+    if (!profileRepository_ || profileId.isNull() || serverId.isNull()) return false;
+    const auto servers = profileRepository_->servers(profileId);
+    const auto found = std::find_if(servers.cbegin(), servers.cend(), [&](const Server& item) { return item.id == serverId; });
+    if (found == servers.cend()) return false;
+    Server copy = *found;
+    copy.id = QUuid::createUuid();
+    copy.name += QStringLiteral(" Copy");
+    copy.subscriptionId = {};
+    copy.pinned = false;
+    copy.pinnedOrder = 0;
+    int nextOrder = 0;
+    for (const auto& item : servers) nextOrder = qMax(nextOrder, item.sortOrder + 1);
+    copy.sortOrder = nextOrder;
+    if (!profileRepository_->saveServer(copy)) {
+        QMessageBox::warning(this, QStringLiteral("Duplicate server"), profileRepository_->lastError());
+        return false;
+    }
+    appendCoreDeckEvent(QStringLiteral("Duplicated server '%1'").arg(copy.name));
+    refreshProfileServers(profileId);
+    emit uiDataChanged();
+    return true;
+}
+bool MainWindow::toggleServerEnabledFromUi(const QString& profileValue, const QString& serverValue) {
+    const QUuid profileId(profileValue), serverId(serverValue);
+    if (!profileRepository_ || profileId.isNull() || serverId.isNull()) return false;
+    auto servers = profileRepository_->servers(profileId);
+    auto found = std::find_if(servers.begin(), servers.end(), [&](const Server& item) { return item.id == serverId; });
+    if (found == servers.end()) return false;
+    const bool enable = !found->enabled;
+    if (!enable) {
+        for (const auto& instance : registry_.all()) {
+            if (instance.profileId == profileId && (instance.serverId == serverId || std::find(instance.chainServerIds.cbegin(), instance.chainServerIds.cend(), serverId) != instance.chainServerIds.cend())) {
+                QMessageBox::warning(this, QStringLiteral("Server assigned to an Instance"), QStringLiteral("Change the server assignment for Instance '%1' before disabling this server.").arg(instance.name));
+                return false;
+            }
+        }
+        for (const auto& chain : servers) {
+            if (chain.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0 || chain.id == serverId) continue;
+            const auto definition = QJsonDocument::fromJson(chain.settingsJson.toUtf8()).object();
+            for (const auto& hop : definition.value(QStringLiteral("serverIds")).toArray()) {
+                if (QUuid(hop.toString()) == serverId) {
+                    QMessageBox::warning(this, QStringLiteral("Server is used by a Proxy Chain"), QStringLiteral("Edit Proxy Chain '%1' before disabling this hop.").arg(chain.name));
+                    return false;
+                }
+            }
+        }
+    }
+    found->enabled = enable;
+    if (!profileRepository_->saveServer(*found)) {
+        QMessageBox::warning(this, QStringLiteral("Update server"), profileRepository_->lastError());
+        return false;
+    }
+    appendCoreDeckEvent(QStringLiteral("Server '%1' %2").arg(found->name, enable ? QStringLiteral("enabled") : QStringLiteral("disabled")));
+    refreshProfileServers(profileId);
+    emit uiDataChanged();
+    return true;
+}
+bool MainWindow::moveServerFromUi(const QString& profileValue, const QString& serverValue, int direction) {
+    const QUuid profileId(profileValue), serverId(serverValue);
+    if (!profileRepository_ || profileId.isNull() || serverId.isNull() || (direction != -1 && direction != 1)) return false;
+    const auto servers = profileRepository_->servers(profileId);
+    const auto selected = std::find_if(servers.cbegin(), servers.cend(), [&](const Server& item) { return item.id == serverId; });
+    if (selected == servers.cend()) return false;
+    if (selected->pinned) {
+        QList<QUuid> pinnedIds;
+        for (const auto& item : servers) if (item.pinned) pinnedIds.append(item.id);
+        const int index = pinnedIds.indexOf(serverId), target = index + direction;
+        if (index < 0 || target < 0 || target >= pinnedIds.size()) return false;
+        pinnedIds.swapItemsAt(index, target);
+        if (!profileRepository_->reorderPinnedServers(profileId, pinnedIds)) {
+            QMessageBox::warning(this, QStringLiteral("Reorder pinned servers"), profileRepository_->lastError());
+            return false;
+        }
+    } else {
+        QList<Server> unpinned;
+        for (const auto& item : servers) if (!item.pinned) unpinned.append(item);
+        auto current = std::find_if(unpinned.begin(), unpinned.end(), [&](const Server& item) { return item.id == serverId; });
+        if (current == unpinned.end()) return false;
+        const int index = static_cast<int>(std::distance(unpinned.begin(), current)), target = index + direction;
+        if (target < 0 || target >= unpinned.size()) return false;
+        unpinned.swapItemsAt(index, target);
+        for (int i = 0; i < unpinned.size(); ++i) {
+            unpinned[i].sortOrder = i;
+            if (!profileRepository_->saveServer(unpinned.at(i))) {
+                QMessageBox::warning(this, QStringLiteral("Reorder servers"), profileRepository_->lastError());
+                return false;
+            }
+        }
+    }
+    refreshProfileServers(profileId);
+    emit uiDataChanged();
+    return true;
+}
+bool MainWindow::moveServerToProfileFromUi(const QString& profileValue, const QString& serverValue, const QString& targetValue) {
+    const QUuid profileId(profileValue), serverId(serverValue), targetId(targetValue);
+    if (!profileRepository_ || profileId.isNull() || serverId.isNull() || targetId.isNull() || profileId == targetId) return false;
+    const auto profiles = profileRepository_->profiles();
+    if (std::none_of(profiles.cbegin(), profiles.cend(), [&](const Profile& item) { return item.id == targetId; })) return false;
+    const auto servers = profileRepository_->servers(profileId);
+    const auto found = std::find_if(servers.cbegin(), servers.cend(), [&](const Server& item) { return item.id == serverId; });
+    if (found == servers.cend()) return false;
+    if (!found->subscriptionId.isNull() || found->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+        QMessageBox::warning(this, QStringLiteral("Move server"), QStringLiteral("Subscription servers and Proxy Chains cannot be moved independently."));
+        return false;
+    }
+    for (const auto& instance : registry_.all()) {
+        if (instance.profileId == profileId && (instance.serverId == serverId || std::find(instance.chainServerIds.cbegin(), instance.chainServerIds.cend(), serverId) != instance.chainServerIds.cend())) {
+            QMessageBox::warning(this, QStringLiteral("Server in use"), QStringLiteral("Remove this server from its Instance before moving it to another Profile."));
+            return false;
+        }
+    }
+    for (const auto& chain : servers) {
+        if (chain.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0) continue;
+        const auto definition = QJsonDocument::fromJson(chain.settingsJson.toUtf8()).object();
+        for (const auto& hop : definition.value(QStringLiteral("serverIds")).toArray()) {
+            if (QUuid(hop.toString()) == serverId) {
+                QMessageBox::warning(this, QStringLiteral("Server is a chain dependency"), QStringLiteral("Edit Proxy Chain '%1' before moving this hop.").arg(chain.name));
+                return false;
+            }
+        }
+    }
+    Server moved = *found;
+    moved.profileId = targetId;
+    moved.pinned = false;
+    moved.pinnedOrder = 0;
+    const auto targetServers = profileRepository_->servers(targetId);
+    int nextOrder = 0;
+    for (const auto& item : targetServers) nextOrder = qMax(nextOrder, item.sortOrder + 1);
+    moved.sortOrder = nextOrder;
+    if (!profileRepository_->saveServer(moved)) {
+        QMessageBox::warning(this, QStringLiteral("Move server"), profileRepository_->lastError());
+        return false;
+    }
+    refreshProfileServers(profileId);
+    refreshProfileServers(targetId);
+    emit uiDataChanged();
+    return true;
+}
+bool MainWindow::assignServerToInstanceFromUi(const QString& profileValue, const QString& serverValue) {
+    const QUuid profileId(profileValue), serverId(serverValue);
+    if (!profileRepository_ || profileId.isNull() || serverId.isNull() || !repository_) return false;
+    const auto servers = profileRepository_->servers(profileId);
+    const auto server = std::find_if(servers.cbegin(), servers.cend(), [&](const Server& item) { return item.id == serverId; });
+    if (server == servers.cend() || !server->enabled) {
+        QMessageBox::warning(this, QStringLiteral("Assign server"), QStringLiteral("The selected server is missing or disabled."));
+        return false;
+    }
+    const Instance* owner = nullptr;
+    if (const Instance* selected = registry_.find(qmlSelectedInstanceId_); selected && selected->profileId == profileId) owner = selected;
+    if (!owner) for (const auto& item : registry_.all()) if (item.profileId == profileId) { owner = registry_.find(item.id); break; }
+    if (!owner) {
+        QMessageBox::information(this, QStringLiteral("No Instance assigned"), QStringLiteral("Create an Instance for this Profile first."));
+        return false;
+    }
+    if (owner->state != InstanceState::Stopped && owner->state != InstanceState::Failed) {
+        QMessageBox::warning(this, QStringLiteral("Instance is running"), QStringLiteral("Stop Instance '%1' before changing its assigned server.").arg(owner->name));
+        return false;
+    }
+    Instance updated = *owner;
+    updated.serverId = serverId;
+    updated.chainServerIds.clear();
+    if (!repository_->save(updated)) {
+        QMessageBox::warning(this, QStringLiteral("Assign server"), repository_->lastError());
+        return false;
+    }
+    registry_.update(updated);
+    refreshInstances();
+    emit uiDataChanged();
+    return true;
+}
+void MainWindow::copyServerToClipboardFromUi(const QString& profileValue, const QString& serverValue) {
+    const QUuid profileId(profileValue), serverId(serverValue);
+    if (!profileRepository_ || profileId.isNull() || serverId.isNull()) return;
+    const auto servers = profileRepository_->servers(profileId);
+    const auto found = std::find_if(servers.cbegin(), servers.cend(), [&](const Server& item) { return item.id == serverId; });
+    if (found == servers.cend()) return;
+    QJsonObject object{{QStringLiteral("name"), found->name}, {QStringLiteral("protocol"), found->protocol},
+        {QStringLiteral("sourceProfileId"), profileId.toString(QUuid::WithoutBraces)}, {QStringLiteral("address"), found->address},
+        {QStringLiteral("port"), static_cast<int>(found->port)}, {QStringLiteral("settings"), QJsonDocument::fromJson(found->settingsJson.toUtf8()).object()}};
+    QJsonArray array; array.append(object);
+    QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
+    statusBar()->showMessage(QStringLiteral("Copied '%1'. Paste it into another Profile to duplicate.").arg(found->name), 5000);
+}
 void MainWindow::testServerFromUi(const QString& profileValue, const QString& serverValue) {
     testServerLatency(QUuid(profileValue), QUuid(serverValue));
 }
