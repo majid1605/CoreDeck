@@ -2005,14 +2005,18 @@ Item {
                             }
                         }
                     }
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.max(150, Math.min(230, window.height * 0.26))
-                        spacing: 10
+                        property bool narrowLayout: width < 900
+                        Layout.preferredHeight: narrowLayout ? 470 : Math.max(150, Math.min(230, window.height * 0.26))
+                        columns: narrowLayout ? 1 : 2
+                        columnSpacing: 10
+                        rowSpacing: 10
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            Layout.fillHeight: true
+                            Layout.preferredWidth: parent.narrowLayout ? parent.width : 1
+                            Layout.preferredHeight: parent.narrowLayout ? 170 : -1
+                            Layout.fillHeight: !parent.narrowLayout
                             color: card; border.color: line; radius: 10
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 12; spacing: 8
@@ -2046,8 +2050,9 @@ Item {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 2
-                            Layout.fillHeight: true
+                            Layout.preferredWidth: parent.narrowLayout ? parent.width : 2
+                            Layout.preferredHeight: parent.narrowLayout ? 280 : -1
+                            Layout.fillHeight: !parent.narrowLayout
                             color: card; border.color: line; radius: 10
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 12; spacing: 6
