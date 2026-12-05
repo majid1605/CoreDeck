@@ -200,4 +200,5 @@ Rectangle {
         onDnsRoutingRequested: root.dnsRequested()
         onLogsRequested: root.logsRequested()
         onRemoveRequested: root.removeRequested()
-    }}
+    }
+}
