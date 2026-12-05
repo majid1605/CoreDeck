@@ -32,8 +32,11 @@ Item {
         const edge = 8
         const submenuWidth = submenuMenu.width
         const submenuHeight = submenuMenu.implicitHeight
-        let x = rightPoint.x
-        if (x + submenuWidth > overlay.width - edge)
+        const rtl = Qt.application.layoutDirection === Qt.RightToLeft
+        let x = rtl ? topLeft.x - submenuWidth - 3 : rightPoint.x
+        if (rtl && x < edge)
+            x = rightPoint.x
+        else if (!rtl && x + submenuWidth > overlay.width - edge)
             x = topLeft.x - submenuWidth - 3
         submenuMenu.x = Math.round(Math.max(edge, Math.min(x, overlay.width - submenuWidth - edge)))
         submenuMenu.y = Math.round(Math.max(edge, Math.min(topLeft.y, overlay.height - submenuHeight - edge)))
@@ -79,7 +82,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
-        text: "›"
+        text: Qt.application.layoutDirection === Qt.RightToLeft ? "‹" : "›"
         color: root.menuMuted
         font.pixelSize: 19
     }
