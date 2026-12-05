@@ -410,6 +410,20 @@ private slots:
         QVERIFY(repository.lastError().contains(QStringLiteral("missing")));
     }
 
+    void protectsDialThroughDependenciesWhenDisablingOrRemovingServers() {
+        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("dial-through-dependencies.sqlite")));QVERIFY(repository.isOpen());
+        Profile profile;profile.name=QStringLiteral("Workspace");QVERIFY(repository.saveProfile(profile));
+        Server dialer;dialer.profileId=profile.id;dialer.name=QStringLiteral("Dialer");dialer.protocol=QStringLiteral("socks");dialer.address=QStringLiteral("dialer.example.net");dialer.port=1080;QVERIFY(repository.saveServer(dialer));
+        Server routed;routed.profileId=profile.id;routed.name=QStringLiteral("Routed");routed.protocol=QStringLiteral("vless");routed.address=QStringLiteral("routed.example.net");routed.port=443;
+        routed.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("dialerServerIds"),QJsonArray{dialer.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(routed));
+        Server disabled=dialer;disabled.enabled=false;QVERIFY(!repository.saveServer(disabled));
+        QVERIFY(repository.lastError().contains(QStringLiteral("dial-through")));
+        QVERIFY(!repository.removeServer(dialer.id));
+        QVERIFY(repository.lastError().contains(QStringLiteral("dial-through")));
+        QVERIFY2(repository.removeServers({routed.id,dialer.id}),qPrintable(repository.lastError()));
+        QVERIFY(repository.servers(profile.id).isEmpty());
+    }
+
     void rejectsMalformedProxyChainArchivesWithoutPartialImport(){
         QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("chain-archive-invalid.sqlite")));QVERIFY(repository.isOpen());
         Profile target;target.name=QStringLiteral("Target");QVERIFY(repository.saveProfile(target));
