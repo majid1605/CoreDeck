@@ -331,23 +331,9 @@ ApplicationWindow {
 
 
     function popupContextMenu(menu, x, y) {
-        // All callers report coordinates in contentRoot space. Popup.Item
-        // menus must be positioned in the coordinate system of the window
-        // overlay, not in the content item's local coordinate system.
-        var overlay = Overlay.overlay
-        if (!overlay || !menu)
+        if (!menu)
             return
-
-        var anchor = contentRoot.mapToItem(overlay, x, y)
-        var menuWidth = Math.max(200, menu.implicitWidth || menu.width || 236)
-        var menuHeight = Math.max(80, menu.implicitHeight || menu.height || 80)
-        var margin = 8
-        var px = Math.max(margin, Math.min(anchor.x, overlay.width - menuWidth - margin))
-        var py = Math.max(margin, Math.min(anchor.y, overlay.height - menuHeight - margin))
-
-        // Passing Overlay.overlay as the popup parent makes x/y unambiguously
-        // window-relative and avoids platform/style-dependent centering.
-        menu.popup(overlay, Qt.point(Math.round(px), Math.round(py)))
+        menu.openAt(contentRoot, x, y)
     }
 
     function showAbout() { aboutDialog.open() }
@@ -833,10 +819,10 @@ ApplicationWindow {
                                     id: instancesSectionMenu
                                     menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
                                     menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
-                                    MenuItem { text: "New Instance…"; onTriggered: coreDeck.addInstanceFromUi() }
-                                    MenuItem { text: "Start All"; onTriggered: coreDeck.startAllFromUi() }
-                                    MenuItem { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() }
-                                    MenuItem { text: "Open Instances"; onTriggered: { pageName = "Instances"; instancesExpanded = true; coreDeck.openPageFromUi(1) } }
+                                    CoreDeckMenuItem { text: "New Instance…"; onTriggered: coreDeck.addInstanceFromUi() }
+                                    CoreDeckMenuItem { text: "Start All"; onTriggered: coreDeck.startAllFromUi() }
+                                    CoreDeckMenuItem { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() }
+                                    CoreDeckMenuItem { text: "Open Instances"; onTriggered: { pageName = "Instances"; instancesExpanded = true; coreDeck.openPageFromUi(1) } }
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -969,11 +955,11 @@ ApplicationWindow {
                                     id: profilesSectionMenu
                                     menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
                                     menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
-                                    MenuItem { text: "New Profile…"; onTriggered: window.createProfile() }
-                                    MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
-                                    MenuItem { text: "Export Selected Profile…"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
-                                    MenuItem { text: "Test All Servers"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
-                                    MenuItem { text: "Open Profiles"; onTriggered: { pageName = "Profile"; profilesExpanded = true; if (coreDeck.profiles.length > 0) coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) } }
+                                    CoreDeckMenuItem { text: "New Profile…"; onTriggered: window.createProfile() }
+                                    CoreDeckMenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
+                                    CoreDeckMenuItem { text: "Export Selected Profile…"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
+                                    CoreDeckMenuItem { text: "Test All Servers"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+                                    CoreDeckMenuItem { text: "Open Profiles"; onTriggered: { pageName = "Profile"; profilesExpanded = true; if (coreDeck.profiles.length > 0) coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) } }
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -1021,16 +1007,16 @@ ApplicationWindow {
                                         id: profileMenu
                                         menuSurface: card; menuBorder: borderStrong; menuText: textPrimary
                                         menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
-                                        MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
-                                        MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
-                                        MenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
-                                        MenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
-                                        MenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
-                                        MenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
-                                        MenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(modelData.id) }
-                                        MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
-                                        MenuSeparator {}
-                                        MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
+                                        CoreDeckMenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
+                                        CoreDeckMenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
+                                        CoreDeckMenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
+                                        CoreDeckMenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
+                                        CoreDeckMenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
+                                        CoreDeckMenuItem { text: "Test All Servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
+                                        CoreDeckMenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(modelData.id) }
+                                        CoreDeckMenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
+                                        CoreDeckMenuSeparator {}
+                                        CoreDeckMenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
                                     }
                                     MouseArea {
                                         anchors.fill: parent
@@ -1408,21 +1394,21 @@ ApplicationWindow {
                                 }
                                 CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                     id: profileCardMenu
-                                    MenuItem { text: "Open Profile"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
-                                    MenuItem {
+                                    CoreDeckMenuItem { text: "Open Profile"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
+                                    CoreDeckMenuItem {
                                         text: "Open assigned Instance"
                                         enabled: !!window.profileInstance(modelData.id)
                                         onTriggered: window.editInstance(window.profileInstance(modelData.id).id)
                                     }
-                                    MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
-                                    MenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
-                                    MenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
-                                    MenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
-                                    MenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
-                                    MenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(modelData.id) }
-                                    MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
-                                    MenuSeparator {}
-                                    MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
+                                    CoreDeckMenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
+                                    CoreDeckMenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
+                                    CoreDeckMenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
+                                    CoreDeckMenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
+                                    CoreDeckMenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
+                                    CoreDeckMenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(modelData.id) }
+                                    CoreDeckMenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
+                                    CoreDeckMenuSeparator {}
+                                    CoreDeckMenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
                                 }
                                 ColumnLayout {
                                     anchors.fill: parent
@@ -1658,54 +1644,54 @@ ApplicationWindow {
                                     }
                                     CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                         id: serverMenu
-                                        MenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
-                                        MenuItem { text: "Duplicate server"; enabled: !modelData.subscription; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
-                                        MenuItem {
+                                        CoreDeckMenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
+                                        CoreDeckMenuItem { text: "Duplicate server"; enabled: !modelData.subscription; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        CoreDeckMenuItem {
                                             text: modelData.enabled ? ((modelData.isChainDependency || modelData.isDialerDependency || modelData.isAssignedToInstance) ? "Disable server (in use)" : "Disable server") : "Enable server"
                                             enabled: !modelData.enabled || (!modelData.isChainDependency && !modelData.isDialerDependency && !modelData.isAssignedToInstance)
                                             onTriggered: coreDeck.toggleServerEnabledFromUi(coreDeck.selectedProfileId, modelData.id)
                                         }
-                                        MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
-                                        CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                                    id: assignServerToInstanceMenu
+                                        CoreDeckMenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        CoreDeckSubmenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
+                                     id: assignServerToInstanceMenu
                                     title: "Assign to Instance"
                                     property string sourceProfileId: coreDeck.selectedProfileId
                                     property string sourceServerId: modelData.id
                                     enabled: modelData.enabled && coreDeck.instances.some(function(instance) { return instance.profileId === assignServerToInstanceMenu.sourceProfileId })
                                     Repeater {
                                         model: coreDeck.instances.filter(function(instance) { return instance.profileId === assignServerToInstanceMenu.sourceProfileId })
-                                        delegate: MenuItem {
+                                        delegate: CoreDeckMenuItem {
                                             text: modelData.name
                                             enabled: !modelData.running
                                             onTriggered: coreDeck.assignServerToInstanceFromUi(assignServerToInstanceMenu.sourceProfileId, assignServerToInstanceMenu.sourceServerId, modelData.id)
                                         }
                                     }
                                 }
-                                        MenuItem {
+                                        CoreDeckMenuItem {
                                     text: modelData.chain ? "Copy server JSON (use Export Proxy Chain)" : (modelData.hasDialerRoute ? "Copy server JSON (export Profile for route dependencies)" : "Copy server JSON")
                                     enabled: !modelData.chain && !modelData.hasDialerRoute
                                     onTriggered: coreDeck.copyServerToClipboardFromUi(coreDeck.selectedProfileId, modelData.id)
                                 }
-                                        MenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
-                                        MenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
-                                        CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
-                                            id: moveServerToProfileMenu
+                                        CoreDeckMenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
+                                        CoreDeckMenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
+                                        CoreDeckSubmenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
+                                             id: moveServerToProfileMenu
                                             title: "Move to profile"
                                             enabled: !modelData.subscription && !modelData.chain && !modelData.hasDialerRoute && !modelData.isChainDependency && !modelData.isDialerDependency && !modelData.isAssignedToInstance
                                             property string sourceProfileId: coreDeck.selectedProfileId
                                             property string sourceServerId: modelData.id
                                             Repeater {
                                                 model: coreDeck.profiles.filter(function(profile) { return profile.id !== moveServerToProfileMenu.sourceProfileId })
-                                                delegate: MenuItem {
+                                                delegate: CoreDeckMenuItem {
                                                     text: modelData.name
                                                     onTriggered: coreDeck.moveServerToProfileFromUi(moveServerToProfileMenu.sourceProfileId, moveServerToProfileMenu.sourceServerId, modelData.id)
                                                 }
                                             }
                                         }
-                                        MenuItem { text: "Test latency"; enabled: modelData.enabled && !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
-                                        MenuSeparator {}
-                                        MenuItem { text: "Export proxy chain…"; visible: modelData.chain; onTriggered: window.exportProxyChainArchive(coreDeck.selectedProfileId, modelData.id) }
-                                        MenuItem {
+                                        CoreDeckMenuItem { text: "Test latency"; enabled: modelData.enabled && !modelData.chain; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        CoreDeckMenuSeparator {}
+                                        CoreDeckMenuItem { text: "Export proxy chain…"; visible: modelData.chain; onTriggered: window.exportProxyChainArchive(coreDeck.selectedProfileId, modelData.id) }
+                                        CoreDeckMenuItem {
                                             text: modelData.isAssignedToInstance ? "Remove server (assigned to an Instance)" : (modelData.isChainDependency ? "Remove server (used by a Proxy Chain)" : (modelData.isDialerDependency ? "Remove server (used as a dial-through Hop)" : "Remove server"))
                                             enabled: !modelData.isChainDependency && !modelData.isDialerDependency && !modelData.isAssignedToInstance
                                             onTriggered: window.confirmDeleteServer(modelData.id)
@@ -1801,15 +1787,15 @@ ApplicationWindow {
                     }
                     CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                         id: profileContextMenu
-                        MenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
-                        MenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
-                        MenuItem { text: "Import Proxy Chain…"; onTriggered: window.importProxyChainArchive() }
-                        MenuItem { text: "Paste servers from clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
-                        MenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
-        MenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
-        MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
-                        MenuSeparator {}
-                        MenuItem { text: "Delete profile"; onTriggered: window.confirmDeleteProfile(coreDeck.selectedProfileId) }
+                        CoreDeckMenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
+                        CoreDeckMenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
+                        CoreDeckMenuItem { text: "Import Proxy Chain…"; onTriggered: window.importProxyChainArchive() }
+                        CoreDeckMenuItem { text: "Paste servers from clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
+                        CoreDeckMenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+        CoreDeckMenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
+        CoreDeckMenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
+                        CoreDeckMenuSeparator {}
+                        CoreDeckMenuItem { text: "Delete profile"; onTriggered: window.confirmDeleteProfile(coreDeck.selectedProfileId) }
                     }
                 }
                 ColumnLayout {
