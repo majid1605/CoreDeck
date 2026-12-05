@@ -175,6 +175,26 @@ private slots:
         QVERIFY(!addServer->property("enabled").toBool());
     }
 
+    void customMenusUseInSceneAnchoredPopupPlacement() {
+        QFile mainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString mainSource = QString::fromUtf8(mainFile.readAll());
+        QVERIFY(mainSource.contains(QStringLiteral("menu.popup(window, px, py)")));
+        QVERIFY(!mainSource.contains(QStringLiteral("popupType: Popup.Window")));
+
+        QFile instanceMenuFile(QStringLiteral(COREDECK_SOURCE_DIR) +
+                               QStringLiteral("/src/ui/qml/InstanceContextMenu.qml"));
+        QVERIFY(instanceMenuFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString instanceMenuSource = QString::fromUtf8(instanceMenuFile.readAll());
+        QVERIFY(!instanceMenuSource.contains(QStringLiteral("popupType: Popup.Window")));
+
+        QFile sharedMenuFile(QStringLiteral(COREDECK_SOURCE_DIR) +
+                             QStringLiteral("/src/ui/qml/CoreDeckMenu.qml"));
+        QVERIFY(sharedMenuFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString sharedMenuSource = QString::fromUtf8(sharedMenuFile.readAll());
+        QVERIFY(sharedMenuSource.contains(QStringLiteral("popupType: Popup.Item")));
+    }
+
     void coreDeckMenuCanBeCreated() {
         QQmlEngine engine;
         QQmlComponent component(&engine, qmlFile(QStringLiteral("CoreDeckMenu.qml")));
