@@ -175,6 +175,15 @@ private slots:
         QVERIFY(!addServer->property("enabled").toBool());
     }
 
+    void coreDeckMenuCanBeCreated() {
+        QQmlEngine engine;
+        QQmlComponent component(&engine, qmlFile(QStringLiteral("CoreDeckMenu.qml")));
+        QVERIFY2(component.status() == QQmlComponent::Ready, qPrintable(component.errorString()));
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object != nullptr, qPrintable(component.errorString()));
+        QCOMPARE(object->property("implicitWidth").toInt(), 236);
+    }
+
     void instanceContextMenuCanBeCreated() {
         QQmlEngine engine;
         QQmlComponent component(&engine, qmlFile(QStringLiteral("InstanceContextMenu.qml")));

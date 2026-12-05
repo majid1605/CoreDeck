@@ -1,7 +1,13 @@
 import QtQuick
 import QtQuick.Controls
 
-Menu {
+CoreDeckMenu {
+    menuSurface: "#12161D"
+    menuBorder: "#2A313C"
+    menuText: "#E6EAF0"
+    menuMuted: "#8B95A3"
+    menuHover: "#1B2740"
+    menuAccent: "#5B8CFF"
     id: root
     popupType: Popup.Item
     property var instanceData: ({})

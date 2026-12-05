@@ -491,7 +491,7 @@ Item {
                                 coreDeck.openPageFromUi(1)
                             }
                         }
-                        Menu {
+                        CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                             id: instancesSectionMenu
                             popupType: Popup.Window
                             MenuItem { text: "New Instance…"; onTriggered: coreDeck.addInstanceFromUi() }
@@ -516,7 +516,7 @@ Item {
                             background: Rectangle { radius: 7; color: parent.hovered ? surface2 : "transparent" }
                             onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
                             contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? success : textMuted } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 } }
-                            InstanceContextMenu {
+                            InstanceContextCoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                 id: instanceSidebarMenu
                                 instanceData: modelData
                                 onOpenRequested: { pageName = "Dashboard"; coreDeck.openPageFromUi(0); coreDeck.selectInstanceFromUi(modelData.id) }
@@ -570,7 +570,7 @@ Item {
                                 }
                             }
                         }
-                        Menu {
+                        CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                             id: profilesSectionMenu
                             popupType: Popup.Window
                             MenuItem { text: "New Profile…"; onTriggered: window.createProfile() }
@@ -596,7 +596,7 @@ Item {
                             background: Rectangle { radius: 7; color: parent.hovered ? surface2 : "transparent" }
                             onClicked: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) }
                             contentItem: RowLayout { Item { width: 12 } Text { text: "▱"; color: textMuted; font.pixelSize: 13 } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } }
-                            Menu {
+                            CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                 popupType: Popup.Window
                                 id: profileMenu
                                 MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
@@ -882,7 +882,7 @@ Item {
                                         }
                                     }
                                 }
-                                Menu {
+                                CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                     popupType: Popup.Window
                                     id: profileCardMenu
                                     MenuItem { text: "Open Profile"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
@@ -1043,7 +1043,7 @@ Item {
                                             }
                                         }
                                     }
-                                    Menu {
+                                    CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                 popupType: Popup.Window
                                         id: serverMenu
                                         MenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
@@ -1054,7 +1054,7 @@ Item {
                                             onTriggered: coreDeck.toggleServerEnabledFromUi(coreDeck.selectedProfileId, modelData.id)
                                         }
                                         MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
-                                        Menu {
+                                        CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                     popupType: Popup.Window
                                     id: assignServerToInstanceMenu
                                     title: "Assign to Instance"
@@ -1077,7 +1077,7 @@ Item {
                                 }
                                         MenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
                                         MenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
-                                        Menu {
+                                        CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                             popupType: Popup.Window
                                             id: moveServerToProfileMenu
                                             title: "Move to profile"
@@ -1173,7 +1173,7 @@ Item {
                             }
                         }
                     }
-                    Menu {
+                    CoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                 popupType: Popup.Window
                         id: profileContextMenu
                         MenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
