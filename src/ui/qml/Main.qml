@@ -603,6 +603,7 @@ Item {
                         }
                         Item { Layout.fillWidth: true }
                         Button { text: "+ New profile"; onClicked: window.createProfile() }
+                        Button { text: "Import Profile…"; onClicked: window.importProfileArchive() }
                     }
                     ListView {
                         id: profileCards
