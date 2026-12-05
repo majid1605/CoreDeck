@@ -803,7 +803,7 @@ Item {
                                         }
                                     }
                                 }
-                                        MenuItem { text: "Copy server JSON"; onTriggered: coreDeck.copyServerToClipboardFromUi(coreDeck.selectedProfileId, modelData.id) }
+                                        MenuItem { text: "Copy server JSON"; enabled: !modelData.chain; onTriggered: coreDeck.copyServerToClipboardFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
                                         MenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
                                         Menu {
