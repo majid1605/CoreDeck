@@ -411,7 +411,7 @@ Item {
                 Text { text: "↑ " + window.formatBytes(coreDeck.dashboardTraffic.uploadRate) + "/s  ·  ↓ " + window.formatBytes(coreDeck.dashboardTraffic.downloadRate) + "/s"; color: textMuted; font.family: "monospace"; font.pixelSize: 11 }
                 Rectangle { radius: 999; color: "transparent"; border.color: line; height: 30; Layout.preferredWidth: 250
                     RowLayout { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
-                        Rectangle { width: 7; height: 7; radius: 4; color: coreDeck.selectedInstanceData.running ? success : textMuted }
+                        Rectangle { width: 7; height: 7; radius: 4; color: coreDeck.selectedInstanceData.state === "Running" ? success : (coreDeck.selectedInstanceData.state === "Failed" ? danger : (coreDeck.selectedInstanceData.state === "Starting" || coreDeck.selectedInstanceData.state === "Stopping" ? warn : textMuted)) }
                         Text { Layout.fillWidth: true; text: "Focused: " + (coreDeck.selectedInstanceData.name || "No instance") + " · " + (coreDeck.selectedInstanceData.core || "—") + " · SOCKS " + (coreDeck.selectedInstanceData.socksPort || "—"); color: textMuted; font.pixelSize: 10; elide: Text.ElideRight }
                     }
                 }
@@ -465,13 +465,13 @@ Item {
                                 Item { Layout.fillWidth: true }
                                 Rectangle {
                                     radius: 999
-                                    color: coreDeck.selectedInstanceData.running ? successSoft : surface2
+                                    color: coreDeck.selectedInstanceData.state === "Running" ? successSoft : (coreDeck.selectedInstanceData.state === "Starting" || coreDeck.selectedInstanceData.state === "Stopping" ? warningSoft : (coreDeck.selectedInstanceData.state === "Failed" ? dangerSoft : surface2))
                                     implicitWidth: focusedState.implicitWidth + 16
                                     height: 21
                                     Text {
                                         id: focusedState
                                         anchors.centerIn: parent
-                                        text: coreDeck.selectedInstanceData.running ? "RUNNING" : "STOPPED"
+                                        text: String(coreDeck.selectedInstanceData.state || (coreDeck.selectedInstanceData.running ? "Running" : "Stopped")).toUpperCase()
                                         color: coreDeck.selectedInstanceData.running ? success : textMuted
                                         font.pixelSize: 9
                                         font.bold: true
@@ -550,17 +550,17 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 6
                                 Button {
-                                    text: "Start"
+                                    text: coreDeck.selectedInstanceData.state === "Starting" ? "Starting…" : "Start"
                                     Layout.fillWidth: true
-                                    enabled: activeInstanceBox.currentIndex >= 0 && !coreDeck.selectedInstanceData.running
+                                    enabled: activeInstanceBox.currentIndex >= 0 && (coreDeck.selectedInstanceData.state === "Stopped" || coreDeck.selectedInstanceData.state === "Failed")
                                     onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.startInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id)
                                     background: Rectangle { radius: 6; color: successSoft; border.color: success }
                                     contentItem: Text { text: parent.text; color: success; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 }
                                 Button {
-                                    text: "Stop"
+                                    text: coreDeck.selectedInstanceData.state === "Stopping" ? "Stopping…" : "Stop"
                                     Layout.fillWidth: true
-                                    enabled: activeInstanceBox.currentIndex >= 0 && coreDeck.selectedInstanceData.running
+                                    enabled: activeInstanceBox.currentIndex >= 0 && (coreDeck.selectedInstanceData.state === "Running" || coreDeck.selectedInstanceData.state === "Starting")
                                     onClicked: if (activeInstanceBox.currentIndex >= 0) coreDeck.stopInstanceFromUi(coreDeck.instances[activeInstanceBox.currentIndex].id)
                                     background: Rectangle { radius: 6; color: dangerSoft; border.color: danger }
                                     contentItem: Text { text: parent.text; color: danger; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
