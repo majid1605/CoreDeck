@@ -17,7 +17,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 6
-        color: mouseArea.containsMouse && root.enabled ? (root.parent.menuHover || "#1B2740") : "transparent"
+        color: mouseArea.containsMouse && root.enabled ? (root.parent && root.parent.menuHover ? root.parent.menuHover : "#1B2740") : "transparent"
     }
     Text {
         anchors.left: parent.left
@@ -26,7 +26,7 @@ Item {
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         text: (root.checkable ? (root.checked ? "✓  " : "    ") : "") + root.text
-        color: root.destructive ? (root.parent.menuDanger || "#F26D6D") : (root.enabled ? (root.parent.menuText || "#E6EAF0") : (root.parent.menuMuted || "#8B95A3"))
+        color: root.destructive ? (root.parent && root.parent.menuDanger ? root.parent.menuDanger : "#F26D6D") : (root.enabled ? (root.parent && root.parent.menuText ? root.parent.menuText : "#E6EAF0") : (root.parent && root.parent.menuMuted ? root.parent.menuMuted : "#8B95A3"))
         font.pixelSize: 13
         font.weight: mouseArea.containsMouse ? Font.DemiBold : Font.Normal
         elide: Text.ElideRight
@@ -37,7 +37,7 @@ Item {
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         text: root.shortcut
-        color: root.parent.menuMuted || "#8B95A3"
+        color: root.parent && root.parent.menuMuted ? root.parent.menuMuted : "#8B95A3"
         font.pixelSize: 11
         visible: text.length > 0
     }
