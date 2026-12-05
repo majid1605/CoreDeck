@@ -162,6 +162,7 @@ Rectangle {
         onClicked: function(mouse) { var point = root.popupTarget ? mapToItem(root.popupTarget, mouse.x, mouse.y) : mapToItem(root, mouse.x, mouse.y); contextMenu.popup(root.popupTarget || root, point.x, point.y) }
     }
     Menu {
+        popupType: Popup.Item
         id: contextMenu
         MenuItem { text: "Add Server"; onTriggered: root.addServerRequested() }
         MenuItem { text: "Edit Instance"; onTriggered: root.editRequested() }
