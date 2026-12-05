@@ -324,16 +324,17 @@ Item {
                                 popupType: Popup.Item
                                 id: instanceSidebarMenu
                                 MenuItem { text: "Open Instance"; onTriggered: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() } }
-                                MenuItem { text: modelData.running ? "Stop Instance" : "Start Instance"; onTriggered: modelData.running ? coreDeck.stopInstanceFromUi(modelData.id) : coreDeck.startInstanceFromUi(modelData.id) }
-                                MenuItem { text: "Restart Instance"; onTriggered: coreDeck.restartInstanceFromUi(modelData.id) }
-                                MenuItem { text: "Edit Instance"; onTriggered: window.editInstance(modelData.id) }
+                                MenuItem { text: "Start Instance"; enabled: modelData.state === "Stopped" || modelData.state === "Failed"; onTriggered: coreDeck.startInstanceFromUi(modelData.id) }
+                                MenuItem { text: "Stop Instance"; enabled: modelData.state === "Running" || modelData.state === "Starting"; onTriggered: coreDeck.stopInstanceFromUi(modelData.id) }
+                                MenuItem { text: "Restart Instance"; enabled: modelData.state === "Running" || modelData.state === "Stopped" || modelData.state === "Failed"; onTriggered: coreDeck.restartInstanceFromUi(modelData.id) }
+                                MenuItem { text: "Edit Instance"; enabled: modelData.state === "Stopped" || modelData.state === "Failed"; onTriggered: window.editInstance(modelData.id) }
                                 MenuSeparator {}
                                 MenuItem { text: "Duplicate Instance"; onTriggered: coreDeck.duplicateInstanceFromUi(modelData.id) }
                                 MenuItem { text: modelData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: coreDeck.toggleInstanceAutoStartFromUi(modelData.id) }
                                 MenuItem { text: "DNS & Routing…"; onTriggered: window.openDnsRouting(modelData.id) }
                                 MenuItem { text: "View Logs"; onTriggered: window.openInstanceLogs(modelData.id) }
                                 MenuSeparator {}
-                                MenuItem { text: "Remove Instance"; onTriggered: window.confirmDeleteInstance(modelData.id) }
+                                MenuItem { text: "Remove Instance"; enabled: modelData.state === "Stopped" || modelData.state === "Failed"; onTriggered: window.confirmDeleteInstance(modelData.id) }
                             }
                             MouseArea {
                                 anchors.fill: parent
