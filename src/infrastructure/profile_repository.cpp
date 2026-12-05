@@ -143,21 +143,42 @@ bool ProfileRepository::duplicateProfile(const QUuid& sourceId,const QString& ne
             if(mappedSubscription.isNull()){lastError_=QStringLiteral("A source Server references a missing Subscription; Profile duplication was rolled back.");return false;}
             duplicated.subscriptionId=mappedSubscription;
         }
-        if(original.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+        if(!original.settingsJson.trimmed().isEmpty()){
             QJsonParseError parseError;
             const QJsonDocument definition=QJsonDocument::fromJson(original.settingsJson.toUtf8(),&parseError);
             if(parseError.error!=QJsonParseError::NoError||!definition.isObject()){
-                lastError_=QStringLiteral("A source Chain has invalid JSON; Profile duplication was rolled back.");return false;
+                lastError_=QStringLiteral("A source Server has invalid settings JSON; Profile duplication was rolled back.");return false;
             }
-            QJsonArray mappedIds;
-            for(const auto& value:definition.object().value(QStringLiteral("serverIds")).toArray()){
-                const QUuid mapped=serverIds.value(QUuid(value.toString()));
-                if(mapped.isNull()){lastError_=QStringLiteral("A source Chain references a missing Server; Profile duplication was rolled back.");return false;}
-                mappedIds.append(mapped.toString(QUuid::WithoutBraces));
-            }
-            if(mappedIds.size()<2){lastError_=QStringLiteral("A source Chain has fewer than two valid Hops; Profile duplication was rolled back.");return false;}
             QJsonObject mappedDefinition=definition.object();
-            mappedDefinition.insert(QStringLiteral("serverIds"),mappedIds);
+            if(original.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+                const auto sourceHopIds=mappedDefinition.value(QStringLiteral("serverIds"));
+                if(!sourceHopIds.isArray()){lastError_=QStringLiteral("A source Chain has an invalid Hop list; Profile duplication was rolled back.");return false;}
+                QJsonArray mappedIds;QSet<QUuid> seen;
+                for(const auto& value:sourceHopIds.toArray()){
+                    const QUuid sourceHopId(value.toString());
+                    const QUuid mapped=serverIds.value(sourceHopId);
+                    if(!value.isString()||sourceHopId.isNull()||seen.contains(sourceHopId)||mapped.isNull()){
+                        lastError_=QStringLiteral("A source Chain references a missing, invalid, or duplicate Server; Profile duplication was rolled back.");return false;
+                    }
+                    seen.insert(sourceHopId);mappedIds.append(mapped.toString(QUuid::WithoutBraces));
+                }
+                if(mappedIds.size()<2){lastError_=QStringLiteral("A source Chain has fewer than two valid Hops; Profile duplication was rolled back.");return false;}
+                mappedDefinition.insert(QStringLiteral("serverIds"),mappedIds);
+            }
+            if(mappedDefinition.contains(QStringLiteral("dialerServerIds"))){
+                const auto sourceDialerIds=mappedDefinition.value(QStringLiteral("dialerServerIds"));
+                if(!sourceDialerIds.isArray()){lastError_=QStringLiteral("A source Server has an invalid dial-through list; Profile duplication was rolled back.");return false;}
+                QJsonArray mappedDialerIds;QSet<QUuid> seen;
+                for(const auto& value:sourceDialerIds.toArray()){
+                    const QUuid sourceDialerId(value.toString());
+                    const QUuid mapped=serverIds.value(sourceDialerId);
+                    if(!value.isString()||sourceDialerId.isNull()||seen.contains(sourceDialerId)||mapped.isNull()){
+                        lastError_=QStringLiteral("A source Server references a missing, invalid, or duplicate dial-through Hop; Profile duplication was rolled back.");return false;
+                    }
+                    seen.insert(sourceDialerId);mappedDialerIds.append(mapped.toString(QUuid::WithoutBraces));
+                }
+                mappedDefinition.insert(QStringLiteral("dialerServerIds"),mappedDialerIds);
+            }
             duplicated.settingsJson=QString::fromUtf8(QJsonDocument(mappedDefinition).toJson(QJsonDocument::Compact));
         }
         insertServer.bindValue(QStringLiteral(":id"),duplicated.id.toString(QUuid::WithoutBraces));
