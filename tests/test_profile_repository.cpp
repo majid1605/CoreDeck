@@ -312,14 +312,17 @@ private slots:
         QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
         Profile source;source.name=QStringLiteral("Source");QVERIFY(repository.saveProfile(source));
         Server first;first.profileId=source.id;first.name=QStringLiteral("Paris");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("paris.example.net");first.port=443;first.settingsJson=QStringLiteral(R"({"id":"11111111-1111-4111-8111-111111111111","encryption":"none"})");QVERIFY(repository.saveServer(first));
-        Server second;second.profileId=source.id;second.name=QStringLiteral("Tokyo");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("tokyo.example.net");second.port=8443;second.settingsJson=QStringLiteral(R"({"password":"secret"})");QVERIFY(repository.saveServer(second));
+        Server dialer;dialer.profileId=source.id;dialer.name=QStringLiteral("Frankfurt");dialer.protocol=QStringLiteral("socks");dialer.address=QStringLiteral("frankfurt.example.net");dialer.port=1080;dialer.settingsJson=QStringLiteral(R"({"username":"user","password":"secret"})");QVERIFY(repository.saveServer(dialer));
+        Server second;second.profileId=source.id;second.name=QStringLiteral("Tokyo");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("tokyo.example.net");second.port=8443;
+        second.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("password"),QStringLiteral("secret")},{QStringLiteral("dialerServerIds"),QJsonArray{dialer.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));QVERIFY(repository.saveServer(second));
         Server chain;chain.profileId=source.id;chain.name=QStringLiteral("Office route");chain.protocol=QStringLiteral("chain");chain.address=QStringLiteral("chain");chain.port=1;
         chain.settingsJson=QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"),QJsonArray{first.id.toString(QUuid::WithoutBraces),second.id.toString(QUuid::WithoutBraces)}},{QStringLiteral("routeTag"),QStringLiteral("office-egress")}}).toJson(QJsonDocument::Compact));
         QVERIFY(repository.saveServer(chain));
         const QJsonDocument archive=repository.exportChain(source.id,chain.id);
         QVERIFY2(archive.isObject(),qPrintable(repository.lastError()));
         QCOMPARE(archive.object().value(QStringLiteral("format")).toString(),QStringLiteral("coredeck.proxy-chain"));
-        QCOMPARE(archive.object().value(QStringLiteral("hops")).toArray().size(),2);
+        QCOMPARE(archive.object().value(QStringLiteral("version")).toInt(),2);
+        QCOMPARE(archive.object().value(QStringLiteral("hops")).toArray().size(),3);
 
         Profile target;target.name=QStringLiteral("Target");QVERIFY(repository.saveProfile(target));
         Server existing=first;existing.id=QUuid::createUuid();existing.profileId=target.id;existing.name=QStringLiteral("Existing Paris");
@@ -327,7 +330,7 @@ private slots:
         QUuid importedId;
         QVERIFY2(repository.importChain(target.id,archive,&importedId),qPrintable(repository.lastError()));
         QVERIFY(!importedId.isNull());
-        const auto importedServers=repository.servers(target.id);QCOMPARE(importedServers.size(),3);
+        const auto importedServers=repository.servers(target.id);QCOMPARE(importedServers.size(),4);
         const auto importedChain=std::find_if(importedServers.cbegin(),importedServers.cend(),[&](const Server& item){return item.id==importedId;});
         QVERIFY(importedChain!=importedServers.cend());QCOMPARE(importedChain->name,QStringLiteral("Office route"));
         const auto importedDefinition=QJsonDocument::fromJson(importedChain->settingsJson.toUtf8()).object();
@@ -337,7 +340,12 @@ private slots:
         const QUuid importedSecondId(mapped.at(1).toString());QVERIFY(importedSecondId!=second.id);
         const auto secondCopy=std::find_if(importedServers.cbegin(),importedServers.cend(),[&](const Server& item){return item.id==importedSecondId;});
         QVERIFY(secondCopy!=importedServers.cend());QCOMPARE(secondCopy->name,QStringLiteral("Tokyo"));QCOMPARE(secondCopy->address,second.address);
-        QCOMPARE(repository.servers(source.id).size(),3);
+        const auto importedDialerIds=QJsonDocument::fromJson(secondCopy->settingsJson.toUtf8()).object().value(QStringLiteral("dialerServerIds")).toArray();
+        QCOMPARE(importedDialerIds.size(),1);
+        const QUuid importedDialerId(importedDialerIds.at(0).toString());QVERIFY(importedDialerId!=dialer.id);
+        const auto dialerCopy=std::find_if(importedServers.cbegin(),importedServers.cend(),[&](const Server& item){return item.id==importedDialerId;});
+        QVERIFY(dialerCopy!=importedServers.cend());QCOMPARE(dialerCopy->name,QStringLiteral("Frankfurt"));
+        QCOMPARE(repository.servers(source.id).size(),4);
     }
 
     void exportsAndImportsStandaloneProfileWithRemappedChainDependencies() {
