@@ -244,25 +244,19 @@ private slots:
         QQmlEngine engine;
         QQmlComponent layerComponent(&engine);
         layerComponent.setData(
-            QByteArrayLiteral("import QtQuick\nItem { width: 800; height: 600; property int openMenuCount: 0 }"),
+            QByteArrayLiteral(
+                "import QtQuick\\n"
+                "Item { objectName: \\"layer\\"; width: 800; height: 600; property int openMenuCount: 0 "
+                "Item { objectName: \\"scaledContent\\"; x: 40; y: 30; width: 500; height: 400; "
+                "transform: Scale { origin.x: 0; origin.y: 0; xScale: 1.5; yScale: 1.5 } "
+                "Item { objectName: \\"anchor\\"; x: 100; y: 120; width: 40; height: 20 } } }"),
             QUrl());
         std::unique_ptr<QObject> layerObject(layerComponent.create());
         QVERIFY2(layerObject != nullptr, qPrintable(layerComponent.errorString()));
         auto* layer = qobject_cast<QQuickItem*>(layerObject.get());
         QVERIFY(layer);
-
-        auto* scaledContent = new QQuickItem(layer);
-        scaledContent->setParentItem(layer);
-        scaledContent->setX(40);
-        scaledContent->setY(30);
-        scaledContent->setScale(1.5);
-
-        auto* anchor = new QQuickItem(scaledContent);
-        anchor->setParentItem(scaledContent);
-        anchor->setX(100);
-        anchor->setY(120);
-        anchor->setWidth(40);
-        anchor->setHeight(20);
+        auto* anchor = layer->findChild<QQuickItem*>(QStringLiteral("anchor"));
+        QVERIFY(anchor);
 
         QQmlComponent menuComponent(&engine, qmlFile(QStringLiteral("CoreDeckMenu.qml")));
         QVERIFY2(menuComponent.status() == QQmlComponent::Ready,
