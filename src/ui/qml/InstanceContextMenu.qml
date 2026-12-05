@@ -1,0 +1,39 @@
+import QtQuick
+import QtQuick.Controls
+
+Menu {
+    id: root
+    property var instanceData: ({})
+    readonly property string runtimeState: instanceData.state || (instanceData.running ? "Running" : "Stopped")
+    readonly property bool canStart: runtimeState === "Stopped" || runtimeState === "Failed"
+    readonly property bool canStop: runtimeState === "Running" || runtimeState === "Starting"
+    readonly property bool canRestart: runtimeState === "Running" || runtimeState === "Stopped" || runtimeState === "Failed"
+    readonly property bool inactive: runtimeState === "Stopped" || runtimeState === "Failed"
+
+    signal openRequested()
+    signal addServerRequested()
+    signal startRequested()
+    signal stopRequested()
+    signal restartRequested()
+    signal editRequested()
+    signal duplicateRequested()
+    signal autoStartRequested()
+    signal dnsRoutingRequested()
+    signal logsRequested()
+    signal removeRequested()
+
+    MenuItem { text: "Open Instance"; onTriggered: root.openRequested() }
+    MenuItem { text: "Add Server"; onTriggered: root.addServerRequested() }
+    MenuSeparator {}
+    MenuItem { text: "Start Instance"; enabled: root.canStart; onTriggered: root.startRequested() }
+    MenuItem { text: "Stop Instance"; enabled: root.canStop; onTriggered: root.stopRequested() }
+    MenuItem { text: "Restart Instance"; enabled: root.canRestart; onTriggered: root.restartRequested() }
+    MenuSeparator {}
+    MenuItem { text: "Edit Instance"; enabled: root.inactive; onTriggered: root.editRequested() }
+    MenuItem { text: "Duplicate Instance"; onTriggered: root.duplicateRequested() }
+    MenuItem { text: root.instanceData.autoStart ? "Disable Auto-start" : "Enable Auto-start"; onTriggered: root.autoStartRequested() }
+    MenuItem { text: "DNS & Routing…"; onTriggered: root.dnsRoutingRequested() }
+    MenuItem { text: "View Logs"; onTriggered: root.logsRequested() }
+    MenuSeparator {}
+    MenuItem { text: "Remove Instance"; enabled: root.inactive; onTriggered: root.removeRequested() }
+}
