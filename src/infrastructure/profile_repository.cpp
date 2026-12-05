@@ -1,4 +1,5 @@
 #include "infrastructure/profile_repository.h"
+#include "core/chain_server_resolver.h"
 #include <algorithm>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -610,6 +611,13 @@ QJsonDocument ProfileRepository::exportProfile(const QUuid& profileId) const {
     if(profile==allProfiles.cend()){lastError_=QStringLiteral("Profile was not found.");return {};}
     const auto allServers=servers(profileId);
     if(!lastError_.isEmpty())return {};
+    for(const auto& server:allServers){
+        if(!server.enabled)continue;
+        const auto resolution=resolveChainServers(allServers,server);
+        if(!resolution.ok()){
+            lastError_=QStringLiteral("Server '%1' has an invalid dependency route: %2").arg(server.name,resolution.error);return {};
+        }
+    }
     QHash<QUuid,const Server*> serverById;
     for(const auto& server:allServers){
         if(server.id.isNull()||server.name.trimmed().isEmpty()||server.protocol.trimmed().isEmpty()||server.address.trimmed().isEmpty()||server.port==0){
@@ -744,6 +752,24 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
             }
         }
     }
+    const QUuid sourceProfileId=QUuid::createUuid();
+    QList<Server> sourceServers;
+    for(const auto& definition:definitions){
+        Server source;
+        source.id=definition.sourceId;source.profileId=sourceProfileId;source.name=definition.name;
+        source.protocol=definition.protocol;source.address=definition.protocol==QStringLiteral("chain")?QStringLiteral("chain"):definition.address;
+        source.port=definition.protocol==QStringLiteral("chain")?1:definition.port;
+        source.settingsJson=QString::fromUtf8(QJsonDocument(definition.settings).toJson(QJsonDocument::Compact));
+        source.enabled=definition.enabled;
+        sourceServers.append(source);
+    }
+    for(const auto& source:sourceServers){
+        if(!source.enabled)continue;
+        const auto resolution=resolveChainServers(sourceServers,source);
+        if(!resolution.ok()){
+            lastError_=QStringLiteral("Server '%1' has an invalid dependency route: %2").arg(source.name,resolution.error);return false;
+        }
+    }
     QSet<QString> existingProfileNames;
     const auto existingProfiles=profiles();
     if(!lastError_.isEmpty())return false;
@@ -774,14 +800,29 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
             server.address=isChain?QStringLiteral("chain"):definition.address;
             server.port=isChain?1:definition.port;
             QJsonObject settings=definition.settings;
+            const auto remapDependencyIds=[&](const QJsonValue& sourceValue,const QString& dependencyLabel,QJsonArray* remapped)->bool{
+                if(!sourceValue.isArray()){lastError_=QStringLiteral("%1 dependency list is not an array.").arg(dependencyLabel);return false;}
+                QSet<QUuid> seen;
+                for(const auto& value:sourceValue.toArray()){
+                    const QUuid sourceId(value.toString());
+                    const QUuid mapped=mappedIds.value(sourceId);
+                    if(!value.isString()||sourceId.isNull()||seen.contains(sourceId)||mapped.isNull()){
+                        lastError_=QStringLiteral("%1 contains a missing, invalid, or duplicate dependency.").arg(dependencyLabel);return false;
+                    }
+                    seen.insert(sourceId);
+                    remapped->append(mapped.toString(QUuid::WithoutBraces));
+                }
+                return true;
+            };
             if(isChain){
                 QJsonArray remappedIds;
-                for(const auto& value:definition.settings.value(QStringLiteral("serverIds")).toArray()){
-                    const QUuid mapped=mappedIds.value(QUuid(value.toString()));
-                    if(mapped.isNull()){lastError_=QStringLiteral("A Proxy Chain dependency could not be remapped.");return false;}
-                    remappedIds.append(mapped.toString(QUuid::WithoutBraces));
-                }
+                if(!remapDependencyIds(settings.value(QStringLiteral("serverIds")),QStringLiteral("Proxy Chain Hop"),&remappedIds))return false;
                 settings.insert(QStringLiteral("serverIds"),remappedIds);
+            }
+            if(settings.contains(QStringLiteral("dialerServerIds"))){
+                QJsonArray remappedDialerIds;
+                if(!remapDependencyIds(settings.value(QStringLiteral("dialerServerIds")),QStringLiteral("Dial-through Hop"),&remappedDialerIds))return false;
+                settings.insert(QStringLiteral("dialerServerIds"),remappedDialerIds);
             }
             server.settingsJson=QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
             server.enabled=definition.enabled;
