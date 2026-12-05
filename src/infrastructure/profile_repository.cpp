@@ -236,8 +236,11 @@ bool ProfileRepository::saveServer(const Server& x){
         chains.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));chains.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));
         if(!chains.exec()){lastError_=chains.lastError().text();return false;}
         while(chains.next()){
-            const auto definition=QJsonDocument::fromJson(chains.value(1).toString().toUtf8()).object();
-            for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray())if(hop.toString()==x.id.toString(QUuid::WithoutBraces)){
+            QJsonParseError parseError;const auto document=QJsonDocument::fromJson(chains.value(1).toString().toUtf8(),&parseError);
+            if(parseError.error!=QJsonParseError::NoError||!document.isObject()||!document.object().value(QStringLiteral("serverIds")).isArray()){
+                lastError_=QStringLiteral("Cannot safely disable Servers because Proxy Chain '%1' has malformed dependencies.").arg(chains.value(0).toString());return false;
+            }
+            for(const auto& hop:document.object().value(QStringLiteral("serverIds")).toArray())if(QUuid(hop.toString())==x.id){
                 lastError_=QStringLiteral("Cannot disable a Server used by Proxy Chain '%1'. Edit that Chain first.").arg(chains.value(0).toString());return false;
             }
         }
@@ -299,7 +302,7 @@ bool ProfileRepository::removeServers(const QList<QUuid>& ids){
         const QUuid chainId(chains.value(0).toString());
         if(selectedIds.contains(chainId))continue;
         QJsonParseError parseError;const auto definition=QJsonDocument::fromJson(chains.value(2).toString().toUtf8(),&parseError);
-        if(parseError.error!=QJsonParseError::NoError||!definition.isObject()){lastError_=QStringLiteral("Cannot safely remove Servers because Proxy Chain '%1' has malformed dependencies.").arg(chains.value(1).toString());chains.finish();return false;}
+        if(parseError.error!=QJsonParseError::NoError||!definition.isObject()||!definition.object().value(QStringLiteral("serverIds")).isArray()){lastError_=QStringLiteral("Cannot safely remove Servers because Proxy Chain '%1' has malformed dependencies.").arg(chains.value(1).toString());chains.finish();return false;}
         for(const auto& hop:definition.object().value(QStringLiteral("serverIds")).toArray())if(selectedIds.contains(QUuid(hop.toString()))){
             lastError_=QStringLiteral("Cannot remove selected Servers because one is a Hop in Proxy Chain '%1'. Include that Chain in the same removal or edit it first.").arg(chains.value(1).toString());
             chains.finish();return false;
