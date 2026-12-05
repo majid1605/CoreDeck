@@ -4810,7 +4810,12 @@ QVariantList MainWindow::selectedProfileServers() const {
     QVariantList result;
     if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return result;
     const auto profileServers=profileRepository_->servers(qmlSelectedProfileId_);
-    QSet<QUuid> chainDependencies,dialerDependencies;
+    QSet<QUuid> chainDependencies,dialerDependencies,assignedServers;
+    for(const auto& instance:registry_.all()){
+        if(instance.profileId!=qmlSelectedProfileId_)continue;
+        if(!instance.serverId.isNull())assignedServers.insert(instance.serverId);
+        for(const auto& hopId:instance.chainServerIds)assignedServers.insert(hopId);
+    }
     for(const auto& server:profileServers){
         const auto settings=QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
         if(server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
@@ -4831,6 +4836,7 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("chain"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0);
         item.insert(QStringLiteral("isChainDependency"),chainDependencies.contains(server.id));
         item.insert(QStringLiteral("isDialerDependency"),dialerDependencies.contains(server.id));
+        item.insert(QStringLiteral("isAssignedToInstance"),assignedServers.contains(server.id));
         item.insert(QStringLiteral("subscription"), !server.subscriptionId.isNull());
         item.insert(QStringLiteral("subscriptionId"), server.subscriptionId.toString(QUuid::WithoutBraces));
         const QJsonObject protocolSettings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
