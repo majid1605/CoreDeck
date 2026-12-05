@@ -77,7 +77,7 @@ Dialog {
         return descriptions[type] || "Connection details"
     }
     function protocolAbbreviation(protocolName) {
-        var abbreviations = { vless:"VL", vmess:"VM", trojan:"TJ", shadowsocks:"SS", socks:"S5", http:"HT", wireguard:"WG", hysteria2:"H2", tuic:"TU", shadowtls:"ST", ssh:"SH", chain:"⇢", import:"⧉" }
+        var abbreviations = { vless:"VL", vmess:"VM", trojan:"TJ", shadowsocks:"SS", socks:"S5", http:"HT", wireguard:"WG", hysteria2:"H2", tuic:"TU", shadowtls:"ST", ssh:"SH", chain:"⇢", "import":"⧉" }
         return abbreviations[protocolName] || protocolName.slice(0, 2).toUpperCase()
     }
     function optionsForSetting(key) {
