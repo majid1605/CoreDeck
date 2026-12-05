@@ -159,6 +159,15 @@ private slots:
         QVERIFY(source.contains(QStringLiteral("Layout.preferredHeight: 48")));
     }
 
+    void profileServerRowsSupportSelectionAndDoubleClickEdit() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("coreDeck.selectServerForInstanceFromUi(coreDeck.selectedInstanceId, modelData.id)")));
+        QVERIFY(source.contains(QStringLiteral("onDoubleClicked:")));
+        QVERIFY(source.contains(QStringLiteral("serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id))")));
+    }
+
     void profileServersShowDialerRoutesAndProtocolColours() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));

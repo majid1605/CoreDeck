@@ -1253,6 +1253,18 @@ Item {
                                     height: 69
                                     color: modelData.id === coreDeck.selectedInstanceData.serverId ? accentSoft : (serverMouse.containsMouse ? surface2 : "transparent")
                                     border.color: line
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        z: -1
+                                        acceptedButtons: Qt.LeftButton
+                                        onClicked: {
+                                            if (modelData.enabled && coreDeck.selectedInstanceData.profileId === coreDeck.selectedProfileId)
+                                                coreDeck.selectServerForInstanceFromUi(coreDeck.selectedInstanceId, modelData.id)
+                                        }
+                                        onDoubleClicked: {
+                                            serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id))
+                                        }
+                                    }
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: 12
