@@ -836,8 +836,8 @@ Item {
                                         MenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
                                         MenuItem { text: "Duplicate server"; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem {
-                                            text: modelData.enabled ? ((modelData.isChainDependency || modelData.isDialerDependency) ? "Disable server (dependency in use)" : "Disable server") : "Enable server"
-                                            enabled: !modelData.enabled || (!modelData.isChainDependency && !modelData.isDialerDependency)
+                                            text: modelData.enabled ? ((modelData.isChainDependency || modelData.isDialerDependency || modelData.isAssignedToInstance) ? "Disable server (in use)" : "Disable server") : "Enable server"
+                                            enabled: !modelData.enabled || (!modelData.isChainDependency && !modelData.isDialerDependency && !modelData.isAssignedToInstance)
                                             onTriggered: coreDeck.toggleServerEnabledFromUi(coreDeck.selectedProfileId, modelData.id)
                                         }
                                         MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
@@ -868,7 +868,7 @@ Item {
                                             popupType: Popup.Item
                                             id: moveServerToProfileMenu
                                             title: "Move to profile"
-                                            enabled: !modelData.subscription && !modelData.chain && !modelData.hasDialerRoute && !modelData.isChainDependency && !modelData.isDialerDependency
+                                            enabled: !modelData.subscription && !modelData.chain && !modelData.hasDialerRoute && !modelData.isChainDependency && !modelData.isDialerDependency && !modelData.isAssignedToInstance
                                             property string sourceProfileId: coreDeck.selectedProfileId
                                             property string sourceServerId: modelData.id
                                             Repeater {
@@ -883,8 +883,8 @@ Item {
                                         MenuSeparator {}
                                         MenuItem { text: "Export proxy chain…"; visible: modelData.chain; onTriggered: window.exportProxyChainArchive(coreDeck.selectedProfileId, modelData.id) }
                                         MenuItem {
-                                            text: modelData.isChainDependency ? "Remove server (used by a Proxy Chain)" : (modelData.isDialerDependency ? "Remove server (used as a dial-through Hop)" : "Remove server")
-                                            enabled: !modelData.isChainDependency && !modelData.isDialerDependency
+                                            text: modelData.isAssignedToInstance ? "Remove server (assigned to an Instance)" : (modelData.isChainDependency ? "Remove server (used by a Proxy Chain)" : (modelData.isDialerDependency ? "Remove server (used as a dial-through Hop)" : "Remove server"))
+                                            enabled: !modelData.isChainDependency && !modelData.isDialerDependency && !modelData.isAssignedToInstance
                                             onTriggered: window.confirmDeleteServer(modelData.id)
                                         }
                                     }
