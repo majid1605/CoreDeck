@@ -129,6 +129,7 @@ public:
     Q_INVOKABLE void viewInstanceLogsFromUi(const QString& id);
     Q_INVOKABLE QString instanceLogsFromUi(const QString& id) const;
     Q_INVOKABLE QString instanceAccessLogsFromUi(const QString& id) const;
+    Q_INVOKABLE QString applicationLogsFromUi() const;
     Q_INVOKABLE bool saveTextFileFromUi(const QString& text, const QString& path) const;
     Q_INVOKABLE void editInstanceDnsFromUi(const QString& id);
     Q_INVOKABLE void renameProfileFromUi(const QString& id);
