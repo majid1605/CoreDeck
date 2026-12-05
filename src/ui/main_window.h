@@ -88,6 +88,12 @@ public:
     Q_INVOKABLE void editServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE bool duplicateServerFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE bool toggleServerEnabledFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE bool moveServerFromUi(const QString& profileId, const QString& serverId, int direction);
+    Q_INVOKABLE bool moveServerToProfileFromUi(const QString& profileId, const QString& serverId, const QString& targetProfileId);
+    Q_INVOKABLE bool assignServerToInstanceFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void copyServerToClipboardFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void testServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE bool saveChainFromUi(const QString& name, const QVariantList& orderedHopIds, const QString& chainId);
     Q_INVOKABLE void exportProxyChainFromUi(const QString& profileId, const QString& chainId);
