@@ -200,6 +200,16 @@ Item {
         coreDeck.reorderPinnedServersFromUi(ids)
     }
 
+
+    function popupContextMenu(menu, x, y) {
+        // Keep context menus next to the pointer and inside the application.
+        var menuWidth = Math.max(200, menu.implicitWidth || menu.width || 0)
+        var menuHeight = Math.max(80, menu.implicitHeight || menu.height || 0)
+        var px = Math.max(8, Math.min(x, window.width - menuWidth - 8))
+        var py = Math.max(8, Math.min(y, window.height - menuHeight - 8))
+        menu.popup(window, px, py)
+    }
+
     function showAbout() { aboutDialog.open() }
     function backupDataArchive() { backupFileDialog.open() }
     function restoreDataArchive() { restoreFileDialog.open() }
@@ -429,7 +439,7 @@ Item {
             Layout.fillHeight: true
             spacing: 0
             Rectangle {
-                Layout.preferredWidth: 240
+                Layout.preferredWidth: 252
                 Layout.fillHeight: true
                 color: panel
                 border.color: line
@@ -457,20 +467,15 @@ Item {
                         }
                     }
                     Label { text: "RUNTIME"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 4 }
+                    SidebarNavItem { label: "Dashboard"; glyph: "▦"; active: pageName === "Dashboard"; onActivated: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) } }
                     ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Dashboard"
-                        onClicked: { pageName = "Dashboard"; coreDeck.openPageFromUi(0) }
-                        contentItem: RowLayout { spacing: 10; Text { text: "▦"; color: pageName === "Dashboard" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Dashboard"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
-                    }
-                    ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Instances"
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Instances"; hoverEnabled: true
                         onClicked: { instancesExpanded = !instancesExpanded; pageName = "Instances"; coreDeck.openPageFromUi(1) }
                         contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Instances" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Instances"; color: textPrimary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: coreDeck.instances.length; color: textMuted; font.pixelSize: 11 } Text { text: instancesExpanded ? "▾" : "›"; color: textMuted } }
                         background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                         Menu {
                             id: instancesSectionMenu
-                            popupType: Popup.Item
+                            popupType: Popup.Window
                             MenuItem { text: "New Instance…"; onTriggered: coreDeck.addInstanceFromUi() }
                             MenuItem { text: "Start All"; onTriggered: coreDeck.startAllFromUi() }
                             MenuItem { text: "Stop All"; onTriggered: coreDeck.stopAllFromUi() }
@@ -481,14 +486,15 @@ Item {
                             acceptedButtons: Qt.RightButton
                             onClicked: {
                                 var p = mapToItem(window, mouse.x, mouse.y)
-                                instancesSectionMenu.popup(window, p.x, p.y)
+                                window.popupContextMenu(instancesSectionMenu, p.x, p.y)
                             }
                         }
                     }
                     Repeater {
                         model: instancesExpanded ? coreDeck.instances : []
                         delegate: ItemDelegate {
-                            Layout.fillWidth: true; height: 32
+                            Layout.fillWidth: true; height: 34
+                            background: Rectangle { radius: 7; color: parent.hovered ? surface2 : "transparent" }
                             onClicked: { pageName = "Instances"; coreDeck.openPageFromUi(1); coreDeck.selectInstanceFromUi(modelData.id); window.loadSelectedInstance() }
                             contentItem: RowLayout { spacing: 8; Item { width: 12 } Rectangle { width: 7; height: 7; radius: 4; color: modelData.running ? success : textMuted } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: ":" + modelData.socksPort; color: textMuted; font.family: "monospace"; font.pixelSize: 10 } }
                             InstanceContextMenu {
@@ -512,26 +518,16 @@ Item {
                                 z: 2
                                 onClicked: function(mouse) {
                                     var point = mapToItem(window, mouse.x, mouse.y)
-                                    instanceSidebarMenu.popup(window, point.x, point.y)
+                                    window.popupContextMenu(instanceSidebarMenu, point.x, point.y)
                                 }
                             }
                         }
                     }
-                    ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Traffic Monitor"
-                        onClicked: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) }
-                        contentItem: RowLayout { spacing: 10; Text { text: "⌁"; color: pageName === "Traffic Monitor" ? accent : textMuted; font.pixelSize: 17 } Text { text: "Traffic Monitor"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
-                    }
-                    ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Logs"
-                        onClicked: window.openInstanceLogs("")
-                        contentItem: RowLayout { spacing: 10; Text { text: "▤"; color: pageName === "Logs" ? accent : textMuted; font.pixelSize: 15 } Text { text: "Logs"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
-                    }
+                    SidebarNavItem { label: "Traffic Monitor"; glyph: "⌁"; active: pageName === "Traffic Monitor"; onActivated: { pageName = "Traffic Monitor"; coreDeck.openPageFromUi(5) } }
+                    SidebarNavItem { label: "Logs"; glyph: "▤"; active: pageName === "Logs"; onActivated: window.openInstanceLogs("") }
                     Label { text: "CONFIGURE"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
                     ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Profile"
+                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Profile"; hoverEnabled: true
                         onClicked: {
                             profilesExpanded = !profilesExpanded
                             if (coreDeck.profiles.length > 0) { pageName = "Profile"; coreDeck.openProfileFromUi(coreDeck.selectedProfileId || coreDeck.profiles[0].id) }
@@ -540,7 +536,7 @@ Item {
                         background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
                         Menu {
                             id: profilesSectionMenu
-                            popupType: Popup.Item
+                            popupType: Popup.Window
                             MenuItem { text: "New Profile…"; onTriggered: window.createProfile() }
                             MenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
                             MenuItem { text: "Export Selected Profile…"; enabled: coreDeck.selectedProfileId !== ""; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
@@ -552,18 +548,19 @@ Item {
                             acceptedButtons: Qt.RightButton
                             onClicked: {
                                 var p = mapToItem(window, mouse.x, mouse.y)
-                                profilesSectionMenu.popup(window, p.x, p.y)
+                                window.popupContextMenu(profilesSectionMenu, p.x, p.y)
                             }
                         }
                     }
                     Repeater {
                         model: profilesExpanded ? coreDeck.profiles : []
                         delegate: ItemDelegate {
-                            Layout.fillWidth: true; height: 32
+                            Layout.fillWidth: true; height: 34
+                            background: Rectangle { radius: 7; color: parent.hovered ? surface2 : "transparent" }
                             onClicked: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) }
                             contentItem: RowLayout { Item { width: 12 } Text { text: "▱"; color: textMuted; font.pixelSize: 13 } Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; Layout.fillWidth: true } }
                             Menu {
-                                popupType: Popup.Item
+                                popupType: Popup.Window
                                 id: profileMenu
                                 MenuItem { text: "Open Profile"; onTriggered: { pageName = "Profile"; profileServersVisible = false; coreDeck.openProfileFromUi(modelData.id) } }
                                 MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
@@ -576,38 +573,18 @@ Item {
                                 MenuSeparator {}
                                 MenuItem { text: "Delete Profile"; onTriggered: window.confirmDeleteProfile(modelData.id) }
                             }
-                            MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; z: 2; onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); profileMenu.popup(window, point.x, point.y) } }
+                            MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; z: 2; onClicked: function(mouse) { var point = mapToItem(window, mouse.x, mouse.y); window.popupContextMenu(profileMenu, point.x, point.y) } }
                         }
                     }
                     RowLayout {
                         Button { text: "+ New profile"; Layout.fillWidth: true; onClicked: window.createProfile() }
                         Button { text: "Import"; onClicked: window.importProfileArchive() }
                     }
-                    ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Config Editor"
-                        onClicked: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson }
-                        contentItem: RowLayout { spacing: 10; Text { text: "</>"; color: textMuted; font.pixelSize: 12 } Text { text: "Config Editor"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
-                    }
-                    ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Core Manager"
-                        onClicked: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) }
-                        contentItem: RowLayout { spacing: 10; Text { text: "▦"; color: textMuted; font.pixelSize: 15 } Text { text: "Core Manager"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
-                    }
+                    SidebarNavItem { label: "Config Editor"; glyph: "</>"; active: pageName === "Config Editor"; onActivated: { pageName = "Config Editor"; configEditorSelectedInstance = coreDeck.selectedInstanceId || (coreDeck.instances.length ? coreDeck.instances[0].id : ""); coreDeck.openPageFromUi(8); coreDeck.openConfigEditorFromUi(configEditorSelectedInstance, configEditorSelectedMode); configEditorText = coreDeck.configEditorJson } }
+                    SidebarNavItem { label: "Core Manager"; glyph: "▦"; active: pageName === "Core Manager"; onActivated: { pageName = "Core Manager"; coreDeck.openPageFromUi(4) } }
                     Label { text: "APP"; color: textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1.0; Layout.leftMargin: 12; Layout.topMargin: 10 }
-                    ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Settings"
-                        onClicked: { pageName = "Settings"; coreDeck.openPageFromUi(7) }
-                        contentItem: RowLayout { spacing: 10; Text { text: "☷"; color: textMuted; font.pixelSize: 15 } Text { text: "Settings"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
-                    }
-                    ItemDelegate {
-                        Layout.fillWidth: true; height: 38; highlighted: pageName === "Appearance"
-                        onClicked: { pageName = "Appearance"; coreDeck.openPageFromUi(9) }
-                        contentItem: RowLayout { spacing: 10; Text { text: "◐"; color: pageName === "Appearance" ? accent : textMuted; font.pixelSize: 16 } Text { text: "Appearance"; color: textPrimary; font.pixelSize: 13 } }
-                        background: Rectangle { radius: 8; color: highlighted ? (lightTheme ? accentSoft : accentSoft) : "transparent"; border.color: highlighted ? accent : "transparent" }
-                    }
+                    SidebarNavItem { label: "Settings"; glyph: "☷"; active: pageName === "Settings"; onActivated: { pageName = "Settings"; coreDeck.openPageFromUi(7) } }
+                    SidebarNavItem { label: "Appearance"; glyph: "◐"; active: pageName === "Appearance"; onActivated: { pageName = "Appearance"; coreDeck.openPageFromUi(9) } }
                     Item { Layout.fillHeight: true }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -860,7 +837,7 @@ Item {
                                     onClicked: function(mouse) {
                                         if (mouse.button === Qt.RightButton) {
                                             var point = mapToItem(window, mouse.x, mouse.y)
-                                            profileCardMenu.popup(window, point.x, point.y)
+                                            window.popupContextMenu(profileCardMenu, point.x, point.y)
                                         } else {
                                             coreDeck.openProfileFromUi(modelData.id)
                                             profileTab = "Manual"
@@ -869,7 +846,7 @@ Item {
                                     }
                                 }
                                 Menu {
-                                    popupType: Popup.Item
+                                    popupType: Popup.Window
                                     id: profileCardMenu
                                     MenuItem { text: "Open Profile"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); profileTab = "Manual"; profileSearchText = "" } }
                                     MenuItem { text: "Rename Profile"; onTriggered: window.renameProfile(modelData.id) }
@@ -925,7 +902,7 @@ Item {
                                     text: "⋯"
                                     onClicked: {
                                         var point = mapToItem(window, width, height)
-                                        profileContextMenu.popup(window, point.x, point.y)
+                                        window.popupContextMenu(profileContextMenu, point.x, point.y)
                                     }
                                 }
                             }
@@ -1014,7 +991,7 @@ Item {
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
                                         ToolButton { visible: modelData.pinned; text: "↓"; onClicked: window.movePinnedServer(modelData.id, 1) }
-                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(window, width, height); serverMenu.popup(window, point.x, point.y) } }
+                                        ToolButton { text: "⋯"; onClicked: { var point = mapToItem(window, width, height); window.popupContextMenu(serverMenu, point.x, point.y) } }
                                     }
                                     MouseArea {
                                         id: serverMouse
@@ -1025,12 +1002,12 @@ Item {
                                         onClicked: function(mouse) {
                                             if (mouse.button === Qt.RightButton) {
                                                 var point = mapToItem(window, mouse.x, mouse.y)
-                                                serverMenu.popup(window, point.x, point.y)
+                                                window.popupContextMenu(serverMenu, point.x, point.y)
                                             }
                                         }
                                     }
                                     Menu {
-                                popupType: Popup.Item
+                                popupType: Popup.Window
                                         id: serverMenu
                                         MenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
                                         MenuItem { text: "Duplicate server"; enabled: !modelData.subscription; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
@@ -1041,7 +1018,7 @@ Item {
                                         }
                                         MenuItem { text: modelData.pinned ? "Unpin server" : "Pin server"; onTriggered: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         Menu {
-                                    popupType: Popup.Item
+                                    popupType: Popup.Window
                                     id: assignServerToInstanceMenu
                                     title: "Assign to Instance"
                                     property string sourceProfileId: coreDeck.selectedProfileId
@@ -1064,7 +1041,7 @@ Item {
                                         MenuItem { text: "Move up"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, -1) }
                                         MenuItem { text: "Move down"; onTriggered: coreDeck.moveServerFromUi(coreDeck.selectedProfileId, modelData.id, 1) }
                                         Menu {
-                                            popupType: Popup.Item
+                                            popupType: Popup.Window
                                             id: moveServerToProfileMenu
                                             title: "Move to profile"
                                             enabled: !modelData.subscription && !modelData.chain && !modelData.hasDialerRoute && !modelData.isChainDependency && !modelData.isDialerDependency && !modelData.isAssignedToInstance
@@ -1160,7 +1137,7 @@ Item {
                         }
                     }
                     Menu {
-                                popupType: Popup.Item
+                                popupType: Popup.Window
                         id: profileContextMenu
                         MenuItem { text: "Rename profile"; onTriggered: window.renameProfile(coreDeck.selectedProfileId) }
                         MenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }

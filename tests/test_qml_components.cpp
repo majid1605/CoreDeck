@@ -116,6 +116,18 @@ private slots:
                  qPrintable(component.errorString()));
     }
 
+    void sidebarNavItemCanBeCreated() {
+        QQmlEngine engine;
+        QQmlComponent component(&engine, qmlFile(QStringLiteral("SidebarNavItem.qml")));
+        QVERIFY2(component.status() == QQmlComponent::Ready, qPrintable(component.errorString()));
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object != nullptr, qPrintable(component.errorString()));
+        object->setProperty("label", QStringLiteral("Dashboard"));
+        object->setProperty("active", true);
+        QCOMPARE(object->property("label").toString(), QStringLiteral("Dashboard"));
+        QVERIFY(object->property("active").toBool());
+    }
+
     void instanceCardCanBeCreated() {
         QQmlEngine engine;
         QQmlComponent component(&engine, qmlFile(QStringLiteral("InstanceCard.qml")));

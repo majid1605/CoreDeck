@@ -109,6 +109,7 @@ qt_add_qml_module(coredeck
     VERSION 1.0
     QML_FILES
         src/ui/qml/Main.qml
+        src/ui/qml/SidebarNavItem.qml
         src/ui/qml/InstanceCard.qml
         src/ui/qml/InstanceContextMenu.qml
         src/ui/qml/ChainBuilderDialog.qml
