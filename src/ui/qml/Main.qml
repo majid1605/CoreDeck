@@ -519,6 +519,12 @@ Item {
                             InstanceContextCoreDeckMenu { menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                 id: instanceSidebarMenu
                                 instanceData: modelData
+                                menuSurface: card
+                                menuBorder: borderStrong
+                                menuText: textPrimary
+                                menuMuted: textMuted
+                                menuHover: accentSoft
+                                menuAccent: accent
                                 onOpenRequested: { pageName = "Dashboard"; coreDeck.openPageFromUi(0); coreDeck.selectInstanceFromUi(modelData.id) }
                                 onAddServerRequested: { coreDeck.openProfileFromUi(modelData.profileId); pageName = "Profile"; serverEditorDialog.openForCreate() }
                                 onStartRequested: coreDeck.startInstanceFromUi(modelData.id)

@@ -190,6 +190,12 @@ Rectangle {
     InstanceContextMenu {
         id: contextMenu
         instanceData: root.instanceData
+        menuSurface: root.cardColor
+        menuBorder: root.borderColor
+        menuText: root.primaryText
+        menuMuted: root.secondaryText
+        menuHover: root.neutralSoftColor
+        menuAccent: root.accentColor
         onOpenRequested: root.focusRequested()
         onAddServerRequested: root.addServerRequested()
         onStartRequested: root.startRequested()
