@@ -12,6 +12,7 @@ Popup {
     property color menuAccent: "#5B8CFF"
     property color menuDanger: "#F26D6D"
     property string title: ""
+    property var parentMenu: null
 
     default property alias menuContent: menuColumn.data
 
@@ -46,6 +47,7 @@ Popup {
         property color menuHover: root.menuHover
         property color menuAccent: root.menuAccent
         property color menuDanger: root.menuDanger
+        property var ownerMenu: root
     }
 
     function openAt(item, localX, localY) {
