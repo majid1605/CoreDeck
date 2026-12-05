@@ -6,18 +6,23 @@ Dialog {
     id: root
     modal: true
     anchors.centerIn: Overlay.overlay
-    width: Math.min(760, parent ? parent.width - 40 : 760)
-    height: Math.min(620, parent ? parent.height - 40 : 620)
+    property real uiScaleFactor: 1
+    property int cardRadius: 12
+    property string codeFontFamily: "monospace"
+    width: Math.min(760 * uiScaleFactor, parent ? parent.width - 40 : 760 * uiScaleFactor)
+    height: Math.min(620 * uiScaleFactor, parent ? parent.height - 40 : 620 * uiScaleFactor)
     title: "Import servers"
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
-    readonly property color surface: lightTheme ? "#FFFFFF" : "#12161D"
-    readonly property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
-    readonly property color borderColor: lightTheme ? "#E1E5EB" : "#222934"
-    readonly property color primaryText: lightTheme ? "#12161D" : "#E6EAF0"
-    readonly property color mutedText: lightTheme ? "#5E6875" : "#8B95A3"
+    readonly property bool navyTheme: coreDeck.currentTheme === "midnight-navy"
+    readonly property bool oledTheme: coreDeck.currentTheme === "oled-black"
+    readonly property color surface: navyTheme ? "#18263F" : (oledTheme ? "#0D0D0F" : (lightTheme ? "#FFFFFF" : "#12161D"))
+    readonly property color surface2: navyTheme ? "#1E2D49" : (oledTheme ? "#141418" : (lightTheme ? "#F0F2F5" : "#171C24"))
+    readonly property color borderColor: navyTheme ? "#2A3A57" : (oledTheme ? "#1F1F24" : (lightTheme ? "#E1E5EB" : "#222934"))
+    readonly property color primaryText: navyTheme ? "#E8EEF8" : (oledTheme ? "#F2F2F2" : (lightTheme ? "#12161D" : "#E6EAF0"))
+    readonly property color mutedText: navyTheme ? "#94A3BB" : (oledTheme ? "#8E8E96" : (lightTheme ? "#5E6875" : "#8B95A3"))
     property string resultText: ""
 
-    background: Rectangle { color: root.surface; border.color: root.borderColor; radius: 16 }
+    background: Rectangle { color: root.surface; border.color: root.borderColor; radius: root.cardRadius }
     contentItem: ColumnLayout {
         spacing: 12
         ColumnLayout {
@@ -33,7 +38,7 @@ Dialog {
             wrapMode: TextEdit.NoWrap
             selectByMouse: true
             color: root.primaryText
-            font.family: "monospace"
+            font.family: root.codeFontFamily
             font.pixelSize: 12
             background: Rectangle { color: root.surface2; border.color: root.borderColor; radius: 8 }
         }

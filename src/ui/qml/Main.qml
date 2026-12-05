@@ -3175,8 +3175,8 @@ Item {
         }
     }
     LocalHopDialog { id: localHopPopup }
-    ImportServersDialog { id: importServersDialog }
-    ServerEditorDialog { id: serverEditorDialog; localHopDialog: localHopPopup; onImportRequested: Qt.callLater(function() { importServersDialog.openForCreate() }) }
+    ImportServersDialog { id: importServersDialog; codeFontFamily: window.codeFontFamily; uiScaleFactor: window.uiScaleFactor; cardRadius: window.cardRadius }
+    ServerEditorDialog { id: serverEditorDialog; localHopDialog: localHopPopup; codeFontFamily: window.codeFontFamily; uiScaleFactor: window.uiScaleFactor; cardRadius: window.cardRadius; onImportRequested: Qt.callLater(function() { importServersDialog.openForCreate() }) }
     Connections {
         target: coreDeck
         function onUiDataChanged() {

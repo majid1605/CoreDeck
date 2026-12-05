@@ -6,14 +6,19 @@ Dialog {
     id: root
     modal: true
     anchors.centerIn: Overlay.overlay
-    width: Math.min(920, parent ? parent.width - 40 : 920)
-    height: Math.min(820, parent ? parent.height - 40 : 820)
+    property real uiScaleFactor: 1
+    property int cardRadius: 12
+    property string codeFontFamily: "monospace"
+    width: Math.min(920 * uiScaleFactor, parent ? parent.width - 40 : 920 * uiScaleFactor)
+    height: Math.min(820 * uiScaleFactor, parent ? parent.height - 40 : 820 * uiScaleFactor)
     title: editingServerId.length ? "Edit server" : (currentStep === 1 ? "Add server" : (chainType ? "New chain" : "New " + protocol.toUpperCase() + " server"))
     signal importRequested()
     property string protocol: "vless"
     property string editingServerId: ""
     property var localHopDialog: null
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
+    readonly property bool navyTheme: coreDeck.currentTheme === "midnight-navy"
+    readonly property bool oledTheme: coreDeck.currentTheme === "oled-black"
     property bool showRawJson: false
     property var settingsModel: []
     property var selectedHops: []
@@ -21,12 +26,12 @@ Dialog {
     readonly property bool chainType: protocol === "chain"
     readonly property bool chainStepVisible: chainType ? currentStep === 2 : currentStep === 3
     property string chainMode: "Direct"
-    readonly property color surface: lightTheme ? "#FFFFFF" : "#12161D"
-    readonly property color surface2: lightTheme ? "#F0F2F5" : "#171C24"
-    readonly property color borderColor: lightTheme ? "#E1E5EB" : "#222934"
-    readonly property color primaryText: lightTheme ? "#12161D" : "#E6EAF0"
-    readonly property color secondaryText: lightTheme ? "#3B4350" : "#B4BCC8"
-    readonly property color mutedText: lightTheme ? "#5E6875" : "#8B95A3"
+    readonly property color surface: navyTheme ? "#18263F" : (oledTheme ? "#0D0D0F" : (lightTheme ? "#FFFFFF" : "#12161D"))
+    readonly property color surface2: navyTheme ? "#1E2D49" : (oledTheme ? "#141418" : (lightTheme ? "#F0F2F5" : "#171C24"))
+    readonly property color borderColor: navyTheme ? "#2A3A57" : (oledTheme ? "#1F1F24" : (lightTheme ? "#E1E5EB" : "#222934"))
+    readonly property color primaryText: navyTheme ? "#E8EEF8" : (oledTheme ? "#F2F2F2" : (lightTheme ? "#12161D" : "#E6EAF0"))
+    readonly property color secondaryText: navyTheme ? "#C0CBDD" : (oledTheme ? "#B8B8C0" : (lightTheme ? "#3B4350" : "#B4BCC8"))
+    readonly property color mutedText: navyTheme ? "#94A3BB" : (oledTheme ? "#8E8E96" : (lightTheme ? "#5E6875" : "#8B95A3"))
     readonly property color accent: {
         if (coreDeck.currentAccent === "teal") return lightTheme ? "#0E8577" : "#22B8A6"
         if (coreDeck.currentAccent === "violet") return lightTheme ? "#6A4BD8" : "#9B7BFF"
@@ -34,7 +39,7 @@ Dialog {
         if (coreDeck.currentAccent === "rose") return lightTheme ? "#C23A61" : "#F06A8D"
         return lightTheme ? "#2F6BEF" : "#5B8CFF"
     }
-    readonly property color onAccent: lightTheme ? "#FFFFFF" : "#0B0E13"
+    readonly property color onAccent: lightTheme ? "#FFFFFF" : (oledTheme ? "#000000" : (navyTheme ? "#0F1A2B" : "#0B0E13"))
     readonly property color accentSoft: {
         if (coreDeck.currentAccent === "teal") return lightTheme ? "#E3F6F3" : "#12332F"
         if (coreDeck.currentAccent === "violet") return lightTheme ? "#F0EBFF" : "#29213F"
@@ -43,9 +48,9 @@ Dialog {
         return lightTheme ? "#EAF0FF" : "#1B2740"
     }
     readonly property color warn: lightTheme ? "#A15C00" : "#F5A524"
-    readonly property color warnSoft: lightTheme ? "#FFF3DF" : "#332817"
+    readonly property color warnSoft: navyTheme ? "#3A2D1C" : (oledTheme ? "#2C2113" : (lightTheme ? "#FFF3DF" : "#332817"))
     readonly property color danger: lightTheme ? "#C9302C" : "#F26D6D"
-    readonly property color codeSurface: lightTheme ? "#F7F8FA" : "#0A0D12"
+    readonly property color codeSurface: navyTheme ? "#0F1A2B" : (oledTheme ? "#000000" : (lightTheme ? "#F7F8FA" : "#0A0D12"))
 
     function templateFor(type) {
         switch (type) {
@@ -209,7 +214,7 @@ Dialog {
         open()
     }
 
-    background: Rectangle { color: root.surface; border.color: root.borderColor; radius: 16 }
+    background: Rectangle { color: root.surface; border.color: root.borderColor; radius: root.cardRadius }
     header: ColumnLayout {
         spacing: 12
         RowLayout {
@@ -423,7 +428,7 @@ Dialog {
                     Label { text: "UUID"; color: root.secondaryText; font.pixelSize: 11 }
                     RowLayout {
                         Layout.fillWidth: true
-                        TextField { id: vlessUuidField; Layout.fillWidth: true; text: root.settingValue("user", ""); font.family: "monospace"; placeholderText: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"; onEditingFinished: root.updateSetting("user", text) }
+                        TextField { id: vlessUuidField; Layout.fillWidth: true; text: root.settingValue("user", ""); font.family: root.codeFontFamily; placeholderText: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"; onEditingFinished: root.updateSetting("user", text) }
                         Button { text: "Generate"; onClicked: { vlessUuidField.text = Qt.createUuid().toString().replace("{", "").replace("}", ""); root.updateSetting("user", vlessUuidField.text) } }
                     }
                 }
@@ -618,7 +623,7 @@ Dialog {
                 Layout.preferredHeight: 180
                 selectByMouse: true
                 wrapMode: TextEdit.NoWrap
-                font.family: "monospace"
+                font.family: root.codeFontFamily
                 font.pixelSize: 11
                 color: root.primaryText
                 background: Rectangle { color: root.codeSurface; border.color: root.borderColor; radius: 8 }
@@ -779,7 +784,7 @@ Dialog {
                                     var hop = coreDeck.selectedProfileServers.find(function(server) { return server.id === modelData })
                                     return hop ? hop.protocol + " · " + hop.address + ":" + hop.port : "Unavailable"
                                 }
-                                color: root.mutedText; font.family: "monospace"; font.pixelSize: 9
+                                color: root.mutedText; font.family: root.codeFontFamily; font.pixelSize: 9
                             }
                         }
                         ToolButton { text: "↑"; enabled: index > 0; onClicked: root.moveHop(index, -1) }

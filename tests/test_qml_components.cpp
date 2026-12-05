@@ -367,6 +367,20 @@ private slots:
         QVERIFY(source.contains(QStringLiteral("root.instanceData.serverAddress")));
         QVERIFY(source.contains(QStringLiteral("root.instanceData.serverPort")));
     }
+    void editorDialogsInheritThemeFontScaleAndRadius() {
+        QFile serverFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ServerEditorDialog.qml"));
+        QVERIFY(serverFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString serverSource = QString::fromUtf8(serverFile.readAll());
+        QVERIFY(serverSource.contains(QStringLiteral("property string codeFontFamily")));
+        QVERIFY(serverSource.contains(QStringLiteral("readonly property bool navyTheme")));
+        QVERIFY(serverSource.contains(QStringLiteral("radius: root.cardRadius")));
+        QFile importFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ImportServersDialog.qml"));
+        QVERIFY(importFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString importSource = QString::fromUtf8(importFile.readAll());
+        QVERIFY(importSource.contains(QStringLiteral("property real uiScaleFactor")));
+        QVERIFY(importSource.contains(QStringLiteral("font.family: root.codeFontFamily")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)
