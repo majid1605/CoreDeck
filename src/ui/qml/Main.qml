@@ -751,7 +751,7 @@ Item {
                                             Layout.fillWidth: true
                                             spacing: 3
                                             Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
-                                            Text { text: modelData.address + ":" + modelData.port; color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
+                                            Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: "monospace"; font.pixelSize: 10 }
                                         }
                                         Rectangle {
                                             radius: 5; color: surface2; border.color: line
@@ -887,7 +887,7 @@ Item {
                                             ColumnLayout {
                                                 Layout.fillWidth: true; spacing: 3
                                                 Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; font.bold: true }
-                                                Text { text: modelData.address + ":" + modelData.port; color: textMuted; font.family: "monospace"; font.pixelSize: 9 }
+                                                Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: "monospace"; font.pixelSize: 9 }
                                             }
                                             Text { text: modelData.protocol; color: accent; font.pixelSize: 9 }
                                             ToolButton { text: "Test"; onClicked: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id) }
