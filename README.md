@@ -6,7 +6,7 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 
 - C++20 backend, Qt 6.8+ Quick/QML presentation (Qt Widgets retained only for native integration), CMake and SQLite persistence.
 - Multiple Instances with independent ports, Start/Stop/Restart and Start All/Stop All.
-- Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS and NaiveProxy), per-Profile server lists, and standalone Profile archives. Profile archives include server/Proxy Chain dependencies; subscription sources are omitted and managed server entries import as manual servers.
+- Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS and NaiveProxy), per-Profile server lists, direct-server JSON clipboard copy/paste, and standalone Profile archives. Routed servers and Proxy Chains use dependency-aware archives; Profile archives include all server dependencies, omit subscription sources, and import managed server entries as manual servers.
 - HTTP(S) subscription add/edit/remove, refresh, automatic interval refresh, and transactional server replacement.
 - Xray configuration generation, ordered Proxy Chain builder with dependency-safe import/export, DNS/routing JSON editor and validated raw JSON overrides. sing-box Hysteria2 includes validated port hopping ranges and hop intervals.
 - sing-box runtime adapter for Hysteria2, TUIC, AnyTLS, NaiveProxy and userspace WireGuard Endpoint, including ordered multi-hop chains. The installed sing-box binary performs a real `sing-box check` before launch; NaiveProxy availability depends on the selected sing-box build.
