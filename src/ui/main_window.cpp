@@ -5069,6 +5069,13 @@ bool MainWindow::saveChainFromUi(const QString& name, const QVariantList& ordere
     chain.profileId = profileId;
     chain.name = chainName;
     chain.protocol = QStringLiteral("chain");
+    chain.address = QStringLiteral("chain");
+    chain.port = 1;
+    if (editingId.isNull()) {
+        int nextOrder = 0;
+        for (const auto& server : available) nextOrder = qMax(nextOrder, server.sortOrder + 1);
+        chain.sortOrder = nextOrder;
+    }
     chain.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"), serverIds}}).toJson(QJsonDocument::Compact));
     QList<Server> candidates = available;
     if (!editingId.isNull()) {
