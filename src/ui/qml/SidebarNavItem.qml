@@ -7,6 +7,7 @@ ItemDelegate {
     property string label: ""
     property string glyph: ""
     property bool active: false
+    property bool compact: false
     property color accentColor: "#5B8CFF"
     property color accentBackground: "#1B2740"
     property color hoverBackground: "#171C24"
@@ -23,6 +24,9 @@ ItemDelegate {
     highlighted: active
     hoverEnabled: true
     onClicked: activated()
+    ToolTip.visible: control.hovered && control.compact
+    ToolTip.text: control.label
+    ToolTip.delay: 450
 
     background: Rectangle {
         radius: 8
@@ -43,17 +47,19 @@ ItemDelegate {
     }
 
     contentItem: RowLayout {
-        spacing: 10
-        Item { width: 5 }
+        spacing: control.compact ? 0 : 10
+        Item { width: control.compact ? 0 : 5 }
         Text {
             text: control.glyph
             color: control.active ? control.accentColor : control.mutedText
             font.pixelSize: 16
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
-            Layout.preferredWidth: 18
+            Layout.preferredWidth: control.compact ? 0 : 18
+            Layout.fillWidth: control.compact
         }
         Text {
+            visible: !control.compact
             text: control.label
             color: control.primaryText
             font.pixelSize: 13
@@ -62,13 +68,13 @@ ItemDelegate {
             Layout.fillWidth: true
         }
         Text {
-            visible: control.badgeText.length > 0
+            visible: !control.compact && control.badgeText.length > 0
             text: control.badgeText
             color: control.active ? control.accentColor : control.mutedText
             font.pixelSize: 11
         }
         Text {
-            visible: control.expandable
+            visible: !control.compact && control.expandable
             text: control.expanded ? "⌄" : "›"
             color: control.mutedText
             font.pixelSize: 15
