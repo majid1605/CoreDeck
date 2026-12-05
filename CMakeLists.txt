@@ -27,8 +27,8 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Sql Network Test Quick QuickControls2)
-# Keep QML module resources under the stable :/qt/qml/<URI>/ prefix used by QQuickView.
+find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets Sql Network Test Quick Qml QuickControls2)
+# Keep QML module resources under the stable :/qt/qml/<URI>/ prefix used by QQmlApplicationEngine.
 qt_policy(SET QTP0001 NEW)
 # Wayland shell integrations are separate Qt plugins. Load the optional module
 # when present so the deployment tool can import and bundle xdg-shell alongside
@@ -83,7 +83,7 @@ qt_add_executable(coredeck
     src/core/core_release_manager.h
     src/core/core_release_manager.cpp
 )
-target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(coredeck PRIVATE coredeck_domain Qt6::Widgets Qt6::Quick Qt6::Qml Qt6::QuickControls2)
 
 set_source_files_properties(
     src/ui/qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml
@@ -121,7 +121,7 @@ qt_add_qml_module(coredeck
 
 # The QML module is linked into the executable as a static plugin on portable
 # builds. Import it explicitly so its compiled resources (including Main.qml)
-# are registered before QQuickView loads qrc:/qt/qml/CoreDeck/Main.qml.
+# are registered before QQmlApplicationEngine loads qrc:/qt/qml/CoreDeck/Main.qml.
 qt_import_qml_plugins(coredeck)
 
 # The application loads the SQLite driver and platform integration dynamically.
