@@ -433,7 +433,7 @@ Item {
                             onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
                             onTestRequested: coreDeck.testServerFromUi(instanceData.profileId, instanceData.serverId)
                             onEditRequested: window.editInstance(instanceData.id)
-                            onAddServerRequested: { coreDeck.openProfileFromUi(instanceData.profileId); pageName = "Profile"; serverTypeDialog.open() }
+                            onAddServerRequested: { coreDeck.openProfileFromUi(instanceData.profileId); pageName = "Profile"; serverEditorDialog.openForCreate() }
                             onDuplicateRequested: coreDeck.duplicateInstanceFromUi(instanceData.id)
                             onRemoveRequested: window.confirmDeleteInstance(instanceData.id)
                             onAutoStartRequested: coreDeck.toggleInstanceAutoStartFromUi(instanceData.id)
@@ -654,7 +654,7 @@ Item {
                                 }
                                 Button { text: "Paste link(s)"; onClicked: coreDeck.pasteServersFromUi() }
                                 Button { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
-                                Button { text: "+ Add server"; highlighted: true; onClicked: serverTypeDialog.open() }
+                                Button { text: "+ Add server"; highlighted: true; onClicked: serverEditorDialog.openForCreate() }
                             }
                             RowLayout {
                                 visible: profileTab === "Manual"
@@ -1639,14 +1639,6 @@ Item {
                         }
                     }
                 }
-    ServerTypeDialog {
-        id: serverTypeDialog
-        onTypeSelected: function(type) {
-            if (type === "chain") Qt.callLater(function() { serverEditorDialog.openForCreate("chain") })
-            else if (type === "import") Qt.callLater(function() { importServersDialog.openForCreate() })
-            else Qt.callLater(function() { serverEditorDialog.openForCreate(type) })
-        }
-    }
     Dialog {
         id: subscriptionEditorDialog
         modal: true
@@ -1909,7 +1901,7 @@ Item {
     }
     LocalHopDialog { id: localHopPopup }
     ImportServersDialog { id: importServersDialog }
-    ServerEditorDialog { id: serverEditorDialog; localHopDialog: localHopPopup }
+    ServerEditorDialog { id: serverEditorDialog; localHopDialog: localHopPopup; onImportRequested: Qt.callLater(function() { importServersDialog.openForCreate() }) }
     Connections {
         target: coreDeck
         function onUiDataChanged() {
