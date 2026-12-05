@@ -23,6 +23,7 @@ Item {
     CoreDeckMenu {
         id: submenuMenu
         title: root.title
+        parentMenu: root.parent ? root.parent.ownerMenu : null
         menuSurface: root.menuSurface
         menuBorder: root.menuBorder
         menuText: root.menuText
