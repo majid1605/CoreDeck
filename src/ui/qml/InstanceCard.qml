@@ -109,6 +109,17 @@ Rectangle {
             Text { text: root.instanceData.profile || "No profile assigned"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
             Text { text: "OUTBOUND"; color: root.secondaryText; font.pixelSize: 10 }
             Text { text: root.instanceData.server || "No server selected"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+            Text { text: "ENDPOINT"; color: root.secondaryText; font.pixelSize: 10 }
+            Text {
+                text: root.instanceData.serverAddress
+                    ? root.instanceData.serverAddress + ":" + root.instanceData.serverPort
+                    : (root.instanceData.server || "—")
+                color: root.primaryText
+                font.pixelSize: 10
+                font.family: root.monoFont
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+            }
             Text { text: "CHAIN"; color: root.secondaryText; font.pixelSize: 10 }
             Text { text: root.instanceData.chain || "Direct"; color: root.primaryText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
             Text { text: "PORTS"; color: root.secondaryText; font.pixelSize: 10 }

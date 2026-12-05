@@ -151,6 +151,15 @@ private slots:
     }
 
 
+    void instanceCardDisplaysConfiguredServerEndpoint() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/InstanceCard.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("text: \"ENDPOINT\"")));
+        QVERIFY(source.contains(QStringLiteral("root.instanceData.serverAddress")));
+        QVERIFY(source.contains(QStringLiteral("root.instanceData.serverPort")));
+    }
+
     void instanceContextMenuTracksRuntimeCapabilities() {
         QQmlEngine engine;
         QQmlComponent component(&engine, qmlFile(QStringLiteral("InstanceContextMenu.qml")));
