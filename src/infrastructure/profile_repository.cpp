@@ -575,6 +575,7 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
     const auto existingServers=servers(profileId);
     if(!lastError_.isEmpty())return false;
     QHash<QUuid,QUuid> mappedIds;
+    QSet<QUuid> mappedTargetIds;
     QSet<QString> usedNames;
     int nextOrder=0;int nextPinnedOrder=0;
     for(const auto& server:existingServers){
@@ -603,12 +604,12 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
         const QString address=definition.value(QStringLiteral("address")).toString();
         const quint16 port=static_cast<quint16>(definition.value(QStringLiteral("port")).toInt());
         auto match=std::find_if(existingServers.cbegin(),existingServers.cend(),[&](const Server& candidate){
-            if(!candidate.enabled||candidate.protocol.compare(protocol,Qt::CaseInsensitive)!=0||candidate.address!=address||candidate.port!=port)return false;
+            if(!candidate.enabled||mappedTargetIds.contains(candidate.id)||candidate.protocol.compare(protocol,Qt::CaseInsensitive)!=0||candidate.address!=address||candidate.port!=port)return false;
             QJsonParseError existingSettingsError;
             const auto existingSettings=QJsonDocument::fromJson(candidate.settingsJson.toUtf8(),&existingSettingsError);
             return existingSettingsError.error==QJsonParseError::NoError&&existingSettings.isObject()&&existingSettings.object()==settingsObject;
         });
-        if(match!=existingServers.cend()){mappedIds.insert(resolvedHop.id,match->id);continue;}
+        if(match!=existingServers.cend()){mappedIds.insert(resolvedHop.id,match->id);mappedTargetIds.insert(match->id);continue;}
         Server dependency;dependency.profileId=profileId;dependency.name=definition.value(QStringLiteral("name")).toString().trimmed();
         const QString baseName=dependency.name;int suffix=1;
         while(usedNames.contains(dependency.name.toCaseFolded()))dependency.name=QStringLiteral("%1 (Imported %2)").arg(baseName).arg(suffix++);
@@ -617,7 +618,7 @@ bool ProfileRepository::importChain(const QUuid& profileId,const QJsonDocument& 
         dependency.settingsJson=QString::fromUtf8(QJsonDocument(settingsObject).toJson(QJsonDocument::Compact));
         dependency.enabled=true;dependency.sortOrder=nextOrder++;
         if(!saveServer(dependency)){lastError_=QStringLiteral("Cannot import Chain dependency '%1': %2").arg(dependency.name,lastError_);return false;}
-        mappedIds.insert(resolvedHop.id,dependency.id);
+        mappedIds.insert(resolvedHop.id,dependency.id);mappedTargetIds.insert(dependency.id);
     }
     QJsonArray remappedIds;
     for(const auto& value:sourceIds){
