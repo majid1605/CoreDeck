@@ -109,7 +109,7 @@ Dialog {
         if (key === "obfsPassword" && settingValue("obfsType", "none") === "none") return false
         if (["sni", "fp", "allowInsecure", "alpn"].indexOf(key) >= 0) return security !== "none"
         if (["pbk", "sid", "spx"].indexOf(key) >= 0) return security === "reality"
-        if (key === "security" && ["vless", "vmess", "trojan"].indexOf(protocol) < 0) return false
+        if (key === "security" && ["vless", "vmess"].indexOf(protocol) < 0) return false
         return true
     }
     function settingValue(key, fallback) {
