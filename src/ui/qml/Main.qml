@@ -80,6 +80,15 @@ Item {
             return customThemeTokens.onAccent
         return pendingPalette.light ? "#FFFFFF" : (pendingTheme === "oled-black" ? "#000000" : (pendingTheme === "midnight-navy" ? "#0F1A2B" : "#0B0E13"))
     }
+    function previewAccentRing() {
+        if (pendingTheme === coreDeck.currentTheme && pendingAccent === coreDeck.currentAccent && customThemeTokens.accentRing)
+            return customThemeTokens.accentRing
+        if (pendingAccent === "teal") return pendingPalette.light ? "#590E8577" : "#5922B8A6"
+        if (pendingAccent === "violet") return pendingPalette.light ? "#596A4BD8" : "#599B7BFF"
+        if (pendingAccent === "amber") return pendingPalette.light ? "#59A15C00" : "#59F5A524"
+        if (pendingAccent === "rose") return pendingPalette.light ? "#59C23A61" : "#59F06A8D"
+        return pendingPalette.light ? "#592F6BEF" : "#595B8CFF"
+    }
     readonly property bool navyTheme: coreDeck.currentTheme === "midnight-navy"
     readonly property bool oledTheme: coreDeck.currentTheme === "oled-black"
     property bool lightTheme: coreDeck.currentTheme === "light" || coreDeck.currentTheme === "paper-light" || coreDeck.currentTheme === "sand-light" || (coreDeck.currentTheme === "system" && coreDeck.systemPrefersLight)
@@ -522,7 +531,7 @@ Item {
                 sunken: String(pendingPalette.sunken),
                 amber: String(pendingPalette.amber),
                 accentSoft: String(previewAccentSoft()),
-                accentRing: String(accentRing)
+                accentRing: String(previewAccentRing())
             }
         }, null, 2)
     }
@@ -2506,8 +2515,10 @@ Item {
                             highlighted: true
                             enabled: pendingTheme !== coreDeck.currentTheme || pendingAccent !== coreDeck.currentAccent
                             onClicked: {
-                                coreDeck.setThemeFromUi(pendingTheme)
-                                coreDeck.setAccentFromUi(pendingAccent)
+                                if (pendingTheme !== coreDeck.currentTheme)
+                                    coreDeck.setThemeFromUi(pendingTheme)
+                                if (pendingAccent !== coreDeck.currentAccent)
+                                    coreDeck.setAccentFromUi(pendingAccent)
                             }
                         }
                     }

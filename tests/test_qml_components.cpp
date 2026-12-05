@@ -432,6 +432,16 @@ private slots:
         QVERIFY(source.contains(QStringLiteral("background: String(pendingPalette.background)")));
     }
 
+    void appearanceApplyPreservesCustomSurfaceTokensWhenOnlyAccentChanges() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("if (pendingTheme !== coreDeck.currentTheme)")));
+        QVERIFY(source.contains(QStringLiteral("if (pendingAccent !== coreDeck.currentAccent)")));
+        QVERIFY(source.contains(QStringLiteral("function previewAccentRing()")));
+        QVERIFY(source.contains(QStringLiteral("accentRing: String(previewAccentRing())")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)
