@@ -41,7 +41,7 @@ Dialog {
         case "socks": return '{"user":"","password":""}'
         case "http": return '{"user":"","password":"","tls":false}'
         case "wireguard": return '{"privateKey":"","peerPublicKey":"","preSharedKey":"","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0, ::/0","keepalive":"25","mtu":"1408","reserved":""}'
-        case "hysteria2": return '{"password":"","sni":"","alpn":"h3","fp":"chrome","allowInsecure":false,"obfsType":"none","obfsPassword":"","upMbps":"50","downMbps":"200","portHoppingRange":""}'
+        case "hysteria2": return '{"password":"","sni":"","alpn":"h3","fp":"chrome","allowInsecure":false,"obfsType":"","obfsPassword":"","upMbps":"50","downMbps":"200","portHoppingRange":"","hopInterval":"30s"}'
         case "tuic": return '{"uuid":"","password":"","congestionControl":"bbr","udpRelayMode":"native","zeroRtt":false,"sni":"","fp":"chrome","allowInsecure":false}'
         case "shadowtls": return '{"shadowtlsVersion":"3","shadowtlsPassword":"","innerMethod":"2022-blake3-aes-128-gcm","innerPassword":"","sni":"","fp":"chrome","allowInsecure":false}'
         case "ssh": return '{"sshUser":"root","sshPassword":"","sshPrivateKeyPath":"","sshHostKey":""}'
@@ -106,7 +106,7 @@ Dialog {
         if ((key === "path" || key === "host") && ["ws", "httpupgrade", "xhttp"].indexOf(net) < 0) return false
         if (key === "serviceName" && net !== "grpc") return false
         if (key === "mode" && net !== "xhttp") return false
-        if (key === "obfsPassword" && settingValue("obfsType", "none") === "none") return false
+        if (key === "obfsPassword" && !settingValue("obfsType", "")) return false
         if (["sni", "fp", "allowInsecure", "alpn"].indexOf(key) >= 0) return security !== "none"
         if (["pbk", "sid", "spx"].indexOf(key) >= 0) return security === "reality"
         if (key === "security" && ["vless", "vmess"].indexOf(protocol) < 0) return false
@@ -536,9 +536,10 @@ Dialog {
                     rowSpacing: 10
                     ColumnLayout { Layout.fillWidth: true; Label { text: "Upload Mbps"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("upMbps", "50"); inputMethodHints: Qt.ImhDigitsOnly; onEditingFinished: root.updateSetting("upMbps", text) } }
                     ColumnLayout { Layout.fillWidth: true; Label { text: "Download Mbps"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("downMbps", "200"); inputMethodHints: Qt.ImhDigitsOnly; onEditingFinished: root.updateSetting("downMbps", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs"; color: root.secondaryText; font.pixelSize: 11 }; ComboBox { Layout.fillWidth: true; model: ["none", "salamander"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("obfsType", "none"))); onActivated: root.updateSetting("obfsType", currentText) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs password"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; enabled: root.settingValue("obfsType", "none") === "salamander"; text: root.settingValue("obfsPassword", ""); echoMode: TextInput.Password; placeholderText: "When obfs is on"; onEditingFinished: root.updateSetting("obfsPassword", text) } }
-                    ColumnLayout { Layout.fillWidth: true; Label { text: "Port hopping range"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("portHoppingRange", ""); placeholderText: "Optional, e.g. 20000-50000"; onEditingFinished: root.updateSetting("portHoppingRange", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs"; color: root.secondaryText; font.pixelSize: 11 }; ComboBox { Layout.fillWidth: true; model: ["none", "salamander"]; currentIndex: Math.max(0, model.indexOf(root.settingValue("obfsType", "") || "none")); onActivated: root.updateSetting("obfsType", currentText === "none" ? "" : currentText) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Obfs password"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; enabled: root.settingValue("obfsType", "") === "salamander"; text: root.settingValue("obfsPassword", ""); echoMode: TextInput.Password; placeholderText: "When obfs is on"; onEditingFinished: root.updateSetting("obfsPassword", text) } }
+                    ColumnLayout { Layout.fillWidth: true; Label { text: "Port hopping range"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("portHoppingRange", ""); placeholderText: "Optional: 20000-30000 or 20000:30000, 30001:40000"; onEditingFinished: root.updateSetting("portHoppingRange", text) } }
+                    ColumnLayout { Layout.fillWidth: true; visible: root.settingValue("portHoppingRange", "").length > 0; Label { text: "Hop interval"; color: root.secondaryText; font.pixelSize: 11 }; TextField { Layout.fillWidth: true; text: root.settingValue("hopInterval", "30s"); placeholderText: "30s"; onEditingFinished: root.updateSetting("hopInterval", text) } }
                 }
                 Label { text: "SECURITY"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
                 GridLayout {
