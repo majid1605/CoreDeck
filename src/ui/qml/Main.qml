@@ -213,6 +213,20 @@ Item {
         return accentText
     }
 
+    function instanceStateColor(state) {
+        if (state === "Running") return success
+        if (state === "Starting" || state === "Stopping") return warn
+        if (state === "Failed") return danger
+        return textMuted
+    }
+
+    function instanceStateSoftColor(state) {
+        if (state === "Running") return successSoft
+        if (state === "Starting" || state === "Stopping") return warningSoft
+        if (state === "Failed") return dangerSoft
+        return surface2
+    }
+
     function movePinnedServer(serverId, offset) {
         var ids = coreDeck.selectedProfileServers.filter(function(server) { return server.pinned }).map(function(server) { return server.id })
         var index = ids.indexOf(serverId)
@@ -1120,14 +1134,14 @@ Item {
                                         Text { text: modelData.name; color: textPrimary; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
                                         Rectangle {
                                             radius: 5
-                                            color: profileInstance(modelData.id) && profileInstance(modelData.id).running ? successSoft : surface2
-                                            border.color: profileInstance(modelData.id) && profileInstance(modelData.id).running ? success : line
+                                            color: profileInstance(modelData.id) ? window.instanceStateSoftColor(profileInstance(modelData.id).state) : surface2
+                                            border.color: profileInstance(modelData.id) ? window.instanceStateColor(profileInstance(modelData.id).state) : line
                                             Layout.preferredHeight: 20
                                             Layout.preferredWidth: 76
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: profileInstance(modelData.id) ? (profileInstance(modelData.id).running ? "RUNNING" : profileInstance(modelData.id).state.toUpperCase()) : "NO INSTANCE"
-                                                color: profileInstance(modelData.id) && profileInstance(modelData.id).running ? success : textMuted
+                                                color: profileInstance(modelData.id) ? window.instanceStateColor(profileInstance(modelData.id).state) : textMuted
                                                 font.pixelSize: 8
                                                 font.bold: true
                                             }

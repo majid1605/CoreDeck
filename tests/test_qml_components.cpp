@@ -253,6 +253,16 @@ private slots:
         QVERIFY(source.contains(QStringLiteral("serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id))")));
     }
 
+    void profileInstanceStatusUsesRunningWarningAndFailureTokens() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("function instanceStateColor(state)")));
+        QVERIFY(source.contains(QStringLiteral("if (state === \"Starting\" || state === \"Stopping\") return warn")));
+        QVERIFY(source.contains(QStringLiteral("if (state === \"Failed\") return danger")));
+        QVERIFY(source.contains(QStringLiteral("window.instanceStateSoftColor(profileInstance(modelData.id).state)")));
+    }
+
     void profileServersShowDialerRoutesAndProtocolColours() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
