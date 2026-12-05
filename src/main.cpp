@@ -2,9 +2,10 @@
 #include "infrastructure/storage_paths.h"
 #include <QApplication>
 #include <QDebug>
+#include <QQmlApplicationEngine>
 #include <QQmlContext>
-#include <QQuickView>
 #include <QUrl>
+#include <QWindow>
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -14,25 +15,19 @@ int main(int argc, char* argv[]) {
     coredeck::StoragePaths::configureSettings();
 
     coredeck::MainWindow backend;
-    QQuickView view;
-    backend.setQmlWindow(&view);
-    view.setTitle(QStringLiteral("CoreDeck — Multi-Instance Proxy Manager"));
-    view.setFlags(Qt::Window | Qt::FramelessWindowHint);
-    view.setMinimumSize(QSize(1100, 700));
-    view.resize(1440, 900);
-    view.setResizeMode(QQuickView::SizeRootObjectToView);
-    view.rootContext()->setContextProperty(QStringLiteral("coreDeck"), &backend);
-    view.setSource(QUrl(QStringLiteral("qrc:/qt/qml/CoreDeck/Main.qml")));
-    if (view.status() == QQuickView::Error) {
-        qCritical() << "CoreDeck QML interface failed to load:" << view.errors();
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("coreDeck"), &backend);
+    engine.load(QUrl(QStringLiteral("qrc:/qt/qml/CoreDeck/Main.qml")));
+    if (engine.rootObjects().isEmpty()) {
+        qCritical() << "CoreDeck QML interface failed to load.";
         return 1;
     }
-    QObject::connect(&view, &QQuickView::statusChanged, &view, [&view](QQuickView::Status status) {
-        if (status == QQuickView::Error) {
-            qCritical() << "CoreDeck QML interface failed:" << view.errors();
-            QCoreApplication::quit();
-        }
-    });
-    view.show();
+
+    auto* window = qobject_cast<QWindow*>(engine.rootObjects().constFirst());
+    if (!window) {
+        qCritical() << "CoreDeck QML root is not a top-level window.";
+        return 1;
+    }
+    backend.setQmlWindow(window);
     return app.exec();
 }
