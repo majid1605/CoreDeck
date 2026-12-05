@@ -749,7 +749,7 @@ Item {
                         visible: compactSidebar
                         Layout.fillWidth: true
                         compact: true
-                        accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                        accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                         primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                         label: "Focused instance"; iconName: "focus"
                         onActivated: { pageName = "Instances"; coreDeck.openPageFromUi(1) }
@@ -784,7 +784,7 @@ Item {
                             }
                             SidebarNavItem {
                                 compact: compactSidebar
-                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                 primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                 label: "Dashboard"; iconName: "dashboard"
                                 active: pageName === "Dashboard"
@@ -797,7 +797,7 @@ Item {
                                 SidebarNavItem {
                                     anchors.fill: parent
                                     compact: compactSidebar
-                                    accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                    accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                     primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                     label: "Instances"; iconName: "instances"
                                     active: pageName === "Instances"
@@ -899,7 +899,7 @@ Item {
 
                             SidebarNavItem {
                                 compact: compactSidebar
-                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                 primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                 label: "Traffic Monitor"; iconName: "traffic"
                                 active: pageName === "Traffic Monitor"
@@ -907,7 +907,7 @@ Item {
                             }
                             SidebarNavItem {
                                 compact: compactSidebar
-                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                 primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                 label: "Logs"; iconName: "logs"
                                 active: pageName === "Logs"
@@ -930,7 +930,7 @@ Item {
                                 implicitHeight: 38
                                 SidebarNavItem {
                                     anchors.fill: parent
-                                    accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                    accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                     primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                     label: "Profiles & Servers"; iconName: "profiles"
                                     active: pageName === "Profile"
@@ -1026,7 +1026,7 @@ Item {
 
                             SidebarNavItem {
                                 compact: compactSidebar
-                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                 primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                 label: "Config Editor"; iconName: "config"
                                 active: pageName === "Config Editor"
@@ -1040,7 +1040,7 @@ Item {
                             }
                             SidebarNavItem {
                                 compact: compactSidebar
-                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                 primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                 label: "Core Manager"; iconName: "cores"
                                 active: pageName === "Core Manager"
@@ -1060,7 +1060,7 @@ Item {
                             }
                             SidebarNavItem {
                                 compact: compactSidebar
-                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                 primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                 label: "Settings"; iconName: "settings"
                                 active: pageName === "Settings"
@@ -1068,7 +1068,7 @@ Item {
                             }
                             SidebarNavItem {
                                 compact: compactSidebar
-                                accentColor: accent; accentBackground: accentSoft; hoverBackground: surface2
+                                accentColor: accentText; accentBackground: accentSoft; hoverBackground: surface2
                                 primaryText: textPrimary; mutedText: textMuted; activeBorder: accentRing
                                 label: "Appearance"; iconName: "appearance"
                                 active: pageName === "Appearance"
