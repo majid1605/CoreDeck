@@ -333,7 +333,7 @@ Item {
         var menuHeight = Math.max(80, menu.implicitHeight || menu.height || 0)
         var px = Math.max(8, Math.min(x, window.width - menuWidth - 8))
         var py = Math.max(8, Math.min(y, window.height - menuHeight - 8))
-        menu.popup(window, px, py)
+        menu.popup(window, Qt.point(px, py))
     }
 
     function showAbout() { aboutDialog.open() }
