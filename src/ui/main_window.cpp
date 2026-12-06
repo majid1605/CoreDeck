@@ -4394,7 +4394,7 @@ void MainWindow::testAllServerLatencies(const QUuid& profileId){
 }
 void MainWindow::runNextServerLatency(){
     if(!latencyBatchActive_)return;
-    constexpr int maxConcurrentTcpTests=16;
+    constexpr int maxConcurrentTcpTests=32;
     while(!latencyQueue_.isEmpty()&&latencyActiveProbes_.size()<maxConcurrentTcpTests){
         const Server server=latencyQueue_.dequeue();
         auto* probe=new LatencyProbe(this);
@@ -4448,7 +4448,7 @@ void MainWindow::runNextServerLatency(){
             }
             QTimer::singleShot(0,this,[this]{runNextServerLatency();});
         });
-        probe->start(server.address,server.port,2500);
+        probe->start(server.address,server.port,2000);
     }
     if(latencyQueue_.isEmpty()&&latencyActiveProbes_.isEmpty()){
         latencyBatchActive_=false;
