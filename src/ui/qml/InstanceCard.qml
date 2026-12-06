@@ -189,7 +189,7 @@ Rectangle {
             Layout.fillWidth: true
             Text { text: "↓ " + Number(root.instanceData.downloadMbps || 0).toFixed(2) + " Mbit/s"; color: root.accentColor; font.pixelSize: 9 }
             Item { Layout.fillWidth: true }
-            Text { text: "↑ " + Number(root.instanceData.uploadMbps || 0).toFixed(2) + " Mbit/s"; color: root.uploadColor; font.pixelSize: 9 }
+            Text { text: root.instanceData.uploadMbps === undefined ? (root.instanceData.testStatus === "Uploading" ? "↑ Testing…" : "↑ —") : "↑ " + Number(root.instanceData.uploadMbps).toFixed(2) + " Mbit/s"; color: root.uploadColor; font.pixelSize: 9 }
         }
         Item { Layout.fillHeight: true }
         RowLayout {
