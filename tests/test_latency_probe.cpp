@@ -2,6 +2,7 @@
 #include <QTcpServer>
 #include <QSignalSpy>
 #include <QTest>
+#include <memory>
 using namespace coredeck;
 class LatencyProbeTests final:public QObject{
     Q_OBJECT
