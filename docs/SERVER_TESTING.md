@@ -10,7 +10,7 @@ For instance cards, tunnel reachability and download/upload speed are separate a
 
 ## Resource limits
 
-- TCP probes are capped at 16 concurrent sockets and use a 2.5-second timeout.
+- TCP probes are capped at 32 concurrent sockets and use a 2-second timeout.
 - Real-delay and server download tests run one temporary Core at a time. A second Core-validation process is not launched: the actual Core startup validates the generated configuration.
 - Temporary Core output is drained continuously and only the last 16 KiB is retained for diagnostics, preventing an unbounded QProcess output buffer.
 - Batch HTTP requests have a 15-second timeout and can be cancelled from the progress dialog.
