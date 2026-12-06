@@ -312,11 +312,13 @@ ApplicationWindow {
             if (mode === "TCP ping") { av = Number(a.pingMs); bv = Number(b.pingMs) }
             else if (mode === "Real delay") { av = Number(a.realLatencyMs); bv = Number(b.realLatencyMs) }
             else if (mode === "Download speed") { av = Number(a.downloadMbps); bv = Number(b.downloadMbps) }
+            else if (mode === "Last tested") { av = Number(a.lastTestedAt); bv = Number(b.lastTestedAt) }
             var aValid = isFinite(av) && av >= 0
             var bValid = isFinite(bv) && bv >= 0
             if (aValid !== bValid) return aValid ? -1 : 1
             if (!aValid) return Number(a.sortOrder || 0) - Number(b.sortOrder || 0)
-            return mode === "Download speed" ? bv - av : av - bv
+            if (mode === "Download speed" || mode === "Last tested") return bv - av
+            return av - bv
         })
         return items
     }
@@ -1590,7 +1592,7 @@ ApplicationWindow {
                                 Text { text: "SERVER"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.fillWidth: true }
                                 ComboBox {
                                     Layout.preferredWidth: 142
-                                    model: ["Manual order", "TCP ping", "Real delay", "Download speed"]
+                                    model: ["Manual order", "TCP ping", "Real delay", "Download speed", "Last tested"]
                                     currentIndex: model.indexOf(window.profileServerSortMode)
                                     onActivated: window.profileServerSortMode = currentText
                                 }
