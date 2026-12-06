@@ -4191,11 +4191,11 @@ void MainWindow::testSelectedTunnel(){
     dialog.exec();
 }
 
-void MainWindow::testAllServerTunnels(const QUuid& profileId){
+void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& serverId,const QString& mode){
     if(profileId.isNull()||!profileRepository_)return;
     const QList<Server> profileServers=profileRepository_->servers(profileId);
     QList<Server> servers;
-    for(const auto& server:profileServers)if(server.enabled)servers.append(server);
+    for(const auto& server:profileServers)if(server.enabled&&(serverId.isNull()||server.id==serverId))servers.append(server);
     if(servers.isEmpty()){QMessageBox::information(this,QStringLiteral("No enabled servers"),QStringLiteral("This Profile has no enabled servers to test."));return;}
     const auto ports=PortAllocator().findAvailable(registry_.all());
     if(!ports){QMessageBox::warning(this,QStringLiteral("No free ports"),QStringLiteral("Could not reserve a temporary SOCKS/HTTP port pair for batch tunnel testing."));return;}
@@ -4203,17 +4203,20 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
     if(!temporary.isValid()){QMessageBox::critical(this,QStringLiteral("Temporary storage error"),QStringLiteral("Could not create temporary test configuration storage."));return;}
     QSettings settings;
     bool urlAccepted=false;
-    const QString testUrl=QInputDialog::getText(this,QStringLiteral("Batch tunnel test URL"),
-        QStringLiteral("URL to request through each server's SOCKS5 tunnel:"),QLineEdit::Normal,
-        settings.value(QStringLiteral("tests/batchTunnelUrl"),QStringLiteral("https://www.cloudflare.com/cdn-cgi/trace")).toString(),&urlAccepted).trimmed();
+    const bool speedMode=mode.compare(QStringLiteral("speed"),Qt::CaseInsensitive)==0;
+    const QString settingsKey=speedMode?QStringLiteral("tests/batchSpeedUrl"):QStringLiteral("tests/batchTunnelUrl");
+    const QString defaultUrl=speedMode?QStringLiteral("https://speed.cloudflare.com/__down?bytes=10000000"):QStringLiteral("https://www.cloudflare.com/cdn-cgi/trace");
+    const QString testUrl=QInputDialog::getText(this,speedMode?QStringLiteral("Server download speed test"):QStringLiteral("Server real-delay test"),
+        speedMode?QStringLiteral("Download test URL through each server's SOCKS5 tunnel:"):QStringLiteral("URL used to measure real HTTP RTT through each server:"),
+        QLineEdit::Normal,settings.value(settingsKey,defaultUrl).toString(),&urlAccepted).trimmed();
     if(!urlAccepted)return;
     const QUrl target(testUrl);
     if(!target.isValid()||(target.scheme()!=QStringLiteral("http")&&target.scheme()!=QStringLiteral("https"))){
         QMessageBox::warning(this,QStringLiteral("Invalid test URL"),QStringLiteral("Batch tunnel test URL must use HTTP or HTTPS."));return;
     }
-    settings.setValue(QStringLiteral("tests/batchTunnelUrl"),testUrl);
+    settings.setValue(settingsKey,testUrl);
     QProgressDialog progress(QStringLiteral("Preparing batch tunnel test…"),QStringLiteral("Cancel"),0,servers.size(),this);
-    progress.setWindowTitle(QStringLiteral("Test all server tunnels"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setMinimumWidth(520);progress.show();
+    progress.setWindowTitle(speedMode?QStringLiteral("Test server download speed"):QStringLiteral("Test server real delay"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setMinimumWidth(520);progress.show();
     QStringList report;
     int passed=0,failed=0,completed=0;
     for(const auto& server:servers){
@@ -4300,15 +4303,30 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
         }else{
             QNetworkAccessManager manager;manager.setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy,QStringLiteral("127.0.0.1"),ports->socks));
             QNetworkRequest request(target);request.setRawHeader("User-Agent","CoreDeck-Tunnel-Test/1.0");
+            QElapsedTimer requestTimer;requestTimer.start();
             QNetworkReply* reply=manager.get(request);QEventLoop loop;QTimer timeout;
             timeout.setSingleShot(true);connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
             connect(&progress,&QProgressDialog::canceled,reply,&QNetworkReply::abort);
             connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(15000);loop.exec();
             const int httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const QString networkMessage=reply->errorString();
+            const QByteArray responseBody=reply->readAll();
+            const qint64 requestElapsed=qMax<qint64>(1,requestTimer.elapsed());
             reply->deleteLater();
-            if(httpStatus>=200&&httpStatus<500)outcome=QStringLiteral("HTTP %1 via SOCKS5").arg(httpStatus);
-            else outcome=QStringLiteral("REQUEST FAILED (HTTP status %1): %2").arg(httpStatus).arg(networkMessage);
+            if(httpStatus>=200&&httpStatus<300){
+                if(speedMode){
+                    const double mbps=(responseBody.size()*8.0)/(requestElapsed*1000.0);
+                    downloadSpeedsMbps_.insert(server.id,mbps);
+                    outcome=QStringLiteral("%1 Mbit/s download (%2 bytes / %3 ms)")
+                        .arg(mbps,0,'f',2).arg(responseBody.size()).arg(requestElapsed);
+                }else{
+                    realLatencyMs_.insert(server.id,requestElapsed);
+                    outcome=QStringLiteral("Real HTTP RTT: %1 ms (HTTP %2)").arg(requestElapsed).arg(httpStatus);
+                }
+            }else{
+                if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);
+                outcome=QStringLiteral("REQUEST FAILED (HTTP status %1): %2").arg(httpStatus).arg(networkMessage);
+            }
             QCoreApplication::processEvents();
         }
         if(core.state()!=QProcess::NotRunning){core.terminate();if(!core.waitForFinished(1500)){core.kill();core.waitForFinished(1500);}}
@@ -4319,7 +4337,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId){
     progress.setValue(servers.size());
     if(progress.wasCanceled())report.append(QStringLiteral("\nCancelled after %1 of %2 servers.").arg(completed).arg(servers.size()));
     report.prepend(QStringLiteral("Tunnel verification: %1 passed, %2 failed/skipped, %3 of %4 checked.\nURL: %5")
-        .arg(passed).arg(failed).arg(completed).arg(servers.size()).arg(testUrl));
+        .arg(speedMode?QStringLiteral("Download speed test"):QStringLiteral("Real HTTP delay test")).arg(passed).arg(failed).arg(completed).arg(servers.size()).arg(testUrl));
     QDialog resultDialog(this);resultDialog.setWindowTitle(QStringLiteral("Batch tunnel test results"));resultDialog.resize(760,560);
     auto* layout=new QVBoxLayout(&resultDialog);auto* output=new QPlainTextEdit(&resultDialog);output->setReadOnly(true);output->setPlainText(report.join(QLatin1Char('\n')));layout->addWidget(output);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Close,&resultDialog);auto* copy=buttons->addButton(QStringLiteral("Copy report"),QDialogButtonBox::ActionRole);layout->addWidget(buttons);
@@ -5466,8 +5484,11 @@ void MainWindow::copyServerToClipboardFromUi(const QString& profileValue, const 
     QApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
     statusBar()->showMessage(QStringLiteral("Copied '%1'. Paste it into another Profile to duplicate this direct Server.").arg(found->name), 5000);
 }
-void MainWindow::testServerFromUi(const QString& profileValue, const QString& serverValue) {
-    testServerLatency(QUuid(profileValue), QUuid(serverValue));
+void MainWindow::testServerFromUi(const QString& profileValue,const QString& serverValue,const QString& mode) {
+    const QUuid profileId(profileValue),serverId(serverValue);
+    if(mode.compare(QStringLiteral("tcp"),Qt::CaseInsensitive)==0)testServerLatency(profileId,serverId);
+    else if(mode.compare(QStringLiteral("real"),Qt::CaseInsensitive)==0||mode.compare(QStringLiteral("speed"),Qt::CaseInsensitive)==0)
+        testAllServerTunnels(profileId,serverId,mode);
 }
 void MainWindow::testInstanceFromUi(const QString& value) {
     runInstanceHttpTest(QUuid(value), false);
@@ -5957,7 +5978,7 @@ bool MainWindow::deleteProfileFromUi(const QString& value) {
     emit uiDataChanged();
     return true;
 }
-void MainWindow::testProfileFromUi(const QString& value) { testAllServerLatencies(QUuid(value)); }
+void MainWindow::testProfileFromUi(const QString& value,const QString& mode) {\n    const QUuid profileId(value);\n    if(mode.compare(QStringLiteral("tcp"),Qt::CaseInsensitive)==0)testAllServerLatencies(profileId);\n    else if(mode.compare(QStringLiteral("real"),Qt::CaseInsensitive)==0||mode.compare(QStringLiteral("speed"),Qt::CaseInsensitive)==0)testAllServerTunnels(profileId,{},mode);\n}
 void MainWindow::setQmlWindow(QWindow* window) { qmlWindow_ = window; }
 void MainWindow::startWindowDrag() { if (qmlWindow_) qmlWindow_->startSystemMove(); }
 void MainWindow::startWindowResize(int edge) {
