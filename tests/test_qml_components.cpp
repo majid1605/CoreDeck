@@ -232,6 +232,23 @@ private slots:
         QVERIFY(!cppSource.contains(QStringLiteral("QQuickView")));
     }
 
+    void instanceCardExposesSeparateTunnelAndSpeedTests() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/InstanceCard.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+        QVERIFY(source.contains(QStringLiteral("signal testRequested()")));
+        QVERIFY(source.contains(QStringLiteral("signal speedTestRequested()")));
+        QVERIFY(source.contains(QStringLiteral("text: \"Test tunnel\"")));
+        QVERIFY(source.contains(QStringLiteral("text: \"Speed test\"")));
+        QVERIFY(source.contains(QStringLiteral("root.instanceData.testMessage")));
+        QFile mainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString mainSource = QString::fromUtf8(mainFile.readAll());
+        QVERIFY(mainSource.contains(QStringLiteral("onTestRequested: coreDeck.testInstanceFromUi(instanceData.id)")));
+        QVERIFY(mainSource.contains(QStringLiteral("onSpeedTestRequested: coreDeck.speedTestFromUi(instanceData.id)")));
+        QVERIFY(!mainSource.contains(QStringLiteral("onTestRequested: coreDeck.testServerFromUi")));
+    }
+
     void addServerWizardOffersVisualProxyChainBuilder() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) +
                    QStringLiteral("/src/ui/qml/ServerEditorDialog.qml"));
