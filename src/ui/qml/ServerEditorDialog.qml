@@ -707,7 +707,7 @@ Dialog {
                                 anchors.centerIn: parent
                                 text: {
                                     var hop = coreDeck.selectedProfileServers.find(function(server) { return server.id === modelData })
-                                    return hop ? hop.name : "Missing hop"
+                                    return hop ? hop.address + ":" + hop.port : "Missing endpoint"
                                 }
                                 color: root.primaryText; font.pixelSize: 10
                             }
@@ -732,8 +732,8 @@ Dialog {
                 ComboBox {
                     id: hopSelector
                     Layout.fillWidth: true
-                    model: coreDeck.selectedProfileServers.filter(function(server) { return !server.chain && server.enabled && server.id !== root.editingServerId && root.selectedHops.indexOf(server.id) < 0 })
-                    textRole: "name"
+                    model: coreDeck.selectedProfileServers.filter(function(server) { return !server.chain && server.enabled && server.id !== root.editingServerId && root.selectedHops.indexOf(server.id) < 0 }).map(function(server) { return { id: server.id, endpoint: server.address + ":" + server.port } })
+                    textRole: "endpoint"
                     valueRole: "id"
                     enabled: root.chainType || (root.chainMode !== "Direct" && (root.chainMode !== "Through one server" || root.selectedHops.length === 0))
                 }
