@@ -1222,7 +1222,8 @@ ApplicationWindow {
                             onStartRequested: coreDeck.startInstanceFromUi(instanceData.id)
                             onStopRequested: coreDeck.stopInstanceFromUi(instanceData.id)
                             onRestartRequested: coreDeck.restartInstanceFromUi(instanceData.id)
-                            onTestRequested: coreDeck.testServerFromUi(instanceData.profileId, instanceData.serverId)
+                            onTestRequested: coreDeck.testInstanceFromUi(instanceData.id)
+                            onSpeedTestRequested: coreDeck.speedTestFromUi(instanceData.id)
                             onEditRequested: window.editInstance(instanceData.id)
                             onAddServerRequested: { coreDeck.openProfileFromUi(instanceData.profileId); pageName = "Profile"; serverEditorDialog.openForCreate() }
                             onDuplicateRequested: coreDeck.duplicateInstanceFromUi(instanceData.id)
