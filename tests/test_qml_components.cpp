@@ -257,6 +257,30 @@ private slots:
         QVERIFY(backendSource.contains(QStringLiteral("emit uiDataChanged();")));
     }
 
+    void serverTestsExposeIndependentModesAndMetricSorting() {
+        QFile qmlFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(qmlFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString qml = QString::fromUtf8(qmlFile.readAll());
+        QVERIFY(qml.contains(QStringLiteral("testProfileFromUi(coreDeck.selectedProfileId, \"tcp\")")));
+        QVERIFY(qml.contains(QStringLiteral("testProfileFromUi(coreDeck.selectedProfileId, \"real\")")));
+        QVERIFY(qml.contains(QStringLiteral("testProfileFromUi(coreDeck.selectedProfileId, \"speed\")")));
+        QVERIFY(qml.contains(QStringLiteral("testServerFromUi(coreDeck.selectedProfileId, modelData.id, \"tcp\")")));
+        QVERIFY(qml.contains(QStringLiteral("testServerFromUi(coreDeck.selectedProfileId, modelData.id, \"real\")")));
+        QVERIFY(qml.contains(QStringLiteral("testServerFromUi(coreDeck.selectedProfileId, modelData.id, \"speed\")")));
+        QVERIFY(qml.contains(QStringLiteral("function visibleProfileServers()")));
+        QVERIFY(qml.contains(QStringLiteral("Download speed")));
+        QVERIFY(qml.contains(QStringLiteral("Real delay")));
+
+        QFile backendFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/main_window.cpp"));
+        QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString backend = QString::fromUtf8(backendFile.readAll());
+        QVERIFY(backend.contains(QStringLiteral("maxConcurrentTcpTests=16")));
+        QVERIFY(backend.contains(QStringLiteral("probe->start(server.address,server.port,2500)")));
+        QVERIFY(backend.contains(QStringLiteral("realLatencyMs_.insert(server.id,requestElapsed)")));
+        QVERIFY(backend.contains(QStringLiteral("downloadSpeedsMbps_.insert(server.id,mbps)")));
+        QVERIFY(backend.contains(QStringLiteral("requestSucceeded")));
+    }
+
     void addServerWizardOffersVisualProxyChainBuilder() {
         QFile file(QStringLiteral(COREDECK_SOURCE_DIR) +
                    QStringLiteral("/src/ui/qml/ServerEditorDialog.qml"));
