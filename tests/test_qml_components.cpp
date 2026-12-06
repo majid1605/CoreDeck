@@ -275,7 +275,7 @@ private slots:
         QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString backend = QString::fromUtf8(backendFile.readAll());
         QVERIFY(backend.contains(QStringLiteral("maxConcurrentTcpTests=32")));
-        QVERIFY(backend.contains(QStringLiteral("probe->start(server.address,server.port,2500)")));
+        QVERIFY(backend.contains(QStringLiteral("probe->start(server.address,server.port,2000)")));
         QVERIFY(backend.contains(QStringLiteral("realLatencyMs_.insert(server.id,requestElapsed)")));
         QVERIFY(backend.contains(QStringLiteral("downloadSpeedsMbps_.insert(server.id,mbps)")));
         QVERIFY(backend.contains(QStringLiteral("requestSucceeded")));
