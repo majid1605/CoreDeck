@@ -276,8 +276,8 @@ private slots:
         const QString backend = QString::fromUtf8(backendFile.readAll());
         QVERIFY(backend.contains(QStringLiteral("maxConcurrentTcpTests=32")));
         QVERIFY(backend.contains(QStringLiteral("probe->start(server.address,server.port,2000)")));
-        QVERIFY(backend.contains(QStringLiteral("realLatencyMs_.insert(server.id,requestElapsed)")));
-        QVERIFY(backend.contains(QStringLiteral("downloadSpeedsMbps_.insert(server.id,mbps)")));
+        QVERIFY(backend.contains(QStringLiteral("realLatencyMs_.insert(id,static_cast<qint64>(metric))")));
+        QVERIFY(backend.contains(QStringLiteral("downloadSpeedsMbps_.insert(id,metric)")));
         QVERIFY(backend.contains(QStringLiteral("requestSucceeded")));
     }
 
@@ -697,7 +697,7 @@ private slots:
         QVERIFY(!batch.contains(QStringLiteral("QProgressDialog")));
         QVERIFY(!batch.contains(QStringLiteral("QCoreApplication::processEvents")));
         QVERIFY(batch.contains(QStringLiteral("serverTestThread_")));
-        QVERIFY(batch.contains(QStringLiteral("requestInterruption")));
+        QVERIFY(backend.contains(QStringLiteral("requestInterruption")));
     }
 
     void serverPickersShowFullConnectionAndPersistentTestDetails() {
@@ -745,8 +745,8 @@ private slots:
         QVERIFY(batchEnd > batchStart);
         const QString batch = backend.mid(batchStart, batchEnd - batchStart);
         QVERIFY(!batch.contains(QStringLiteral("QProcess check;")));
-        QVERIFY(batch.contains(QStringLiteral("auto receivedBytes=QSharedPointer<qint64>::create(0)")));
-        QVERIFY(batch.contains(QStringLiteral("maxCoreLogTailBytes = 16 * 1024")));
+        QVERIFY(batch.contains(QStringLiteral("qint64 receivedBytes=0")));
+        QVERIFY(batch.contains(QStringLiteral("maxCoreLogTailBytes=16*1024")));
         QVERIFY(batch.contains(QStringLiteral("coreLogTail.remove(0,coreLogTail.size()-maxCoreLogTailBytes)")));
         QVERIFY(backend.contains(QStringLiteral("maxConcurrentTcpTests=32")));
         QVERIFY(backend.contains(QStringLiteral("probe->start(server.address,server.port,2000)")));
