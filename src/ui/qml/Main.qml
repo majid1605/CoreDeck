@@ -149,6 +149,7 @@ ApplicationWindow {
     property bool profileServersVisible: true
     property string profileTab: "Manual"
     property string profileSearchText: ""
+    property string profileServerSortMode: "Manual order"
     property bool instancesExpanded: true
     property bool profilesExpanded: true
     readonly property bool compactSidebar: width / uiScaleFactor < 1100
@@ -294,6 +295,30 @@ ApplicationWindow {
         return coreDeck.instances.find(function(instance) {
             return instance.profileId === profileId
         }) || null
+    }
+
+    function visibleProfileServers() {
+        var items = coreDeck.selectedProfileServers.filter(function(server) {
+            return !server.subscription && (profileSearchText.length === 0 ||
+                server.name.toLowerCase().indexOf(profileSearchText.toLowerCase()) >= 0 ||
+                server.address.toLowerCase().indexOf(profileSearchText.toLowerCase()) >= 0)
+        })
+        var mode = profileServerSortMode
+        if (mode === "Manual order") return items
+        items.sort(function(a, b) {
+            if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1
+            if (a.pinned && b.pinned) return Number(a.pinnedOrder || 0) - Number(b.pinnedOrder || 0)
+            var av = -1, bv = -1
+            if (mode === "TCP ping") { av = Number(a.pingMs); bv = Number(b.pingMs) }
+            else if (mode === "Real delay") { av = Number(a.realLatencyMs); bv = Number(b.realLatencyMs) }
+            else if (mode === "Download speed") { av = Number(a.downloadMbps); bv = Number(b.downloadMbps) }
+            var aValid = isFinite(av) && av >= 0
+            var bValid = isFinite(bv) && bv >= 0
+            if (aValid !== bValid) return aValid ? -1 : 1
+            if (!aValid) return Number(a.sortOrder || 0) - Number(b.sortOrder || 0)
+            return mode === "Download speed" ? bv - av : av - bv
+        })
+        return items
     }
 
     function protocolAccent(protocolName) {
@@ -1405,7 +1430,12 @@ ApplicationWindow {
                                     CoreDeckMenuItem { text: "Duplicate Profile"; onTriggered: window.duplicateProfile(modelData.id) }
                                     CoreDeckMenuItem { text: "Import Proxy Chain…"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); window.importProxyChainArchive() } }
                                     CoreDeckMenuItem { text: "Paste servers from clipboard"; onTriggered: { coreDeck.openProfileFromUi(modelData.id); coreDeck.pasteServersFromUi() } }
-                                    CoreDeckMenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(modelData.id) }
+                                    CoreDeckSubmenu {
+                                        title: "Test all servers"
+                                        CoreDeckMenuItem { text: "TCP connect"; onTriggered: coreDeck.testProfileFromUi(modelData.id, "tcp") }
+                                        CoreDeckMenuItem { text: "Real HTTP delay"; onTriggered: coreDeck.testProfileFromUi(modelData.id, "real") }
+                                        CoreDeckMenuItem { text: "Download speed"; onTriggered: coreDeck.testProfileFromUi(modelData.id, "speed") }
+                                    }
                                     CoreDeckMenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(modelData.id) }
                                     CoreDeckMenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
                                     CoreDeckMenuSeparator {}
@@ -1546,7 +1576,9 @@ ApplicationWindow {
                                     onTextChanged: profileSearchText = text
                                 }
                                 Button { text: "Paste link(s)"; onClicked: coreDeck.pasteServersFromUi() }
-                                Button { text: "Test all"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+                                Button { text: "TCP test"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId, "tcp") }
+                                Button { text: "Real delay"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId, "real") }
+                                Button { text: "Speed test"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId, "speed") }
                                 Button { text: "+ Add server"; highlighted: true; onClicked: serverEditorDialog.openForCreate() }
                             }
                             RowLayout {
@@ -1556,6 +1588,12 @@ ApplicationWindow {
                                 Layout.rightMargin: 10
                                 spacing: 12
                                 Text { text: "SERVER"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.fillWidth: true }
+                                ComboBox {
+                                    Layout.preferredWidth: 142
+                                    model: ["Manual order", "TCP ping", "Real delay", "Download speed"]
+                                    currentIndex: model.indexOf(window.profileServerSortMode)
+                                    onActivated: window.profileServerSortMode = currentText
+                                }
                                 Text { text: "TYPE"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 74 }
                                 Text { text: "TRANSPORT · SECURITY"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 130 }
                                 Text { text: "CHAIN"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 110 }
@@ -1570,9 +1608,7 @@ ApplicationWindow {
                                 Layout.fillHeight: true
                                 clip: true
                                 spacing: 1
-                                model: coreDeck.selectedProfileServers.filter(function(server) {
-                                    return !server.subscription && (profileSearchText.length === 0 || server.name.toLowerCase().indexOf(profileSearchText.toLowerCase()) >= 0 || server.address.toLowerCase().indexOf(profileSearchText.toLowerCase()) >= 0)
-                                })
+                                model: window.visibleProfileServers()
                                 delegate: Rectangle {
                                     width: profileServerList.width
                                     height: 69
@@ -1642,6 +1678,13 @@ ApplicationWindow {
                                     CoreDeckMenu { popupLayer: windowPopupLayer; menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                                         id: serverMenu
                                         CoreDeckMenuItem { text: "Edit server"; onTriggered: { serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) } }
+                                        CoreDeckSubmenu {
+                                            menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent
+                                            title: "Test server"
+                                            CoreDeckMenuItem { text: "TCP connect"; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id, "tcp") }
+                                            CoreDeckMenuItem { text: "Real HTTP delay"; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id, "real") }
+                                            CoreDeckMenuItem { text: "Download speed"; onTriggered: coreDeck.testServerFromUi(coreDeck.selectedProfileId, modelData.id, "speed") }
+                                        }
                                         CoreDeckMenuItem { text: "Duplicate server"; enabled: !modelData.subscription; onTriggered: coreDeck.duplicateServerFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         CoreDeckMenuItem {
                                             text: modelData.enabled ? ((modelData.isChainDependency || modelData.isDialerDependency || modelData.isAssignedToInstance) ? "Disable server (in use)" : "Disable server") : "Enable server"
@@ -1788,7 +1831,12 @@ ApplicationWindow {
                         CoreDeckMenuItem { text: "Duplicate profile"; onTriggered: window.duplicateProfile(coreDeck.selectedProfileId) }
                         CoreDeckMenuItem { text: "Import Proxy Chain…"; onTriggered: window.importProxyChainArchive() }
                         CoreDeckMenuItem { text: "Paste servers from clipboard"; onTriggered: coreDeck.pasteServersFromUi() }
-                        CoreDeckMenuItem { text: "Test all servers"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId) }
+                        CoreDeckSubmenu {
+                            title: "Test all servers"
+                            CoreDeckMenuItem { text: "TCP connect"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId, "tcp") }
+                            CoreDeckMenuItem { text: "Real HTTP delay"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId, "real") }
+                            CoreDeckMenuItem { text: "Download speed"; onTriggered: coreDeck.testProfileFromUi(coreDeck.selectedProfileId, "speed") }
+                        }
         CoreDeckMenuItem { text: "Export Profile…"; onTriggered: window.exportProfileArchive(coreDeck.selectedProfileId) }
         CoreDeckMenuItem { text: "Import Profile…"; onTriggered: window.importProfileArchive() }
                         CoreDeckMenuSeparator {}
