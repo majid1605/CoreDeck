@@ -91,6 +91,8 @@ public:
     Q_INVOKABLE bool saveDnsRoutingFromUi(const QString& instanceId, const QString& dnsJson, const QString& routingJson);
     Q_INVOKABLE void editServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE int removeDuplicateServersFromUi(const QString& profileId);
+    Q_INVOKABLE int removeTestedInvalidServersFromUi(const QString& profileId);
     Q_INVOKABLE void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE bool duplicateServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE bool toggleServerEnabledFromUi(const QString& profileId, const QString& serverId);

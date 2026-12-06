@@ -108,7 +108,7 @@ Dialog {
             })
             delegate: Rectangle {
                 width: ListView.view.width
-                height: 42
+                height: 62
                 radius: 8
                 color: root.selectedHops.indexOf(modelData.id) >= 0 ? root.accentSoft : root.surface2
                 border.color: root.selectedHops.indexOf(modelData.id) >= 0 ? root.accent : root.borderColor
@@ -129,7 +129,9 @@ Dialog {
                     ColumnLayout {
                         spacing: 2
                         Layout.fillWidth: true
-                        Label { text: modelData.address + ":" + modelData.port; color: root.primaryText; font.family: "monospace"; font.pixelSize: 12; font.bold: true }
+                        Label { text: modelData.name + " · " + modelData.address + ":" + modelData.port; color: root.primaryText; font.family: "monospace"; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                        Label { text: modelData.protocol + " · " + modelData.transportDetails + " · TCP " + modelData.tcpResult + " · REAL " + modelData.realResult + " · SPEED " + modelData.speedResult; color: root.secondaryText; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
+                        Label { text: modelData.lastTestedLabel; color: root.mutedText; font.pixelSize: 8 }
                     }
                     Label { text: root.selectedHops.indexOf(modelData.id) >= 0 ? "SELECTED" : ""; color: root.accent; font.pixelSize: 9; font.bold: true }
                 }

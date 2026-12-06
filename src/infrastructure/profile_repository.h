@@ -22,6 +22,7 @@ public:
     bool duplicateProfile(const QUuid& sourceId,const QString& newName,Profile* duplicatedProfile = nullptr);
     bool removeProfile(const QUuid& profileId);
     bool saveServer(const Server& server);
+    bool saveServerTestResult(const QUuid& serverId, const QString& mode, bool success, const QString& result, double metric);
     bool removeServer(const QUuid& serverId);
     bool removeServers(const QList<QUuid>& serverIds);
     bool setServerPinned(const QUuid& serverId, bool pinned);

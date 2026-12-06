@@ -26,6 +26,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -4235,7 +4236,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
         progress.setValue(completed);QCoreApplication::processEvents();
         const ChainServerResolution resolution=resolveChainServers(profileServers,server);
         if(!resolution.ok()){
-            report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,resolution.error));++failed;++completed;continue;
+            report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,resolution.error));if(profileRepository_)profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),false,QStringLiteral("INVALID: ")+resolution.error,-1);++failed;++completed;continue;
         }
         const QList<Server> selectedServers=resolution.servers;
         bool xrayProtocol=false,singBoxProtocol=false,unsupportedProtocol=false;
@@ -4246,7 +4247,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
             if(xray)xrayProtocol=true;else if(singBox)singBoxProtocol=true;else unsupportedProtocol=true;
         }
         if(unsupportedProtocol||(xrayProtocol&&singBoxProtocol)||(!xrayProtocol&&!singBoxProtocol)){
-            report.append(QStringLiteral("SKIP  %1 — unsupported or mixed Core protocols in this route").arg(server.name));++failed;++completed;continue;
+            report.append(QStringLiteral("SKIP  %1 — unsupported or mixed Core protocols in this route").arg(server.name));if(profileRepository_)profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),false,QStringLiteral("INVALID: unsupported or mixed Core protocols"),-1);++failed;++completed;continue;
         }
         const bool useSingBox=singBoxProtocol;
         Instance probe;probe.name=QStringLiteral("CoreDeck batch tunnel test");probe.coreType=useSingBox?CoreType::SingBox:CoreType::Xray;
@@ -4257,7 +4258,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
         if(useSingBox){
             const QString testApiSecret=QUuid::createUuid().toString(QUuid::WithoutBraces)+QUuid::createUuid().toString(QUuid::WithoutBraces);
             const auto built=SingBoxConfigBuilder().build(probe,selectedServers,testApiSecret);
-            if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));++failed;++completed;continue;}
+            if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));if(profileRepository_)profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),false,QStringLiteral("INVALID: ")+built.error,-1);++failed;++completed;continue;}
             configBytes=built.document.toJson(QJsonDocument::Indented);
             const SingBoxAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
         }else{
@@ -4328,6 +4329,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
                 if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);
                 outcome=QStringLiteral("REQUEST FAILED (HTTP status %1): %2").arg(httpStatus).arg(networkMessage);
             }
+            if(profileRepository_) profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),requestSucceeded,outcome,requestSucceeded?(speedMode?downloadSpeedsMbps_.value(server.id):static_cast<double>(realLatencyMs_.value(server.id))):-1.0);
             emit uiDataChanged();
             QCoreApplication::processEvents();
         }
@@ -4423,6 +4425,7 @@ void MainWindow::runNextServerLatency(){
                 tcpLatencyMs_.remove(server.id);
                 latencyResults_.insert(server.id,QStringLiteral("Timeout"));
             }
+            if(profileRepository_) profileRepository_->saveServerTestResult(server.id,QStringLiteral("tcp"),success,latencyResults_.value(server.id),success?static_cast<double>(elapsed):-1.0);
             ++latencyCompleted_;
             emit uiDataChanged();
             const auto profileKey=latencyProfileId_.toString(QUuid::WithoutBraces);
@@ -5102,6 +5105,7 @@ QVariantList MainWindow::selectedProfileServers() const {
             for(const auto& value:settings.value(QStringLiteral("dialerServerIds")).toArray())dialerDependencies.insert(QUuid(value.toString()));
         }
     }
+    QHash<QUuid,QString> serverNames;serverNames.reserve(profileServers.size());for(const auto& candidate:profileServers)serverNames.insert(candidate.id,candidate.name);
     for (const auto& server : profileServers) {
         QVariantMap item;
         item.insert(QStringLiteral("id"), server.id.toString(QUuid::WithoutBraces));
@@ -5125,13 +5129,8 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("hasDialerRoute"), !dialerValue.isUndefined()&&(!dialerValue.isArray()||!dialerValue.toArray().isEmpty()));
         QStringList dialerRouteNames;
         for (const auto& hopValue : dialerValue.toArray()) {
-            const QUuid hopId(hopValue.toString());
-            for (const auto& hop : profileServers) {
-                if (hop.id == hopId) {
-                    dialerRouteNames.append(hop.name);
-                    break;
-                }
-            }
+            const QString hopName=serverNames.value(QUuid(hopValue.toString()));
+            if(!hopName.isEmpty())dialerRouteNames.append(hopName);
         }
         item.insert(QStringLiteral("dialerRoute"), dialerRouteNames.join(QStringLiteral(" → ")));
         const QString transport = protocolSettings.value(QStringLiteral("net")).toString(QStringLiteral("raw"));
@@ -5140,11 +5139,18 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("security"), security);
         item.insert(QStringLiteral("transportSecurity"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
             ? QStringLiteral("—") : transport + QStringLiteral(" · ") + security.toUpper());
-        item.insert(QStringLiteral("ping"), latencyResults_.value(server.id, QStringLiteral("—")));
-        item.insert(QStringLiteral("pingMs"), tcpLatencyMs_.value(server.id, -1));
-        item.insert(QStringLiteral("realLatencyMs"), realLatencyMs_.value(server.id, -1));
-        item.insert(QStringLiteral("downloadMbps"), downloadSpeedsMbps_.value(server.id, -1.0));
-        item.insert(QStringLiteral("lastTestedAt"), serverLastTestedAt_.value(server.id).toMSecsSinceEpoch());
+        const qint64 tcpMs=tcpLatencyMs_.value(server.id,server.tcpLatencyMs);
+        const qint64 realMs=realLatencyMs_.value(server.id,server.realLatencyMs);
+        const double speedMbps=downloadSpeedsMbps_.value(server.id,server.downloadSpeedMbps);
+        const QString tcpResult=latencyResults_.value(server.id,server.tcpTestResult);
+        item.insert(QStringLiteral("ping"),tcpResult);item.insert(QStringLiteral("pingMs"),tcpMs);item.insert(QStringLiteral("tcpResult"),tcpResult);
+        item.insert(QStringLiteral("realResult"),server.realTestResult);item.insert(QStringLiteral("speedResult"),server.speedTestResult);
+        item.insert(QStringLiteral("realLatencyMs"),realMs);item.insert(QStringLiteral("downloadMbps"),speedMbps);
+        const QDateTime storedTestTime=QDateTime::fromString(server.lastTestedAtUtc,Qt::ISODateWithMs);
+        const QDateTime lastTestTime=serverLastTestedAt_.value(server.id,storedTestTime);
+        item.insert(QStringLiteral("lastTestedAt"),lastTestTime.isValid()?lastTestTime.toMSecsSinceEpoch():0);
+        item.insert(QStringLiteral("lastTestedLabel"),lastTestTime.isValid()?lastTestTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")):QStringLiteral("Not tested"));
+        item.insert(QStringLiteral("selectorLabel"),server.name+QStringLiteral(" · ")+server.address+QStringLiteral(":")+QString::number(server.port)+QStringLiteral(" · ")+server.protocol.toUpper()+QStringLiteral(" · ")+transport+QStringLiteral("/")+security.toUpper()+QStringLiteral(" · TCP ")+tcpResult+QStringLiteral(" · RTT ")+(realMs>=0?QString::number(realMs)+QStringLiteral(" ms"):server.realTestResult)+QStringLiteral(" · ↓ ")+(speedMbps>=0?QString::number(speedMbps,'f',2)+QStringLiteral(" Mbps"):server.speedTestResult));
         result.append(item);
     }
     return result;
@@ -5215,6 +5221,46 @@ QVariantMap MainWindow::selectedInstanceData() const {
         }
     }
     return item;
+}
+int MainWindow::removeDuplicateServersFromUi(const QString& profileValue){
+    const QUuid profileId(profileValue);if(profileId.isNull()||!profileRepository_)return 0;
+    const auto servers=profileRepository_->servers(profileId);QSet<QUuid> protectedIds;
+    for(const auto& instance:registry_.all())if(instance.profileId==profileId){if(!instance.serverId.isNull())protectedIds.insert(instance.serverId);for(const auto& hop:instance.chainServerIds)protectedIds.insert(hop);}
+    for(const auto& server:servers){
+        const QJsonObject settings=QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+        const QString dependencyKey=server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0?QStringLiteral("serverIds"):QStringLiteral("dialerServerIds");
+        for(const auto& value:settings.value(dependencyKey).toArray())protectedIds.insert(QUuid(value.toString()));
+    }
+    QHash<QString,QUuid> fingerprints;QList<QUuid> removals;
+    for(const auto& server:servers){
+        const auto parsed=QJsonDocument::fromJson(server.settingsJson.toUtf8());
+        const QString normalizedSettings=parsed.isObject()?QString::fromUtf8(parsed.toJson(QJsonDocument::Compact)):server.settingsJson.trimmed();
+        const QString fingerprint=server.protocol.trimmed().toLower()+QLatin1Char('|')+server.address.trimmed().toLower()+QLatin1Char('|')+QString::number(server.port)+QLatin1Char('|')+normalizedSettings;
+        if(!fingerprints.contains(fingerprint)){fingerprints.insert(fingerprint,server.id);continue;}
+        if(!protectedIds.contains(server.id))removals.append(server.id);
+    }
+    if(removals.isEmpty())return 0;
+    if(!profileRepository_->removeServers(removals)){appendCoreDeckEvent(QStringLiteral("Duplicate cleanup failed: %1").arg(profileRepository_->lastError()));return 0;}
+    emit uiDataChanged();return removals.size();
+}
+int MainWindow::removeTestedInvalidServersFromUi(const QString& profileValue){
+    const QUuid profileId(profileValue);if(profileId.isNull()||!profileRepository_)return 0;
+    const auto servers=profileRepository_->servers(profileId);QList<QUuid> removals;QSet<QUuid> protectedIds;
+    for(const auto& instance:registry_.all())if(instance.profileId==profileId){if(!instance.serverId.isNull())protectedIds.insert(instance.serverId);for(const auto& hop:instance.chainServerIds)protectedIds.insert(hop);}
+    for(const auto& server:servers){
+        const QJsonObject settings=QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+        const QString dependencyKey=server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0?QStringLiteral("serverIds"):QStringLiteral("dialerServerIds");
+        for(const auto& value:settings.value(dependencyKey).toArray())protectedIds.insert(QUuid(value.toString()));
+    }
+    for(const auto& server:servers){
+        const QString result=server.realTestResult.trimmed();
+        const bool tested=!result.isEmpty()&&result!=QStringLiteral("—");
+        const bool invalid=tested&&(result.startsWith(QStringLiteral("INVALID:"),Qt::CaseInsensitive)||result.contains(QStringLiteral("REQUEST FAILED"),Qt::CaseInsensitive));
+        if(invalid&&!protectedIds.contains(server.id))removals.append(server.id);
+    }
+    if(removals.isEmpty())return 0;
+    if(!profileRepository_->removeServers(removals)){appendCoreDeckEvent(QStringLiteral("Invalid-server cleanup failed: %1").arg(profileRepository_->lastError()));return 0;}
+    emit uiDataChanged();return removals.size();
 }
 void MainWindow::editServerFromUi(const QString& profileValue, const QString& serverValue) {
     const QUuid profileId(profileValue), serverId(serverValue);

@@ -1,6 +1,7 @@
 #pragma once
 #include <QUuid>
 #include <QString>
+#include <QDateTime>
 namespace coredeck {
 struct Profile { QUuid id{QUuid::createUuid()}; QString name; };
 struct Server {
@@ -16,6 +17,13 @@ struct Server {
     int sortOrder{0};
     bool pinned{false};
     int pinnedOrder{0};
+    QString tcpTestResult{QStringLiteral("—")};
+    QString realTestResult{QStringLiteral("—")};
+    QString speedTestResult{QStringLiteral("—")};
+    qint64 tcpLatencyMs{-1};
+    qint64 realLatencyMs{-1};
+    double downloadSpeedMbps{-1.0};
+    QString lastTestedAtUtc;
 };
 struct Subscription {
     QUuid id{QUuid::createUuid()};

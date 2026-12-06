@@ -732,8 +732,8 @@ Dialog {
                 ComboBox {
                     id: hopSelector
                     Layout.fillWidth: true
-                    model: coreDeck.selectedProfileServers.filter(function(server) { return !server.chain && server.enabled && server.id !== root.editingServerId && root.selectedHops.indexOf(server.id) < 0 }).map(function(server) { return { id: server.id, endpoint: server.address + ":" + server.port } })
-                    textRole: "endpoint"
+                    model: coreDeck.selectedProfileServers.filter(function(server) { return !server.chain && server.enabled && server.id !== root.editingServerId && root.selectedHops.indexOf(server.id) < 0 }).map(function(server) { return { id: server.id, label: server.name + " · " + server.address + ":" + server.port + " · " + server.protocol + " · " + server.transportDetails + " · TCP " + server.tcpResult + " · REAL " + server.realResult + " · SPEED " + server.speedResult + " · " + server.lastTestedLabel } })
+                    textRole: "label"
                     valueRole: "id"
                     enabled: root.chainType || (root.chainMode !== "Direct" && (root.chainMode !== "Through one server" || root.selectedHops.length === 0))
                 }

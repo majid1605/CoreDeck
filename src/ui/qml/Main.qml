@@ -1581,6 +1581,8 @@ ApplicationWindow {
                                 Button { text: "TCP test"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId, "tcp") }
                                 Button { text: "Real delay"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId, "real") }
                                 Button { text: "Speed test"; onClicked: coreDeck.testProfileFromUi(coreDeck.selectedProfileId, "speed") }
+                                Button { text: "Remove duplicates"; onClicked: duplicateCleanupDialog.open() }
+                                Button { text: "Remove tested invalid"; onClicked: invalidCleanupDialog.open() }
                                 Button { text: "+ Add server"; highlighted: true; onClicked: serverEditorDialog.openForCreate() }
                             }
                             RowLayout {
@@ -1613,7 +1615,7 @@ ApplicationWindow {
                                 model: window.visibleProfileServers()
                                 delegate: Rectangle {
                                     width: profileServerList.width
-                                    height: 69
+                                    height: 84
                                     color: modelData.id === coreDeck.selectedInstanceData.serverId ? accentSoft : (serverMouse.containsMouse ? surface2 : "transparent")
                                     border.color: line
                                     MouseArea {
@@ -1641,8 +1643,9 @@ ApplicationWindow {
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 3
-                                            Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true }
-                                            Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 10 }
+                                            Text { text: modelData.name; color: textPrimary; font.pixelSize: 12; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 10; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                                            Text { text: modelData.protocol + " · " + modelData.transportDetails; color: textSecondary; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
                                         }
                                         Rectangle {
                                             radius: 5; color: surface2; border.color: line
@@ -1660,11 +1663,12 @@ ApplicationWindow {
                                             elide: Text.ElideRight
                                         }
                                         ColumnLayout {
-                                            Layout.preferredWidth: 108
+                                            Layout.preferredWidth: 150
                                             spacing: 1
-                                            Text { text: "TCP " + modelData.ping; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 9 }
-                                            Text { visible: Number(modelData.realLatencyMs) >= 0; text: "RTT " + modelData.realLatencyMs + " ms"; color: success; font.family: window.codeFontFamily; font.pixelSize: 9 }
-                                            Text { visible: Number(modelData.downloadMbps) >= 0; text: "↓ " + Number(modelData.downloadMbps).toFixed(2) + " Mbit/s"; color: accentText; font.family: window.codeFontFamily; font.pixelSize: 9 }
+                                            Text { text: "TCP " + modelData.tcpResult; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 9 }
+                                            Text { text: "REAL " + (Number(modelData.realLatencyMs) >= 0 ? modelData.realLatencyMs + " ms" : modelData.realResult); color: Number(modelData.realLatencyMs) >= 0 ? success : textMuted; font.family: window.codeFontFamily; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Text { text: "SPEED " + (Number(modelData.downloadMbps) >= 0 ? Number(modelData.downloadMbps).toFixed(2) + " Mbit/s" : modelData.speedResult); color: Number(modelData.downloadMbps) >= 0 ? accentText : textMuted; font.family: window.codeFontFamily; font.pixelSize: 9; elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Text { text: modelData.lastTestedLabel; color: textMuted; font.pixelSize: 8 }
                                         }
                                         ToolButton { text: "✎"; Accessible.name: "Edit server"; onClicked: serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) }
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
@@ -1832,6 +1836,30 @@ ApplicationWindow {
                                 }
                             }
                         }
+                    }
+                    Dialog {
+                        id: duplicateCleanupDialog
+                        modal: true
+                        title: "Remove duplicate servers"
+                        standardButtons: Dialog.Yes | Dialog.Cancel
+                        Label { text: "Remove exact duplicate connection configurations from this Profile? Servers currently used by an Instance or route will be preserved."; wrapMode: Text.WordWrap }
+                        onAccepted: { var removed = coreDeck.removeDuplicateServersFromUi(coreDeck.selectedProfileId); cleanupFeedbackDialog.message = removed + " duplicate server(s) removed. Referenced servers were preserved."; cleanupFeedbackDialog.open() }
+                    }
+                    Dialog {
+                        id: invalidCleanupDialog
+                        modal: true
+                        title: "Remove tested invalid servers"
+                        standardButtons: Dialog.Yes | Dialog.Cancel
+                        Label { text: "Remove servers with a definitive failure recorded by the latest Real HTTP test. TCP-only timeouts and untested servers are not removed."; wrapMode: Text.WordWrap }
+                        onAccepted: { var removed = coreDeck.removeTestedInvalidServersFromUi(coreDeck.selectedProfileId); cleanupFeedbackDialog.message = removed + " tested invalid server(s) removed. Referenced servers were preserved."; cleanupFeedbackDialog.open() }
+                    }
+                    Dialog {
+                        id: cleanupFeedbackDialog
+                        modal: true
+                        title: "Cleanup results"
+                        property string message: ""
+                        standardButtons: Dialog.Ok
+                        Label { text: cleanupFeedbackDialog.message; wrapMode: Text.WordWrap }
                     }
                     CoreDeckMenu { popupLayer: windowPopupLayer; menuSurface: card; menuBorder: borderStrong; menuText: textPrimary; menuMuted: textMuted; menuHover: accentSoft; menuAccent: accent;
                         id: profileContextMenu
@@ -2029,7 +2057,25 @@ ApplicationWindow {
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Text { text: "MAIN SERVER"; color: textMuted; font.pixelSize: 10; font.bold: true }
-                                        ComboBox { id: serverField; Layout.fillWidth: true; model: coreDeck.selectedProfileServers; textRole: "name"; valueRole: "id"; displayText: currentIndex >= 0 ? currentText : "No outbound selected"; enabled: true && profileField.currentIndex >= 0 }
+                                        ComboBox {
+                                            id: serverField
+                                            Layout.fillWidth: true
+                                            model: coreDeck.selectedProfileServers.filter(function(server) { return server.enabled })
+                                            textRole: "selectorLabel"; valueRole: "id"
+                                            displayText: currentIndex >= 0 ? currentText : "No outbound selected"
+                                            enabled: profileField.currentIndex >= 0
+                                            delegate: ItemDelegate {
+                                                width: serverField.width
+                                                contentItem: ColumnLayout {
+                                                    spacing: 2
+                                                    Text { text: modelData.name + " · " + modelData.address + ":" + modelData.port + " · " + modelData.protocol; color: textPrimary; font.pixelSize: 11; elide: Text.ElideRight }
+                                                    Text { text: modelData.transportDetails + " · TCP " + modelData.tcpResult + " · REAL " + modelData.realResult + " · SPEED " + modelData.speedResult; color: textMuted; font.pixelSize: 9; elide: Text.ElideRight }
+                                                    Text { text: modelData.lastTestedLabel; color: textMuted; font.pixelSize: 8 }
+                                                }
+                                                highlighted: serverField.highlightedIndex === index
+                                                onClicked: serverField.currentIndex = index
+                                            }
+                                        }
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true

@@ -35,6 +35,8 @@ bool ProfileRepository::initializeSchema(){
         QStringLiteral("CREATE TABLE IF NOT EXISTS servers (id TEXT PRIMARY KEY NOT NULL,profile_id TEXT NOT NULL,subscription_id TEXT NULL,name TEXT NOT NULL,protocol TEXT NOT NULL,address TEXT NOT NULL,port INTEGER NOT NULL CHECK(port BETWEEN 1 AND 65535),settings_json TEXT NOT NULL DEFAULT '{}',enabled INTEGER NOT NULL DEFAULT 1,sort_order INTEGER NOT NULL DEFAULT 0,is_pinned INTEGER NOT NULL DEFAULT 0,pinned_order INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(profile_id) REFERENCES profiles(id) ON DELETE CASCADE)"),
         QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_servers_profile_name ON servers(profile_id,name COLLATE NOCASE)"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_servers_profile_order ON servers(profile_id,sort_order)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS server_test_results (server_id TEXT NOT NULL,mode TEXT NOT NULL,status TEXT NOT NULL,result TEXT NOT NULL,metric REAL NOT NULL DEFAULT -1,tested_at_utc TEXT NOT NULL,PRIMARY KEY(server_id,mode),FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_server_test_results_recent ON server_test_results(server_id,tested_at_utc DESC)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS subscriptions (id TEXT PRIMARY KEY NOT NULL,profile_id TEXT NOT NULL,name TEXT NOT NULL,url TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,update_interval_minutes INTEGER NOT NULL DEFAULT 360 CHECK(update_interval_minutes BETWEEN 5 AND 10080),last_updated_utc TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(profile_id) REFERENCES profiles(id) ON DELETE CASCADE)"),
         QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_profile_url ON subscriptions(profile_id,url)")
     };
@@ -59,6 +61,9 @@ bool ProfileRepository::initializeSchema(){
     query.prepare(QStringLiteral("INSERT OR IGNORE INTO profile_schema_migrations(version,name) VALUES(3,:name)"));
     query.bindValue(QStringLiteral(":name"),QStringLiteral("pinned_servers_and_persistent_order"));
     if(!query.exec()){lastError_=query.lastError().text();return false;}
+    query.prepare(QStringLiteral("INSERT OR IGNORE INTO profile_schema_migrations(version,name) VALUES(4,:name)"));
+    query.bindValue(QStringLiteral(":name"),QStringLiteral("persistent_server_test_results"));
+    if(!query.exec()){lastError_=query.lastError().text();return false;}
     query.finish();
     if(!database_.commit()){lastError_=database_.lastError().text();return false;}
     transaction.committed=true;
@@ -69,9 +74,17 @@ QList<Profile> ProfileRepository::profiles()const{
     while(q.next()){Profile x;x.id=QUuid(q.value(0).toString());x.name=q.value(1).toString();result.append(x);}return result;
 }
 QList<Server> ProfileRepository::servers(const QUuid& profileId)const{
-    QList<Server> result;QSqlQuery q(database_);q.prepare(QStringLiteral("SELECT id,profile_id,subscription_id,name,protocol,address,port,settings_json,enabled,sort_order,is_pinned,pinned_order FROM servers WHERE profile_id=:profile ORDER BY is_pinned DESC,pinned_order,sort_order,name COLLATE NOCASE"));
+    QList<Server> result;QSqlQuery q(database_);
+    q.prepare(QStringLiteral("SELECT s.id,s.profile_id,s.subscription_id,s.name,s.protocol,s.address,s.port,s.settings_json,s.enabled,s.sort_order,s.is_pinned,s.pinned_order,COALESCE((SELECT result FROM server_test_results WHERE server_id=s.id AND mode='tcp'),'—'),COALESCE((SELECT metric FROM server_test_results WHERE server_id=s.id AND mode='tcp'),-1),COALESCE((SELECT result FROM server_test_results WHERE server_id=s.id AND mode='real'),'—'),COALESCE((SELECT metric FROM server_test_results WHERE server_id=s.id AND mode='real'),-1),COALESCE((SELECT result FROM server_test_results WHERE server_id=s.id AND mode='speed'),'—'),COALESCE((SELECT metric FROM server_test_results WHERE server_id=s.id AND mode='speed'),-1),COALESCE((SELECT MAX(tested_at_utc) FROM server_test_results WHERE server_id=s.id),'') FROM servers s WHERE s.profile_id=:profile ORDER BY s.is_pinned DESC,s.pinned_order,s.sort_order,s.name COLLATE NOCASE"));
     q.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));if(!q.exec()){lastError_=q.lastError().text();return result;}
-    while(q.next()){Server x;x.id=QUuid(q.value(0).toString());x.profileId=QUuid(q.value(1).toString());x.subscriptionId=QUuid(q.value(2).toString());x.name=q.value(3).toString();x.protocol=q.value(4).toString();x.address=q.value(5).toString();x.port=static_cast<quint16>(q.value(6).toUInt());x.settingsJson=q.value(7).toString();x.enabled=q.value(8).toBool();x.sortOrder=q.value(9).toInt();x.pinned=q.value(10).toBool();x.pinnedOrder=q.value(11).toInt();result.append(x);}return result;
+    while(q.next()){Server x;x.id=QUuid(q.value(0).toString());x.profileId=QUuid(q.value(1).toString());x.subscriptionId=QUuid(q.value(2).toString());x.name=q.value(3).toString();x.protocol=q.value(4).toString();x.address=q.value(5).toString();x.port=static_cast<quint16>(q.value(6).toUInt());x.settingsJson=q.value(7).toString();x.enabled=q.value(8).toBool();x.sortOrder=q.value(9).toInt();x.pinned=q.value(10).toBool();x.pinnedOrder=q.value(11).toInt();x.tcpTestResult=q.value(12).toString();x.tcpLatencyMs=q.value(13).toLongLong();x.realTestResult=q.value(14).toString();x.realLatencyMs=q.value(15).toLongLong();x.speedTestResult=q.value(16).toString();x.downloadSpeedMbps=q.value(17).toDouble();x.lastTestedAtUtc=q.value(18).toString();result.append(x);}return result;
+}
+bool ProfileRepository::saveServerTestResult(const QUuid& serverId,const QString& mode,bool success,const QString& result,double metric){
+    const QString normalizedMode=mode.trimmed().toLower();
+    if(serverId.isNull()||(normalizedMode!=QStringLiteral("tcp")&&normalizedMode!=QStringLiteral("real")&&normalizedMode!=QStringLiteral("speed"))){lastError_=QStringLiteral("Invalid server test result identity or mode.");return false;}
+    QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO server_test_results(server_id,mode,status,result,metric,tested_at_utc) VALUES(:server,:mode,:status,:result,:metric,:tested) ON CONFLICT(server_id,mode) DO UPDATE SET status=excluded.status,result=excluded.result,metric=excluded.metric,tested_at_utc=excluded.tested_at_utc"));
+    q.bindValue(QStringLiteral(":server"),serverId.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":mode"),normalizedMode);q.bindValue(QStringLiteral(":status"),success?QStringLiteral("success"):QStringLiteral("failed"));q.bindValue(QStringLiteral(":result"),result);q.bindValue(QStringLiteral(":metric"),metric);q.bindValue(QStringLiteral(":tested"),QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+    if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
 QList<Subscription> ProfileRepository::subscriptions(const QUuid& profileId)const{
     QList<Subscription> result;QSqlQuery q(database_);q.prepare(QStringLiteral("SELECT id,profile_id,name,url,enabled,update_interval_minutes,last_updated_utc FROM subscriptions WHERE profile_id=:profile ORDER BY name COLLATE NOCASE"));

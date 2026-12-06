@@ -678,7 +678,35 @@ private slots:
         QFile backendFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/main_window.cpp"));
         QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString backend = QString::fromUtf8(backendFile.readAll());
-        QVERIFY(backend.contains(QStringLiteral("serverLastTestedAt_.value(server.id).toMSecsSinceEpoch()")));
+        QVERIFY(backend.contains(QStringLiteral("serverLastTestedAt_.value(server.id,storedTestTime)")));
+    }
+
+    void serverPickersShowFullConnectionAndPersistentTestDetails() {
+        QFile mainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString mainQml = QString::fromUtf8(mainFile.readAll());
+        QVERIFY(mainQml.contains(QStringLiteral("textRole: \"selectorLabel\"")));
+        QVERIFY(mainQml.contains(QStringLiteral("Remove duplicates")));
+        QVERIFY(mainQml.contains(QStringLiteral("Remove tested invalid")));
+        QVERIFY(mainQml.contains(QStringLiteral("modelData.lastTestedLabel")));
+        QFile chainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ChainBuilderDialog.qml"));
+        QVERIFY(chainFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString chainQml = QString::fromUtf8(chainFile.readAll());
+        QVERIFY(chainQml.contains(QStringLiteral("modelData.tcpResult")));
+        QVERIFY(chainQml.contains(QStringLiteral("modelData.realResult")));
+        QVERIFY(chainQml.contains(QStringLiteral("modelData.speedResult")));
+        QFile editorFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ServerEditorDialog.qml"));
+        QVERIFY(editorFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString editorQml = QString::fromUtf8(editorFile.readAll());
+        QVERIFY(editorQml.contains(QStringLiteral("server.tcpResult")));
+        QVERIFY(editorQml.contains(QStringLiteral("server.lastTestedLabel")));
+        QFile backendFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/main_window.cpp"));
+        QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString backend = QString::fromUtf8(backendFile.readAll());
+        QVERIFY(backend.contains(QStringLiteral("serverNames.reserve(profileServers.size())")));
+        QVERIFY(backend.contains(QStringLiteral("removeDuplicateServersFromUi")));
+        QVERIFY(backend.contains(QStringLiteral("removeTestedInvalidServersFromUi")));
+        QVERIFY(backend.contains(QStringLiteral("saveServerTestResult")));
     }
 
     void chainEditPreservesExistingMetadataAndStreamsSpeedPayloads() {

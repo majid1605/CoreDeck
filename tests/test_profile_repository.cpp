@@ -71,7 +71,12 @@ private slots:
         QCOMPARE(repository.servers(duplicate.id).size(),6);
     }
 
-    void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),3);}
+    void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);}
+    void persistsIndependentServerTestResults(){
+        QTemporaryDir d;const QString path=d.filePath(QStringLiteral("tests.sqlite"));Profile profile;QUuid serverId;
+        {ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QVERIFY(repository.saveProfile(profile));Server server;server.profileId=profile.id;server.name=QStringLiteral("Persisted test node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("test.example.net");server.port=443;serverId=server.id;QVERIFY(repository.saveServer(server));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("tcp"),true,QStringLiteral("42 ms"),42));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("real"),false,QStringLiteral("HTTP 502"),-1));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("speed"),true,QStringLiteral("18.5 Mbit/s"),18.5));}
+        {ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));const auto servers=repository.servers(profile.id);QCOMPARE(servers.size(),1);QCOMPARE(servers.first().tcpTestResult,QStringLiteral("42 ms"));QCOMPARE(servers.first().tcpLatencyMs,42);QCOMPARE(servers.first().realTestResult,QStringLiteral("HTTP 502"));QCOMPARE(servers.first().downloadSpeedMbps,18.5);QVERIFY(!servers.first().lastTestedAtUtc.isEmpty());}
+    }
     void upgradesLegacyServerSubscriptionColumn(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("legacy-profile.sqlite"));
         const QString connection=QUuid::createUuid().toString(QUuid::WithoutBraces);const QString profileId=QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -84,7 +89,7 @@ private slots:
             q.bindValue(QStringLiteral(":id"),QUuid::createUuid().toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),profileId);QVERIFY(q.exec());db.close();
         }
         QSqlDatabase::removeDatabase(connection);
-        ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),3);
+        ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);
         const auto servers=repository.servers(QUuid(profileId));QCOMPARE(servers.size(),1);QCOMPARE(servers.first().name,QStringLiteral("Legacy node"));QVERIFY(servers.first().subscriptionId.isNull());
     }
     void restoresProfilesServersAndSubscriptionsAfterRestart(){
