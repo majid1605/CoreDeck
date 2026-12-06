@@ -190,7 +190,10 @@ install(TARGETS coredeck
 # Qt's official deployment script collects the Qt libraries, platform plugins,
 # and non-system runtime dependencies for the host platform.
 #
-qt_generate_deploy_app_script(
+# This is a QML application: the QML-aware deploy script is required to
+# scan imports such as QtQuick.Controls and copy their runtime modules/plugins.
+# The generic app script only deploys native runtime dependencies.
+qt_generate_deploy_qml_app_script(
     TARGET coredeck
     OUTPUT_SCRIPT coredeck_deploy_script
     NO_TRANSLATIONS
