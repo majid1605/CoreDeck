@@ -3,6 +3,7 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <memory>
+#include <vector>
 using namespace coredeck;
 class LatencyProbeTests final:public QObject{
     Q_OBJECT
@@ -17,13 +18,13 @@ private slots:
     void runsMultipleTcpProbesConcurrently(){
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost,0));
-        QList<std::unique_ptr<LatencyProbe>> probes;
-        QList<std::unique_ptr<QSignalSpy>> spies;
+        std::vector<std::unique_ptr<LatencyProbe>> probes;
+        std::vector<std::unique_ptr<QSignalSpy>> spies;
         for(int i=0;i<16;++i){
-            probes.append(std::make_unique<LatencyProbe>());
-            spies.append(std::make_unique<QSignalSpy>(probes.last().get(),&LatencyProbe::finished));
-            QVERIFY(spies.last()->isValid());
-            probes.last()->start(QStringLiteral("127.0.0.1"),server.serverPort(),2500);
+            probes.push_back(std::make_unique<LatencyProbe>());
+            spies.push_back(std::make_unique<QSignalSpy>(probes.back().get(),&LatencyProbe::finished));
+            QVERIFY(spies.back()->isValid());
+            probes.back()->start(QStringLiteral("127.0.0.1"),server.serverPort(),2500);
         }
         for(const auto& spy:spies)QTRY_COMPARE_WITH_TIMEOUT(spy->count(),1,3000);
         for(const auto& spy:spies)QVERIFY(spy->takeFirst().at(0).toBool());
