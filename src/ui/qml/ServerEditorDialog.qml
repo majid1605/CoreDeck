@@ -787,16 +787,9 @@ Dialog {
                             Label {
                                 text: {
                                     var hop = coreDeck.selectedProfileServers.find(function(server) { return server.id === modelData })
-                                    return hop ? hop.name : "Missing hop"
+                                    return hop ? hop.address + ":" + hop.port : "Missing endpoint"
                                 }
-                                color: root.primaryText; font.pixelSize: 11; font.bold: true
-                            }
-                            Label {
-                                text: {
-                                    var hop = coreDeck.selectedProfileServers.find(function(server) { return server.id === modelData })
-                                    return hop ? hop.protocol + " · " + hop.address + ":" + hop.port : "Unavailable"
-                                }
-                                color: root.mutedText; font.family: root.codeFontFamily; font.pixelSize: 9
+                                color: root.primaryText; font.family: root.codeFontFamily; font.pixelSize: 11; font.bold: true
                             }
                         }
                         ToolButton { text: "↑"; enabled: index > 0; onClicked: root.moveHop(index, -1) }
