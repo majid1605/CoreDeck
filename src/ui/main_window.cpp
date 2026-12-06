@@ -4215,6 +4215,8 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
         QMessageBox::warning(this,QStringLiteral("Invalid test URL"),QStringLiteral("Batch tunnel test URL must use HTTP or HTTPS."));return;
     }
     settings.setValue(settingsKey,testUrl);
+    for(const auto& server:servers){if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);}
+    emit uiDataChanged();
     QProgressDialog progress(QStringLiteral("Preparing batch tunnel test…"),QStringLiteral("Cancel"),0,servers.size(),this);
     progress.setWindowTitle(speedMode?QStringLiteral("Test server download speed"):QStringLiteral("Test server real delay"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setMinimumWidth(520);progress.show();
     QStringList report;
