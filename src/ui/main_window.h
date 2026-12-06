@@ -98,7 +98,7 @@ public:
     Q_INVOKABLE bool moveServerToProfileFromUi(const QString& profileId, const QString& serverId, const QString& targetProfileId);
     Q_INVOKABLE bool assignServerToInstanceFromUi(const QString& profileId, const QString& serverId, const QString& instanceId);
     Q_INVOKABLE void copyServerToClipboardFromUi(const QString& profileId, const QString& serverId);
-    Q_INVOKABLE void testServerFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void testServerFromUi(const QString& profileId, const QString& serverId, const QString& mode = QStringLiteral("tcp"));
     Q_INVOKABLE void testInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void speedTestFromUi(const QString& instanceId);
     Q_INVOKABLE bool saveChainFromUi(const QString& name, const QVariantList& orderedHopIds, const QString& chainId);
@@ -142,7 +142,7 @@ public:
     Q_INVOKABLE void renameProfileFromUi(const QString& id);
     Q_INVOKABLE void duplicateProfileFromUi(const QString& id);
     Q_INVOKABLE bool deleteProfileFromUi(const QString& id);
-    Q_INVOKABLE void testProfileFromUi(const QString& id);
+    Q_INVOKABLE void testProfileFromUi(const QString& id, const QString& mode = QStringLiteral("tcp"));
     Q_INVOKABLE void startWindowDrag();
     Q_INVOKABLE void startWindowResize(int edge);
     Q_INVOKABLE void minimizeWindow();
@@ -183,7 +183,7 @@ private:
     void testServerLatency(const QUuid& profileId,const QUuid& serverId);void testAllServerLatencies(const QUuid& profileId);void runNextServerLatency();
     void addSubscription();void editSelectedSubscription();void removeSelectedSubscription();void refreshSubscriptions();void refreshDueSubscriptions();void fetchSubscription(const Subscription&);void refreshProfileSubscriptions(const QUuid&);
     void manageCores();void saveChainFromPage();void importProxyChain();void exportProxyChain(const QUuid& profileId,const QUuid& chainId);
-    void testSelectedTunnel();void testAllServerTunnels(const QUuid& profileId);
+    void testSelectedTunnel();void testAllServerTunnels(const QUuid& profileId,const QUuid& serverId = {},const QString& mode = QStringLiteral("real"));
     void runInstanceHttpTest(const QUuid& instanceId, bool measureSpeed);
     void startSelectedInstance();void stopSelectedInstance();void restartSelectedInstance();void startAllInstances();void stopAllInstances();void buildChain(const QUuid& existingChainId = {});void viewSelectedInstanceLogs();void editRawConfig();void testSelectedLatency();
     bool startInstance(const QUuid& id,bool useCurrentSelection);
