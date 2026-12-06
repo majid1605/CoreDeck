@@ -686,7 +686,7 @@ private slots:
         QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString backend = QString::fromUtf8(backendFile.readAll());
         QVERIFY(backend.contains(QStringLiteral("chainSettings = existingSettings.object()")));
-        QVERIFY(backend.contains(QStringLiteral("chainSettings.insert(QStringLiteral(\\"serverIds\\"), serverIds)")));
+        QVERIFY(backend.contains(QStringLiteral("chainSettings.insert(QStringLiteral(\"serverIds\"), serverIds)")));
         QVERIFY(backend.contains(QStringLiteral("reply->readAll().size()")));
         QVERIFY(!backend.contains(QStringLiteral("const QByteArray responseBody=reply->readAll()")));
         const int batchStart = backend.indexOf(QStringLiteral("void MainWindow::testAllServerTunnels"));
