@@ -4270,27 +4270,8 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
             report.append(QStringLiteral("FAIL  %1 — cannot write temporary config: %2").arg(server.name,configFile.errorString()));++failed;++completed;continue;
         }
         configFile.close();
-        QProcess check;check.setProcessChannelMode(QProcess::MergedChannels);
-        check.start(executable,coreValidationArguments(probe.coreType,configPath));
-        const bool checkStarted=check.waitForStarted(3000);
-        bool checkFinished=false;
-        if(checkStarted){
-            QElapsedTimer validationTimer;validationTimer.start();
-            while(check.state()!=QProcess::NotRunning&&validationTimer.elapsed()<12000&&!progress.wasCanceled()){
-                check.waitForFinished(100);
-                QCoreApplication::processEvents();
-            }
-            checkFinished=check.state()==QProcess::NotRunning;
-        }
-        if(!checkStarted||!checkFinished||check.exitStatus()!=QProcess::NormalExit||check.exitCode()!=0||progress.wasCanceled()){
-            if(check.state()!=QProcess::NotRunning){check.kill();check.waitForFinished(1000);}
-            QString detail=QString::fromLocal8Bit(check.readAll()).trimmed();
-            if(detail.isEmpty())detail=progress.wasCanceled()?QStringLiteral("cancelled"):check.errorString();
-            report.append(QStringLiteral("%1  %2 — %3 config validation: %4")
-                .arg(progress.wasCanceled()?QStringLiteral("CANCEL"):QStringLiteral("FAIL"))
-                .arg(server.name).arg(coreTypeName(probe.coreType)).arg(detail));
-            ++failed;++completed;progress.setValue(completed);continue;
-        }
+        // Starting the test Core is itself the config validation. Running a separate
+        // validation process first doubled startup time and peak memory for every server.
         QProcess core;core.setProcessChannelMode(QProcess::MergedChannels);core.start(executable,arguments);
         if(!core.waitForStarted(3000)){
             report.append(QStringLiteral("FAIL  %1 — core did not start: %2").arg(server.name,core.errorString()));++failed;++completed;continue;
@@ -4310,22 +4291,25 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
             QNetworkAccessManager manager;manager.setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy,QStringLiteral("127.0.0.1"),ports->socks));
             QNetworkRequest request(target);request.setRawHeader("User-Agent","CoreDeck-Tunnel-Test/1.0");
             QElapsedTimer requestTimer;requestTimer.start();
-            QNetworkReply* reply=manager.get(request);QEventLoop loop;QTimer timeout;
+            QNetworkReply* reply=manager.get(request);
+            auto receivedBytes=QSharedPointer<qint64>::create(0);
+            connect(reply,&QIODevice::readyRead,&manager,[reply,receivedBytes]{*receivedBytes+=reply->readAll().size();});
+            QEventLoop loop;QTimer timeout;
             timeout.setSingleShot(true);connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
             connect(&progress,&QProgressDialog::canceled,reply,&QNetworkReply::abort);
             connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(15000);loop.exec();
+            *receivedBytes+=reply->readAll().size();
             const int httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const QString networkMessage=reply->errorString();
-            const QByteArray responseBody=reply->readAll();
             const qint64 requestElapsed=qMax<qint64>(1,requestTimer.elapsed());
             reply->deleteLater();
             if(httpStatus>=200&&httpStatus<300){
                 requestSucceeded=true;
                 if(speedMode){
-                    const double mbps=(responseBody.size()*8.0)/(requestElapsed*1000.0);
+                    const double mbps=(*receivedBytes*8.0)/(requestElapsed*1000.0);
                     downloadSpeedsMbps_.insert(server.id,mbps);
                     outcome=QStringLiteral("%1 Mbit/s download (%2 bytes / %3 ms)")
-                        .arg(mbps,0,'f',2).arg(responseBody.size()).arg(requestElapsed);
+                        .arg(mbps,0,'f',2).arg(*receivedBytes).arg(requestElapsed);
                 }else{
                     realLatencyMs_.insert(server.id,requestElapsed);
                     outcome=QStringLiteral("Real HTTP RTT: %1 ms (HTTP %2)").arg(requestElapsed).arg(httpStatus);
