@@ -5651,7 +5651,20 @@ bool MainWindow::saveChainFromUi(const QString& name, const QVariantList& ordere
         for (const auto& server : available) nextOrder = qMax(nextOrder, server.sortOrder + 1);
         chain.sortOrder = nextOrder;
     }
-    chain.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("serverIds"), serverIds}}).toJson(QJsonDocument::Compact));
+    QJsonObject chainSettings;
+    if (!chain.settingsJson.trimmed().isEmpty()) {
+        QJsonParseError settingsError;
+        const QJsonDocument existingSettings = QJsonDocument::fromJson(chain.settingsJson.toUtf8(), &settingsError);
+        if (settingsError.error != QJsonParseError::NoError || !existingSettings.isObject()) {
+            QMessageBox::warning(this, QStringLiteral("Proxy Chain"), QStringLiteral("Existing Chain metadata is malformed; refusing to overwrite it."));
+            return false;
+        }
+        chainSettings = existingSettings.object();
+    }
+    // Update only the ordered Hop IDs. Preserve all other Chain metadata so
+    // editing the route cannot silently discard profile/archive associations.
+    chainSettings.insert(QStringLiteral("serverIds"), serverIds);
+    chain.settingsJson = QString::fromUtf8(QJsonDocument(chainSettings).toJson(QJsonDocument::Compact));
     QList<Server> candidates = available;
     if (!editingId.isNull()) {
         candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
