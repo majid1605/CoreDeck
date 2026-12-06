@@ -514,7 +514,7 @@ ApplicationWindow {
         instanceNameField.text = data.name
         profileField.currentIndex = coreDeck.profiles.findIndex(function(profile) { return profile.id === data.profileId })
         coreDeck.selectProfileForInstanceFromUi(data.profileId)
-        serverField.currentIndex = coreDeck.selectedProfileServers.findIndex(function(server) { return server.id === data.serverId })
+        serverField.currentIndex = serverField.model.findIndex(function(server) { return server.id === data.serverId })
         coreField.currentIndex = data.core === "sing-box" ? 1 : 0
         socksPortField.text = String(data.socksPort)
         httpPortField.text = String(data.httpPort)
@@ -2069,12 +2069,12 @@ ApplicationWindow {
                                                 width: serverField.width
                                                 contentItem: ColumnLayout {
                                                     spacing: 2
-                                                    Text { text: modelData.name + " · " + modelData.address + ":" + modelData.port + " · " + modelData.protocol; color: textPrimary; font.pixelSize: 11; elide: Text.ElideRight }
-                                                    Text { text: modelData.transportDetails + " · TCP " + modelData.tcpResult + " · REAL " + modelData.realResult + " · SPEED " + modelData.speedResult; color: textMuted; font.pixelSize: 9; elide: Text.ElideRight }
-                                                    Text { text: modelData.lastTestedLabel; color: textMuted; font.pixelSize: 8 }
+                                                    Text { Layout.fillWidth: true; text: modelData.name + " · " + modelData.address + ":" + modelData.port + " · " + modelData.protocol; color: textPrimary; font.pixelSize: 11; elide: Text.ElideRight }
+                                                    Text { Layout.fillWidth: true; text: modelData.transportDetails + " · TCP " + modelData.tcpResult + " · REAL " + modelData.realResult + " · SPEED " + modelData.speedResult; color: textMuted; font.pixelSize: 9; elide: Text.ElideRight }
+                                                    Text { Layout.fillWidth: true; text: modelData.lastTestedLabel; color: textMuted; font.pixelSize: 8 }
                                                 }
                                                 highlighted: serverField.highlightedIndex === index
-                                                onClicked: serverField.currentIndex = index
+                                                onClicked: { serverField.currentIndex = index; serverField.popup.close() }
                                             }
                                         }
                                     }

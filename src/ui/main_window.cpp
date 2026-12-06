@@ -1755,6 +1755,7 @@ QPushButton[navButton="true"][compact="true"]{text-align:center;padding:8px 0;}
     loadProfiles();
 }
 void MainWindow::refreshInstances(){
+    invalidateSelectedProfileServersCache();
     const QUuid selected=instanceTable_->currentRow()>=0?QUuid(instanceTable_->item(instanceTable_->currentRow(),0)->data(Qt::UserRole).toString()):QUuid();
     const auto list=registry_.all();const auto profiles=profileRepository_?profileRepository_->profiles():QList<Profile>{};
     QHash<QString,QString> profileNames;int serverCount=0;for(const auto& profile:profiles){profileNames.insert(profile.id.toString(QUuid::WithoutBraces),profile.name);if(profileRepository_)serverCount+=profileRepository_->servers(profile.id).size();}
@@ -2854,6 +2855,7 @@ void MainWindow::editSelectedProfile(){
 
 QUuid MainWindow::activeProfileId()const{if(!workspaceTabs_||workspaceTabs_->currentIndex()==0)return {};return QUuid(workspaceTabs_->currentWidget()->property("profileId").toString());}
 void MainWindow::refreshProfileServers(const QUuid& id){
+    invalidateSelectedProfileServersCache();
     if(!profileRepository_)return;const QString key=id.toString(QUuid::WithoutBraces);
     auto* t=profileTables_.value(key,nullptr);if(!t)return;const auto list=profileRepository_->servers(id);
     if(auto* empty=profileServerEmptyStates_.value(key,nullptr))empty->setVisible(list.isEmpty());
@@ -4227,6 +4229,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
         if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);
     }
     serverCoreTestActive_=true;
+    invalidateSelectedProfileServersCache();
     emit uiDataChanged();
     statusBar()->showMessage(QStringLiteral("%1 test running in background for %2 server(s)…")
         .arg(speedMode?QStringLiteral("Download speed"):QStringLiteral("Real HTTP delay")).arg(servers.size()),5000);
@@ -4368,7 +4371,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
             if(testMode==QStringLiteral("speed")){if(success)downloadSpeedsMbps_.insert(id,metric);else downloadSpeedsMbps_.remove(id);}
             else{if(success)realLatencyMs_.insert(id,static_cast<qint64>(metric));else realLatencyMs_.remove(id);}
         }
-        serverCoreTestActive_=false;emit uiDataChanged();
+        serverCoreTestActive_=false;invalidateSelectedProfileServersCache();emit uiDataChanged();
         if(!result->fatalError.isEmpty())QMessageBox::critical(this,QStringLiteral("Server test failed"),result->fatalError);
         else{
             QStringList report=result->report;
@@ -4409,7 +4412,7 @@ void MainWindow::testServerLatency(const QUuid& profileId,const QUuid& serverId)
     latencyTotal_=1;latencyCompleted_=0;latencyBatchActive_=true;
     tcpLatencyMs_.remove(serverId);
     latencyResults_.insert(serverId,QStringLiteral("Queued…"));
-    emit uiDataChanged();
+    invalidateSelectedProfileServersCache();emit uiDataChanged();
     runNextServerLatency();
 }
 void MainWindow::testAllServerLatencies(const QUuid& profileId){
@@ -4425,13 +4428,15 @@ void MainWindow::testAllServerLatencies(const QUuid& profileId){
         tcpLatencyMs_.remove(server.id);
         latencyResults_.insert(server.id,QStringLiteral("Queued…"));
     }
-    emit uiDataChanged();
+    invalidateSelectedProfileServersCache();emit uiDataChanged();
     if(latencyQueue_.isEmpty()){QMessageBox::information(this,QStringLiteral("No servers to test"),QStringLiteral("This Profile has no enabled servers."));return;}
     latencyProfileId_=profileId;latencyTotal_=latencyQueue_.size();latencyCompleted_=0;latencyBatchActive_=true;
     statusBar()->showMessage(QStringLiteral("Starting parallel TCP connect tests for %1 servers…").arg(latencyTotal_),5000);
     runNextServerLatency();
 }
+void MainWindow::invalidateSelectedProfileServersCache(){selectedProfileServersCacheValid_=false;}
 void MainWindow::scheduleServerUiRefresh(){
+    invalidateSelectedProfileServersCache();
     if(serverUiRefreshPending_)return;
     serverUiRefreshPending_=true;
     QTimer::singleShot(80,this,[this]{serverUiRefreshPending_=false;emit uiDataChanged();});
@@ -5129,8 +5134,11 @@ void MainWindow::refreshProfileSubscriptionsFromUi() {
     emit uiDataChanged();
 }
 QVariantList MainWindow::selectedProfileServers() const {
+    if(selectedProfileServersCacheValid_&&selectedProfileServersCacheProfileId_==qmlSelectedProfileId_)return selectedProfileServersCache_;
     QVariantList result;
-    if (!profileRepository_ || qmlSelectedProfileId_.isNull()) return result;
+    if (!profileRepository_ || qmlSelectedProfileId_.isNull()) {
+        selectedProfileServersCache_.clear();selectedProfileServersCacheProfileId_=qmlSelectedProfileId_;selectedProfileServersCacheValid_=true;return selectedProfileServersCache_;
+    }
     const auto profileServers=profileRepository_->servers(qmlSelectedProfileId_);
     QSet<QUuid> chainDependencies,dialerDependencies,assignedServers;
     for(const auto& instance:registry_.all()){
@@ -5215,7 +5223,8 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("selectorLabel"),server.name+QStringLiteral(" · ")+server.address+QStringLiteral(":")+QString::number(server.port)+QStringLiteral(" · ")+server.protocol.toUpper()+QStringLiteral(" · ")+transportParts.join(QStringLiteral(" / "))+QStringLiteral(" · TCP ")+tcpResult+QStringLiteral(" · RTT ")+(realMs>=0?QString::number(realMs)+QStringLiteral(" ms"):server.realTestResult)+QStringLiteral(" · ↓ ")+(speedMbps>=0?QString::number(speedMbps,'f',2)+QStringLiteral(" Mbps"):server.speedTestResult));
         result.append(item);
     }
-    return result;
+    selectedProfileServersCache_=result;selectedProfileServersCacheProfileId_=qmlSelectedProfileId_;selectedProfileServersCacheValid_=true;
+    return selectedProfileServersCache_;
 }
 void MainWindow::selectServerForInstanceFromUi(const QString& instanceValue, const QString& serverValue) {
     const QUuid instanceId(instanceValue), serverId(serverValue);
@@ -5247,7 +5256,7 @@ void MainWindow::selectServerForInstanceFromUi(const QString& instanceValue, con
     refreshInstances();
     refreshInstanceDetails();
     appendCoreDeckEvent(QStringLiteral("Selected %1 for Instance %2").arg(selected->name, updated.name));
-    emit uiDataChanged();
+    invalidateSelectedProfileServersCache();emit uiDataChanged();
     if (wasRunning) restartInstanceFromUi(instanceId.toString(QUuid::WithoutBraces));
 }
 QString MainWindow::selectedProfileId() const { return qmlSelectedProfileId_.toString(QUuid::WithoutBraces); }
@@ -5303,7 +5312,7 @@ int MainWindow::removeDuplicateServersFromUi(const QString& profileValue){
     }
     if(removals.isEmpty())return 0;
     if(!profileRepository_->removeServers(removals)){appendCoreDeckEvent(QStringLiteral("Duplicate cleanup failed: %1").arg(profileRepository_->lastError()));return 0;}
-    emit uiDataChanged();return removals.size();
+    invalidateSelectedProfileServersCache();emit uiDataChanged();return removals.size();
 }
 int MainWindow::removeTestedInvalidServersFromUi(const QString& profileValue){
     const QUuid profileId(profileValue);if(profileId.isNull()||!profileRepository_)return 0;
@@ -5323,7 +5332,7 @@ int MainWindow::removeTestedInvalidServersFromUi(const QString& profileValue){
     }
     if(removals.isEmpty())return 0;
     if(!profileRepository_->removeServers(removals)){appendCoreDeckEvent(QStringLiteral("Invalid-server cleanup failed: %1").arg(profileRepository_->lastError()));return 0;}
-    emit uiDataChanged();return removals.size();
+    invalidateSelectedProfileServersCache();emit uiDataChanged();return removals.size();
 }
 void MainWindow::editServerFromUi(const QString& profileValue, const QString& serverValue) {
     const QUuid profileId(profileValue), serverId(serverValue);

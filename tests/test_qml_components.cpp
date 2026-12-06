@@ -700,11 +700,23 @@ private slots:
         QVERIFY(backend.contains(QStringLiteral("requestInterruption")));
     }
 
+    void selectedServerModelIsCachedBetweenUnrelatedUiUpdates() {
+        QFile backendFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/main_window.cpp"));
+        QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString backend = QString::fromUtf8(backendFile.readAll());
+        QVERIFY(backend.contains(QStringLiteral("selectedProfileServersCacheValid_")));
+        QVERIFY(backend.contains(QStringLiteral("selectedProfileServersCacheProfileId_")));
+        QVERIFY(backend.contains(QStringLiteral("invalidateSelectedProfileServersCache")));
+        QVERIFY(backend.contains(QStringLiteral("serverNames.reserve(profileServers.size())")));
+    }
+
     void serverPickersShowFullConnectionAndPersistentTestDetails() {
         QFile mainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString mainQml = QString::fromUtf8(mainFile.readAll());
         QVERIFY(mainQml.contains(QStringLiteral("textRole: \"selectorLabel\"")));
+        QVERIFY(mainQml.contains(QStringLiteral("serverField.model.findIndex")));
+        QVERIFY(mainQml.contains(QStringLiteral("serverField.popup.close()")));
         QVERIFY(mainQml.contains(QStringLiteral("Remove duplicates")));
         QVERIFY(mainQml.contains(QStringLiteral("Remove tested invalid")));
         QVERIFY(mainQml.contains(QStringLiteral("modelData.lastTestedLabel")));
