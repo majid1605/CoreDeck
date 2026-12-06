@@ -665,6 +665,37 @@ private slots:
         QVERIFY(editor.contains(QStringLiteral("return hop ? hop.address + \":\" + hop.port")));
     }
 
+
+    void profileServerSortingIncludesLastTestedTimestamp() {
+        QFile qmlFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
+        QVERIFY(qmlFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString qml = QString::fromUtf8(qmlFile.readAll());
+        QVERIFY(qml.contains(QStringLiteral("Last tested")));
+        QVERIFY(qml.contains(QStringLiteral("a.lastTestedAt")));
+        QVERIFY(qml.contains(QStringLiteral("return bv - av")));
+        QFile backendFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/main_window.cpp"));
+        QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString backend = QString::fromUtf8(backendFile.readAll());
+        QVERIFY(backend.contains(QStringLiteral("serverLastTestedAt_.value(server.id).toMSecsSinceEpoch()")));
+    }
+
+    void chainEditPreservesExistingMetadataAndStreamsSpeedPayloads() {
+        QFile backendFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/main_window.cpp"));
+        QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString backend = QString::fromUtf8(backendFile.readAll());
+        QVERIFY(backend.contains(QStringLiteral("chainSettings = existingSettings.object()")));
+        QVERIFY(backend.contains(QStringLiteral("chainSettings.insert(QStringLiteral(\\"serverIds\\"), serverIds)")));
+        QVERIFY(backend.contains(QStringLiteral("reply->readAll().size()")));
+        QVERIFY(!backend.contains(QStringLiteral("const QByteArray responseBody=reply->readAll()")));
+        const int batchStart = backend.indexOf(QStringLiteral("void MainWindow::testAllServerTunnels"));
+        const int batchEnd = backend.indexOf(QStringLiteral("void MainWindow::testSelectedLatency"), batchStart);
+        QVERIFY(batchStart >= 0);
+        QVERIFY(batchEnd > batchStart);
+        const QString batch = backend.mid(batchStart, batchEnd - batchStart);
+        QVERIFY(!batch.contains(QStringLiteral("QProcess check;")));
+        QVERIFY(batch.contains(QStringLiteral("auto receivedBytes=QSharedPointer<qint64>::create(0)")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)
