@@ -707,6 +707,8 @@ private slots:
         QVERIFY(backend.contains(QStringLiteral("removeDuplicateServersFromUi")));
         QVERIFY(backend.contains(QStringLiteral("removeTestedInvalidServersFromUi")));
         QVERIFY(backend.contains(QStringLiteral("saveServerTestResult")));
+        QVERIFY(backend.contains(QStringLiteral("scheduleServerUiRefresh")));
+        QVERIFY(backend.contains(QStringLiteral("serverNames.reserve(profileServers.size())")));
     }
 
     void chainEditPreservesExistingMetadataAndStreamsSpeedPayloads() {

@@ -1601,7 +1601,7 @@ ApplicationWindow {
                                 Text { text: "TYPE"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 74 }
                                 Text { text: "TRANSPORT · SECURITY"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 130 }
                                 Text { text: "CHAIN"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 110 }
-                                Text { text: "TEST RESULTS"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 108 }
+                                Text { text: "TEST RESULTS"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 150 }
                                 Item { width: 76 }
                             }
                             Rectangle { visible: profileTab === "Manual"; Layout.fillWidth: true; height: 1; color: line }
@@ -1813,7 +1813,7 @@ ApplicationWindow {
                                     spacing: 1
                                     model: coreDeck.selectedProfileServers.filter(function(server) { return server.subscription })
                                     delegate: Rectangle {
-                                        width: ListView.view.width; height: 54; color: "transparent"; border.color: line
+                                        width: ListView.view.width; height: 70; color: "transparent"; border.color: line
                                         RowLayout {
                                             anchors.fill: parent; anchors.margins: 10
                                             spacing: 9
@@ -1826,6 +1826,7 @@ ApplicationWindow {
                                                 Layout.fillWidth: true; spacing: 3
                                                 Text { text: modelData.name; color: textPrimary; font.pixelSize: 11; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
                                                 Text { text: modelData.chain ? (modelData.chainHopCount + " ordered hops") : (modelData.address + ":" + modelData.port); color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 9; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                                                Text { text: modelData.protocol + " · " + modelData.transportDetails + " · TCP " + modelData.tcpResult + " · REAL " + modelData.realResult + " · SPEED " + modelData.speedResult + " · " + modelData.lastTestedLabel; color: textMuted; font.pixelSize: 8; elide: Text.ElideRight; Layout.fillWidth: true }
                                             }
                                             Text { text: modelData.protocol; color: window.protocolAccent(modelData.protocol); font.pixelSize: 9 }
                                             Text { text: modelData.transportSecurity; color: textMuted; font.pixelSize: 9 }
@@ -2062,7 +2063,7 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             model: coreDeck.selectedProfileServers.filter(function(server) { return server.enabled })
                                             textRole: "selectorLabel"; valueRole: "id"
-                                            displayText: currentIndex >= 0 ? currentText : "No outbound selected"
+                                            displayText: currentIndex >= 0 ? currentText.split(" · ").slice(0, 3).join(" · ") : "No outbound selected"
                                             enabled: profileField.currentIndex >= 0
                                             delegate: ItemDelegate {
                                                 width: serverField.width

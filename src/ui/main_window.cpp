@@ -4329,10 +4329,10 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
                 if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);
                 outcome=QStringLiteral("REQUEST FAILED (HTTP status %1): %2").arg(httpStatus).arg(networkMessage);
             }
-            if(profileRepository_) profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),requestSucceeded,outcome,requestSucceeded?(speedMode?downloadSpeedsMbps_.value(server.id):static_cast<double>(realLatencyMs_.value(server.id))):-1.0);
             emit uiDataChanged();
             QCoreApplication::processEvents();
         }
+        if(profileRepository_) profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),requestSucceeded,outcome,requestSucceeded?(speedMode?downloadSpeedsMbps_.value(server.id):static_cast<double>(realLatencyMs_.value(server.id))):-1.0);
         if(core.state()!=QProcess::NotRunning){core.terminate();if(!core.waitForFinished(1500)){core.kill();core.waitForFinished(1500);}}
         if(ready&&requestSucceeded) {report.append(QStringLiteral("PASS  %1 — %2").arg(server.name,outcome));++passed;}
         else{const QString log=QString::fromLocal8Bit(coreLogTail).trimmed();report.append(QStringLiteral("FAIL  %1 — %2%3").arg(server.name,outcome,log.isEmpty()?QString():QStringLiteral("\n      ")+log.right(300)));++failed;}
@@ -4394,6 +4394,11 @@ void MainWindow::testAllServerLatencies(const QUuid& profileId){
     statusBar()->showMessage(QStringLiteral("Starting parallel TCP connect tests for %1 servers…").arg(latencyTotal_),5000);
     runNextServerLatency();
 }
+void MainWindow::scheduleServerUiRefresh(){
+    if(serverUiRefreshPending_)return;
+    serverUiRefreshPending_=true;
+    QTimer::singleShot(80,this,[this]{serverUiRefreshPending_=false;emit uiDataChanged();});
+}
 void MainWindow::runNextServerLatency(){
     if(!latencyBatchActive_)return;
     constexpr int maxConcurrentTcpTests=32;
@@ -4402,7 +4407,6 @@ void MainWindow::runNextServerLatency(){
         auto* probe=new LatencyProbe(this);
         latencyActiveProbes_.insert(probe);
         latencyResults_.insert(server.id,QStringLiteral("Testing…"));
-        emit uiDataChanged();
         auto* table=profileTables_.value(latencyProfileId_.toString(QUuid::WithoutBraces),nullptr);
         if(table){
             for(int row=0;row<table->rowCount();++row){
@@ -4427,7 +4431,7 @@ void MainWindow::runNextServerLatency(){
             }
             if(profileRepository_) profileRepository_->saveServerTestResult(server.id,QStringLiteral("tcp"),success,latencyResults_.value(server.id),success?static_cast<double>(elapsed):-1.0);
             ++latencyCompleted_;
-            emit uiDataChanged();
+            scheduleServerUiRefresh();
             const auto profileKey=latencyProfileId_.toString(QUuid::WithoutBraces);
             auto* currentTable=profileTables_.value(profileKey,nullptr);
             if(currentTable){
@@ -4446,7 +4450,7 @@ void MainWindow::runNextServerLatency(){
                 latencyBatchActive_=false;
                 statusBar()->showMessage(QStringLiteral("TCP tests complete · %1/%2 finished")
                     .arg(latencyCompleted_).arg(latencyTotal_),10000);
-                emit uiDataChanged();
+                scheduleServerUiRefresh();
                 return;
             }
             QTimer::singleShot(0,this,[this]{runNextServerLatency();});
@@ -4457,7 +4461,7 @@ void MainWindow::runNextServerLatency(){
         latencyBatchActive_=false;
         statusBar()->showMessage(QStringLiteral("TCP tests complete · %1/%2 finished")
             .arg(latencyCompleted_).arg(latencyTotal_),10000);
-        emit uiDataChanged();
+        scheduleServerUiRefresh();
     }
 }
 void MainWindow::viewSelectedInstanceLogs(){
@@ -5254,8 +5258,9 @@ int MainWindow::removeTestedInvalidServersFromUi(const QString& profileValue){
     }
     for(const auto& server:servers){
         const QString result=server.realTestResult.trimmed();
-        const bool tested=!result.isEmpty()&&result!=QStringLiteral("—");
-        const bool invalid=tested&&(result.startsWith(QStringLiteral("INVALID:"),Qt::CaseInsensitive)||result.contains(QStringLiteral("REQUEST FAILED"),Qt::CaseInsensitive));
+        const QString speedResult=server.speedTestResult.trimmed();
+        const bool tested=(!result.isEmpty()&&result!=QStringLiteral("—"))||(!speedResult.isEmpty()&&speedResult!=QStringLiteral("—"));
+        const bool invalid=tested&&(result.startsWith(QStringLiteral("INVALID:"),Qt::CaseInsensitive)||result.contains(QStringLiteral("REQUEST FAILED"),Qt::CaseInsensitive)||result.contains(QStringLiteral("SOCKS inbound did not become ready"),Qt::CaseInsensitive)||speedResult.startsWith(QStringLiteral("INVALID:"),Qt::CaseInsensitive)||speedResult.contains(QStringLiteral("REQUEST FAILED"),Qt::CaseInsensitive));
         if(invalid&&!protectedIds.contains(server.id))removals.append(server.id);
     }
     if(removals.isEmpty())return 0;
