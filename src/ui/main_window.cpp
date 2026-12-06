@@ -5448,13 +5448,15 @@ void MainWindow::runInstanceHttpTest(const QUuid& instanceId, bool measureSpeed)
             const QByteArray received = reply->readAll();
             const qint64 elapsed = qMax<qint64>(1, timer->elapsed());
             const auto error = reply->error();
+            const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const QString errorText = reply->errorString();
             reply->deleteLater();
             delete timer;
-            if (error != QNetworkReply::NoError) {
+            if (error != QNetworkReply::NoError || (measureSpeed && (httpStatus < 200 || httpStatus >= 300))) {
+                const QString detail = error != QNetworkReply::NoError ? errorText : QStringLiteral("HTTP %1").arg(httpStatus);
                 instanceTestResults_.insert(instanceId, QVariantMap{
                     {QStringLiteral("status"), QStringLiteral("Failed")},
-                    {QStringLiteral("message"), QStringLiteral("SOCKS5 request failed: %1").arg(errorText)}});
+                    {QStringLiteral("message"), QStringLiteral("SOCKS5 request failed: %1").arg(detail)}});
                 emit uiDataChanged();
                 manager->deleteLater();
                 return;
@@ -5485,12 +5487,15 @@ void MainWindow::runInstanceHttpTest(const QUuid& instanceId, bool measureSpeed)
                 [this, manager, uploadReply, uploadTimer, instanceId, downloadMbps, payloadSize = payload.size()] {
                     const qint64 uploadElapsed = qMax<qint64>(1, uploadTimer->elapsed());
                     const auto uploadError = uploadReply->error();
-                    const QString uploadErrorText = uploadReply->errorString();
+                    const int uploadHttpStatus = uploadReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                    const bool uploadSucceeded = uploadError == QNetworkReply::NoError && uploadHttpStatus >= 200 && uploadHttpStatus < 300;
+                    const QString uploadErrorText = uploadError != QNetworkReply::NoError
+                        ? uploadReply->errorString() : QStringLiteral("HTTP %1").arg(uploadHttpStatus);
                     uploadReply->readAll();
                     uploadReply->deleteLater();
                     delete uploadTimer;
                     QVariantMap result{{QStringLiteral("downloadMbps"), downloadMbps}};
-                    if (uploadError == QNetworkReply::NoError) {
+                    if (uploadSucceeded) {
                         result.insert(QStringLiteral("uploadMbps"), (payloadSize * 8.0) / (uploadElapsed * 1000.0));
                         result.insert(QStringLiteral("status"), QStringLiteral("Passed"));
                         result.insert(QStringLiteral("message"), QStringLiteral("Download and upload tests completed through SOCKS5."));
