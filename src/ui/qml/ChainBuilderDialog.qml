@@ -129,8 +129,7 @@ Dialog {
                     ColumnLayout {
                         spacing: 2
                         Layout.fillWidth: true
-                        Label { text: modelData.name; color: root.primaryText; font.pixelSize: 12; font.bold: true }
-                        Label { text: modelData.protocol.toUpperCase() + " · " + modelData.address + ":" + modelData.port; color: root.mutedText; font.family: "monospace"; font.pixelSize: 10 }
+                        Label { text: modelData.address + ":" + modelData.port; color: root.primaryText; font.family: "monospace"; font.pixelSize: 12; font.bold: true }
                     }
                     Label { text: root.selectedHops.indexOf(modelData.id) >= 0 ? "SELECTED" : ""; color: root.accent; font.pixelSize: 9; font.bold: true }
                 }
@@ -172,13 +171,12 @@ Dialog {
                     ColumnLayout {
                         spacing: 2
                         Layout.fillWidth: true
-                        Label { text: root.serverFor(modelData) ? root.serverFor(modelData).name : "Missing server"; color: root.primaryText; font.pixelSize: 12; font.bold: true }
                         Label {
                             text: {
                                 var server = root.serverFor(modelData)
-                                return server ? server.protocol.toUpperCase() + " · " + server.address + ":" + server.port : "This hop is no longer available"
+                                return server ? server.address + ":" + server.port : "Missing endpoint"
                             }
-                            color: root.mutedText; font.family: "monospace"; font.pixelSize: 10
+                            color: root.primaryText; font.family: "monospace"; font.pixelSize: 12; font.bold: true
                         }
                     }
                     ToolButton { text: "↑"; enabled: index > 0; onClicked: root.moveHop(index, -1) }
@@ -218,7 +216,7 @@ Dialog {
                                 border.color: root.borderColor
                                 Layout.preferredHeight: 28
                                 Layout.preferredWidth: Math.max(74, hopLabel.implicitWidth + 18)
-                                Label { id: hopLabel; anchors.centerIn: parent; text: root.serverFor(modelData) ? root.serverFor(modelData).name : "Missing hop"; color: root.primaryText; font.pixelSize: 10 }
+                                Label { id: hopLabel; anchors.centerIn: parent; text: root.serverFor(modelData) ? root.serverFor(modelData).address + ":" + root.serverFor(modelData).port : "Missing endpoint"; color: root.primaryText; font.family: "monospace"; font.pixelSize: 10 }
                             }
                             Label { visible: index < root.selectedHops.length - 1; text: "→"; color: root.mutedText; font.pixelSize: 13 }
                         }
