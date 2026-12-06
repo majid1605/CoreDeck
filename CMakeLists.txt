@@ -240,6 +240,7 @@ add_custom_target(coredeck_portable ALL
         "${COREDECK_PORTABLE_DIR}/bin"
         "${COREDECK_PORTABLE_DIR}/lib"
         "${COREDECK_PORTABLE_DIR}/plugins"
+        "${COREDECK_PORTABLE_DIR}/qml"
         "${COREDECK_PORTABLE_DIR}/cores"
         "${COREDECK_PORTABLE_DIR}/licenses"
     COMMAND "${CMAKE_COMMAND}" -E rm -f
