@@ -4193,6 +4193,7 @@ void MainWindow::testSelectedTunnel(){
 }
 
 void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& serverId,const QString& mode){
+    if(latencyBatchActive_||serverCoreTestActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
     if(profileId.isNull()||!profileRepository_)return;
     const QList<Server> profileServers=profileRepository_->servers(profileId);
     QList<Server> servers;
@@ -4218,7 +4219,6 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
     settings.setValue(settingsKey,testUrl);
     for(const auto& server:servers){if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);}
     emit uiDataChanged();
-    if(latencyBatchActive_||serverCoreTestActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
     serverCoreTestActive_=true;
     QProgressDialog progress(QStringLiteral("Preparing batch tunnel test…"),QStringLiteral("Cancel"),0,servers.size(),this);
     progress.setWindowTitle(speedMode?QStringLiteral("Test server download speed"):QStringLiteral("Test server real delay"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setMinimumWidth(520);progress.show();
@@ -4371,7 +4371,7 @@ void MainWindow::testServerLatency(const QUuid& profileId,const QUuid& serverId)
     runNextServerLatency();
 }
 void MainWindow::testAllServerLatencies(const QUuid& profileId){
-    if(latencyBatchActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
+    if(latencyBatchActive_||serverCoreTestActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
     if(!profileRepository_||profileId.isNull())return;
     latencyQueue_.clear();
     for(auto* probe:latencyActiveProbes_)if(probe){probe->deleteLater();}
