@@ -4273,7 +4273,15 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
         configFile.close();
         // Starting the test Core is itself the config validation. Running a separate
         // validation process first doubled startup time and peak memory for every server.
-        QProcess core;core.setProcessChannelMode(QProcess::MergedChannels);core.start(executable,arguments);
+        QProcess core;core.setProcessChannelMode(QProcess::MergedChannels);
+        QByteArray coreLogTail;
+        constexpr qsizetype maxCoreLogTailBytes = 16 * 1024;
+        connect(&core,&QProcess::readyReadStandardOutput,&core,[&core,&coreLogTail]{
+            coreLogTail.append(core.readAllStandardOutput());
+            if(coreLogTail.size()>maxCoreLogTailBytes)
+                coreLogTail.remove(0,coreLogTail.size()-maxCoreLogTailBytes);
+        });
+        core.start(executable,arguments);
         if(!core.waitForStarted(3000)){
             report.append(QStringLiteral("FAIL  %1 — core did not start: %2").arg(server.name,core.errorString()));++failed;++completed;continue;
         }
@@ -4323,7 +4331,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
         }
         if(core.state()!=QProcess::NotRunning){core.terminate();if(!core.waitForFinished(1500)){core.kill();core.waitForFinished(1500);}}
         if(ready&&requestSucceeded) {report.append(QStringLiteral("PASS  %1 — %2").arg(server.name,outcome));++passed;}
-        else{const QString log=QString::fromLocal8Bit(core.readAll()).trimmed();report.append(QStringLiteral("FAIL  %1 — %2%3").arg(server.name,outcome,log.isEmpty()?QString():QStringLiteral("\n      ")+log.left(300)));++failed;}
+        else{const QString log=QString::fromLocal8Bit(coreLogTail).trimmed();report.append(QStringLiteral("FAIL  %1 — %2%3").arg(server.name,outcome,log.isEmpty()?QString():QStringLiteral("\n      ")+log.right(300)));++failed;}
         ++completed;progress.setValue(completed);QCoreApplication::processEvents();
     }
     progress.setValue(servers.size());
