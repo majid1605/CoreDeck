@@ -16,6 +16,7 @@
 #include "core/chain_server_resolver.h"
 #include "core/singbox_traffic_parser.h"
 #include "application/instance_actions.h"
+#include <QSharedPointer>
 #include <QAction>
 #include <QActionGroup>
 #include <QAbstractItemModel>
@@ -5546,10 +5547,14 @@ void MainWindow::runInstanceHttpTest(const QUuid& instanceId, bool measureSpeed)
     QNetworkRequest request(requestUrl);
     request.setRawHeader("User-Agent", "CoreDeck-Network-Test/1.0");
     QNetworkReply* reply = manager->get(request);
+    auto receivedBytes = QSharedPointer<qint64>::create(0);
+    connect(reply, &QIODevice::readyRead, this, [reply, receivedBytes] {
+        *receivedBytes += reply->readAll().size();
+    });
     QTimer::singleShot(60000, reply, [reply] { reply->abort(); });
     connect(reply, &QNetworkReply::finished, this,
-        [this, manager, reply, timer, instanceId, measureSpeed, uploadUrl, uploadMiB] {
-            const QByteArray received = reply->readAll();
+        [this, manager, reply, timer, instanceId, measureSpeed, uploadUrl, uploadMiB, receivedBytes] {
+            *receivedBytes += reply->readAll().size();
             const qint64 elapsed = qMax<qint64>(1, timer->elapsed());
             const auto error = reply->error();
             const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -5573,7 +5578,7 @@ void MainWindow::runInstanceHttpTest(const QUuid& instanceId, bool measureSpeed)
                 manager->deleteLater();
                 return;
             }
-            const double downloadMbps = (received.size() * 8.0) / (elapsed * 1000.0);
+            const double downloadMbps = (*receivedBytes * 8.0) / (elapsed * 1000.0);
             instanceTestResults_.insert(instanceId, QVariantMap{
                 {QStringLiteral("status"), QStringLiteral("Uploading")},
                 {QStringLiteral("message"), QStringLiteral("Download complete. Measuring upload through SOCKS5…")},
