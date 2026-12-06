@@ -232,6 +232,23 @@ private slots:
         QVERIFY(!cppSource.contains(QStringLiteral("QQuickView")));
     }
 
+    void addServerWizardOffersVisualProxyChainBuilder() {
+        QFile file(QStringLiteral(COREDECK_SOURCE_DIR) +
+                   QStringLiteral("/src/ui/qml/ServerEditorDialog.qml"));
+        QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString source = QString::fromUtf8(file.readAll());
+
+        QVERIFY(source.contains(QStringLiteral("name: \"Visual Chain\"")));
+        QVERIFY(source.contains(QStringLiteral("type: \"chain\"")));
+        QVERIFY(source.contains(QStringLiteral("function addSelectedHop()")));
+        QVERIFY(source.contains(QStringLiteral("function moveHop(index, offset)")));
+        QVERIFY(source.contains(QStringLiteral("root.chainType ? \"VISUAL PROXY CHAIN · FIRST HOP → EXIT\"")));
+        QVERIFY(source.contains(QStringLiteral("root.chainType ? \"VISUAL ROUTE PREVIEW\"")));
+        QVERIFY(source.contains(QStringLiteral("text: \"DEVICE\"")));
+        QVERIFY(source.contains(QStringLiteral("coreDeck.saveChainFromUi(chainNameField.text, root.selectedHops, root.editingServerId)")));
+        QVERIFY(source.contains(QStringLiteral("root.selectedHops.length >= 2")));
+    }
+
     void coreDeckMenuCanBeCreated() {
         QQmlEngine engine;
         QQmlComponent component(&engine, qmlFile(QStringLiteral("CoreDeckMenu.qml")));
