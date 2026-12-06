@@ -4217,6 +4217,8 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
     settings.setValue(settingsKey,testUrl);
     for(const auto& server:servers){if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);}
     emit uiDataChanged();
+    if(latencyBatchActive_||serverCoreTestActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
+    serverCoreTestActive_=true;
     QProgressDialog progress(QStringLiteral("Preparing batch tunnel test…"),QStringLiteral("Cancel"),0,servers.size(),this);
     progress.setWindowTitle(speedMode?QStringLiteral("Test server download speed"):QStringLiteral("Test server real delay"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setMinimumWidth(520);progress.show();
     QStringList report;
@@ -4339,6 +4341,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
         ++completed;progress.setValue(completed);QCoreApplication::processEvents();
     }
     progress.setValue(servers.size());
+    serverCoreTestActive_=false;
     if(progress.wasCanceled())report.append(QStringLiteral("\nCancelled after %1 of %2 servers.").arg(completed).arg(servers.size()));
     report.prepend(QStringLiteral("%1: %2 passed, %3 failed/skipped, %4 of %5 checked.\nURL: %6")
         .arg(speedMode?QStringLiteral("Download speed test"):QStringLiteral("Real HTTP delay test")).arg(passed).arg(failed).arg(completed).arg(servers.size()).arg(testUrl));
@@ -4354,7 +4357,7 @@ void MainWindow::testSelectedLatency(){
     const QUuid serverId(table->item(table->currentRow(),0)->data(Qt::UserRole).toString());testServerLatency(profileId,serverId);
 }
 void MainWindow::testServerLatency(const QUuid& profileId,const QUuid& serverId){
-    if(latencyBatchActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
+    if(latencyBatchActive_||serverCoreTestActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
     if(!profileRepository_||profileId.isNull()||serverId.isNull())return;
     const auto servers=profileRepository_->servers(profileId);
     const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==serverId;});
