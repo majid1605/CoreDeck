@@ -4227,6 +4227,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
     for(const auto& server:servers){
         if(progress.wasCanceled())break;
         const bool chainSelection=server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;
+        serverLastTestedAt_.insert(server.id,QDateTime::currentDateTimeUtc());
         progress.setLabelText(chainSelection
             ?QStringLiteral("Testing %1 (Proxy Chain)").arg(server.name)
             :QStringLiteral("Testing %1 (%2) — %3:%4").arg(server.name,server.protocol,server.address).arg(server.port));
@@ -4403,6 +4404,7 @@ void MainWindow::runNextServerLatency(){
             .arg(latencyActiveProbes_.size()).arg(latencyQueue_.size()),3000);
         connect(probe,&LatencyProbe::finished,this,[this,probe,server](bool success,qint64 elapsed,const QString& error){
             latencyActiveProbes_.remove(probe);
+            serverLastTestedAt_.insert(server.id,QDateTime::currentDateTimeUtc());
             if(success){
                 tcpLatencyMs_.insert(server.id,elapsed);
                 latencyResults_.insert(server.id,QStringLiteral("%1 ms").arg(elapsed));
@@ -5131,6 +5133,7 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("pingMs"), tcpLatencyMs_.value(server.id, -1));
         item.insert(QStringLiteral("realLatencyMs"), realLatencyMs_.value(server.id, -1));
         item.insert(QStringLiteral("downloadMbps"), downloadSpeedsMbps_.value(server.id, -1.0));
+        item.insert(QStringLiteral("lastTestedAt"), serverLastTestedAt_.value(server.id).toMSecsSinceEpoch());
         result.append(item);
     }
     return result;
