@@ -4298,6 +4298,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
             socket.abort();QCoreApplication::processEvents();QThread::msleep(80);
         }
         QString outcome;
+        bool requestSucceeded=false;
         if(!ready){
             outcome=progress.wasCanceled()?QStringLiteral("cancelled"):QStringLiteral("SOCKS inbound did not become ready");
         }else{
@@ -4314,6 +4315,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
             const qint64 requestElapsed=qMax<qint64>(1,requestTimer.elapsed());
             reply->deleteLater();
             if(httpStatus>=200&&httpStatus<300){
+                requestSucceeded=true;
                 if(speedMode){
                     const double mbps=(responseBody.size()*8.0)/(requestElapsed*1000.0);
                     downloadSpeedsMbps_.insert(server.id,mbps);
@@ -4330,7 +4332,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
             QCoreApplication::processEvents();
         }
         if(core.state()!=QProcess::NotRunning){core.terminate();if(!core.waitForFinished(1500)){core.kill();core.waitForFinished(1500);}}
-        if(ready&&outcome.startsWith(QStringLiteral("HTTP "))) {report.append(QStringLiteral("PASS  %1 — %2").arg(server.name,outcome));++passed;}
+        if(ready&&requestSucceeded) {report.append(QStringLiteral("PASS  %1 — %2").arg(server.name,outcome));++passed;}
         else{const QString log=QString::fromLocal8Bit(core.readAll()).trimmed();report.append(QStringLiteral("FAIL  %1 — %2%3").arg(server.name,outcome,log.isEmpty()?QString():QStringLiteral("\n      ")+log.left(300)));++failed;}
         ++completed;progress.setValue(completed);QCoreApplication::processEvents();
     }
@@ -5106,6 +5108,8 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("port"), server.port);
         item.insert(QStringLiteral("enabled"), server.enabled);
         item.insert(QStringLiteral("pinned"), server.pinned);
+        item.insert(QStringLiteral("pinnedOrder"), server.pinnedOrder);
+        item.insert(QStringLiteral("sortOrder"), server.sortOrder);
         item.insert(QStringLiteral("chain"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0);
         item.insert(QStringLiteral("isChainDependency"),chainDependencies.contains(server.id));
         item.insert(QStringLiteral("isDialerDependency"),dialerDependencies.contains(server.id));
@@ -5978,7 +5982,11 @@ bool MainWindow::deleteProfileFromUi(const QString& value) {
     emit uiDataChanged();
     return true;
 }
-void MainWindow::testProfileFromUi(const QString& value,const QString& mode) {\n    const QUuid profileId(value);\n    if(mode.compare(QStringLiteral("tcp"),Qt::CaseInsensitive)==0)testAllServerLatencies(profileId);\n    else if(mode.compare(QStringLiteral("real"),Qt::CaseInsensitive)==0||mode.compare(QStringLiteral("speed"),Qt::CaseInsensitive)==0)testAllServerTunnels(profileId,{},mode);\n}
+void MainWindow::testProfileFromUi(const QString& value,const QString& mode) {
+    const QUuid profileId(value);
+    if(mode.compare(QStringLiteral("tcp"),Qt::CaseInsensitive)==0)testAllServerLatencies(profileId);
+    else if(mode.compare(QStringLiteral("real"),Qt::CaseInsensitive)==0||mode.compare(QStringLiteral("speed"),Qt::CaseInsensitive)==0)testAllServerTunnels(profileId,{},mode);
+}
 void MainWindow::setQmlWindow(QWindow* window) { qmlWindow_ = window; }
 void MainWindow::startWindowDrag() { if (qmlWindow_) qmlWindow_->startSystemMove(); }
 void MainWindow::startWindowResize(int edge) {
