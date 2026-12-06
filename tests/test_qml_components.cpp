@@ -247,6 +247,14 @@ private slots:
         QVERIFY(mainSource.contains(QStringLiteral("onTestRequested: coreDeck.testInstanceFromUi(instanceData.id)")));
         QVERIFY(mainSource.contains(QStringLiteral("onSpeedTestRequested: coreDeck.speedTestFromUi(instanceData.id)")));
         QVERIFY(!mainSource.contains(QStringLiteral("onTestRequested: coreDeck.testServerFromUi")));
+        QFile backendFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/main_window.cpp"));
+        QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString backendSource = QString::fromUtf8(backendFile.readAll());
+        QVERIFY(backendSource.contains(QStringLiteral("latencyResults_.value(server.id, QStringLiteral(\"—\"))")));
+        QVERIFY(backendSource.contains(QStringLiteral("void MainWindow::testInstanceFromUi")));
+        QVERIFY(backendSource.contains(QStringLiteral("void MainWindow::speedTestFromUi")));
+        QVERIFY(backendSource.contains(QStringLiteral("QNetworkProxy::Socks5Proxy")));
+        QVERIFY(backendSource.contains(QStringLiteral("emit uiDataChanged();")));
     }
 
     void addServerWizardOffersVisualProxyChainBuilder() {
