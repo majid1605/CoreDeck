@@ -4338,7 +4338,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
     }
     progress.setValue(servers.size());
     if(progress.wasCanceled())report.append(QStringLiteral("\nCancelled after %1 of %2 servers.").arg(completed).arg(servers.size()));
-    report.prepend(QStringLiteral("Tunnel verification: %1 passed, %2 failed/skipped, %3 of %4 checked.\nURL: %5")
+    report.prepend(QStringLiteral("%1: %2 passed, %3 failed/skipped, %4 of %5 checked.\nURL: %6")
         .arg(speedMode?QStringLiteral("Download speed test"):QStringLiteral("Real HTTP delay test")).arg(passed).arg(failed).arg(completed).arg(servers.size()).arg(testUrl));
     QDialog resultDialog(this);resultDialog.setWindowTitle(QStringLiteral("Batch tunnel test results"));resultDialog.resize(760,560);
     auto* layout=new QVBoxLayout(&resultDialog);auto* output=new QPlainTextEdit(&resultDialog);output->setReadOnly(true);output->setPlainText(report.join(QLatin1Char('\n')));layout->addWidget(output);
