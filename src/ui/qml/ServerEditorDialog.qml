@@ -12,7 +12,7 @@ Dialog {
     property string codeFontFamily: "monospace"
     width: Math.min(920 * uiScaleFactor, parent ? parent.width - 40 : 920 * uiScaleFactor)
     height: Math.min(820 * uiScaleFactor, parent ? parent.height - 40 : 820 * uiScaleFactor)
-    title: editingServerId.length ? "Edit server" : (currentStep === 1 ? "Add server" : (chainType ? "New chain" : "New " + protocol.toUpperCase() + " server"))
+    title: editingServerId.length ? "Edit server" : (currentStep === 1 ? "Add server" : (chainType ? "New Visual Chain" : "New " + protocol.toUpperCase() + " server"))
     signal importRequested()
     property string protocol: "vless"
     property string editingServerId: ""
@@ -93,7 +93,7 @@ Dialog {
             tuic: "QUIC-based v5 with UUID and password",
             shadowtls: "Hides Shadowsocks behind a real TLS handshake",
             ssh: "Tunnel through an SSH server",
-            chain: "Join existing servers into one ordered multi-hop route",
+            chain: "Visually build an ordered multi-hop proxy route from this Profile",
             import: "Paste share links or a subscription body"
         }
         return descriptions[type] || "Connection details"
@@ -226,7 +226,7 @@ Dialog {
             Layout.topMargin: 20
             ColumnLayout {
                 spacing: 3
-                Label { text: root.editingServerId.length ? (root.chainType ? "Edit chain" : "Edit " + root.protocol.toUpperCase() + " server") : (root.currentStep === 1 ? "Add server" : (root.chainType ? "New chain" : "New " + root.protocol.toUpperCase() + " server")); color: root.primaryText; font.pixelSize: 20; font.bold: true }
+                Label { text: root.editingServerId.length ? (root.chainType ? "Edit chain" : "Edit " + root.protocol.toUpperCase() + " server") : (root.currentStep === 1 ? "Add server" : (root.chainType ? "New Visual Chain" : "New " + root.protocol.toUpperCase() + " server")); color: root.primaryText; font.pixelSize: 20; font.bold: true }
                 Label { text: "to profile " + coreDeck.selectedProfileName + " · Manual servers"; color: root.mutedText; font.pixelSize: 12 }
             }
             Item { Layout.fillWidth: true }
@@ -329,7 +329,7 @@ Dialog {
                     }
                 }
             }
-            Label { text: "SPECIAL"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+            Label { text: "SPECIAL & PROXY ROUTING"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
             GridLayout {
                 Layout.fillWidth: true
                 columns: width > 760 ? 4 : 2
@@ -337,7 +337,7 @@ Dialog {
                 rowSpacing: 10
                 Repeater {
                     model: [
-                        { name: "Chain", type: "chain", abbr: "⇢", desc: "Join existing servers into one ordered multi-hop route" },
+                        { name: "Visual Chain", type: "chain", abbr: "⇢", desc: "Build and reorder a multi-hop proxy route from this Profile's servers" },
                         { name: "Import", type: "import", abbr: "⧉", desc: "Paste share links, a subscription body, or scan a QR code" }
                     ]
                     delegate: Button {
@@ -650,7 +650,7 @@ Dialog {
                 Label { text: "CHAIN NAME"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
                 TextField { id: chainNameField; Layout.fillWidth: true; placeholderText: "e.g. Local → TR → DE" }
             }
-            Label { text: root.chainType ? "ORDERED HOPS · FIRST → EXIT" : "HOW SHOULD THIS SERVER BE REACHED?"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+            Label { text: root.chainType ? "VISUAL PROXY CHAIN · FIRST HOP → EXIT" : "HOW SHOULD THIS SERVER BE REACHED?"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
             RowLayout {
                 visible: !root.chainType
                 Layout.fillWidth: true
@@ -680,10 +680,20 @@ Dialog {
                     }
                 }
             }
-            Label { text: "ROUTE PREVIEW"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
+            Label { text: root.chainType ? "VISUAL ROUTE PREVIEW" : "ROUTE PREVIEW"; color: root.mutedText; font.pixelSize: 11; font.bold: true }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
+                Rectangle {
+                    visible: root.chainType
+                    radius: 6
+                    color: root.accentSoft
+                    border.color: root.borderColor
+                    Layout.preferredHeight: 30
+                    Layout.preferredWidth: 76
+                    Label { anchors.centerIn: parent; text: "DEVICE"; color: root.accent; font.pixelSize: 9; font.bold: true }
+                }
+                Label { visible: root.chainType; text: "→"; color: root.mutedText }
                 Repeater {
                     model: root.selectedHops
                     delegate: RowLayout {
@@ -708,7 +718,7 @@ Dialog {
                 Label { visible: root.selectedHops.length > 0; text: "→"; color: root.mutedText }
                 Rectangle {
                     radius: 6; color: root.accent; Layout.preferredHeight: 30; Layout.preferredWidth: 140
-                    Label { anchors.centerIn: parent; text: root.chainType ? "Chain" : "This " + root.protocol.toUpperCase() + " server"; color: root.onAccent; font.pixelSize: 10; font.bold: true }
+                    Label { anchors.centerIn: parent; text: root.chainType ? "Visual Chain" : "This " + root.protocol.toUpperCase() + " server"; color: root.onAccent; font.pixelSize: 10; font.bold: true }
                 }
                 Label { text: "→ Internet"; color: root.mutedText; font.pixelSize: 10 }
                 Item { Layout.fillWidth: true }
