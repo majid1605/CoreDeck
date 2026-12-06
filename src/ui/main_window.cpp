@@ -4333,27 +4333,29 @@ void MainWindow::testSelectedLatency(){
 }
 void MainWindow::testServerLatency(const QUuid& profileId,const QUuid& serverId){
     if(latencyBatchActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
-    if(!profileRepository_)return;const auto servers=profileRepository_->servers(profileId);
+    if(!profileRepository_||profileId.isNull()||serverId.isNull())return;const auto servers=profileRepository_->servers(profileId);
     const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==serverId;});if(it==servers.cend())return;if(it->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){statusBar()->showMessage(QStringLiteral("A Chain is a logical multi-hop route; test its component servers instead."),7000);return;}
-    latencyQueue_.clear();latencyQueue_.enqueue(*it);latencyProfileId_=profileId;latencyTotal_=1;latencyCompleted_=0;latencyBatchActive_=true;runNextServerLatency();
+    latencyQueue_.clear();latencyQueue_.enqueue(*it);latencyProfileId_=profileId;latencyTotal_=1;latencyCompleted_=0;latencyBatchActive_=true;latencyResults_.insert(serverId,QStringLiteral("Testing…"));emit uiDataChanged();runNextServerLatency();
 }
 void MainWindow::testAllServerLatencies(const QUuid& profileId){
     if(latencyBatchActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
-    if(!profileRepository_)return;latencyQueue_.clear();const auto servers=profileRepository_->servers(profileId);
-    for(const auto& server:servers)if(server.enabled&&server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0)latencyQueue_.enqueue(server);
+    if(!profileRepository_||profileId.isNull())return;latencyQueue_.clear();const auto servers=profileRepository_->servers(profileId);
+    for(const auto& server:servers)if(server.enabled&&server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0){latencyQueue_.enqueue(server);latencyResults_.insert(server.id,QStringLiteral("Queued…"));}
+    emit uiDataChanged();
     if(latencyQueue_.isEmpty()){QMessageBox::information(this,QStringLiteral("No servers to test"),QStringLiteral("This Profile has no enabled servers."));return;}
     latencyProfileId_=profileId;latencyTotal_=latencyQueue_.size();latencyCompleted_=0;latencyBatchActive_=true;
     statusBar()->showMessage(QStringLiteral("Starting TCP tests for %1 servers…").arg(latencyTotal_),5000);runNextServerLatency();
 }
 void MainWindow::runNextServerLatency(){
     if(!latencyBatchActive_)return;
-    if(latencyQueue_.isEmpty()){latencyBatchActive_=false;statusBar()->showMessage(QStringLiteral("Server test complete: %1/%2 finished.").arg(latencyCompleted_).arg(latencyTotal_),10000);return;}
+    if(latencyQueue_.isEmpty()){latencyBatchActive_=false;statusBar()->showMessage(QStringLiteral("Server test complete: %1/%2 finished.").arg(latencyCompleted_).arg(latencyTotal_),10000);emit uiDataChanged();return;}
     const Server server=latencyQueue_.dequeue();auto* probe=new LatencyProbe(this);
     auto* table=profileTables_.value(latencyProfileId_.toString(QUuid::WithoutBraces),nullptr);
+    latencyResults_.insert(server.id,QStringLiteral("Testing…"));emit uiDataChanged();
     if(table){for(int row=0;row<table->rowCount();++row)if(QUuid(table->item(row,0)->data(Qt::UserRole).toString())==server.id){table->setItem(row,5,new QTableWidgetItem(QStringLiteral("Testing…")));break;}}
     statusBar()->showMessage(QStringLiteral("Testing %1 (%2/%3)…").arg(server.name).arg(latencyCompleted_+1).arg(latencyTotal_),5000);
     connect(probe,&LatencyProbe::finished,this,[this,probe,server](bool success,qint64 elapsed,const QString& error){
-        const QString result=success?QStringLiteral("%1 ms").arg(elapsed):QStringLiteral("Failed");latencyResults_.insert(server.id,result);++latencyCompleted_;
+        const QString result=success?QStringLiteral("%1 ms").arg(elapsed):QStringLiteral("Failed: %1").arg(error);latencyResults_.insert(server.id,result);++latencyCompleted_;emit uiDataChanged();
         auto* currentTable=profileTables_.value(latencyProfileId_.toString(QUuid::WithoutBraces),nullptr);
         if(currentTable)for(int row=0;row<currentTable->rowCount();++row)if(QUuid(currentTable->item(row,0)->data(Qt::UserRole).toString())==server.id){currentTable->setItem(row,5,new QTableWidgetItem(success?result:QStringLiteral("Failed: ")+error));break;}
         probe->deleteLater();QTimer::singleShot(0,this,[this]{runNextServerLatency();});
@@ -4458,6 +4460,11 @@ QVariantList MainWindow::dashboardInstances() const {
                 .arg(seconds % 60, 2, 10, QLatin1Char('0'));
         }
         item.insert(QStringLiteral("uptime"), uptime);
+        const QVariantMap test = instanceTestResults_.value(instance.id);
+        item.insert(QStringLiteral("testStatus"), test.value(QStringLiteral("status")).toString());
+        item.insert(QStringLiteral("testMessage"), test.value(QStringLiteral("message")).toString());
+        item.insert(QStringLiteral("downloadMbps"), test.value(QStringLiteral("downloadMbps")));
+        item.insert(QStringLiteral("uploadMbps"), test.value(QStringLiteral("uploadMbps")));
         result.append(item);
     }
     return result;
@@ -5037,7 +5044,7 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("security"), security);
         item.insert(QStringLiteral("transportSecurity"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
             ? QStringLiteral("—") : transport + QStringLiteral(" · ") + security.toUpper());
-        item.insert(QStringLiteral("ping"), QStringLiteral("—"));
+        item.insert(QStringLiteral("ping"), latencyResults_.value(server.id, QStringLiteral("—")));
         result.append(item);
     }
     return result;
@@ -5388,6 +5395,118 @@ void MainWindow::copyServerToClipboardFromUi(const QString& profileValue, const 
 void MainWindow::testServerFromUi(const QString& profileValue, const QString& serverValue) {
     testServerLatency(QUuid(profileValue), QUuid(serverValue));
 }
+void MainWindow::testInstanceFromUi(const QString& value) {
+    runInstanceHttpTest(QUuid(value), false);
+}
+void MainWindow::speedTestFromUi(const QString& value) {
+    runInstanceHttpTest(QUuid(value), true);
+}
+void MainWindow::runInstanceHttpTest(const QUuid& instanceId, bool measureSpeed) {
+    const Instance* instance = registry_.find(instanceId);
+    if (!instance) return;
+    if (instance->state != InstanceState::Running) {
+        instanceTestResults_.insert(instanceId, QVariantMap{
+            {QStringLiteral("status"), QStringLiteral("Failed")},
+            {QStringLiteral("message"), QStringLiteral("Start this Instance before testing its SOCKS5 tunnel.")}});
+        emit uiDataChanged();
+        return;
+    }
+    const int socksPort = instance->socksPort;
+    const QString instanceName = instance->name;
+    QSettings settings;
+    const QUrl downloadUrl(settings.value(QStringLiteral("tests/downloadUrl"),
+        QStringLiteral("https://speed.cloudflare.com/__down?bytes=10000000")).toString().trimmed());
+    const QUrl uploadUrl(settings.value(QStringLiteral("tests/uploadUrl"),
+        QStringLiteral("https://speed.cloudflare.com/__up")).toString().trimmed());
+    const int uploadMiB = qBound(1, settings.value(QStringLiteral("tests/uploadMiB"), 2).toInt(), 20);
+    const auto validHttpUrl = [](const QUrl& url) {
+        return url.isValid() && (url.scheme() == QStringLiteral("http") || url.scheme() == QStringLiteral("https"));
+    };
+    if (measureSpeed && (!validHttpUrl(downloadUrl) || !validHttpUrl(uploadUrl))) {
+        instanceTestResults_.insert(instanceId, QVariantMap{
+            {QStringLiteral("status"), QStringLiteral("Failed")},
+            {QStringLiteral("message"), QStringLiteral("Speed test URLs must use HTTP or HTTPS.")}});
+        emit uiDataChanged();
+        return;
+    }
+    const QUrl tunnelCheckUrl(QStringLiteral("https://www.cloudflare.com/cdn-cgi/trace"));
+    auto* manager = new QNetworkAccessManager(this);
+    manager->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), socksPort));
+    instanceTestResults_.insert(instanceId, QVariantMap{
+        {QStringLiteral("status"), measureSpeed ? QStringLiteral("Downloading") : QStringLiteral("Testing")},
+        {QStringLiteral("message"), QStringLiteral("Checking %1 through SOCKS5 port %2…").arg(instanceName).arg(socksPort)}});
+    emit uiDataChanged();
+    const QUrl requestUrl = measureSpeed ? downloadUrl : tunnelCheckUrl;
+    auto* timer = new QElapsedTimer;
+    timer->start();
+    QNetworkRequest request(requestUrl);
+    request.setRawHeader("User-Agent", "CoreDeck-Network-Test/1.0");
+    QNetworkReply* reply = manager->get(request);
+    QTimer::singleShot(60000, reply, [reply] { reply->abort(); });
+    connect(reply, &QNetworkReply::finished, this,
+        [this, manager, reply, timer, instanceId, measureSpeed, uploadUrl, uploadMiB] {
+            const QByteArray received = reply->readAll();
+            const qint64 elapsed = qMax<qint64>(1, timer->elapsed());
+            const auto error = reply->error();
+            const QString errorText = reply->errorString();
+            reply->deleteLater();
+            delete timer;
+            if (error != QNetworkReply::NoError) {
+                instanceTestResults_.insert(instanceId, QVariantMap{
+                    {QStringLiteral("status"), QStringLiteral("Failed")},
+                    {QStringLiteral("message"), QStringLiteral("SOCKS5 request failed: %1").arg(errorText)}});
+                emit uiDataChanged();
+                manager->deleteLater();
+                return;
+            }
+            if (!measureSpeed) {
+                instanceTestResults_.insert(instanceId, QVariantMap{
+                    {QStringLiteral("status"), QStringLiteral("Passed")},
+                    {QStringLiteral("message"), QStringLiteral("SOCKS5 tunnel is reachable; HTTP response received.")}});
+                emit uiDataChanged();
+                manager->deleteLater();
+                return;
+            }
+            const double downloadMbps = (received.size() * 8.0) / (elapsed * 1000.0);
+            instanceTestResults_.insert(instanceId, QVariantMap{
+                {QStringLiteral("status"), QStringLiteral("Uploading")},
+                {QStringLiteral("message"), QStringLiteral("Download complete. Measuring upload through SOCKS5…")},
+                {QStringLiteral("downloadMbps"), downloadMbps}});
+            emit uiDataChanged();
+            const QByteArray payload(uploadMiB * 1024 * 1024, 'C');
+            QNetworkRequest uploadRequest(uploadUrl);
+            uploadRequest.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/octet-stream"));
+            uploadRequest.setRawHeader("User-Agent", "CoreDeck-Network-Test/1.0");
+            auto* uploadTimer = new QElapsedTimer;
+            uploadTimer->start();
+            QNetworkReply* uploadReply = manager->post(uploadRequest, payload);
+            QTimer::singleShot(60000, uploadReply, [uploadReply] { uploadReply->abort(); });
+            connect(uploadReply, &QNetworkReply::finished, this,
+                [this, manager, uploadReply, uploadTimer, instanceId, downloadMbps, payloadSize = payload.size()] {
+                    const qint64 uploadElapsed = qMax<qint64>(1, uploadTimer->elapsed());
+                    const auto uploadError = uploadReply->error();
+                    const QString uploadErrorText = uploadReply->errorString();
+                    uploadReply->readAll();
+                    uploadReply->deleteLater();
+                    delete uploadTimer;
+                    QVariantMap result{
+                        {QStringLiteral("downloadMbps"), downloadMbps},
+                        {QStringLiteral("uploadMbps"), uploadError == QNetworkReply::NoError
+                            ? (payloadSize * 8.0) / (uploadElapsed * 1000.0) : 0.0}};
+                    if (uploadError == QNetworkReply::NoError) {
+                        result.insert(QStringLiteral("status"), QStringLiteral("Passed"));
+                        result.insert(QStringLiteral("message"), QStringLiteral("Download and upload tests completed through SOCKS5."));
+                    } else {
+                        result.insert(QStringLiteral("status"), QStringLiteral("Partial"));
+                        result.insert(QStringLiteral("message"), QStringLiteral("Download succeeded; upload failed: %1").arg(uploadErrorText));
+                    }
+                    instanceTestResults_.insert(instanceId, result);
+                    emit uiDataChanged();
+                    manager->deleteLater();
+                });
+        });
+}
+
 bool MainWindow::saveChainFromUi(const QString& name, const QVariantList& orderedHopIds, const QString& chainValue) {
     const QUuid profileId = qmlSelectedProfileId_;
     const QString chainName = name.trimmed();
