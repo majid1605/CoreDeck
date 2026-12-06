@@ -35,12 +35,18 @@ jobs:
         run: |
           portable="$RUNNER_TEMP/CoreDeck-Portable-Smoke"
           cp -a build/dist/CoreDeck-Portable "$portable"
+          log="$RUNNER_TEMP/coredeck-portable-smoke.log"
           set +e
-          xvfb-run -a timeout 6s "$portable/CoreDeck"
+          xvfb-run -a timeout 6s "$portable/CoreDeck" >"$log" 2>&1
           result=$?
           set -e
+          cat "$log"
           if [ "$result" -ne 124 ]; then
             echo "Portable app exited before the smoke-test timeout (exit $result)"
+            exit 1
+          fi
+          if grep -Eiq 'failed to load component|module .* plugin .* not found|QML interface failed to load|QQmlApplicationEngine.*failed' "$log"; then
+            echo "Portable app reported a QML import or component-loading failure."
             exit 1
           fi
           test -s "$portable/data/coredeck.sqlite"
