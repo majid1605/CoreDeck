@@ -663,6 +663,8 @@ private slots:
         QVERIFY(editor.contains(QStringLiteral("endpoint: server.address + \":\" + server.port")));
         QVERIFY(editor.contains(QStringLiteral("textRole: \"endpoint\"")));
         QVERIFY(editor.contains(QStringLiteral("return hop ? hop.address + \":\" + hop.port")));
+        QVERIFY(!editor.contains(QStringLiteral("hop.name")));
+        QVERIFY(!editor.contains(QStringLiteral("hop.protocol + \" · \"")));
     }
 
 
