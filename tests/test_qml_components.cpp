@@ -650,6 +650,21 @@ private slots:
         QVERIFY(source.contains(QStringLiteral("Text { text: \"LIVE PREVIEW\"; color: pendingPalette.muted")));
     }
 
+
+    void proxyChainHopSelectorsShowOnlyIpAndPort() {
+        QFile builderFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ChainBuilderDialog.qml"));
+        QVERIFY(builderFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString builder = QString::fromUtf8(builderFile.readAll());
+        QVERIFY(builder.contains(QStringLiteral("modelData.address + \":\" + modelData.port")));
+        QVERIFY(!builder.contains(QStringLiteral("text: modelData.name")));
+        QFile editorFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ServerEditorDialog.qml"));
+        QVERIFY(editorFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString editor = QString::fromUtf8(editorFile.readAll());
+        QVERIFY(editor.contains(QStringLiteral("endpoint: server.address + \":\" + server.port")));
+        QVERIFY(editor.contains(QStringLiteral("textRole: \"endpoint\"")));
+        QVERIFY(editor.contains(QStringLiteral("return hop ? hop.address + \":\" + hop.port")));
+    }
+
 };
 
 QTEST_MAIN(QmlComponentTests)
