@@ -5116,6 +5116,9 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("transportSecurity"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
             ? QStringLiteral("—") : transport + QStringLiteral(" · ") + security.toUpper());
         item.insert(QStringLiteral("ping"), latencyResults_.value(server.id, QStringLiteral("—")));
+        item.insert(QStringLiteral("pingMs"), tcpLatencyMs_.value(server.id, -1));
+        item.insert(QStringLiteral("realLatencyMs"), realLatencyMs_.value(server.id, -1));
+        item.insert(QStringLiteral("downloadMbps"), downloadSpeedsMbps_.value(server.id, -1.0));
         result.append(item);
     }
     return result;
