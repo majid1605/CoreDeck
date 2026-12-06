@@ -1597,7 +1597,7 @@ ApplicationWindow {
                                 Text { text: "TYPE"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 74 }
                                 Text { text: "TRANSPORT · SECURITY"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 130 }
                                 Text { text: "CHAIN"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 110 }
-                                Text { text: "PING"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 60 }
+                                Text { text: "TEST RESULTS"; color: textMuted; font.pixelSize: 10; font.bold: true; Layout.preferredWidth: 108 }
                                 Item { width: 76 }
                             }
                             Rectangle { visible: profileTab === "Manual"; Layout.fillWidth: true; height: 1; color: line }
@@ -1657,7 +1657,13 @@ ApplicationWindow {
                                             Layout.preferredWidth: 110
                                             elide: Text.ElideRight
                                         }
-                                        Text { text: modelData.ping; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 10; Layout.preferredWidth: 60 }
+                                        ColumnLayout {
+                                            Layout.preferredWidth: 108
+                                            spacing: 1
+                                            Text { text: "TCP " + modelData.ping; color: textMuted; font.family: window.codeFontFamily; font.pixelSize: 9 }
+                                            Text { visible: Number(modelData.realLatencyMs) >= 0; text: "RTT " + modelData.realLatencyMs + " ms"; color: success; font.family: window.codeFontFamily; font.pixelSize: 9 }
+                                            Text { visible: Number(modelData.downloadMbps) >= 0; text: "↓ " + Number(modelData.downloadMbps).toFixed(2) + " Mbit/s"; color: accentText; font.family: window.codeFontFamily; font.pixelSize: 9 }
+                                        }
                                         ToolButton { text: "✎"; Accessible.name: "Edit server"; onClicked: serverEditorDialog.openForEdit(coreDeck.serverEditorData(coreDeck.selectedProfileId, modelData.id)) }
                                         ToolButton { text: modelData.pinned ? "★" : "☆"; onClicked: coreDeck.toggleServerPinnedFromUi(coreDeck.selectedProfileId, modelData.id) }
                                         ToolButton { visible: modelData.pinned; text: "↑"; onClicked: window.movePinnedServer(modelData.id, -1) }
