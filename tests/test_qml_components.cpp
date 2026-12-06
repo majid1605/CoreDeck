@@ -694,6 +694,8 @@ private slots:
         const QString batch = backend.mid(batchStart, batchEnd - batchStart);
         QVERIFY(!batch.contains(QStringLiteral("QProcess check;")));
         QVERIFY(batch.contains(QStringLiteral("auto receivedBytes=QSharedPointer<qint64>::create(0)")));
+        QVERIFY(batch.contains(QStringLiteral("maxCoreLogTailBytes = 16 * 1024")));
+        QVERIFY(batch.contains(QStringLiteral("coreLogTail.remove(0,coreLogTail.size()-maxCoreLogTailBytes)")));
     }
 
 };
