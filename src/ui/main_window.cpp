@@ -4333,36 +4333,107 @@ void MainWindow::testSelectedLatency(){
 }
 void MainWindow::testServerLatency(const QUuid& profileId,const QUuid& serverId){
     if(latencyBatchActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
-    if(!profileRepository_||profileId.isNull()||serverId.isNull())return;const auto servers=profileRepository_->servers(profileId);
-    const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==serverId;});if(it==servers.cend())return;if(it->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){statusBar()->showMessage(QStringLiteral("A Chain is a logical multi-hop route; test its component servers instead."),7000);return;}
-    latencyQueue_.clear();latencyQueue_.enqueue(*it);latencyProfileId_=profileId;latencyTotal_=1;latencyCompleted_=0;latencyBatchActive_=true;latencyResults_.insert(serverId,QStringLiteral("Testing…"));emit uiDataChanged();runNextServerLatency();
+    if(!profileRepository_||profileId.isNull()||serverId.isNull())return;
+    const auto servers=profileRepository_->servers(profileId);
+    const auto it=std::find_if(servers.cbegin(),servers.cend(),[&](const Server& server){return server.id==serverId;});
+    if(it==servers.cend())return;
+    if(it->protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0){
+        statusBar()->showMessage(QStringLiteral("A Chain is a logical multi-hop route; test its component servers instead."),7000);return;
+    }
+    latencyQueue_.clear();
+    for(auto* probe:latencyActiveProbes_)if(probe){probe->deleteLater();}
+    latencyActiveProbes_.clear();
+    latencyQueue_.enqueue(*it);
+    latencyProfileId_=profileId;
+    latencyTotal_=1;latencyCompleted_=0;latencyBatchActive_=true;
+    tcpLatencyMs_.remove(serverId);
+    latencyResults_.insert(serverId,QStringLiteral("Queued…"));
+    emit uiDataChanged();
+    runNextServerLatency();
 }
 void MainWindow::testAllServerLatencies(const QUuid& profileId){
     if(latencyBatchActive_){statusBar()->showMessage(QStringLiteral("A server test is already running."),5000);return;}
-    if(!profileRepository_||profileId.isNull())return;latencyQueue_.clear();const auto servers=profileRepository_->servers(profileId);
-    for(const auto& server:servers)if(server.enabled&&server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)!=0){latencyQueue_.enqueue(server);latencyResults_.insert(server.id,QStringLiteral("Queued…"));}
+    if(!profileRepository_||profileId.isNull())return;
+    latencyQueue_.clear();
+    for(auto* probe:latencyActiveProbes_)if(probe){probe->deleteLater();}
+    latencyActiveProbes_.clear();
+    const auto servers=profileRepository_->servers(profileId);
+    for(const auto& server:servers){
+        if(!server.enabled||server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0)continue;
+        latencyQueue_.enqueue(server);
+        tcpLatencyMs_.remove(server.id);
+        latencyResults_.insert(server.id,QStringLiteral("Queued…"));
+    }
     emit uiDataChanged();
     if(latencyQueue_.isEmpty()){QMessageBox::information(this,QStringLiteral("No servers to test"),QStringLiteral("This Profile has no enabled servers."));return;}
     latencyProfileId_=profileId;latencyTotal_=latencyQueue_.size();latencyCompleted_=0;latencyBatchActive_=true;
-    statusBar()->showMessage(QStringLiteral("Starting TCP tests for %1 servers…").arg(latencyTotal_),5000);runNextServerLatency();
+    statusBar()->showMessage(QStringLiteral("Starting parallel TCP connect tests for %1 servers…").arg(latencyTotal_),5000);
+    runNextServerLatency();
 }
 void MainWindow::runNextServerLatency(){
     if(!latencyBatchActive_)return;
-    if(latencyQueue_.isEmpty()){latencyBatchActive_=false;statusBar()->showMessage(QStringLiteral("Server test complete: %1/%2 finished.").arg(latencyCompleted_).arg(latencyTotal_),10000);emit uiDataChanged();return;}
-    const Server server=latencyQueue_.dequeue();auto* probe=new LatencyProbe(this);
-    auto* table=profileTables_.value(latencyProfileId_.toString(QUuid::WithoutBraces),nullptr);
-    latencyResults_.insert(server.id,QStringLiteral("Testing…"));emit uiDataChanged();
-    if(table){for(int row=0;row<table->rowCount();++row)if(QUuid(table->item(row,0)->data(Qt::UserRole).toString())==server.id){table->setItem(row,5,new QTableWidgetItem(QStringLiteral("Testing…")));break;}}
-    statusBar()->showMessage(QStringLiteral("Testing %1 (%2/%3)…").arg(server.name).arg(latencyCompleted_+1).arg(latencyTotal_),5000);
-    connect(probe,&LatencyProbe::finished,this,[this,probe,server](bool success,qint64 elapsed,const QString& error){
-        const QString result=success?QStringLiteral("%1 ms").arg(elapsed):QStringLiteral("Failed: %1").arg(error);latencyResults_.insert(server.id,result);++latencyCompleted_;emit uiDataChanged();
-        auto* currentTable=profileTables_.value(latencyProfileId_.toString(QUuid::WithoutBraces),nullptr);
-        if(currentTable)for(int row=0;row<currentTable->rowCount();++row)if(QUuid(currentTable->item(row,0)->data(Qt::UserRole).toString())==server.id){currentTable->setItem(row,5,new QTableWidgetItem(success?result:QStringLiteral("Failed: ")+error));break;}
-        probe->deleteLater();QTimer::singleShot(0,this,[this]{runNextServerLatency();});
-    });
-    probe->start(server.address,server.port,5000);
+    constexpr int maxConcurrentTcpTests=16;
+    while(!latencyQueue_.isEmpty()&&latencyActiveProbes_.size()<maxConcurrentTcpTests){
+        const Server server=latencyQueue_.dequeue();
+        auto* probe=new LatencyProbe(this);
+        latencyActiveProbes_.insert(probe);
+        latencyResults_.insert(server.id,QStringLiteral("Testing…"));
+        emit uiDataChanged();
+        auto* table=profileTables_.value(latencyProfileId_.toString(QUuid::WithoutBraces),nullptr);
+        if(table){
+            for(int row=0;row<table->rowCount();++row){
+                auto* idItem=table->item(row,0);
+                if(idItem&&QUuid(idItem->data(Qt::UserRole).toString())==server.id){
+                    table->setItem(row,5,new QTableWidgetItem(QStringLiteral("Testing…")));
+                    break;
+                }
+            }
+        }
+        statusBar()->showMessage(QStringLiteral("TCP testing · %1 active · %2 remaining")
+            .arg(latencyActiveProbes_.size()).arg(latencyQueue_.size()),3000);
+        connect(probe,&LatencyProbe::finished,this,[this,probe,server](bool success,qint64 elapsed,const QString& error){
+            latencyActiveProbes_.remove(probe);
+            if(success){
+                tcpLatencyMs_.insert(server.id,elapsed);
+                latencyResults_.insert(server.id,QStringLiteral("%1 ms").arg(elapsed));
+            }else{
+                tcpLatencyMs_.remove(server.id);
+                latencyResults_.insert(server.id,QStringLiteral("Timeout"));
+            }
+            ++latencyCompleted_;
+            emit uiDataChanged();
+            const auto profileKey=latencyProfileId_.toString(QUuid::WithoutBraces);
+            auto* currentTable=profileTables_.value(profileKey,nullptr);
+            if(currentTable){
+                for(int row=0;row<currentTable->rowCount();++row){
+                    auto* idItem=currentTable->item(row,0);
+                    if(idItem&&QUuid(idItem->data(Qt::UserRole).toString())==server.id){
+                        currentTable->setItem(row,5,new QTableWidgetItem(success
+                            ?QStringLiteral("%1 ms").arg(elapsed)
+                            :QStringLiteral("Timeout")));
+                        break;
+                    }
+                }
+            }
+            probe->deleteLater();
+            if(latencyQueue_.isEmpty()&&latencyActiveProbes_.isEmpty()){
+                latencyBatchActive_=false;
+                statusBar()->showMessage(QStringLiteral("TCP tests complete · %1/%2 finished")
+                    .arg(latencyCompleted_).arg(latencyTotal_),10000);
+                emit uiDataChanged();
+                return;
+            }
+            QTimer::singleShot(0,this,[this]{runNextServerLatency();});
+        });
+        probe->start(server.address,server.port,2500);
+    }
+    if(latencyQueue_.isEmpty()&&latencyActiveProbes_.isEmpty()){
+        latencyBatchActive_=false;
+        statusBar()->showMessage(QStringLiteral("TCP tests complete · %1/%2 finished")
+            .arg(latencyCompleted_).arg(latencyTotal_),10000);
+        emit uiDataChanged();
+    }
 }
-
 void MainWindow::viewSelectedInstanceLogs(){
     if(!instanceTable_||!logsViewer_||!logsInstanceSelector_)return;
     const int row=instanceTable_->currentRow();
