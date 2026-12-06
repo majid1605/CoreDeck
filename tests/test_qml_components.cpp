@@ -698,8 +698,8 @@ private slots:
         QVERIFY(batch.contains(QStringLiteral("auto receivedBytes=QSharedPointer<qint64>::create(0)")));
         QVERIFY(batch.contains(QStringLiteral("maxCoreLogTailBytes = 16 * 1024")));
         QVERIFY(batch.contains(QStringLiteral("coreLogTail.remove(0,coreLogTail.size()-maxCoreLogTailBytes)")));
-        QVERIFY(batch.contains(QStringLiteral("maxConcurrentTcpTests=32")));
-        QVERIFY(batch.contains(QStringLiteral("probe->start(server.address,server.port,2000)")));
+        QVERIFY(backend.contains(QStringLiteral("maxConcurrentTcpTests=32")));
+        QVERIFY(backend.contains(QStringLiteral("probe->start(server.address,server.port,2000)")));
     }
 
 };
