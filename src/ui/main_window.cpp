@@ -5489,11 +5489,9 @@ void MainWindow::runInstanceHttpTest(const QUuid& instanceId, bool measureSpeed)
                     uploadReply->readAll();
                     uploadReply->deleteLater();
                     delete uploadTimer;
-                    QVariantMap result{
-                        {QStringLiteral("downloadMbps"), downloadMbps},
-                        {QStringLiteral("uploadMbps"), uploadError == QNetworkReply::NoError
-                            ? (payloadSize * 8.0) / (uploadElapsed * 1000.0) : 0.0}};
+                    QVariantMap result{{QStringLiteral("downloadMbps"), downloadMbps}};
                     if (uploadError == QNetworkReply::NoError) {
+                        result.insert(QStringLiteral("uploadMbps"), (payloadSize * 8.0) / (uploadElapsed * 1000.0));
                         result.insert(QStringLiteral("status"), QStringLiteral("Passed"));
                         result.insert(QStringLiteral("message"), QStringLiteral("Download and upload tests completed through SOCKS5."));
                     } else {
