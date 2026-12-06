@@ -250,7 +250,7 @@ private slots:
         QFile backendFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/main_window.cpp"));
         QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString backendSource = QString::fromUtf8(backendFile.readAll());
-        QVERIFY(backendSource.contains(QStringLiteral("latencyResults_.value(server.id, QStringLiteral(\"—\"))")));
+        QVERIFY(backendSource.contains(QStringLiteral("latencyResults_.value(server.id,server.tcpTestResult)")));
         QVERIFY(backendSource.contains(QStringLiteral("void MainWindow::testInstanceFromUi")));
         QVERIFY(backendSource.contains(QStringLiteral("void MainWindow::speedTestFromUi")));
         QVERIFY(backendSource.contains(QStringLiteral("QNetworkProxy::Socks5Proxy")));
@@ -651,20 +651,22 @@ private slots:
     }
 
 
-    void proxyChainHopSelectorsShowOnlyIpAndPort() {
+    void proxyChainHopSelectorsShowFullServerDetails() {
         QFile builderFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ChainBuilderDialog.qml"));
         QVERIFY(builderFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString builder = QString::fromUtf8(builderFile.readAll());
-        QVERIFY(builder.contains(QStringLiteral("modelData.address + \":\" + modelData.port")));
-        QVERIFY(!builder.contains(QStringLiteral("text: modelData.name")));
+        QVERIFY(builder.contains(QStringLiteral("modelData.name + \" · \" + modelData.address")));
+        QVERIFY(builder.contains(QStringLiteral("modelData.transportDetails")));
+        QVERIFY(builder.contains(QStringLiteral("modelData.tcpResult")));
+        QVERIFY(builder.contains(QStringLiteral("modelData.realResult")));
+        QVERIFY(builder.contains(QStringLiteral("modelData.speedResult")));
         QFile editorFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/ServerEditorDialog.qml"));
         QVERIFY(editorFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString editor = QString::fromUtf8(editorFile.readAll());
-        QVERIFY(editor.contains(QStringLiteral("endpoint: server.address + \":\" + server.port")));
-        QVERIFY(editor.contains(QStringLiteral("textRole: \"endpoint\"")));
-        QVERIFY(editor.contains(QStringLiteral("return hop ? hop.address + \":\" + hop.port")));
-        QVERIFY(!editor.contains(QStringLiteral("hop.name")));
-        QVERIFY(!editor.contains(QStringLiteral("hop.protocol + \" · \"")));
+        QVERIFY(editor.contains(QStringLiteral("label: server.name + \" · \" + server.address")));
+        QVERIFY(editor.contains(QStringLiteral("textRole: \"label\"")));
+        QVERIFY(editor.contains(QStringLiteral("server.transportDetails")));
+        QVERIFY(editor.contains(QStringLiteral("server.lastTestedLabel")));
     }
 
 

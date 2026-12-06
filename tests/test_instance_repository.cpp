@@ -116,7 +116,7 @@ private slots:
         DatabaseConnection connection(directory.filePath(QStringLiteral("shared.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
         InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
         ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
-        QCOMPARE(instances.schemaVersion(),4);QCOMPARE(profiles.schemaVersion(),3);
+        QCOMPARE(instances.schemaVersion(),4);QCOMPARE(profiles.schemaVersion(),4);
         QSqlQuery query(connection.database());
         QVERIFY(query.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('instance_schema_migrations','profile_schema_migrations') ORDER BY name")));
         QStringList tables;while(query.next())tables.append(query.value(0).toString());
