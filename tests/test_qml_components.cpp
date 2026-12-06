@@ -723,6 +723,7 @@ private slots:
         QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
         const QString backend = QString::fromUtf8(backendFile.readAll());
         QVERIFY(backend.contains(QStringLiteral("serverNames.reserve(profileServers.size())")));
+        QVERIFY(backend.contains(QStringLiteral("item.insert(QStringLiteral(\"transportDetails\")")));
         QVERIFY(backend.contains(QStringLiteral("removeDuplicateServersFromUi")));
         QVERIFY(backend.contains(QStringLiteral("removeTestedInvalidServersFromUi")));
         QVERIFY(backend.contains(QStringLiteral("saveServerTestResult")));

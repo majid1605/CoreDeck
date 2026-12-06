@@ -5180,6 +5180,27 @@ QVariantList MainWindow::selectedProfileServers() const {
         item.insert(QStringLiteral("security"), security);
         item.insert(QStringLiteral("transportSecurity"), server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
             ? QStringLiteral("—") : transport + QStringLiteral(" · ") + security.toUpper());
+        QStringList transportParts;
+        if(server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0)transportParts.append(QStringLiteral("Proxy Chain"));
+        else if(!transport.isEmpty())transportParts.append(transport.toUpper());
+        const QString mode=protocolSettings.value(QStringLiteral("mode")).toString();
+        if(!mode.isEmpty())transportParts.append(QStringLiteral("mode ")+mode);
+        const QString flow=protocolSettings.value(QStringLiteral("flow")).toString();
+        if(!flow.isEmpty()&&flow!=QStringLiteral("none"))transportParts.append(flow);
+        const QString headerType=protocolSettings.value(QStringLiteral("headerType")).toString();
+        if(!headerType.isEmpty()&&headerType!=QStringLiteral("none"))transportParts.append(QStringLiteral("header ")+headerType);
+        const QString path=protocolSettings.value(QStringLiteral("path")).toString();
+        if(!path.isEmpty()&&path!=QStringLiteral("/"))transportParts.append(QStringLiteral("path ")+path);
+        const QString host=protocolSettings.value(QStringLiteral("host")).toString();
+        if(!host.isEmpty())transportParts.append(QStringLiteral("host ")+host);
+        const QString serviceName=protocolSettings.value(QStringLiteral("serviceName")).toString();
+        if(!serviceName.isEmpty())transportParts.append(QStringLiteral("service ")+serviceName);
+        if(!security.isEmpty()&&security!=QStringLiteral("none"))transportParts.append(security.toUpper());
+        const QString sni=protocolSettings.value(QStringLiteral("sni")).toString();
+        if(!sni.isEmpty())transportParts.append(QStringLiteral("SNI ")+sni);
+        const QString fingerprint=protocolSettings.value(QStringLiteral("fp")).toString();
+        if(!fingerprint.isEmpty())transportParts.append(QStringLiteral("FP ")+fingerprint);
+        item.insert(QStringLiteral("transportDetails"),transportParts.join(QStringLiteral(" · ")));
         const qint64 tcpMs=tcpLatencyMs_.value(server.id,server.tcpLatencyMs);
         const qint64 realMs=realLatencyMs_.value(server.id,server.realLatencyMs);
         const double speedMbps=downloadSpeedsMbps_.value(server.id,server.downloadSpeedMbps);
@@ -5191,7 +5212,7 @@ QVariantList MainWindow::selectedProfileServers() const {
         const QDateTime lastTestTime=serverLastTestedAt_.value(server.id,storedTestTime);
         item.insert(QStringLiteral("lastTestedAt"),lastTestTime.isValid()?lastTestTime.toMSecsSinceEpoch():0);
         item.insert(QStringLiteral("lastTestedLabel"),lastTestTime.isValid()?lastTestTime.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")):QStringLiteral("Not tested"));
-        item.insert(QStringLiteral("selectorLabel"),server.name+QStringLiteral(" · ")+server.address+QStringLiteral(":")+QString::number(server.port)+QStringLiteral(" · ")+server.protocol.toUpper()+QStringLiteral(" · ")+transport+QStringLiteral("/")+security.toUpper()+QStringLiteral(" · TCP ")+tcpResult+QStringLiteral(" · RTT ")+(realMs>=0?QString::number(realMs)+QStringLiteral(" ms"):server.realTestResult)+QStringLiteral(" · ↓ ")+(speedMbps>=0?QString::number(speedMbps,'f',2)+QStringLiteral(" Mbps"):server.speedTestResult));
+        item.insert(QStringLiteral("selectorLabel"),server.name+QStringLiteral(" · ")+server.address+QStringLiteral(":")+QString::number(server.port)+QStringLiteral(" · ")+server.protocol.toUpper()+QStringLiteral(" · ")+transportParts.join(QStringLiteral(" / "))+QStringLiteral(" · TCP ")+tcpResult+QStringLiteral(" · RTT ")+(realMs>=0?QString::number(realMs)+QStringLiteral(" ms"):server.realTestResult)+QStringLiteral(" · ↓ ")+(speedMbps>=0?QString::number(speedMbps,'f',2)+QStringLiteral(" Mbps"):server.speedTestResult));
         result.append(item);
     }
     return result;
