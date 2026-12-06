@@ -200,6 +200,20 @@ qt_generate_deploy_qml_app_script(
 )
 install(SCRIPT ${coredeck_deploy_script})
 
+# Qt 6.8's Windows QML deploy step can omit the root QtQuick.Controls
+# extension DLL when the QML plugin is imported by the executable. Deploy it
+# explicitly beside its qmldir; the runtime dependencies are handled above.
+if(WIN32)
+    set(_coredeck_controls_qml_plugin
+        "${_coredeck_qt_prefix}/qml/QtQuick/Controls/qtquickcontrols2plugin.dll")
+    if(NOT EXISTS "${_coredeck_controls_qml_plugin}")
+        message(FATAL_ERROR
+            "QtQuick.Controls plugin is missing from the selected Qt SDK: ${_coredeck_controls_qml_plugin}")
+    endif()
+    install(FILES "${_coredeck_controls_qml_plugin}"
+        DESTINATION qml/QtQuick/Controls)
+endif()
+
 install(FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/portable.mode"
     "${CMAKE_CURRENT_SOURCE_DIR}/packaging/README-PORTABLE.txt"
