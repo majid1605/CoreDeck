@@ -330,6 +330,12 @@ protected:
 private:QVector<qreal> download_,upload_;
 };
 }
+MainWindow::~MainWindow(){
+    if(serverTestThread_&&serverTestThread_->isRunning()){
+        serverTestThread_->requestInterruption();
+        serverTestThread_->wait(20000);
+    }
+}
 MainWindow::MainWindow(QWidget* parent):QMainWindow(parent){
     {
         const QString fontSetting = QSettings().value(QStringLiteral("ui/font"), QStringLiteral("system")).toString();
@@ -4202,13 +4208,11 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
     if(servers.isEmpty()){QMessageBox::information(this,QStringLiteral("No enabled servers"),QStringLiteral("This Profile has no enabled servers to test."));return;}
     const auto ports=PortAllocator().findAvailable(registry_.all());
     if(!ports){QMessageBox::warning(this,QStringLiteral("No free ports"),QStringLiteral("Could not reserve a temporary SOCKS/HTTP port pair for batch tunnel testing."));return;}
-    QTemporaryDir temporary;
-    if(!temporary.isValid()){QMessageBox::critical(this,QStringLiteral("Temporary storage error"),QStringLiteral("Could not create temporary test configuration storage."));return;}
     QSettings settings;
-    bool urlAccepted=false;
     const bool speedMode=mode.compare(QStringLiteral("speed"),Qt::CaseInsensitive)==0;
     const QString settingsKey=speedMode?QStringLiteral("tests/batchSpeedUrl"):QStringLiteral("tests/batchTunnelUrl");
     const QString defaultUrl=speedMode?QStringLiteral("https://speed.cloudflare.com/__down?bytes=10000000"):QStringLiteral("https://www.cloudflare.com/cdn-cgi/trace");
+    bool urlAccepted=false;
     const QString testUrl=QInputDialog::getText(this,speedMode?QStringLiteral("Server download speed test"):QStringLiteral("Server real-delay test"),
         speedMode?QStringLiteral("Download test URL through each server's SOCKS5 tunnel:"):QStringLiteral("URL used to measure real HTTP RTT through each server:"),
         QLineEdit::Normal,settings.value(settingsKey,defaultUrl).toString(),&urlAccepted).trimmed();
@@ -4218,137 +4222,170 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
         QMessageBox::warning(this,QStringLiteral("Invalid test URL"),QStringLiteral("Batch tunnel test URL must use HTTP or HTTPS."));return;
     }
     settings.setValue(settingsKey,testUrl);
-    for(const auto& server:servers){if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);}
-    emit uiDataChanged();
-    serverCoreTestActive_=true;
-    QProgressDialog progress(QStringLiteral("Preparing batch tunnel test…"),QStringLiteral("Cancel"),0,servers.size(),this);
-    progress.setWindowTitle(speedMode?QStringLiteral("Test server download speed"):QStringLiteral("Test server real delay"));progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setMinimumWidth(520);progress.show();
-    QStringList report;
-    int passed=0,failed=0,completed=0;
     for(const auto& server:servers){
-        if(progress.wasCanceled())break;
-        const bool chainSelection=server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;
-        serverLastTestedAt_.insert(server.id,QDateTime::currentDateTimeUtc());
-        emit uiDataChanged();
-        progress.setLabelText(chainSelection
-            ?QStringLiteral("Testing %1 (Proxy Chain)").arg(server.name)
-            :QStringLiteral("Testing %1 (%2) — %3:%4").arg(server.name,server.protocol,server.address).arg(server.port));
-        progress.setValue(completed);QCoreApplication::processEvents();
-        const ChainServerResolution resolution=resolveChainServers(profileServers,server);
-        if(!resolution.ok()){
-            report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,resolution.error));if(profileRepository_)profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),false,QStringLiteral("INVALID: ")+resolution.error,-1);++failed;++completed;continue;
-        }
-        const QList<Server> selectedServers=resolution.servers;
-        bool xrayProtocol=false,singBoxProtocol=false,unsupportedProtocol=false;
-        for(const auto& hop:selectedServers){
-            const QString protocol=hop.protocol.toLower();
-            const bool xray=protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")||protocol==QStringLiteral("shadowsocks")||protocol==QStringLiteral("socks")||protocol==QStringLiteral("http");
-            const bool singBox=protocol==QStringLiteral("hysteria2")||protocol==QStringLiteral("tuic")||protocol==QStringLiteral("anytls")||protocol==QStringLiteral("naive")||protocol==QStringLiteral("wireguard");
-            if(xray)xrayProtocol=true;else if(singBox)singBoxProtocol=true;else unsupportedProtocol=true;
-        }
-        if(unsupportedProtocol||(xrayProtocol&&singBoxProtocol)||(!xrayProtocol&&!singBoxProtocol)){
-            report.append(QStringLiteral("SKIP  %1 — unsupported or mixed Core protocols in this route").arg(server.name));if(profileRepository_)profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),false,QStringLiteral("INVALID: unsupported or mixed Core protocols"),-1);++failed;++completed;continue;
-        }
-        const bool useSingBox=singBoxProtocol;
-        Instance probe;probe.name=QStringLiteral("CoreDeck batch tunnel test");probe.coreType=useSingBox?CoreType::SingBox:CoreType::Xray;
-        probe.socksPort=ports->socks;probe.httpPort=ports->http;probe.profileId=profileId;probe.serverId=server.id;
-        if(chainSelection)for(const auto& hop:selectedServers)probe.chainServerIds.append(hop.id);
-        const QString configPath=temporary.filePath(useSingBox?QStringLiteral("probe.singbox.json"):QStringLiteral("probe.xray.json"));
-        QByteArray configBytes;QString executable;QStringList arguments;
-        if(useSingBox){
-            const QString testApiSecret=QUuid::createUuid().toString(QUuid::WithoutBraces)+QUuid::createUuid().toString(QUuid::WithoutBraces);
-            const auto built=SingBoxConfigBuilder().build(probe,selectedServers,testApiSecret);
-            if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));if(profileRepository_)profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),false,QStringLiteral("INVALID: ")+built.error,-1);++failed;++completed;continue;}
-            configBytes=built.document.toJson(QJsonDocument::Indented);
-            const SingBoxAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
-        }else{
-            const auto built=XrayConfigBuilder().build(probe,selectedServers);
-            if(!built.ok){report.append(QStringLiteral("FAIL  %1 — %2").arg(server.name,built.error));++failed;++completed;continue;}
-            configBytes=built.document.toJson(QJsonDocument::Indented);
-            const XrayAdapter adapter;executable=adapter.findExecutable(QCoreApplication::applicationDirPath());arguments=adapter.argumentsForConfig(configPath);
-        }
-        if(executable.isEmpty()){report.append(QStringLiteral("FAIL  %1 — required %2 core executable not found").arg(server.name,singBoxProtocol?QStringLiteral("sing-box"):QStringLiteral("Xray")));++failed;++completed;continue;}
-        QFile configFile(configPath);
-        if(!configFile.open(QIODevice::WriteOnly)||configFile.write(configBytes)!=configBytes.size()){
-            report.append(QStringLiteral("FAIL  %1 — cannot write temporary config: %2").arg(server.name,configFile.errorString()));++failed;++completed;continue;
-        }
-        configFile.close();
-        // Starting the test Core is itself the config validation. Running a separate
-        // validation process first doubled startup time and peak memory for every server.
-        QProcess core;core.setProcessChannelMode(QProcess::MergedChannels);
-        QByteArray coreLogTail;
-        constexpr qsizetype maxCoreLogTailBytes = 16 * 1024;
-        connect(&core,&QProcess::readyReadStandardOutput,&core,[&core,&coreLogTail]{
-            coreLogTail.append(core.readAllStandardOutput());
-            if(coreLogTail.size()>maxCoreLogTailBytes)
-                coreLogTail.remove(0,coreLogTail.size()-maxCoreLogTailBytes);
-        });
-        core.start(executable,arguments);
-        if(!core.waitForStarted(3000)){
-            report.append(QStringLiteral("FAIL  %1 — core did not start: %2").arg(server.name,core.errorString()));++failed;++completed;continue;
-        }
-        bool ready=false;QElapsedTimer startup;startup.start();
-        while(startup.elapsed()<10000&&!progress.wasCanceled()){
-            if(core.state()!=QProcess::Running)break;
-            QTcpSocket socket;socket.connectToHost(QHostAddress::LocalHost,ports->socks);
-            if(socket.waitForConnected(200)){ready=true;socket.disconnectFromHost();break;}
-            socket.abort();QCoreApplication::processEvents();QThread::msleep(80);
-        }
-        QString outcome;
-        bool requestSucceeded=false;
-        if(!ready){
-            outcome=progress.wasCanceled()?QStringLiteral("cancelled"):QStringLiteral("SOCKS inbound did not become ready");
-        }else{
-            QNetworkAccessManager manager;manager.setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy,QStringLiteral("127.0.0.1"),ports->socks));
-            QNetworkRequest request(target);request.setRawHeader("User-Agent","CoreDeck-Tunnel-Test/1.0");
-            QElapsedTimer requestTimer;requestTimer.start();
-            QNetworkReply* reply=manager.get(request);
-            auto receivedBytes=QSharedPointer<qint64>::create(0);
-            connect(reply,&QIODevice::readyRead,&manager,[reply,receivedBytes]{*receivedBytes+=reply->readAll().size();});
-            QEventLoop loop;QTimer timeout;
-            timeout.setSingleShot(true);connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
-            connect(&progress,&QProgressDialog::canceled,reply,&QNetworkReply::abort);
-            connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);timeout.start(15000);loop.exec();
-            *receivedBytes+=reply->readAll().size();
-            const int httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            const QString networkMessage=reply->errorString();
-            const qint64 requestElapsed=qMax<qint64>(1,requestTimer.elapsed());
-            reply->deleteLater();
-            if(httpStatus>=200&&httpStatus<300){
-                requestSucceeded=true;
-                if(speedMode){
-                    const double mbps=(*receivedBytes*8.0)/(requestElapsed*1000.0);
-                    downloadSpeedsMbps_.insert(server.id,mbps);
-                    outcome=QStringLiteral("%1 Mbit/s download (%2 bytes / %3 ms)")
-                        .arg(mbps,0,'f',2).arg(*receivedBytes).arg(requestElapsed);
-                }else{
-                    realLatencyMs_.insert(server.id,requestElapsed);
-                    outcome=QStringLiteral("Real HTTP RTT: %1 ms (HTTP %2)").arg(requestElapsed).arg(httpStatus);
-                }
-            }else{
-                if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);
-                outcome=QStringLiteral("REQUEST FAILED (HTTP status %1): %2").arg(httpStatus).arg(networkMessage);
-            }
-            emit uiDataChanged();
-            QCoreApplication::processEvents();
-        }
-        if(profileRepository_) profileRepository_->saveServerTestResult(server.id,speedMode?QStringLiteral("speed"):QStringLiteral("real"),requestSucceeded,outcome,requestSucceeded?(speedMode?downloadSpeedsMbps_.value(server.id):static_cast<double>(realLatencyMs_.value(server.id))):-1.0);
-        if(core.state()!=QProcess::NotRunning){core.terminate();if(!core.waitForFinished(1500)){core.kill();core.waitForFinished(1500);}}
-        if(ready&&requestSucceeded) {report.append(QStringLiteral("PASS  %1 — %2").arg(server.name,outcome));++passed;}
-        else{const QString log=QString::fromLocal8Bit(coreLogTail).trimmed();report.append(QStringLiteral("FAIL  %1 — %2%3").arg(server.name,outcome,log.isEmpty()?QString():QStringLiteral("\n      ")+log.right(300)));++failed;}
-        ++completed;progress.setValue(completed);QCoreApplication::processEvents();
+        serverCoreTestStatus_.insert(server.id,speedMode?QStringLiteral("Testing download…"):QStringLiteral("Testing real delay…"));
+        if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);
     }
-    progress.setValue(servers.size());
-    serverCoreTestActive_=false;
+    serverCoreTestActive_=true;
     emit uiDataChanged();
-    if(progress.wasCanceled())report.append(QStringLiteral("\nCancelled after %1 of %2 servers.").arg(completed).arg(servers.size()));
-    report.prepend(QStringLiteral("%1: %2 passed, %3 failed/skipped, %4 of %5 checked.\nURL: %6")
-        .arg(speedMode?QStringLiteral("Download speed test"):QStringLiteral("Real HTTP delay test")).arg(passed).arg(failed).arg(completed).arg(servers.size()).arg(testUrl));
-    QDialog resultDialog(this);resultDialog.setWindowTitle(QStringLiteral("Batch tunnel test results"));resultDialog.resize(760,560);
-    auto* layout=new QVBoxLayout(&resultDialog);auto* output=new QPlainTextEdit(&resultDialog);output->setReadOnly(true);output->setPlainText(report.join(QLatin1Char('\n')));layout->addWidget(output);
-    auto* buttons=new QDialogButtonBox(QDialogButtonBox::Close,&resultDialog);auto* copy=buttons->addButton(QStringLiteral("Copy report"),QDialogButtonBox::ActionRole);layout->addWidget(buttons);
-    connect(copy,&QPushButton::clicked,&resultDialog,[output]{QApplication::clipboard()->setText(output->toPlainText());});
-    connect(buttons,&QDialogButtonBox::rejected,&resultDialog,&QDialog::reject);resultDialog.exec();
+    statusBar()->showMessage(QStringLiteral("%1 test running in background for %2 server(s)…")
+        .arg(speedMode?QStringLiteral("Download speed"):QStringLiteral("Real HTTP delay")).arg(servers.size()),5000);
+
+    struct BatchResult {
+        QList<QVariantMap> rows;
+        QStringList report;
+        int passed{0};
+        int failed{0};
+        int completed{0};
+        bool cancelled{false};
+        QString fatalError;
+    };
+    const auto result=QSharedPointer<BatchResult>::create();
+    const int socksPort=ports->socks;
+    const int httpPort=ports->http;
+    const QString applicationDir=QCoreApplication::applicationDirPath();
+    QThread* worker=QThread::create([result,servers,profileServers,target,testUrl,speedMode,socksPort,httpPort,applicationDir]{
+        QTemporaryDir temporary;
+        if(!temporary.isValid()){result->fatalError=QStringLiteral("Could not create temporary test configuration storage.");return;}
+        const auto record=[&](const Server& server,bool success,const QString& outcome,double metric){
+            QVariantMap row;
+            row.insert(QStringLiteral("serverId"),server.id.toString(QUuid::WithoutBraces));
+            row.insert(QStringLiteral("mode"),speedMode?QStringLiteral("speed"):QStringLiteral("real"));
+            row.insert(QStringLiteral("success"),success);
+            row.insert(QStringLiteral("result"),outcome);
+            row.insert(QStringLiteral("metric"),metric);
+            result->rows.append(row);
+            result->report.append(QStringLiteral("%1  %2 — %3").arg(success?QStringLiteral("PASS"):QStringLiteral("FAIL"),server.name,outcome));
+            if(success)++result->passed;else ++result->failed;
+            ++result->completed;
+        };
+        for(const auto& server:servers){
+            if(QThread::currentThread()->isInterruptionRequested()){result->cancelled=true;break;}
+            const bool chainSelection=server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;
+            const ChainServerResolution resolution=resolveChainServers(profileServers,server);
+            if(!resolution.ok()){record(server,false,QStringLiteral("INVALID: ")+resolution.error,-1);continue;}
+            const QList<Server> selectedServers=resolution.servers;
+            bool xrayProtocol=false,singBoxProtocol=false,unsupportedProtocol=false;
+            for(const auto& hop:selectedServers){
+                const QString protocol=hop.protocol.toLower();
+                const bool xray=protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")||protocol==QStringLiteral("shadowsocks")||protocol==QStringLiteral("socks")||protocol==QStringLiteral("http");
+                const bool singBox=protocol==QStringLiteral("hysteria2")||protocol==QStringLiteral("tuic")||protocol==QStringLiteral("anytls")||protocol==QStringLiteral("naive")||protocol==QStringLiteral("wireguard");
+                if(xray)xrayProtocol=true;else if(singBox)singBoxProtocol=true;else unsupportedProtocol=true;
+            }
+            if(unsupportedProtocol||(xrayProtocol&&singBoxProtocol)||(!xrayProtocol&&!singBoxProtocol)){
+                record(server,false,QStringLiteral("INVALID: unsupported or mixed Core protocols in this route"),-1);continue;
+            }
+            const bool useSingBox=singBoxProtocol;
+            Instance probe;probe.name=QStringLiteral("CoreDeck batch tunnel test");probe.coreType=useSingBox?CoreType::SingBox:CoreType::Xray;
+            probe.socksPort=socksPort;probe.httpPort=httpPort;probe.profileId=server.profileId;probe.serverId=server.id;
+            if(chainSelection)for(const auto& hop:selectedServers)probe.chainServerIds.append(hop.id);
+            const QString configPath=temporary.filePath(useSingBox?QStringLiteral("probe.singbox.json"):QStringLiteral("probe.xray.json"));
+            QByteArray configBytes;QString executable;QStringList arguments;
+            if(useSingBox){
+                const QString testApiSecret=QUuid::createUuid().toString(QUuid::WithoutBraces)+QUuid::createUuid().toString(QUuid::WithoutBraces);
+                const auto built=SingBoxConfigBuilder().build(probe,selectedServers,testApiSecret);
+                if(!built.ok){record(server,false,QStringLiteral("INVALID: ")+built.error,-1);continue;}
+                configBytes=built.document.toJson(QJsonDocument::Indented);
+                const SingBoxAdapter adapter;executable=adapter.findExecutable(applicationDir);arguments=adapter.argumentsForConfig(configPath);
+            }else{
+                const auto built=XrayConfigBuilder().build(probe,selectedServers);
+                if(!built.ok){record(server,false,QStringLiteral("INVALID: ")+built.error,-1);continue;}
+                configBytes=built.document.toJson(QJsonDocument::Indented);
+                const XrayAdapter adapter;executable=adapter.findExecutable(applicationDir);arguments=adapter.argumentsForConfig(configPath);
+            }
+            if(executable.isEmpty()){record(server,false,QStringLiteral("CORE MISSING: required %1 executable not found").arg(singBoxProtocol?QStringLiteral("sing-box"):QStringLiteral("Xray")),-1);continue;}
+            QFile configFile(configPath);
+            if(!configFile.open(QIODevice::WriteOnly)||configFile.write(configBytes)!=configBytes.size()){
+                record(server,false,QStringLiteral("TEST ERROR: cannot write temporary config: %1").arg(configFile.errorString()),-1);continue;
+            }
+            configFile.close();
+            QProcess core;core.setProcessChannelMode(QProcess::MergedChannels);
+            QByteArray coreLogTail;
+            const auto drainCoreLog=[&]{
+                coreLogTail.append(core.readAllStandardOutput());
+                constexpr qsizetype maxCoreLogTailBytes=16*1024;
+                if(coreLogTail.size()>maxCoreLogTailBytes)coreLogTail.remove(0,coreLogTail.size()-maxCoreLogTailBytes);
+            };
+            core.start(executable,arguments);
+            if(!core.waitForStarted(3000)){record(server,false,QStringLiteral("CORE START FAILED: %1").arg(core.errorString()),-1);continue;}
+            bool ready=false;QTcpSocket socket;QElapsedTimer startup;startup.start();
+            while(startup.elapsed()<10000&&!QThread::currentThread()->isInterruptionRequested()){
+                if(core.state()!=QProcess::Running)break;
+                socket.connectToHost(QHostAddress::LocalHost,socksPort);
+                if(socket.waitForConnected(200)){ready=true;socket.disconnectFromHost();break;}
+                socket.abort();drainCoreLog();QThread::msleep(80);
+            }
+            drainCoreLog();
+            QString outcome;
+            bool requestSucceeded=false;
+            double metric=-1;
+            if(!ready){
+                outcome=QThread::currentThread()->isInterruptionRequested()?QStringLiteral("cancelled"):QStringLiteral("SOCKS inbound did not become ready");
+            }else{
+                QNetworkAccessManager manager;
+                manager.setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy,QStringLiteral("127.0.0.1"),socksPort));
+                QNetworkRequest request(target);request.setRawHeader("User-Agent","CoreDeck-Tunnel-Test/1.0");
+                QElapsedTimer requestTimer;requestTimer.start();
+                QNetworkReply* reply=manager.get(request);
+                qint64 receivedBytes=0;
+                QObject::connect(reply,&QIODevice::readyRead,&manager,[reply,&receivedBytes]{receivedBytes+=reply->readAll().size();});
+                QEventLoop loop;QTimer timeout;QTimer interruptionPoll;
+                timeout.setSingleShot(true);
+                QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
+                QObject::connect(&timeout,&QTimer::timeout,reply,&QNetworkReply::abort);
+                QObject::connect(&interruptionPoll,&QTimer::timeout,&loop,[reply]{if(QThread::currentThread()->isInterruptionRequested())reply->abort();});
+                timeout.start(15000);interruptionPoll.start(100);loop.exec();timeout.stop();interruptionPoll.stop();
+                receivedBytes+=reply->readAll().size();
+                const int httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                const QString networkMessage=reply->errorString();
+                const qint64 requestElapsed=qMax<qint64>(1,requestTimer.elapsed());
+                reply->deleteLater();
+                if(httpStatus>=200&&httpStatus<300){
+                    requestSucceeded=true;
+                    if(speedMode){metric=(receivedBytes*8.0)/(requestElapsed*1000.0);outcome=QStringLiteral("%1 Mbit/s download (%2 bytes / %3 ms)").arg(metric,0,'f',2).arg(receivedBytes).arg(requestElapsed);}
+                    else{metric=static_cast<double>(requestElapsed);outcome=QStringLiteral("Real HTTP RTT: %1 ms (HTTP %2)").arg(requestElapsed).arg(httpStatus);}
+                }else outcome=QStringLiteral("REQUEST FAILED (HTTP status %1): %2").arg(httpStatus).arg(networkMessage);
+            }
+            if(core.state()!=QProcess::NotRunning){core.terminate();if(!core.waitForFinished(1500)){core.kill();core.waitForFinished(1500);}}
+            drainCoreLog();
+            if(!requestSucceeded&&!coreLogTail.isEmpty())outcome+=QStringLiteral("\n")+QString::fromLocal8Bit(coreLogTail).trimmed().right(300);
+            record(server,requestSucceeded,outcome,metric);
+        }
+        result->cancelled=result->cancelled||QThread::currentThread()->isInterruptionRequested();
+    });
+    serverTestThread_=worker;worker->setParent(this);
+    connect(worker,&QThread::finished,this,[this,worker,result,servers,speedMode,testUrl]{
+        serverTestThread_=nullptr;
+        for(const auto& server:servers)serverCoreTestStatus_.remove(server.id);
+        for(const auto& row:result->rows){
+            const QUuid id(row.value(QStringLiteral("serverId")).toString());
+            const QString testMode=row.value(QStringLiteral("mode")).toString();
+            const bool success=row.value(QStringLiteral("success")).toBool();
+            const QString outcome=row.value(QStringLiteral("result")).toString();
+            const double metric=row.value(QStringLiteral("metric")).toDouble();
+            if(profileRepository_)profileRepository_->saveServerTestResult(id,testMode,success,outcome,metric);
+            serverLastTestedAt_.insert(id,QDateTime::currentDateTimeUtc());
+            if(testMode==QStringLiteral("speed")){if(success)downloadSpeedsMbps_.insert(id,metric);else downloadSpeedsMbps_.remove(id);}
+            else{if(success)realLatencyMs_.insert(id,static_cast<qint64>(metric));else realLatencyMs_.remove(id);}
+        }
+        serverCoreTestActive_=false;emit uiDataChanged();
+        if(!result->fatalError.isEmpty())QMessageBox::critical(this,QStringLiteral("Server test failed"),result->fatalError);
+        else{
+            QStringList report=result->report;
+            report.prepend(QStringLiteral("%1: %2 passed, %3 failed, %4 of %5 checked.\nURL: %6")
+                .arg(speedMode?QStringLiteral("Download speed test"):QStringLiteral("Real HTTP delay test"))
+                .arg(result->passed).arg(result->failed).arg(result->completed).arg(servers.size()).arg(testUrl));
+            if(result->cancelled)report.append(QStringLiteral("Cancelled after %1 of %2 servers.").arg(result->completed).arg(servers.size()));
+            QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Batch tunnel test results"));dialog.resize(760,560);
+            auto* layout=new QVBoxLayout(&dialog);auto* output=new QPlainTextEdit(&dialog);output->setReadOnly(true);output->setPlainText(report.join(QLatin1Char('\n')));layout->addWidget(output);
+            auto* buttons=new QDialogButtonBox(QDialogButtonBox::Close,&dialog);auto* copy=buttons->addButton(QStringLiteral("Copy report"),QDialogButtonBox::ActionRole);layout->addWidget(buttons);
+            connect(copy,&QPushButton::clicked,&dialog,[output]{QApplication::clipboard()->setText(output->toPlainText());});
+            connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);dialog.exec();
+        }
+        statusBar()->showMessage(QStringLiteral("Server test batch finished · %1/%2 completed").arg(result->completed).arg(servers.size()),10000);
+        worker->deleteLater();
+    });
+    worker->start();
 }
 void MainWindow::testSelectedLatency(){
     const QUuid profileId=activeProfileId();if(profileId.isNull()){QMessageBox::information(this,QStringLiteral("Select Profile"),QStringLiteral("Open a Profile and select a server first."));return;}
@@ -5148,7 +5185,7 @@ QVariantList MainWindow::selectedProfileServers() const {
         const double speedMbps=downloadSpeedsMbps_.value(server.id,server.downloadSpeedMbps);
         const QString tcpResult=latencyResults_.value(server.id,server.tcpTestResult);
         item.insert(QStringLiteral("ping"),tcpResult);item.insert(QStringLiteral("pingMs"),tcpMs);item.insert(QStringLiteral("tcpResult"),tcpResult);
-        item.insert(QStringLiteral("realResult"),server.realTestResult);item.insert(QStringLiteral("speedResult"),server.speedTestResult);
+        item.insert(QStringLiteral("realResult"),serverCoreTestStatus_.value(server.id).contains(QStringLiteral("real"),Qt::CaseInsensitive)?serverCoreTestStatus_.value(server.id):server.realTestResult);item.insert(QStringLiteral("speedResult"),serverCoreTestStatus_.value(server.id).contains(QStringLiteral("download"),Qt::CaseInsensitive)?serverCoreTestStatus_.value(server.id):server.speedTestResult);
         item.insert(QStringLiteral("realLatencyMs"),realMs);item.insert(QStringLiteral("downloadMbps"),speedMbps);
         const QDateTime storedTestTime=QDateTime::fromString(server.lastTestedAtUtc,Qt::ISODateWithMs);
         const QDateTime lastTestTime=serverLastTestedAt_.value(server.id,storedTestTime);

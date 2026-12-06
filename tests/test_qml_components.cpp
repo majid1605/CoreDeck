@@ -683,6 +683,23 @@ private slots:
         QVERIFY(backend.contains(QStringLiteral("serverLastTestedAt_.value(server.id,storedTestTime)")));
     }
 
+    void batchRealAndSpeedTestsRunOffTheUiThread() {
+        QFile backendFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/main_window.cpp"));
+        QVERIFY(backendFile.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString backend = QString::fromUtf8(backendFile.readAll());
+        const int start = backend.indexOf(QStringLiteral("void MainWindow::testAllServerTunnels"));
+        const int end = backend.indexOf(QStringLiteral("void MainWindow::testSelectedLatency"), start);
+        QVERIFY(start >= 0);
+        QVERIFY(end > start);
+        const QString batch = backend.mid(start, end - start);
+        QVERIFY(batch.contains(QStringLiteral("QThread::create")));
+        QVERIFY(batch.contains(QStringLiteral("QNetworkAccessManager")));
+        QVERIFY(!batch.contains(QStringLiteral("QProgressDialog")));
+        QVERIFY(!batch.contains(QStringLiteral("QCoreApplication::processEvents")));
+        QVERIFY(batch.contains(QStringLiteral("serverTestThread_")));
+        QVERIFY(batch.contains(QStringLiteral("requestInterruption")));
+    }
+
     void serverPickersShowFullConnectionAndPersistentTestDetails() {
         QFile mainFile(QStringLiteral(COREDECK_SOURCE_DIR) + QStringLiteral("/src/ui/qml/Main.qml"));
         QVERIFY(mainFile.open(QIODevice::ReadOnly | QIODevice::Text));
