@@ -4228,6 +4228,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
         if(progress.wasCanceled())break;
         const bool chainSelection=server.protocol.compare(QStringLiteral("chain"),Qt::CaseInsensitive)==0;
         serverLastTestedAt_.insert(server.id,QDateTime::currentDateTimeUtc());
+        emit uiDataChanged();
         progress.setLabelText(chainSelection
             ?QStringLiteral("Testing %1 (Proxy Chain)").arg(server.name)
             :QStringLiteral("Testing %1 (%2) — %3:%4").arg(server.name,server.protocol,server.address).arg(server.port));
@@ -4327,6 +4328,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
                 if(speedMode)downloadSpeedsMbps_.remove(server.id);else realLatencyMs_.remove(server.id);
                 outcome=QStringLiteral("REQUEST FAILED (HTTP status %1): %2").arg(httpStatus).arg(networkMessage);
             }
+            emit uiDataChanged();
             QCoreApplication::processEvents();
         }
         if(core.state()!=QProcess::NotRunning){core.terminate();if(!core.waitForFinished(1500)){core.kill();core.waitForFinished(1500);}}
@@ -4336,6 +4338,7 @@ void MainWindow::testAllServerTunnels(const QUuid& profileId,const QUuid& server
     }
     progress.setValue(servers.size());
     serverCoreTestActive_=false;
+    emit uiDataChanged();
     if(progress.wasCanceled())report.append(QStringLiteral("\nCancelled after %1 of %2 servers.").arg(completed).arg(servers.size()));
     report.prepend(QStringLiteral("%1: %2 passed, %3 failed/skipped, %4 of %5 checked.\nURL: %6")
         .arg(speedMode?QStringLiteral("Download speed test"):QStringLiteral("Real HTTP delay test")).arg(passed).arg(failed).arg(completed).arg(servers.size()).arg(testUrl));
