@@ -45,6 +45,7 @@ Rectangle {
     signal logsRequested()
     signal dnsRequested()
     signal testRequested()
+    signal speedTestRequested()
 
     color: root.cardColor
     border.color: root.borderColor
@@ -174,6 +175,22 @@ Rectangle {
             Item { Layout.fillWidth: true }
             Text { text: "↑ " + root.formatBytes(root.instanceData.uploadedBytes || 0); color: root.secondaryText; font.pixelSize: 9 }
         }
+        Text {
+            visible: !!root.instanceData.testStatus
+            Layout.fillWidth: true
+            text: (root.instanceData.testStatus || "") + (root.instanceData.testMessage ? " · " + root.instanceData.testMessage : "")
+            color: root.instanceData.testStatus === "Failed" ? root.dangerColor : (root.instanceData.testStatus === "Passed" ? root.successColor : root.secondaryText)
+            font.pixelSize: 9
+            wrapMode: Text.Wrap
+            elide: Text.ElideRight
+        }
+        RowLayout {
+            visible: root.instanceData.downloadMbps !== undefined || root.instanceData.uploadMbps !== undefined
+            Layout.fillWidth: true
+            Text { text: "↓ " + Number(root.instanceData.downloadMbps || 0).toFixed(2) + " Mbit/s"; color: root.accentColor; font.pixelSize: 9 }
+            Item { Layout.fillWidth: true }
+            Text { text: "↑ " + Number(root.instanceData.uploadMbps || 0).toFixed(2) + " Mbit/s"; color: root.uploadColor; font.pixelSize: 9 }
+        }
         Item { Layout.fillHeight: true }
         RowLayout {
             Layout.fillWidth: true
@@ -185,7 +202,8 @@ Rectangle {
                 onClicked: root.canStop ? root.stopRequested() : root.startRequested()
             }
             Button { text: "Restart"; enabled: root.canRestart; Layout.fillWidth: true; onClicked: root.restartRequested() }
-            Button { text: "Test"; Layout.fillWidth: true; enabled: !!root.instanceData.serverId; onClicked: root.testRequested() }
+            Button { text: "Test tunnel"; Layout.fillWidth: true; enabled: !!root.instanceData.serverId; onClicked: root.testRequested() }
+            Button { text: "Speed test"; Layout.fillWidth: true; enabled: root.runtimeState === "Running"; onClicked: root.speedTestRequested() }
         }
     }
 
