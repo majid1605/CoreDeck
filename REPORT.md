@@ -379,3 +379,52 @@ All portable tests now pass:
 ---
 
 *End of Phase 0 report. Next: Phase 1 (Data Integrity, Manual Configuration, Backup/Restore).*
+
+---
+
+## 2026-12-12 — Phase 1 Complete: Data Integrity, Manual Configuration, Backup/Restore (Agent: Nvidia)
+
+### Issues Fixed
+
+1. **Profile-Instance relationship changed from 1:1 to 1:N** — Multiple Instances can now share a single Profile
+2. **Manual DNS/Routing configuration now persists** — Profile `dnsJson` and `routingRulesJson` fields are saved to SQLite
+3. **Backup/Restore with file dialog** — Restore Data button opens file dialog, restores from selected SQLite backup
+
+### Changes Made
+
+**Files Modified:**
+
+1. **`src/infrastructure/instance_repository.cpp`** — Migration v5: Drop `idx_instances_profile_unique` index, allow multiple instances per profile
+2. **`src/infrastructure/profile_repository.cpp`** — Migration v5: Add `dns_json` and `routing_rules_json` columns to profiles table; update `saveProfile()` and `profiles()` methods
+3. **`src/ui/application_controller.h/cpp`** — Add `restoreRequested()` signal, `restoreDataFromFile(const QString&)` Q_INVOKABLE
+4. **`src/ui/qml/Main.qml`** — Add `restoreDialog` FileDialog for selecting backup file
+5. **`src/ui/qml/views/SettingsView.qml`** — Add "Restore Data" button
+6. **`src/tests/unit/test_instance_repository.cpp`** — Update schema version to 5; replace `enforcesOneInstancePerProfile` with `allowsMultipleInstancesPerProfile`; add `migratesLegacyInstancesPreservingProfileAssignments` test
+7. **`src/tests/unit/test_profile_repository.cpp`** — Update schema version to 5; add `persistsProfileDnsAndRoutingJson` test
+
+### Test Results (Local Linux)
+
+| Configuration | Total Tests | Passed | Failed |
+|---------------|-------------|--------|--------|
+| Release | 24 | **24** | 0 |
+| Debug | 24 | **24** | 0 |
+
+### Key Behaviors
+
+- **Multiple Instances per Profile**: Database no longer enforces unique profile_id; instances with same profileId are allowed (different ports required)
+- **Profile DNS/Routing**: Profiles now persist custom DNS servers and routing rules JSON; defaults are `{"servers":["1.1.1.1","8.8.8.8"]}` and `[]`
+- **Backup Restore**: User clicks "Restore Data" in Settings → file dialog opens → select `.sqlite` backup → data restored with confirmation
+
+### Migration Details
+
+- **Instance schema version**: 4 → 5 (drops unique index on profile_id)
+- **Profile schema version**: 4 → 5 (adds dns_json, routing_rules_json columns)
+- Both migrations are backward-compatible: existing databases auto-migrate on open
+
+### Commit
+
+- `d522ece` — "Phase 1: Fix data integrity and manual configuration bugs"
+
+---
+
+*End of Phase 1 report. Next: Phase 2 (Subscription: Preserve server IDs on update, allow duplicate names, real error reporting).*
