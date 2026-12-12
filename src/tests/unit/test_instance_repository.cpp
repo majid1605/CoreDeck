@@ -51,7 +51,7 @@ private slots:
         QCOMPARE(repository.all().size(),1);
     }
 
-    void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);}
+    void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),5);}
     void upgradesLegacyInstanceSchema(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("legacy.sqlite"));
         const QString connection=QUuid::createUuid().toString(QUuid::WithoutBraces);const QString id=QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -61,18 +61,24 @@ private slots:
             q.prepare(QStringLiteral("INSERT INTO instances(id,name,socks_port,http_port) VALUES(:id,'Legacy',10808,10809)"));q.bindValue(QStringLiteral(":id"),id);QVERIFY(q.exec());db.close();
         }
         QSqlDatabase::removeDatabase(connection);
-        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);
+        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),5);
         const auto migrated=repository.find(QUuid(id));QVERIFY(migrated.has_value());QCOMPARE(migrated->name,QStringLiteral("Legacy"));
         QVERIFY(migrated->dnsJson.contains(QStringLiteral("1.1.1.1")));QCOMPARE(migrated->routingRulesJson,QStringLiteral("[]"));
     }
-    void enforcesOneInstancePerProfile(){
-        QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("one-instance-per-profile.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
-        const QUuid profileId=QUuid::createUuid();Instance first;first.name=QStringLiteral("Profile owner");first.profileId=profileId;QVERIFY2(repository.save(first),qPrintable(repository.lastError()));
-        Instance second;second.name=QStringLiteral("Duplicate owner");second.profileId=profileId;QVERIFY(!repository.save(second));
-        QCOMPARE(repository.all().size(),1);
+    void allowsMultipleInstancesPerProfile(){
+        QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("multi-instance-per-profile.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        const QUuid profileId=QUuid::createUuid();
+        Instance first;first.name=QStringLiteral("First Instance");first.profileId=profileId;first.socksPort=10808;first.httpPort=10809;QVERIFY2(repository.save(first),qPrintable(repository.lastError()));
+        Instance second;second.name=QStringLiteral("Second Instance");second.profileId=profileId;second.socksPort=10810;second.httpPort=10811;QVERIFY2(repository.save(second),qPrintable(repository.lastError()));
+        Instance third;third.name=QStringLiteral("Third Instance");third.profileId=profileId;third.socksPort=10812;third.httpPort=10813;QVERIFY2(repository.save(third),qPrintable(repository.lastError()));
+        QCOMPARE(repository.all().size(),3);
+        // All three should have the same profileId
+        for(const auto& instance: repository.all()){
+            QCOMPARE(instance.profileId, profileId);
+        }
     }
-    void migratesDuplicateProfileAssignmentsWithoutDeletingInstances(){
-        QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("duplicate-assignments.sqlite"));
+    void migratesLegacyInstancesPreservingProfileAssignments(){
+        QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("legacy-profile-assignments.sqlite"));
         const QString connection=QUuid::createUuid().toString(QUuid::WithoutBraces);const QString profileId=QUuid::createUuid().toString(QUuid::WithoutBraces);
         const QString firstId=QUuid::createUuid().toString(QUuid::WithoutBraces),secondId=QUuid::createUuid().toString(QUuid::WithoutBraces);
         {
@@ -84,13 +90,15 @@ private slots:
             db.close();db=QSqlDatabase();
         }
         QSqlDatabase::removeDatabase(connection);
-        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);QCOMPARE(repository.all().size(),2);
-        int assigned=0,detached=0;
+        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        // Schema version should be 5 (new migration drops unique index)
+        QCOMPARE(repository.schemaVersion(),5);
+        QCOMPARE(repository.all().size(),2);
+        // Both instances should retain their profile assignments
         for(const auto& instance:repository.all()){
-            if(instance.profileId==QUuid(profileId))++assigned;
-            else{++detached;QVERIFY(instance.profileId.isNull());QVERIFY(instance.serverId.isNull());QVERIFY(instance.chainServerIds.isEmpty());}
+            QCOMPARE(instance.profileId, QUuid(profileId));
+            QVERIFY(!instance.serverId.isNull());
         }
-        QCOMPARE(assigned,1);QCOMPARE(detached,1);
     }
     void rollsBackPartialSchemaUpgrade(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("broken-legacy.sqlite"));
@@ -116,7 +124,7 @@ private slots:
         DatabaseConnection connection(directory.filePath(QStringLiteral("shared.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
         InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
         ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
-        QCOMPARE(instances.schemaVersion(),4);QCOMPARE(profiles.schemaVersion(),4);
+        QCOMPARE(instances.schemaVersion(),5);QCOMPARE(profiles.schemaVersion(),5);
         QSqlQuery query(connection.database());
         QVERIFY(query.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('instance_schema_migrations','profile_schema_migrations') ORDER BY name")));
         QStringList tables;while(query.next())tables.append(query.value(0).toString());

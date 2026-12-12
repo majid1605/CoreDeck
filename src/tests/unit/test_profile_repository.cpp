@@ -71,7 +71,30 @@ private slots:
         QCOMPARE(repository.servers(duplicate.id).size(),6);
     }
 
-    void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);}
+    void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),5);}
+    void persistsProfileDnsAndRoutingJson(){
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("profile-dns-routing.sqlite")));
+        QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        Profile profile;profile.name=QStringLiteral("Test DNS Routing");
+        profile.dnsJson=QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"],"tag":"dns"})");
+        profile.routingRulesJson=QStringLiteral(R"([{"type":"field","outboundTag":"proxy","domain":["geosite:category-ads-all"]}])");
+        QVERIFY(repository.saveProfile(profile));
+        const auto profiles=repository.profiles();
+        QCOMPARE(profiles.size(),1);
+        QCOMPARE(profiles.first().dnsJson,profile.dnsJson);
+        QCOMPARE(profiles.first().routingRulesJson,profile.routingRulesJson);
+        // Test default values when empty
+        Profile profile2;profile2.name=QStringLiteral("Test Defaults");
+        QVERIFY(repository.saveProfile(profile2));
+        const auto allProfiles=repository.profiles();
+        QCOMPARE(allProfiles.size(),2);
+        for(const auto& p: allProfiles){
+            if(p.id==profile2.id){
+                QVERIFY(!p.dnsJson.isEmpty());
+                QVERIFY(!p.routingRulesJson.isEmpty());
+            }
+        }
+    }
     void persistsIndependentServerTestResults(){
         QTemporaryDir d;const QString path=d.filePath(QStringLiteral("tests.sqlite"));Profile profile;profile.name=QStringLiteral("Test results");QUuid serverId;
         {ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QVERIFY(repository.saveProfile(profile));Server server;server.profileId=profile.id;server.name=QStringLiteral("Persisted test node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("test.example.net");server.port=443;serverId=server.id;QVERIFY(repository.saveServer(server));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("tcp"),true,QStringLiteral("42 ms"),42));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("real"),false,QStringLiteral("HTTP 502"),-1));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("speed"),true,QStringLiteral("18.5 Mbit/s"),18.5));}
@@ -89,7 +112,7 @@ private slots:
             q.bindValue(QStringLiteral(":id"),QUuid::createUuid().toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),profileId);QVERIFY(q.exec());db.close();
         }
         QSqlDatabase::removeDatabase(connection);
-        ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),4);
+        ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),5);
         const auto servers=repository.servers(QUuid(profileId));QCOMPARE(servers.size(),1);QCOMPARE(servers.first().name,QStringLiteral("Legacy node"));QVERIFY(servers.first().subscriptionId.isNull());
     }
     void restoresProfilesServersAndSubscriptionsAfterRestart(){

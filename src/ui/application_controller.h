@@ -294,6 +294,7 @@ public:
     // Backup/Restore
     Q_INVOKABLE void backupData();
     Q_INVOKABLE void restoreData();
+    Q_INVOKABLE bool restoreDataFromFile(const QString& filePath);
     Q_INVOKABLE void backupDataFromUi();
     Q_INVOKABLE void restoreDataFromUi();
 
@@ -356,6 +357,7 @@ signals:
     void instanceTrafficUpdated(const QUuid& instanceId, quint64 up, quint64 down);
     void logMessage(const QString& message, int level); // level: 0=info, 1=warning, 2=error
     void operationCompleted(bool success, const QString& message);
+    void restoreRequested();
 
 private slots:
     void onCoreProcessStateChanged(const QUuid& instanceId, InstanceState state);

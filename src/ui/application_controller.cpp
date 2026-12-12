@@ -1289,9 +1289,24 @@ void ApplicationController::backupData() {
 }
 
 void ApplicationController::restoreData() {
-    // In a real implementation, this would open a file dialog
-    // For now, we'll just emit a signal for QML to handle
-    emit operationCompleted(true, "Restore dialog opened");
+    // Emit signal for QML to show the restore file dialog
+    emit restoreRequested();
+}
+
+bool ApplicationController::restoreDataFromFile(const QString& filePath) {
+    if (filePath.isEmpty()) {
+        emit operationCompleted(false, "No backup file selected");
+        return false;
+    }
+
+    QString error;
+    if (performRestore(filePath, &error)) {
+        emit operationCompleted(true, "Backup restored successfully from " + filePath);
+        return true;
+    } else {
+        emit operationCompleted(false, "Restore failed: " + error);
+        return false;
+    }
 }
 
 // Core Management

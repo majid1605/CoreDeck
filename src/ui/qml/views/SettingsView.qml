@@ -28,6 +28,7 @@ ColumnLayout {
     RowLayout {
         ActionButton { text: "Fetch IP details with API"; onClicked: App.checkWithApi(App.getActiveInstance().id) }
         ActionButton { text: "Backup Data"; onClicked: coreDeck.backupDataFromUi() }
+        ActionButton { text: "Restore Data"; onClicked: coreDeck.restoreDataFromUi() }
         Item { Layout.fillWidth: true }
         ActionButton { text: "Cancel"; onClicked: view.load() }
         ActionButton { text: "Apply"; variant: "primary"; onClicked: { for (const i of view.items) fileReader.setValue(i[0], view.draft[i[0]]); view.load() } }

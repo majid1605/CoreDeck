@@ -57,6 +57,17 @@ ApplicationWindow {
         nameFilters: ["Text files (*.txt *.conf)", "All files (*)"]
         onAccepted: App.importText(fileReader.read(selectedFile), window.importTarget)
     }
+    FileDialog {
+        id: restoreDialog
+        title: "Select backup file to restore"
+        nameFilters: ["SQLite database (*.sqlite)", "All files (*)"]
+        fileMode: FileDialog.OpenFile
+        onAccepted: {
+            if (!coreDeck.restoreDataFromFile(selectedFile)) {
+                // Error is shown via operationCompleted signal
+            }
+        }
+    }
     InfoDialog { id: message }
 
     Shortcut { sequence: "Ctrl+N"; onActivated: App.newInstanceRequested() }
@@ -80,6 +91,7 @@ ApplicationWindow {
         function onFullScreenRequested() {
             window.visibility = window.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
         }
+        function onRestoreRequested() { restoreDialog.open() }
     }
 
     ColumnLayout {
