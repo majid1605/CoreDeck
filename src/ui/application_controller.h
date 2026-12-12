@@ -1,0 +1,470 @@
+#pragma once
+
+#include "application/instance_registry.h"
+#include "application/port_allocator.h"
+#include "domain/instance.h"
+#include "domain/profile.h"
+#include "infrastructure/database_connection.h"
+#include "infrastructure/instance_repository.h"
+#include "infrastructure/profile_repository.h"
+#include "infrastructure/storage_paths.h"
+#include "runtime/core_process.h"
+#include "runtime/core_process_manager.h"
+#include <QDate>
+#include <QDateTime>
+#include <QHash>
+#include <QByteArray>
+#include <QSet>
+#include <QQueue>
+#include <QPair>
+#include <QPointer>
+#include <QSharedPointer>
+#include <QTemporaryDir>
+#include <QStringList>
+#include <QVariantList>
+#include <QVariantMap>
+#include <QObject>
+#include <QProcess>
+#include <QThread>
+#include <QSqlDatabase>
+#include <QSettings>
+#include <QUrl>
+#include <QJSValue>
+#include <memory>
+#include <functional>
+
+class QNetworkAccessManager;
+class QNetworkReply;
+
+namespace coredeck {
+
+class LatencyProbe;
+
+class ApplicationController final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList instances READ instances NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantList profiles READ profiles NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantList servers READ servers NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantList subscriptions READ subscriptions NOTIFY uiDataChanged)
+    Q_PROPERTY(QString activeProfileId READ activeProfileId WRITE setActiveProfileId NOTIFY activeProfileIdChanged)
+    Q_PROPERTY(int themeMode READ themeMode WRITE setThemeMode NOTIFY themeModeChanged)
+    Q_PROPERTY(bool toolbarVisible READ toolbarVisible WRITE setToolbarVisible NOTIFY toolbarVisibleChanged)
+    Q_PROPERTY(int toolbarStyle READ toolbarStyle WRITE setToolbarStyle NOTIFY toolbarStyleChanged)
+
+    // Focused instance properties
+    Q_PROPERTY(bool focusedInstanceRunning READ focusedInstanceRunning NOTIFY uiDataChanged)
+    Q_PROPERTY(QString focusedInstanceName READ focusedInstanceName NOTIFY uiDataChanged)
+    Q_PROPERTY(QString focusedInstanceId READ focusedInstanceId NOTIFY uiDataChanged)
+    Q_PROPERTY(bool systemPrefersLight READ systemPrefersLight NOTIFY uiDataChanged)
+    Q_PROPERTY(QString focusedInstanceCore READ focusedInstanceCore NOTIFY uiDataChanged)
+    Q_PROPERTY(int focusedInstanceSocksPort READ focusedInstanceSocksPort NOTIFY uiDataChanged)
+    Q_PROPERTY(int focusedInstanceHttpPort READ focusedInstanceHttpPort NOTIFY uiDataChanged)
+    Q_PROPERTY(QString focusedInstanceState READ focusedInstanceState NOTIFY uiDataChanged)
+
+    // Instance counts
+    Q_PROPERTY(int stoppedInstancesCount READ stoppedInstancesCount NOTIFY uiDataChanged)
+    Q_PROPERTY(int runningInstancesCount READ runningInstancesCount NOTIFY uiDataChanged)
+
+    // Core availability
+    Q_PROPERTY(bool xrayReady READ xrayReady NOTIFY uiDataChanged)
+    Q_PROPERTY(bool singboxReady READ singboxReady NOTIFY uiDataChanged)
+
+    // Theme settings
+    Q_PROPERTY(QString currentTheme READ currentTheme NOTIFY uiDataChanged)
+    Q_PROPERTY(QString currentAccent READ currentAccent NOTIFY uiDataChanged)
+
+    // Selected profile
+    Q_PROPERTY(QString selectedProfileName READ selectedProfileName NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantList selectedProfileServers READ selectedProfileServers NOTIFY uiDataChanged)
+
+    // Config editor
+    Q_PROPERTY(QString configEditorJson READ configEditorJson NOTIFY uiDataChanged)
+    Q_PROPERTY(bool configEditorValid READ configEditorValid NOTIFY uiDataChanged)
+    Q_PROPERTY(QString configEditorStatus READ configEditorStatus NOTIFY uiDataChanged)
+    Q_PROPERTY(bool configEditorCoreValid READ configEditorCoreValid NOTIFY uiDataChanged)
+    Q_PROPERTY(QString configEditorCoreStatus READ configEditorCoreStatus NOTIFY uiDataChanged)
+    Q_PROPERTY(bool configEditorPortsFree READ configEditorPortsFree NOTIFY uiDataChanged)
+    Q_PROPERTY(QString configEditorPortsStatus READ configEditorPortsStatus NOTIFY uiDataChanged)
+    Q_PROPERTY(bool configEditorChainValid READ configEditorChainValid NOTIFY uiDataChanged)
+    Q_PROPERTY(QString configEditorChainStatus READ configEditorChainStatus NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantMap configEditorOutline READ configEditorOutline NOTIFY uiDataChanged)
+
+    // App settings
+    Q_PROPERTY(QVariantMap appSettings READ appSettings NOTIFY uiDataChanged)
+
+public:
+    explicit ApplicationController(QObject* parent = nullptr);
+    ~ApplicationController() override;
+
+    QVariantList instances() const;
+    QVariantList profiles() const;
+    QVariantList servers() const;
+    QVariantList subscriptions() const;
+
+    QString activeProfileId() const;
+    void setActiveProfileId(const QString& profileId);
+
+    int themeMode() const; // 0=system, 1=light, 2=dark
+    void setThemeMode(int mode);
+
+    bool toolbarVisible() const;
+    void setToolbarVisible(bool visible);
+
+    int toolbarStyle() const; // Qt::ToolButtonStyle enum
+    void setToolbarStyle(int style);
+
+    // Focused instance properties
+    bool focusedInstanceRunning() const;
+    QString focusedInstanceName() const;
+    QString focusedInstanceId() const;
+    bool systemPrefersLight() const;
+    QString focusedInstanceCore() const;
+    int focusedInstanceSocksPort() const;
+    int focusedInstanceHttpPort() const;
+    QString focusedInstanceState() const;
+
+    // Instance counts
+    int stoppedInstancesCount() const;
+    int runningInstancesCount() const;
+
+    // Core availability
+    bool xrayReady() const;
+    bool singboxReady() const;
+
+    // Theme settings
+    QString currentTheme() const;
+    QString currentAccent() const;
+
+    // Selected profile
+    QString selectedProfileName() const;
+    QVariantList selectedProfileServers() const;
+
+    // Config editor
+    QString configEditorJson() const;
+    bool configEditorValid() const;
+    QString configEditorStatus() const;
+    bool configEditorCoreValid() const;
+    QString configEditorCoreStatus() const;
+    bool configEditorPortsFree() const;
+    QString configEditorPortsStatus() const;
+    bool configEditorChainValid() const;
+    QString configEditorChainStatus() const;
+    QVariantMap configEditorOutline() const;
+
+    // App settings
+    QVariantMap appSettings() const;
+
+    // Instance management
+    Q_INVOKABLE void addInstance();
+    Q_INVOKABLE void editInstance(const QUuid& instanceId);
+    Q_INVOKABLE void removeInstance(const QUuid& instanceId);
+    Q_INVOKABLE void duplicateInstance(const QUuid& instanceId);
+    Q_INVOKABLE void startInstance(const QUuid& instanceId);
+    Q_INVOKABLE void stopInstance(const QUuid& instanceId);
+    Q_INVOKABLE void restartInstance(const QUuid& instanceId);
+    Q_INVOKABLE void toggleAutoStart(const QUuid& instanceId);
+    Q_INVOKABLE void startAllInstances();
+    Q_INVOKABLE void stopAllInstances();
+    Q_INVOKABLE QVariantMap getInstanceDetails(const QUuid& instanceId) const;
+
+    // Instance management (UI variants)
+    Q_INVOKABLE void addInstanceFromUi();
+    Q_INVOKABLE void editInstanceFromUi(const QString& instanceId);
+    Q_INVOKABLE void removeInstanceFromUi(const QString& instanceId);
+    Q_INVOKABLE void duplicateInstanceFromUi(const QString& instanceId);
+    Q_INVOKABLE void startInstanceFromUi(const QString& instanceId);
+    Q_INVOKABLE void stopInstanceFromUi(const QString& instanceId);
+    Q_INVOKABLE void restartInstanceFromUi(const QString& instanceId);
+    Q_INVOKABLE void toggleAutoStartFromUi(const QString& instanceId);
+    Q_INVOKABLE void startAllInstancesFromUi();
+    Q_INVOKABLE void stopAllInstancesFromUi();
+    Q_INVOKABLE QVariantMap getInstanceDetailsFromUi(const QString& instanceId) const;
+    Q_INVOKABLE void openConfigEditorFromUi(const QString& instanceId, const QString& mode);
+    Q_INVOKABLE void saveInstanceSettingsFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, bool restartAfterSave);
+
+    // Profile management
+    Q_INVOKABLE void addProfile();
+    Q_INVOKABLE void editProfile(const QString& profileId);
+    Q_INVOKABLE void removeProfile(const QString& profileId);
+    Q_INVOKABLE void duplicateProfile(const QString& profileId);
+    Q_INVOKABLE void renameProfile(const QString& profileId, const QString& newName);
+    Q_INVOKABLE QVariantMap getProfileDetails(const QString& profileId) const;
+
+    Q_INVOKABLE void addProfileFromUi();
+    Q_INVOKABLE void editProfileFromUi(const QString& profileId);
+    Q_INVOKABLE void removeProfileFromUi(const QString& profileId);
+    Q_INVOKABLE void deleteProfileFromUi(const QString& profileId);
+    Q_INVOKABLE void exportProfileFromUi(const QString& profileId, const QUrl& fileUrl);
+    Q_INVOKABLE void duplicateProfileFromUi(const QString& profileId);
+    Q_INVOKABLE void renameProfileFromUi(const QString& profileId, const QString& newName);
+    Q_INVOKABLE QVariantMap getProfileDetailsFromUi(const QString& profileId) const;
+    Q_INVOKABLE QString getProfileName(const QString& profileId) const;
+
+    // Server management
+    Q_INVOKABLE void addServer(const QString& profileId, const QString& protocol = "vless");
+    Q_INVOKABLE void editServer(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void removeServer(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void importServers(const QString& profileId, const QString& shareLinks);
+    Q_INVOKABLE void pinServer(const QString& profileId, const QString& serverId, bool pinned);
+    Q_INVOKABLE void toggleServerEnabled(const QString& profileId, const QString& serverId, bool enabled);
+    Q_INVOKABLE QVariantMap serverDetailsFromUi(const QString& profileId, const QString& serverId) const;
+    Q_INVOKABLE bool saveRoutingFromUi(const QString& instanceId, const QString& rulesJson, const QString& dnsJson);
+    Q_INVOKABLE bool saveOptionsFromUi(const QString& instanceId, const QString& optionsJson);
+    Q_INVOKABLE void cancelTestsFromUi();
+    Q_INVOKABLE QString testProgressFromUi() const;
+    Q_INVOKABLE int serverCountFromUi(const QString& profileId) const;
+    Q_INVOKABLE void setFavoriteFromUi(const QString& profileId, const QString& serverId, bool favorite);
+    Q_INVOKABLE void testServerLatency(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void testServerTunnel(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void testServerTunnelFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void testServerSpeedFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void testAllServerLatencies(const QString& profileId);
+    Q_INVOKABLE void testAllServerTunnels(const QString& profileId);
+    Q_INVOKABLE QVariantList getProfileServers(const QString& profileId) const;
+    Q_INVOKABLE QVariantMap getServerDetails(const QString& profileId, const QString& serverId) const;
+
+    Q_INVOKABLE void addServerFromUi(const QString& profileId, const QString& protocol, const QString& name, const QString& address, int port, const QString& settingsJson);
+    Q_INVOKABLE void updateServerFromUi(const QString& profileId, const QString& serverId, const QVariantMap& serverData);
+    Q_INVOKABLE void importServersFromUi(const QString& profileId, const QVariantList& servers);
+    Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void removeDuplicateServersFromUi(const QString& profileId);
+    Q_INVOKABLE void removeTestedInvalidServersFromUi(const QString& profileId);
+    Q_INVOKABLE void toggleServerEnabledFromUi(const QString& profileId, const QString& serverId, bool enabled);
+    Q_INVOKABLE void pinServerFromUi(const QString& profileId, const QString& serverId, bool pinned);
+    Q_INVOKABLE void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void duplicateServerFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE void moveServerFromUi(const QString& profileId, const QString& serverId, const QString& direction);
+    Q_INVOKABLE void moveServerToProfileFromUi(const QString& sourceProfileId, const QString& serverId, const QString& targetProfileId);
+    Q_INVOKABLE void assignServerToInstanceFromUi(const QString& profileId, const QString& serverId, const QString& instanceId);
+    Q_INVOKABLE void selectServerForInstanceFromUi(const QString& instanceId, const QString& serverId);
+    Q_INVOKABLE void copyServerToClipboardFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE QVariantMap getServerDetailsFromUi(const QString& profileId, const QString& serverId) const;
+    Q_INVOKABLE QVariantList getProfileServersFromUi(const QString& profileId) const;
+    Q_INVOKABLE void testServerFromUi(const QString& profileId, const QVariantMap& config, const QJSValue& callback);
+    Q_INVOKABLE void testAllServerLatenciesFromUi(const QString& profileId);
+    Q_INVOKABLE void testAllServerTunnelsFromUi(const QString& profileId);
+
+    // Subscription management
+    Q_INVOKABLE void addSubscription(const QString& profileId);
+    Q_INVOKABLE void editSubscription(const QString& profileId, const QString& subscriptionId);
+    Q_INVOKABLE void removeSubscription(const QString& profileId, const QString& subscriptionId);
+    Q_INVOKABLE void refreshSubscription(const QString& profileId, const QString& subscriptionId);
+    Q_INVOKABLE void refreshAllSubscriptions(const QString& profileId);
+    Q_INVOKABLE void toggleSubscriptionEnabled(const QString& profileId, const QString& subscriptionId, bool enabled);
+    Q_INVOKABLE QVariantList getProfileSubscriptions(const QString& profileId) const;
+
+    Q_INVOKABLE void addSubscriptionFromUi(const QString& profileId);
+    Q_INVOKABLE void addSubscriptionFromUi(const QString& profileId, const QString& name, const QString& url, int intervalMinutes);
+    Q_INVOKABLE void updateSubscriptionFromUi(const QString& profileId, const QString& subscriptionId, const QString& name, const QString& url, int intervalMinutes);
+    Q_INVOKABLE void editSubscriptionFromUi(const QString& profileId, const QString& subscriptionId);
+    Q_INVOKABLE void removeSubscriptionFromUi(const QString& profileId, const QString& subscriptionId);
+    Q_INVOKABLE void refreshSubscriptionFromUi(const QString& profileId, const QString& subscriptionId);
+    Q_INVOKABLE void refreshAllSubscriptionsFromUi(const QString& profileId);
+    Q_INVOKABLE void refreshProfileSubscriptionsFromUi(const QString& profileId);
+    Q_INVOKABLE void toggleSubscriptionEnabledFromUi(const QString& profileId, const QString& subscriptionId, bool enabled);
+    Q_INVOKABLE QVariantList getProfileSubscriptionsFromUi(const QString& profileId) const;
+
+    // Chain builder
+    Q_INVOKABLE void buildChain(const QString& profileId);
+    Q_INVOKABLE void editDnsRouting(const QUuid& instanceId);
+
+    Q_INVOKABLE void buildChainFromUi(const QString& profileId);
+    Q_INVOKABLE bool saveChainFromUi(const QString& profileId, const QString& chainName, const QVariantList& hops, const QString& editingChainId);
+    Q_INVOKABLE QVariantList getProfileServersForChain(const QString& profileId) const;
+
+    // Config editor
+    Q_INVOKABLE void editRawConfig(const QUuid& instanceId);
+    Q_INVOKABLE void editRawConfigFromUi(const QString& instanceId);
+    Q_INVOKABLE void editDnsRoutingFromUi(const QString& instanceId);
+    Q_INVOKABLE void setConfigEditorTextFromUi(const QString& text);
+    Q_INVOKABLE QString getConfigEditorTextFromUi() const;
+    Q_INVOKABLE void exportConfigEditorFromUi(const QUrl& fileUrl);
+    Q_INVOKABLE void copyConfigEditorToClipboardFromUi();
+    Q_INVOKABLE void saveConfigEditorFromUi(bool restart);
+    Q_INVOKABLE void discardConfigOverrideFromUi();
+    Q_INVOKABLE void validateConfigEditorFromUi();
+
+    // Profile routing/DNS
+    Q_INVOKABLE QVariantMap getProfileRoutingDns(const QString& profileId) const;
+    Q_INVOKABLE void saveProfileRoutingDns(const QString& profileId, const QVariantMap& config);
+
+    // Backup/Restore
+    Q_INVOKABLE void backupData();
+    Q_INVOKABLE void restoreData();
+    Q_INVOKABLE void backupDataFromUi();
+    Q_INVOKABLE void restoreDataFromUi();
+
+    // Core management
+    Q_INVOKABLE void installCore(int coreType); // 0=Xray, 1=SingBox
+    Q_INVOKABLE QVariantMap getCoreStatus() const;
+    Q_INVOKABLE void installCoreFromUi(int coreType); // 0=Xray, 1=SingBox
+    Q_INVOKABLE QVariantMap getCoreStatusFromUi() const;
+    Q_INVOKABLE void setCustomCorePathFromUi(int coreType, const QUrl& fileUrl);
+
+    // Logs
+    Q_INVOKABLE QString getInstanceLogs(const QUuid& instanceId, int maxLines = 1000) const;
+    Q_INVOKABLE QString getAccessLogs(const QUuid& instanceId, int maxLines = 1000) const;
+    Q_INVOKABLE QString getAppLogs(int maxLines = 1000) const;
+    Q_INVOKABLE QString getInstanceLogsFromUi(const QString& instanceId, int maxLines = 1000) const;
+    Q_INVOKABLE QString getAccessLogsFromUi(const QString& instanceId, int maxLines = 1000) const;
+    Q_INVOKABLE QString getAppLogsFromUi(int maxLines = 1000) const;
+    Q_INVOKABLE void clearLogsFromUi(const QString& instanceId, const QString& tab);
+    Q_INVOKABLE void exportLogsFromUi(const QString& instanceId, const QString& tab, const QUrl& fileUrl);
+
+    // Settings
+    Q_INVOKABLE QVariantMap getSettings() const;
+    Q_INVOKABLE void setSetting(const QString& key, const QVariant& value);
+    Q_INVOKABLE QVariantMap getSettingsFromUi() const;
+    Q_INVOKABLE void setSettingFromUi(const QString& key, const QVariant& value);
+    Q_INVOKABLE void setAppearancePreferenceFromUi(const QString& key, const QVariant& value);
+    Q_INVOKABLE void applyThemeFromUi();
+    Q_INVOKABLE void exportThemeTokensFromUi(const QUrl& fileUrl, const QString& json);
+    Q_INVOKABLE void importThemeFromUi(const QUrl& fileUrl);
+
+    // Traffic/Statistics
+    Q_INVOKABLE QVariantList getTrafficData() const;
+    Q_INVOKABLE void refreshTrafficData();
+    Q_INVOKABLE QVariantList getTrafficDataFromUi() const;
+    Q_INVOKABLE void refreshTrafficDataFromUi();
+
+    // Utility
+    Q_INVOKABLE QString getVersion() const;
+    Q_INVOKABLE void openExternalUrl(const QString& url);
+    Q_INVOKABLE QString getVersionFromUi() const;
+    Q_INVOKABLE void openExternalUrlFromUi(const QString& url);
+    Q_INVOKABLE QVariantMap parseShareLink(const QString& link) const;
+    Q_INVOKABLE void scanQRCodeFromUi(const QVariant& callback);
+    Q_INVOKABLE void pickImageFromUi(const QVariant& callback);
+    Q_INVOKABLE QVariantMap generateOutboundJson(const QString& typeId, const QVariantMap& formData, const QVariantList& chainHops) const;
+
+    // Instance selection
+    Q_INVOKABLE void selectInstanceFromUi(const QString& instanceId);
+    Q_INVOKABLE void selectProfileForInstanceFromUi(const QString& profileId);
+    Q_INVOKABLE void selectProfileForInstanceFromUi(const QString& instanceId, const QString& profileId);
+
+signals:
+    void uiDataChanged();
+    void activeProfileIdChanged();
+    void themeModeChanged();
+    void toolbarVisibleChanged();
+    void toolbarStyleChanged();
+    void instanceStateChanged(const QUuid& instanceId, int state);
+    void instanceTrafficUpdated(const QUuid& instanceId, quint64 up, quint64 down);
+    void logMessage(const QString& message, int level); // level: 0=info, 1=warning, 2=error
+    void operationCompleted(bool success, const QString& message);
+
+private slots:
+    void onCoreProcessStateChanged(const QUuid& instanceId, InstanceState state);
+    void onCoreProcessLog(const QUuid& instanceId, const QString& message);
+    void onCoreProcessError(const QUuid& instanceId, const QString& error);
+    void onCoreProcessFinished(const QUuid& instanceId, int exitCode, QProcess::ExitStatus exitStatus);
+    void refreshModels();
+    void processLatencyQueue();
+    int bulkRemove(const QString& profileId, const QList<QUuid>& ids);
+
+private:
+    // Data preparation helpers
+    QVariantList prepareInstancesModel() const;
+    QVariantList prepareProfilesModel() const;
+    QVariantList prepareServersModel() const;
+    QVariantList prepareSubscriptionsModel() const;
+    QVariantMap prepareInstanceMap(const Instance& instance) const;
+    QVariantMap prepareProfileMap(const Profile& profile) const;
+    QVariantMap prepareServerMap(const Server& server) const;
+    QVariantMap prepareSubscriptionMap(const Subscription& subscription) const;
+
+    // Instance operations
+    bool validateInstanceConfig(const Instance& instance, QString* error) const;
+    void applyInstanceProfile(const QUuid& instanceId, const QString& profileId);
+    void startInstanceCore(const QUuid& instanceId);
+    void stopInstanceCore(const QUuid& instanceId);
+
+    // Profile/Server/Subscription operations
+    QString generateUniqueProfileName(const QString& baseName) const;
+    QString generateUniqueServerName(const QString& baseName, const QString& profileId) const;
+
+    // Latency testing
+    void runServerProbe(const QString& profileId, const QString& serverId, bool speedTest, std::function<void()> completion = {});
+    void processNextTunnelTest();
+    void enqueueLatencyTest(const QString& profileId, const QString& serverId);
+    void processNextLatencyTest();
+
+    // Traffic statistics
+    void fetchInstanceStats(const QUuid& instanceId);
+    void onStatsReady(const QUuid& instanceId, const QByteArray& data);
+
+    // Backup/Restore
+    QString getBackupDirectory() const;
+    bool performBackup(const QString& filePath, QString* error);
+    bool performRestore(const QString& filePath, QString* error);
+
+    // Core management
+    QString getManagedCorePath(int coreType) const;
+    bool isCoreInstalled(int coreType) const;
+
+    // Config editor state
+    QString configEditorInstanceId_;
+    QString configEditorMode_;
+    QString configEditorText_;
+    QVariantMap configEditorOutline_;
+    bool configEditorValid_;
+    QString configEditorStatus_;
+    bool configEditorCoreValid_;
+    QString configEditorCoreStatus_;
+    bool configEditorPortsFree_;
+    QString configEditorPortsStatus_;
+    bool configEditorChainValid_;
+    QString configEditorChainStatus_;
+
+    // Helpers
+    void loadSettings();
+    void saveSettings();
+    void emitUiDataChanged();
+    void updateFocusedInstanceProperties();
+    QVariantMap parseServerSettings(const QString& protocol, const QVariantMap& formData) const;
+
+    // Members
+    std::unique_ptr<DatabaseConnection> db_;
+    std::unique_ptr<InstanceRepository> instanceRepository_;
+    std::unique_ptr<ProfileRepository> profileRepository_;
+    std::unique_ptr<InstanceRegistry> instanceRegistry_;
+    QHash<QUuid, QSharedPointer<QTemporaryDir>> instanceConfigDirectories_;
+    std::unique_ptr<CoreProcessManager> coreProcessManager_;
+
+    QSettings* settings_;
+    QString activeProfileId_;
+    QString focusedInstanceId_;
+    int themeMode_{0};
+    bool toolbarVisible_{true};
+    int toolbarStyle_{0}; // Qt::ToolButtonFollowStyle
+
+    // Runtime state
+    QHash<QString, QVariantMap> instanceDetailsCache_;
+    QHash<QUuid, QPair<quint64, quint64>> trafficCounters_;
+    QHash<QUuid, QPair<quint64, quint64>> trafficCoreCounters_;
+    QDate dailyTrafficDate_;
+    QPair<quint64, quint64> dailyTrafficTotals_{0, 0};
+    QHash<QUuid, QNetworkReply*> trafficReplies_;
+    QHash<QUuid, QByteArray> trafficBuffers_;
+    QHash<QUuid, int> trafficStreamFailures_;
+    QHash<QUuid, QString> singBoxApiSecrets_;
+
+    // Latency testing
+    QQueue<std::pair<QString, QString>> latencyQueue_; // profileId, serverId
+    QQueue<QPair<QString, QString>> tunnelTestQueue_;
+    bool tunnelBatchActive_{false};
+    QSet<LatencyProbe*> latencyActiveProbes_;
+    QHash<QUuid, qint64> tcpLatencyMs_;
+    QHash<QUuid, qint64> realLatencyMs_;
+    QString latencyProfileId_;
+    int latencyTotal_{0};
+    int latencyCompleted_{0};
+    bool latencyBatchActive_{false};
+    QHash<QUuid, Server> latencyTargets_;
+    bool uiUpdatePending_{false};
+
+    // Crash recovery
+    QHash<QUuid, int> crashRestartAttempts_;
+};
+
+} // namespace coredeck

@@ -1,0 +1,177 @@
+# CoreDeck source subdirectory
+# This file defines the coredeck_domain library and the coredeck executable
+
+# Domain models
+add_library(coredeck_domain
+    domain/instance.h
+    domain/profile.h
+)
+
+target_include_directories(coredeck_domain PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(coredeck_domain PUBLIC Qt6::Core)
+
+# Application layer
+target_sources(coredeck_domain PRIVATE
+    application/instance_registry.cpp
+    application/instance_registry.h
+    application/port_allocator.cpp
+    application/port_allocator.h
+)
+
+# Infrastructure layer
+target_sources(coredeck_domain PRIVATE
+    infrastructure/database_connection.cpp
+    infrastructure/database_connection.h
+    infrastructure/instance_repository.cpp
+    infrastructure/instance_repository.h
+    infrastructure/profile_repository.cpp
+    infrastructure/profile_repository.h
+    infrastructure/storage_paths.cpp
+    infrastructure/storage_paths.h
+)
+
+# Core adapters
+target_sources(coredeck_domain PRIVATE
+    core/core_adapter.h
+    core/xray_adapter.cpp
+    core/xray_adapter.h
+    core/xray_config_builder.cpp
+    core/xray_config_builder.h
+    core/singbox_adapter.cpp
+    core/singbox_adapter.h
+    core/singbox_config_builder.cpp
+    core/singbox_config_builder.h
+    core/share_link_parser.cpp
+    core/share_link_parser.h
+    core/subscription_payload_decoder.cpp
+    core/subscription_payload_decoder.h
+    core/chain_server_resolver.h
+    core/core_validation_command.h
+)
+
+# Runtime layer
+target_sources(coredeck_domain PRIVATE
+    runtime/core_process.cpp
+    runtime/core_process.h
+    runtime/core_process_manager.cpp
+    runtime/core_process_manager.h
+    runtime/latency_probe.cpp
+    runtime/latency_probe.h
+    runtime/rotating_log.cpp
+    runtime/rotating_log.h
+)
+
+target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)
+
+# Main executable
+qt_add_executable(coredeck
+    main.cpp
+    ui/filereader.h
+    ui/application_controller.cpp
+    ui/application_controller.h
+    ui/json_syntax_highlighter.cpp
+    ui/json_syntax_highlighter.h
+    core/core_release_manager.cpp
+    core/core_release_manager.h
+)
+
+target_link_libraries(coredeck PRIVATE
+    coredeck_domain
+    Qt6::Quick
+    Qt6::Qml
+    Qt6::QuickControls2
+    Qt6::QuickDialogs2
+    Qt6::Gui
+)
+
+set_source_files_properties(ui/qml/theme/Theme.qml ui/qml/state/App.qml
+    PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
+set_source_files_properties(ui/qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS qml/Main.qml)
+set_source_files_properties(ui/qml/components/ActionButton.qml PROPERTIES QT_RESOURCE_ALIAS qml/components/ActionButton.qml)
+set_source_files_properties(ui/qml/components/CoreBadge.qml PROPERTIES QT_RESOURCE_ALIAS qml/components/CoreBadge.qml)
+set_source_files_properties(ui/qml/components/ServerTableCard.qml PROPERTIES QT_RESOURCE_ALIAS qml/components/ServerTableCard.qml)
+set_source_files_properties(ui/qml/components/StatusDot.qml PROPERTIES QT_RESOURCE_ALIAS qml/components/StatusDot.qml)
+set_source_files_properties(ui/qml/dialogs/AboutDialog.qml PROPERTIES QT_RESOURCE_ALIAS qml/dialogs/AboutDialog.qml)
+set_source_files_properties(ui/qml/dialogs/InfoDialog.qml PROPERTIES QT_RESOURCE_ALIAS qml/dialogs/InfoDialog.qml)
+set_source_files_properties(ui/qml/dialogs/NewInstanceDialog.qml PROPERTIES QT_RESOURCE_ALIAS qml/dialogs/NewInstanceDialog.qml)
+set_source_files_properties(ui/qml/dialogs/NewProfileDialog.qml PROPERTIES QT_RESOURCE_ALIAS qml/dialogs/NewProfileDialog.qml)
+set_source_files_properties(ui/qml/layout/AppStatusBar.qml PROPERTIES QT_RESOURCE_ALIAS qml/layout/AppStatusBar.qml)
+set_source_files_properties(ui/qml/layout/Sidebar.qml PROPERTIES QT_RESOURCE_ALIAS qml/layout/Sidebar.qml)
+set_source_files_properties(ui/qml/state/App.qml PROPERTIES QT_RESOURCE_ALIAS qml/state/App.qml)
+set_source_files_properties(ui/qml/theme/Theme.qml PROPERTIES QT_RESOURCE_ALIAS qml/theme/Theme.qml)
+set_source_files_properties(ui/qml/views/CoreManagerView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/CoreManagerView.qml)
+set_source_files_properties(ui/qml/views/DashboardView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/DashboardView.qml)
+set_source_files_properties(ui/qml/views/HelpView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/HelpView.qml)
+set_source_files_properties(ui/qml/views/InstanceManagerView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/InstanceManagerView.qml)
+set_source_files_properties(ui/qml/views/LogsView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/LogsView.qml)
+set_source_files_properties(ui/qml/views/ProfileManagerView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/ProfileManagerView.qml)
+set_source_files_properties(ui/qml/views/SettingsView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/SettingsView.qml)
+set_source_files_properties(ui/qml/views/StatisticsView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/StatisticsView.qml)
+set_source_files_properties(ui/qml/views/TrafficView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/TrafficView.qml)
+
+set_source_files_properties(ui/qml/views/ConfigEditorView.qml PROPERTIES QT_RESOURCE_ALIAS qml/views/ConfigEditorView.qml)
+set_source_files_properties(ui/qml/dialogs/ChainDialog.qml PROPERTIES QT_RESOURCE_ALIAS qml/dialogs/ChainDialog.qml)
+set_source_files_properties(ui/qml/tray.png PROPERTIES QT_RESOURCE_ALIAS qml/tray.png)
+set_source_files_properties(ui/qml/components/Card.qml PROPERTIES QT_RESOURCE_ALIAS qml/components/Card.qml)
+set_source_files_properties(ui/qml/dialogs/ServerEditorDialog.qml PROPERTIES QT_RESOURCE_ALIAS qml/dialogs/ServerEditorDialog.qml)
+set_source_files_properties(ui/qml/components/Stat.qml PROPERTIES QT_RESOURCE_ALIAS qml/components/Stat.qml)
+set_source_files_properties(ui/qml/components/Spark.qml PROPERTIES QT_RESOURCE_ALIAS qml/components/Spark.qml)
+set_source_files_properties(ui/qml/dialogs/ServerPicker.qml PROPERTIES QT_RESOURCE_ALIAS qml/dialogs/ServerPicker.qml)
+qt_add_qml_module(coredeck
+    URI CoreDeck
+    VERSION 1.0
+    RESOURCE_PREFIX "/"
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/CoreDeck"
+    RESOURCES ui/qml/tray.png
+    QML_FILES
+        ui/qml/Main.qml
+        ui/qml/dialogs/ServerPicker.qml
+        ui/qml/components/Spark.qml
+        ui/qml/components/Stat.qml
+        ui/qml/dialogs/ServerEditorDialog.qml
+        ui/qml/components/Card.qml
+        ui/qml/dialogs/ChainDialog.qml
+        ui/qml/views/ConfigEditorView.qml
+        ui/qml/components/ActionButton.qml
+        ui/qml/components/CoreBadge.qml
+        ui/qml/components/ServerTableCard.qml
+        ui/qml/components/StatusDot.qml
+        ui/qml/dialogs/AboutDialog.qml
+        ui/qml/dialogs/InfoDialog.qml
+        ui/qml/dialogs/NewInstanceDialog.qml
+        ui/qml/dialogs/NewProfileDialog.qml
+        ui/qml/layout/AppStatusBar.qml
+        ui/qml/layout/Sidebar.qml
+        ui/qml/state/App.qml
+        ui/qml/theme/Theme.qml
+        ui/qml/views/CoreManagerView.qml
+        ui/qml/views/DashboardView.qml
+        ui/qml/views/HelpView.qml
+        ui/qml/views/InstanceManagerView.qml
+        ui/qml/views/LogsView.qml
+        ui/qml/views/ProfileManagerView.qml
+        ui/qml/views/SettingsView.qml
+        ui/qml/views/StatisticsView.qml
+        ui/qml/views/TrafficView.qml
+)
+
+# Import QML plugins for static linking
+qt_import_qml_plugins(coredeck)
+
+# Runtime plugins
+set(_coredeck_runtime_plugins)
+foreach(_plugin_target
+    Qt6::QSQLiteDriverPlugin
+    Qt6::QWindowsIntegrationPlugin
+    Qt6::QXcbIntegrationPlugin
+    Qt6::QWaylandIntegrationPlugin
+    Qt6::QWaylandXdgShellIntegrationPlugin
+)
+    if(TARGET ${_plugin_target})
+        list(APPEND _coredeck_runtime_plugins ${_plugin_target})
+    endif()
+endforeach()
+if(_coredeck_runtime_plugins)
+    qt_import_plugins(coredeck INCLUDE ${_coredeck_runtime_plugins})
+endif()

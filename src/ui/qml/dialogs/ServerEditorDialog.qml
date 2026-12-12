@@ -1,0 +1,115 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CoreDeck
+
+Popup {
+    id: dlg
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: 520
+    height: Math.min(parent ? parent.height - 40 : 640, 640)
+    modal: true
+    focus: true
+    padding: 18
+    background: Rectangle { color: Theme.bgSurface; border.color: Theme.border; radius: 10 }
+
+    property string profileId: ""
+    property string serverId: ""
+    property var data_: ({ protocol: "", settings: {} })
+    property var values: ({})
+    readonly property bool isNew: serverId === ""
+    readonly property var protocols: ["vless","vmess","trojan","shadowsocks","hysteria2","tuic","anytls","naive","socks","http","wireguard","ssh","shadowtls","chain"]
+    function openNew(profId) {
+        profileId = profId; serverId = ""; values = {}; data_ = { protocol: "vless", settings: {} }
+        name.text = ""; addr.text = ""; port.text = "443"; link.text = ""; error.text = ""; proto.currentIndex = 0
+        open()
+    }
+
+    readonly property var stream: [["type","Transport (tcp/ws/grpc/httpupgrade/xhttp)"],["security","Security (none/tls/reality)"],["sni","SNI"],["host","Host header"],["path","Path"],["serviceName","gRPC service name"],["alpn","ALPN"],["fp","Fingerprint"],["pbk","REALITY public key"],["sid","REALITY short ID"],["allowInsecure","Allow insecure (0/1)"]]
+    readonly property var schema: ({
+        vless: [["uuid","UUID"],["flow","Flow"],["encryption","Encryption"]].concat(stream),
+        vmess: [["uuid","UUID"],["alterId","Alter ID"],["security","Cipher"]].concat(stream.filter(f => f[0] !== "security")).concat([["tls","TLS (tls / empty)"]]),
+        trojan: [["password","Password"]].concat(stream),
+        shadowsocks: [["method","Encryption method"],["password","Password"]],
+        hysteria2: [["password","Password"],["sni","SNI"],["obfsType","Obfs type"],["obfsPassword","Obfs password"],["allowInsecure","Allow insecure (0/1)"]],
+        tuic: [["uuid","UUID"],["password","Password"],["congestionControl","Congestion control"],["udpRelayMode","UDP relay mode"],["sni","SNI"],["alpn","ALPN"],["allowInsecure","Allow insecure (0/1)"]],
+        anytls: [["password","Password"],["sni","SNI"],["allowInsecure","Allow insecure (0/1)"]],
+        naive: [["username","Username"],["password","Password"],["sni","SNI"]],
+        socks: [["user","Username"],["password","Password"]],
+        http: [["user","Username"],["password","Password"]],
+        wireguard: [["privateKey","Private key"],["peerPublicKey","Peer public key"],["preSharedKey","Pre-shared key"],["localAddress","Local addresses (comma)"],["allowedIPs","Allowed IPs"],["reserved","Reserved (3 bytes)"],["mtu","MTU"],["keepalive","Keepalive (s)"]],
+        ssh: [["user","User"],["password","Password"],["privateKeyPath","Private key file"]],
+        shadowtls: [["password","ShadowTLS password"],["sni","SNI"],["ssMethod","Shadowsocks method"],["ssPassword","Shadowsocks password"]]
+    })
+    // Unknown protocols still expose every stored key.
+    readonly property var fields: schema[String(data_.protocol).toLowerCase()] || Object.keys(data_.settings).map(k => [k, k])
+
+    function openFor(profId, id) {
+        profileId = profId; serverId = id; error.text = ""; link.text = ""
+        const d = coreDeck.serverDetailsFromUi(profId, id)
+        values = Object.assign({}, d.settings)
+        data_ = d
+        name.text = d.name; addr.text = d.address; port.text = d.port
+        open()
+    }
+    function apply() {
+        if (isNew && link.text.trim()) { App.importText(link.text.trim(), profileId); close(); return }
+        const p = Number(port.text)
+        if (!name.text.trim() || !addr.text.trim() || !(p >= 1 && p <= 65535)) { error.text = "Name, address and a port from 1 to 65535 are required."; return }
+        if (isNew) App.addServer(profileId, data_.protocol, name.text.trim(), addr.text.trim(), p, JSON.stringify(values))
+        else coreDeck.updateServerFromUi(profileId, serverId, { name: name.text.trim(), address: addr.text.trim(), port: p, settingsJson: JSON.stringify(values) })
+        App.revision++
+        close()
+    }
+
+    contentItem: ColumnLayout {
+        spacing: 10
+        Text { text: (dlg.isNew ? "Add Server — " : "Edit Server — ") + String(dlg.data_.protocol).toUpperCase(); color: Theme.textMain; font.bold: true; font.pixelSize: 15 }
+        ComboBox {
+            id: proto
+            visible: dlg.isNew
+            Layout.fillWidth: true
+            model: dlg.protocols
+            onActivated: {
+                if (currentText === "chain") { dlg.close(); App.chainEditRequested(dlg.profileId, ""); return }
+                dlg.values = {}; dlg.data_ = { protocol: currentText, settings: {} }
+            }
+        }
+        TextField { id: link; visible: dlg.isNew; Layout.fillWidth: true; placeholderText: "Or paste a share link and press Apply" }
+        Text { visible: !dlg.isNew; text: "TCP: " + (dlg.data_.tcp || "—") + "    Real: " + (dlg.data_.real || "—") + "    Speed: " + (dlg.data_.speed || "—"); color: Theme.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        ScrollView {
+            id: scroll
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: availableWidth
+            GridLayout {
+                width: scroll.availableWidth
+                columns: 2
+                Label { text: "Name" } TextField { id: name; Layout.fillWidth: true }
+                Label { text: "Address / IP" } TextField { id: addr; Layout.fillWidth: true }
+                Label { text: "Port" } TextField { id: port; Layout.fillWidth: true }
+                Repeater {
+                    model: dlg.fields.length * 2
+                    delegate: Loader {
+                        required property int index
+                        readonly property var field: dlg.fields[Math.floor(index / 2)]
+                        Layout.fillWidth: index % 2 === 1
+                        sourceComponent: index % 2 === 0 ? caption : input
+                        Component { id: caption; Label { text: field[1] } }
+                        Component { id: input; TextField { text: dlg.values[field[0]] === undefined ? "" : String(dlg.values[field[0]]); onTextEdited: dlg.values[field[0]] = text } }
+                    }
+                }
+            }
+        }
+        Text { id: error; color: Theme.danger }
+        RowLayout {
+            ActionButton { visible: !dlg.isNew; text: "TCP Test"; onClicked: App.testServer(dlg.profileId, dlg.serverId, "tcp") }
+            ActionButton { visible: !dlg.isNew; text: "Real Test"; onClicked: App.testServer(dlg.profileId, dlg.serverId, "real") }
+            Item { Layout.fillWidth: true }
+            ActionButton { text: "Cancel"; onClicked: dlg.close() }
+            ActionButton { text: "Apply"; variant: "primary"; onClicked: dlg.apply() }
+        }
+    }
+}

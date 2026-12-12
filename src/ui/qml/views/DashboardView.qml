@@ -1,0 +1,74 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CoreDeck
+
+ColumnLayout {
+    id: view
+    visible: App.activeView === "dashboard"
+    spacing: 14
+    property string filter: "all"
+    readonly property var all: App.instancesData
+    readonly property int running: all.filter(i => i.running).length
+    function last(a) { return a.length ? a[a.length - 1].toFixed(2) : "0.00" }
+    function total(k) { return (all.reduce((s, i) => s + i[k], 0) / 1073741824).toFixed(2) }
+
+    RowLayout {
+        ColumnLayout {
+            Layout.fillWidth: true
+            Text { text: "Dashboard"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
+            Text { text: view.all.length + " instances · " + view.running + " running"; color: Theme.textMuted }
+        }
+        ActionButton { text: "■ Stop All"; onClicked: App.toggleAllInstances(false) }
+        ActionButton { text: "+ New Instance"; onClicked: App.newInstanceRequested() }
+        ActionButton { text: "▶ Start All"; variant: "primary"; onClicked: App.toggleAllInstances(true) }
+    }
+    RowLayout {
+        spacing: 12
+        Stat { label: "Running instances"; value: view.running + " of " + view.all.length; note: (view.all.length - view.running) + " stopped" }
+        Stat { label: "Download"; value: view.last(App.downHistory) + " MB/s"; series: App.downHistory }
+        Stat { label: "Upload"; value: view.last(App.upHistory) + " MB/s"; series: App.upHistory; tint: Theme.success }
+        Stat { label: "Transferred total"; value: (Number(view.total("down")) + Number(view.total("up"))).toFixed(2) + " GB"; note: "↓ " + view.total("down") + "  ↑ " + view.total("up") }
+    }
+    RowLayout {
+        Repeater {
+            model: ["all", "running", "stopped"]
+            delegate: ActionButton { required property string modelData; text: modelData; variant: view.filter === modelData ? "primary" : "secondary"; onClicked: view.filter = modelData }
+        }
+    }
+    GridLayout {
+        id: grid
+        Layout.fillWidth: true
+        columns: Math.max(1, Math.floor(view.width / 320))
+        columnSpacing: 12
+        rowSpacing: 12
+        Repeater {
+            model: view.visible ? view.all.filter(i => view.filter === "all" || i.running === (view.filter === "running")) : []
+            delegate: Card {
+                id: card
+                required property var modelData
+                readonly property var prof: App.profilesData[modelData.profileId]
+                readonly property var srv: prof ? prof.servers.find(s => s.id === modelData.activeServerId) : undefined
+                readonly property var spd: App.speeds[modelData.id] || ({ up: 0, down: 0 })
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: 100
+                RowLayout {
+                    Text { text: (card.modelData.running ? "● " : "○ ") + card.modelData.name; color: card.modelData.running ? Theme.success : Theme.textMain; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true; elide: Text.ElideRight }
+                    CoreBadge { coreName: card.modelData.core }
+                    ActionButton { text: "⚙"; onClicked: App.instanceSettingsRequested(card.modelData.id) }
+                }
+                Text { text: "Server: " + (card.srv ? card.srv.name + "  " + card.srv.proto : "none"); color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: card.srv ? card.srv.addr : "—"; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: "Ping: " + (card.srv && card.srv.ping >= 0 ? card.srv.ping + " ms" : "—") + "   Test: " + (card.srv ? card.srv.status : "—"); color: Theme.textMuted }
+                Text { text: "SOCKS " + card.modelData.socksPort + " · HTTP " + card.modelData.httpPort + " · " + (card.prof ? card.prof.name : "no profile"); color: Theme.textDim; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: "↓ " + card.spd.down.toFixed(2) + " MB/s   ↑ " + card.spd.up.toFixed(2) + " MB/s"; color: Theme.textMain; font.family: "monospace" }
+                RowLayout {
+                    ActionButton { text: card.modelData.running ? "■ Stop" : "▶ Start"; onClicked: App.toggleInstance(card.modelData.id) }
+                    ActionButton { text: "↻"; onClicked: App.restartInstance(card.modelData.id) }
+                    Item { Layout.fillWidth: true }
+                    Text { text: "Auto start · " + (card.modelData.autoStart ? "On" : "Off"); color: Theme.textDim }
+                }
+            }
+        }
+    }
+}

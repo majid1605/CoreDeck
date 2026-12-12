@@ -1,0 +1,111 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CoreDeck
+
+Popup {
+    id: newInstancePopup
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: 420
+    modal: true
+    focus: true
+    padding: 18
+
+    background: Rectangle {
+        color: Theme.bgSurface
+        border.color: Theme.border
+        border.width: 1
+        radius: 10
+    }
+
+    onOpened: {
+        newInstNameField.text = "";
+        newInstPortField.text = String(10810 + App.instancesData.length * 10);
+    }
+
+    ColumnLayout {
+        width: parent.width
+        spacing: 14
+
+        Text { text: "Create New Independent Instance"; font.pixelSize: 15; font.bold: true; color: Theme.textMain }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 6
+            Text { text: "Instance Name"; font.pixelSize: 12; color: Theme.textMuted }
+            TextField {
+                id: newInstNameField
+                Layout.fillWidth: true
+                placeholderText: "e.g., Gaming-TUN or Browser-Work"
+                color: Theme.textMain
+                placeholderTextColor: Theme.textDim
+                background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 6
+            Text { text: "Proxy Core Engine"; font.pixelSize: 12; color: Theme.textMuted }
+            ComboBox {
+                id: newInstCoreCombo
+                Layout.fillWidth: true
+                model: ["Xray", "sing-box"]
+                contentItem: Text { text: newInstCoreCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
+                background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 6
+            Text { text: "Local SOCKS5 Port (Must be unique)"; font.pixelSize: 12; color: Theme.textMuted }
+            TextField {
+                id: newInstPortField
+                Layout.fillWidth: true
+                text: "10820"
+                color: Theme.textMain
+                background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 6
+            Text { text: "Assigned Profile Workspace"; font.pixelSize: 12; color: Theme.textMuted }
+            ComboBox {
+                id: newInstProfCombo
+                Layout.fillWidth: true
+                model: App.getProfileKeys()
+                textRole: ""
+                delegate: ItemDelegate { required property string modelData; width: newInstProfCombo.width; text: App.profilesData[modelData] ? App.profilesData[modelData].name : modelData }
+                displayText: App.profilesData[currentText] ? App.profilesData[currentText].name : currentText
+                contentItem: Text { text: parent.displayText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
+                background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+            }
+        }
+
+            Label { text: "Server (from the selected profile)"; color: Theme.textMuted }
+            ComboBox {
+                id: newInstServerCombo
+                Layout.fillWidth: true
+                model: App.profilesData[newInstProfCombo.currentText] ? App.profilesData[newInstProfCombo.currentText].servers : []
+                textRole: "name"
+                valueRole: "id"
+                delegate: ItemDelegate { required property var modelData; width: newInstServerCombo.width; text: App.serverSummary(modelData) }
+                displayText: App.serverSummary(model[currentIndex])
+            }
+
+        RowLayout {
+            Layout.fillWidth: true; Layout.topMargin: 6
+            Item { Layout.fillWidth: true }
+            ActionButton { text: "Cancel"; variant: "secondary"; onClicked: newInstancePopup.close() }
+            ActionButton {
+                text: "Create Instance"
+                variant: "primary"
+                onClicked: {
+                    App.createInstance(newInstNameField.text.trim(), newInstCoreCombo.currentText,
+                            parseInt(newInstPortField.text, 10) || 10850, newInstProfCombo.currentText || App.getProfileKeys()[0] || "", newInstServerCombo.currentValue || "");
+                        newInstancePopup.close();
+                }
+            }
+        }
+    }
+}

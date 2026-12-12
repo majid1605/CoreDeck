@@ -1,0 +1,3865 @@
+#include "ui/application_controller.h"
+#include "application/instance_actions.h"
+#include "application/instance_registry.h"
+#include "application/port_allocator.h"
+#include "core/chain_server_resolver.h"
+#include "core/core_release_manager.h"
+#include "core/core_validation_command.h"
+#include "core/share_link_parser.h"
+#include "core/singbox_adapter.h"
+#include "core/singbox_config_builder.h"
+#include "core/singbox_traffic_parser.h"
+#include "core/subscription_payload_decoder.h"
+#include "core/xray_adapter.h"
+#include "core/xray_config_builder.h"
+#include "infrastructure/database_connection.h"
+#include "infrastructure/instance_repository.h"
+#include "infrastructure/profile_repository.h"
+#include "infrastructure/storage_paths.h"
+#include "runtime/core_process.h"
+#include "runtime/core_process_manager.h"
+#include "runtime/latency_probe.h"
+#include "runtime/rotating_log.h"
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QClipboard>
+#include <QColor>
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStyleHints>
+#include <QJSValue>
+#include <QNetworkAccessManager>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QProcess>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QSharedPointer>
+#include <QTcpServer>
+#include <QHostAddress>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QUrl>
+#include <QUuid>
+#include <algorithm>
+#include <chrono>
+#include <functional>
+#include <optional>
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDebug>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QProcess>
+#include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QUrl>
+#include <QUuid>
+#include <algorithm>
+#include <chrono>
+#include <functional>
+#include <optional>
+
+namespace coredeck {
+
+ApplicationController::ApplicationController(QObject* parent)
+    : QObject(parent)
+    , settings_(new QSettings(this))
+{
+    qDebug() << "ApplicationController: Initializing...";
+
+    // Initialize database and repositories
+    QString dbPath = StoragePaths::dataDirectory() + "/coredeck.db";
+    db_ = std::make_unique<DatabaseConnection>(dbPath);
+    if (!db_->isOpen()) {
+        qCritical() << "Failed to open database:" << db_->lastError();
+        return;
+    }
+
+    // Share the database connection with repositories
+    QSqlDatabase sharedDb = db_->database();
+    instanceRepository_ = std::make_unique<InstanceRepository>(sharedDb);
+    profileRepository_ = std::make_unique<ProfileRepository>(sharedDb);
+
+    if (!instanceRepository_->isOpen() || !profileRepository_->isOpen()) {
+        qCritical() << "Failed to open repositories";
+        return;
+    }
+
+    instanceRegistry_ = std::make_unique<InstanceRegistry>();
+    coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
+
+    // Load instances into registry
+    auto instances = instanceRepository_->all();
+    for (const auto& instance : instances) {
+        instanceRegistry_->add(instance);
+    }
+
+    // InstanceRegistry doesn't have signals - state changes come from CoreProcess
+    // We'll connect to CoreProcess signals when starting processes
+
+
+    // Load settings
+    loadSettings();
+
+    // Refresh initial models
+    refreshModels();
+
+    // Poll traffic only while running Instances need live statistics.
+    // Model changes are emitted by the operations and CoreProcess signals themselves. 
+    QTimer* statsTimer = new QTimer(this);
+    connect(statsTimer, &QTimer::timeout, this, &ApplicationController::refreshTrafficData);
+    statsTimer->start(2000);
+
+    qDebug() << "ApplicationController: Initialization complete";
+}
+
+ApplicationController::~ApplicationController() {
+    saveSettings();
+
+    // Clean up latency probes
+    for (auto* probe : latencyActiveProbes_) {
+        probe->deleteLater();
+    }
+    latencyActiveProbes_.clear();
+
+    // Clean up network replies
+    for (auto reply : trafficReplies_) {
+        reply->abort();
+        reply->deleteLater();
+    }
+    trafficReplies_.clear();
+}
+
+QVariantList ApplicationController::instances() const {
+    return prepareInstancesModel();
+}
+
+QVariantList ApplicationController::profiles() const {
+    return prepareProfilesModel();
+}
+
+QVariantList ApplicationController::servers() const {
+    return prepareServersModel();
+}
+
+QVariantList ApplicationController::subscriptions() const {
+    return prepareSubscriptionsModel();
+}
+
+QString ApplicationController::activeProfileId() const {
+    return activeProfileId_;
+}
+
+void ApplicationController::setActiveProfileId(const QString& profileId) {
+    if (activeProfileId_ != profileId) {
+        activeProfileId_ = profileId;
+        saveSettings();
+        emit activeProfileIdChanged();
+        emit uiDataChanged();
+    }
+}
+
+int ApplicationController::themeMode() const {
+    return themeMode_;
+}
+
+void ApplicationController::setThemeMode(int mode) {
+    if (themeMode_ != mode) {
+        themeMode_ = mode;
+        settings_->setValue("ui/themeMode", mode);
+        emit themeModeChanged();
+    }
+}
+
+bool ApplicationController::toolbarVisible() const {
+    return toolbarVisible_;
+}
+
+void ApplicationController::setToolbarVisible(bool visible) {
+    if (toolbarVisible_ != visible) {
+        toolbarVisible_ = visible;
+        settings_->setValue("ui/toolbarVisible", visible);
+        emit toolbarVisibleChanged();
+    }
+}
+
+int ApplicationController::toolbarStyle() const {
+    return toolbarStyle_;
+}
+
+void ApplicationController::setToolbarStyle(int style) {
+    if (toolbarStyle_ != style) {
+        toolbarStyle_ = style;
+        settings_->setValue("ui/toolbarStyle", style);
+        emit toolbarStyleChanged();
+    }
+}
+
+void ApplicationController::loadSettings() {
+    themeMode_ = settings_->value("ui/themeMode", 0).toInt();
+    toolbarVisible_ = settings_->value("ui/toolbarVisible", true).toBool();
+    toolbarStyle_ = settings_->value("ui/toolbarStyle", 0).toInt();
+    activeProfileId_ = settings_->value("activeProfileId", "").toString();
+    focusedInstanceId_ = settings_->value("focusedInstanceId", "").toString();
+
+    const auto availableProfiles = profileRepository_->profiles();
+    const bool activeProfileExists = std::any_of(availableProfiles.cbegin(), availableProfiles.cend(),
+        [&](const Profile& profile) { return profile.id.toString(QUuid::WithoutBraces) == activeProfileId_; });
+    if (!activeProfileExists)
+        activeProfileId_ = availableProfiles.isEmpty() ? QString() : availableProfiles.first().id.toString(QUuid::WithoutBraces);
+
+    const auto availableInstances = instanceRepository_->all();
+    const bool focusedInstanceExists = std::any_of(availableInstances.cbegin(), availableInstances.cend(),
+        [&](const Instance& instance) { return instance.id.toString(QUuid::WithoutBraces) == focusedInstanceId_; });
+    if (!focusedInstanceExists)
+        focusedInstanceId_ = availableInstances.isEmpty() ? QString() : availableInstances.first().id.toString(QUuid::WithoutBraces);
+}
+
+void ApplicationController::saveSettings() {
+    settings_->setValue("ui/themeMode", themeMode_);
+    settings_->setValue("ui/toolbarVisible", toolbarVisible_);
+    settings_->setValue("ui/toolbarStyle", toolbarStyle_);
+    settings_->setValue("activeProfileId", activeProfileId_);
+    settings_->setValue("focusedInstanceId", focusedInstanceId_);
+    settings_->sync();
+}
+
+void ApplicationController::emitUiDataChanged() {
+    // Coalesce bursts (test results, bulk edits): one UI rebuild per interval at most.
+    if (uiUpdatePending_) return;
+    uiUpdatePending_ = true;
+    QTimer::singleShot(250, this, [this] { uiUpdatePending_ = false; emit uiDataChanged(); });
+}
+
+void ApplicationController::refreshModels() {
+    emitUiDataChanged();
+}
+
+// Instance Management
+
+void ApplicationController::addInstance() {
+    // Create a new instance with default values
+    Instance instance;
+    instance.id = QUuid::createUuid();
+    const auto existingInstances = instanceRepository_->all();
+    QString instanceName = QStringLiteral("Instance");
+    int instanceSuffix = 1;
+    while (std::any_of(existingInstances.cbegin(), existingInstances.cend(),
+        [&](const Instance& existing) { return existing.name.compare(instanceName, Qt::CaseInsensitive) == 0; }))
+        instanceName = QStringLiteral("Instance %1").arg(++instanceSuffix);
+    instance.name = instanceName;
+    instance.coreType = CoreType::Xray;
+    instance.profileId = activeProfileId_.isEmpty() ? QUuid() : QUuid(activeProfileId_);
+    if (!instance.profileId.isNull()) {
+        const auto existing = instanceRepository_->all();
+        const bool profileAlreadyAssigned = std::any_of(existing.cbegin(), existing.cend(),
+            [&](const Instance& current) { return current.profileId == instance.profileId; });
+        if (profileAlreadyAssigned) instance.profileId = QUuid();
+    }
+    PortAllocator allocator;
+    const auto ports = allocator.findAvailable(instanceRepository_->all());
+    if (!ports.has_value()) {
+        emit operationCompleted(false, QStringLiteral("No free local proxy port pair is available"));
+        return;
+    }
+    instance.socksPort = ports->socks;
+    instance.httpPort = ports->http;
+    instance.autoStart = false;
+    instance.logLevel = LogLevel::Info;
+
+    if (instanceRepository_->save(instance)) {
+        instanceRegistry_->add(instance);
+        emit operationCompleted(true, "Instance created");
+        emitUiDataChanged();
+    } else {
+        PortAllocator::release(instance.socksPort);
+        PortAllocator::release(instance.httpPort);
+        PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
+        emit operationCompleted(false, "Failed to create instance");
+    }
+}
+
+void ApplicationController::editInstance(const QUuid& instanceId) {
+    // This will be handled by QML dialog - just emit signal for now
+    // The actual editing happens via setSetting or dedicated methods
+    Q_UNUSED(instanceId);
+}
+
+void ApplicationController::removeInstance(const QUuid& instanceId) {
+    // Get ports before removing from repository
+    auto instanceOpt = instanceRepository_->find(instanceId);
+    if (!instanceOpt.has_value()) {
+        emit operationCompleted(false, "Instance not found");
+        return;
+    }
+    auto instance = instanceOpt.value();
+    const Instance* registered = instanceRegistry_->find(instanceId);
+    if (registered && registered->state != InstanceState::Stopped && registered->state != InstanceState::Failed) {
+        emit operationCompleted(false, QStringLiteral("Stop this Instance before removing it"));
+        return;
+    }
+    const quint16 socksPort = instance.socksPort;
+    const quint16 httpPort = instance.httpPort;
+
+    if (instanceRepository_->remove(instanceId)) {
+        instanceRegistry_->remove(instanceId);
+        coreProcessManager_->remove(instanceId);
+        instanceConfigDirectories_.remove(instanceId);
+        PortAllocator::release(socksPort);
+        PortAllocator::release(httpPort);
+        if (socksPort <= 45535) PortAllocator::release(static_cast<quint16>(socksPort + 20000));
+        emit operationCompleted(true, "Instance removed");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to remove instance");
+    }
+}
+
+void ApplicationController::duplicateInstance(const QUuid& instanceId) {
+    auto instanceOpt = instanceRepository_->find(instanceId);
+    if (!instanceOpt.has_value()) {
+        emit operationCompleted(false, "Instance not found");
+        return;
+    }
+    auto instance = instanceOpt.value();
+    instance.profileId = QUuid();
+    instance.serverId = QUuid();
+    instance.chainServerIds.clear();
+    instance.autoStart = false;
+
+    instance.id = QUuid::createUuid();
+    const auto existingInstances = instanceRepository_->all();
+    const QString baseName = instance.name + QStringLiteral(" (copy)");
+    QString duplicateName = baseName;
+    int duplicateSuffix = 1;
+    while (std::any_of(existingInstances.cbegin(), existingInstances.cend(),
+        [&](const Instance& existing) { return existing.name.compare(duplicateName, Qt::CaseInsensitive) == 0; }))
+        duplicateName = QStringLiteral("%1 %2").arg(baseName).arg(++duplicateSuffix);
+    instance.name = duplicateName;
+    PortAllocator allocator;
+    const auto ports = allocator.findAvailable(instanceRepository_->all());
+    if (!ports.has_value()) {
+        emit operationCompleted(false, QStringLiteral("No free local proxy port pair is available"));
+        return;
+    }
+    instance.socksPort = ports->socks;
+    instance.httpPort = ports->http;
+
+    if (instanceRepository_->save(instance)) {
+        instanceRegistry_->add(instance);
+        emit operationCompleted(true, "Instance duplicated");
+        emitUiDataChanged();
+    } else {
+        PortAllocator::release(instance.socksPort);
+        PortAllocator::release(instance.httpPort);
+        PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
+        emit operationCompleted(false, "Failed to duplicate instance");
+    }
+}
+
+void ApplicationController::startInstance(const QUuid& instanceId) {
+    auto instanceOpt = instanceRepository_->find(instanceId);
+    if (!instanceOpt.has_value()) {
+        emit operationCompleted(false, "Instance not found");
+        return;
+    }
+
+    const Instance* regInstance = instanceRegistry_->find(instanceId);
+    if (!regInstance || !instanceActions::canStart(regInstance->state)) {
+        emit operationCompleted(false, "Instance cannot be started in current state");
+        return;
+    }
+
+    startInstanceCore(instanceId);
+}
+
+void ApplicationController::stopInstance(const QUuid& instanceId) {
+    const Instance* regInstance = instanceRegistry_->find(instanceId);
+    if (!regInstance || !instanceActions::canStop(regInstance->state)) {
+        emit operationCompleted(false, "Instance cannot be stopped in current state");
+        return;
+    }
+
+    stopInstanceCore(instanceId);
+    emit operationCompleted(true, "Instance stopped");
+}
+
+void ApplicationController::restartInstance(const QUuid& instanceId) {
+    CoreProcess* process = coreProcessManager_->find(instanceId);
+    if (!process || process->state() == InstanceState::Stopped || process->state() == InstanceState::Failed) {
+        startInstanceCore(instanceId);
+        return;
+    }
+    connect(process, &CoreProcess::finished, this,
+        [this, instanceId](int, QProcess::ExitStatus) { startInstanceCore(instanceId); },
+        Qt::SingleShotConnection);
+    if (process->isRunning()) coreProcessManager_->stop(instanceId, 1000);
+}
+
+void ApplicationController::toggleAutoStart(const QUuid& instanceId) {
+    auto instanceOpt = instanceRepository_->find(instanceId);
+    if (!instanceOpt.has_value()) {
+        emit operationCompleted(false, "Instance not found");
+        return;
+    }
+    auto instance = instanceOpt.value();
+
+    instance.autoStart = !instance.autoStart;
+    if (instanceRepository_->save(instance)) {
+        emit operationCompleted(true, instance.autoStart ? "Auto-start enabled" : "Auto-start disabled");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to update instance");
+    }
+}
+
+void ApplicationController::startAllInstances() {
+    auto instances = instanceRepository_->all();
+    for (const auto& instance : instances) {
+        const Instance* regInstance = instanceRegistry_->find(instance.id);
+        if (instance.autoStart && regInstance && instanceActions::canStart(regInstance->state)) {
+            startInstanceCore(instance.id);
+        }
+    }
+    emit operationCompleted(true, "Starting all auto-start instances");
+}
+
+void ApplicationController::stopAllInstances() {
+    auto instances = instanceRepository_->all();
+    for (const auto& instance : instances) {
+        const Instance* regInstance = instanceRegistry_->find(instance.id);
+        if (regInstance && instanceActions::canStop(regInstance->state)) {
+            stopInstanceCore(instance.id);
+        }
+    }
+    emit operationCompleted(true, "Stopping all instances");
+}
+
+QVariantMap ApplicationController::getInstanceDetails(const QUuid& instanceId) const {
+    auto instanceOpt = instanceRepository_->find(instanceId);
+    if (!instanceOpt.has_value()) {
+        return {};
+    }
+    return prepareInstanceMap(instanceOpt.value());
+}
+
+// Profile Management
+
+void ApplicationController::addProfile() {
+    Profile profile;
+    profile.id = QUuid::createUuid();
+    profile.name = generateUniqueProfileName("Profile");
+
+    if (profileRepository_->saveProfile(profile)) {
+        if (activeProfileId_.isEmpty()) {
+            setActiveProfileId(profile.id.toString(QUuid::WithoutBraces));
+        }
+        emit operationCompleted(true, "Profile created");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to create profile");
+    }
+}
+
+void ApplicationController::editProfile(const QString& profileId) {
+    // Handled by QML dialog
+    Q_UNUSED(profileId);
+}
+
+void ApplicationController::removeProfile(const QString& profileId) {
+    const QUuid profileUuid(profileId);
+    if (profileUuid.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
+        return;
+    }
+    const auto profiles = profileRepository_->profiles();
+    const auto profileIt = std::find_if(profiles.cbegin(), profiles.cend(),
+        [&](const Profile& profile) { return profile.id == profileUuid; });
+    if (profileIt == profiles.cend()) {
+        emit operationCompleted(false, QStringLiteral("Profile not found"));
+        return;
+    }
+
+    QList<Instance> affectedInstances;
+    for (const auto& instance : instanceRepository_->all()) {
+        if (instance.profileId != profileUuid) continue;
+        const Instance* registered = instanceRegistry_->find(instance.id);
+        if (registered && registered->state != InstanceState::Stopped && registered->state != InstanceState::Failed) {
+            emit operationCompleted(false, QStringLiteral("Stop all Instances using this Profile before removing it"));
+            return;
+        }
+        affectedInstances.append(instance);
+    }
+
+    QList<Instance> detachedInstances;
+    for (const auto& original : affectedInstances) {
+        Instance detached = original;
+        detached.profileId = QUuid();
+        detached.serverId = QUuid();
+        detached.chainServerIds.clear();
+        detached.autoStart = false;
+        if (!instanceRepository_->save(detached)) {
+            for (const auto& restore : detachedInstances) instanceRepository_->save(restore);
+            emit operationCompleted(false, QStringLiteral("Failed to detach Instances from the Profile"));
+            return;
+        }
+        detachedInstances.append(original);
+    }
+
+    if (!profileRepository_->removeProfile(profileUuid)) {
+        for (const auto& restore : detachedInstances) instanceRepository_->save(restore);
+        emit operationCompleted(false, QStringLiteral("Failed to remove Profile"));
+        return;
+    }
+    if (activeProfileId_ == profileId) {
+        const auto remainingProfiles = profileRepository_->profiles();
+        setActiveProfileId(remainingProfiles.isEmpty() ? QString()
+            : remainingProfiles.first().id.toString(QUuid::WithoutBraces));
+    }
+    emit operationCompleted(true, QStringLiteral("Profile removed; linked Instances were kept unassigned"));
+    emitUiDataChanged();
+}
+void ApplicationController::duplicateProfile(const QString& profileId) {
+    const QUuid profileUuid(profileId);
+    const auto profiles = profileRepository_->profiles();
+    const auto profileIt = std::find_if(profiles.cbegin(), profiles.cend(),
+        [&](const Profile& profile) { return profile.id == profileUuid; });
+    if (profileIt == profiles.cend()) {
+        emit operationCompleted(false, QStringLiteral("Profile not found"));
+        return;
+    }
+
+    Profile newProfile = *profileIt;
+    newProfile.id = QUuid::createUuid();
+    newProfile.name = generateUniqueProfileName(profileIt->name + QStringLiteral(" (copy)"));
+    if (!profileRepository_->saveProfile(newProfile)) {
+        emit operationCompleted(false, QStringLiteral("Failed to create duplicate Profile"));
+        return;
+    }
+
+    const auto rollback = [this, &newProfile]() { profileRepository_->removeProfile(newProfile.id); };
+    QHash<QUuid, QUuid> subscriptionIds;
+    for (const auto& subscription : profileRepository_->subscriptions(profileUuid)) {
+        Subscription copy = subscription;
+        copy.id = QUuid::createUuid();
+        copy.profileId = newProfile.id;
+        if (!profileRepository_->saveSubscription(copy)) {
+            rollback();
+            emit operationCompleted(false, QStringLiteral("Failed to duplicate Profile subscriptions"));
+            return;
+        }
+        subscriptionIds.insert(subscription.id, copy.id);
+    }
+
+    const auto servers = profileRepository_->servers(profileUuid);
+    QHash<QUuid, QUuid> serverIds;
+    for (const auto& server : servers) serverIds.insert(server.id, QUuid::createUuid());
+    for (const auto& server : servers) {
+        Server copy = server;
+        copy.id = serverIds.value(server.id);
+        copy.profileId = newProfile.id;
+        if (!copy.subscriptionId.isNull()) {
+            if (subscriptionIds.contains(copy.subscriptionId)) copy.subscriptionId = subscriptionIds.value(copy.subscriptionId);
+            else copy.subscriptionId = QUuid();
+        }
+        if (!copy.settingsJson.trimmed().isEmpty()) {
+            QJsonParseError parseError;
+            const QJsonDocument settingsDocument = QJsonDocument::fromJson(copy.settingsJson.toUtf8(), &parseError);
+            if (parseError.error != QJsonParseError::NoError || !settingsDocument.isObject()) {
+                rollback();
+                emit operationCompleted(false, QStringLiteral("Cannot duplicate Profile: a server has invalid settings JSON"));
+                return;
+            }
+            QJsonObject settings = settingsDocument.object();
+            const auto remapArray = [&](const QString& key) {
+                if (!settings.contains(key)) return true;
+                if (!settings.value(key).isArray()) return false;
+                QJsonArray remapped;
+                for (const auto& value : settings.value(key).toArray()) {
+                    const QUuid oldId(value.toString());
+                    if (oldId.isNull() || !serverIds.contains(oldId)) return false;
+                    remapped.append(serverIds.value(oldId).toString(QUuid::WithoutBraces));
+                }
+                settings.insert(key, remapped);
+                return true;
+            };
+            if (!remapArray(QStringLiteral("serverIds"))
+                || !remapArray(QStringLiteral("chainServerIds"))
+                || !remapArray(QStringLiteral("dialerServerIds"))) {
+                rollback();
+                emit operationCompleted(false, QStringLiteral("Cannot duplicate Profile: a Chain references a missing server"));
+                return;
+            }
+            for (const QString& key : {QStringLiteral("dialerServerId"), QStringLiteral("chainServerId")}) {
+                if (!settings.value(key).isString()) continue;
+                const QUuid oldId(settings.value(key).toString());
+                if (!oldId.isNull() && !serverIds.contains(oldId)) {
+                    rollback();
+                    emit operationCompleted(false, QStringLiteral("Cannot duplicate Profile: a dialer references a missing server"));
+                    return;
+                }
+                if (!oldId.isNull()) settings.insert(key, serverIds.value(oldId).toString(QUuid::WithoutBraces));
+            }
+            copy.settingsJson = QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+        }
+        if (!profileRepository_->saveServer(copy)) {
+            rollback();
+            emit operationCompleted(false, QStringLiteral("Failed to duplicate Profile servers"));
+            return;
+        }
+    }
+
+    emit operationCompleted(true, QStringLiteral("Profile duplicated with its servers and Chain references"));
+    emitUiDataChanged();
+}
+void ApplicationController::renameProfile(const QString& profileId, const QString& newName) {
+    QUuid profileUuid(profileId);
+    auto profiles = profileRepository_->profiles();
+    Profile profile;
+    for (const auto& p : profiles) {
+        if (p.id == profileUuid) {
+            profile = p;
+            break;
+        }
+    }
+    if (profile.id.isNull()) {
+        emit operationCompleted(false, "Profile not found");
+        return;
+    }
+
+    profile.name = newName;
+
+    if (profileRepository_->saveProfile(profile)) {
+        emit operationCompleted(true, "Profile renamed");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to rename profile");
+    }
+}
+
+QVariantMap ApplicationController::getProfileDetails(const QString& profileId) const {
+    QUuid profileUuid(profileId);
+    auto profiles = profileRepository_->profiles();
+    for (const auto& p : profiles) {
+        if (p.id == profileUuid) {
+            return prepareProfileMap(p);
+        }
+    }
+    return {};
+}
+
+// Server Management
+
+void ApplicationController::addServer(const QString& profileId, const QString& protocol) {
+    Server server;
+    server.id = QUuid::createUuid();
+    server.profileId = QUuid(profileId);
+    server.name = generateUniqueServerName("Server", profileId);
+    server.protocol = protocol;
+    server.address = "";
+    server.port = 0;
+    server.settingsJson = "{}";
+    server.enabled = true;
+    server.pinned = false;
+
+    if (profileRepository_->saveServer(server)) {
+        emit operationCompleted(true, "Server added");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to add server");
+    }
+}
+
+void ApplicationController::editServer(const QString& profileId, const QString& serverId) {
+    // Handled by QML dialog
+    Q_UNUSED(profileId);
+    Q_UNUSED(serverId);
+}
+
+void ApplicationController::removeServer(const QString& profileId, const QString& serverId) {
+    Q_UNUSED(profileId);
+    const QUuid serverUuid(serverId);
+    if (serverUuid.isNull() || !profileRepository_->removeServer(serverUuid)) {
+        emit operationCompleted(false, QStringLiteral("Failed to remove server"));
+        return;
+    }
+
+    // Remove deleted hops from saved chain servers so their editor never shows stale IDs.
+    for (const auto& profile : profileRepository_->profiles()) {
+        auto servers = profileRepository_->servers(profile.id);
+        for (auto& candidate : servers) {
+            if (candidate.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0)
+                continue;
+            const QJsonDocument document = QJsonDocument::fromJson(candidate.settingsJson.toUtf8());
+            if (!document.isObject()) continue;
+            QJsonObject settings = document.object();
+            const QJsonArray oldHops = settings.value(QStringLiteral("serverIds")).toArray();
+            QJsonArray remainingHops;
+            bool changed = false;
+            for (const QJsonValue& hop : oldHops) {
+                if (hop.toString() == serverUuid.toString(QUuid::WithoutBraces)) {
+                    changed = true;
+                    continue;
+                }
+                remainingHops.append(hop);
+            }
+            if (!changed) continue;
+            settings.insert(QStringLiteral("serverIds"), remainingHops);
+            candidate.settingsJson = QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+            if (remainingHops.isEmpty()) candidate.enabled = false;
+            profileRepository_->saveServer(candidate);
+        }
+    }
+
+    // Clear all direct and legacy-chain references to the deleted server.
+    for (auto instance : instanceRepository_->all()) {
+        bool changed = false;
+        if (instance.serverId == serverUuid) {
+            instance.serverId = QUuid();
+            instance.chainServerIds.clear();
+            changed = true;
+        } else if (instance.chainServerIds.removeAll(serverUuid) > 0) {
+            changed = true;
+        }
+        if (changed) instanceRepository_->save(instance);
+    }
+
+    emit operationCompleted(true, QStringLiteral("Server removed"));
+    emitUiDataChanged();
+}
+
+void ApplicationController::importServers(const QString& profileId, const QString& shareLinks) {
+    QStringList links = shareLinks.split('\n', Qt::SkipEmptyParts);
+    int imported = 0;
+
+    QUuid profileUuid(profileId);
+    ::coredeck::ShareLinkParser parser;
+    for (const QString& link : links) {
+        auto parsed = parser.parse(link.trimmed(), profileUuid);
+        if (parsed.server.has_value()) {
+            Server server = parsed.server.value();
+            server.id = QUuid::createUuid();
+            server.name = server.name.isEmpty() ? generateUniqueServerName("Imported", profileId) : server.name;
+
+            if (profileRepository_->saveServer(server)) {
+                imported++;
+            }
+        }
+    }
+
+    if (imported > 0) {
+        emit operationCompleted(true, QString("Imported %1 server(s)").arg(imported));
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "No valid servers found in input");
+    }
+}
+
+void ApplicationController::pinServer(const QString& profileId, const QString& serverId, bool pinned) {
+    QUuid profileUuid(profileId);
+    auto servers = profileRepository_->servers(profileUuid);
+    Server server;
+    for (const auto& s : servers) {
+        if (s.id.toString(QUuid::WithoutBraces) == serverId) {
+            server = s;
+            break;
+        }
+    }
+    if (server.id.isNull()) return;
+
+    server.pinned = pinned;
+    if (profileRepository_->saveServer(server)) {
+        emitUiDataChanged();
+    }
+}
+
+void ApplicationController::toggleServerEnabled(const QString& profileId, const QString& serverId, bool enabled) {
+    QUuid profileUuid(profileId);
+    auto servers = profileRepository_->servers(profileUuid);
+    Server server;
+    for (const auto& s : servers) {
+        if (s.id.toString(QUuid::WithoutBraces) == serverId) {
+            server = s;
+            break;
+        }
+    }
+    if (server.id.isNull()) return;
+
+    server.enabled = enabled;
+    if (profileRepository_->saveServer(server)) {
+        emitUiDataChanged();
+    }
+}
+
+void ApplicationController::testServerLatency(const QString& profileId, const QString& serverId) {
+    if (!latencyBatchActive_) { latencyTotal_ = 0; latencyCompleted_ = 0; latencyBatchActive_ = true; }
+    ++latencyTotal_;
+    latencyQueue_.enqueue({profileId, serverId});
+    processLatencyQueue();
+}
+
+void ApplicationController::testServerTunnel(const QString& profileId, const QString& serverId) {
+    runServerProbe(profileId, serverId, false);
+}
+
+void ApplicationController::testServerSpeedFromUi(const QString& profileId, const QString& serverId) {
+    runServerProbe(profileId, serverId, true);
+}
+
+void ApplicationController::runServerProbe(const QString& profileId, const QString& serverId, bool speedTest, std::function<void()> completion) {
+    const QUuid profileUuid(profileId);
+    const auto servers = profileRepository_->servers(profileUuid);
+    const auto found = std::find_if(servers.cbegin(), servers.cend(),
+        [&](const Server& item) { return item.id.toString(QUuid::WithoutBraces) == serverId; });
+    if (found == servers.cend()) {
+        emit operationCompleted(false, QStringLiteral("Server not found"));
+        if (completion) completion();
+        return;
+    }
+    const Server server = *found;
+    const ChainServerResolution resolution = resolveChainServers(servers, server);
+    if (!resolution.ok()) {
+        emit operationCompleted(false, QStringLiteral("Unable to resolve server for testing: %1").arg(resolution.error));
+        if (completion) completion();
+        return;
+    }
+    const QList<Server> chain = resolution.servers;
+    const auto xraySupports = [](const QString& protocol) {
+        const QString normalized = protocol.trimmed().toLower();
+        return normalized == QStringLiteral("vless") || normalized == QStringLiteral("vmess")
+            || normalized == QStringLiteral("trojan") || normalized == QStringLiteral("shadowsocks")
+            || normalized == QStringLiteral("socks") || normalized == QStringLiteral("http");
+    };
+    const bool requiresSingBox = std::any_of(chain.cbegin(), chain.cend(),
+        [&](const Server& hop) { return !xraySupports(hop.protocol); });
+    Instance testInstance;
+    testInstance.id = QUuid::createUuid();
+    testInstance.name = QStringLiteral("Server test · %1").arg(server.name);
+    testInstance.profileId = profileUuid;
+    testInstance.coreType = requiresSingBox ? CoreType::SingBox : CoreType::Xray;
+    PortAllocator allocator;
+    const auto testPorts = allocator.findAvailable(instanceRepository_->all());
+    if (!testPorts.has_value()) {
+        emit operationCompleted(false, QStringLiteral("Unable to allocate temporary proxy ports"));
+        if (completion) completion();
+        return;
+    }
+    testInstance.socksPort = testPorts->socks;
+    testInstance.httpPort = testPorts->http;
+
+    QString executable;
+    QStringList arguments;
+    const auto tempDir = QSharedPointer<QTemporaryDir>::create();
+    if (!tempDir->isValid()) {
+        PortAllocator::release(testInstance.socksPort);
+        PortAllocator::release(testInstance.httpPort);
+        PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
+        emit operationCompleted(false, QStringLiteral("Unable to create a temporary config directory"));
+        if (completion) completion();
+        return;
+    }
+
+    QString configJson;
+    if (testInstance.coreType == CoreType::SingBox) {
+        const SingBoxConfigBuilder builder;
+        const auto result = builder.build(testInstance, chain);
+        if (!result.ok) {
+            PortAllocator::release(testInstance.socksPort);
+            PortAllocator::release(testInstance.httpPort);
+        PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
+            emit operationCompleted(false, QStringLiteral("Sing-box config error: %1").arg(result.error));
+            if (completion) completion();
+            return;
+        }
+        configJson = QString::fromUtf8(result.document.toJson(QJsonDocument::Compact));
+        static SingBoxAdapter adapter;
+        executable = adapter.findExecutable(QCoreApplication::applicationDirPath());
+        arguments = adapter.argumentsForConfig(tempDir->filePath(QStringLiteral("config.json")));
+    } else {
+        const XrayConfigBuilder builder;
+        const auto result = builder.build(testInstance, chain);
+        if (!result.ok) {
+            PortAllocator::release(testInstance.socksPort);
+            PortAllocator::release(testInstance.httpPort);
+        PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
+            emit operationCompleted(false, QStringLiteral("Xray config error: %1").arg(result.error));
+            if (completion) completion();
+            return;
+        }
+        configJson = QString::fromUtf8(result.document.toJson(QJsonDocument::Compact));
+        static XrayAdapter adapter;
+        executable = adapter.findExecutable(QCoreApplication::applicationDirPath());
+        arguments = adapter.argumentsForConfig(tempDir->filePath(QStringLiteral("config.json")));
+    }
+
+    if (executable.isEmpty() || !QFileInfo(executable).isFile() || !QFileInfo(executable).isExecutable()) {
+        PortAllocator::release(testInstance.socksPort);
+        PortAllocator::release(testInstance.httpPort);
+        PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
+        emit operationCompleted(false, QStringLiteral("Required core executable is missing or not executable"));
+        if (completion) completion();
+        return;
+    }
+
+    QFile configFile(tempDir->filePath(QStringLiteral("config.json")));
+    if (!configFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        PortAllocator::release(testInstance.socksPort);
+        PortAllocator::release(testInstance.httpPort);
+        PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
+        emit operationCompleted(false, QStringLiteral("Unable to write temporary core config"));
+        if (completion) completion();
+        return;
+    }
+    configFile.write(configJson.toUtf8());
+    configFile.close();
+
+    auto* network = new QNetworkAccessManager(this);
+    network->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), testInstance.socksPort));
+    const auto cleanupState = QSharedPointer<bool>::create(false);
+    const auto requestState = QSharedPointer<bool>::create(false);
+    const auto saveResult = [this, server, speedTest](bool success, const QString& result, qint64 elapsedMs, qint64 bytes) {
+        QString storedResult = result;
+        double metric = success ? static_cast<double>(elapsedMs) : -1.0;
+        QString mode = QStringLiteral("real");
+        if (speedTest) {
+            mode = QStringLiteral("speed");
+            metric = success && elapsedMs > 0
+                ? (static_cast<double>(bytes) * 8.0) / (static_cast<double>(elapsedMs) * 1000.0) : -1.0;
+            storedResult = success
+                ? QStringLiteral("%1 Mbps · %2 MB").arg(metric, 0, 'f', 2).arg(bytes / (1024.0 * 1024.0), 0, 'f', 2)
+                : result;
+        }
+        profileRepository_->saveServerTestResult(server.id, mode, success, storedResult, metric);
+        emitUiDataChanged();
+        emit operationCompleted(success, storedResult);
+    };
+    const auto finalize = [this, testInstance, tempDir, network, completion]() {
+        coreProcessManager_->remove(testInstance.id);
+        PortAllocator::release(testInstance.socksPort);
+        PortAllocator::release(testInstance.httpPort);
+        PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
+        if (network) network->deleteLater();
+        if (completion) completion();
+    };
+    const auto cleanup = [this, testInstance, finalize, cleanupState]() {
+        if (*cleanupState) return;
+        *cleanupState = true;
+        CoreProcess* process = coreProcessManager_->find(testInstance.id);
+        if (!process || !process->isRunning()) {
+            finalize();
+            return;
+        }
+        connect(process, &CoreProcess::finished, this,
+            [finalize](int, QProcess::ExitStatus) { finalize(); }, Qt::SingleShotConnection);
+        coreProcessManager_->stop(testInstance.id, 1000);
+    };
+    const auto beginConnectivityCheck = [this, network, testInstance, serverId, saveResult, cleanup, requestState, cleanupState, speedTest]() {
+        if (*requestState || *cleanupState) return;
+        *requestState = true;
+        QTimer::singleShot(450, this, [network, serverId, saveResult, cleanup, cleanupState, speedTest]() {
+            if (*cleanupState) return;
+            QNetworkRequest request(QUrl(speedTest
+                ? QStringLiteral("https://speed.cloudflare.com/__down?bytes=5000000")
+                : QStringLiteral("https://cp.cloudflare.com/generate_204")));
+            request.setTransferTimeout(speedTest ? 20000 : 12000);
+            request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+            auto* timer = new QElapsedTimer;
+            timer->start();
+            QNetworkReply* reply = network->get(request);
+            QObject::connect(reply, &QNetworkReply::finished, reply,
+                [reply, timer, saveResult, cleanup, cleanupState, speedTest]() {
+                    const qint64 elapsed = timer->elapsed();
+                    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                    const QByteArray payload = reply->readAll();
+                    const qint64 bytes = payload.size();
+                    if (*cleanupState) {
+                        reply->deleteLater();
+                        delete timer;
+                        return;
+                    }
+                    const bool success = reply->error() == QNetworkReply::NoError
+                        && status >= 200 && status < 400 && (!speedTest || bytes > 0);
+                    const QString result = success
+                        ? (speedTest
+                            ? QStringLiteral("Speed test downloaded %1 MB in %2 ms").arg(bytes / (1024.0 * 1024.0), 0, 'f', 2).arg(elapsed)
+                            : QStringLiteral("Connected through SOCKS5 in %1 ms (HTTP %2)").arg(elapsed).arg(status))
+                        : QStringLiteral("Proxy request failed: %1").arg(reply->errorString());
+                    saveResult(success, result, elapsed, bytes);
+                    reply->deleteLater();
+                    delete timer;
+                    cleanup();
+                });
+        });
+    };
+
+    CoreProcess* process = coreProcessManager_->start(testInstance.id, executable, arguments, tempDir->path());
+    if (!process) {
+        PortAllocator::release(testInstance.socksPort);
+        PortAllocator::release(testInstance.httpPort);
+        PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
+        network->deleteLater();
+        emit operationCompleted(false, QStringLiteral("Unable to start temporary core process"));
+        if (completion) completion();
+        return;
+    }
+    QObject::connect(process, &CoreProcess::stateChanged, this,
+        [saveResult, cleanup, beginConnectivityCheck, cleanupState, speedTest](InstanceState state) {
+            if (state == InstanceState::Running) {
+                beginConnectivityCheck();
+            } else if (state == InstanceState::Failed || state == InstanceState::Stopped) {
+                if (!*cleanupState) {
+                    saveResult(false, speedTest ? QStringLiteral("Speed test failed: core process stopped") : QStringLiteral("Core process stopped before a proxied connection could be tested"), -1, 0);
+                    cleanup();
+                }
+            }
+        });
+    if (process->state() == InstanceState::Running) {
+        beginConnectivityCheck();
+    } else if (process->state() == InstanceState::Failed) {
+        saveResult(false, speedTest ? QStringLiteral("Speed test failed: core process could not start")
+                                    : QStringLiteral("Core process could not start"), -1, 0);
+        cleanup();
+    }
+}
+
+void ApplicationController::testServerTunnelFromUi(const QString& profileId, const QString& serverId) {
+    testServerTunnel(profileId, serverId);
+}
+
+void ApplicationController::testAllServerLatencies(const QString& profileId) {
+    if (latencyBatchActive_) return;
+    latencyQueue_.clear();
+    latencyTargets_.clear();
+    for (const auto& server : profileRepository_->servers(QUuid(profileId))) {
+        if (!server.enabled || server.protocol == QStringLiteral("chain") || server.protocol == QStringLiteral("hysteria2")
+            || server.protocol == QStringLiteral("tuic") || server.protocol == QStringLiteral("wireguard")) continue;
+        latencyTargets_.insert(server.id, server);
+        latencyQueue_.enqueue({profileId, server.id.toString(QUuid::WithoutBraces)});
+    }
+    latencyTotal_ = latencyQueue_.size();
+    latencyCompleted_ = 0;
+    latencyBatchActive_ = latencyTotal_ > 0;
+    emitUiDataChanged();
+    processLatencyQueue();
+}
+
+void ApplicationController::testAllServerTunnels(const QString& profileId) {
+    tunnelTestQueue_.clear();
+    const auto servers = profileRepository_->servers(QUuid(profileId));
+    for (const auto& server : servers) {
+        if (server.enabled && server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0)
+            tunnelTestQueue_.enqueue(qMakePair(profileId, server.id.toString(QUuid::WithoutBraces)));
+        else if (server.enabled)
+            tunnelTestQueue_.enqueue(qMakePair(profileId, server.id.toString(QUuid::WithoutBraces)));
+    }
+    tunnelBatchActive_ = true;
+    emit operationCompleted(true, QStringLiteral("Queued %1 sequential tunnel tests").arg(tunnelTestQueue_.size()));
+    processNextTunnelTest();
+}
+
+void ApplicationController::processNextTunnelTest() {
+    if (!tunnelBatchActive_) return;
+    if (tunnelTestQueue_.isEmpty()) {
+        tunnelBatchActive_ = false;
+        emit operationCompleted(true, QStringLiteral("All tunnel tests completed"));
+        return;
+    }
+    const auto next = tunnelTestQueue_.dequeue();
+    runServerProbe(next.first, next.second, false, [this]() {
+        QTimer::singleShot(0, this, &ApplicationController::processNextTunnelTest);
+    });
+}
+
+QVariantList ApplicationController::getProfileServers(const QString& profileId) const {
+    QUuid profileUuid(profileId);
+    auto servers = profileRepository_->servers(profileUuid);
+    QVariantList result;
+    for (const auto& server : servers) {
+        result.append(prepareServerMap(server));
+    }
+    return result;
+}
+
+QVariantMap ApplicationController::getServerDetails(const QString& profileId, const QString& serverId) const {
+    QUuid profileUuid(profileId);
+    auto servers = profileRepository_->servers(profileUuid);
+    for (const auto& server : servers) {
+        if (server.id.toString(QUuid::WithoutBraces) == serverId) {
+            return prepareServerMap(server);
+        }
+    }
+    return {};
+}
+
+// Subscription Management
+
+void ApplicationController::addSubscription(const QString& profileId) {
+    Subscription sub;
+    sub.id = QUuid::createUuid();
+    sub.profileId = QUuid(profileId);
+    sub.name = "Subscription";
+    sub.url = "";
+    sub.enabled = true;
+    sub.lastUpdatedUtc = "";
+    sub.updateIntervalMinutes = 60; // 1 hour
+
+    if (profileRepository_->saveSubscription(sub)) {
+        emit operationCompleted(true, "Subscription added");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to add subscription");
+    }
+}
+
+void ApplicationController::editSubscription(const QString& profileId, const QString& subscriptionId) {
+    Q_UNUSED(profileId);
+    Q_UNUSED(subscriptionId);
+}
+
+void ApplicationController::removeSubscription(const QString& profileId, const QString& subscriptionId) {
+    QUuid subUuid(subscriptionId);
+    if (profileRepository_->removeSubscription(subUuid)) {
+        emit operationCompleted(true, "Subscription removed");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to remove subscription");
+    }
+}
+
+void ApplicationController::refreshSubscription(const QString& profileId, const QString& subscriptionId) {
+    QUuid profileUuid(profileId);
+    QUuid subUuid(subscriptionId);
+    auto subs = profileRepository_->subscriptions(profileUuid);
+    Subscription sub;
+    for (const auto& s : subs) {
+        if (s.id == subUuid) {
+            sub = s;
+            break;
+        }
+    }
+    if (sub.id.isNull()) {
+        emit operationCompleted(false, "Subscription not found");
+        return;
+    }
+
+    // Fetch and parse subscription
+    QNetworkAccessManager* manager = new QNetworkAccessManager(this);
+    QNetworkRequest request{QUrl(sub.url)};
+    request.setHeader(QNetworkRequest::UserAgentHeader, "CoreDeck/1.0");
+
+    QNetworkReply* reply = manager->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, manager, profileId, subscriptionId, sub]() mutable {
+        reply->deleteLater();
+        manager->deleteLater();
+
+        if (reply->error() != QNetworkReply::NoError) {
+            emit operationCompleted(false, "Subscription refresh failed: " + reply->errorString());
+            return;
+        }
+
+        QByteArray data = reply->readAll();
+        QString decoded = SubscriptionPayloadDecoder::decode(data);
+        if (decoded.isEmpty()) {
+            emit operationCompleted(false, "Failed to decode subscription payload");
+            return;
+        }
+
+        // Parse share links from decoded payload
+        ::coredeck::ShareLinkParser parser;
+        auto results = parser.parseMany(decoded, QUuid(profileId));
+        
+        QList<Server> servers;
+        for (const auto& result : results) {
+            if (result.server.has_value()) {
+                servers.append(result.server.value());
+            }
+        }
+
+        // Update subscription servers
+        QUuid subUuid(subscriptionId);
+        if (profileRepository_->replaceSubscriptionServers(subUuid, QUuid(profileId), servers)) {
+            profileRepository_->markSubscriptionUpdated(subUuid, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+            emit operationCompleted(true, QString("Refreshed: %1 servers").arg(servers.size()));
+            emitUiDataChanged();
+        } else {
+            emit operationCompleted(false, "Failed to update subscription servers");
+        }
+    });
+}
+
+void ApplicationController::refreshAllSubscriptions(const QString& profileId) {
+    QUuid profileUuid(profileId);
+    auto subscriptions = profileRepository_->subscriptions(profileUuid);
+    for (const auto& sub : subscriptions) {
+        if (sub.enabled) {
+            refreshSubscription(profileId, sub.id.toString(QUuid::WithoutBraces));
+        }
+    }
+}
+
+void ApplicationController::toggleSubscriptionEnabled(const QString& profileId, const QString& subscriptionId, bool enabled) {
+    QUuid profileUuid(profileId);
+    auto subs = profileRepository_->subscriptions(profileUuid);
+    Subscription sub;
+    for (const auto& s : subs) {
+        if (s.id.toString(QUuid::WithoutBraces) == subscriptionId) {
+            sub = s;
+            break;
+        }
+    }
+    if (sub.id.isNull()) return;
+
+    sub.enabled = enabled;
+    if (profileRepository_->saveSubscription(sub)) {
+        emitUiDataChanged();
+    }
+}
+
+QVariantList ApplicationController::getProfileSubscriptions(const QString& profileId) const {
+    QUuid profileUuid(profileId);
+    auto subs = profileRepository_->subscriptions(profileUuid);
+    QVariantList result;
+    for (const auto& sub : subs) {
+        result.append(prepareSubscriptionMap(sub));
+    }
+    return result;
+}
+
+// Chain Builder
+
+void ApplicationController::buildChain(const QString& profileId) {
+    // This opens the chain builder dialog in QML
+    Q_UNUSED(profileId);
+    emit operationCompleted(true, "Chain builder opened");
+}
+
+void ApplicationController::editRawConfig(const QUuid& instanceId) {
+    // This opens the raw config editor in QML
+    Q_UNUSED(instanceId);
+    emit operationCompleted(true, "Raw config editor opened");
+}
+
+void ApplicationController::editDnsRouting(const QUuid& instanceId) {
+    // This opens the DNS/Routing editor in QML
+    Q_UNUSED(instanceId);
+    emit operationCompleted(true, "DNS/Routing editor opened");
+}
+
+// Backup/Restore
+
+void ApplicationController::backupData() {
+    QString dir = getBackupDirectory();
+    QDir().mkpath(dir);
+
+    QString fileName = QString("coredeck-backup-%1.sqlite").arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"));
+    QString filePath = QDir(dir).filePath(fileName);
+
+    QString error;
+    if (performBackup(filePath, &error)) {
+        emit operationCompleted(true, "Backup saved to " + filePath);
+    } else {
+        emit operationCompleted(false, "Backup failed: " + error);
+    }
+}
+
+void ApplicationController::restoreData() {
+    // In a real implementation, this would open a file dialog
+    // For now, we'll just emit a signal for QML to handle
+    emit operationCompleted(true, "Restore dialog opened");
+}
+
+// Core Management
+
+void ApplicationController::installCore(int coreType) {
+    const QString destinationDir = QFileInfo(getManagedCorePath(coreType)).absolutePath();
+    QDir().mkpath(destinationDir);
+    QString installedVersion;
+    QString error;
+
+    CoreType type = static_cast<CoreType>(coreType);
+
+    // This should be run async with progress - simplified for now
+    bool success = CoreReleaseManager::installLatest(type, destinationDir, &installedVersion, &error);
+
+    if (success) {
+        emit operationCompleted(true, QString("Core installed: %1").arg(installedVersion));
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Core installation failed: " + error);
+    }
+}
+
+QVariantMap ApplicationController::getCoreStatus() const {
+    QVariantMap status;
+    QString xrayPath = StoragePaths::dataDirectory() + "/cores/xray";
+    QString singBoxPath = StoragePaths::dataDirectory() + "/cores/sing-box";
+
+#ifdef Q_OS_WIN
+    xrayPath += ".exe";
+    singBoxPath += ".exe";
+#endif
+
+    xrayPath = getManagedCorePath(0);
+    singBoxPath = getManagedCorePath(1);
+    status["xrayInstalled"] = isCoreInstalled(0);
+    status["singBoxInstalled"] = isCoreInstalled(1);
+    status["xrayPath"] = xrayPath;
+    status["singBoxPath"] = singBoxPath;
+
+    return status;
+}
+
+// Logs
+
+static QString readLastLinesFromFile(const QString& filePath, int maxLines) {
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return QString();
+    }
+    
+    QStringList lines;
+    QTextStream in(&file);
+    while (!in.atEnd()) {
+        lines.append(in.readLine());
+        if (lines.size() > maxLines) {
+            lines.removeFirst();
+        }
+    }
+    return lines.join("\n");
+}
+
+QString ApplicationController::getInstanceLogs(const QUuid& instanceId, int maxLines) const {
+    QString logPath = StoragePaths::instanceDirectory(instanceId) + "/logs/core.log";
+    return readLastLinesFromFile(logPath, maxLines);
+}
+
+QString ApplicationController::getAccessLogs(const QUuid& instanceId, int maxLines) const {
+    QString logPath = StoragePaths::instanceDirectory(instanceId) + "/logs/access.log";
+    return readLastLinesFromFile(logPath, maxLines);
+}
+
+QString ApplicationController::getAppLogs(int maxLines) const {
+    QString logPath = StoragePaths::dataDirectory() + "/logs/app.log";
+    return readLastLinesFromFile(logPath, maxLines);
+}
+
+// Settings
+
+QVariantMap ApplicationController::getSettings() const {
+    QVariantMap settings;
+    settings["themeMode"] = themeMode_;
+    settings["toolbarVisible"] = toolbarVisible_;
+    settings["toolbarStyle"] = toolbarStyle_;
+    settings["activeProfileId"] = activeProfileId_;
+    return settings;
+}
+
+void ApplicationController::setSetting(const QString& key, const QVariant& value) {
+    settings_->setValue(key, value);
+
+    if (key == "ui/themeMode") {
+        setThemeMode(value.toInt());
+    } else if (key == "ui/toolbarVisible") {
+        setToolbarVisible(value.toBool());
+    } else if (key == "ui/toolbarStyle") {
+        setToolbarStyle(value.toInt());
+    } else if (key == "activeProfileId") {
+        setActiveProfileId(value.toString());
+    }
+}
+
+// Traffic/Statistics
+
+QVariantList ApplicationController::getTrafficData() const {
+    QVariantList result;
+    auto instances = instanceRepository_->all();
+
+    for (const auto& instance : instances) {
+        QVariantMap map;
+        map["instanceId"] = instance.id.toString(QUuid::WithoutBraces);
+        map["instanceName"] = instance.name;
+        map["uploadTotal"] = trafficCounters_.value(instance.id).first;
+        map["downloadTotal"] = trafficCounters_.value(instance.id).second;
+        map["uploadCore"] = trafficCoreCounters_.value(instance.id).first;
+        map["downloadCore"] = trafficCoreCounters_.value(instance.id).second;
+        result.append(map);
+    }
+    return result;
+}
+
+void ApplicationController::refreshTrafficData() {
+    auto instances = instanceRepository_->all();
+    for (const auto& instance : instances) {
+        const Instance* regInstance = instanceRegistry_->find(instance.id);
+        if (regInstance && regInstance->state == InstanceState::Running) {
+            fetchInstanceStats(instance.id);
+        }
+    }
+}
+
+// Utility
+
+QString ApplicationController::getVersion() const {
+    return QCoreApplication::applicationVersion();
+}
+
+void ApplicationController::openExternalUrl(const QString& url) {
+    QDesktopServices::openUrl(QUrl(url));
+}
+
+// Private slots
+
+void ApplicationController::onCoreProcessStateChanged(const QUuid& instanceId, InstanceState state) {
+    if (!instanceRegistry_->find(instanceId)) {
+        if (const auto stored = instanceRepository_->find(instanceId)) instanceRegistry_->add(*stored);
+    }
+    if (const Instance* registered = instanceRegistry_->find(instanceId)) {
+        Instance updated = *registered;
+        updated.state = state;
+        instanceRegistry_->update(updated);
+    }
+    emit instanceStateChanged(instanceId, static_cast<int>(state));
+    emitUiDataChanged();
+
+    if (state == InstanceState::Running) {
+        fetchInstanceStats(instanceId);
+    }
+}
+
+static void appendCoreLog(const QUuid& instanceId, const QString& message) {
+    const QString dir = StoragePaths::instanceDirectory(instanceId) + QStringLiteral("/logs");
+    QDir().mkpath(dir);
+    QFile file(dir + QStringLiteral("/core.log"));
+    if (file.size() > 2 * 1024 * 1024) file.remove();
+    if (file.open(QIODevice::WriteOnly | QIODevice::Append))
+        file.write(message.endsWith('\n') ? message.toUtf8() : message.toUtf8() + '\n');
+}
+
+void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QString& message) {
+    appendCoreLog(instanceId, message);
+    emit logMessage(QString("[%1] %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), message), 0);
+}
+
+void ApplicationController::onCoreProcessError(const QUuid& instanceId, const QString& error) {
+    appendCoreLog(instanceId, QStringLiteral("error: ") + error);
+    emit logMessage(QString("Core error [%1]: %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), error), 2);
+
+    // Crash recovery
+    int attempts = crashRestartAttempts_.value(instanceId, 0);
+    if (attempts < 3) {
+        crashRestartAttempts_[instanceId] = attempts + 1;
+        QTimer::singleShot(5000 * (attempts + 1), this, [this, instanceId]() {
+            startInstanceCore(instanceId);
+        });
+    }
+}
+
+void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int exitCode, QProcess::ExitStatus exitStatus) {
+    Q_UNUSED(exitCode);
+    Q_UNUSED(exitStatus);
+    instanceConfigDirectories_.remove(instanceId);
+    emitUiDataChanged();
+}
+
+// Private methods
+
+QVariantList ApplicationController::prepareInstancesModel() const {
+    QVariantList result;
+    auto instances = instanceRepository_->all();
+
+    for (const auto& instance : instances) {
+        result.append(prepareInstanceMap(instance));
+    }
+    return result;
+}
+
+QVariantList ApplicationController::prepareProfilesModel() const {
+    QVariantList result;
+    auto profiles = profileRepository_->profiles();
+
+    for (const auto& profile : profiles) {
+        result.append(prepareProfileMap(profile));
+    }
+    return result;
+}
+
+QVariantList ApplicationController::prepareServersModel() const {
+    QVariantList result;
+    if (activeProfileId_.isEmpty()) return result;
+
+    QUuid profileUuid(activeProfileId_);
+    auto servers = profileRepository_->servers(profileUuid);
+    for (const auto& server : servers) {
+        result.append(prepareServerMap(server));
+    }
+    return result;
+}
+
+QVariantList ApplicationController::prepareSubscriptionsModel() const {
+    QVariantList result;
+    if (activeProfileId_.isEmpty()) return result;
+
+    QUuid profileUuid(activeProfileId_);
+    auto subs = profileRepository_->subscriptions(profileUuid);
+    for (const auto& sub : subs) {
+        result.append(prepareSubscriptionMap(sub));
+    }
+    return result;
+}
+
+QVariantMap ApplicationController::prepareInstanceMap(const Instance& instance) const {
+    QVariantMap map;
+    map["id"] = instance.id.toString(QUuid::WithoutBraces);
+    map["name"] = instance.name;
+    map["coreType"] = static_cast<int>(instance.coreType);
+    map["profileId"] = instance.profileId.toString(QUuid::WithoutBraces);
+    map["serverId"] = instance.serverId.toString(QUuid::WithoutBraces);
+    QVariantList legacyChainIds;
+    for (const QUuid& id : instance.chainServerIds)
+        legacyChainIds.append(id.toString(QUuid::WithoutBraces));
+    map["chainServerIds"] = legacyChainIds;
+    map["socksPort"] = instance.socksPort;
+    map["httpPort"] = instance.httpPort;
+    map["metricsPort"] = instance.socksPort <= 45535 ? instance.socksPort + 20000 : 0;
+    map["listenAddress"] = QStringLiteral("127.0.0.1");
+    map["inboundType"] = QStringLiteral("socks+http");
+    map["routingRules"] = instance.routingRulesJson;
+    map["options"] = instance.optionsJson;
+    map["dns"] = instance.dnsJson;
+    map["autoStart"] = instance.autoStart;
+    map["logLevel"] = static_cast<int>(instance.logLevel);
+
+    const Instance* regInstance = instanceRegistry_->find(instance.id);
+    const InstanceState runtimeState = regInstance ? regInstance->state : InstanceState::Stopped;
+    map["state"] = instanceStateName(runtimeState);
+    map["stateCode"] = static_cast<int>(runtimeState);
+    map["stateName"] = instanceStateName(runtimeState);
+    map["running"] = runtimeState == InstanceState::Running;
+    map["core"] = instance.coreType == CoreType::Xray ? QStringLiteral("xray")
+                  : (instance.coreType == CoreType::SingBox ? QStringLiteral("singbox") : QStringLiteral("external"));
+    map["profileName"] = getProfileName(instance.profileId.toString(QUuid::WithoutBraces));
+    const QVariantMap selectedServer = getServerDetails(
+        instance.profileId.toString(QUuid::WithoutBraces), instance.serverId.toString(QUuid::WithoutBraces));
+    const int selectedChainHopCount = selectedServer.value("serverIds").toList().size();
+    const bool selectedServerIsChain = selectedServer.value("protocol").toString().compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0;
+    const int chainHopCount = !instance.chainServerIds.isEmpty() ? instance.chainServerIds.size()
+        : (selectedServerIsChain ? selectedChainHopCount : 0);
+    map["chainName"] = chainHopCount > 0 ? QStringLiteral("%1 hops").arg(chainHopCount) : QStringLiteral("Direct");
+    map["outboundName"] = selectedServerIsChain
+        ? QStringLiteral("%1 hops").arg(selectedChainHopCount)
+        : selectedServer.value("endpoint", QStringLiteral("Direct"));
+    map["serverName"] = map["outboundName"];
+    const QString selectedTestStatus = selectedServer.value("testStatus").toString();
+    map["testStatus"] = selectedTestStatus == QStringLiteral("Not tested")
+        ? QStringLiteral("Not tested")
+        : (selectedServer.value("testStatusPassed").toBool() ? QStringLiteral("Passed") : QStringLiteral("Failed"));
+    map["testMessage"] = selectedServer.value("lastTestResult", QStringLiteral("Not tested"));
+    if (selectedServer.value("downloadMbps").isValid())
+        map["downloadMbps"] = selectedServer.value("downloadMbps");
+    
+    map["dnsJson"] = instance.dnsJson;
+    map["routingRulesJson"] = instance.routingRulesJson;
+    map["rawConfig"] = instance.rawConfig;
+
+    // Traffic data
+    map["uploadTotal"] = trafficCounters_.value(instance.id).first;
+    map["downloadTotal"] = trafficCounters_.value(instance.id).second;
+
+    return map;
+}
+
+QVariantMap ApplicationController::prepareProfileMap(const Profile& profile) const {
+    QVariantMap map;
+    map["id"] = profile.id.toString(QUuid::WithoutBraces);
+    map["name"] = profile.name;
+    map["isActive"] = (profile.id.toString(QUuid::WithoutBraces) == activeProfileId_);
+
+    QUuid profileUuid(profile.id);
+    const auto profileServers = profileRepository_->servers(profileUuid);
+    const auto profileSubscriptions = profileRepository_->subscriptions(profileUuid);
+    const int subscriptionServerCount = static_cast<int>(std::count_if(
+        profileServers.cbegin(), profileServers.cend(),
+        [](const Server& server) { return !server.subscriptionId.isNull(); }));
+    map["serverCount"] = profileServers.size();
+    map["subscriptionCount"] = profileSubscriptions.size();
+    map["manualServersCount"] = profileServers.size() - subscriptionServerCount;
+    map["subscriptionServersCount"] = subscriptionServerCount;
+    map["selectionStrategy"] = QStringLiteral("Manual");
+    for (const auto& instance : instanceRepository_->all()) {
+        if (instance.profileId != profile.id) continue;
+        const Instance* runtime = instanceRegistry_->find(instance.id);
+        map["usedByInstanceName"] = instance.name;
+        map["usedByCore"] = coreTypeName(instance.coreType);
+        map["instanceRunning"] = runtime && runtime->state == InstanceState::Running;
+        break;
+    }
+    return map;
+}
+
+QVariantMap ApplicationController::prepareServerMap(const Server& server) const {
+    QVariantMap map;
+    map["id"] = server.id.toString(QUuid::WithoutBraces);
+    map["profileId"] = server.profileId.toString(QUuid::WithoutBraces);
+    map["subscriptionId"] = server.subscriptionId.toString(QUuid::WithoutBraces);
+    map["name"] = server.name;
+    map["protocol"] = server.protocol;
+    map["type"] = server.protocol.toUpper();
+    map["address"] = server.address;
+    map["port"] = server.port;
+    map["endpoint"] = server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("Proxy chain") : QStringLiteral("%1:%2").arg(server.address).arg(server.port);
+    map["settingsJson"] = server.settingsJson;
+    map["enabled"] = server.enabled;
+    map["pinned"] = server.pinned;
+    map["sortOrder"] = server.sortOrder;
+    const qint64 tcpLatency = tcpLatencyMs_.value(server.id, server.tcpLatencyMs);
+    const qint64 realLatency = realLatencyMs_.value(server.id, server.realLatencyMs);
+    map["latency"] = tcpLatency;
+    map["realLatency"] = realLatency;
+    map["ping"] = tcpLatency >= 0 ? QStringLiteral("%1 ms").arg(tcpLatency) : QStringLiteral("—");
+    map["tcpResult"] = server.tcpTestResult;
+    map["realResult"] = server.realTestResult;
+    map["speedResult"] = server.speedTestResult;
+    map["lastTestedLabel"] = server.lastTestedAtUtc;
+    map["downloadSpeedMbps"] = server.downloadSpeedMbps;
+
+    const QJsonDocument settingsDoc = QJsonDocument::fromJson(server.settingsJson.toUtf8());
+    const QJsonObject settings = settingsDoc.isObject() ? settingsDoc.object() : QJsonObject{};
+    const QString transport = settings.value("net").toString(
+        settings.value("transport").toString(settings.value("type").toString(QStringLiteral("tcp"))));
+    const QString security = settings.value("securityType").toString(
+        settings.value("tls").toString(settings.value("security").toString()));
+    map["transportDetails"] = transport;
+    map["transportSecurity"] = security.isEmpty() ? transport : transport + QStringLiteral(" · ") + security;
+    map["security"] = security;
+    map["uuid"] = settings.value("uuid").toString(settings.value("id").toString());
+    map["alterId"] = settings.value("alterId").toInt(settings.value("aid").toInt());
+    map["network"] = settings.value("network").toString();
+    map["path"] = settings.value("path").toString(settings.value("wsPath").toString());
+    map["host"] = settings.value("host").toString(settings.value("wsHost").toString());
+    map["tls"] = settings.value("tls").toString();
+    map["sni"] = settings.value("sni").toString();
+    map["fingerprint"] = settings.value("fingerprint").toString();
+    map["alpn"] = settings.value("alpn").toString();
+    map["flow"] = settings.value("flow").toString();
+    map["publicKey"] = settings.value("publicKey").toString(settings.value("pbk").toString());
+    map["shortId"] = settings.value("shortId").toString(settings.value("sid").toString());
+    map["spiderX"] = settings.value("spiderX").toString(settings.value("spx").toString());
+
+    QVariantList hopIds;
+    const QJsonArray storedIds = settings.value(QStringLiteral("serverIds")).toArray();
+    for (const QJsonValue& value : storedIds) {
+        if (value.isString()) hopIds.append(value.toString());
+    }
+    map["serverIds"] = hopIds;
+    map["chain"] = server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("%1 hops").arg(hopIds.size()) : QStringLiteral("—");
+
+    QString testStatus = QStringLiteral("Not tested");
+    QString lastResult = QStringLiteral("No test result");
+    if (!server.speedTestResult.isEmpty() && server.speedTestResult != QStringLiteral("—")) {
+        testStatus = server.downloadSpeedMbps > 0.0 ? QStringLiteral("Speed OK") : QStringLiteral("Speed failed");
+        lastResult = server.speedTestResult;
+    } else if (!server.realTestResult.isEmpty() && server.realTestResult != QStringLiteral("—")) {
+        testStatus = realLatency >= 0 ? QStringLiteral("Real OK") : QStringLiteral("Real failed");
+        lastResult = server.realTestResult;
+    } else if (!server.tcpTestResult.isEmpty() && server.tcpTestResult != QStringLiteral("—")) {
+        testStatus = tcpLatency >= 0 ? QStringLiteral("TCP OK") : QStringLiteral("TCP failed");
+        lastResult = server.tcpTestResult;
+    }
+    map["testStatus"] = testStatus;
+    map["testStatusPassed"] = testStatus.endsWith(QStringLiteral("OK"));
+    map["lastResult"] = lastResult;
+    map["lastTestResult"] = lastResult;
+    map["downloadMbps"] = server.downloadSpeedMbps > 0.0 ? server.downloadSpeedMbps : QVariant();
+    return map;
+}
+
+QVariantMap ApplicationController::prepareSubscriptionMap(const Subscription& sub) const {
+    QVariantMap map;
+    map["id"] = sub.id.toString(QUuid::WithoutBraces);
+    map["profileId"] = sub.profileId.toString(QUuid::WithoutBraces);
+    map["name"] = sub.name;
+    map["url"] = sub.url;
+    map["enabled"] = sub.enabled;
+    map["lastRefresh"] = sub.lastUpdatedUtc;
+    map["refreshInterval"] = sub.updateIntervalMinutes;
+    // Get server count from repository
+    QUuid profileUuid(sub.profileId);
+    map["serverCount"] = profileRepository_->servers(profileUuid).size();
+    map["inFlight"] = false;
+    return map;
+}
+
+bool ApplicationController::validateInstanceConfig(const Instance& instance, QString* error) const {
+    if (instance.name.trimmed().isEmpty()) {
+        if (error) *error = "Instance name cannot be empty";
+        return false;
+    }
+    if (instance.socksPort <= 0 || instance.socksPort > 65535) {
+        if (error) *error = "Invalid SOCKS port";
+        return false;
+    }
+    if (instance.httpPort <= 0 || instance.httpPort > 65535) {
+        if (error) *error = "Invalid HTTP port";
+        return false;
+    }
+    if (instance.socksPort == instance.httpPort) {
+        if (error) *error = "SOCKS and HTTP ports must be different";
+        return false;
+    }
+    return true;
+}
+
+void ApplicationController::applyInstanceProfile(const QUuid& instanceId, const QString& profileId) {
+    auto instanceOpt = instanceRepository_->find(instanceId);
+    if (!instanceOpt.has_value()) return;
+    auto instance = instanceOpt.value();
+
+    instance.profileId = QUuid(profileId);
+    instanceRepository_->save(instance);
+}
+
+void ApplicationController::startInstanceCore(const QUuid& instanceId) {
+    const auto instanceOpt = instanceRepository_->find(instanceId);
+    if (!instanceOpt.has_value()) {
+        emit operationCompleted(false, QStringLiteral("Instance not found"));
+        return;
+    }
+    const Instance instance = instanceOpt.value();
+
+    if (instance.coreType != CoreType::Xray && instance.coreType != CoreType::SingBox) {
+        emit operationCompleted(false, QStringLiteral("This Instance has no supported managed Core selected"));
+        return;
+    }
+
+    QList<Server> selectedServers;
+    if (instance.rawConfig.trimmed().isEmpty()) {
+        const auto resolution = resolveInstanceServers(profileRepository_->servers(instance.profileId), instance);
+        if (!resolution.ok()) {
+            emit operationCompleted(false, QStringLiteral("Unable to resolve the selected server: %1").arg(resolution.error));
+            return;
+        }
+        selectedServers = resolution.servers;
+    }
+    QString config;
+    if (instance.rawConfig.trimmed().isEmpty()) {
+        if (instance.coreType == CoreType::Xray) {
+            XrayConfigBuilder builder;
+            const auto result = builder.build(instance, selectedServers);
+            if (!result.ok) {
+                emit operationCompleted(false, QStringLiteral("Failed to build Xray config: %1").arg(result.error));
+                return;
+            }
+            config = result.document.toJson(QJsonDocument::Compact);
+        } else {
+            SingBoxConfigBuilder builder;
+            const auto result = builder.build(instance, selectedServers);
+            if (!result.ok) {
+                emit operationCompleted(false, QStringLiteral("Failed to build sing-box config: %1").arg(result.error));
+                return;
+            }
+            config = result.document.toJson(QJsonDocument::Compact);
+        }
+    } else {
+        config = instance.rawConfig;
+        QJsonParseError parseError;
+        const QJsonDocument rawDocument = QJsonDocument::fromJson(config.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !rawDocument.isObject()) {
+            emit operationCompleted(false, QStringLiteral("The custom configuration is not valid JSON"));
+            return;
+        }
+    }
+
+    if (config.trimmed().isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Select a Profile and server or provide a raw JSON config"));
+        return;
+    }
+
+    QString executablePath;
+    QStringList arguments;
+    if (instance.coreType == CoreType::Xray) {
+        static XrayAdapter adapter;
+        executablePath = adapter.findExecutable(QCoreApplication::applicationDirPath());
+        if (executablePath.isEmpty() || !QFileInfo::exists(executablePath)) {
+            emit operationCompleted(false, QStringLiteral("Xray executable not found"));
+            return;
+        }
+    } else {
+        static SingBoxAdapter adapter;
+        executablePath = adapter.findExecutable(QCoreApplication::applicationDirPath());
+        if (executablePath.isEmpty() || !QFileInfo::exists(executablePath)) {
+            emit operationCompleted(false, QStringLiteral("sing-box executable not found"));
+            return;
+        }
+    }
+
+    auto configDirectory = QSharedPointer<QTemporaryDir>::create();
+    if (!configDirectory->isValid()) {
+        emit operationCompleted(false, QStringLiteral("Failed to create temporary directory for config"));
+        return;
+    }
+
+    const QString configPath = configDirectory->filePath(QStringLiteral("config.json"));
+    QSaveFile configFile(configPath);
+    if (!configFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        emit operationCompleted(false, QStringLiteral("Failed to write Core configuration: %1").arg(configFile.errorString()));
+        return;
+    }
+    if (configFile.write(config.toUtf8()) != config.toUtf8().size() || !configFile.commit()) {
+        emit operationCompleted(false, QStringLiteral("Failed to save Core configuration: %1").arg(configFile.errorString()));
+        return;
+    }
+
+    if (instance.coreType == CoreType::Xray) {
+        static XrayAdapter adapter;
+        arguments = adapter.argumentsForConfig(configPath);
+    } else {
+        static SingBoxAdapter adapter;
+        arguments = adapter.argumentsForConfig(configPath);
+    }
+
+    CoreProcess* process = coreProcessManager_->start(instanceId, executablePath, arguments, configDirectory->path());
+    if (!process) {
+        emit operationCompleted(false, QStringLiteral("The Core process for this Instance could not be started"));
+        return;
+    }
+
+    // Keep the configuration file alive for the entire asynchronous Core process lifetime.
+    instanceConfigDirectories_.insert(instanceId, configDirectory);
+
+    connect(process, &CoreProcess::stateChanged, this, [this, instanceId](InstanceState state) {
+        onCoreProcessStateChanged(instanceId, state);
+    });
+    connect(process, &CoreProcess::logMessage, this, [this, instanceId](const QString& message) {
+        onCoreProcessLog(instanceId, message);
+    });
+    connect(process, &CoreProcess::processError, this, [this, instanceId](const QString& error) {
+        onCoreProcessError(instanceId, error);
+    });
+    connect(process, &CoreProcess::finished, this, [this, instanceId](int exitCode, QProcess::ExitStatus exitStatus) {
+        onCoreProcessFinished(instanceId, exitCode, exitStatus);
+    });
+
+    emit operationCompleted(true, QStringLiteral("Instance starting..."));
+}
+
+void ApplicationController::stopInstanceCore(const QUuid& instanceId) {
+    coreProcessManager_->stop(instanceId);
+}
+
+QString ApplicationController::generateUniqueProfileName(const QString& baseName) const {
+    QString name = baseName;
+    int suffix = 1;
+    auto profiles = profileRepository_->profiles();
+
+    while (std::any_of(profiles.cbegin(), profiles.cend(),
+                       [&name](const Profile& p) { return p.name == name; })) {
+        name = QString("%1 %2").arg(baseName).arg(++suffix);
+    }
+    return name;
+}
+
+QString ApplicationController::generateUniqueServerName(const QString& baseName, const QString& profileId) const {
+    QString name = baseName;
+    int suffix = 1;
+    QUuid profileUuid(profileId);
+    auto servers = profileRepository_->servers(profileUuid);
+
+    while (std::any_of(servers.cbegin(), servers.cend(),
+                       [&name](const Server& s) { return s.name == name; })) {
+        name = QString("%1 %2").arg(baseName).arg(++suffix);
+    }
+    return name;
+}
+
+void ApplicationController::enqueueLatencyTest(const QString& profileId, const QString& serverId) {
+    latencyQueue_.enqueue({profileId, serverId});
+    processLatencyQueue();
+}
+
+void ApplicationController::processLatencyQueue() {
+    const QSettings prefs;
+    const int kParallel = qBound(1, prefs.value("deck/tcpParallel", 64).toInt(), 256);
+    const int kTimeoutMs = qBound(500, prefs.value("deck/tcpTimeoutMs", 3000).toInt(), 15000);
+    while (!latencyQueue_.isEmpty() && latencyActiveProbes_.size() < kParallel) {
+        const auto [profileId, serverId] = latencyQueue_.dequeue();
+        const QUuid uuid(serverId);
+        if (!latencyTargets_.contains(uuid)) {
+            const auto servers = profileRepository_->servers(QUuid(profileId));
+            for (const auto& s : servers) latencyTargets_.insert(s.id, s);
+        }
+        const Server server = latencyTargets_.value(uuid);
+        if (server.id.isNull() || server.protocol == QStringLiteral("chain")) {
+            ++latencyCompleted_;
+            continue;
+        }
+        auto* probe = new LatencyProbe(this);
+        latencyActiveProbes_.insert(probe);
+        // Queued: a probe may fail synchronously inside start().
+        connect(probe, &LatencyProbe::finished, this, [this, probe, uuid](bool success, qint64 ms, const QString& error) {
+            if (!latencyActiveProbes_.remove(probe)) return;
+            probe->deleteLater();
+            profileRepository_->saveServerTestResult(uuid, QStringLiteral("tcp"), success,
+                success ? QStringLiteral("%1 ms").arg(ms) : error, success ? static_cast<double>(ms) : -1.0);
+            tcpLatencyMs_[uuid] = success ? ms : -1;
+            ++latencyCompleted_;
+            emitUiDataChanged();
+            processLatencyQueue();
+        }, Qt::QueuedConnection);
+        probe->start(server.address, server.port, kTimeoutMs);
+    }
+    if (latencyQueue_.isEmpty() && latencyActiveProbes_.isEmpty()) {
+        latencyBatchActive_ = false;
+        latencyTargets_.clear();
+        emitUiDataChanged();
+    }
+}
+
+QVariantMap ApplicationController::serverDetailsFromUi(const QString& profileId, const QString& serverId) const {
+    for (const Server& s : profileRepository_->servers(QUuid(profileId))) {
+        if (s.id != QUuid(serverId)) continue;
+        return {{"name", s.name}, {"protocol", s.protocol}, {"address", s.address}, {"port", s.port},
+                {"settings", QJsonDocument::fromJson(s.settingsJson.toUtf8()).object().toVariantMap()},
+                {"tcp", s.tcpTestResult}, {"real", s.realTestResult}, {"speed", s.speedTestResult}};
+    }
+    return {};
+}
+
+bool ApplicationController::saveRoutingFromUi(const QString& instanceId, const QString& rulesJson, const QString& dnsJson) {
+    auto instance = instanceRepository_->find(QUuid(instanceId));
+    if (!instance) return false;
+    if (!QJsonDocument::fromJson(rulesJson.toUtf8()).isArray() || !QJsonDocument::fromJson(dnsJson.toUtf8()).isObject()) {
+        emit operationCompleted(false, QStringLiteral("Routing must be a JSON array and DNS a JSON object"));
+        return false;
+    }
+    instance->routingRulesJson = rulesJson;
+    instance->dnsJson = dnsJson;
+    if (!instanceRepository_->save(*instance)) {
+        emit operationCompleted(false, QStringLiteral("Unable to save routing"));
+        return false;
+    }
+    emitUiDataChanged();
+    return true;
+}
+
+bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
+    auto instance = instanceRepository_->find(QUuid(instanceId));
+    if (!instance || !QJsonDocument::fromJson(optionsJson.toUtf8()).isObject()) return false;
+    instance->optionsJson = optionsJson;
+    if (!instanceRepository_->save(*instance)) {
+        emit operationCompleted(false, QStringLiteral("Unable to save network options"));
+        return false;
+    }
+    emitUiDataChanged();
+    return true;
+}
+
+void ApplicationController::cancelTestsFromUi() {
+    latencyQueue_.clear();
+    for (LatencyProbe* probe : std::as_const(latencyActiveProbes_)) { probe->disconnect(this); probe->deleteLater(); }
+    latencyActiveProbes_.clear();
+    latencyTargets_.clear();
+    latencyBatchActive_ = false;
+    tunnelTestQueue_.clear();
+    tunnelBatchActive_ = false;
+    emitUiDataChanged();
+}
+
+QString ApplicationController::testProgressFromUi() const {
+    if (latencyBatchActive_) return QStringLiteral("TCP %1 / %2").arg(latencyCompleted_).arg(latencyTotal_);
+    if (tunnelBatchActive_) return QStringLiteral("Real test: %1 left").arg(tunnelTestQueue_.size() + 1);
+    return {};
+}
+
+int ApplicationController::serverCountFromUi(const QString& profileId) const {
+    return profileRepository_->servers(QUuid(profileId)).size();
+}
+
+void ApplicationController::setFavoriteFromUi(const QString& profileId, const QString& serverId, bool favorite) {
+    Q_UNUSED(profileId);
+    if (!profileRepository_->setFavorite(QUuid(serverId), favorite))
+        emit operationCompleted(false, profileRepository_->lastError());
+    emitUiDataChanged();
+}
+
+// Deletes in one transaction; servers used by an Instance or a Chain are kept.
+int ApplicationController::bulkRemove(const QString& profileId, const QList<QUuid>& ids) {
+    QSet<QUuid> used;
+    for (const auto& instance : instanceRepository_->all()) {
+        used.insert(instance.serverId);
+        for (const auto& hop : instance.chainServerIds) used.insert(hop);
+    }
+    QSet<QUuid> selected(ids.cbegin(), ids.cend());
+    for (const auto& s : profileRepository_->servers(QUuid(profileId))) {
+        if (s.protocol != QStringLiteral("chain") || selected.contains(s.id)) continue;
+        const auto hops = QJsonDocument::fromJson(s.settingsJson.toUtf8()).object().value(QStringLiteral("serverIds")).toArray();
+        for (const auto& hop : hops) used.insert(QUuid(hop.toString()));
+    }
+    QList<QUuid> removable;
+    for (const auto& id : ids) if (!used.contains(id)) removable.append(id);
+    if (removable.isEmpty()) return 0;
+    if (!profileRepository_->removeServers(removable)) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return 0;
+    }
+    emitUiDataChanged();
+    return removable.size();
+}
+
+void ApplicationController::fetchInstanceStats(const QUuid& instanceId) {
+    if (trafficReplies_.contains(instanceId)) return;
+    auto instanceOpt = instanceRepository_->find(instanceId);
+    if (!instanceOpt.has_value()) return;
+    auto instance = instanceOpt.value();
+
+    QString apiUrl;
+    if (instance.coreType == CoreType::SingBox) {
+        if (singBoxApiSecrets_.contains(instanceId)) {
+            apiUrl = QString("http://127.0.0.1:%1/traffic?secret=%2")
+                .arg(instance.httpPort)
+                .arg(singBoxApiSecrets_[instanceId]);
+        }
+    } else {
+        apiUrl = QString("http://127.0.0.1:%1/debug/vars").arg(instance.socksPort + 20000);
+    }
+
+    if (apiUrl.isEmpty()) return;
+
+    QNetworkAccessManager* manager = new QNetworkAccessManager(this);
+    QNetworkRequest request{QUrl(apiUrl)};
+    request.setHeader(QNetworkRequest::UserAgentHeader, "CoreDeck/1.0");
+    request.setTransferTimeout(1500);
+
+    QNetworkReply* reply = manager->get(request);
+    trafficReplies_[instanceId] = reply;
+    trafficBuffers_[instanceId].clear();
+
+    connect(reply, &QNetworkReply::readyRead, this, [this, instanceId, reply]() {
+        trafficBuffers_[instanceId].append(reply->readAll());
+    });
+
+    connect(reply, &QNetworkReply::finished, this, [this, instanceId, manager, reply]() {
+        trafficReplies_.remove(instanceId);
+        manager->deleteLater();
+        reply->deleteLater();
+
+        if (reply->error() != QNetworkReply::NoError) {
+            trafficStreamFailures_[instanceId]++;
+            if (trafficStreamFailures_[instanceId] > 3) {
+                trafficStreamFailures_[instanceId] = 0;
+            }
+            return;
+        }
+
+        trafficStreamFailures_[instanceId] = 0;
+        QByteArray data = trafficBuffers_.take(instanceId);
+        onStatsReady(instanceId, data);
+    });
+}
+
+void ApplicationController::onStatsReady(const QUuid& instanceId, const QByteArray& data) {
+    auto instanceOpt = instanceRepository_->find(instanceId);
+    if (!instanceOpt.has_value()) return;
+    auto instance = instanceOpt.value();
+
+    QVariantMap parsed;
+    if (instance.coreType == CoreType::SingBox) {
+        auto sample = parseSingBoxTrafficSample(data);
+        if (sample.valid) {
+            parsed["up"] = sample.upload;
+            parsed["down"] = sample.download;
+        }
+    } else {
+        // Xray traffic format
+        QJsonParseError error;
+        QJsonDocument doc = QJsonDocument::fromJson(data, &error);
+        if (error.error == QJsonParseError::NoError && doc.isObject()) {
+            // Xray metrics: stats.outbound.proxy is the exit hop of the instance.
+            const QJsonObject proxy = doc.object().value("stats").toObject().value("outbound").toObject().value("proxy").toObject();
+            if (!proxy.isEmpty()) {
+                parsed["up"] = proxy.value("uplink").toVariant().toULongLong();
+                parsed["down"] = proxy.value("downlink").toVariant().toULongLong();
+            }
+        }
+    }
+
+    if (!parsed.isEmpty()) {
+        quint64 up = parsed.value("up").toULongLong();
+        quint64 down = parsed.value("down").toULongLong();
+
+        trafficCounters_[instanceId] = {up, down};
+        trafficCoreCounters_[instanceId] = {up, down};
+
+        emit instanceTrafficUpdated(instanceId, up, down);
+        emitUiDataChanged();
+    }
+}
+
+QString ApplicationController::getBackupDirectory() const {
+    return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/CoreDeck/Backups";
+}
+
+bool ApplicationController::performBackup(const QString& filePath, QString* error) {
+    QString dbPath = StoragePaths::dataDirectory() + "/coredeck.db";
+
+    QFile source(dbPath);
+    if (!source.exists()) {
+        if (error) *error = "Database file not found";
+        return false;
+    }
+
+    if (!source.copy(filePath)) {
+        if (error) *error = "Failed to copy database: " + source.errorString();
+        return false;
+    }
+
+    // Verify backup
+    QSqlDatabase backupDb = QSqlDatabase::addDatabase("QSQLITE", "backup_check");
+    backupDb.setDatabaseName(filePath);
+    if (!backupDb.open()) {
+        if (error) *error = "Backup verification failed: cannot open database";
+        return false;
+    }
+    backupDb.close();
+    QSqlDatabase::removeDatabase("backup_check");
+
+    return true;
+}
+
+bool ApplicationController::performRestore(const QString& filePath, QString* error) {
+    QFile source(filePath);
+    if (!source.exists()) {
+        if (error) *error = "Backup file not found";
+        return false;
+    }
+
+    // Stop all instances first
+    stopAllInstances();
+    QThread::msleep(500);
+
+    QString dbPath = StoragePaths::dataDirectory() + "/coredeck.db";
+    QString backupPath = dbPath + ".backup";
+
+    // Backup current database
+    if (QFile::exists(dbPath)) {
+        if (!QFile::copy(dbPath, backupPath)) {
+            if (error) *error = "Failed to backup current database";
+            return false;
+        }
+    }
+
+    // Restore
+    if (!QFile::copy(filePath, dbPath)) {
+        // Restore original on failure
+        if (QFile::exists(backupPath)) {
+            QFile::copy(backupPath, dbPath);
+        }
+        if (error) *error = "Failed to restore database";
+        return false;
+    }
+
+    // Reopen database
+    db_ = std::make_unique<DatabaseConnection>(dbPath);
+    if (!db_->isOpen()) {
+        // Restore original on failure
+        if (QFile::exists(backupPath)) {
+            QFile::copy(backupPath, dbPath);
+        }
+        if (error) *error = "Failed to reopen database after restore: " + db_->lastError();
+        return false;
+    }
+
+    // Refresh repositories with shared database
+    QSqlDatabase sharedDb = db_->database();
+    instanceRepository_ = std::make_unique<InstanceRepository>(sharedDb);
+    profileRepository_ = std::make_unique<ProfileRepository>(sharedDb);
+
+    if (!instanceRepository_->isOpen() || !profileRepository_->isOpen()) {
+        if (error) *error = "Failed to open repositories after restore";
+        return false;
+    }
+
+    instanceRegistry_ = std::make_unique<InstanceRegistry>();
+    coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
+
+    // Reload instances into registry
+    auto instances = instanceRepository_->all();
+    for (const auto& instance : instances) {
+        instanceRegistry_->add(instance);
+    }
+
+    emitUiDataChanged();
+    return true;
+}
+
+QString ApplicationController::getManagedCorePath(int coreType) const {
+    const QString customKey = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    const QString customPath = settings_->value(customKey).toString().trimmed();
+    if (!customPath.isEmpty() && QFileInfo::exists(customPath)) return customPath;
+    const QDir appDirectory(QCoreApplication::applicationDirPath());
+    const QString buildCores = appDirectory.absoluteFilePath(QStringLiteral("../cores"));
+    const QString presetBuildCores = appDirectory.absoluteFilePath(QStringLiteral("../../cores"));
+    const QString portableCores = appDirectory.absoluteFilePath(QStringLiteral("cores"));
+    QString path;
+    if (QFileInfo(buildCores).isDir()) path = buildCores;
+    else if (QFileInfo(presetBuildCores).isDir()) path = presetBuildCores;
+    else if (QFileInfo(portableCores).isDir()) path = portableCores;
+    else path = StoragePaths::dataDirectory() + QStringLiteral("/cores");
+    if (coreType == 0) { // Xray
+        path += "/xray";
+    } else { // SingBox
+        path += "/sing-box";
+    }
+#ifdef Q_OS_WIN
+    path += ".exe";
+#endif
+    return path;
+}
+
+bool ApplicationController::isCoreInstalled(int coreType) const {
+    const QFileInfo binary(getManagedCorePath(coreType));
+    if (!binary.exists() || !binary.isFile()) return false;
+#ifdef Q_OS_WIN
+    return binary.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0;
+#else
+    return binary.isExecutable();
+#endif
+}
+
+// ========================================================================
+// New property getters
+// ========================================================================
+
+bool ApplicationController::focusedInstanceRunning() const {
+    if (focusedInstanceId_.isEmpty()) return false;
+    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    if (!instanceOpt.has_value()) return false;
+    const Instance* runtime = instanceRegistry_->find(instanceOpt->id);
+    return runtime && runtime->state == InstanceState::Running;
+}
+
+QString ApplicationController::focusedInstanceId() const {
+    return focusedInstanceId_;
+}
+
+QString ApplicationController::focusedInstanceName() const {
+    if (focusedInstanceId_.isEmpty()) return {};
+    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    return instanceOpt.has_value() ? instanceOpt->name : QString();
+}
+
+QString ApplicationController::focusedInstanceCore() const {
+    if (focusedInstanceId_.isEmpty()) return {};
+    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    if (!instanceOpt.has_value()) return {};
+    return instanceOpt->coreType == CoreType::Xray ? QStringLiteral("xray") : QStringLiteral("singbox");
+}
+
+int ApplicationController::focusedInstanceSocksPort() const {
+    if (focusedInstanceId_.isEmpty()) return 0;
+    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    return instanceOpt.has_value() ? instanceOpt->socksPort : 0;
+}
+
+int ApplicationController::focusedInstanceHttpPort() const {
+    if (focusedInstanceId_.isEmpty()) return 0;
+    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    return instanceOpt.has_value() ? instanceOpt->httpPort : 0;
+}
+
+QString ApplicationController::focusedInstanceState() const {
+    if (focusedInstanceId_.isEmpty()) return QStringLiteral("Stopped");
+    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    if (!instanceOpt.has_value()) return QStringLiteral("Stopped");
+    const Instance* runtime = instanceRegistry_->find(instanceOpt->id);
+    if (!runtime) return QStringLiteral("Stopped");
+    switch (runtime->state) {
+        case InstanceState::Running: return QStringLiteral("Running");
+        case InstanceState::Starting: return QStringLiteral("Starting");
+        case InstanceState::Stopping: return QStringLiteral("Stopping");
+        case InstanceState::Failed: return QStringLiteral("Failed");
+        default: return QStringLiteral("Stopped");
+    }
+}
+
+int ApplicationController::stoppedInstancesCount() const {
+    auto instances = instanceRepository_->all();
+    int count = 0;
+    for (const auto& instance : instances) {
+        const Instance* regInstance = instanceRegistry_->find(instance.id);
+        if (!regInstance || regInstance->state == InstanceState::Stopped) {
+            count++;
+        }
+    }
+    return count;
+}
+
+int ApplicationController::runningInstancesCount() const {
+    auto instances = instanceRepository_->all();
+    int count = 0;
+    for (const auto& instance : instances) {
+        const Instance* regInstance = instanceRegistry_->find(instance.id);
+        if (regInstance && regInstance->state == InstanceState::Running) {
+            count++;
+        }
+    }
+    return count;
+}
+
+bool ApplicationController::xrayReady() const {
+    return isCoreInstalled(0);
+}
+
+bool ApplicationController::singboxReady() const {
+    return isCoreInstalled(1);
+}
+
+QString ApplicationController::currentTheme() const {
+    return settings_->value("appearance/theme", "graphite").toString();
+}
+
+QString ApplicationController::currentAccent() const {
+    return settings_->value("appearance/accent", "blue").toString();
+}
+
+bool ApplicationController::systemPrefersLight() const {
+    return settings_->value("appearance/followSystem", false).toBool() && 
+           false;
+}
+
+QString ApplicationController::selectedProfileName() const {
+    if (activeProfileId_.isEmpty()) return QString();
+    QUuid profileUuid(activeProfileId_);
+    auto profiles = profileRepository_->profiles();
+    for (const auto& profile : profiles) {
+        if (profile.id == profileUuid) {
+            return profile.name;
+        }
+    }
+    return QString();
+}
+
+QVariantList ApplicationController::selectedProfileServers() const {
+    if (activeProfileId_.isEmpty()) return {};
+    QUuid profileUuid(activeProfileId_);
+    auto servers = profileRepository_->servers(profileUuid);
+    QVariantList result;
+    for (const auto& server : servers) {
+        result.append(prepareServerMap(server));
+    }
+    return result;
+}
+
+QString ApplicationController::configEditorJson() const {
+    return configEditorText_;
+}
+
+bool ApplicationController::configEditorValid() const {
+    return configEditorValid_;
+}
+
+QString ApplicationController::configEditorStatus() const {
+    return configEditorStatus_;
+}
+
+bool ApplicationController::configEditorCoreValid() const {
+    return configEditorCoreValid_;
+}
+
+QString ApplicationController::configEditorCoreStatus() const {
+    return configEditorCoreStatus_;
+}
+
+bool ApplicationController::configEditorPortsFree() const {
+    return configEditorPortsFree_;
+}
+
+QString ApplicationController::configEditorPortsStatus() const {
+    return configEditorPortsStatus_;
+}
+
+bool ApplicationController::configEditorChainValid() const {
+    return configEditorChainValid_;
+}
+
+QString ApplicationController::configEditorChainStatus() const {
+    return configEditorChainStatus_;
+}
+
+QVariantMap ApplicationController::configEditorOutline() const {
+    return configEditorOutline_;
+}
+
+QVariantMap ApplicationController::appSettings() const {
+    QVariantMap map;
+    map["uiScale"] = settings_->value("appearance/uiScale", 100).toInt();
+    map["density"] = settings_->value("appearance/density", "comfortable").toString();
+    map["cornerRadius"] = settings_->value("appearance/cornerRadius", 12).toInt();
+    map["codeFont"] = settings_->value("appearance/codeFont", "JetBrains Mono").toString();
+    map["followSystem"] = settings_->value("appearance/followSystem", false).toBool();
+    map["accentColor"] = settings_->value("appearance/accentColor", settings_->value("appearance/accent", "blue")).toString();
+    map["themePreset"] = settings_->value("appearance/themePreset", "graphite").toString();
+    map["customTokensJson"] = settings_->value("appearance/customTokensJson", "{}").toString();
+    map["uiFont"] = settings_->value("appearance/uiFont", "Inter").toString();
+    return map;
+}
+
+// ========================================================================
+// Instance management (UI variants)
+// ========================================================================
+
+void ApplicationController::addInstanceFromUi() {
+    addInstance();
+}
+
+void ApplicationController::editInstanceFromUi(const QString& instanceId) {
+    Q_UNUSED(instanceId);
+    // Handled by QML dialog
+}
+
+void ApplicationController::removeInstanceFromUi(const QString& instanceId) {
+    removeInstance(QUuid(instanceId));
+}
+
+void ApplicationController::duplicateInstanceFromUi(const QString& instanceId) {
+    duplicateInstance(QUuid(instanceId));
+}
+
+void ApplicationController::startInstanceFromUi(const QString& instanceId) {
+    startInstance(QUuid(instanceId));
+}
+
+void ApplicationController::stopInstanceFromUi(const QString& instanceId) {
+    stopInstance(QUuid(instanceId));
+}
+
+void ApplicationController::restartInstanceFromUi(const QString& instanceId) {
+    restartInstance(QUuid(instanceId));
+}
+
+void ApplicationController::toggleAutoStartFromUi(const QString& instanceId) {
+    toggleAutoStart(QUuid(instanceId));
+}
+
+void ApplicationController::startAllInstancesFromUi() {
+    startAllInstances();
+}
+
+void ApplicationController::stopAllInstancesFromUi() {
+    stopAllInstances();
+}
+
+QVariantMap ApplicationController::getInstanceDetailsFromUi(const QString& instanceId) const {
+    return getInstanceDetails(QUuid(instanceId));
+}
+
+void ApplicationController::openConfigEditorFromUi(const QString& instanceId, const QString& mode) {
+    configEditorInstanceId_ = instanceId;
+    configEditorMode_ = mode;
+    configEditorText_.clear();
+
+    const auto instanceOpt = instanceRepository_->find(QUuid(instanceId));
+    QString buildError;
+    bool generatedSuccessfully = false;
+    bool loadedRawOverride = false;
+    if (instanceOpt.has_value()) {
+        const Instance& instance = instanceOpt.value();
+        if (mode == QStringLiteral("raw") && !instance.rawConfig.trimmed().isEmpty()) {
+            configEditorText_ = instance.rawConfig;
+            loadedRawOverride = true;
+        } else {
+            const auto profileServers = profileRepository_->servers(instance.profileId);
+            const auto resolution = resolveInstanceServers(profileServers, instance);
+            QList<Server> chain = resolution.servers;
+            if (!resolution.ok())
+                buildError = resolution.error;
+            if (buildError.isEmpty()) {
+                if (instance.coreType == CoreType::Xray) {
+                    const XrayConfigBuilder builder;
+                    const XrayConfigBuildResult result = builder.build(instance, chain);
+                    generatedSuccessfully = result.ok;
+                    buildError = result.error;
+                    if (result.ok) configEditorText_ = QString::fromUtf8(result.document.toJson(QJsonDocument::Indented));
+                } else {
+                    const SingBoxConfigBuilder builder;
+                    const SingBoxConfigBuildResult result = builder.build(instance, chain);
+                    generatedSuccessfully = result.ok;
+                    buildError = result.error;
+                    if (result.ok) configEditorText_ = QString::fromUtf8(result.document.toJson(QJsonDocument::Indented));
+                }
+            }
+        }
+    } else {
+        buildError = tr("Instance not found");
+    }
+
+    if (configEditorText_.isEmpty())
+        configEditorText_ = QStringLiteral("{}");
+
+    validateConfigEditorFromUi();
+    if (!loadedRawOverride && !generatedSuccessfully && !buildError.isEmpty()) {
+        configEditorStatus_ = buildError;
+        configEditorValid_ = false;
+    } else if (generatedSuccessfully) {
+        configEditorStatus_ = tr("Generated from instance settings");
+    }
+    emitUiDataChanged();
+}
+
+void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, bool restartAfterSave) {
+    const QUuid id(instanceId);
+    auto instanceOpt = instanceRepository_->find(id);
+    if (!instanceOpt.has_value()) {
+        emit operationCompleted(false, QStringLiteral("Instance not found"));
+        return;
+    }
+    auto instance = instanceOpt.value();
+    const quint16 requestedSocks = socksPort > 0 ? static_cast<quint16>(socksPort) : instance.socksPort;
+    const quint16 requestedHttp = httpPort > 0 ? static_cast<quint16>(httpPort) : instance.httpPort;
+    if (socksPort > 65535 || httpPort > 65535 || requestedSocks == 0 || requestedHttp == 0
+        || requestedSocks > 45535 || requestedSocks == requestedHttp) {
+        emit operationCompleted(false, QStringLiteral("Proxy ports must be distinct; SOCKS must be between 1 and 45535 and HTTP between 1 and 65535"));
+        return;
+    }
+    const bool portsChanged = requestedSocks != instance.socksPort || requestedHttp != instance.httpPort;
+    const QUuid requestedProfileId = profileId.isEmpty() ? QUuid() : QUuid(profileId);
+    if (!profileId.isEmpty() && requestedProfileId.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
+        return;
+    }
+    const bool hasConfiguredOutbound = !instance.rawConfig.trimmed().isEmpty()
+        || (!requestedProfileId.isNull() && requestedProfileId == instance.profileId && !instance.serverId.isNull());
+    if (autoStart && !hasConfiguredOutbound) {
+        emit operationCompleted(false, QStringLiteral("Select a server or provide a raw config before enabling auto-start"));
+        return;
+    }
+    const Instance* registered = instanceRegistry_->find(id);
+    const bool runtimeActive = registered && (registered->state == InstanceState::Starting
+        || registered->state == InstanceState::Running || registered->state == InstanceState::Stopping);
+    const CoreType requestedCore = coreType == QStringLiteral("xray") ? CoreType::Xray : CoreType::SingBox;
+    const bool runtimeSettingsChanged = portsChanged || requestedProfileId != instance.profileId
+        || (!coreType.isEmpty() && requestedCore != instance.coreType)
+        || logLevel != static_cast<int>(instance.logLevel);
+    if (runtimeActive && portsChanged) {
+        emit operationCompleted(false, QStringLiteral("Stop this Instance before changing its proxy ports"));
+        return;
+    }
+    if (runtimeActive && runtimeSettingsChanged && !restartAfterSave) {
+        emit operationCompleted(false, QStringLiteral("Use Save & restart to apply Core, Profile, port or log-level changes"));
+        return;
+    }
+    if (portsChanged) {
+        PortAllocator allocator;
+        const PortPair requested{requestedSocks, requestedHttp, static_cast<quint16>(requestedSocks + 20000)};
+        if (!allocator.reserveSpecific(requested, instanceRepository_->all(), id)) {
+            emit operationCompleted(false, QStringLiteral("One or more requested proxy ports are already in use"));
+            return;
+        }
+    }
+
+    if (!name.trimmed().isEmpty()) instance.name = name.trimmed();
+    if (instance.profileId != requestedProfileId) {
+        instance.profileId = requestedProfileId;
+        const auto newProfileServers = profileRepository_->servers(instance.profileId);
+        const bool selectedServerStillExists = std::any_of(newProfileServers.cbegin(), newProfileServers.cend(),
+            [&](const Server& server) { return server.id == instance.serverId; });
+        if (!selectedServerStillExists) {
+            instance.serverId = QUuid();
+            instance.chainServerIds.clear();
+        }
+    }
+    if (!coreType.isEmpty()) instance.coreType = (coreType == QStringLiteral("xray")) ? CoreType::Xray : CoreType::SingBox;
+    instance.socksPort = requestedSocks;
+    instance.httpPort = requestedHttp;
+    if (logLevel >= static_cast<int>(LogLevel::Debug) && logLevel <= static_cast<int>(LogLevel::Error))
+        instance.logLevel = static_cast<LogLevel>(logLevel);
+    instance.autoStart = autoStart;
+
+    if (instanceRepository_->save(instance)) {
+        emit operationCompleted(true, QStringLiteral("Instance settings saved"));
+        emitUiDataChanged();
+        if (restartAfterSave) restartInstance(id);
+    } else {
+        if (portsChanged) {
+            PortAllocator::release(requestedSocks);
+            PortAllocator::release(requestedHttp);
+            PortAllocator::release(static_cast<quint16>(requestedSocks + 20000));
+            PortAllocator allocator;
+            const PortPair previous{instanceOpt->socksPort, instanceOpt->httpPort,
+                static_cast<quint16>(instanceOpt->socksPort + 20000)};
+            const bool restored = allocator.reserveSpecific(previous, instanceRepository_->all(), id);
+            Q_UNUSED(restored);
+        }
+        emit operationCompleted(false, QStringLiteral("Failed to save instance settings"));
+    }
+}
+void ApplicationController::selectInstanceFromUi(const QString& instanceId) {
+    const QUuid id(instanceId);
+    if (id.isNull()) return;
+    const auto instance = instanceRepository_->find(id);
+    if (!instance.has_value()) return;
+    const QString profileId = instance->profileId.toString(QUuid::WithoutBraces);
+    if (focusedInstanceId_ == instanceId && activeProfileId_ == profileId) return;
+    focusedInstanceId_ = instanceId;
+    activeProfileId_ = profileId;
+    settings_->setValue("focusedInstanceId", focusedInstanceId_);
+    settings_->setValue("activeProfileId", activeProfileId_);
+    settings_->sync();
+    emitUiDataChanged();
+}
+
+void ApplicationController::selectProfileForInstanceFromUi(const QString& profileId) {
+    selectProfileForInstanceFromUi(focusedInstanceId_, profileId);
+}
+
+void ApplicationController::selectProfileForInstanceFromUi(const QString& instanceId, const QString& profileId) {
+    const QUuid instanceUuid(instanceId);
+    const QUuid profileUuid(profileId);
+    if (instanceUuid.isNull() || profileUuid.isNull()) return;
+    auto instanceOpt = instanceRepository_->find(instanceUuid);
+    if (!instanceOpt.has_value()) {
+        emit operationCompleted(false, QStringLiteral("Instance not found"));
+        return;
+    }
+    const auto profiles = profileRepository_->profiles();
+    const auto profile = std::find_if(profiles.cbegin(), profiles.cend(),
+        [&](const Profile& item) { return item.id == profileUuid; });
+    if (profile == profiles.cend()) {
+        emit operationCompleted(false, QStringLiteral("Profile not found"));
+        return;
+    }
+
+    auto instance = instanceOpt.value();
+    instance.profileId = profileUuid;
+    const auto servers = profileRepository_->servers(profileUuid);
+    const bool selectedServerExists = std::any_of(servers.cbegin(), servers.cend(),
+        [&](const Server& server) { return server.id == instance.serverId; });
+    if (!selectedServerExists) instance.serverId = QUuid();
+    const bool chainStillValid = std::all_of(instance.chainServerIds.cbegin(), instance.chainServerIds.cend(),
+        [&](const QUuid& id) {
+            return std::any_of(servers.cbegin(), servers.cend(), [&](const Server& server) { return server.id == id; });
+        });
+    if (!chainStillValid) instance.chainServerIds.clear();
+
+    if (!instanceRepository_->save(instance)) {
+        emit operationCompleted(false, QStringLiteral("Unable to update Instance profile"));
+        return;
+    }
+    if (instanceUuid.toString(QUuid::WithoutBraces) == focusedInstanceId_) {
+        activeProfileId_ = profileId;
+        settings_->setValue("activeProfileId", activeProfileId_);
+        settings_->sync();
+    }
+    emit operationCompleted(true, QStringLiteral("Instance profile updated"));
+    emitUiDataChanged();
+}
+
+// ========================================================================
+// Profile management
+// ========================================================================
+
+void ApplicationController::addProfileFromUi() {
+    addProfile();
+}
+
+void ApplicationController::editProfileFromUi(const QString& profileId) {
+    Q_UNUSED(profileId);
+    // Handled by QML dialog
+}
+
+void ApplicationController::removeProfileFromUi(const QString& profileId) {
+    removeProfile(profileId);
+}
+
+void ApplicationController::deleteProfileFromUi(const QString& profileId) {
+    removeProfile(profileId);
+}
+
+void ApplicationController::exportProfileFromUi(const QString& profileId, const QUrl& fileUrl) {
+    const QUuid id(profileId);
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : QString();
+    if (id.isNull() || path.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Select a Profile and a local export file"));
+        return;
+    }
+    const QJsonDocument archive = profileRepository_->exportProfile(id);
+    if (archive.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Unable to export Profile: %1").arg(profileRepository_->lastError()));
+        return;
+    }
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        emit operationCompleted(false, QStringLiteral("Unable to create export file: %1").arg(file.errorString()));
+        return;
+    }
+    const QByteArray data = archive.toJson(QJsonDocument::Indented);
+    if (file.write(data) != data.size() || !file.commit()) {
+        emit operationCompleted(false, QStringLiteral("Unable to finish Profile export: %1").arg(file.errorString()));
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Profile exported"));
+}
+
+void ApplicationController::duplicateProfileFromUi(const QString& profileId) {
+    duplicateProfile(profileId);
+}
+
+void ApplicationController::renameProfileFromUi(const QString& profileId, const QString& newName) {
+    renameProfile(profileId, newName);
+}
+
+QVariantMap ApplicationController::getProfileDetailsFromUi(const QString& profileId) const {
+    return getProfileDetails(profileId);
+}
+
+QString ApplicationController::getProfileName(const QString& profileId) const {
+    QUuid profileUuid(profileId);
+    auto profiles = profileRepository_->profiles();
+    for (const auto& profile : profiles) {
+        if (profile.id == profileUuid) {
+            return profile.name;
+        }
+    }
+    return QString();
+}
+
+// ========================================================================
+// Server management
+// ========================================================================
+
+void ApplicationController::addServerFromUi(const QString& profileId, const QString& protocol, const QString& name, const QString& address, int port, const QString& settingsJson) {
+    QUuid profileUuid(profileId);
+    Server server;
+    server.id = QUuid::createUuid();
+    server.profileId = profileUuid;
+    server.protocol = protocol;
+    server.name = name;
+    server.address = address;
+    server.port = port;
+    server.settingsJson = settingsJson;
+    server.enabled = true;
+    server.pinned = false;
+    server.sortOrder = profileRepository_->servers(profileUuid).size();
+    
+    if (profileRepository_->saveServer(server)) {
+        emit operationCompleted(true, "Server added");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to add server");
+    }
+}
+
+void ApplicationController::updateServerFromUi(const QString& profileId, const QString& serverId, const QVariantMap& serverData) {
+    QUuid profileUuid(profileId);
+    QUuid serverUuid(serverId);
+    auto servers = profileRepository_->servers(profileUuid);
+    Server* foundServer = nullptr;
+    for (auto& server : servers) {
+        if (server.id == serverUuid) {
+            foundServer = &server;
+            break;
+        }
+    }
+    if (!foundServer) {
+        emit operationCompleted(false, "Server not found");
+        return;
+    }
+    
+    if (serverData.contains("name")) foundServer->name = serverData["name"].toString();
+    if (serverData.contains("protocol")) foundServer->protocol = serverData["protocol"].toString();
+    if (serverData.contains("address")) foundServer->address = serverData["address"].toString();
+    if (serverData.contains("port")) foundServer->port = serverData["port"].toInt();
+    if (serverData.contains("settingsJson")) foundServer->settingsJson = serverData["settingsJson"].toString();
+    if (serverData.contains("enabled")) foundServer->enabled = serverData["enabled"].toBool();
+    if (serverData.contains("pinned")) foundServer->pinned = serverData["pinned"].toBool();
+    
+    if (profileRepository_->saveServer(*foundServer)) {
+        emit operationCompleted(true, "Server updated");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to update server");
+    }
+}
+
+void ApplicationController::importServersFromUi(const QString& profileId, const QVariantList& servers) {
+    QUuid profileUuid(profileId);
+    int count = 0;
+    for (const auto& serverData : servers) {
+        QVariantMap map = serverData.toMap();
+        Server server;
+        server.id = QUuid::createUuid();
+        server.profileId = profileUuid;
+        server.name = map["name"].toString();
+        server.protocol = map["protocol"].toString();
+        server.address = map["address"].toString();
+        server.port = map["port"].toInt();
+        server.settingsJson = map["settingsJson"].toString();
+        server.enabled = map["enabled"].toBool();
+        server.pinned = map["pinned"].toBool();
+        server.sortOrder = profileRepository_->servers(profileUuid).size() + count;
+        
+        if (profileRepository_->saveServer(server)) {
+            count++;
+        }
+    }
+    emit operationCompleted(true, QString("Imported %1 servers").arg(count));
+    emitUiDataChanged();
+}
+
+void ApplicationController::removeServerFromUi(const QString& profileId, const QString& serverId) {
+    removeServer(profileId, serverId);
+}
+
+void ApplicationController::removeDuplicateServersFromUi(const QString& profileId) {
+    const QUuid profileUuid(profileId);
+    auto servers = profileRepository_->servers(profileUuid);
+    std::stable_sort(servers.begin(), servers.end(), [](const Server& left, const Server& right) {
+        if (left.pinned != right.pinned) return left.pinned;
+        if (left.pinnedOrder != right.pinnedOrder) return left.pinnedOrder < right.pinnedOrder;
+        return left.sortOrder < right.sortOrder;
+    });
+
+    QSet<QString> seen;
+    QStringList duplicates;
+    for (const Server& server : servers) {
+        const QJsonDocument document = QJsonDocument::fromJson(server.settingsJson.toUtf8());
+        const QString normalizedSettings = document.isObject()
+            ? QString::fromUtf8(QJsonDocument(document.object()).toJson(QJsonDocument::Compact))
+            : server.settingsJson.trimmed();
+        const QString signature = QStringLiteral("%1|%2|%3|%4")
+            .arg(server.protocol.trimmed().toLower(), server.address.trimmed().toLower())
+            .arg(server.port).arg(normalizedSettings);
+        if (seen.contains(signature)) duplicates.append(server.id.toString(QUuid::WithoutBraces));
+        else seen.insert(signature);
+    }
+
+    QList<QUuid> ids;
+    for (const QString& id : duplicates) ids.append(QUuid(id));
+    const int removed = bulkRemove(profileId, ids);
+    emit operationCompleted(false, QStringLiteral("Removed %1 of %2 duplicate servers").arg(removed).arg(ids.size()));
+    emitUiDataChanged();
+}
+
+void ApplicationController::removeTestedInvalidServersFromUi(const QString& profileId) {
+    const QUuid profileUuid(profileId);
+    const auto servers = profileRepository_->servers(profileUuid);
+    QStringList invalid;
+    for (const Server& server : servers) {
+        if (server.protocol == QStringLiteral("chain")) continue;
+        // Only an explicit failed result counts; untested servers hold "—" and are always kept.
+        const auto done = [](const QString& r) { return !r.isEmpty() && r != QStringLiteral("—"); };
+        const bool tcpFailed = done(server.tcpTestResult) && server.tcpLatencyMs < 0;
+        const bool realOk = done(server.realTestResult) && server.realLatencyMs >= 0;
+        if (tcpFailed && !realOk) invalid.append(server.id.toString(QUuid::WithoutBraces));
+    }
+
+    QList<QUuid> ids;
+    for (const QString& id : invalid) ids.append(QUuid(id));
+    bulkRemove(profileId, ids);emit operationCompleted(true, QStringLiteral("Removed %1 tested invalid servers").arg(invalid.size()));
+    emitUiDataChanged();
+}
+
+void ApplicationController::toggleServerEnabledFromUi(const QString& profileId, const QString& serverId, bool enabled) {
+    toggleServerEnabled(profileId, serverId, enabled);
+}
+
+void ApplicationController::pinServerFromUi(const QString& profileId, const QString& serverId, bool pinned) {
+    pinServer(profileId, serverId, pinned);
+}
+
+void ApplicationController::toggleServerPinnedFromUi(const QString& profileId, const QString& serverId) {
+    const QVariantMap server = getServerDetailsFromUi(profileId, serverId);
+    if (server.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Server not found"));
+        return;
+    }
+    pinServer(profileId, serverId, !server.value("pinned").toBool());
+}
+
+void ApplicationController::duplicateServerFromUi(const QString& profileId, const QString& serverId) {
+    const QUuid profileUuid(profileId);
+    const QUuid serverUuid(serverId);
+    auto servers = profileRepository_->servers(profileUuid);
+    const auto source = std::find_if(servers.cbegin(), servers.cend(),
+        [&](const Server& server) { return server.id == serverUuid; });
+    if (source == servers.cend()) {
+        emit operationCompleted(false, QStringLiteral("Server not found"));
+        return;
+    }
+    Server copy = *source;
+    copy.id = QUuid::createUuid();
+    copy.name = generateUniqueServerName(source->name + QStringLiteral(" (copy)"), profileId);
+    copy.pinned = false;
+    copy.pinnedOrder = 0;
+    copy.sortOrder = servers.size();
+    if (profileRepository_->saveServer(copy)) {
+        emit operationCompleted(true, QStringLiteral("Server duplicated"));
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, QStringLiteral("Unable to duplicate server"));
+    }
+}
+
+void ApplicationController::moveServerFromUi(const QString& profileId, const QString& serverId, const QString& direction) {
+    auto servers = profileRepository_->servers(QUuid(profileId));
+    std::sort(servers.begin(), servers.end(), [](const Server& a, const Server& b) { return a.sortOrder < b.sortOrder; });
+    const QUuid id(serverId);
+    const auto it = std::find_if(servers.begin(), servers.end(), [&](const Server& server) { return server.id == id; });
+    if (it == servers.end()) return;
+    const auto index = std::distance(servers.begin(), it);
+    const auto target = direction == QStringLiteral("up") ? index - 1 : index + 1;
+    if (target < 0 || target >= static_cast<decltype(target)>(servers.size())) return;
+    std::swap(servers[static_cast<size_t>(index)].sortOrder, servers[static_cast<size_t>(target)].sortOrder);
+    if (profileRepository_->saveServer(servers[static_cast<size_t>(index)])
+        && profileRepository_->saveServer(servers[static_cast<size_t>(target)])) {
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, QStringLiteral("Unable to reorder servers"));
+    }
+}
+
+void ApplicationController::moveServerToProfileFromUi(const QString& sourceProfileId, const QString& serverId, const QString& targetProfileId) {
+    const QUuid sourceId(sourceProfileId);
+    const QUuid targetId(targetProfileId);
+    const QUuid serverUuid(serverId);
+    if (sourceId.isNull() || targetId.isNull() || serverUuid.isNull() || sourceId == targetId) return;
+
+    const auto sourceServers = profileRepository_->servers(sourceId);
+    const auto selected = std::find_if(sourceServers.cbegin(), sourceServers.cend(),
+        [&](const Server& server) { return server.id == serverUuid; });
+    if (selected == sourceServers.cend()) {
+        emit operationCompleted(false, QStringLiteral("Server not found in the source profile"));
+        return;
+    }
+
+    QList<Server> allServers;
+    for (const auto& profile : profileRepository_->profiles()) {
+        const auto servers = profileRepository_->servers(profile.id);
+        for (const auto& server : servers) allServers.append(server);
+    }
+
+    // Move the complete connected chain dependency group, not a single hop
+    // that would leave another profile with a broken chain.
+    QSet<QUuid> moveIds;
+    moveIds.insert(serverUuid);
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (const Server& candidate : allServers) {
+            if (candidate.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0)
+                continue;
+            const QJsonDocument document = QJsonDocument::fromJson(candidate.settingsJson.toUtf8());
+            const QJsonArray hops = document.object().value(QStringLiteral("serverIds")).toArray();
+            const bool isMovingChain = moveIds.contains(candidate.id);
+            const bool dependsOnMovingHop = std::any_of(hops.cbegin(), hops.cend(),
+                [&](const QJsonValue& hop) { return moveIds.contains(QUuid(hop.toString())); });
+            if (!isMovingChain && !dependsOnMovingHop) continue;
+            if (!moveIds.contains(candidate.id)) {
+                moveIds.insert(candidate.id);
+                changed = true;
+            }
+            for (const QJsonValue& hop : hops) {
+                const QUuid hopId(hop.toString());
+                if (!hopId.isNull() && !moveIds.contains(hopId)) {
+                    moveIds.insert(hopId);
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    QSet<QUuid> availableIds;
+    for (const Server& server : allServers) availableIds.insert(server.id);
+    for (const QUuid& id : moveIds) {
+        if (!availableIds.contains(id)) {
+            emit operationCompleted(false, QStringLiteral("A chain dependency is missing; repair the chain before moving it"));
+            return;
+        }
+    }
+
+    int nextSortOrder = profileRepository_->servers(targetId).size();
+    for (Server server : allServers) {
+        if (!moveIds.contains(server.id) || server.profileId == targetId) continue;
+        server.profileId = targetId;
+        server.sortOrder = nextSortOrder++;
+        server.pinned = false;
+        server.pinnedOrder = 0;
+        if (!profileRepository_->saveServer(server)) {
+            emit operationCompleted(false, QStringLiteral("A chain dependency could not be moved; check the profile data"));
+            return;
+        }
+    }
+
+    for (auto instance : instanceRepository_->all()) {
+        bool update = false;
+        if (moveIds.contains(instance.serverId)) {
+            instance.profileId = targetId;
+            instance.chainServerIds.clear();
+            update = true;
+        } else if (!instance.chainServerIds.isEmpty()) {
+            const bool referencesMoved = std::any_of(instance.chainServerIds.cbegin(), instance.chainServerIds.cend(),
+                [&](const QUuid& id) { return moveIds.contains(id); });
+            if (referencesMoved) {
+                const bool allMoved = std::all_of(instance.chainServerIds.cbegin(), instance.chainServerIds.cend(),
+                    [&](const QUuid& id) { return moveIds.contains(id); });
+                if (allMoved) instance.profileId = targetId;
+                else {
+                    instance.chainServerIds.clear();
+                    instance.serverId = QUuid();
+                }
+                update = true;
+            }
+        }
+        if (update && instanceRepository_->save(instance)
+            && instance.id.toString(QUuid::WithoutBraces) == focusedInstanceId_) {
+            activeProfileId_ = targetId.toString(QUuid::WithoutBraces);
+            settings_->setValue("activeProfileId", activeProfileId_);
+            settings_->sync();
+        }
+    }
+
+    emit operationCompleted(true, QStringLiteral("Server and its chain dependencies moved to Profile"));
+    emitUiDataChanged();
+}
+
+void ApplicationController::assignServerToInstanceFromUi(const QString& profileId, const QString& serverId, const QString& instanceId) {
+    const QUuid profileUuid(profileId);
+    const QUuid serverUuid(serverId);
+    const QUuid instanceUuid(instanceId);
+    const auto servers = profileRepository_->servers(profileUuid);
+    const auto server = std::find_if(servers.cbegin(), servers.cend(),
+        [&](const Server& item) { return item.id == serverUuid; });
+    auto instance = instanceRepository_->find(instanceUuid);
+    if (server == servers.cend() || !instance.has_value()) {
+        emit operationCompleted(false, QStringLiteral("Server or Instance not found"));
+        return;
+    }
+    instance->profileId = profileUuid;
+    instance->serverId = serverUuid;
+    instance->chainServerIds.clear();
+    if (instanceRepository_->save(*instance)) {
+        emit operationCompleted(true, QStringLiteral("Server assigned to Instance"));
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, QStringLiteral("Unable to assign server"));
+    }
+}
+
+void ApplicationController::selectServerForInstanceFromUi(const QString& instanceId, const QString& serverId) {
+    const QUuid instanceUuid(instanceId);
+    auto instance = instanceRepository_->find(instanceUuid);
+    if (!instance.has_value()) {
+        emit operationCompleted(false, QStringLiteral("Select an Instance first"));
+        return;
+    }
+    const auto profiles = profileRepository_->profiles();
+    for (const auto& profile : profiles) {
+        const auto servers = profileRepository_->servers(profile.id);
+        const auto server = std::find_if(servers.cbegin(), servers.cend(),
+            [&](const Server& item) { return item.id == QUuid(serverId); });
+        if (server == servers.cend()) continue;
+        if (!instance->profileId.isNull() && instance->profileId != profile.id) {
+            emit operationCompleted(false, QStringLiteral("This server belongs to another Profile than the Instance"));
+            return;
+        }
+        instance->profileId = profile.id;
+        instance->serverId = server->id;
+        instance->chainServerIds.clear();
+        if (instanceRepository_->save(*instance)) {
+            if (instanceUuid.toString(QUuid::WithoutBraces) == focusedInstanceId_) {
+                activeProfileId_ = profile.id.toString(QUuid::WithoutBraces);
+                settings_->setValue("activeProfileId", activeProfileId_);
+                settings_->sync();
+            }
+            emit operationCompleted(true, QStringLiteral("Server selected for Instance"));
+            emitUiDataChanged();
+        } else {
+            emit operationCompleted(false, QStringLiteral("Unable to select server"));
+        }
+        return;
+    }
+    emit operationCompleted(false, QStringLiteral("Server not found"));
+}
+
+void ApplicationController::copyServerToClipboardFromUi(const QString& profileId, const QString& serverId) {
+    const auto servers = profileRepository_->servers(QUuid(profileId));
+    const auto server = std::find_if(servers.cbegin(), servers.cend(),
+        [&](const Server& item) { return item.id == QUuid(serverId); });
+    if (server == servers.cend()) {
+        emit operationCompleted(false, QStringLiteral("Server not found"));
+        return;
+    }
+    QJsonObject data;
+    data["name"] = server->name;
+    data["protocol"] = server->protocol;
+    data["address"] = server->address;
+    data["port"] = static_cast<int>(server->port);
+    data["settings"] = QJsonDocument::fromJson(server->settingsJson.toUtf8()).object();
+    QGuiApplication::clipboard()->setText(QString::fromUtf8(QJsonDocument(data).toJson(QJsonDocument::Indented)));
+    emit operationCompleted(true, QStringLiteral("Server details copied as JSON"));
+}
+
+QVariantMap ApplicationController::getServerDetailsFromUi(const QString& profileId, const QString& serverId) const {
+    return getServerDetails(profileId, serverId);
+}
+
+QVariantList ApplicationController::getProfileServersFromUi(const QString& profileId) const {
+    return getProfileServers(profileId);
+}
+
+QVariantList ApplicationController::getProfileServersForChain(const QString& profileId) const {
+    return getProfileServersFromUi(profileId);
+}
+
+void ApplicationController::testServerFromUi(const QString& profileId, const QVariantMap& config, const QJSValue& callback) {
+    QVariantMap form = config.value(QStringLiteral("config")).toMap();
+    QString host = form.value(QStringLiteral("address")).toString().trimmed();
+    quint16 port = static_cast<quint16>(form.value(QStringLiteral("port")).toUInt());
+
+    if (config.value(QStringLiteral("type")).toString() == QStringLiteral("chain")) {
+        const QVariantList hops = config.value(QStringLiteral("chain")).toList();
+        if (!hops.isEmpty()) {
+            const QString firstHopId = hops.first().toString();
+            const auto servers = profileRepository_->servers(QUuid(profileId));
+            const auto hop = std::find_if(servers.cbegin(), servers.cend(),
+                [&](const Server& server) { return server.id == QUuid(firstHopId); });
+            if (hop != servers.cend()) {
+                host = hop->address;
+                port = hop->port;
+            }
+        }
+    }
+
+    if (host.isEmpty() || port == 0) {
+        if (callback.isCallable()) {
+            QJSValueList args{QJSValue(false), QJSValue(QStringLiteral("A valid host and port are required"))};
+            callback.call(args);
+        }
+        return;
+    }
+
+    auto* probe = new LatencyProbe(this);
+    connect(probe, &LatencyProbe::finished, this,
+        [probe, callback](bool success, qint64 elapsedMs, const QString& error) mutable {
+            if (callback.isCallable()) {
+                const QString message = success
+                    ? QStringLiteral("TCP connection succeeded in %1 ms").arg(elapsedMs)
+                    : error;
+                QJSValueList args{QJSValue(success), QJSValue(message)};
+                callback.call(args);
+            }
+            probe->deleteLater();
+        });
+    probe->start(host, port, 5000);
+}
+
+void ApplicationController::testAllServerLatenciesFromUi(const QString& profileId) {
+    testAllServerLatencies(profileId);
+}
+
+void ApplicationController::testAllServerTunnelsFromUi(const QString& profileId) {
+    testAllServerTunnels(profileId);
+}
+
+// ========================================================================
+// Subscription management
+// ========================================================================
+
+void ApplicationController::addSubscriptionFromUi(const QString& profileId) {
+    addSubscription(profileId);
+}
+
+void ApplicationController::addSubscriptionFromUi(const QString& profileId, const QString& name,
+                                                   const QString& url, int intervalMinutes) {
+    const QUuid profileUuid(profileId);
+    const QUrl parsedUrl(url.trimmed());
+    if (profileUuid.isNull() || !parsedUrl.isValid()
+        || (parsedUrl.scheme() != QStringLiteral("http") && parsedUrl.scheme() != QStringLiteral("https"))
+        || parsedUrl.host().isEmpty() || name.trimmed().isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Enter a name and a valid HTTP(S) subscription URL"));
+        return;
+    }
+    Subscription subscription;
+    subscription.profileId = profileUuid;
+    subscription.name = name.trimmed();
+    subscription.url = parsedUrl.toString();
+    subscription.enabled = true;
+    subscription.updateIntervalMinutes = std::clamp(intervalMinutes, 15, 10080);
+    if (!profileRepository_->saveSubscription(subscription)) {
+        emit operationCompleted(false, QStringLiteral("Unable to save subscription"));
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Subscription saved; fetching servers"));
+    emitUiDataChanged();
+    refreshSubscription(profileId, subscription.id.toString(QUuid::WithoutBraces));
+}
+
+void ApplicationController::updateSubscriptionFromUi(const QString& profileId, const QString& subscriptionId,
+                                                      const QString& name, const QString& url, int intervalMinutes) {
+    const QUuid profileUuid(profileId);
+    const QUuid subscriptionUuid(subscriptionId);
+    const QUrl parsedUrl(url.trimmed());
+    if (profileUuid.isNull() || subscriptionUuid.isNull() || name.trimmed().isEmpty()
+        || !parsedUrl.isValid()
+        || (parsedUrl.scheme() != QStringLiteral("http") && parsedUrl.scheme() != QStringLiteral("https"))
+        || parsedUrl.host().isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Enter a name and a valid HTTP(S) subscription URL"));
+        return;
+    }
+    auto subscriptions = profileRepository_->subscriptions(profileUuid);
+    auto found = std::find_if(subscriptions.begin(), subscriptions.end(),
+        [&](const Subscription& item) { return item.id == subscriptionUuid; });
+    if (found == subscriptions.end()) {
+        emit operationCompleted(false, QStringLiteral("Subscription not found"));
+        return;
+    }
+    found->name = name.trimmed();
+    found->url = parsedUrl.toString();
+    found->updateIntervalMinutes = std::clamp(intervalMinutes, 15, 10080);
+    if (!profileRepository_->saveSubscription(*found)) {
+        emit operationCompleted(false, QStringLiteral("Unable to update subscription"));
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Subscription updated"));
+    emitUiDataChanged();
+    refreshSubscription(profileId, subscriptionId);
+}
+
+void ApplicationController::editSubscriptionFromUi(const QString& profileId, const QString& subscriptionId) {
+    Q_UNUSED(profileId);
+    Q_UNUSED(subscriptionId);
+}
+
+void ApplicationController::removeSubscriptionFromUi(const QString& profileId, const QString& subscriptionId) {
+    removeSubscription(profileId, subscriptionId);
+}
+
+void ApplicationController::refreshSubscriptionFromUi(const QString& profileId, const QString& subscriptionId) {
+    refreshSubscription(profileId, subscriptionId);
+}
+
+void ApplicationController::refreshAllSubscriptionsFromUi(const QString& profileId) {
+    refreshAllSubscriptions(profileId);
+}
+
+void ApplicationController::refreshProfileSubscriptionsFromUi(const QString& profileId) {
+    refreshAllSubscriptions(profileId);
+}
+
+void ApplicationController::toggleSubscriptionEnabledFromUi(const QString& profileId, const QString& subscriptionId, bool enabled) {
+    toggleSubscriptionEnabled(profileId, subscriptionId, enabled);
+}
+
+QVariantList ApplicationController::getProfileSubscriptionsFromUi(const QString& profileId) const {
+    return getProfileSubscriptions(profileId);
+}
+
+// ========================================================================
+// Chain builder
+// ========================================================================
+
+void ApplicationController::buildChainFromUi(const QString& profileId) {
+    buildChain(profileId);
+}
+
+bool ApplicationController::saveChainFromUi(const QString& profileId, const QString& chainName,
+                                             const QVariantList& hops, const QString& editingChainId) {
+    const QUuid profileUuid(profileId);
+    if (profileUuid.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Select a valid Profile before saving a Chain"));
+        return false;
+    }
+    const auto profiles = profileRepository_->profiles();
+    const auto profile = std::find_if(profiles.cbegin(), profiles.cend(),
+        [&](const Profile& item) { return item.id == profileUuid; });
+    if (profile == profiles.cend()) {
+        emit operationCompleted(false, QStringLiteral("The selected Profile no longer exists"));
+        return false;
+    }
+
+    const QString normalizedName = chainName.trimmed();
+    if (normalizedName.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("A Chain name is required"));
+        return false;
+    }
+    if (hops.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("A Proxy Chain must contain at least one Hop"));
+        return false;
+    }
+
+    const auto profileServers = profileRepository_->servers(profileUuid);
+    QList<QUuid> hopIds;
+    QSet<QUuid> seen;
+    for (const QVariant& value : hops) {
+        const QUuid hopId(value.toString());
+        if (hopId.isNull() || seen.contains(hopId)) {
+            emit operationCompleted(false, QStringLiteral("The Chain contains an invalid or duplicate Hop"));
+            return false;
+        }
+        const auto hop = std::find_if(profileServers.cbegin(), profileServers.cend(),
+            [&](const Server& item) { return item.id == hopId; });
+        if (hop == profileServers.cend()) {
+            emit operationCompleted(false, QStringLiteral("A selected Hop no longer exists in this Profile"));
+            return false;
+        }
+        if (!hop->enabled || hop->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
+            || hop->address.trimmed().isEmpty() || hop->port == 0) {
+            emit operationCompleted(false, QStringLiteral("A selected Hop is disabled, invalid, or is itself a Chain"));
+            return false;
+        }
+        seen.insert(hopId);
+        hopIds.append(hopId);
+    }
+
+    Server chain;
+    if (!editingChainId.trimmed().isEmpty()) {
+        const QUuid chainId(editingChainId);
+        const auto existing = std::find_if(profileServers.cbegin(), profileServers.cend(),
+            [&](const Server& item) { return item.id == chainId; });
+        if (existing == profileServers.cend()
+            || existing->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0) {
+            emit operationCompleted(false, QStringLiteral("The Chain being edited no longer exists"));
+            return false;
+        }
+        chain = *existing;
+    } else {
+        chain.id = QUuid::createUuid();
+        chain.profileId = profileUuid;
+        chain.enabled = true;
+        chain.pinned = false;
+        chain.sortOrder = profileServers.size();
+    }
+
+    QJsonObject settings;
+    const QJsonDocument previousSettings = QJsonDocument::fromJson(chain.settingsJson.toUtf8());
+    if (previousSettings.isObject())
+        settings = previousSettings.object();
+    QJsonArray orderedHops;
+    for (const QUuid& id : hopIds)
+        orderedHops.append(id.toString(QUuid::WithoutBraces));
+    settings.insert(QStringLiteral("serverIds"), orderedHops);
+    settings.insert(QStringLiteral("chainMode"), hopIds.size() > 1 ? QStringLiteral("multi") : QStringLiteral("single"));
+
+    chain.name = normalizedName;
+    chain.protocol = QStringLiteral("chain");
+    // The servers table requires an address and port; a Chain is resolved from its hops only.
+    chain.address = QStringLiteral("chain");
+    chain.port = 1;
+    chain.settingsJson = QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+
+    if (!profileRepository_->saveServer(chain)) {
+        emit operationCompleted(false, QStringLiteral("Unable to save Proxy Chain: %1").arg(profileRepository_->lastError()));
+        return false;
+    }
+
+    emit operationCompleted(true, editingChainId.isEmpty()
+        ? QStringLiteral("Proxy Chain created") : QStringLiteral("Proxy Chain updated"));
+    emitUiDataChanged();
+    return true;
+}
+
+// ========================================================================
+// Config editor
+// ========================================================================
+
+void ApplicationController::editRawConfigFromUi(const QString& instanceId) {
+    openConfigEditorFromUi(instanceId, "raw");
+}
+
+void ApplicationController::editDnsRoutingFromUi(const QString& instanceId) {
+    editDnsRouting(QUuid(instanceId));
+}
+
+void ApplicationController::setConfigEditorTextFromUi(const QString& text) {
+    if (configEditorText_ == text) return;
+    configEditorText_ = text;
+    
+    // Update outline
+    QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8());
+    if (doc.isObject()) {
+        QJsonObject obj = doc.object();
+        configEditorOutline_["inboundsCount"] = obj["inbounds"].isArray() ? obj["inbounds"].toArray().size() : 0;
+        configEditorOutline_["outboundsCount"] = obj["outbounds"].isArray() ? obj["outbounds"].toArray().size() : 0;
+    }
+    
+    emitUiDataChanged();
+}
+
+QString ApplicationController::getConfigEditorTextFromUi() const {
+    return configEditorText_;
+}
+
+void ApplicationController::exportConfigEditorFromUi(const QUrl& fileUrl) {
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : QString();
+    if (path.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Choose a local JSON file"));
+        return;
+    }
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        emit operationCompleted(false, QStringLiteral("Unable to export configuration: %1").arg(file.errorString()));
+        return;
+    }
+    const QByteArray data = configEditorText_.toUtf8();
+    if (file.write(data) != data.size() || !file.commit()) {
+        emit operationCompleted(false, QStringLiteral("Unable to finish configuration export: %1").arg(file.errorString()));
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Configuration exported"));
+}
+
+void ApplicationController::copyConfigEditorToClipboardFromUi() {
+    QGuiApplication::clipboard()->setText(configEditorText_);
+    emit operationCompleted(true, QStringLiteral("Configuration copied to clipboard"));
+}
+
+void ApplicationController::saveConfigEditorFromUi(bool restart) {
+    if (configEditorInstanceId_.isEmpty()) {
+        emit operationCompleted(false, "No instance selected");
+        return;
+    }
+    
+    auto instanceOpt = instanceRepository_->find(QUuid(configEditorInstanceId_));
+    if (!instanceOpt.has_value()) {
+        emit operationCompleted(false, "Instance not found");
+        return;
+    }
+    auto instance = instanceOpt.value();
+    
+    // Validate JSON
+    QJsonDocument doc = QJsonDocument::fromJson(configEditorText_.toUtf8());
+    if (doc.isNull()) {
+        emit operationCompleted(false, "Invalid JSON");
+        return;
+    }
+    
+    instance.rawConfig = configEditorText_;
+    
+    if (instanceRepository_->save(instance)) {
+        emit operationCompleted(true, "Configuration saved");
+        if (restart) {
+            restartInstance(QUuid(configEditorInstanceId_));
+        }
+    } else {
+        emit operationCompleted(false, "Failed to save configuration");
+    }
+}
+
+void ApplicationController::discardConfigOverrideFromUi() {
+    if (configEditorInstanceId_.isEmpty()) return;
+    
+    auto instanceOpt = instanceRepository_->find(QUuid(configEditorInstanceId_));
+    if (!instanceOpt.has_value()) return;
+    auto instance = instanceOpt.value();
+    
+    instance.rawConfig.clear();
+    if (instanceRepository_->save(instance)) {
+        configEditorText_ = instance.rawConfig;
+        emit operationCompleted(true, "Override discarded");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to discard override");
+    }
+}
+
+void ApplicationController::validateConfigEditorFromUi() {
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(configEditorText_.toUtf8(), &parseError);
+    configEditorValid_ = parseError.error == QJsonParseError::NoError && document.isObject();
+    configEditorStatus_ = configEditorValid_
+        ? tr("Valid JSON object")
+        : tr("%1 at byte %2").arg(parseError.errorString()).arg(parseError.offset);
+
+    const auto instanceOpt = instanceRepository_->find(QUuid(configEditorInstanceId_));
+    if (!instanceOpt.has_value()) {
+        configEditorCoreValid_ = false;
+        configEditorCoreStatus_ = tr("Select an existing instance");
+        configEditorPortsFree_ = false;
+        configEditorPortsStatus_ = tr("No instance selected");
+        configEditorChainValid_ = false;
+        configEditorChainStatus_ = tr("No instance selected");
+    } else {
+        const Instance& instance = instanceOpt.value();
+        const int coreType = instance.coreType == CoreType::Xray ? 0 : 1;
+        configEditorCoreValid_ = isCoreInstalled(coreType);
+        configEditorCoreStatus_ = configEditorCoreValid_
+            ? tr("Core executable found")
+            : tr("Required core executable is missing");
+
+        const Instance* runtime = instanceRegistry_->find(instance.id);
+        if (runtime && runtime->state == InstanceState::Running) {
+            configEditorPortsFree_ = true;
+            configEditorPortsStatus_ = tr("Ports are owned by this running instance");
+        } else {
+            QTcpServer portProbe;
+            const bool socksFree = instance.socksPort == 0
+                || portProbe.listen(QHostAddress::LocalHost, instance.socksPort);
+            portProbe.close();
+            const bool httpFree = instance.httpPort == 0
+                || portProbe.listen(QHostAddress::LocalHost, instance.httpPort);
+            portProbe.close();
+            configEditorPortsFree_ = socksFree && httpFree;
+            configEditorPortsStatus_ = configEditorPortsFree_
+                ? tr("SOCKS and HTTP ports are available")
+                : tr("One or more proxy ports are already in use");
+        }
+
+        configEditorChainValid_ = true;
+        const auto servers = profileRepository_->servers(instance.profileId);
+        for (const QUuid& hopId : instance.chainServerIds) {
+            const auto hop = std::find_if(servers.cbegin(), servers.cend(),
+                [&](const Server& server) { return server.id == hopId; });
+            if (hop == servers.cend() || !hop->enabled
+                || hop->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+                configEditorChainValid_ = false;
+                break;
+            }
+        }
+        configEditorChainStatus_ = configEditorChainValid_
+            ? tr("Chain dependencies are available")
+            : tr("A chain hop is missing, disabled, or nested");
+    }
+
+    const QString text = configEditorText_;
+    configEditorOutline_["log"] = text.indexOf(QStringLiteral("\"log\""));
+    configEditorOutline_["dns"] = text.indexOf(QStringLiteral("\"dns\""));
+    configEditorOutline_["inbounds"] = text.indexOf(QStringLiteral("\"inbounds\""));
+    configEditorOutline_["outbounds"] = text.indexOf(QStringLiteral("\"outbounds\""));
+    configEditorOutline_["routing"] = text.indexOf(QStringLiteral("\"routing\""));
+    configEditorOutline_["metrics"] = text.indexOf(QStringLiteral("\"metrics\""));
+    if (configEditorValid_) {
+        const QJsonObject object = document.object();
+        configEditorOutline_["inboundsCount"] = object.value("inbounds").isArray() ? object.value("inbounds").toArray().size() : 0;
+        configEditorOutline_["outboundsCount"] = object.value("outbounds").isArray() ? object.value("outbounds").toArray().size() : 0;
+    }
+    emitUiDataChanged();
+}
+
+// ========================================================================
+// Profile routing/DNS
+// ========================================================================
+
+QVariantMap ApplicationController::getProfileRoutingDns(const QString& profileId) const {
+    QUuid profileUuid(profileId);
+    auto profiles = profileRepository_->profiles();
+    for (const auto& profile : profiles) {
+        if (profile.id == profileUuid) {
+            QVariantMap map;
+            map["dnsJson"] = profile.dnsJson;
+            map["routingRulesJson"] = profile.routingRulesJson;
+            return map;
+        }
+    }
+    return {};
+}
+
+void ApplicationController::saveProfileRoutingDns(const QString& profileId, const QVariantMap& config) {
+    QUuid profileUuid(profileId);
+    auto profiles = profileRepository_->profiles();
+    Profile* foundProfile = nullptr;
+    for (auto& profile : profiles) {
+        if (profile.id == profileUuid) {
+            foundProfile = &profile;
+            break;
+        }
+    }
+    if (!foundProfile) {
+        emit operationCompleted(false, "Profile not found");
+        return;
+    }
+    
+    if (config.contains("dnsJson")) foundProfile->dnsJson = config["dnsJson"].toString();
+    if (config.contains("routingRulesJson")) foundProfile->routingRulesJson = config["routingRulesJson"].toString();
+    
+    if (profileRepository_->saveProfile(*foundProfile)) {
+        emit operationCompleted(true, "Routing/DNS saved");
+    } else {
+        emit operationCompleted(false, "Failed to save routing/DNS");
+    }
+}
+
+// ========================================================================
+// Backup/Restore
+// ========================================================================
+
+void ApplicationController::backupDataFromUi() {
+    backupData();
+}
+
+void ApplicationController::restoreDataFromUi() {
+    restoreData();
+}
+
+// ========================================================================
+// Core management
+// ========================================================================
+
+void ApplicationController::installCoreFromUi(int coreType) {
+    installCore(coreType);
+}
+
+QVariantMap ApplicationController::getCoreStatusFromUi() const {
+    return getCoreStatus();
+}
+
+void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fileUrl) {
+    if (coreType < 0 || coreType > 1) { emit operationCompleted(false, QStringLiteral("Unsupported core type")); return; }
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
+    const QFileInfo binary(path);
+    if (!binary.exists() || !binary.isFile()) { emit operationCompleted(false, QStringLiteral("Selected core binary does not exist")); return; }
+#ifndef Q_OS_WIN
+    if (!binary.isExecutable()) { emit operationCompleted(false, QStringLiteral("Selected file is not executable")); return; }
+#endif
+    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    settings_->setValue(key, binary.absoluteFilePath());
+    settings_->sync();
+    emit operationCompleted(true, QStringLiteral("Core binary path saved"));
+    emitUiDataChanged();
+}
+
+// ========================================================================
+// Logs
+// ========================================================================
+
+QString ApplicationController::getInstanceLogsFromUi(const QString& instanceId, int maxLines) const {
+    return getInstanceLogs(QUuid(instanceId), maxLines);
+}
+
+QString ApplicationController::getAccessLogsFromUi(const QString& instanceId, int maxLines) const {
+    return getAccessLogs(QUuid(instanceId), maxLines);
+}
+
+QString ApplicationController::getAppLogsFromUi(int maxLines) const {
+    return getAppLogs(maxLines);
+}
+
+void ApplicationController::clearLogsFromUi(const QString& instanceId, const QString& tab) {
+    QString path;
+    if (tab == QStringLiteral("Access log")) {
+        if (instanceId.isEmpty()) { emit operationCompleted(false, QStringLiteral("Select an instance before clearing its access log")); return; }
+        path = StoragePaths::instanceDirectory(QUuid(instanceId)) + QStringLiteral("/logs/access.log");
+    } else if (tab == QStringLiteral("CoreDeck events") || instanceId.isEmpty()) {
+        path = StoragePaths::dataDirectory() + QStringLiteral("/logs/app.log");
+    } else {
+        path = StoragePaths::instanceDirectory(QUuid(instanceId)) + QStringLiteral("/logs/core.log");
+    }
+    QFile file(path);
+    if (!file.exists()) { emit operationCompleted(true, QStringLiteral("There are no log entries to clear")); return; }
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) { emit operationCompleted(false, QStringLiteral("Unable to clear log file: %1").arg(file.errorString())); return; }
+    file.close();
+    emit operationCompleted(true, QStringLiteral("Log cleared"));
+    emitUiDataChanged();
+}
+
+void ApplicationController::exportLogsFromUi(const QString& instanceId, const QString& tab, const QUrl& fileUrl) {
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : QString();
+    if (path.isEmpty()) { emit operationCompleted(false, QStringLiteral("Choose a local file to export logs")); return; }
+    QString contents;
+    if (tab == QStringLiteral("Access log")) {
+        if (instanceId.isEmpty()) { emit operationCompleted(false, QStringLiteral("Select an instance before exporting its access log")); return; }
+        contents = getAccessLogsFromUi(instanceId, 50000);
+    } else if (tab == QStringLiteral("CoreDeck events") || instanceId.isEmpty()) {
+        contents = getAppLogsFromUi(50000);
+    } else {
+        contents = getInstanceLogsFromUi(instanceId, 50000);
+    }
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) { emit operationCompleted(false, QStringLiteral("Unable to export logs: %1").arg(file.errorString())); return; }
+    const QByteArray data = contents.toUtf8();
+    if (file.write(data) != data.size() || !file.commit()) { emit operationCompleted(false, QStringLiteral("Unable to finish log export: %1").arg(file.errorString())); return; }
+    emit operationCompleted(true, QStringLiteral("Logs exported"));
+}
+
+// ========================================================================
+// Settings
+// ========================================================================
+
+QVariantMap ApplicationController::getSettingsFromUi() const {
+    return getSettings();
+}
+
+void ApplicationController::setSettingFromUi(const QString& key, const QVariant& value) {
+    setSetting(key, value);
+}
+
+void ApplicationController::setAppearancePreferenceFromUi(const QString& key, const QVariant& value) {
+    settings_->setValue("appearance/" + key, value);
+    settings_->sync();
+    emitUiDataChanged();
+}
+
+void ApplicationController::applyThemeFromUi() {
+    settings_->sync();
+    emit operationCompleted(true, QStringLiteral("Appearance preferences saved"));
+    emitUiDataChanged();
+}
+
+void ApplicationController::exportThemeTokensFromUi(const QUrl& fileUrl, const QString& json) {
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : QString();
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8(), &parseError);
+    if (path.isEmpty() || parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        emit operationCompleted(false, QStringLiteral("Choose a local file and provide a valid theme-token JSON object"));
+        return;
+    }
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        emit operationCompleted(false, QStringLiteral("Unable to export theme tokens: %1").arg(file.errorString()));
+        return;
+    }
+    const QByteArray data = document.toJson(QJsonDocument::Indented);
+    if (file.write(data) != data.size() || !file.commit()) {
+        emit operationCompleted(false, QStringLiteral("Unable to finish theme-token export: %1").arg(file.errorString()));
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Theme tokens exported"));
+}
+
+void ApplicationController::importThemeFromUi(const QUrl& fileUrl) {
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : QString();
+    if (path.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Choose a local theme JSON file"));
+        return;
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        emit operationCompleted(false, QStringLiteral("Unable to read theme file: %1").arg(file.errorString()));
+        return;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        emit operationCompleted(false, QStringLiteral("Theme file is not a valid JSON object"));
+        return;
+    }
+    const QSet<QString> allowed = {
+        QStringLiteral("background"), QStringLiteral("panel"), QStringLiteral("surface"),
+        QStringLiteral("secondarySurface"), QStringLiteral("sunken"), QStringLiteral("code"),
+        QStringLiteral("border"), QStringLiteral("borderStrong"), QStringLiteral("rowDivider"),
+        QStringLiteral("text"), QStringLiteral("secondaryText"), QStringLiteral("muted"),
+        QStringLiteral("success"), QStringLiteral("successSoft"), QStringLiteral("warning"),
+        QStringLiteral("warningSoft"), QStringLiteral("danger"), QStringLiteral("dangerSoft"),
+        QStringLiteral("backdrop")
+    };
+    QJsonObject sanitized;
+    const QJsonObject input = document.object();
+    for (auto it = input.begin(); it != input.end(); ++it) {
+        if (!allowed.contains(it.key()) || !it.value().isString()) continue;
+        const QColor color(it.value().toString());
+        if (!color.isValid()) {
+            emit operationCompleted(false, QStringLiteral("Invalid color value for token: %1").arg(it.key()));
+            return;
+        }
+        sanitized.insert(it.key(), color.name(QColor::HexArgb));
+    }
+    if (sanitized.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("No supported color tokens were found"));
+        return;
+    }
+    settings_->setValue("appearance/customTokensJson",
+        QString::fromUtf8(QJsonDocument(sanitized).toJson(QJsonDocument::Compact)));
+    settings_->sync();
+    emit operationCompleted(true, QStringLiteral("Custom theme tokens imported"));
+    emitUiDataChanged();
+}
+
+// ========================================================================
+// Traffic/Statistics
+// ========================================================================
+
+QVariantList ApplicationController::getTrafficDataFromUi() const {
+    return getTrafficData();
+}
+
+void ApplicationController::refreshTrafficDataFromUi() {
+    refreshTrafficData();
+}
+
+// ========================================================================
+// Utility
+// ========================================================================
+
+QString ApplicationController::getVersionFromUi() const {
+    return getVersion();
+}
+
+void ApplicationController::openExternalUrlFromUi(const QString& url) {
+    openExternalUrl(url);
+}
+
+QVariantMap ApplicationController::parseShareLink(const QString& link) const {
+    // Use ShareLinkParser - need a profileId, use empty UUID for parsing only
+    ::coredeck::ShareLinkParser parser;
+    auto result = parser.parse(link, QUuid());
+    QVariantMap map;
+    map["valid"] = result.server.has_value();
+    if (!result.server.has_value()) {
+        map["error"] = result.error;
+    } else {
+        map["server"] = prepareServerMap(*result.server);
+    }
+    return map;
+}
+
+void ApplicationController::scanQRCodeFromUi(const QVariant& callback) {
+    Q_UNUSED(callback);
+    // TODO: Implement QR code scanning
+    emit operationCompleted(false, "QR code scanning not implemented yet");
+}
+
+void ApplicationController::pickImageFromUi(const QVariant& callback) {
+    Q_UNUSED(callback);
+    // TODO: Implement image picking
+    emit operationCompleted(false, "Image picking not implemented yet");
+}
+
+QVariantMap ApplicationController::generateOutboundJson(const QString& typeId, const QVariantMap& formData, const QVariantList& chainHops) const {
+    Q_UNUSED(typeId);
+    Q_UNUSED(formData);
+    Q_UNUSED(chainHops);
+    // TODO: Implement outbound JSON generation
+    return {{"error", "Not implemented"}};
+}
+
+// ========================================================================
+// Private helpers
+// ========================================================================
+
+void ApplicationController::updateFocusedInstanceProperties() {
+    // This is called when the focused instance changes
+    emitUiDataChanged();
+}
+
+QVariantMap ApplicationController::parseServerSettings(const QString& protocol, const QVariantMap& formData) const {
+    Q_UNUSED(protocol);
+    Q_UNUSED(formData);
+    // TODO: Implement protocol-specific settings parsing
+    return {};
+}
+
+} // namespace coredeck

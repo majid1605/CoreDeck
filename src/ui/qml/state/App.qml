@@ -1,0 +1,259 @@
+pragma Singleton
+import QtQuick
+import CoreDeck
+
+// Adapter between the UI and the C++ ApplicationController (context property "coreDeck")
+QtObject {
+    id: app
+    signal newInstanceRequested()
+    signal newServerRequested()
+    signal newProfileRequested()
+    signal aboutRequested()
+    signal fullScreenRequested()
+    signal instanceSettingsRequested(string instId)
+    signal serverEditRequested(string profId, string serverId)
+    signal clipboardRequested(string profId)
+    signal fileRequested(string profId)
+    signal infoRequested(string title, string body)
+    signal confirmRequested(string title, string body, var action)
+
+    property string activeView: "dashboard"
+    property string activeSettingsTab: "General Settings"
+    property string logLevelFilter: "ALL"
+    property string logSearchText: ""
+    property string serverSearchText: ""
+    property string editingInstanceId: ""
+    property string selectedProfileManageId: ""
+    property string targetProfileId: ""
+    property int revision: 0
+    property int logTick: 0
+    property int statsTick: 0
+    property string openProfileId: ""
+    property string progress: ""
+    property bool favoriteNext: false
+    readonly property var activeConnections: []
+
+
+    property Connections backend: Connections {
+        target: coreDeck
+        function onUiDataChanged() { app.revision++; app.progress = coreDeck.testProgressFromUi() }
+        function onLogMessage(message, level) { app.logTick++ }
+        function onOperationCompleted(success, message) { if (!success) app.infoRequested("CoreDeck", message) }
+    }
+
+    function coreName(c) { return c === "xray" ? "Xray" : (c === "singbox" ? "sing-box" : "external") }
+    function gb(bytes) { return (Number(bytes || 0) / 1073741824).toFixed(2) + " GB" }
+
+    readonly property var instancesData: {
+        revision; statsTick
+        return coreDeck.instances.map(i => ({ id: i.id, name: i.name, core: coreName(i.core), socksPort: i.socksPort, httpPort: i.httpPort,
+            running: i.running, profileId: i.profileId, activeServerId: i.serverId, autoStart: i.autoStart, lastActiveServer: true,
+            logLevel: i.logLevel, routingRules: i.routingRules || "[]", options: i.options || "{}", dns: i.dns || "{}", cpuPct: i.state, memMb: "—", up: Number(i.uploadTotal), down: Number(i.downloadTotal),
+            totalUpGb: gb(i.uploadTotal), totalDownGb: gb(i.downloadTotal) }))
+    }
+
+    // Server lists are loaded only when a screen actually reads them.
+    function loadServers(id) {
+        return coreDeck.getProfileServers(id).map(s => ({ id: s.id, name: s.name, proto: s.type, addr: s.endpoint,
+            net: s.protocol === "chain" ? s.serverIds.length + " hops" : s.transportSecurity, hops: s.serverIds, favorite: s.pinned,
+            subId: String(s.subscriptionId || "").replace(/^[{0-]*}?$/, ""), result: s.lastResult, ping: s.latency, enabled: s.enabled, status: s.testStatus }))
+    }
+    readonly property var profilesData: {
+        revision
+        const out = {}
+        for (const p of coreDeck.profiles) {
+            const subs = coreDeck.getProfileSubscriptions(p.id)
+            const sub = subs.length > 0 ? subs[0] : null
+            const entry = { name: p.name, count: coreDeck.serverCountFromUi(p.id),
+                subId: sub ? sub.id : "", subName: sub ? sub.name : "", subUrl: sub ? sub.url : "",
+                autoUpdateHours: sub ? sub.refreshInterval / 60 : 0,
+                lastUpdated: sub ? (String(sub.lastRefresh || "") || "Never updated") : "No subscription link" }
+            let cache = null
+            Object.defineProperty(entry, "servers", { get: () => cache || (cache = app.loadServers(p.id)) })
+            out[p.id] = entry
+        }
+        return out
+    }
+
+    property string activeInstanceId: ""
+    onInstancesDataChanged: if (!instancesData.some(i => i.id === activeInstanceId) && instancesData.length) Qt.callLater(selectInstance, instancesData[0].id)
+    Component.onCompleted: if (instancesData.length) Qt.callLater(selectInstance, instancesData[0].id)
+
+    readonly property var emptyInstance: ({ id: "", name: "No instance", core: "—", socksPort: 0, httpPort: 0, running: false, profileId: "", activeServerId: "", totalUpGb: "0 GB", totalDownGb: "0 GB", up: 0, down: 0 })
+    readonly property var emptyProfile: ({ type: "manual", name: "No profile", servers: [], subUrl: "", usedGb: 0, totalGb: 0, expireDate: "—", autoUpdateHours: 0, lastUpdated: "" })
+
+    function getInstanceById(id) { return instancesData.find(i => i.id === id) || emptyInstance }
+    function getActiveInstance() { return instancesData.find(i => i.id === activeInstanceId) || instancesData[0] || emptyInstance }
+    function getProfileKeys() { return Object.keys(profilesData) }
+    function getActiveProfile() { return profilesData[getActiveInstance().profileId] || profilesData[getProfileKeys()[0]] || emptyProfile }
+    function getActiveServer() { return getActiveProfile().servers.find(s => s.id === getActiveInstance().activeServerId) || null }
+    function getFilteredLogs() {
+        logTick; revision
+        const q = logSearchText.trim().toLowerCase()
+        const level = logLevelFilter === "ALL" ? "" : logLevelFilter.toLowerCase()
+        return String(coreDeck.getInstanceLogsFromUi(getActiveInstance().id, 500)).split("\n")
+            .filter(l => l && (!level || l.toLowerCase().indexOf(level) >= 0) && (!q || l.toLowerCase().indexOf(q) >= 0))
+    }
+    function pingColor(ping) { return ping < 0 ? Theme.textDim : ping < 150 ? Theme.success : ping < 400 ? Theme.warning : Theme.danger }
+
+    // Instances
+    function selectInstance(id) { activeInstanceId = id; coreDeck.selectInstanceFromUi(id) }
+    function toggleInstance(id) { if (getInstanceById(id).running) coreDeck.stopInstanceFromUi(id); else coreDeck.startInstanceFromUi(id) }
+    function restartInstance(id) { coreDeck.restartInstanceFromUi(id) }
+    function toggleAllInstances(run) { if (run) coreDeck.startAllInstancesFromUi(); else coreDeck.stopAllInstancesFromUi() }
+    function deleteInstance(id) { confirmRequested("Delete Instance", "Delete " + getInstanceById(id).name + "?", () => coreDeck.removeInstanceFromUi(id)) }
+    function createInstance(name, core, port, profileId, serverId) {
+        const before = coreDeck.instances.map(i => i.id)
+        coreDeck.addInstanceFromUi()
+        const added = coreDeck.instances.find(i => before.indexOf(i.id) < 0)
+        if (!added) return
+        coreDeck.saveInstanceSettingsFromUi(added.id, name || added.name, profileId, core === "Xray" ? "xray" : "singbox", port, port + 1, added.logLevel, false, false)
+        revision++
+        selectInstance(added.id)
+        coreDeck.saveRoutingFromUi(added.id, JSON.stringify(routingRules([["lan", "lanDirect", "1"], ["iran", "irDirect", "0"]].filter(x => fileReader.value(x[1], x[2]) === "1").map(x => x[0]))),
+            JSON.stringify({ servers: fileReader.value("defaultDns", "1.1.1.1, 8.8.8.8").split(",").map(s => s.trim()).filter(s => s) }))
+        if (serverId) coreDeck.selectServerForInstanceFromUi(added.id, serverId)
+    }
+    function updateInstanceSettings(id, core, socks, http, autoStart) {
+        const i = getInstanceById(id)
+        coreDeck.saveInstanceSettingsFromUi(id, i.name, i.profileId, core === "Xray" ? "xray" : "singbox", socks, http, i.logLevel, autoStart, i.running)
+    }
+    function changeInstanceProfile(profileId) { coreDeck.selectProfileForInstanceFromUi(getActiveInstance().id, profileId) }
+
+    // Servers. A Chain is just a server of its profile.
+    signal chainEditRequested(string profId, string serverId)
+    function selectServer(profId, serverId) {
+        const inst = getActiveInstance()
+        if (inst.profileId && inst.profileId !== profId) {
+            infoRequested("CoreDeck", "The active instance uses another profile. Switch its profile first.")
+            return
+        }
+        coreDeck.selectServerForInstanceFromUi(inst.id, serverId)
+    }
+    function activeProfileKey() { return getActiveInstance().profileId || getProfileKeys()[0] || "" }
+    function testServer(profId, id, mode) {
+        const entry = profilesData[profId].servers.find(s => s.id === id)
+        if (mode === "tcp" && !(entry && (entry.hops.length || ["hysteria2", "tuic", "wireguard"].indexOf(entry.proto.toLowerCase()) >= 0))) coreDeck.testServerLatency(profId, id)
+        else if (mode === "tcp") coreDeck.testServerTunnelFromUi(profId, id)
+        else if (mode === "real") coreDeck.testServerTunnelFromUi(profId, id)
+        else coreDeck.testServerSpeedFromUi(profId, id)
+    }
+    function testAllLatency() { coreDeck.testAllServerLatenciesFromUi(activeProfileKey()) }
+    function deleteServer(profId, id) {
+        const servers = profilesData[profId].servers
+        const users = instancesData.filter(i => i.activeServerId === id).map(i => i.name)
+        const chains = servers.filter(s => s.hops.indexOf(id) >= 0).map(s => s.name)
+        if (users.length || chains.length) {
+            let why = "This server cannot be deleted yet."
+            if (users.length) why += "\nSelected by instances: " + users.join(", ") + ". Choose another server for them first."
+            if (chains.length) why += "\nHop of chains: " + chains.join(", ") + ". Edit or delete those chains first."
+            infoRequested("Delete Server", why)
+            return
+        }
+        confirmRequested("Delete Server", "Delete " + servers.find(s => s.id === id).name + "?", () => coreDeck.removeServerFromUi(profId, id))
+    }
+    function saveChain(profId, name, hopIds, editingId) { return coreDeck.saveChainFromUi(profId, name, hopIds, editingId) }
+
+    // Profiles
+    function createProfile(name) {
+        const before = coreDeck.profiles.map(p => p.id)
+        coreDeck.addProfileFromUi()
+        const added = coreDeck.profiles.find(p => before.indexOf(p.id) < 0)
+        if (!added) return ""
+        if (name.trim()) coreDeck.renameProfileFromUi(added.id, name.trim())
+        revision++
+        return added.id
+    }
+    function createNewProfile(name, url) {
+        const id = createProfile(name)
+        if (!id) return
+        if (url.trim()) coreDeck.addSubscriptionFromUi(id, name.trim() || "Subscription", url.trim(), 720)
+        revision++
+        selectedProfileManageId = id
+        openProfileId = id
+    }
+    function manualTarget(id) { return id || getActiveInstance().profileId || getProfileKeys()[0] || createProfile("My Servers") }
+    function importText(text, profId) {
+        if (!text.trim()) { infoRequested("Import", "Nothing to import."); return }
+        const id = manualTarget(profId)
+        selectedProfileManageId = id
+        coreDeck.importServers(id, text)
+        revision++
+    }
+    function addServer(profId, proto, name, host, port, settings) {
+        const id = manualTarget(profId)
+        selectedProfileManageId = id
+        const before = loadServers(id).map(s => s.id)
+        coreDeck.addServerFromUi(id, proto, name, host, port, settings)
+        if (favoriteNext) for (const s of loadServers(id)) if (before.indexOf(s.id) < 0) coreDeck.setFavoriteFromUi(id, s.id, true)
+        favoriteNext = false
+        revision++
+    }
+    function importFromClipboard() { clipboardRequested("") }
+    function deleteProfile(id) { coreDeck.removeProfile(id); openProfileId = ""; revision++ }
+    function updateSubscription(id) {
+        const p = profilesData[id]
+        if (p && p.subId) coreDeck.refreshSubscriptionFromUi(id, p.subId)
+        else infoRequested("Subscription", "This profile has no subscription link.")
+    }
+    function saveSubscription(id, url, minutes) {
+        const p = profilesData[id]
+        coreDeck.updateSubscriptionFromUi(id, p.subId, p.subName, url, minutes)
+    }
+
+    readonly property var routingPresets: ({
+        lan: { type: "field", ip: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "fc00::/7"], outboundTag: "direct" },
+        iran: { type: "field", domain: ["domain:ir"], outboundTag: "direct" },
+        ads: { type: "field", domain: ["geosite:category-ads-all"], outboundTag: "block" }
+    })
+    readonly property var v2rayDns: ({"hosts": {"dns.google": ["8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8844"], "dns.alidns.com": ["223.5.5.5", "223.6.6.6", "2400:3200::1", "2400:3200:baba::1"], "one.one.one.one": ["1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001"], "1dot1dot1dot1.cloudflare-dns.com": ["1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001"], "cloudflare-dns.com": ["104.16.249.249", "104.16.248.249", "2606:4700::6810:f8f9", "2606:4700::6810:f9f9"], "dns.cloudflare.com": ["162.159.61.8", "172.64.41.8", "2a06:98c1:52::8", "2803:f800:53::8"], "dot.pub": ["1.12.12.12", "120.53.53.53"], "doh.pub": ["1.12.12.12", "120.53.53.53"], "dns.quad9.net": ["9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"], "dns.yandex.net": ["77.88.8.8", "77.88.8.1", "2a02:6b8::feed:0ff", "2a02:6b8:0:1::feed:0ff"], "dns.sb": ["45.11.45.11", "185.222.222.222", "2a09::", "2a11::"], "dns.umbrella.com": ["208.67.220.220", "208.67.222.222", "2620:119:35::35", "2620:119:53::53"], "dns.sse.cisco.com": ["208.67.220.220", "208.67.222.222", "2620:119:35::35", "2620:119:53::53"], "engage.cloudflareclient.com": ["162.159.192.1", "2606:4700:d0::a29f:c001"]}, "servers": [{"address": "223.5.5.5", "domains": ["full:dns.alidns.com", "full:cloudflare-dns.com"], "skipFallback": true}, {"address": "https://dns.alidns.com/dns-query", "domains": ["domain:alidns.com", "domain:doh.pub", "domain:dot.pub", "domain:360.cn", "domain:onedns.net"], "skipFallback": true, "tag": "direct-dns-1"}, {"address": "https://cloudflare-dns.com/dns-query", "domains": ["geosite:google"], "skipFallback": true}, {"address": "https://dns.alidns.com/dns-query", "domains": ["geosite:private", "geosite:cn"], "skipFallback": true, "tag": "direct-dns-2"}, "https://cloudflare-dns.com/dns-query"], "tag": "dns-module"})
+    readonly property var v2rayRules: ([{"type": "field", "port": "443", "network": "udp", "outboundTag": "block"}, {"type": "field", "outboundTag": "proxy", "domain": ["geosite:google"]}, {"type": "field", "outboundTag": "direct", "ip": ["geoip:private"]}, {"type": "field", "outboundTag": "direct", "domain": ["geosite:private"]}, {"type": "field", "outboundTag": "direct", "ip": ["223.5.5.5", "223.6.6.6", "2400:3200::1", "2400:3200:baba::1", "119.29.29.29", "1.12.12.12", "120.53.53.53", "2402:4e00::", "2402:4e00:1::", "180.76.76.76", "2400:da00::6666", "114.114.114.114", "114.114.115.115", "114.114.114.119", "114.114.115.119", "114.114.114.110", "114.114.115.110", "180.184.1.1", "180.184.2.2", "101.226.4.6", "218.30.118.6", "123.125.81.6", "140.207.198.6", "1.2.4.8", "210.2.4.8", "52.80.66.66", "117.50.22.22", "2400:7fc0:849e:200::4", "2404:c2c0:85d8:901::4", "117.50.10.10", "52.80.52.52", "2400:7fc0:849e:200::8", "2404:c2c0:85d8:901::8", "117.50.60.30", "52.80.60.30"]}, {"type": "field", "outboundTag": "direct", "domain": ["domain:alidns.com", "domain:doh.pub", "domain:dot.pub", "domain:360.cn", "domain:onedns.net"]}, {"type": "field", "outboundTag": "direct", "ip": ["geoip:cn"]}, {"type": "field", "outboundTag": "direct", "domain": ["geosite:cn"]}, {"type": "field", "inboundTag": ["direct-dns-1", "direct-dns-2"], "outboundTag": "direct"}, {"type": "field", "inboundTag": ["dns-module"], "outboundTag": "proxy"}])
+    function routingRules(names) { return names.map(n => routingPresets[n]) }
+    function serverSummary(s) {
+        if (!s) return "No server selected"
+        return s.name + "  •  " + s.proto + "  •  " + (s.hops.length ? s.net : s.addr) + "  •  " + (s.ping >= 0 ? s.ping + " ms" : s.status)
+    }
+
+    function configJson() { return JSON.stringify({ profiles: profilesData }, null, 2) }
+    function clearLogs() { coreDeck.clearLogsFromUi(getActiveInstance().id, "core"); logTick++ }
+    function exportLogsToConsole() { infoRequested("Logs", getFilteredLogs().join("\n")) }
+    function appendLog(id, message) { infoRequested("CoreDeck", message) }
+
+    // Live throughput from the backend counters
+    property string liveTrafficText: "↑ 0 KB/s  ↓ 0 KB/s"
+    property color liveTrafficColor: Theme.textDim
+    property real liveUpMbps: 0
+    property real liveDownMbps: 0
+    property var trafficHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    property var last: null
+    property var speeds: ({})
+    property var upHistory: []
+    property var downHistory: []
+    property Timer trafficTimer: Timer {
+        interval: 1000; running: true; repeat: true
+        onTriggered: {
+            const next = {}
+            let up = 0, down = 0
+            for (const inst of app.instancesData) {
+                const old = app.speeds[inst.id]
+                const u = old ? Math.max(0, inst.up - old.upTotal) / 1048576 : 0
+                const d = old ? Math.max(0, inst.down - old.downTotal) / 1048576 : 0
+                next[inst.id] = { up: u, down: d, upTotal: inst.up, downTotal: inst.down }
+                up += u; down += d
+            }
+            app.speeds = next
+            app.upHistory = app.upHistory.concat([up]).slice(-60)
+            app.downHistory = app.downHistory.concat([down]).slice(-60)
+            if (app.instancesData.some(x => x.running)) { app.statsTick++; app.logTick++ }
+            if (app.progress) app.progress = coreDeck.testProgressFromUi()
+            const i = app.getActiveInstance()
+            const same = app.last && app.last.id === i.id
+            app.liveUpMbps = same ? Math.max(0, i.up - app.last.up) / 1048576 : 0
+            app.liveDownMbps = same ? Math.max(0, i.down - app.last.down) / 1048576 : 0
+            app.last = { id: i.id, up: i.up, down: i.down }
+            app.liveTrafficText = "↑ " + app.liveUpMbps.toFixed(2) + " MB/s  ↓ " + app.liveDownMbps.toFixed(2) + " MB/s"
+            app.liveTrafficColor = i.running ? Theme.success : Theme.textDim
+            app.trafficHistory = app.trafficHistory.slice(1).concat([Math.min(100, app.liveDownMbps * 10)])
+        }
+    }
+}

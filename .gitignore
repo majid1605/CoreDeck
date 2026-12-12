@@ -1,0 +1,71 @@
+# Build directories
+build/
+build-*/
+*.o
+*.a
+*.so
+*.dll
+*.exe
+*.lib
+
+# CMake files
+CMakeCache.txt
+CMakeFiles/
+Makefile
+cmake_install.cmake
+*.ninja
+.ninja_deps
+.ninja_log
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.user
+*.sublime-project
+*.sublime-workspace
+
+# Qt specific
+*.qmlc
+*.jsc
+qrc_*.cpp
+moc_*.cpp
+ui_*.h
+
+# Portable output
+dist/
+CoreDeck-Portable/
+*.AppImage
+*.tar.gz
+*.zip
+
+# Test output
+Testing/
+test-results/
+*.gcda
+*.gcno
+*.gcov
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+
+# Core binaries (managed by Core Manager)
+cores/
+*.xray
+*.sing-box
+
+# Environment files
+.env
+.env.local
+
+# Backup files
+*.bak
+*.backup

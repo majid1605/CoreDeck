@@ -1,0 +1,199 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CoreDeck
+
+RowLayout {
+    id: view
+    visible: App.activeView === "instances"
+    spacing: 16
+    readonly property var inst: App.getActiveInstance()
+    property string profileId: ""
+    property string serverId: ""
+    property string coreName: "Xray"
+    property var rules: []
+    property var opt: ({})
+    function o(k, d) { return opt[k] === undefined ? d : opt[k] }
+    function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
+    readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
+    readonly property var server: servers.find(s => s.id === serverId)
+
+    // The form is a draft: it reloads only on instance change, Apply or Cancel.
+    function load() {
+        const i = App.getActiveInstance()
+        if (!i.id) return
+        profileId = i.profileId; serverId = i.activeServerId; coreName = i.core
+        name.text = i.name; socks.text = i.socksPort; http.text = i.httpPort
+        auto_.checked = i.autoStart; level.currentIndex = i.logLevel
+        try { rules = JSON.parse(i.routingRules) } catch (e) { rules = [] }
+        dns.text = JSON.stringify(JSON.parse(i.dns || "{}"), null, 2)
+        try { opt = JSON.parse(i.options) } catch (e) { opt = {} }
+    }
+    function apply() {
+        const i = App.getActiveInstance()
+        coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), profileId, coreName === "Xray" ? "xray" : "singbox", Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
+        if (!coreDeck.saveRoutingFromUi(i.id, JSON.stringify(rules), dns.text)) return
+        coreDeck.saveOptionsFromUi(i.id, JSON.stringify(opt))
+        if (serverId) coreDeck.selectServerForInstanceFromUi(i.id, serverId)
+        App.revision++
+    }
+    readonly property string instanceId: inst.id
+    onInstanceIdChanged: load()
+    onVisibleChanged: if (visible) load()
+    function has(name) { const p = JSON.stringify(App.routingPresets[name]); return rules.some(r => JSON.stringify(r) === p) }
+    function preset(name, on) {
+        const p = JSON.stringify(App.routingPresets[name])
+        const rest = rules.filter(r => JSON.stringify(r) !== p)
+        rules = on ? rest.concat([App.routingPresets[name]]) : rest
+    }
+
+    ColumnLayout {
+        Layout.alignment: Qt.AlignTop
+        Layout.preferredWidth: 240
+        Layout.maximumWidth: 240
+        ActionButton { text: "+ Add Instance"; variant: "primary"; Layout.fillWidth: true; onClicked: App.newInstanceRequested() }
+        Repeater {
+            model: App.instancesData
+            delegate: ActionButton {
+                required property var modelData
+                Layout.fillWidth: true
+                text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
+                variant: modelData.id === view.inst.id ? "primary" : "secondary"
+                onClicked: App.selectInstance(modelData.id)
+            }
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.alignment: Qt.AlignTop
+        visible: !!view.inst.id
+        spacing: 12
+
+        Card {
+            RowLayout {
+                Text { text: view.inst.name + (view.inst.running ? "  •  Running" : "  •  Stopped"); color: view.inst.running ? Theme.success : Theme.textMain; font.bold: true; font.pixelSize: 16; Layout.fillWidth: true }
+                ActionButton { text: view.inst.running ? "■ Stop" : "▶ Start"; onClicked: App.toggleInstance(view.inst.id) }
+                ActionButton { text: "↻ Restart"; onClicked: App.restartInstance(view.inst.id) }
+                ActionButton { text: "Delete"; variant: "danger"; onClicked: App.deleteInstance(view.inst.id) }
+            }
+        }
+        RowLayout {
+            spacing: 12
+            Card {
+                title: "Instance Settings"
+                Layout.alignment: Qt.AlignTop
+                Label { text: "Name" } TextField { id: name; Layout.fillWidth: true }
+                Label { text: "Profile" }
+                ComboBox {
+                    Layout.fillWidth: true
+                    model: App.getProfileKeys().map(k => ({ id: k, name: App.profilesData[k].name }))
+                    textRole: "name"
+                    currentIndex: App.getProfileKeys().indexOf(view.profileId)
+                    onActivated: { view.profileId = App.getProfileKeys()[currentIndex]; view.serverId = "" }
+                }
+                Label { text: "Core" }
+                RowLayout {
+                    Repeater {
+                        model: ["Xray", "sing-box"]
+                        delegate: ActionButton { required property string modelData; Layout.fillWidth: true; text: modelData; variant: view.coreName === modelData ? "primary" : "secondary"; onClicked: view.coreName = modelData }
+                    }
+                }
+                Label { text: "Log level" }
+                ComboBox { id: level; Layout.fillWidth: true; model: ["Debug", "Info", "Warning", "Error"] }
+            }
+            Card {
+                title: "Ports & Startup"
+                Layout.alignment: Qt.AlignTop
+                Label { text: "SOCKS port" } TextField { id: socks; Layout.fillWidth: true }
+                Label { text: "HTTP port" } TextField { id: http; Layout.fillWidth: true }
+                Switch { id: auto_; text: "Auto start with CoreDeck" }
+            }
+        }
+        Card {
+            title: "Server"
+            Text { text: App.serverSummary(view.server); color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
+            RowLayout {
+                ActionButton { text: "Change Server"; onClicked: picker.open() }
+                ServerPicker { id: picker; servers: view.servers; onPicked: id => view.serverId = id }
+                ActionButton { text: "Edit"; enabled: !!view.server; onClicked: view.server.hops.length ? App.chainEditRequested(view.profileId, view.serverId) : App.serverEditRequested(view.profileId, view.serverId) }
+                ActionButton { text: "Test Latency"; enabled: !!view.server; onClicked: App.testServer(view.profileId, view.serverId, "tcp") }
+                ActionButton { text: "Real Test"; enabled: !!view.server; onClicked: App.testServer(view.profileId, view.serverId, "real") }
+            }
+        }
+        Card {
+            title: "Routing (this instance only)"
+            Switch { text: "LAN / private addresses direct"; checked: view.has("lan"); onToggled: view.preset("lan", checked) }
+            Switch { text: ".ir domains direct"; checked: view.has("iran"); onToggled: view.preset("iran", checked) }
+            Switch { text: "Block ads (Xray only, needs geosite.dat)"; checked: view.has("ads"); onToggled: view.preset("ads", checked) }
+            Repeater {
+                model: view.rules
+                delegate: RowLayout {
+                    required property var modelData
+                    required property int index
+                    Text { Layout.fillWidth: true; elide: Text.ElideRight; color: Theme.textMuted; text: (modelData.outboundTag || "?") + " ← " + (modelData.domain || []).concat(modelData.ip || []).join(", ") }
+                    ActionButton { text: "✕"; onClicked: view.rules = view.rules.filter((r, i) => i !== index) }
+                }
+            }
+            RowLayout {
+                TextField { id: ruleText; Layout.fillWidth: true; placeholderText: "domain:example.com, full:a.com, 1.2.3.0/24" }
+                ComboBox { id: target; model: ["direct", "proxy", "block"] }
+                ActionButton {
+                    text: "Add Rule"
+                    onClicked: {
+                        const items = ruleText.text.split(",").map(s => s.trim()).filter(s => s)
+                        const isIp = s => s.startsWith("geoip:") || /^[0-9.\/]+$/.test(s) || /^[0-9a-f]*:[0-9a-f:]+(\/\d+)?$/i.test(s)
+                        const add = []
+                        const ips = items.filter(isIp), domains = items.filter(s => !isIp(s))
+                        if (domains.length) add.push({ type: "field", domain: domains, outboundTag: target.currentText })
+                        if (ips.length) add.push({ type: "field", ip: ips, outboundTag: target.currentText })
+                        view.rules = view.rules.concat(add); ruleText.text = ""
+                    }
+                }
+            }
+            RowLayout {
+                ActionButton { text: "Preset: v2rayN rules"; onClicked: view.rules = App.v2rayRules.slice() }
+                ActionButton { text: "Clear rules"; onClicked: view.rules = [] }
+                ActionButton { text: "Rules → JSON"; onClicked: ruleJson.text = JSON.stringify(view.rules, null, 2) }
+                ActionButton { text: "JSON → Rules"; onClicked: { try { const r = JSON.parse(ruleJson.text); if (Array.isArray(r)) view.rules = r } catch (e) { App.infoRequested("Routing", "Invalid JSON: " + e.message) } } }
+            }
+            ScrollView { Layout.fillWidth: true; Layout.preferredHeight: 120; TextArea { id: ruleJson; font.family: "monospace"; placeholderText: "Raw routing rules (port, network, domain, ip, inboundTag, outboundTag)" } }
+        }
+        Card {
+            title: "DNS (hosts and servers)"
+            RowLayout {
+                ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
+                ActionButton { text: "Preset: simple"; onClicked: dns.text = JSON.stringify({ servers: ["1.1.1.1", "8.8.8.8"] }, null, 2) }
+            }
+            ScrollView { Layout.fillWidth: true; Layout.preferredHeight: 180; TextArea { id: dns; font.family: "monospace" } }
+        }
+        Card {
+            title: "Inbound, mux and system"
+            Label { text: "Listen address (0.0.0.0 shares with the LAN)" }
+            TextField { Layout.fillWidth: true; text: view.o("listen", "127.0.0.1"); onTextEdited: view.put("listen", text) }
+            RowLayout {
+                TextField { Layout.fillWidth: true; placeholderText: "Proxy user (optional)"; text: view.o("user", ""); onTextEdited: view.put("user", text) }
+                TextField { Layout.fillWidth: true; placeholderText: "Proxy password"; echoMode: TextInput.Password; text: view.o("pass", ""); onTextEdited: view.put("pass", text) }
+            }
+            Switch { text: "UDP"; checked: view.o("udp", true); onToggled: view.put("udp", checked) }
+            Switch { text: "Sniffing"; checked: view.o("sniffing", true); onToggled: view.put("sniffing", checked) }
+            Switch { text: "Sniffing for routing only"; checked: view.o("routeOnly", false); onToggled: view.put("routeOnly", checked) }
+            Switch { text: "Mux (Xray)"; checked: view.o("mux", false); onToggled: view.put("mux", checked) }
+            Switch { text: "TUN mode (sing-box core, needs cap_net_admin)"; checked: view.o("tun", false); onToggled: view.put("tun", checked) }
+            RowLayout {
+                Label { text: "Domain strategy" }
+                ComboBox { model: ["AsIs", "IPIfNonMatch", "IPOnDemand"]; currentIndex: model.indexOf(view.o("domainStrategy", "AsIs")); onActivated: view.put("domainStrategy", currentText) }
+            }
+            RowLayout {
+                ActionButton { text: "Set as System Proxy"; onClicked: App.infoRequested("System proxy", fileReader.setSystemProxy(view.inst.socksPort, view.inst.httpPort)) }
+                ActionButton { text: "System Proxy Off"; onClicked: App.infoRequested("System proxy", fileReader.setSystemProxy(0)) }
+            }
+        }
+        RowLayout {
+            ActionButton { text: "Edit Config File"; onClicked: App.activeView = "config" }
+            Item { Layout.fillWidth: true }
+            ActionButton { text: "Cancel"; onClicked: view.load() }
+            ActionButton { text: "Apply"; variant: "primary"; onClicked: view.apply() }
+        }
+    }
+}

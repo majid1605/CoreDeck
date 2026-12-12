@@ -1,0 +1,89 @@
+# Finalize the portable tree after Qt's runtime deployment has completed.
+set(_portable_root "${CMAKE_INSTALL_PREFIX}")
+file(MAKE_DIRECTORY
+    "${_portable_root}/cores"
+    "${_portable_root}/data/instances"
+    "${_portable_root}/data/backups"
+    "${_portable_root}/data/settings"
+    "${_portable_root}/licenses"
+)
+
+# Qt plugins can be deployed under plugins/, bin/, or lib/qt6/plugins/
+# depending on the Qt SDK and distribution packaging layout.
+set(_plugin_roots
+    "${_portable_root}/plugins"
+    "${_portable_root}/bin"
+    "${_portable_root}/lib/qt6/plugins"
+)
+set(_plugin_root "")
+foreach(_candidate IN LISTS _plugin_roots)
+    if(WIN32)
+        set(_platform_plugin "${_candidate}/platforms/qwindows.dll")
+    else()
+        set(_platform_plugin "${_candidate}/platforms/libqxcb.so")
+    endif()
+    if(EXISTS "${_platform_plugin}")
+        set(_plugin_root "${_candidate}")
+        break()
+    endif()
+endforeach()
+
+# Keep qt.conf aligned with the actual deployment location. Prefix is relative
+# to bin/coredeck, so all plugin paths below are relative to the portable root.
+if(_plugin_root)
+    file(RELATIVE_PATH _plugin_relative "${_portable_root}" "${_plugin_root}")
+else()
+    set(_plugin_relative "lib/qt6/plugins")
+endif()
+file(WRITE "${_portable_root}/bin/qt.conf"
+    "[Paths]\nPrefix=..\nPlugins=${_plugin_relative}\nQmlImports=qml\n")
+
+set(_xray_source [==[@COREDECK_XRAY_EXECUTABLE@]==])
+set(_xray_license [==[@COREDECK_XRAY_LICENSE@]==])
+if(_xray_source AND EXISTS "${_xray_source}" AND NOT IS_DIRECTORY "${_xray_source}")
+    if(WIN32)
+        set(_xray_name "xray.exe")
+    else()
+        set(_xray_name "xray")
+    endif()
+    file(COPY_FILE "${_xray_source}" "${_portable_root}/cores/${_xray_name}" ONLY_IF_DIFFERENT)
+    if(UNIX)
+        file(CHMOD "${_portable_root}/cores/${_xray_name}"
+            PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+    endif()
+    get_filename_component(_xray_dir "${_xray_source}" DIRECTORY)
+    foreach(_data_file geoip.dat geosite.dat)
+        if(EXISTS "${_xray_dir}/${_data_file}")
+            file(COPY_FILE "${_xray_dir}/${_data_file}" "${_portable_root}/cores/${_data_file}" ONLY_IF_DIFFERENT)
+        endif()
+    endforeach()
+    if(_xray_license AND EXISTS "${_xray_license}")
+        file(COPY_FILE "${_xray_license}" "${_portable_root}/licenses/Xray-LICENSE.txt" ONLY_IF_DIFFERENT)
+    endif()
+endif()
+
+if(WIN32)
+    file(WRITE "${_portable_root}/CoreDeck.cmd" [=[
+@echo off
+setlocal
+set "COREDECK_PORTABLE_DATA_DIR=%~dp0data"
+if exist "%~dp0cores\xray.exe" set "COREDECK_XRAY_PATH=%~dp0cores\xray.exe"
+"%~dp0bin\coredeck.exe" %*
+exit /b %errorlevel%
+]=])
+else()
+    file(WRITE "${_portable_root}/CoreDeck" [=[
+#!/bin/sh
+set -eu
+HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+export COREDECK_PORTABLE_DATA_DIR="$HERE/data"
+if [ -x "$HERE/cores/xray" ]; then
+    export COREDECK_XRAY_PATH="$HERE/cores/xray"
+fi
+# Portable bundles intentionally use XWayland for consistent plugin deployment.
+export QT_QPA_PLATFORM=xcb
+exec "$HERE/bin/coredeck" "$@"
+]=])
+    file(CHMOD "${_portable_root}/CoreDeck"
+        PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+endif()
