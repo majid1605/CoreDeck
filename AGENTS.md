@@ -23,6 +23,7 @@ CoreDeck/
 │   └── FinalizePortable.cmake.in  # Portable bundle finalization
 ├── docs/                       # All documentation and design references
 │   ├── REPOSITORY_STRUCTURE.md # Final repository structure (source of truth)
+│   ├── UI_SPECIFICATION.md     # Single canonical description of current QML UI
 │   ├── architecture/           # Architecture and design decisions
 │   │   ├── ARCHITECTURE.md
 │   │   ├── DECISIONS.md
@@ -33,17 +34,9 @@ CoreDeck/
 │   │   ├── QML-MENU-SYSTEM.md
 │   │   ├── ROADMAP.md
 │   │   ├── SERVER_TESTING.md
-│   │   ├── TASKS.md
-│   │   ├── UI_IMPLEMENTATION_SPEC.md
-│   │   └── UI_REDESIGN_TASKS.md
+│   │   └── TASKS.md
 │   ├── cores/                  # Core binary documentation
 │   │   └── EXTERNAL-CORES.md   # Manual Xray/sing-box installation
-│   ├── design-reference/       # Authoritative UI design references
-│   │   ├── CoreDeck-Implementation-Spec.md  # Full implementation prompt
-│   │   ├── DESIGN_SOURCE_OF_TRUTH.md        # Binding design specification
-│   │   ├── html/                # 18 HTML prototypes + _runtime/
-│   │   ├── artboards/           # PNG artboards (pending import)
-│   │   └── source/              # Original design source (canvas.json)
 │   └── packaging/              # Portable packaging documentation
 │       ├── README-PORTABLE.txt # Portable usage notes
 │       └── portable.mode       # Portable mode marker
@@ -61,23 +54,12 @@ CoreDeck/
 │   │   └── dashboard_layout.h
 │   │   └── qml/                # QML module (CoreDeck)
 │   │       ├── Main.qml
-│   │       ├── AppShell.qml
-│   │       ├── Sidebar.qml
-│   │       ├── NavItem.qml
-│   │       ├── Theme.qml
-│   │       ├── ChainBuilderDialog.qml
-│   │       ├── CoreDeckMenu.qml
-│   │       ├── CoreDeckMenuItem.qml
-│   │       ├── CoreDeckMenuSeparator.qml
-│   │       ├── CoreDeckSubmenu.qml
-│   │       ├── ImportServersDialog.qml
-│   │       ├── InstanceCard.qml
-│   │       ├── InstanceContextMenu.qml
-│   │       ├── LocalHopDialog.qml
-│   │       ├── ServerEditorDialog.qml
-│   │       ├── pages/          # Page components (qmldir + 9 pages)
-│   │       ├── components/     # Reusable components (qmldir + 27 components)
-│   │       └── dialogs/        # Dialog components (qmldir + 2 dialogs)
+│   │       ├── state/          # App.qml UI state/backend adapter
+│   │       ├── theme/          # Theme.qml color/theme singleton
+│   │       ├── layout/         # Sidebar and status bar
+│   │       ├── views/          # Dashboard, Profiles, Instances, Logs, etc.
+│   │       ├── components/     # Shared cards, buttons, badges and tables
+│   │       └── dialogs/        # Server, Chain, Instance and information dialogs
 │   └── tests/                  # All automated test source
 │       ├── unit/               # Unit tests (20 tests)
 │       ├── integration/        # Integration tests (2 tests)
