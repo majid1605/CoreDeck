@@ -169,4 +169,113 @@ Completely replace the GitHub repository `git@github.com:majid1605/CoreDeck.git`
 - Repository history rewritten (force push) as required for complete replacement
 
 ---
-*End of task report. Subsequent agents must append their reports below this line.*
+
+## 2026-12-12 — Post-Replacement Changes Review (Agent: Nvidia)
+
+### Summary of Changes Since Last Analysis (commit `4203dc3` → `5fbe741`)
+
+Six commits have been made since the repository replacement, introducing significant structural changes:
+
+### Major Changes
+
+#### 1. **Removed Legacy Design References** (5,271 lines deleted)
+- Deleted entire `docs/design-reference/html/` directory (18 React HTML prototypes + runtime)
+- Deleted `docs/design-reference/pic/` (8 PNG artboards/screenshots)
+- Deleted `docs/design-reference/artboards/`, `docs/design-reference/source/`
+- Deleted `docs/design-reference/CoreDeck-Implementation-Spec.md` and `DESIGN_SOURCE_OF_TRUTH.md`
+- **Rationale**: Per updated AGENTS.md, these are now obsolete; the QML source in `src/ui/qml/` is the implementation source of truth.
+
+#### 2. **Added `docs/UI_SPECIFICATION.md`** (261 lines)
+- New canonical UI reference document describing current QML implementation
+- Covers: shell/layout, navigation, color system, typography, shared components, screen descriptions, dialogs, interaction rules
+- Documents known implementation gaps (non-centralized typography/spacing, fixed sidebar, App.qml business logic, God Class ApplicationController)
+- Includes acceptance checklist for UI changes
+
+#### 3. **CI/CD Workflows Added** (`.github/workflows/`)
+- **portable-linux.yml**: Ubuntu 24.04, Qt 6.8.3, builds portable tar.gz artifact
+- **portable-windows.yml**: Windows 2022 MSVC, Qt 6.8.3, builds portable ZIP artifact
+- Both run CTest suite with offscreen QML platform, include portable layout/launch verification
+- Concurrency control, 40-minute timeout, 14-day artifact retention
+
+#### 4. **CMake & Build System Improvements**
+- Added `COREDECK_BUILD_PORTABLE` option (default ON) controlling portable directory assembly
+- Added Qt deployment via `qt_generate_deploy_qml_app_script` + `FinalizePortable.cmake.in`
+- Added install targets for binary, LICENSE, portable README/mode files
+- Enabled `QTP0004` policy for Qt ≥ 6.8 (qmldir redirects)
+- Added `QOffscreenIntegrationPlugin` for CI offscreen testing
+- CMakePresets.json: version 6.8.3, portable build configuration
+
+#### 5. **QML & ApplicationController Updates**
+- **New signal**: `proxyFetchFinished(requestId, ok, status, body)` in ApplicationController
+- **New invokable**: `fetchThroughInstance(requestId, instanceId, url, headersJson)` — HTTP GET through instance SOCKS5
+- **New invokable**: `timeInZone(ianaZone)` — timezone helper
+- **New QML dialog**: `ApiResultDialog.qml` — displays API response fields with filtering, security highlights
+- **App.qml** expanded with:
+  - Exit IP checking via geojs.io/ipinfo.io through instance proxy (auto-refresh timer)
+  - Custom IP API support with field flattening
+  - Busy-state tracking for server tests (TCP/Real/Speed) with auto-clear timers
+  - Enhanced server model includes `host`, `port`, `tcp`, `real`, `speed` fields
+- **InstanceManagerView.qml**: +60 lines (routing/DNS editors, inbound/mux/domain strategy controls)
+- **SettingsView.qml**: Minor updates
+- **ChainDialog.qml**: +126 lines (improved chain editing)
+- **NewInstanceDialog.qml**: +17 lines
+- **ServerPicker.qml**: +43 lines
+- **Sidebar.qml**: +18 lines
+
+#### 6. **Test Infrastructure**
+- **New test**: `portable_layout` (verify_portable_layout.cmake) — verifies QtQuick.Controls deployment
+- **New test**: `portable_qml_launch` (verify_portable_launch.cmake) — smoke test portable QML startup
+- Both currently **FAIL** in local environment (QtQuick.Controls not deployed in test build)
+- Core unit/integration tests: **22/22 PASS** in both Release and Debug
+
+### Current Test Results
+
+| Configuration | Total Tests | Passed | Failed | Notes |
+|---------------|-------------|--------|--------|-------|
+| Release | 24 | 22 | 2 | portable_layout, portable_qml_launch fail (Qt deployment issue) |
+| Debug | 24 | 22 | 2 | Same failures |
+| Core tests (unit/integration) | 22 | 22 | 0 | All pass |
+
+### File Count Changes
+- **Added**: 15 files (2 workflows, UI_SPECIFICATION.md, ApiResultDialog.qml, 2 test fixtures, verify scripts)
+- **Removed**: ~60 files (all design-reference HTML/pic/artboards/source, CoreDeck-Implementation-Spec.md, DESIGN_SOURCE_OF_TRUTH.md)
+- **Modified**: ~25 files (CMakeLists.txt ×2, AGENTS.md, README.md, application_controller.h/cpp, main.cpp, App.qml, multiple QML views/dialogs)
+
+### Architecture Assessment Update
+
+| Dimension | Previous | Current | Change |
+|-----------|----------|---------|--------|
+| Feature Completeness | 85% | 88% | +3% (exit IP check, API fetch, improved chain dialog) |
+| Code Quality / Maintainability | 35% | 35% | No change (God Class, QML logic still present) |
+| Test Coverage | 60% | 65% | +5% (CI workflows, portable tests added but failing) |
+| Portability | 70% | 75% | +5% (CI for Linux/Win portable, patchelf handling) |
+| Documentation | 80% | 85% | +5% (UI_SPECIFICATION.md replaces design refs) |
+
+### Outstanding Issues (Carried Forward + New)
+
+| # | Severity | Issue |
+|---|----------|-------|
+| 1 | 🔴 Critical | ApplicationController God Class (now 474 lines, 341 Q_INVOKABLE) |
+| 2 | 🔴 Critical | Business logic in App.qml (now 367 lines, includes exit IP checking, API flattening, busy tracking) |
+| 3 | 🔴 Critical | Duplicate `*FromUi()` APIs unchanged |
+| 4 | 🔴 Critical | Iran-hardcoded DNS/Routing presets still in App.qml |
+| 5 | 🔴 Critical | System Tray via Qt.labs.platform only |
+| 6 | 🟠 High | Portable layout/launch tests failing (QtQuick.Controls deployment) |
+| 7 | 🟠 High | ARM/Apple Silicon support missing in CoreReleaseManager |
+| 8 | 🟠 High | NaiveProxy runtime check missing |
+| 9 | 🟡 Medium | No typography/spacing/radius token centralization |
+| 10 | 🟡 Medium | Sidebar fixed-width, no responsive collapse |
+
+### Verification of Latest Commit
+
+- **Latest commit**: `5fbe741` ("Correct Qt installation inputs for CI")
+- **Branch**: `master` only
+- **Remote**: `github-majid:majid1605/CoreDeck.git` (SSH)
+- **Build**: Release & Debug both compile successfully
+- **Core tests**: 22/22 pass
+- **Portable directory**: Assembles at `build/release/dist/CoreDeck-Portable/` with bin/, lib/, qml/, plugins/, cores/, data/, licenses/
+- **Main binary**: Launches successfully (tested with 5-second timeout)
+
+---
+
+*End of review. Subsequent agents must append their reports below this line.*
