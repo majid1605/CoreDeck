@@ -17,7 +17,8 @@ endif()
 set(_runtime_environment
     "QT_QPA_PLATFORM=offscreen"
     "QT_QUICK_BACKEND=software"
-    "QT_PLUGIN_PATH=${PORTABLE_DIR}/plugins"
+    "QT_FORCE_STDERR_LOGGING=1"
+    "QT_PLUGIN_PATH=${PORTABLE_DIR}/lib/qt6/plugins"
     "QML2_IMPORT_PATH=${PORTABLE_DIR}/qml"
     "QML_IMPORT_PATH=${PORTABLE_DIR}/qml"
     "COREDECK_PORTABLE_DATA_DIR=${PORTABLE_DIR}/data"

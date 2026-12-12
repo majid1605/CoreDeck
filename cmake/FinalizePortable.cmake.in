@@ -62,6 +62,38 @@ if(_xray_source AND EXISTS "${_xray_source}" AND NOT IS_DIRECTORY "${_xray_sourc
     endif()
 endif()
 
+# Copy Qt QML modules to the portable root qml/ directory so that
+# QmlImports=qml in qt.conf finds them. Qt's deployment puts them under
+# lib/qt6/qml/ but the portable layout expects them at qml/.
+file(COPY "${_portable_root}/lib/qt6/qml"
+    DESTINATION "${_portable_root}"
+    FILES_MATCHING
+    PATTERN "*.qml"
+    PATTERN "qmldir"
+    PATTERN "*.so"
+    PATTERN "*.dll"
+)
+
+# Ensure required Qt plugins are deployed under lib/qt6/plugins/
+# (the Plugins path in qt.conf). qt_import_plugins may not generate the
+# plugins.cmake file reliably; explicitly copy critical plugins from the
+# Qt installation.
+set(_qt_plugins_src "@COREDECK_QT_PLUGINS_DIR@")
+if(EXISTS "${_qt_plugins_src}")
+    # Offscreen platform plugin for headless CI testing
+    if(NOT WIN32)
+        file(MAKE_DIRECTORY "${_portable_root}/lib/qt6/plugins/platforms")
+        file(COPY_FILE "${_qt_plugins_src}/platforms/libqoffscreen.so"
+            "${_portable_root}/lib/qt6/plugins/platforms/libqoffscreen.so"
+            ONLY_IF_DIFFERENT)
+    endif()
+    # SQLite driver plugin for database access
+    file(MAKE_DIRECTORY "${_portable_root}/lib/qt6/plugins/sqldrivers")
+    file(COPY_FILE "${_qt_plugins_src}/sqldrivers/libqsqlite.so"
+        "${_portable_root}/lib/qt6/plugins/sqldrivers/libqsqlite.so"
+        ONLY_IF_DIFFERENT)
+endif()
+
 if(WIN32)
     file(WRITE "${_portable_root}/CoreDeck.cmd" [=[
 @echo off

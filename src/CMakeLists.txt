@@ -211,6 +211,21 @@ qt_generate_deploy_qml_app_script(
 install(SCRIPT "${coredeck_qml_deploy_script}")
 
 # Add the portable launcher and isolated data directories after Qt deployment.
+# Qt6_DIR is typically <prefix>/lib/cmake/Qt6.
+# - System Qt (Debian/Ubuntu): plugins at <prefix>/lib/qt6/plugins
+#   = <Qt6_DIR>/../../../lib/qt6/plugins
+# - Qt SDK: plugins at <prefix>/plugins
+#   = <Qt6_DIR>/../../../plugins
+get_filename_component(_qt_plugins_candidate1 "${Qt6_DIR}/../../../lib/qt6/plugins" ABSOLUTE)
+get_filename_component(_qt_plugins_candidate2 "${Qt6_DIR}/../../../plugins" ABSOLUTE)
+if(EXISTS "${_qt_plugins_candidate1}")
+    set(COREDECK_QT_PLUGINS_DIR "${_qt_plugins_candidate1}")
+elseif(EXISTS "${_qt_plugins_candidate2}")
+    set(COREDECK_QT_PLUGINS_DIR "${_qt_plugins_candidate2}")
+else()
+    message(WARNING "Could not find Qt plugins directory. Tried: ${_qt_plugins_candidate1} and ${_qt_plugins_candidate2}")
+    set(COREDECK_QT_PLUGINS_DIR "${_qt_plugins_candidate1}")
+endif()
 configure_file(
     "${PROJECT_SOURCE_DIR}/cmake/FinalizePortable.cmake.in"
     "${CMAKE_CURRENT_BINARY_DIR}/FinalizePortable.cmake"
