@@ -278,4 +278,50 @@ Six commits have been made since the repository replacement, introducing signifi
 
 ---
 
-*End of review. Subsequent agents must append their reports below this line.*
+## 2026-12-12 — Bug-Fix Plan Agreement (Agent: Nvidia)
+
+### Agreed Approach & Priorities
+
+**Strategy**: **Fix bugs first, then incremental refactor**. Do not decompose ApplicationController/App.qml upfront — extract logic to C++ only when touching it for a bug fix.
+
+**Two additional bugs from Report #2 added to scope**:
+1. **Non-atomic Instance creation** — partial Instance left on failure
+2. **TCP vs Real test conflation** — `testServer` in App.qml mixes modes; need clean separation
+
+### 6-Phase Plan (Approved)
+
+| Phase | Focus | Status |
+|-------|-------|--------|
+| **0** | CI: Fix Portable Windows workflow + CMake Qt 6.4 compat | 🟡 Next |
+| **1** | Data loss: Manual config save, Backup/Restore working | ⏳ |
+| **2** | Subscription: Preserve server IDs on update, allow duplicate names, real error reporting | ⏳ |
+| **3** | Config gen: WS/TLS in sing-box, VMess editing, allowInsecure, fingerprint in Xray | ⏳ |
+| **4** | Broken features: AutoStart, Start All, Sub auto-update, sing-box stats, speed chart, CPU column, Core path, TCP test, **atomic Instance create** | ⏳ |
+| **5** | Stability: Core install without UI freeze, crash recovery, error dialog stacking | ⏳ |
+| **6** | Gradual refactor: Start with Instance & Traffic controllers | ⏳ (after 0–5) |
+
+> Phase 4 is dense; may split "charts/CPU/sing-box stats" to Phase 5 if needed.
+
+### Working Method
+
+- **Patch-per-commit** — each fix + its test delivered as patch for review before push
+- Base: current master (`126767e` → `5fbe741`)
+- No force push, no history rewrite, no cherry-pick
+- Build + test after each phase; report results
+- Windows validated only via GitHub Actions (local Linux only)
+
+### Profile ↔ Instance Sharing
+
+**Decision**: **Yes, multiple Instances can share one Profile**.  
+Current code enforces 1:1 (unique index in DB + UI checks).  
+**Schema/Repository change** will be done in **Phase 1 or 2** (near Backup/Subscription work). Until then, 1:1 restriction remains.
+
+### Scope Guardrails
+
+- No existing capability disabled/broken
+- Fixes address reported bugs + the two additions
+- Refactor only code touched during bug fixes
+
+---
+
+*End of agreement. Next: Phase 0 patch (CI Portable Windows + Qt 6.4 CMake fix).*
