@@ -39,5 +39,8 @@ if(POLICY QTP0008)
 endif()
 qt_standard_project_setup()
 
+# Enable testing
+enable_testing()
+
 # Add source subdirectory (defines coredeck_domain library and coredeck executable)
 add_subdirectory(src)

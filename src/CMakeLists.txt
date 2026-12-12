@@ -175,3 +175,8 @@ endforeach()
 if(_coredeck_runtime_plugins)
     qt_import_plugins(coredeck INCLUDE ${_coredeck_runtime_plugins})
 endif()
+
+# Tests
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
