@@ -42,7 +42,7 @@ int main(int argc, char* argv[]) {
     qInfo() << "Context property set";
 
     engine.rootContext()->setContextProperty("fileReader", &fileReader);
-    const QUrl url(QStringLiteral("qrc:/CoreDeck/qml/Main.qml"));
+    const QUrl url(QStringLiteral("qrc:/CoreDeck/ui/qml/Main.qml"));
     qInfo() << "Loading QML from:" << url;
     engine.load(url);
     qInfo() << "Engine load returned, root objects count:" << engine.rootObjects().size();

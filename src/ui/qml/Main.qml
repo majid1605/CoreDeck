@@ -39,7 +39,7 @@ ApplicationWindow {
     Platform.SystemTrayIcon {
         id: tray
         visible: true
-        icon.source: "qrc:/CoreDeck/qml/tray.png"
+        icon.source: "qrc:/CoreDeck/ui/qml/tray.png"
         tooltip: "CoreDeck"
         onActivated: window.restore()
         menu: Platform.Menu {
