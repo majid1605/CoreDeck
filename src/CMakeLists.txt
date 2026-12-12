@@ -169,6 +169,7 @@ foreach(_plugin_target
     Qt6::QXcbIntegrationPlugin
     Qt6::QWaylandIntegrationPlugin
     Qt6::QWaylandXdgShellIntegrationPlugin
+    Qt6::QOffscreenIntegrationPlugin
 )
     if(TARGET ${_plugin_target})
         list(APPEND _coredeck_runtime_plugins ${_plugin_target})
@@ -176,4 +177,41 @@ foreach(_plugin_target
 endforeach()
 if(_coredeck_runtime_plugins)
     qt_import_plugins(coredeck INCLUDE ${_coredeck_runtime_plugins})
+endif()
+
+# Install the QML application into the standard Qt deployment layout.
+include(GNUInstallDirs)
+install(TARGETS coredeck
+    BUNDLE DESTINATION .
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
+    DESTINATION licenses
+    RENAME CoreDeck-LICENSE.txt
+)
+install(FILES
+    "${PROJECT_SOURCE_DIR}/docs/packaging/README-PORTABLE.txt"
+    "${PROJECT_SOURCE_DIR}/docs/packaging/portable.mode"
+    DESTINATION .
+)
+
+# Deploy Qt runtime libraries, platform plugins, and imported QML modules
+# (including QtQuick.Controls).
+qt_generate_deploy_qml_app_script(
+    TARGET coredeck
+    OUTPUT_SCRIPT coredeck_qml_deploy_script
+    NO_UNSUPPORTED_PLATFORM_ERROR
+)
+install(SCRIPT "${coredeck_qml_deploy_script}")
+
+# Add the portable launcher and isolated data directories after Qt deployment.
+configure_file(
+    "${PROJECT_SOURCE_DIR}/cmake/FinalizePortable.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/FinalizePortable.cmake"
+    @ONLY
+)
+install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/FinalizePortable.cmake")
+
+if(BUILD_TESTING)
+    add_subdirectory(tests)
 endif()

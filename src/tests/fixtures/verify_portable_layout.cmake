@@ -27,6 +27,10 @@ if(WIN32)
         "${PORTABLE_DIR}/bin/platforms/qwindows.dll"
         "${PORTABLE_DIR}/bin/platforms/qwindowsd.dll"
     )
+    set(_offscreen_plugin_candidates
+        "${PORTABLE_DIR}/plugins/platforms/qoffscreen.dll"
+        "${PORTABLE_DIR}/bin/platforms/qoffscreen.dll"
+    )
     set(_sqlite_plugin_candidates
         "${PORTABLE_DIR}/plugins/sqldrivers/qsqlite.dll"
         "${PORTABLE_DIR}/plugins/sqldrivers/qsqlited.dll"
@@ -46,6 +50,11 @@ else()
         "${PORTABLE_DIR}/lib/qt6/plugins/platforms/libqxcb.so"
         "${PORTABLE_DIR}/lib/qt6/plugins/platforms/libqwayland-egl.so"
         "${PORTABLE_DIR}/lib/qt6/plugins/platforms/libqwayland-generic.so"
+    )
+    set(_offscreen_plugin_candidates
+        "${PORTABLE_DIR}/plugins/platforms/libqoffscreen.so"
+        "${PORTABLE_DIR}/bin/platforms/libqoffscreen.so"
+        "${PORTABLE_DIR}/lib/qt6/plugins/platforms/libqoffscreen.so"
     )
     set(_sqlite_plugin_candidates
         "${PORTABLE_DIR}/plugins/sqldrivers/libqsqlite.so"
@@ -126,6 +135,17 @@ foreach(_plugin IN LISTS _plugin_patterns)
 endforeach()
 if(NOT _plugin_found)
     message(FATAL_ERROR "No Qt platform plugin was deployed into the portable tree.")
+endif()
+
+set(_offscreen_found FALSE)
+foreach(_offscreen IN LISTS _offscreen_plugin_candidates)
+    if(EXISTS "${_offscreen}")
+        set(_offscreen_found TRUE)
+        break()
+    endif()
+endforeach()
+if(NOT _offscreen_found)
+    message(FATAL_ERROR "Qt offscreen platform plugin was not deployed; the portable QML startup test cannot run headlessly.")
 endif()
 
 if(WIN32)

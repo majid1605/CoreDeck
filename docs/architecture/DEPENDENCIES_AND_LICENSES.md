@@ -2,32 +2,40 @@
 
 ## CoreDeck source
 
-CoreDeck is an independent clean-start implementation. No source code or assets from another desktop proxy client are imported.
+CoreDeck is distributed under the MIT License. See the repository-root
+LICENSE file for the complete terms.
 
-**The license for CoreDeck's own source code has not yet been selected.** Until a license is added to the repository, do not assume that the project grants permission to redistribute or modify CoreDeck source.
+## Runtime dependencies
 
-## Runtime dependency
+### Xray-core and sing-box
 
-### Xray-core
-
-- Pinned portable-build version: **v26.11.9**
-- Upstream: https://github.com/XTLS/Xray-core/tree/v26.11.9
-- License: **Mozilla Public License 2.0 (MPL-2.0)**
-- The portable Linux AppImage and Windows ZIP workflows download the official release archive, verify its SHA-256 checksum, and include the Xray executable and its license notice.
-- The Xray binary is not modified by CoreDeck.
-- The workflows retain the upstream license text in the generated portable package.
+- Xray and sing-box are optional external runtime dependencies.
+- Neither core is downloaded or bundled by default during configure, build, CI,
+  or portable packaging.
+- Users can install a core separately, place it in the portable cores/
+  directory, add it to PATH, or select its executable in Tools > Core Manager.
+- CoreDeck does not redistribute either core as part of its default artifacts.
 
 ## Build dependencies
 
-- Qt 6 Widgets, SQL, Network, and Test modules.
 - CMake 3.21 or newer.
-- C++20 compiler (GCC or MSVC).
-- Ninja is used by CI.
+- C++20 compiler (GCC 11+, Clang 13+, or MSVC 2022).
+- Qt 6.4 or newer: Core, Gui, Sql, Network, Quick, Qml, QuickControls2,
+  and QuickDialogs2.
+- Qt Test is required when BUILD_TESTING=ON (the default).
+- Ninja is used by the documented Linux and local preset builds.
+- patchelf is recommended on Linux for Qt ELF runtime deployment.
 
-Qt is dynamically deployed in the portable artifacts. Before public redistribution, review the applicable Qt licensing terms for the exact Qt build and deployment method. This document is a dependency inventory, not legal advice.
+The Linux and Windows CI workflows build the application, run CTest, verify
+portable deployment (including the QtQuick.Controls QML plugin), and upload
+platform-specific portable archives. Qt is dynamically deployed in those
+archives. Before public redistribution, review the applicable Qt licensing
+terms for the exact Qt build and deployment method. This document is a
+dependency inventory, not legal advice.
 
 ## Supply-chain controls
 
-- CI pins the Xray release version.
-- CI verifies the downloaded Linux and Windows Xray archives against their published SHA-256 digests before using them.
-- No Xray source code is copied into the CoreDeck source tree.
+- No third-party proxy-core executable is included in source control.
+- The CI workflows do not download Xray or sing-box.
+- Core binaries are obtained and managed separately by the user or through
+  CoreDeck's explicit in-app Core Manager action.

@@ -4,7 +4,7 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 
 ## Implemented
 
-- C++20 backend, Qt 6.8+ Quick/QML presentation (Qt Widgets retained only for native integration), CMake and SQLite persistence.
+- C++20 backend, Qt 6.4+ Quick/QML presentation (QML-only UI; no Qt Widgets dependency), CMake and SQLite persistence.
 - Multiple Instances with independent ports, Start/Stop/Restart and Start All/Stop All.
 - Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS and NaiveProxy), per-Profile server lists, direct-server JSON clipboard copy/paste, and standalone Profile archives. Routed servers and Proxy Chains use dependency-aware archives; Profile archives include all server dependencies, omit subscription sources, and import managed server entries as manual servers.
 - HTTP(S) subscription add/edit/remove, refresh, automatic interval refresh, and transactional server replacement.
@@ -19,35 +19,34 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 
 ## UI
 
-The QML UI lives in `src/ui/qml/` (`theme`, `state`, `components`, `layout`, `views`, `dialogs`). `state/App.qml` is the only adapter between the UI and the C++ `ApplicationController`. This UI replaces the earlier artboard-based design; `docs/design-reference/` is historical.
+The QML UI lives in `src/ui/qml/` (`theme`, `state`, `components`, `layout`, `views`, `dialogs`). `state/App.qml` is the only adapter between the UI and the C++ `ApplicationController`. The current QML implementation and docs/UI_SPECIFICATION.md define the maintained UI.
 
 ## Build from source
 
 Arch Linux dependencies:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative unzip
-# Optional: install Xray locally so the portable bundle can include it.
-# sudo pacman -S xray  # only if available from your configured repositories
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative patchelf
+# Optional: explicitly bundle a manually supplied Xray executable by adding
+# -DCOREDECK_XRAY_EXECUTABLE=/absolute/path/to/xray to the CMake configure command.
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-**Every normal CMake build now assembles a runnable directory at**
+**With the default COREDECK_BUILD_PORTABLE=ON, every normal CMake build assembles a runnable directory at**
 `build/dist/CoreDeck-Portable/`. Launch it with `./CoreDeck` on Linux.
 On Windows, launch `CoreDeck.cmd`. Core binaries are not bundled by default. Place `xray` and/or `sing-box` in the portable `cores/` directory, add them to PATH, or configure them through Tools > Core Manager. Environment overrides are `COREDECK_XRAY_PATH` and `COREDECK_SINGBOX_PATH`.
 
-Windows builds require Visual Studio 2022 C++ tools, CMake, Ninja and Qt 6 for MSVC.
-The same CMake build command creates `build\\dist\\CoreDeck-Portable\\`.
+Windows builds require Visual Studio 2022 C++ tools, CMake and Qt 6.4+ for MSVC. Use the Visual Studio 17 2022 x64 generator and build the Release configuration. The portable directory is assembled under build/dist/CoreDeck-Portable/.
 
 ## Portable packages
 
-The GitHub Actions workflows use the same CMake portable staging target as local builds:
-- Linux x86_64 AppImage and `CoreDeck-Portable.tar.gz`.
+The GitHub Actions workflows in .github/workflows/portable-linux.yml and .github/workflows/portable-windows.yml use the same CMake portable staging target as local builds:
+- Linux x86_64 `CoreDeck-Portable.tar.gz`.
 - Windows x64 portable ZIP.
 
-The CMake install/deployment step uses Qt's runtime deployment tooling to collect Qt libraries and platform plugins. The package layout contains `bin/`, `cores/`, `data/`, `licenses/`, a portable marker, and a platform launcher. Per-Instance JSON configurations and process logs live inside `data/instances/<id>/`. CI supplies pinned Xray-core v26.11.9, verifies its archive checksum, validates a generated configuration with Xray, and runs CTest including a portable-layout check. Artifacts are available under the corresponding successful GitHub Actions run. A workflow definition is not proof that a particular run or artifact succeeded; check the Actions run status before using a package. Both workflows run on pushes to `master` and can also be started manually from the Actions page.
+The CMake install/deployment step uses Qt's QML deployment tooling to collect Qt libraries, platform plugins, and imported QML modules such as QtQuick.Controls. The package layout contains `bin/`, `qml/`, `plugins/`, `cores/`, `data/`, `licenses/`, a portable marker, and a platform launcher. Per-Instance JSON configurations and process logs live inside `data/instances/<id>/`. The workflows build the project, run CTest (including portable-layout and QML startup checks), and package the portable directory. Xray and sing-box binaries are intentionally not downloaded or bundled by CI. Artifacts are available under the corresponding successful GitHub Actions run. A workflow definition is not proof that a particular run or artifact succeeded; check the Actions run status before using a package. Both workflows run on pushes and pull requests targeting `master`, and can also be started manually from the Actions page.
 
 Portable mode stores the SQLite database, QSettings preferences, and per-Instance JSON/log files under `data/` beside the launcher. Keep the entire `data/` directory when backing up or moving a portable installation.
 
@@ -61,8 +60,8 @@ Portable mode stores the SQLite database, QSettings preferences, and per-Instanc
 
 ## Project documents
 
-- [Portable data layout](docs/PORTABLE_DATA_LAYOUT.md)
-- [Product specification](docs/PRODUCT_SPEC.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Dependency and license notes](docs/DEPENDENCIES_AND_LICENSES.md)
+- [Portable data layout](docs/architecture/PORTABLE_DATA_LAYOUT.md)
+- [Product specification](docs/architecture/PRODUCT_SPEC.md)
+- [Architecture](docs/architecture/ARCHITECTURE.md)
+- [Roadmap](docs/architecture/ROADMAP.md)
+- [Dependency and license notes](docs/architecture/DEPENDENCIES_AND_LICENSES.md)

@@ -1,261 +1,93 @@
 # CoreDeck — Agent Instructions
 
-> The current UI is `src/ui/qml/` (see README, "UI"). It supersedes the artboards in `docs/design-reference/`.
+These instructions describe the repository as it exists on master. The
+maintained application UI is QML-only under src/ui/qml/; do not recreate or
+reference removed HTML/artboard design folders.
 
-This file provides canonical instructions for AI agents working on the CoreDeck repository.
+## Non-negotiable project rules
 
-## Repository Structure
+- Work directly on master; do not create extra branches or rewrite history.
+- Keep the presentation layer in Qt Quick/QML. Do not introduce Qt Widgets UI.
+- Keep persistence, proxy-core configuration, networking, process control, and
+  diagnostics in C++ services/controllers rather than moving business logic into
+  QML.
+- Xray and sing-box executables are external runtime dependencies. Do not
+  bundle or automatically download them during ordinary builds or CI.
+- Every visible UI action must perform its real backend operation. Add or update
+  relevant tests with each behavior change.
+- Never claim a build, test, package, or runtime check passed unless its output
+  is available.
 
-```
-CoreDeck/
-├── CMakeLists.txt              # Root CMake configuration
-├── CMakePresets.json           # CMake presets for debug/release/portable builds
-├── README.md                   # Project overview and build instructions
-├── AGENTS.md                   # This file
-├── CONTRIBUTING.md             # Contribution guidelines
-├── LICENSE                     # License (MIT)
-├── .gitignore                  # Git ignore rules
-├── .editorconfig               # Editor configuration
-├── .clang-format               # Clang format style
-├── .clang-tidy                 # Clang tidy checks
-├── cmake/                      # Custom CMake modules
-│   ├── FetchXray.cmake         # Opt-in Xray download (disabled by default)
-│   └── FinalizePortable.cmake.in  # Portable bundle finalization
-├── docs/                       # All documentation and design references
-│   ├── REPOSITORY_STRUCTURE.md # Final repository structure (source of truth)
-│   ├── architecture/           # Architecture and design decisions
-│   │   ├── ARCHITECTURE.md
-│   │   ├── DECISIONS.md
-│   │   ├── DEPENDENCIES_AND_LICENSES.md
-│   │   ├── PORTABLE_DATA_LAYOUT.md
-│   │   ├── PRODUCT_SPEC.md
-│   │   ├── PROFILE_AND_CHAIN_ARCHIVES.md
-│   │   ├── QML-MENU-SYSTEM.md
-│   │   ├── ROADMAP.md
-│   │   ├── SERVER_TESTING.md
-│   │   ├── TASKS.md
-│   │   ├── UI_IMPLEMENTATION_SPEC.md
-│   │   └── UI_REDESIGN_TASKS.md
-│   ├── cores/                  # Core binary documentation
-│   │   └── EXTERNAL-CORES.md   # Manual Xray/sing-box installation
-│   ├── design-reference/       # Authoritative UI design references
-│   │   ├── CoreDeck-Implementation-Spec.md  # Full implementation prompt
-│   │   ├── DESIGN_SOURCE_OF_TRUTH.md        # Binding design specification
-│   │   ├── html/                # 18 HTML prototypes + _runtime/
-│   │   ├── artboards/           # PNG artboards (pending import)
-│   │   └── source/              # Original design source (canvas.json)
-│   └── packaging/              # Portable packaging documentation
-│       ├── README-PORTABLE.txt # Portable usage notes
-│       └── portable.mode       # Portable mode marker
-├── src/                        # All application source code and tests
-│   ├── CMakeLists.txt          # Source CMake configuration
-│   ├── main.cpp                # Application entry point
-│   ├── application/            # Application layer (instance registry, port allocator)
-│   ├── core/                   # Core adapters (Xray, sing-box, config builders)
-│   ├── domain/                 # Domain models (Instance, Profile)
-│   ├── infrastructure/         # Infrastructure (repositories, database, storage)
-│   ├── runtime/                # Runtime components (process manager, latency probe)
-│   ├── ui/                     # UI layer (ApplicationController, QML)
-│   │   ├── application_controller.cpp
-│   │   ├── application_controller.h
-│   │   └── dashboard_layout.h
-│   │   └── qml/                # QML module (CoreDeck)
-│   │       ├── Main.qml
-│   │       ├── AppShell.qml
-│   │       ├── Sidebar.qml
-│   │       ├── NavItem.qml
-│   │       ├── Theme.qml
-│   │       ├── ChainBuilderDialog.qml
-│   │       ├── CoreDeckMenu.qml
-│   │       ├── CoreDeckMenuItem.qml
-│   │       ├── CoreDeckMenuSeparator.qml
-│   │       ├── CoreDeckSubmenu.qml
-│   │       ├── ImportServersDialog.qml
-│   │       ├── InstanceCard.qml
-│   │       ├── InstanceContextMenu.qml
-│   │       ├── LocalHopDialog.qml
-│   │       ├── ServerEditorDialog.qml
-│   │       ├── pages/          # Page components (qmldir + 9 pages)
-│   │       ├── components/     # Reusable components (qmldir + 27 components)
-│   │       └── dialogs/        # Dialog components (qmldir + 2 dialogs)
-│   └── tests/                  # All automated test source
-│       ├── unit/               # Unit tests (20 tests)
-│       ├── integration/        # Integration tests (2 tests)
-│       ├── qml/                # QML component tests (1 test)
-│       └── fixtures/           # Test fixtures and generators
-├── build/                      # Local build outputs only (never committed)
-│   ├── debug/                  # Debug build artifacts
-│   ├── release/                # Release build artifacts
-│   ├── cores/                  # Local core binaries (manual install)
-│   └── dist/                   # Portable package staging
-└── .github/
-    ├── workflows/              # CI/CD workflows
-    │   ├── ci.yml
-    │   ├── portable-linux.yml
-    │   └── portable-windows.yml
-    ├── ISSUE_TEMPLATE/
-    └── PULL_REQUEST_TEMPLATE/
-```
+## Repository layout
 
-## Build Commands
+- src/domain/: domain models.
+- src/application/: application use cases and registries.
+- src/infrastructure/: SQLite repositories and storage paths.
+- src/core/: Xray/sing-box adapters, config builders, parsers and validators.
+- src/runtime/: process management, latency probes and rotating logs.
+- src/ui/application_controller.*: C++ operations exposed to QML.
+- src/ui/qml/: QML module, theme, state adapter, layout, views, components
+  and dialogs.
+- src/tests/unit/: unit tests.
+- src/tests/integration/: optional live-core integration tests.
+- src/tests/fixtures/: test fixtures and portable deployment checks.
+- cmake/: portable deployment helper scripts.
+- docs/UI_SPECIFICATION.md: current QML UI specification.
+- docs/architecture/: architecture, product and technical documentation.
 
-### Debug Build (with AddressSanitizer)
-```bash
-cmake --preset debug
-cmake --build --preset debug
-ctest --preset debug
-```
+Do not refer to docs/design-reference/, legacy React prototypes, or removed
+Qt Widgets screens as current source-of-truth material.
 
-### Release Build
+## Build and test
+
+Requirements: CMake 3.21+, Qt 6.4+, C++20, Ninja (for presets), and patchelf
+(recommended for Linux portable deployment).
+
 ```bash
 cmake --preset release
-cmake --build --preset release
-ctest --preset release
+cmake --build --preset release --parallel
+ctest --preset release --output-on-failure
 ```
 
-### Portable Build (Linux)
-```bash
-cmake --preset release-portable
-cmake --build --preset release-portable
-# Output: build/release/dist/CoreDeck-Portable/
-./build/release/dist/CoreDeck-Portable/CoreDeck
-```
+The default COREDECK_BUILD_PORTABLE=ON build assembles
+build/release/dist/CoreDeck-Portable/. To skip staging, configure with
+-DCOREDECK_BUILD_PORTABLE=OFF.
 
-### Manual CMake (without presets)
-```bash
-# Debug
-cmake -S . -B build/debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
-cmake --build build/debug
-ctest --test-dir build/debug --output-on-failure
-
-# Release
-cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-cmake --build build/release
-ctest --test-dir build/release --output-on-failure
-```
-
-## Test Commands
+For a clean manual build:
 
 ```bash
-# Run all tests
-ctest --test-dir build/release --output-on-failure
-
-# Run specific test
-ctest --test-dir build/release -R instance_repository --output-on-failure
-
-# Run QML component tests (offscreen)
-QT_QPA_PLATFORM=offscreen ctest --test-dir build/release -R qml_components --output-on-failure
+cmake -S . -B build/check -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/check --parallel
+ctest --test-dir build/check --output-on-failure
 ```
 
-## QML Architecture Rules
+CTest includes portable layout verification and a QML startup smoke test when
+portable staging is enabled. Live Xray/sing-box tests skip unless their
+executable environment variables are explicitly supplied.
 
-1. **Pure QML/Qt Quick only** — No Qt Widgets in UI layer
-2. **Module: CoreDeck** — All QML files import `CoreDeck 1.0`
-3. **qmldir files** — Each subdirectory (pages/, components/, dialogs/) has a qmldir
-4. **RESOURCE_PREFIX "/"** — QML resources registered at `qrc:/CoreDeck/...`
-5. **ApplicationController** — Exposed as `coreDeck` context property, all backend ops via Q_PROPERTY/Q_INVOKABLE
-6. **Theme singleton** — `Theme.qml` provides design tokens (colors, spacing, fonts, radii)
-7. **No Qt.rect()** — Use individual margin/padding properties (leftMargin, rightMargin, etc.)
-8. **Responsive layouts** — Use `narrowLayout`, `layoutColumns` breakpoints in Main.qml
+## QML rules
 
-## UI Reference Locations
+- Keep UI in src/ui/qml/; use the existing CoreDeck QML module.
+- Use Theme.qml semantic tokens for shared colors.
+- Keep Profile-owned servers and Proxy Chains inside Profile workflows; do not
+  add a global Servers navigation page.
+- A Chain is a Profile-owned server entry with ordered stable server IDs.
+- Preserve Hop IDs and order during open/edit/save/reload unless the user
+  explicitly changes the chain.
+- Keep TCP reachability, real tunnel verification, and speed tests distinct.
+- Use stable IDs, never display names or row indices, for persisted relations.
 
-**Authoritative design references (do not modify):**
-- `docs/design-reference/html/` — 18 HTML prototypes + `_runtime/` (React)
-- `docs/design-reference/artboards/` — PNG artboards (pending)
-- `docs/design-reference/specifications/CoreDeck-Implementation-Spec.md` — Full implementation prompt
-- `docs/design-reference/specifications/DESIGN_SOURCE_OF_TRUTH.md` — Binding design specification
-- `docs/design-reference/source/` — Original design source (canvas.json)
+## Portable packaging
 
-**Implementation must match these references exactly.**
+Qt's QML deployment API populates the portable directory, including imported
+QML modules and platform plugins. The package includes a platform launcher,
+bin/, qml/, plugins/, cores/, data/, and licenses/. Core binaries are
+intentionally absent unless a user explicitly configures an external core for
+a local package.
 
-## Backend Implementation Expectations
+## Git hygiene
 
-- **Domain models** (`src/domain/`): Pure data structures, no Qt dependencies
-- **Infrastructure** (`src/infrastructure/`): SQLite repositories, storage paths, database connection
-- **Core adapters** (`src/core/`): Xray/sing-box config builders, share link parsers, subscription decoders, core release manager
-- **Runtime** (`src/runtime/`): Core process management, latency probe, rotating logs
-- **Application layer** (`src/application/`): Instance registry, port allocator
-- **UI controller** (`src/ui/application_controller.cpp`): All Q_PROPERTY/Q_INVOKABLE for QML
-
-## Core Download Policy
-
-### Build-Time: No Automatic Downloads
-- `COREDECK_FETCH_XRAY` defaults to `OFF` and is not enabled by any preset or CI
-- No Xray/sing-box download during configure, build, or tests
-- No bundled third-party core binaries in Git
-
-### In-App Xray Download (Core Manager)
-- Requires explicit user interaction via Tools → Core Manager
-- Uses official Xray releases (HTTPS, TLS verified)
-- Validates OS/architecture (x86_64)
-- Verifies SHA256 checksum from release metadata
-- Atomic install with rollback on failure
-- Implemented in `src/core/core_release_manager.cpp/h`
-
-### Manual Xray Installation
-Users place Xray in one of these locations (checked in order):
-1. `COREDECK_XRAY_PATH` environment variable
-2. `build/cores/xray` (local build) or `CoreDeck-Portable/cores/xray` (portable)
-3. System PATH (`xray` or `xray.exe`)
-
-## Git Workflow
-
-- Work directly on `master` branch
-- No feature branches, no force pushes, no history rewrites
-- Keep commits focused and understandable
-- Verify `git status --short` and `git diff --check` before commit
-- **Never commit build output, binaries, or portable packages**
-- Push to `origin/master` only after all checks pass
-
-## Local-Only Build Output Policy
-
-The following must **never** be committed:
-- `build/` directory and all subdirectories
-- `*.o`, `*.a`, `*.so`, `*.dll`, `*.exe` files
-- `CMakeCache.txt`, `CMakeFiles/`, `Makefile`
-- `dist/CoreDeck-Portable/` and any portable output
-- AppImage, ZIP, tarball artifacts
-- IDE local state (`.vscode/`, `.idea/`, `*.user`)
-
-The repository contains everything to reproduce the build, not the generated application.
-
-## Key Files to Understand
-
-- `src/main.cpp` — Application entry point, QML engine setup
-- `src/ui/application_controller.h/cpp` — All backend operations exposed to QML
-- `src/ui/qml/Main.qml` — Root QML component, page routing, theme tokens
-- `src/ui/qml/Theme.qml` — Design token singleton
-- `CMakeLists.txt` (root) — Main build configuration, portable deployment
-- `src/CMakeLists.txt` — Source subdirectory configuration (coredeck_domain, coredeck, QML module)
-- `src/tests/CMakeLists.txt` — Test registration
-
-## Common Tasks
-
-### Adding a new QML component
-1. Create `.qml` file in appropriate subdirectory (`pages/`, `components/`, `dialogs/`)
-2. Add to corresponding `qmldir` file
-3. Add to `qt_add_qml_module()` in `src/CMakeLists.txt`
-4. Rebuild
-
-### Adding a new C++ backend operation
-1. Add method to `ApplicationController` (Q_INVOKABLE or Q_PROPERTY)
-2. Implement in `application_controller.cpp`
-3. Expose via context property `coreDeck` in `main.cpp`
-4. Call from QML as `coreDeck.methodName(args)`
-
-### Running the portable app locally
-```bash
-cmake --preset release-portable
-cmake --build --preset release-portable
-./build/release/dist/CoreDeck-Portable/CoreDeck
-```
-
-## Pre-existing Known Issues
-
-1. **QML Component Test Failure** — `test_qml_components` fails because it loads QML from source without the CoreDeck module registration. This is a test environment limitation, not a runtime issue. The actual application runs correctly.
-2. **Test references to removed files** — Some tests reference `src/ui/main_window.cpp` which was removed during QWidget→QML migration. These tests verify the old architecture and will need updating separately.
-
----
-
-*See `docs/REPOSITORY_STRUCTURE.md` for the complete frozen structure, directory responsibilities, build locations, core discovery, Core Manager download behavior, Portable output, and Git exclusion policy.*
+- Do not commit build/, binaries, portable archives, local IDE state, or
+  user-specific configuration.
+- Before committing, inspect git status --short and run git diff --check.
+- Use focused commit messages and push only to origin master.

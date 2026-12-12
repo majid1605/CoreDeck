@@ -3,7 +3,8 @@
 ## M0 — Clean foundation
 - [x] C++20 / Qt6 / CMake project structure.
 - [x] Instance domain type and registry.
-- [x] Unit tests and Linux CI.
+- [x] Unit-test suite and CTest registration.
+- [x] Linux and Windows GitHub Actions build/test workflows (successful runs are tracked separately).
 
 ## M1 — Persistent Instance management
 - [x] SQLite persistence and uniqueness/port constraints.
@@ -21,7 +22,7 @@
 - [x] Start/Stop and Start All/Stop All UI controls.
 - [x] Process state persistence and error reporting.
 - [x] Persistent per-Instance log viewer.
-- [x] Real Xray configuration smoke test in CI using a pinned test binary.
+- [ ] Real Xray configuration smoke test in CI using a separately provisioned test binary.
 
 ## M3 — Profiles, servers, and subscriptions
 - [x] Independent Profile and Server persistence.
@@ -41,7 +42,7 @@
 - [x] sing-box adapter and runtime launch path for supported single-server protocols.
 - [x] sing-box config generation for Hysteria2, TUIC, AnyTLS and NaiveProxy, with validation by the selected binary before launch.
 - [x] Modern userspace sing-box WireGuard Endpoint routing and ordered multi-hop sing-box chains using outbound detours.
-- [x] Cross-Core Chain smoke validation with pinned Xray and sing-box binaries on Linux and Windows CI.
+- [ ] Cross-Core Chain smoke validation with provisioned Xray and sing-box binaries on Linux and Windows CI.
 - [ ] External core adapters.
 - [x] Xray and sing-box executable selection, version validation, and persisted custom paths in Core Manager.
 
@@ -54,15 +55,15 @@
 - [x] Validated restore workflow with schema checks and a pre-restore safety copy.
 - [x] Bounded crash recovery: unexpected non-zero exits trigger up to three automatic restarts with 1s/3s/8s backoff; clean stops are not restarted.
 - [x] Per-Instance rotating text logs (5 MiB active file plus three retained rotations).
-- [x] Add Linux AppImage packaging workflow (artifact verification pending).
+- [x] Add Linux portable tar.gz packaging workflow (artifact verification pending).
 - [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
-- [x] Portable Linux and Windows relocated-launch smoke tests in CI.
+- [x] Portable directory layout and QML startup smoke tests in Linux and Windows CI.
 - [x] Restart-persistence regression tests for Instance, last-active preference, Profile, Server and Subscription records.
 - [x] First-run portable data-root isolation test proving separate installations do not share SQLite state.
 - [x] Complete backup bundle of SQLite + per-Instance generated/override JSON + logs + application settings, with manifest validation and pre-restore file/database safety copies.
 - [x] Versioned schema migration registry for Instance (v1) and Profile/Subscription (v2) storage.
 - [x] Transactional Instance and Profile/Subscription schema upgrades with automatic rollback on failure and regression tests for partial-upgrade failures.
-- [x] Linux and Windows portable build, unit-test, relocated-launch and artifact packaging checks in CI.
+- [x] Linux and Windows portable build, unit-test, deployment verification and artifact packaging workflows (each commit still requires a successful run).
 - [ ] Long-running end-to-end tests, crash/restart soak testing and performance profiling.
 
 ## M6 — UI polish and core operations

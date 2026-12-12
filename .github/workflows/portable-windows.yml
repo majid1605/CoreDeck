@@ -1,0 +1,67 @@
+name: Windows portable build and test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-portable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-package:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.8.3
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtdeclarative
+          cache: true
+
+      - name: Configure
+        shell: pwsh
+        run: >
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          -DBUILD_TESTING=ON
+          -DCOREDECK_BUILD_PORTABLE=ON
+          -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+
+      - name: Build application, tests, and portable directory
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Run CTest suite and portable startup checks
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: ctest --test-dir build -C Release --output-on-failure --timeout 120
+
+      - name: Create portable archive
+        shell: pwsh
+        run: Compress-Archive -Path "build/dist/CoreDeck-Portable" -DestinationPath "CoreDeck-Portable-windows-x64.zip" -Force
+
+      - name: Upload portable archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Portable-windows-x64
+          path: CoreDeck-Portable-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14

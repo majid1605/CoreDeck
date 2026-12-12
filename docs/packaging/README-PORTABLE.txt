@@ -5,9 +5,9 @@ Launch:
   Linux:   ./CoreDeck
   Windows: double-click CoreDeck.cmd
 
-The application binary and Qt runtime are stored under bin/. The Xray runtime,
-when supplied at build time, is stored under cores/. User data is stored in
-data/ beside the launcher and remains separate from application files.
+The application binary and Qt runtime are stored under bin/. Imported QML
+modules (including QtQuick.Controls) are stored under qml/. Platform plugins
+are stored under plugins/. User data is stored in data/ beside the launcher.
 
 Portable data:
   data/coredeck.sqlite
@@ -17,15 +17,14 @@ Portable data:
   licenses/
 
 Build from source:
-  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+  cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
   cmake --build build --parallel
+  ctest --test-dir build --output-on-failure
 
-Every normal build creates dist/CoreDeck-Portable/. If Xray is not found on PATH,
-CMake downloads and checksum-verifies the pinned Xray-core v26.11.9 by default.
-To supply another Xray, configure with
--DCOREDECK_XRAY_EXECUTABLE=/absolute/path/to/xray (or xray.exe). Disable the
-automatic download with -DCOREDECK_FETCH_XRAY=OFF.
+The default COREDECK_BUILD_PORTABLE=ON assembles build/dist/CoreDeck-Portable/.
+Set -DCOREDECK_BUILD_PORTABLE=OFF to skip portable staging.
 
-If Xray is not bundled, use Tools > Core Manager in the application to select
-a compatible Xray executable. Keep the entire data/ directory when backing up
-or moving this portable installation.
+Xray and sing-box are NOT downloaded or bundled during configure, build, or CI.
+Place a compatible core in the portable cores/ directory, add it to PATH, or
+select it through Tools > Core Manager. Keep the entire data/ directory when
+backing up or moving this portable installation.

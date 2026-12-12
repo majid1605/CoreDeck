@@ -120,5 +120,18 @@ if(COREDECK_XRAY_EXECUTABLE)
     set_tests_properties(xray_smoke_validate PROPERTIES DEPENDS xray_smoke_generate)
 endif()
 
-# Portable layout test (runs from root CMakeLists.txt after install)
-# The verify_portable_layout.cmake script is invoked from the root CMakeLists.txt
+# Portable package checks. The coredeck_portable ALL target assembles the
+# staging directory before CTest is normally invoked.
+if(COREDECK_BUILD_PORTABLE)
+    add_test(NAME portable_layout
+        COMMAND "${CMAKE_COMMAND}"
+            "-DPORTABLE_DIR=${COREDECK_PORTABLE_ROOT}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/verify_portable_layout.cmake"
+    )
+    add_test(NAME portable_qml_launch
+        COMMAND "${CMAKE_COMMAND}"
+            "-DPORTABLE_DIR=${COREDECK_PORTABLE_ROOT}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/verify_portable_launch.cmake"
+    )
+    set_tests_properties(portable_layout portable_qml_launch PROPERTIES TIMEOUT 25)
+endif()

@@ -14,7 +14,7 @@ Thank you for your interest in contributing to CoreDeck!
 ### Requirements
 - CMake 3.21+
 - Ninja build system
-- Qt 6.8+ (Quick, Qml, QuickControls2, Sql, Network, Test, Gui)
+- Qt 6.4+ (Quick, Qml, QuickControls2, QuickDialogs2, Sql, Network, Gui; Test when BUILD_TESTING=ON)
 - C++20 compiler (GCC 11+, Clang 13+, MSVC 2022)
 - patchelf (Linux, for portable deployment)
 

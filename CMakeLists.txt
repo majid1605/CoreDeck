@@ -27,7 +27,16 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Sql Network Test Quick Qml QuickControls2 QuickDialogs2 Gui)
+include(CTest)
+
+option(COREDECK_BUILD_PORTABLE "Assemble a relocatable portable directory as part of the default build" ON)
+set(COREDECK_PORTABLE_ROOT "${CMAKE_BINARY_DIR}/dist/CoreDeck-Portable")
+
+set(_coredeck_qt_components Sql Network Quick Qml QuickControls2 QuickDialogs2 Gui)
+if(BUILD_TESTING)
+    list(APPEND _coredeck_qt_components Test)
+endif()
+find_package(Qt6 6.4 REQUIRED COMPONENTS ${_coredeck_qt_components})
 # Keep QML module resources under the stable :/qt/qml/<URI>/ prefix used by QQmlApplicationEngine.
 # qt_policy(SET QTP0001 NEW)
 # qt_policy(SET QTP0004 NEW)
@@ -41,3 +50,14 @@ qt_standard_project_setup()
 
 # Add source subdirectory (defines coredeck_domain library and coredeck executable)
 add_subdirectory(src)
+
+if(COREDECK_BUILD_PORTABLE)
+    add_custom_target(coredeck_portable ALL
+        COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}"
+            --config "$<CONFIG>"
+            --prefix "${COREDECK_PORTABLE_ROOT}"
+        DEPENDS coredeck
+        COMMENT "Assembling CoreDeck portable directory at ${COREDECK_PORTABLE_ROOT}"
+        USES_TERMINAL
+    )
+endif()
