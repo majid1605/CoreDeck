@@ -4,7 +4,7 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 
 ## Implemented
 
-- C++20 backend, Qt 6.8+ Quick/QML presentation (Qt Widgets retained only for native integration), CMake and SQLite persistence.
+- C++20 backend, Qt 6.8+ Quick/QML-only presentation, CMake and SQLite persistence.
 - Multiple Instances with independent ports, Start/Stop/Restart and Start All/Stop All.
 - Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS and NaiveProxy), per-Profile server lists, direct-server JSON clipboard copy/paste, and standalone Profile archives. Routed servers and Proxy Chains use dependency-aware archives; Profile archives include all server dependencies, omit subscription sources, and import managed server entries as manual servers.
 - HTTP(S) subscription add/edit/remove, refresh, automatic interval refresh, and transactional server replacement.
@@ -19,7 +19,7 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 
 ## UI
 
-The QML UI lives in `src/ui/qml/` (`theme`, `state`, `components`, `layout`, `views`, `dialogs`). `state/App.qml` is the only adapter between the UI and the C++ `ApplicationController`. This UI replaces the earlier artboard-based design; `docs/design-reference/` is historical.
+The QML UI lives in `src/ui/qml/` (`theme`, `state`, `components`, `layout`, `views`, `dialogs`). The current QML implementation is the UI source of truth. Its single canonical visual and interaction specification is [UI Specification](docs/UI_SPECIFICATION.md). Legacy HTML/React prototypes, exported canvas data, and artboards have been removed and must not be used as design references.
 
 ## Build from source
 
@@ -61,8 +61,11 @@ Portable mode stores the SQLite database, QSettings preferences, and per-Instanc
 
 ## Project documents
 
-- [Portable data layout](docs/PORTABLE_DATA_LAYOUT.md)
-- [Product specification](docs/PRODUCT_SPEC.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Dependency and license notes](docs/DEPENDENCIES_AND_LICENSES.md)
+- [Current UI specification](docs/UI_SPECIFICATION.md)
+- [Repository structure](docs/REPOSITORY_STRUCTURE.md)
+- [Architecture](docs/architecture/ARCHITECTURE.md)
+- [Roadmap and next priorities](docs/architecture/ROADMAP.md)
+- [Master task tracker](docs/architecture/TASKS.md)
+- [Portable data layout](docs/architecture/PORTABLE_DATA_LAYOUT.md)
+- [Product specification](docs/architecture/PRODUCT_SPEC.md)
+- [Dependency and license notes](docs/architecture/DEPENDENCIES_AND_LICENSES.md)

@@ -76,5 +76,39 @@
 - [ ] Historical version selection, multi-vendor catalogue and signed release provenance.
 
 
+## Next priorities — execution order (2026-12-12)
+
+These priorities supersede older UI-redesign references. They are ordered by user impact and dependency. Do not mark an item complete without a reproducible test result; UI work also requires running-app verification.
+
+### P0 — Restore dependable daily operation
+
+1. **P0-1: Portable application launch.** Reproduce and fix the QtQuick.Controls QML plugin/import deployment failure in a clean Linux portable package. Verify the actual `CoreDeck` launcher, not only the C++ executable or build target.
+2. **P0-2: Proxy Chain persistence.** Fix the reported case where editing an existing Chain loses or hides its member servers. Preserve ordered stable Hop IDs through open, edit, save, reload, subscription refresh, application restart, and backup/restore. Add repository and UI regression tests.
+3. **P0-3: Server diagnostics must be distinct and observable.** Make TCP reachability/latency, real tunnel verification, and speed measurement separate operations with independent result fields, progress, cancellation, timestamps, and clear errors. Verify that every UI action starts the intended backend operation and returns a visible result.
+4. **P0-4: Freeze and memory investigation.** Reproduce the reported UI freezes and high memory use with representative Profile/Server/Instance counts. Capture CPU/RAM profiles and identify the actual hot path before optimizing.
+
+### P1 — Fix structural causes and scale
+
+5. **P1-1: Remove business logic from `App.qml`.** Keep it as a thin presentation/state adapter; move Profile/Server/Chain rules, data transformations, test orchestration, and routing defaults into typed C++ services.
+6. **P1-2: Decompose `ApplicationController`.** Split its responsibilities into focused controllers/services (Instance, Profile/Server, Chain, Subscription, Core, Diagnostics, Traffic, Backup, Settings) without changing behavior in one large rewrite. Remove duplicate UI-facing APIs after callers and tests are migrated.
+7. **P1-3: Replace repeated full-list reconstruction.** Measure and reduce repeated `instancesData`/`profilesData` rebuilding, per-Profile N+1 server/subscription queries, and unnecessary polling. Introduce suitable `QAbstractListModel` models where profiling demonstrates value.
+8. **P1-4: Add QML-level regression coverage.** Test QML module loading, page navigation, dialogs, Chain editing, server diagnostics, theme switching, and long lists. Fix test registration so QML tests run against the same module/import configuration as the app.
+9. **P1-5: Complete the current UI QA pass.** Verify every existing screen and dialog in dark/light mode at minimum and normal window sizes. Fix functional or visual defects in the existing design; do not redesign from legacy assets.
+
+### P2 — Reliability, delivery, and maintainability
+
+10. **P2-1: Make CI authoritative.** Ensure Linux and Windows configure/build/CTest and portable launch checks run on every relevant change. Publish clear status and retain test artifacts/logs.
+11. **P2-2: Add end-to-end and soak tests.** Cover concurrent Instances, crash/restart recovery, long-running traffic, subscription refresh, and backup/restore under load.
+12. **P2-3: Reconcile documentation and task status.** Keep README, Architecture, Roadmap, Task Tracker, and UI Specification aligned with code and successful test evidence.
+13. **P2-4: Improve accessibility and localization.** Verify keyboard/focus behavior, readable contrast, and RTL layout without changing the established visual design.
+
+### P3 — Later enhancements
+
+14. **P3-1: Broader platform/architecture support.** Evaluate ARM64 core acquisition and packaging after x86_64 launch/runtime behavior is stable.
+15. **P3-2: Native Wayland and packaging refinements.** Evaluate platform-native launch paths and deployment trade-offs after the portable QML plugin issue is resolved.
+16. **P3-3: Core release provenance and historical versions.** Add only after current Core Manager install/rollback behavior is fully tested.
+
+**Execution rule:** complete P0 in order before broad refactoring or new features. Each item must have a focused commit on `master`, related automated tests, and a real application verification where applicable.
+
 ## Packaging policy
 - Core binaries are excluded from default Linux and Windows portable downloads. Users place their own cores in `cores/` or configure an executable path.

@@ -4,7 +4,7 @@
 
 - Repository: `majid1605/CoreDeck`
 - Branch: `master`
-- Project stack: C++20, Qt 6 Quick/QML presentation, Qt 6 Widgets only where native integration requires it, CMake, SQLite
+- Project stack: C++20, Qt 6 Quick/QML-only presentation, CMake, SQLite
 - اولویت Core: Xray؛ معماری قابل توسعه برای sing-box و Coreهای آینده
 - وضعیت‌ها:
   - [ ] انجام‌نشده
@@ -370,20 +370,27 @@ Chain خودش یک Server Entry محسوب می‌شود که از چند Serve
 - 2026-12-04 — ویرایشگر Raw Xray اکنون Syntax Highlighting دارد و قبل از Apply یک پنجره مقایسه Current/Proposed با قابلیت لغو نمایش می‌دهد؛ ویرایشگرهای DNS/Routing نیز Syntax Highlighting دارند. JSON-006 نیمه‌تمام است تا Diff واقعی خط‌به‌خط و تست تعاملی تأیید شود.
 
 
-## 15. Authoritative QML redesign — source of truth and completion gate
+## 15. Current UI specification and next priorities
 
-The complete design contract is `docs/UI_IMPLEMENTATION_SPEC.md`. The user-supplied export dated 2026-12-04 contains 18 PNG artboards (`CoreDeck Redesign-png.zip`) and 18 HTML design pages plus `canvas.json` (`CoreDeck Redesign-project14050912.zip`). These are authoritative; do not replace them with a generic redesign. Preserve the original assets unchanged under `design/reference/` when imported. QML is the presentation technology; the artboards define the actual UI.
+The current UI source of truth is `src/ui/qml/`. Its single maintained design and behavior document is `docs/UI_SPECIFICATION.md`. Legacy HTML/React exports, artboards, canvas JSON, and the previous implementation prompt are obsolete, removed, and must not be restored or used as acceptance criteria.
 
-- [~] REDESIGN-001 — Import the original design package into `docs/design-reference/` without modification. Completed: all 18 HTML pages, `_runtime/`, package README and original `canvas.json` are checked in under `docs/design-reference/html/`; remaining: commit all 18 PNG screenshots under `docs/design-reference/artboards/` and verify the page/screenshot mapping. Keep this task open until both payloads are present.
-- [~] REDESIGN-002 — Rebuild the app shell and shared Sidebar to match the supplied artboards exactly, including top bar, 240 px sidebar, focused-instance card, nav groups, spacing, typography, tokens, active states, and responsive collapse.
-- [~] REDESIGN-003 — Match Dashboard, Instances, Profiles & Servers, Config Editor, Core Manager, Traffic Monitor, Logs, Settings, and Appearance pages to their corresponding HTML/PNG references.
-- [~] REDESIGN-004 — Rebuild the Add Server flow as the specified modal stepper: Type → Parameters → Chain & review; include all 13 server types, per-type conditional fields, live validation, route preview, and generated outbound preview.
-- [~] REDESIGN-005 — Match dark and light variants and all theme presets; all colours must come from centralized tokens and maintain required contrast.
-- [~] REDESIGN-006 — Ensure every popup/menu is anchored to its invoking control and opens at the correct location; no menu or context menu may appear centered on the screen unless it is a centered modal by design.
-- [~] REDESIGN-007 — Complete RTL Persian mirroring, keyboard navigation, focus indication, accessibility names, and responsive layouts at the specified breakpoints.
-- [~] REDESIGN-008 — Remove/hide all obsolete global Servers navigation and legacy Widgets-only screens once equivalent QML screens are complete; servers remain inside each Profile's Manual/Subscription tabs.
-- [~] REDESIGN-009 — Connect every QML control to the existing C++ backend; no placeholder action, toast-only fake operation, or visual-only control is accepted.
-- [~] REDESIGN-010 — Add automated QML loading/component tests and interaction tests for navigation, dialogs, menus, theme switching, profile/server operations, chain creation/import/export, and instance actions.
-- [~] REDESIGN-011 — Run portable launcher smoke tests on Linux and Windows after QML load; inspect every screen in dark/light and multiple window sizes before changing any redesign task to [x].
+### Priority queue
 
-**Acceptance gate:** The UI redesign remains in progress until all pages and dialogs visually match the supplied references, all required interactions execute real backend operations, automated tests pass, and the portable application opens and remains running. Do not report the redesign complete based only on a successful C++ build or CTest.
+- [ ] **P0-1 — Portable QML startup:** reproduce and fix QtQuick.Controls plugin/import failures in a clean portable Linux package; verify the launcher loads the complete UI.
+- [ ] **P0-2 — Chain edit persistence:** preserve Chain Hop IDs and ordering through edit/save/reopen/restart/refresh/backup-restore; add regression tests.
+- [ ] **P0-3 — Distinct server diagnostics:** independently implement and verify TCP, real tunnel, and speed tests, including progress, cancellation, timestamps, errors, and visible last results.
+- [ ] **P0-4 — Performance/stability:** reproduce UI freezes and high RAM usage with realistic data; profile before changing implementation.
+- [ ] **P1-1 — Thin QML adapter:** move business rules and orchestration out of `App.qml` into tested C++ services.
+- [ ] **P1-2 — Controller decomposition:** incrementally split `ApplicationController` by responsibility and remove duplicate APIs without a risky big-bang rewrite.
+- [ ] **P1-3 — Data model performance:** eliminate unnecessary full-list rebuilds and N+1 reads; introduce typed Qt models where measurements justify them.
+- [ ] **P1-4 — QML regression tests:** test module loading, navigation, dialogs, Chain workflows, diagnostics, both themes, and long lists.
+- [ ] **P1-5 — Current UI QA:** inspect every existing screen in dark/light themes and normal/minimum window sizes; fix defects without redesigning the UI.
+- [ ] **P2-1 — CI gates:** require Linux/Windows build, tests, and portable launch verification.
+- [ ] **P2-2 — End-to-end/soak tests:** cover concurrent Instances, recovery, long traffic sessions, subscription refresh, and backup/restore.
+- [ ] **P2-3 — Documentation reconciliation:** align README, Architecture, Roadmap, Task Tracker, and UI Specification with actual code and test evidence.
+- [ ] **P2-4 — Accessibility/RTL:** keyboard, focus, contrast, and RTL behavior.
+- [ ] **P3-1 — ARM64 support:** evaluate after x86_64 stability.
+- [ ] **P3-2 — Native Wayland packaging:** evaluate after portable QML deployment is reliable.
+- [ ] **P3-3 — Historical core versions and provenance:** defer until current Core Manager behavior is fully verified.
+
+**Execution rule:** P0 must be completed before broad refactoring or feature expansion. Never mark a task done from code inspection alone; record the exact test command/result and, for UI, the runtime verification conditions.
