@@ -111,4 +111,62 @@ Core Adapters / Runtime     → src/core/, src/runtime/
 
 ---
 
-*End of initial analysis. Subsequent agents must append their reports below this line.*
+## 2026-12-12 — GitHub Repository Replacement Task (Agent: Nvidia)
+
+### Task Summary
+Completely replace the GitHub repository `git@github.com:majid1605/CoreDeck.git` with the current local CoreDeck project.
+
+### Actions Performed
+
+1. **Initialized local git repository** at `/home/majid/Projects/CoreDeck-final`
+2. **Created comprehensive `.gitignore`** covering build outputs, CMake files, IDE files, Qt artifacts, portable outputs, test outputs, and system files
+3. **Configured SSH authentication** using existing `github-majid` host alias (resolves to `git@github.com` with `id_ed25519_majid` key)
+4. **Added remote origin** pointing to `github-majid:majid1605/CoreDeck.git`
+5. **Fetched existing remote state** — backed up 204 files from previous repository structure
+6. **Committed local project** (168 files) as new root commit `93bf487`
+7. **Force-pushed to master** — completely replaced remote contents
+8. **Fixed test configuration** — added `enable_testing()` to root CMakeLists.txt and conditional `add_subdirectory(tests)` in src/CMakeLists.txt
+9. **Built and tested** both Release and Debug configurations
+10. **Pushed final changes** — commit `d211ba3`
+
+### Verification Results
+
+| Check | Result |
+|-------|--------|
+| SSH remote URL | `github-majid:majid1605/CoreDeck.git` ✓ |
+| Latest commit hash | `d211ba3` ✓ |
+| Local/remote commit match | Yes ✓ |
+| Branch structure | Only `master` branch ✓ |
+| Remote file count | 168 files (matches local) ✓ |
+| Obsolete files removed | Yes (204 → 168 files) ✓ |
+| Release build | Success ✓ |
+| Debug build | Success ✓ |
+| Release tests (22/22) | All passed ✓ |
+| Debug tests (22/22) | All passed ✓ |
+| No additional branches created | Confirmed ✓ |
+
+### Files Added (Key Categories)
+- **Source code**: 60+ C++ files across domain, application, infrastructure, core, runtime, ui layers
+- **QML UI**: 29 QML files (Main, views, components, dialogs, layout, state, theme)
+- **Documentation**: 33 markdown files (architecture, design-reference, packaging)
+- **Tests**: 22 unit/integration test executables + fixtures
+- **Build config**: CMakeLists.txt, CMakePresets.json, cmake/ modules
+- **Assets**: 8 PNG design screenshots, tray.png
+
+### Files Removed (from previous remote)
+- `.clang-format`, `.clang-tidy`, `.editorconfig`
+- `.github/workflows/` (3 CI workflow files)
+- Old QML structure: `AppShell.qml`, `ChainBuilderDialog.qml`, `CoreDeckMenu*.qml`, `ImportServersDialog.qml`, `InstanceCard.qml`, `InstanceContextMenu.qml`, `LocalHopDialog.qml`, `NavItem.qml`, `ServerEditorDialog.qml`, `SidebarNavItem.qml`
+- Old component structure: 27 component files (BandwidthChart, Chip, CodeEditor, CoreCard, CoreStatusRow, Fieldset, InstanceDashboardCard, InstanceListItem, LabeledField, LevelToggle, ManualServersTab, ModalDialog, OutboundBar, OutlineItem, ProfileCard, ProtocolBadge, RouteArrow, RoutePill, RoutePreviewPill, SegmentedControl, ServerTypeCard, SettingsSection, Sparkline, StatTile, StatusPill, SubscriptionCard, SubscriptionTab, Table, ValidationRow)
+- Old dialog structure: `RoutingDnsDialog.qml`, `ServerDialog.qml`
+- Old page structure: 9 page files (AppearancePage, ConfigEditorPage, CoreManagerPage, DashboardPage, InstancesPage, LogsPage, ProfilesPage, SettingsPage, TrafficPage)
+- QML test: `src/tests/qml/test_qml_components.cpp`
+
+### Notes
+- The local project is the authoritative version per task requirements
+- CI/CD workflows (`.github/workflows/`) were not present in local project and thus not included
+- All build artifacts, CMake caches, and temporary files properly excluded via `.gitignore`
+- Repository history rewritten (force push) as required for complete replacement
+
+---
+*End of task report. Subsequent agents must append their reports below this line.*
