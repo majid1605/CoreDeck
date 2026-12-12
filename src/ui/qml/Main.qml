@@ -145,4 +145,5 @@ ApplicationWindow {
     NewProfileDialog { id: newProfileDialog }
     AboutDialog { id: aboutDialog }
     ChainDialog { id: chainDialog }
+    ApiResultDialog { id: apiResultDialog }
 }

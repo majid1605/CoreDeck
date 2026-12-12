@@ -160,15 +160,14 @@ build/release/dist/CoreDeck-Portable/
 
 ---
 
-## `docs/` — Project Documentation
+## `docs/` — Documentation and Design References
 
-The current UI has one canonical specification: `docs/UI_SPECIFICATION.md`. It is written from the actual QML implementation and is the only maintained UI design/behavior reference. Legacy HTML/React prototypes, canvas exports, and artboards are obsolete and are not stored in the repository.
+All documentation lives under `docs/`. The canonical design reference is `docs/design-reference/`.
 
-```text
+```
 docs/
-├── UI_SPECIFICATION.md
-├── REPOSITORY_STRUCTURE.md
-├── architecture/
+├── REPOSITORY_STRUCTURE.md         # This file
+├── architecture/                   # Architecture and design decisions
 │   ├── ARCHITECTURE.md
 │   ├── DECISIONS.md
 │   ├── DEPENDENCIES_AND_LICENSES.md
@@ -178,15 +177,28 @@ docs/
 │   ├── QML-MENU-SYSTEM.md
 │   ├── ROADMAP.md
 │   ├── SERVER_TESTING.md
-│   └── TASKS.md
-├── cores/
-│   └── EXTERNAL-CORES.md
-└── packaging/
-    ├── README-PORTABLE.txt
-    └── portable.mode
+│   ├── TASKS.md
+│   └── UI_IMPLEMENTATION_SPEC.md
+│   └── UI_REDESIGN_TASKS.md
+├── cores/                          # Core binary documentation
+│   └── EXTERNAL-CORES.md           # How to manually install Xray/sing-box
+├── design-reference/               # Canonical UI design references (authoritative)
+│   ├── CoreDeck-Implementation-Spec.md    # Full implementation prompt
+│   ├── DESIGN_SOURCE_OF_TRUTH.md          # Binding design specification
+│   ├── html/                                # 18 HTML prototypes + _runtime/
+│   ├── artboards/                           # PNG artboards (pending import)
+│   └── source/                              # Original design source (canvas.json)
+└── packaging/                      # Portable packaging documentation
+    ├── README-PORTABLE.txt         # Portable usage notes
+    └── portable.mode               # Portable mode marker file
 ```
 
-**UI documentation rule:** do not add another competing UI design specification. Update `docs/UI_SPECIFICATION.md` whenever an approved QML change changes visible layout, navigation, theme tokens, components, screens, dialogs, or interaction conventions.
+### Design Reference Policy
+
+- **Authoritative sources** — `docs/design-reference/` is the single source of truth for UI design
+- **Do not modify** — HTML prototypes, artboards, specifications are reference-only
+- **Implementation must match** — QML implementation must match these references exactly
+- **Missing artboards** — PNG artboards are pending import (tracked in REDESIGN-001)
 
 ---
 

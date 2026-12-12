@@ -35,6 +35,8 @@
 #include <QStyleHints>
 #include <QJSValue>
 #include <QNetworkAccessManager>
+#include <QTimeZone>
+#include <QDateTime>
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -1977,6 +1979,37 @@ bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const Q
     }
     emitUiDataChanged();
     return true;
+}
+
+void ApplicationController::fetchThroughInstance(int requestId, const QString& instanceId, const QString& url, const QString& headersJson) {
+    const auto instance = instanceRepository_->find(QUuid(instanceId));
+    if (!instance) { emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance not found")); return; }
+    const QString user = QJsonDocument::fromJson(instance->optionsJson.toUtf8()).object().value(QStringLiteral("user")).toString();
+    const QString pass = QJsonDocument::fromJson(instance->optionsJson.toUtf8()).object().value(QStringLiteral("pass")).toString();
+    auto* manager = new QNetworkAccessManager(this);
+    // Hostname lookups happen on the proxy side, so an exit that resolves differently is seen correctly.
+    manager->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), static_cast<quint16>(instance->socksPort), user, pass));
+    QNetworkRequest request{QUrl(url)};
+    request.setTransferTimeout(15000);
+    request.setRawHeader("User-Agent", "CoreDeck/1.0");
+    request.setRawHeader("Accept", "application/json");
+    const QJsonObject headers = QJsonDocument::fromJson(headersJson.toUtf8()).object();
+    for (auto it = headers.begin(); it != headers.end(); ++it) request.setRawHeader(it.key().toUtf8(), it.value().toString().toUtf8());
+    QNetworkReply* reply = manager->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, manager, requestId] {
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool ok = reply->error() == QNetworkReply::NoError;
+        const QString body = ok ? QString::fromUtf8(reply->read(512 * 1024)) : reply->errorString();
+        reply->deleteLater();
+        manager->deleteLater();
+        emit proxyFetchFinished(requestId, ok, status, body);
+    });
+}
+
+QString ApplicationController::timeInZone(const QString& ianaZone) const {
+    const QTimeZone zone(ianaZone.toUtf8());
+    if (!zone.isValid()) return {};
+    return QDateTime::currentDateTimeUtc().toTimeZone(zone).toString(QStringLiteral("HH:mm"));
 }
 
 void ApplicationController::cancelTestsFromUi() {

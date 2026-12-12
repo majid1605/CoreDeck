@@ -210,6 +210,9 @@ public:
     Q_INVOKABLE QVariantMap serverDetailsFromUi(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE bool saveRoutingFromUi(const QString& instanceId, const QString& rulesJson, const QString& dnsJson);
     Q_INVOKABLE bool saveOptionsFromUi(const QString& instanceId, const QString& optionsJson);
+    // Sends one GET through the instance's own SOCKS port, so the answer shows what the world sees after the instance.
+    Q_INVOKABLE void fetchThroughInstance(int requestId, const QString& instanceId, const QString& url, const QString& headersJson);
+    Q_INVOKABLE QString timeInZone(const QString& ianaZone) const;
     Q_INVOKABLE void cancelTestsFromUi();
     Q_INVOKABLE QString testProgressFromUi() const;
     Q_INVOKABLE int serverCountFromUi(const QString& profileId) const;
@@ -343,6 +346,7 @@ public:
     Q_INVOKABLE void selectProfileForInstanceFromUi(const QString& instanceId, const QString& profileId);
 
 signals:
+    void proxyFetchFinished(int requestId, bool ok, int status, const QString& body);
     void uiDataChanged();
     void activeProfileIdChanged();
     void themeModeChanged();

@@ -8,7 +8,7 @@ ColumnLayout {
     visible: App.activeView === "settings"
     spacing: 12
     // key, label, default, type (b = switch, t = number or text)
-    readonly property var items: [["closeToTray","Close button keeps CoreDeck in the tray","1","b"],["startMinimized","Start hidden in the tray","0","b"],["confirmExit","Confirm before exit","1","b"],["tcpParallel","Parallel TCP tests (1-256)","64","t"],["tcpTimeoutMs","TCP test timeout (ms)","3000","t"],["defaultDns","DNS for new instances","1.1.1.1, 8.8.8.8","t"],["lanDirect","New instances: LAN direct","1","b"],["irDirect","New instances: .ir domains direct","0","b"]]
+    readonly property var items: [["closeToTray","Close button keeps CoreDeck in the tray","1","b"],["startMinimized","Start hidden in the tray","0","b"],["confirmExit","Confirm before exit","1","b"],["tcpParallel","Parallel TCP tests (1-256)","64","t"],["tcpTimeoutMs","TCP test timeout (ms)","3000","t"],["defaultDns","DNS for new instances","1.1.1.1, 8.8.8.8","t"],["ipCheckMinutes","Exit IP check interval (minutes)","5","t"],["apiUrl","IP API URL ({key} is replaced by the key)","https://ipinfo.io/json?token={key}","t"],["apiKey","IP API key","","t"],["apiHeader","API key header (optional, e.g. Authorization)","","t"],["lanDirect","New instances: LAN direct","1","b"],["irDirect","New instances: .ir domains direct","0","b"]]
     property var draft: ({})
     function load() { const d = {}; for (const i of items) d[i[0]] = fileReader.value(i[0], i[2]); draft = d }
     onVisibleChanged: if (visible) load()
@@ -26,6 +26,7 @@ ColumnLayout {
         }
     }
     RowLayout {
+        ActionButton { text: "Fetch IP details with API"; onClicked: App.checkWithApi(App.getActiveInstance().id) }
         ActionButton { text: "Backup Data"; onClicked: coreDeck.backupDataFromUi() }
         Item { Layout.fillWidth: true }
         ActionButton { text: "Cancel"; onClicked: view.load() }

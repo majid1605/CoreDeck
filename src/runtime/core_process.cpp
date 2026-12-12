@@ -7,6 +7,7 @@ CoreProcess::CoreProcess(QUuid instanceId,QObject* parent):QObject(parent),insta
     connect(&process_,&QProcess::readyReadStandardOutput,this,[this]{readOutput();});
     connect(&process_,&QProcess::readyReadStandardError,this,[this]{readOutput();});
     connect(&process_,&QProcess::errorOccurred,this,[this](QProcess::ProcessError error){
+        if(error==QProcess::Crashed&&stopRequested_)return;
         const QString message=process_.errorString();emit processError(message);
         if(error==QProcess::FailedToStart){
             setState(InstanceState::Failed);

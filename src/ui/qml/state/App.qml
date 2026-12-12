@@ -55,7 +55,7 @@ QtObject {
     // Server lists are loaded only when a screen actually reads them.
     function loadServers(id) {
         return coreDeck.getProfileServers(id).map(s => ({ id: s.id, name: s.name, proto: s.type, addr: s.endpoint,
-            net: s.protocol === "chain" ? s.serverIds.length + " hops" : s.transportSecurity, hops: s.serverIds, favorite: s.pinned,
+            host: s.address, port: s.port, tcp: s.latency, real: s.realLatency, speed: s.downloadMbps, net: s.protocol === "chain" ? s.serverIds.length + " hops" : s.transportSecurity, hops: s.serverIds, favorite: s.pinned,
             subId: String(s.subscriptionId || "").replace(/^[{0-]*}?$/, ""), result: s.lastResult, ping: s.latency, enabled: s.enabled, status: s.testStatus }))
     }
     readonly property var profilesData: {
@@ -94,6 +94,113 @@ QtObject {
         return String(coreDeck.getInstanceLogsFromUi(getActiveInstance().id, 500)).split("\n")
             .filter(l => l && (!level || l.toLowerCase().indexOf(level) >= 0) && (!q || l.toLowerCase().indexOf(q) >= 0))
     }
+    function ms(v) { return v !== undefined && v !== null && v >= 0 ? v + " ms" : "—" }
+    function flag(code) {
+        const c = String(code || "").toUpperCase()
+        return /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(ch => 0x1F1E6 + ch.charCodeAt(0) - 65)) : ""
+    }
+    function ipText(s) { return s ? (s.hops.length ? s.hops.length + " hops" : s.host + ":" + s.port) : "—" }
+
+    // Which test is running right now: key "<serverId>:<mode>"
+    property var busy: ({})
+    function isBusy(id, mode) { return !!busy[id + ":" + mode] }
+    function markBusy(id, mode, profId) {
+        const d = coreDeck.serverDetailsFromUi(profId, id)
+        const b = Object.assign({}, busy); b[id + ":" + mode] = { profId: profId, before: d[mode], until: Date.now() + (mode === "tcp" ? 15000 : 70000) }; busy = b
+    }
+    property Timer busyTimer: Timer {
+        interval: 600; running: Object.keys(app.busy).length > 0; repeat: true
+        onTriggered: {
+            const b = Object.assign({}, app.busy); let changed = false
+            for (const k in b) {
+                const id = k.split(":")[0], mode = k.split(":")[1]
+                const d = coreDeck.serverDetailsFromUi(b[k].profId, id)
+                if (Date.now() > b[k].until || (d[mode] !== undefined && d[mode] !== b[k].before)) { delete b[k]; changed = true }
+            }
+            if (changed) { app.busy = b; app.revision++ }
+        }
+    }
+
+    // ---- exit IP, always asked through the instance itself
+    property var exitInfo: ({})
+    property var pending: ({})
+    property int nextReq: 1
+    property var apiResult: ({ rows: [], title: "" })
+    signal apiResultReady()
+    property Connections fetchBackend: Connections {
+        target: coreDeck
+        function onProxyFetchFinished(id, ok, status, body) {
+            const cb = app.pending[id]
+            if (cb) { delete app.pending[id]; cb(ok, status, body) }
+        }
+    }
+    function fetchVia(instId, url, headers, cb) {
+        const id = nextReq++
+        pending[id] = cb
+        coreDeck.fetchThroughInstance(id, instId, url, JSON.stringify(headers || {}))
+    }
+    function normalizeGeo(j) {
+        const cc = String(j.country_code || (String(j.country || "").length === 2 ? j.country : "") || "").toUpperCase()
+        const name = j.country_name || (String(j.country || "").length > 2 ? j.country : "")
+        return { ip: String(j.ip || ""), country: name, code: cc, city: j.city || "", region: j.region || "", timezone: j.timezone || "",
+                 org: j.organization_name || j.organization || j.org || "", asn: j.asn || "", hostname: j.hostname || "" }
+    }
+    function merge(base, add) { const o = Object.assign({}, base); for (const k in add) if (!o[k] && add[k]) o[k] = add[k]; return o }
+    function checkExit(instId) {
+        const inst = getInstanceById(instId)
+        if (!inst.running) { setExit(instId, { error: "Instance is not running", at: new Date() }); return }
+        const state = { v4: {}, v6: {}, errors: [] }
+        let left = 4
+        setExit(instId, Object.assign({}, exitInfo[instId], { busy: true }))
+        const urls = ["https://ipv4.geojs.io/v1/ip/geo.json", "https://ipv6.geojs.io/v1/ip/geo.json", "https://ipinfo.io/json", "https://v6.ipinfo.io/json"]
+        for (const u of urls) fetchVia(instId, u, {}, (ok, status, body) => {
+            if (ok) {
+                try {
+                    const n = normalizeGeo(JSON.parse(body))
+                    if (n.ip) { const fam = n.ip.indexOf(":") >= 0 ? "v6" : "v4"; state[fam] = merge(state[fam], n) }
+                } catch (e) { state.errors.push(u) }
+            } else state.errors.push(u.split("/")[2])
+            if (--left === 0) {
+                const best = merge(state.v6.ip ? state.v6 : state.v4, state.v4.ip ? state.v4 : state.v6)
+                setExit(instId, { v4: state.v4.ip || "", v6: state.v6.ip || "", country: best.country, code: best.code, city: best.city, region: best.region,
+                    timezone: best.timezone, org: best.org, at: new Date(),
+                    error: (state.v4.ip || state.v6.ip) ? "" : "Could not reach the IP services through this instance (" + state.errors.join(", ") + ")" })
+            }
+        })
+    }
+    function setExit(id, v) { const n = Object.assign({}, exitInfo); n[id] = v; exitInfo = n }
+    function flatten(o, prefix, out) {
+        for (const k in o) {
+            const v = o[k], key = prefix ? prefix + "." + k : k
+            if (v && typeof v === "object" && !Array.isArray(v)) flatten(v, key, out)
+            else out.push([key, Array.isArray(v) ? v.map(x => typeof x === "object" ? JSON.stringify(x) : x).join(", ") : String(v)])
+        }
+        return out
+    }
+    function checkWithApi(instId) {
+        const url = fileReader.value("apiUrl", ""), key = fileReader.value("apiKey", ""), header = fileReader.value("apiHeader", "")
+        if (!url) { infoRequested("IP API", "Set the API URL in Settings first."); return }
+        const headers = {}
+        if (header && key) headers[header] = key
+        fetchVia(instId, url.replace("{key}", encodeURIComponent(key)), headers, (ok, status, body) => {
+            let rows = []
+            if (ok) { try { rows = flatten(JSON.parse(body), "", []) } catch (e) { rows = [["response", body.slice(0, 2000)]] } }
+            else rows = [["error", status ? "HTTP " + status + " — " + body : body]]
+            apiResult = { rows: rows, title: getInstanceById(instId).name + " — " + url.split("?")[0] }
+            apiResultReady()
+        })
+    }
+    property Timer exitTimer: Timer {
+        interval: 20000; running: true; repeat: true
+        onTriggered: {
+            const every = Math.max(1, Number(fileReader.value("ipCheckMinutes", "5")) || 5) * 60000
+            for (const i of app.instancesData) {
+                const info = app.exitInfo[i.id]
+                if (i.running && !(info && info.busy) && (!info || !info.at || Date.now() - info.at.getTime() >= every)) app.checkExit(i.id)
+            }
+        }
+    }
+
     function pingColor(ping) { return ping < 0 ? Theme.textDim : ping < 150 ? Theme.success : ping < 400 ? Theme.warning : Theme.danger }
 
     // Instances
@@ -132,6 +239,7 @@ QtObject {
     }
     function activeProfileKey() { return getActiveInstance().profileId || getProfileKeys()[0] || "" }
     function testServer(profId, id, mode) {
+        markBusy(id, mode, profId)
         const entry = profilesData[profId].servers.find(s => s.id === id)
         if (mode === "tcp" && !(entry && (entry.hops.length || ["hysteria2", "tuic", "wireguard"].indexOf(entry.proto.toLowerCase()) >= 0))) coreDeck.testServerLatency(profId, id)
         else if (mode === "tcp") coreDeck.testServerTunnelFromUi(profId, id)

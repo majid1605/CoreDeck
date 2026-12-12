@@ -83,14 +83,19 @@ Popup {
         }
 
             Label { text: "Server (from the selected profile)"; color: Theme.textMuted }
-            ComboBox {
+            ActionButton {
                 id: newInstServerCombo
+                property string currentValue: ""
+                property var picked: App.profilesData[newInstProfCombo.currentText] ? App.profilesData[newInstProfCombo.currentText].servers.find(s => s.id === currentValue) : null
                 Layout.fillWidth: true
-                model: App.profilesData[newInstProfCombo.currentText] ? App.profilesData[newInstProfCombo.currentText].servers : []
-                textRole: "name"
-                valueRole: "id"
-                delegate: ItemDelegate { required property var modelData; width: newInstServerCombo.width; text: App.serverSummary(modelData) }
-                displayText: App.serverSummary(model[currentIndex])
+                text: picked ? App.serverSummary(picked) : "Choose a server…"
+                onClicked: newInstPicker.open()
+                ServerPicker {
+                    id: newInstPicker
+                    servers: App.profilesData[newInstProfCombo.currentText] ? App.profilesData[newInstProfCombo.currentText].servers : []
+                    selectedId: newInstServerCombo.currentValue
+                    onPicked: id => newInstServerCombo.currentValue = id
+                }
             }
 
         RowLayout {

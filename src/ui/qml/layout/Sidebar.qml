@@ -37,13 +37,19 @@ Rectangle {
         Section { text: "QUICK STATUS" }
         Repeater {
             model: App.instancesData
-            delegate: RowLayout {
+            delegate: Item {
                 required property var modelData
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
-                Text { text: modelData.running ? "●" : "○"; color: modelData.running ? Theme.success : Theme.textDim }
-                Text { text: modelData.name; color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
-                Text { text: ":" + modelData.socksPort; color: Theme.textDim; font.family: "monospace" }
+                Layout.fillWidth: true
+                implicitHeight: 24
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { App.selectInstance(modelData.id); App.activeView = "instances" } }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    Text { text: modelData.running ? "●" : "○"; color: modelData.running ? Theme.success : Theme.textDim }
+                    Text { text: modelData.name; color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Text { text: ":" + modelData.socksPort; color: Theme.textDim; font.family: "monospace" }
+                }
             }
         }
         Item { Layout.fillHeight: true }

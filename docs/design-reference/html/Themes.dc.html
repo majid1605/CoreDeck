@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CoreDeck · Appearance</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0E13}
+a{color:#8FB0FF}a:hover{color:#B9CCFF}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1000px; background: #0B0E13; color: #E6EAF0; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <header style="min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 20px; box-sizing: border-box; border-bottom: 1px solid #222934; background: #0E1218">
+    <div style="width: 28px; height: 28px; border-radius: 8px; background: #5B8CFF; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0B0E13" stroke-width="3" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12z"></path></svg></div>
+    <strong style="font-size: 15px">CoreDeck</strong>
+    <span style="font-size: 12px; color: #8B95A3; border: 1px solid #222934; border-radius: 6px; padding: 3px 8px">v0.2 · Multi-Instance Engine</span>
+    <div style="flex: 1"></div>
+    <span style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #C9D1DC; border: 1px solid #222934; border-radius: 999px; padding: 6px 12px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #3FCF8E"></span>Focused: Brave · Xray · SOCKS 10808</span>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1">
+    <div style="flex: 1 1 240px; display: flex">
+      <dc-import name="Sidebar" active="themes" hint-size="240px,944px"></dc-import>
+    </div>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
+        <div style="flex: 1 1 280px">
+          <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Appearance</h1>
+          <p style="margin: 6px 0 0; font-size: 14px; color: #8B95A3">Pick a theme and accent. The preview updates live; Apply saves it for the whole app.</p>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px">
+          <button type="button" style="height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #2A313C; background: #171C24; color: #E6EAF0; font-size: 13px; font-weight: 600">Import theme…</button>
+          <button type="button" style="height: 40px; padding: 0 16px; border-radius: 8px; border: 0; background: #5B8CFF; color: #0B0E13; font-size: 13px; font-weight: 700">Apply</button>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+        <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+          <section style="display: flex; flex-direction: column; gap: 10px">
+            <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #A9B2BF; text-transform: uppercase; letter-spacing: 0.06em">Theme</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px">
+              <sc-for list="{{ themes }}" as="t" hint-placeholder-count="5">
+                <button type="button" onClick="{{ t.pick }}" style="{{ t.style }}">
+                  <span style="display: flex; height: 54px; border-radius: 8px; overflow: hidden; border: 1px solid #2A313C">
+                    <span style="width: 30%; background: {{ t.side }}"></span>
+                    <span style="flex: 1; background: {{ t.bg }}; display: flex; flex-direction: column; gap: 5px; padding: 8px"><span style="height: 6px; width: 60%; border-radius: 3px; background: {{ t.text }}"></span><span style="height: 16px; border-radius: 4px; background: {{ t.panel }}"></span></span>
+                  </span>
+                  <span style="font-size: 13px; font-weight: 600; color: #E6EAF0">{{ t.name }}</span>
+                </button>
+              </sc-for>
+            </div>
+            <label style="display: flex; align-items: center; gap: 10px; font-size: 14px"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #5B8CFF">Follow the system light / dark setting</label>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 10px">
+            <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #A9B2BF; text-transform: uppercase; letter-spacing: 0.06em">Accent</h2>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px">
+              <sc-for list="{{ accents }}" as="a" hint-placeholder-count="5">
+                <button type="button" onClick="{{ a.pick }}" aria-label="{{ a.name }}" style="{{ a.style }}"></button>
+              </sc-for>
+            </div>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 10px">
+            <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #A9B2BF; text-transform: uppercase; letter-spacing: 0.06em">Density</h2>
+            <div style="display: flex; border: 1px solid #2A313C; border-radius: 10px; overflow: hidden; width: fit-content">
+              <sc-for list="{{ densities }}" as="d" hint-placeholder-count="3">
+                <button type="button" onClick="{{ d.pick }}" style="{{ d.style }}">{{ d.label }}</button>
+              </sc-for>
+            </div>
+          </section>
+
+          <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #A9B2BF">UI font
+              <select style="height: 40px; border-radius: 8px; border: 1px solid #2A313C; background: #0B0E13; color: #E6EAF0; font-size: 14px; padding: 0 10px"><option>Inter</option><option>System default</option><option>Vazirmatn (Persian)</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #A9B2BF">Code font
+              <select style="height: 40px; border-radius: 8px; border: 1px solid #2A313C; background: #0B0E13; color: #E6EAF0; font-size: 14px; padding: 0 10px"><option>JetBrains Mono</option><option>System mono</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #A9B2BF">Corner radius · 12 px
+              <input type="range" min="0" max="20" value="12" style="accent-color: #5B8CFF; height: 40px">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #A9B2BF">UI scale · 100%
+              <input type="range" min="80" max="140" value="100" style="accent-color: #5B8CFF; height: 40px">
+            </label>
+          </section>
+        </div>
+
+        <section style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #A9B2BF; text-transform: uppercase; letter-spacing: 0.06em">Live preview</h2>
+          <div style="{{ pv.frame }}">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid {{ pv.border }}; background: {{ pv.side }}">
+              <span style="width: 22px; height: 22px; border-radius: 6px; background: {{ pv.accent }}"></span>
+              <strong style="font-size: 14px; color: {{ pv.text }}">CoreDeck</strong>
+              <div style="flex: 1"></div>
+              <span style="font-size: 11px; color: {{ pv.muted }}">2 / 3 running</span>
+            </div>
+            <div style="display: flex">
+              <div style="width: 140px; background: {{ pv.side }}; border-right: 1px solid {{ pv.border }}; padding: 12px 8px; display: flex; flex-direction: column; gap: 4px">
+                <span style="padding: 8px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: {{ pv.text }}; background: {{ pv.accentSoft }}">Dashboard</span>
+                <span style="padding: 8px 10px; font-size: 12px; color: {{ pv.muted }}">Instances</span>
+                <span style="padding: 8px 10px; font-size: 12px; color: {{ pv.muted }}">Servers</span>
+                <span style="padding: 8px 10px; font-size: 12px; color: {{ pv.muted }}">Logs</span>
+              </div>
+              <div style="flex: 1; padding: {{ pv.pad }}; display: flex; flex-direction: column; gap: 10px">
+                <div style="background: {{ pv.panel }}; border: 1px solid {{ pv.border }}; border-radius: 10px; padding: {{ pv.pad }}; display: flex; flex-direction: column; gap: 8px">
+                  <div style="display: flex; align-items: center"><strong style="font-size: 14px; color: {{ pv.text }}">Brave</strong><div style="flex: 1"></div><span style="font-size: 10px; font-weight: 700; color: #1E9E62; background: rgba(63,207,142,0.16); padding: 3px 7px; border-radius: 99px">RUNNING</span></div>
+                  <span style="font-size: 12px; color: {{ pv.muted }}">DE-Frankfurt · VLESS Reality</span>
+                  <svg viewBox="0 0 200 30" preserveAspectRatio="none" style="width: 100%; height: 30px" aria-hidden="true"><polyline points="0,22 20,18 40,20 60,10 80,14 100,6 120,12 140,8 160,16 180,9 200,12" fill="none" stroke="{{ pv.accent }}" stroke-width="2"></polyline></svg>
+                  <div style="display: flex; gap: 6px">
+                    <span style="flex: 1; text-align: center; padding: 7px 0; border-radius: 6px; font-size: 12px; font-weight: 700; background: {{ pv.accent }}; color: {{ pv.onAccent }}">Stop</span>
+                    <span style="flex: 1; text-align: center; padding: 7px 0; border-radius: 6px; font-size: 12px; border: 1px solid {{ pv.border }}; color: {{ pv.text }}">Restart</span>
+                  </div>
+                </div>
+                <div style="background: {{ pv.code }}; border: 1px solid {{ pv.border }}; border-radius: 10px; padding: 10px 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 18px">
+                  <div><span style="color: {{ pv.key }}">"protocol"</span><span style="color: {{ pv.muted }}">: </span><span style="color: {{ pv.str }}">"vless"</span><span style="color: {{ pv.muted }}">,</span></div>
+                  <div><span style="color: {{ pv.key }}">"port"</span><span style="color: {{ pv.muted }}">: </span><span style="color: #D08A1E">10808</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="background: #12161D; border: 1px solid #222934; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center"><span style="font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #8B95A3">THEME TOKENS</span><div style="flex: 1"></div><button type="button" style="height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #2A313C; background: #171C24; color: #E6EAF0; font-size: 12px">Export .json</button></div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #B4BCC8; line-height: 20px; white-space: pre-wrap">{{ tokens }}</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { t: 0, a: 0, d: 1 }; }
+  renderVals() {
+    var self = this, st = this.state;
+    var T = [
+      { name: 'Graphite', bg: '#0B0E13', side: '#0E1218', panel: '#12161D', border: '#222934', text: '#E6EAF0', muted: '#8B95A3', code: '#0A0D12', key: '#8FB0FF', str: '#9DD49A' },
+      { name: 'Midnight Navy', bg: '#0F1A2B', side: '#13203A', panel: '#18263F', border: '#2A3A57', text: '#E8EEF8', muted: '#94A3BB', code: '#0C1524', key: '#8FB0FF', str: '#9DD49A' },
+      { name: 'OLED Black', bg: '#000000', side: '#050505', panel: '#0D0D0F', border: '#1F1F24', text: '#F2F2F2', muted: '#8E8E96', code: '#000000', key: '#8FB0FF', str: '#9DD49A' },
+      { name: 'Paper Light', bg: '#F6F7F9', side: '#FFFFFF', panel: '#FFFFFF', border: '#DDE1E7', text: '#141820', muted: '#5A6370', code: '#F1F3F6', key: '#2F5BD3', str: '#2E7D3A' },
+      { name: 'Sand Light', bg: '#F5F1EA', side: '#FBF8F3', panel: '#FFFDF9', border: '#E2DACB', text: '#2A2520', muted: '#6B6257', code: '#EFE9DE', key: '#2F5BD3', str: '#2E7D3A' }
+    ];
+    var A = [['Blue', '#5B8CFF', '#0B0E13'], ['Teal', '#22B8A6', '#0B0E13'], ['Violet', '#9B7BFF', '#0B0E13'], ['Amber', '#F5A524', '#1A1206'], ['Rose', '#F06A8D', '#1A0A10']];
+    var D = [['Compact', '10px'], ['Comfortable', '14px'], ['Spacious', '20px']];
+    var t = T[st.t], a = A[st.a], d = D[st.d];
+    var hexA = function (h, al) { var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + al + ')'; };
+    return {
+      themes: T.map(function (x, k) {
+        return { name: x.name, bg: x.bg, side: x.side, panel: x.panel, text: x.muted, pick: function () { self.setState({ t: k }); }, style: 'display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; text-align: left; font-family: inherit; ' + (k === st.t ? 'background: rgba(91,140,255,0.10); border: 2px solid #5B8CFF' : 'background: #12161D; border: 2px solid #222934') };
+      }),
+      accents: A.map(function (x, k) {
+        return { name: x[0] + ' accent', pick: function () { self.setState({ a: k }); }, style: 'width: 44px; height: 44px; border-radius: 50%; background: ' + x[1] + '; border: 3px solid ' + (k === st.a ? '#E6EAF0' : '#0B0E13') + '; box-shadow: 0 0 0 1px #2A313C' };
+      }),
+      densities: D.map(function (x, k) {
+        return { label: x[0], pick: function () { self.setState({ d: k }); }, style: 'height: 40px; padding: 0 16px; border: 0; font-size: 13px; font-weight: 600; ' + (k === st.d ? 'background: #5B8CFF; color: #0B0E13' : 'background: #12161D; color: #B4BCC8') };
+      }),
+      pv: {
+        frame: 'border-radius: 14px; overflow: hidden; border: 1px solid ' + t.border + '; background: ' + t.bg,
+        border: t.border, side: t.side, panel: t.panel, text: t.text, muted: t.muted, code: t.code, key: t.key, str: t.str,
+        accent: a[1], onAccent: a[2], accentSoft: hexA(a[1], 0.18), pad: d[1]
+      },
+      tokens: '{\n  "name": "' + t.name + ' / ' + a[0] + '",\n  "bg": "' + t.bg + '",  "panel": "' + t.panel + '",\n  "border": "' + t.border + '",  "text": "' + t.text + '",\n  "muted": "' + t.muted + '",  "accent": "' + a[1] + '",\n  "density": "' + d[0].toLowerCase() + '"\n}'
+    };
+  }
+}
+</script>
+</body>
+</html>

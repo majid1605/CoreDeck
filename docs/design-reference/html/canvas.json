@@ -1,0 +1,215 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Dashboard",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Instances.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Instances",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ServerDialog.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Add server dialog (interactive · dark)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Profiles.dc.html",
+      "x": 0,
+      "y": 1300,
+      "w": 1440,
+      "h": 1000,
+      "title": "Profiles & Servers · Manual tab (dark)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ConfigEditor.dc.html",
+      "x": 1520,
+      "y": 1300,
+      "w": 1440,
+      "h": 1000,
+      "title": "Config Editor (JSON)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "CoreManager.dc.html",
+      "x": 3040,
+      "y": 1300,
+      "w": 1440,
+      "h": 1000,
+      "title": "Core Manager",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Traffic.dc.html",
+      "x": 0,
+      "y": 2600,
+      "w": 1440,
+      "h": 1000,
+      "title": "Traffic Monitor",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Logs.dc.html",
+      "x": 1520,
+      "y": 2600,
+      "w": 1440,
+      "h": 1000,
+      "title": "Logs",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Settings.dc.html",
+      "x": 3040,
+      "y": 2600,
+      "w": 1440,
+      "h": 1120,
+      "title": "Settings",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Themes.dc.html",
+      "x": 0,
+      "y": 3900,
+      "w": 1440,
+      "h": 1000,
+      "title": "Appearance · Themes",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Sidebar.dc.html",
+      "x": 1520,
+      "y": 3900,
+      "w": 240,
+      "h": 944,
+      "title": "Sidebar (shared component)",
+      "is_interactive": true
+    },
+    {
+      "file": "Profiles-Subscription.dc.html",
+      "x": 0,
+      "y": 5260,
+      "w": 1440,
+      "h": 1000,
+      "title": "Profiles · Subscription tab (dark)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ServerDialog-Params.dc.html",
+      "x": 1520,
+      "y": 5260,
+      "w": 1440,
+      "h": 1000,
+      "title": "Server dialog · step 2 parameters (dark)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ServerDialog-Chain.dc.html",
+      "x": 3040,
+      "y": 5260,
+      "w": 1440,
+      "h": 1000,
+      "title": "Server dialog · step 3 chain & review (dark)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Profiles-Light.dc.html",
+      "x": 0,
+      "y": 6560,
+      "w": 1440,
+      "h": 1000,
+      "title": "Profiles · Manual tab (light)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ServerDialog-Light-Type.dc.html",
+      "x": 1520,
+      "y": 6560,
+      "w": 1440,
+      "h": 1000,
+      "title": "Server dialog · step 1 type (light)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ServerDialog-Light-Params.dc.html",
+      "x": 3040,
+      "y": 6560,
+      "w": 1440,
+      "h": 1000,
+      "title": "Server dialog · step 2 Hysteria2 (light)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ServerDialog-Light-Chain.dc.html",
+      "x": 0,
+      "y": 7680,
+      "w": 1440,
+      "h": 1000,
+      "title": "Server dialog · chain builder (light)",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t1",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 4480,
+      "text": "CoreDeck v0.2 — Multi-Core · Multi-Instance V2Ray client",
+      "kind": "title1"
+    },
+    {
+      "id": "t2",
+      "x": 0,
+      "y": 4990,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Profiles & server dialog — every state, dark",
+      "kind": "title1"
+    },
+    {
+      "id": "t3",
+      "x": 0,
+      "y": 6290,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Light theme",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

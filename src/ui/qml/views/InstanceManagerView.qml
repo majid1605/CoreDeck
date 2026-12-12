@@ -111,14 +111,64 @@ RowLayout {
             }
         }
         Card {
-            title: "Server"
-            Text { text: App.serverSummary(view.server); color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
+            id: connCard
+            title: "Connection"
+            readonly property var s: view.server
+            readonly property var chainHops: s && s.hops.length ? s.hops.map(h => view.servers.find(x => x.id === h)).filter(x => x) : []
+            Text { text: view.server ? view.server.name + "   " + view.server.proto : "No server selected"; color: Theme.textMain; font.bold: true; font.pixelSize: 15 }
+            Text { visible: !!view.server && !view.server.hops.length; color: Theme.textMuted; font.family: "monospace"; text: view.server ? view.server.host + ":" + view.server.port : "" }
+            Repeater {
+                model: connCard.chainHops
+                delegate: RowLayout {
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Text { text: (index + 1) + "."; color: Theme.textDim; Layout.preferredWidth: 22 }
+                    Text { text: modelData.name; color: Theme.textMain; Layout.preferredWidth: 160; elide: Text.ElideRight }
+                    Text { text: modelData.host + ":" + modelData.port; color: Theme.textMuted; font.family: "monospace"; Layout.fillWidth: true }
+                    Text { text: "TCP " + App.ms(modelData.tcp); color: App.pingColor(modelData.tcp) }
+                }
+            }
+            RowLayout {
+                spacing: 18
+                Text { color: App.isBusy(view.serverId, "tcp") ? Theme.warning : (view.server ? App.pingColor(view.server.tcp) : Theme.textDim); font.bold: true
+                    text: "TCP: " + (App.isBusy(view.serverId, "tcp") ? "testing…" : (view.server && view.server.hops.length ? "n/a for chains" : App.ms(view.server ? view.server.tcp : -1))) }
+                Text { color: App.isBusy(view.serverId, "real") ? Theme.warning : (view.server ? App.pingColor(view.server.real) : Theme.textDim); font.bold: true
+                    text: "Real: " + (App.isBusy(view.serverId, "real") ? "testing…" : App.ms(view.server ? view.server.real : -1)) }
+                Text { color: Theme.textMuted; text: "Speed: " + (App.isBusy(view.serverId, "speed") ? "testing…" : (view.server && view.server.speed ? Number(view.server.speed).toFixed(1) + " Mbps" : "—")) }
+                BusyIndicator { visible: running; running: App.isBusy(view.serverId, "tcp") || App.isBusy(view.serverId, "real") || App.isBusy(view.serverId, "speed"); implicitHeight: 22; implicitWidth: 22 }
+            }
             RowLayout {
                 ActionButton { text: "Change Server"; onClicked: picker.open() }
-                ServerPicker { id: picker; servers: view.servers; onPicked: id => view.serverId = id }
+                ServerPicker { id: picker; servers: view.servers; selectedId: view.serverId; onPicked: id => view.serverId = id }
                 ActionButton { text: "Edit"; enabled: !!view.server; onClicked: view.server.hops.length ? App.chainEditRequested(view.profileId, view.serverId) : App.serverEditRequested(view.profileId, view.serverId) }
-                ActionButton { text: "Test Latency"; enabled: !!view.server; onClicked: App.testServer(view.profileId, view.serverId, "tcp") }
-                ActionButton { text: "Real Test"; enabled: !!view.server; onClicked: App.testServer(view.profileId, view.serverId, "real") }
+                ActionButton { text: "TCP Test"; enabled: !!view.server && !view.server.hops.length && !App.isBusy(view.serverId, "tcp"); onClicked: App.testServer(view.profileId, view.serverId, "tcp") }
+                ActionButton { text: "Real Test"; enabled: !!view.server && !App.isBusy(view.serverId, "real"); onClicked: App.testServer(view.profileId, view.serverId, "real") }
+                ActionButton { text: "Speed Test"; enabled: !!view.server && !App.isBusy(view.serverId, "speed"); onClicked: App.testServer(view.profileId, view.serverId, "speed") }
+            }
+        }
+        Card {
+            id: exitCard
+            title: "Exit IP (what websites see after this instance)"
+            readonly property var e: App.exitInfo[view.inst.id] || ({})
+            Text { visible: !!exitCard.e.error; text: exitCard.e.error || ""; color: Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            GridLayout {
+                columns: 2; columnSpacing: 14; rowSpacing: 4
+                Text { text: "IPv4"; color: Theme.textMuted } Text { text: exitCard.e.v4 || "—"; color: Theme.textMain; font.family: "monospace" }
+                Text { text: "IPv6"; color: Theme.textMuted } Text { text: exitCard.e.v6 || "—"; color: Theme.textMain; font.family: "monospace" }
+                Text { text: "Country"; color: Theme.textMuted } Text { text: exitCard.e.code ? App.flag(exitCard.e.code) + "  " + (exitCard.e.country || exitCard.e.code) + " (" + exitCard.e.code + ")" : "—"; color: Theme.textMain }
+                Text { text: "City"; color: Theme.textMuted } Text { text: exitCard.e.city ? exitCard.e.city + (exitCard.e.region ? ", " + exitCard.e.region : "") : "—"; color: Theme.textMain }
+                Text { text: "Time zone"; color: Theme.textMuted }
+                Text { text: exitCard.e.timezone ? exitCard.e.timezone + "   " + clock.now : "—"; color: Theme.textMain
+                    Timer { id: clock; property string now: ""; interval: 15000; running: true; repeat: true; triggeredOnStart: true; onTriggered: now = exitCard.e.timezone ? coreDeck.timeInZone(exitCard.e.timezone) : "" } }
+                Text { text: "Provider"; color: Theme.textMuted } Text { text: exitCard.e.org || "—"; color: Theme.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            }
+            RowLayout {
+                BusyIndicator { visible: running; running: !!exitCard.e.busy; implicitHeight: 22; implicitWidth: 22 }
+                Text { color: Theme.textDim; text: exitCard.e.at ? "Checked " + Qt.formatTime(exitCard.e.at, "hh:mm:ss") : "Not checked yet" }
+                Item { Layout.fillWidth: true }
+                ActionButton { text: "Check now"; enabled: view.inst.running; onClicked: App.checkExit(view.inst.id) }
+                ActionButton { text: "API details…"; enabled: view.inst.running; onClicked: App.checkWithApi(view.inst.id) }
             }
         }
         Card {

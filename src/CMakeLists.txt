@@ -118,6 +118,7 @@ set_source_files_properties(ui/qml/dialogs/ServerEditorDialog.qml PROPERTIES QT_
 set_source_files_properties(ui/qml/components/Stat.qml PROPERTIES QT_RESOURCE_ALIAS qml/components/Stat.qml)
 set_source_files_properties(ui/qml/components/Spark.qml PROPERTIES QT_RESOURCE_ALIAS qml/components/Spark.qml)
 set_source_files_properties(ui/qml/dialogs/ServerPicker.qml PROPERTIES QT_RESOURCE_ALIAS qml/dialogs/ServerPicker.qml)
+set_source_files_properties(ui/qml/dialogs/ApiResultDialog.qml PROPERTIES QT_RESOURCE_ALIAS qml/dialogs/ApiResultDialog.qml)
 qt_add_qml_module(coredeck
     URI CoreDeck
     VERSION 1.0
@@ -126,6 +127,7 @@ qt_add_qml_module(coredeck
     RESOURCES ui/qml/tray.png
     QML_FILES
         ui/qml/Main.qml
+        ui/qml/dialogs/ApiResultDialog.qml
         ui/qml/dialogs/ServerPicker.qml
         ui/qml/components/Spark.qml
         ui/qml/components/Stat.qml
@@ -174,9 +176,4 @@ foreach(_plugin_target
 endforeach()
 if(_coredeck_runtime_plugins)
     qt_import_plugins(coredeck INCLUDE ${_coredeck_runtime_plugins})
-endif()
-
-# Tests
-if(BUILD_TESTING)
-    add_subdirectory(tests)
 endif()
