@@ -55,8 +55,8 @@ ApplicationWindow {
     TextEdit { id: clip; visible: false }
     FileDialog {
         id: fileDialog
-        title: "Select server file"
-        nameFilters: ["Text files (*.txt *.conf)", "All files (*)"]
+        title: "Import server list or Xray JSON"
+        nameFilters: ["Server lists (*.txt *.conf)", "Xray configuration (*.json)", "All files (*)"]
         onAccepted: App.importText(fileReader.read(selectedFile), window.importTarget)
     }
     FileDialog {

@@ -287,10 +287,23 @@ QtObject {
     }
     function manualTarget(id) { return id || getActiveInstance().profileId || getProfileKeys()[0] || createProfile("My Servers") }
     function importText(text, profId) {
-        if (!text.trim()) { infoRequested("Import", "Nothing to import."); return }
+        const source = String(text || "").trim()
+        if (!source) { infoRequested("Import", "Nothing to import."); return }
         const id = manualTarget(profId)
         selectedProfileManageId = id
-        coreDeck.importServers(id, text)
+
+        // The existing Profile > From File action accepts both share-link lists
+        // and native Xray JSON. Preserve the full outbound objects through the
+        // importer instead of treating JSON as plain text/share links.
+        let parsed = null
+        if (source.startsWith("{")) {
+            try { parsed = JSON.parse(source) } catch (error) { parsed = null }
+        }
+        if (parsed && Array.isArray(parsed.outbounds)) {
+            coreDeck.importXrayConfig(id, source)
+        } else {
+            coreDeck.importServers(id, source)
+        }
         revision++
     }
     function addServer(profId, proto, name, host, port, settings) {
