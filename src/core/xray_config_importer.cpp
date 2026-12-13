@@ -5,6 +5,7 @@
 #include <QJsonParseError>
 #include <QUuid>
 #include <QSet>
+#include <QUrl>
 #include <QMap>
 #include <algorithm>
 
@@ -38,7 +39,7 @@ bool XrayConfigImporter::isSupportedProtocol(const QString& protocol) {
     // protocols must not be offered as Xray servers.
     static const QSet<QString> supported = {
         "vless", "vmess", "trojan", "shadowsocks", "socks", "http",
-        "wireguard", "hysteria"
+        "wireguard", "hysteria", "masque"
     };
     return supported.contains(protocol.toLower());
 }
@@ -186,6 +187,24 @@ ImportedOutbound XrayConfigImporter::createImportedOutbound(const OutboundInfo& 
     } else if (settings.contains("address") && settings.contains("port")) {
         result.address = valueString(settings, "address");
         result.port = static_cast<quint16>(valueString(settings, "port", "0").toInt());
+    } else if (settings.value(QStringLiteral("peers")).isArray()) {
+        // Xray WireGuard outbounds identify their remote endpoint in peers[].endpoint.
+        const QJsonArray peers = settings.value(QStringLiteral("peers")).toArray();
+        if (!peers.isEmpty() && peers.first().isObject()) {
+            const QString endpoint = valueString(peers.first().toObject(), QStringLiteral("endpoint"));
+            const QUrl endpointUrl(QStringLiteral("udp://") + endpoint);
+            result.address = endpointUrl.host();
+            const int endpointPort = endpointUrl.port(-1);
+            if (endpointPort > 0 && endpointPort <= 65535)
+                result.port = static_cast<quint16>(endpointPort);
+        }
+    }
+
+    // The Profile Server model needs one concrete endpoint. Keep a raw outbound
+    // selectable only when its endpoint can be represented in that model.
+    if (result.selectable && (result.address.isEmpty() || result.port == 0)) {
+        result.selectable = false;
+        result.unsupportedReason = QStringLiteral("This Xray outbound has no single address/port endpoint that CoreDeck can select.");
     }
 
     // Build settingsJson with all relevant fields

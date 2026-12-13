@@ -106,6 +106,7 @@ private slots:
                 {"tag": "http", "protocol": "http", "settings": {"servers": [{"address": "f.com", "port": 8080}]}},
                 {"tag": "wireguard", "protocol": "wireguard", "settings": {"secretKey": "key", "peers": [{"endpoint": "k.com:51820", "publicKey": "key"}]}},
                 {"tag": "hysteria", "protocol": "hysteria", "settings": {"version": 2, "address": "g.com", "port": 443}},
+                {"tag": "masque", "protocol": "masque", "settings": {"address": "m.example.net", "port": 443}},
                 {"tag": "hysteria2", "protocol": "hysteria2", "settings": {"servers": [{"address": "g.com", "port": 443, "password": "pwd"}]}},
                 {"tag": "tuic", "protocol": "tuic", "settings": {"servers": [{"address": "h.com", "port": 443, "uuid": "1", "password": "pwd"}]}},
                 {"tag": "anytls", "protocol": "anytls", "settings": {"servers": [{"address": "i.com", "port": 443, "password": "pwd"}]}},
@@ -119,11 +120,15 @@ private slots:
         const auto result = importer.import(json);
 
         QVERIFY2(result.ok, qPrintable(result.error));
-        QCOMPARE(result.outbounds.size(), 14);
-        for (int i = 0; i < 8; ++i)
+        QCOMPARE(result.outbounds.size(), 15);
+        for (int i = 0; i < 9; ++i)
             QVERIFY2(result.outbounds[i].selectable, qPrintable(result.outbounds[i].protocol));
-        for (int i = 8; i < result.outbounds.size(); ++i)
+        for (int i = 9; i < result.outbounds.size(); ++i)
             QVERIFY2(!result.outbounds[i].selectable, qPrintable(result.outbounds[i].protocol));
+        QCOMPARE(result.outbounds[6].address, QStringLiteral("k.com"));
+        QCOMPARE(result.outbounds[6].port, quint16(51820));
+        QCOMPARE(result.outbounds[8].address, QStringLiteral("m.example.net"));
+        QCOMPARE(result.outbounds[8].port, quint16(443));
     }
 
     void rejectsInvalidJson() {
