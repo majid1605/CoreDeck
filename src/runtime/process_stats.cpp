@@ -60,7 +60,7 @@ ProcessStats getProcessStats(qint64 pid) {
     if(!userOk||!systemOk||!memoryOk)return stats;
     QFile procStat(QStringLiteral("/proc/stat"));
     if(!procStat.open(QIODevice::ReadOnly|QIODevice::Text))return stats;
-    const QList<QByteArray> cpuFields=procStat.readLine().trimmed().split(' ',Qt::SkipEmptyParts);
+    const QList<QByteArray> cpuFields=procStat.readLine().simplified().split(' ');
     if(cpuFields.size()<8)return stats;
     quint64 totalTicks=0;
     for(qsizetype i=1;i<qMin<qsizetype>(9,cpuFields.size());++i){
