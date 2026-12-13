@@ -925,6 +925,48 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
     int imported = 0;
     int skipped = 0;
     int unsupported = 0;
+    int chainCount = 0;
+    QStringList chainWarnings;
+
+    QMap<QString, QStringList> dependencyMap;
+    QMap<QString, QStringList> reverseDependencyMap;
+    for (const auto& hop : result.chainHops) {
+        dependencyMap.insert(hop.outboundTag, hop.dialerProxyTags);
+        for (const QString& dependency : hop.dialerProxyTags)
+            reverseDependencyMap[dependency].append(hop.outboundTag);
+    }
+
+    QSet<QString> selectableTags;
+    for (const auto& outbound : result.outbounds) {
+        if (outbound.selectable)
+            selectableTags.insert(outbound.originalTag);
+    }
+
+    // Do not import an outbound whose dialer dependency cannot itself be
+    // represented as a selectable Xray Server. Propagate this through the
+    // dependency graph so no selectable-looking server retains a dangling tag.
+    QSet<QString> invalidDependentTags;
+    bool invalidSetChanged = true;
+    while (invalidSetChanged) {
+        invalidSetChanged = false;
+        for (auto it = dependencyMap.cbegin(); it != dependencyMap.cend(); ++it) {
+            if (invalidDependentTags.contains(it.key()))
+                continue;
+            const QStringList& dependencies = it.value();
+            if (dependencies.size() != 1 ||
+                !selectableTags.contains(dependencies.value(0)) ||
+                invalidDependentTags.contains(dependencies.value(0))) {
+                invalidDependentTags.insert(it.key());
+                invalidSetChanged = true;
+            }
+        }
+    }
+    for (const QString& tag : invalidDependentTags) {
+        const QString dependency = dependencyMap.value(tag).value(0, QStringLiteral("<missing>"));
+        chainWarnings.append(QStringLiteral(
+            "Skipped outbound '%1': required proxy dependency '%2' is not selectable or cannot be chained.")
+            .arg(tag, dependency));
+    }
 
     // Build the complete Profile import in memory first. Nothing is written
     // until every regular Server and generated Chain has been validated.
@@ -935,6 +977,11 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
             skipped++;
             if (!importedOutbound.unsupportedReason.isEmpty())
                 unsupported++;
+            continue;
+        }
+        if (invalidDependentTags.contains(importedOutbound.originalTag)) {
+            ++skipped;
+            ++unsupported;
             continue;
         }
 
@@ -955,23 +1002,13 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
         imported++;
     }
 
-    int chainCount = 0;
-    QStringList chainWarnings;
     if (!result.chainHops.isEmpty()) {
-        QMap<QString, QStringList> dependencyMap;
-        QMap<QString, QStringList> reverseDependencyMap;
-        for (const auto& hop : result.chainHops) {
-            dependencyMap.insert(hop.outboundTag, hop.dialerProxyTags);
-            for (const QString& dependency : hop.dialerProxyTags)
-                reverseDependencyMap[dependency].append(hop.outboundTag);
-        }
-
-        QSet<QString> selectableTags;
+        QSet<QString> selectableImportedTags;
         for (auto it = importedTagIds.cbegin(); it != importedTagIds.cend(); ++it)
-            selectableTags.insert(it.key());
+            selectableImportedTags.insert(it.key());
 
         QSet<QString> chainEnds;
-        for (const QString& tag : selectableTags) {
+        for (const QString& tag : selectableImportedTags) {
             if (!reverseDependencyMap.contains(tag))
                 chainEnds.insert(tag);
         }
@@ -1036,6 +1073,14 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
             importedRecords.append(chainServer);
             ++chainCount;
         }
+    }
+
+    if (importedRecords.isEmpty()) {
+        QString message = QStringLiteral("No importable Xray Servers or Chains were found.");
+        if (!chainWarnings.isEmpty())
+            message += QStringLiteral(" ") + chainWarnings.join(QStringLiteral(" "));
+        emit operationCompleted(false, message);
+        return;
     }
 
     if (!profileRepository_->saveServersAtomically(importedRecords)) {
