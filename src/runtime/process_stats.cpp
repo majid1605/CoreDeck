@@ -32,7 +32,7 @@ ProcessStats getProcessStats(qint64 pid) {
 #ifdef Q_OS_WIN
     ProcessStats stats;
     if(pid<=0||static_cast<quint64>(pid)>MAXDWORD)return stats;
-    HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_VM_READ,FALSE,static_cast<DWORD>(pid));
+    HANDLE process=OpenProcess(PROCESS_QUERY_INFORMATION|PROCESS_VM_READ,FALSE,static_cast<DWORD>(pid));
     if(!process)return stats;
     FILETIME creationTime{},exitTime{},kernelTime{},userTime{},idleTime{},systemKernelTime{},systemUserTime{};
     PROCESS_MEMORY_COUNTERS_EX memory{};memory.cb=sizeof(memory);
