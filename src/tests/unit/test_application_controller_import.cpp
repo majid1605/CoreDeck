@@ -241,10 +241,12 @@ private slots:
         // Find the chain server
         int chainCount = 0;
         int regularServerCount = 0;
+        QString importedChainId;
         for (const auto& serverVar : servers) {
             const auto serverMap = serverVar.toMap();
             if (serverMap.value("protocol").toString() == "chain") {
                 chainCount++;
+                importedChainId = serverMap.value(QStringLiteral("id")).toString();
                 const auto settings = QJsonDocument::fromJson(
                     serverMap.value("settingsJson").toString().toUtf8()).object();
                 const auto serverIds = settings.value("serverIds").toArray();
@@ -258,6 +260,31 @@ private slots:
         }
         QCOMPARE(chainCount, 1);
         QCOMPARE(regularServerCount, 2);
+        QVERIFY(!importedChainId.isEmpty());
+
+        controller.createInstanceWithSettingsFromUi(QStringLiteral("Imported chain selection"),
+            QStringLiteral("xray"), 41280, 41281, profileId, QString(), 1, false);
+        QString importedInstanceId;
+        for (const auto& instanceVar : controller.instances()) {
+            const QVariantMap instanceMap = instanceVar.toMap();
+            if (instanceMap.value(QStringLiteral("name")).toString() ==
+                QStringLiteral("Imported chain selection")) {
+                importedInstanceId = instanceMap.value(QStringLiteral("id")).toString();
+                break;
+            }
+        }
+        QVERIFY(!importedInstanceId.isEmpty());
+        QVERIFY(controller.selectServerForInstanceFromUi(importedInstanceId, importedChainId));
+        bool selectedChainPersisted = false;
+        for (const auto& instanceVar : controller.instances()) {
+            const QVariantMap instanceMap = instanceVar.toMap();
+            if (instanceMap.value(QStringLiteral("id")).toString() == importedInstanceId) {
+                selectedChainPersisted =
+                    instanceMap.value(QStringLiteral("activeServerId")).toString() == importedChainId;
+                break;
+            }
+        }
+        QVERIFY(selectedChainPersisted);
 
         // Verify the actual persisted imported records can be reloaded and
         // converted back into a native Xray chain without flattening credentials.
