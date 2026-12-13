@@ -12,16 +12,32 @@ if(NOT EXISTS "${_executable}")
     message(FATAL_ERROR "Portable CoreDeck executable is missing: ${_executable}")
 endif()
 
+set(_qt_conf "${PORTABLE_DIR}/bin/qt.conf")
+if(NOT EXISTS "${_qt_conf}")
+    message(FATAL_ERROR "Qt runtime path configuration is missing: ${_qt_conf}")
+endif()
+file(READ "${_qt_conf}" _qt_conf_content)
+string(REGEX MATCH "Plugins=([^\r\n]+)" _plugins_match "${_qt_conf_content}")
+if(NOT _plugins_match)
+    message(FATAL_ERROR "Portable bin/qt.conf is missing its Plugins path")
+endif()
+set(_qt_plugins_dir "${PORTABLE_DIR}/${CMAKE_MATCH_1}")
+string(REGEX MATCH "QmlImports=([^\r\n]+)" _qml_match "${_qt_conf_content}")
+if(NOT _qml_match)
+    message(FATAL_ERROR "Portable bin/qt.conf is missing its QmlImports path")
+endif()
+set(_qt_qml_dir "${PORTABLE_DIR}/${CMAKE_MATCH_1}")
+
 # Keep the app alive long enough to prove that QQmlApplicationEngine loaded
 # the root window and entered the event loop. A timeout is the expected result.
 set(_runtime_environment
     "QT_QPA_PLATFORM=offscreen"
     "QT_QUICK_BACKEND=software"
     "QT_FORCE_STDERR_LOGGING=1"
-    "QT_PLUGIN_PATH=${PORTABLE_DIR}/lib/qt6/plugins"
-    "QT_QPA_PLATFORM_PLUGIN_PATH=${PORTABLE_DIR}/lib/qt6/plugins/platforms"
-    "QML2_IMPORT_PATH=${PORTABLE_DIR}/qml"
-    "QML_IMPORT_PATH=${PORTABLE_DIR}/qml"
+    "QT_PLUGIN_PATH=${_qt_plugins_dir}"
+    "QT_QPA_PLATFORM_PLUGIN_PATH=${_qt_plugins_dir}/platforms"
+    "QML2_IMPORT_PATH=${_qt_qml_dir}"
+    "QML_IMPORT_PATH=${_qt_qml_dir}"
     "COREDECK_PORTABLE_DATA_DIR=${PORTABLE_DIR}/data"
 )
 
