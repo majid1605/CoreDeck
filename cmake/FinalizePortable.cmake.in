@@ -33,7 +33,22 @@ endforeach()
 set(_canonical_plugin_root "${_portable_root}/lib/qt6/plugins")
 file(MAKE_DIRECTORY "${_canonical_plugin_root}")
 if(_plugin_root AND NOT _plugin_root STREQUAL _canonical_plugin_root)
-    file(COPY "${_plugin_root}/" DESTINATION "${_canonical_plugin_root}")
+    if(_plugin_root STREQUAL "${_portable_root}/bin")
+        # Some Qt deploy scripts put platform and SQL drivers directly below
+        # bin/. Copy plugin subdirectories only; never copy executables or Qt
+        # runtime DLLs into the plugin directory.
+        foreach(_plugin_subdir IN ITEMS
+            platforms sqldrivers imageformats tls networkinformation styles
+            bearer generic iconengines egldeviceintegrations xcbglintegrations
+        )
+            if(IS_DIRECTORY "${_plugin_root}/${_plugin_subdir}")
+                file(COPY "${_plugin_root}/${_plugin_subdir}"
+                    DESTINATION "${_canonical_plugin_root}")
+            endif()
+        endforeach()
+    else()
+        file(COPY "${_plugin_root}/" DESTINATION "${_canonical_plugin_root}")
+    endif()
 endif()
 
 # Keep qt.conf aligned with the canonical directory. Prefix is relative to
