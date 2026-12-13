@@ -1,7 +1,7 @@
 #include "core/xray_config_builder.h"
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QTest>
+#include <QtTest>
 using namespace coredeck;
 class XrayConfigBuilderTests final : public QObject {
     Q_OBJECT
