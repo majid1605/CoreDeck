@@ -106,10 +106,14 @@ if(_xray_source AND EXISTS "${_xray_source}" AND NOT IS_DIRECTORY "${_xray_sourc
 endif()
 
 # Deploy Qt license files (LGPL/GPL)
-# Qt plugins are at <prefix>/lib/qt6/plugins, so prefix is 3 levels up
+# Resolve the Qt installation prefix from the detected plugin directory.
+# Debian-style lib/<architecture>/qt6/plugins paths have one extra directory.
 get_filename_component(_qt_install_prefix "@COREDECK_QT_PLUGINS_DIR@" DIRECTORY)
 get_filename_component(_qt_install_prefix "${_qt_install_prefix}" DIRECTORY)
 get_filename_component(_qt_install_prefix "${_qt_install_prefix}" DIRECTORY)
+if(_qt_install_prefix MATCHES "/lib$")
+    get_filename_component(_qt_install_prefix "${_qt_install_prefix}" DIRECTORY)
+endif()
 # Try common Qt license locations (relative to Qt install prefix)
 set(_qt_license_candidates
     "${_qt_install_prefix}/share/licenses/qt6-base"
