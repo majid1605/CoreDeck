@@ -46,6 +46,16 @@ jobs:
       - name: Build (Release)
         run: cmake --build build/release --parallel
 
+      - name: Download pinned Xray core for generated-chain validation
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/xray"
+          curl -fsSL "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip" -o "$RUNNER_TEMP/xray/xray.zip"
+          echo "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  $RUNNER_TEMP/xray/xray.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/xray/xray.zip" -d "$RUNNER_TEMP/xray"
+          chmod +x "$RUNNER_TEMP/xray/xray"
+          echo "COREDECK_XRAY_EXECUTABLE=$RUNNER_TEMP/xray/xray" >> "$GITHUB_ENV"
+
       - name: Test (Release)
         run: ctest --test-dir build/release --output-on-failure
 
