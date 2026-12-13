@@ -136,6 +136,27 @@ private slots:
         QCOMPARE(result.servers.at(1).id, exit.id);
     }
 
+    void selectedChainIdWinsOverStaleCopiedHopSnapshot() {
+        const QUuid profileId = QUuid::createUuid();
+        const Server first = node(profileId, QByteArray("current-first"), QStringLiteral("Current first"));
+        const Server second = node(profileId, QByteArray("current-second"), QStringLiteral("Current second"));
+        const Server stale = node(profileId, QByteArray("stale-hop"), QStringLiteral("Stale hop"));
+        Server selectedChain = chain(profileId, {first.id, second.id});
+        selectedChain.id = QUuid::createUuidV5(profileId, QByteArray("selected-chain"));
+
+        Instance instance;
+        instance.name = QStringLiteral("Restarted instance");
+        instance.profileId = profileId;
+        instance.serverId = selectedChain.id;
+        instance.chainServerIds = {first.id, stale.id};
+
+        const auto result = resolveInstanceServers({selectedChain, first, second, stale}, instance);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.servers.size(), 2);
+        QCOMPARE(result.servers.at(0).id, first.id);
+        QCOMPARE(result.servers.at(1).id, second.id);
+    }
+
     void resolvesInstanceWithChainServerIdsAndDialThroughHops() {
         const QUuid profileId = QUuid::createUuid();
         const Server dialer = node(profileId, QByteArray("dialer"), QStringLiteral("Dialer"));

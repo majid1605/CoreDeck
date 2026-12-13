@@ -135,26 +135,29 @@ struct ChainServerResolution {
     if (instance.profileId.isNull())
         return {{}, QStringLiteral("The Instance has no assigned Profile.")};
 
+    // The selected Server/Chain ID is the stable source of truth. A copied
+    // chainServerIds list is only a fallback for older records without server_id.
+    if (!instance.serverId.isNull()) {
+        const auto selected = std::find_if(profileServers.cbegin(), profileServers.cend(),
+            [&](const Server& server) { return server.id == instance.serverId; });
+        if (selected == profileServers.cend())
+            return {{}, QStringLiteral("The selected server no longer exists in the assigned Profile.")};
+        return resolveChainServers(profileServers, *selected);
+    }
+
     if (!instance.chainServerIds.isEmpty()) {
         QJsonArray ids;
         for (const QUuid& id : instance.chainServerIds)
             ids.append(id.toString(QUuid::WithoutBraces));
-        Server selection;
-        selection.profileId = instance.profileId;
-        selection.protocol = QStringLiteral("chain");
-        selection.settingsJson = QString::fromUtf8(QJsonDocument(
+        Server legacySelection;
+        legacySelection.profileId = instance.profileId;
+        legacySelection.protocol = QStringLiteral("chain");
+        legacySelection.settingsJson = QString::fromUtf8(QJsonDocument(
             QJsonObject{{QStringLiteral("serverIds"), ids}}).toJson(QJsonDocument::Compact));
-        return resolveChainServers(profileServers, selection);
+        return resolveChainServers(profileServers, legacySelection);
     }
 
-    if (instance.serverId.isNull())
-        return {{}, QStringLiteral("The Instance has no selected server.")};
-
-    const auto selected = std::find_if(profileServers.cbegin(), profileServers.cend(),
-        [&](const Server& server) { return server.id == instance.serverId; });
-    if (selected == profileServers.cend())
-        return {{}, QStringLiteral("The selected server no longer exists in the assigned Profile.")};
-    return resolveChainServers(profileServers, *selected);
+    return {{}, QStringLiteral("The Instance has no selected server.")};
 }
 
 } // namespace coredeck

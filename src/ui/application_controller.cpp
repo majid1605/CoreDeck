@@ -379,23 +379,10 @@ void ApplicationController::createInstanceWithSettings(const QString& name, cons
                 const auto server = std::find_if(servers.cbegin(), servers.cend(),
                     [&](const Server& item) { return item.id == serverUuid; });
                 if (server != servers.cend()) {
-                    if (server->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
-                        // It's a chain - populate chainServerIds
-                        QJsonParseError parseError;
-                        const QJsonDocument doc = QJsonDocument::fromJson(server->settingsJson.toUtf8(), &parseError);
-                        if (parseError.error == QJsonParseError::NoError && doc.isObject()) {
-                            const QJsonArray ids = doc.object().value(QStringLiteral("serverIds")).toArray();
-                            for (const auto& id : ids) {
-                                if (id.isString()) {
-                                    const QUuid hopId(id.toString());
-                                    if (!hopId.isNull()) instance.chainServerIds.append(hopId);
-                                }
-                            }
-                        }
-                        instance.serverId = serverUuid; // Keep chain server ID for UI display
-                    } else {
-                        instance.serverId = serverUuid;
-                    }
+                    // Persist the selected Server/Chain ID only. The Chain's
+                    // current ordered Hop IDs remain owned by its Profile record.
+                    instance.serverId = serverUuid;
+                    instance.chainServerIds.clear();
                     break;
                 }
             }
@@ -1944,8 +1931,8 @@ QVariantMap ApplicationController::prepareInstanceMap(const Instance& instance) 
         instance.profileId.toString(QUuid::WithoutBraces), instance.serverId.toString(QUuid::WithoutBraces));
     const int selectedChainHopCount = selectedServer.value("serverIds").toList().size();
     const bool selectedServerIsChain = selectedServer.value("protocol").toString().compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0;
-    const int chainHopCount = !instance.chainServerIds.isEmpty() ? instance.chainServerIds.size()
-        : (selectedServerIsChain ? selectedChainHopCount : 0);
+    const int chainHopCount = selectedServerIsChain ? selectedChainHopCount
+        : (instance.serverId.isNull() ? instance.chainServerIds.size() : 0);
     map["chainName"] = chainHopCount > 0 ? QStringLiteral("%1 hops").arg(chainHopCount) : QStringLiteral("Direct");
     map["outboundName"] = selectedServerIsChain
         ? QStringLiteral("%1 hops").arg(selectedChainHopCount)
@@ -3509,26 +3496,10 @@ void ApplicationController::assignServerToInstanceFromUi(const QString& profileI
         return;
     }
     instance->profileId = profileUuid;
-    // If the selected server is a Chain, populate chainServerIds with its hops
-    // Keep serverId as the chain server's ID for UI display, chainServerIds takes precedence in resolution
-    if (server->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
-        QJsonParseError parseError;
-        const QJsonDocument doc = QJsonDocument::fromJson(server->settingsJson.toUtf8(), &parseError);
-        if (parseError.error == QJsonParseError::NoError && doc.isObject()) {
-            const QJsonArray ids = doc.object().value(QStringLiteral("serverIds")).toArray();
-            instance->chainServerIds.clear();
-            for (const auto& id : ids) {
-                if (id.isString()) {
-                    const QUuid hopId(id.toString());
-                    if (!hopId.isNull()) instance->chainServerIds.append(hopId);
-                }
-            }
-        }
-        instance->serverId = serverUuid; // Keep chain server ID for UI display
-    } else {
-        instance->serverId = serverUuid;
-        instance->chainServerIds.clear();
-    }
+    // The Chain record owns its current ordered Hop IDs. Persist only the
+    // selected Chain/Server identity so edits to a Chain propagate to Instances.
+    instance->serverId = serverUuid;
+    instance->chainServerIds.clear();
     if (instanceRepository_->save(*instance)) {
         emit operationCompleted(true, QStringLiteral("Server assigned to Instance"));
         emitUiDataChanged();
@@ -3555,26 +3526,9 @@ void ApplicationController::selectServerForInstanceFromUi(const QString& instanc
             return;
         }
         instance->profileId = profile.id;
-        // If the selected server is a Chain, populate chainServerIds with its hops
-        // Keep serverId as the chain server's ID for UI display, chainServerIds takes precedence in resolution
-        if (server->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
-            QJsonParseError parseError;
-            const QJsonDocument doc = QJsonDocument::fromJson(server->settingsJson.toUtf8(), &parseError);
-            if (parseError.error == QJsonParseError::NoError && doc.isObject()) {
-                const QJsonArray ids = doc.object().value(QStringLiteral("serverIds")).toArray();
-                instance->chainServerIds.clear();
-                for (const auto& id : ids) {
-                    if (id.isString()) {
-                        const QUuid hopId(id.toString());
-                        if (!hopId.isNull()) instance->chainServerIds.append(hopId);
-                    }
-                }
-            }
-            instance->serverId = server->id; // Keep chain server ID for UI display
-        } else {
-            instance->serverId = server->id;
-            instance->chainServerIds.clear();
-        }
+        // Persist the stable selected Server/Chain identity; never duplicate its hops.
+        instance->serverId = server->id;
+        instance->chainServerIds.clear();
         if (instanceRepository_->save(*instance)) {
             if (instanceUuid.toString(QUuid::WithoutBraces) == focusedInstanceId_) {
                 activeProfileId_ = profile.id.toString(QUuid::WithoutBraces);

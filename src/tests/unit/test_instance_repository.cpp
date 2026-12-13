@@ -14,6 +14,30 @@ private slots:
     void createsDatabaseAndPersistsInstance(){QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("coredeck.sqlite"));QUuid id,profileId,serverId;QList<QUuid> chainIds;bool autoStart=false;{
         InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Instance x;x.name=QStringLiteral("Default");x.socksPort=12080;x.httpPort=12081;x.profileId=profileId=QUuid::createUuid();x.serverId=serverId=QUuid::createUuid();chainIds={QUuid::createUuid(),QUuid::createUuid()};x.chainServerIds=chainIds;x.autoStart=autoStart=true;id=x.id;QVERIFY2(r.save(x),qPrintable(r.lastError()));QCOMPARE(r.all().size(),1);const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->name,QStringLiteral("Default"));QCOMPARE(loaded->coreType,CoreType::Xray);QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);}
         {InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->socksPort,quint16(12080));QCOMPARE(loaded->httpPort,quint16(12081));QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);QCOMPARE(loaded->chainServerIds,chainIds);QCOMPARE(loaded->autoStart,autoStart);QCOMPARE(loaded->dnsJson,QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})"));QCOMPARE(loaded->routingRulesJson,QStringLiteral("[]"));}}
+    void persistsStableSelectedServerIdAcrossRepositoryRestart() {
+        QTemporaryDir directory; QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("selected-server-restart.sqlite"));
+        const QUuid profileId = QUuid::createUuid();
+        const QUuid serverId = QUuid::createUuid();
+        const QUuid instanceId = QUuid::createUuid();
+        {
+            InstanceRepository repository(path);
+            QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+            Instance instance; instance.id = instanceId; instance.name = QStringLiteral("Selected server");
+            instance.profileId = profileId; instance.serverId = serverId;
+            QVERIFY2(repository.save(instance), qPrintable(repository.lastError()));
+        }
+        {
+            InstanceRepository repository(path);
+            QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+            const auto restored = repository.find(instanceId);
+            QVERIFY(restored.has_value());
+            QCOMPARE(restored->profileId, profileId);
+            QCOMPARE(restored->serverId, serverId);
+            QVERIFY(restored->chainServerIds.isEmpty());
+        }
+    }
+
     void rejectsHttpPortCollidingWithDerivedCoreApiPort(){
         QTemporaryDir directory;QVERIFY(directory.isValid());
         DatabaseConnection connection(directory.filePath(QStringLiteral("api-port-overlap.sqlite")));
