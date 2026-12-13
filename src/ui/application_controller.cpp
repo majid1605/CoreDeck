@@ -2105,8 +2105,21 @@ void ApplicationController::applyInstanceProfile(const QUuid& instanceId, const 
     if (!instanceOpt.has_value()) return;
     auto instance = instanceOpt.value();
 
-    instance.profileId = QUuid(profileId);
-    instanceRepository_->save(instance);
+    const QUuid requestedProfileId(profileId);
+    if (instance.profileId != requestedProfileId) {
+        instance.profileId = requestedProfileId;
+        const auto servers = profileRepository_->servers(requestedProfileId);
+        const bool selectedServerExists = std::any_of(servers.cbegin(), servers.cend(),
+            [&](const Server& server) { return server.id == instance.serverId; });
+        if (!selectedServerExists)
+            instance.serverId = QUuid();
+        // Hop snapshots are legacy only. The Chain record is authoritative.
+        instance.chainServerIds.clear();
+    }
+    if (!instanceRepository_->save(instance))
+        emit operationCompleted(false, QStringLiteral("Unable to update Instance profile"));
+    else
+        emitUiDataChanged();
 }
 
 void ApplicationController::startInstanceCore(const QUuid& instanceId) {
@@ -3129,12 +3142,11 @@ void ApplicationController::selectProfileForInstanceFromUi(const QString& instan
     const auto servers = profileRepository_->servers(profileUuid);
     const bool selectedServerExists = std::any_of(servers.cbegin(), servers.cend(),
         [&](const Server& server) { return server.id == instance.serverId; });
-    if (!selectedServerExists) instance.serverId = QUuid();
-    const bool chainStillValid = std::all_of(instance.chainServerIds.cbegin(), instance.chainServerIds.cend(),
-        [&](const QUuid& id) {
-            return std::any_of(servers.cbegin(), servers.cend(), [&](const Server& server) { return server.id == id; });
-        });
-    if (!chainStillValid) instance.chainServerIds.clear();
+    if (!selectedServerExists)
+        instance.serverId = QUuid();
+    // Never carry a copied hop list across Profile changes. A selected Chain
+    // must exist as a Server record in the newly assigned Profile.
+    instance.chainServerIds.clear();
 
     if (!instanceRepository_->save(instance)) {
         emit operationCompleted(false, QStringLiteral("Unable to update Instance profile"));
