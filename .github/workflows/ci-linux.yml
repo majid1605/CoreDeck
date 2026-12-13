@@ -1,0 +1,84 @@
+name: CI Linux
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Test (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      CC: gcc
+      CXX: g++
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build \
+            qt6-base-dev qt6-declarative-dev \
+            libsqlite3-dev patchelf \
+            libxcb-xinerama0 libxcb-cursor0 libxkbcommon-x11-0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xkb1 \
+            libxcb-shm0 libxcb-sync1 libxcb-util1 libx11-xcb1 \
+            libgl1 libxrender1 libxi6 libsm6
+
+      - name: Configure (Release)
+        run: |
+          cmake -S . -B build/release -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=ON \
+            -DCOREDECK_BUILD_PORTABLE=ON
+
+      - name: Build (Release)
+        run: cmake --build build/release --parallel
+
+      - name: Test (Release)
+        run: ctest --test-dir build/release --output-on-failure
+
+      - name: Configure (Debug)
+        run: |
+          cmake -S . -B build/debug -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DCOREDECK_BUILD_PORTABLE=ON
+
+      - name: Build (Debug)
+        run: cmake --build build/debug --parallel
+
+      - name: Test (Debug)
+        run: ctest --test-dir build/debug --output-on-failure
+
+      - name: Verify portable layout
+        run: |
+          ls -la build/release/dist/CoreDeck-Portable/
+          test -f build/release/dist/CoreDeck-Portable/CoreDeck
+          test -f build/release/dist/CoreDeck-Portable/bin/coredeck
+          test -f build/release/dist/CoreDeck-Portable/bin/qt.conf
+          test -d build/release/dist/CoreDeck-Portable/qml
+          test -d build/release/dist/CoreDeck-Portable/plugins
+          test -d build/release/dist/CoreDeck-Portable/cores
+          test -d build/release/dist/CoreDeck-Portable/data
+          test -d build/release/dist/CoreDeck-Portable/licenses
+          test -f build/release/dist/CoreDeck-Portable/licenses/CoreDeck-LICENSE.txt
+
+      - name: Upload portable artifact (Release)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Portable-Linux
+          path: build/release/dist/CoreDeck-Portable/
+          retention-days: 7

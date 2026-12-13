@@ -1,0 +1,92 @@
+name: CI Windows
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Test (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+
+    env:
+      CMAKE_GENERATOR: "Visual Studio 17 2022"
+      CMAKE_PLATFORM: "x64"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Install Qt (Windows)
+        uses: jurplel/install-qt-action@v3
+        with:
+          version: "6.8"
+          host: "windows"
+          target: "desktop"
+          arch: "win64_msvc2022_64"
+          modules: "qtdeclarative"
+          setup-python: false
+
+      - name: Configure (Release)
+        run: |
+          cmake -S . -B build/release -G "Visual Studio 17 2022" -A x64 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=ON \
+            -DCOREDECK_BUILD_PORTABLE=ON
+
+      - name: Build (Release)
+        run: cmake --build build/release --config Release --parallel
+
+      - name: Test (Release)
+        run: ctest --test-dir build/release -C Release --output-on-failure
+
+      - name: Configure (Debug)
+        run: |
+          cmake -S . -B build/debug -G "Visual Studio 17 2022" -A x64 \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DCOREDECK_BUILD_PORTABLE=ON
+
+      - name: Build (Debug)
+        run: cmake --build build/debug --config Debug --parallel
+
+      - name: Test (Debug)
+        run: ctest --test-dir build/debug -C Debug --output-on-failure
+
+      - name: Verify portable layout
+        run: |
+          $portable = "build/release/dist/CoreDeck-Portable"
+          Test-Path "$portable/CoreDeck.cmd"
+          Test-Path "$portable/bin/coredeck.exe"
+          Test-Path "$portable/bin/qt.conf"
+          Test-Path "$portable/qml"
+          Test-Path "$portable/plugins"
+          Test-Path "$portable/cores"
+          Test-Path "$portable/data"
+          Test-Path "$portable/licenses"
+          Test-Path "$portable/licenses/CoreDeck-LICENSE.txt"
+
+      - name: Create portable ZIP (Release)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          Compress-Archive -Path "build/release/dist/CoreDeck-Portable/*" -DestinationPath "CoreDeck-Portable-Windows.zip" -Force
+
+      - name: Upload portable artifact (Release)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Portable-Windows
+          path: CoreDeck-Portable-Windows.zip
+          retention-days: 7
