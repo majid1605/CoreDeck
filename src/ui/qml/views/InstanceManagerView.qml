@@ -143,7 +143,23 @@ RowLayout {
             }
             RowLayout {
                 ActionButton { text: "Change Server"; onClicked: picker.open() }
-                ServerPicker { id: picker; servers: view.servers; selectedId: view.serverId; onPicked: id => view.serverId = id }
+                ServerPicker {
+                    id: picker
+                    servers: view.servers
+                    selectedId: view.serverId
+                    onPicked: id => {
+                        view.serverId = id
+                        // Persist immediately when the assigned Profile is unchanged.
+                        // A Profile change stays a draft until Apply, so ownership is
+                        // validated against the new Profile before the server is saved.
+                        if (view.inst.id && view.profileId === view.inst.profileId) {
+                            if (coreDeck.selectServerForInstanceFromUi(view.inst.id, id))
+                                App.revision++
+                            else
+                                view.serverId = view.inst.activeServerId
+                        }
+                    }
+                }
                 ActionButton { text: "Edit"; enabled: !!view.server; onClicked: view.server.hops.length ? App.chainEditRequested(view.profileId, view.serverId) : App.serverEditRequested(view.profileId, view.serverId) }
                 ActionButton { text: "TCP Test"; enabled: !!view.server && !view.server.hops.length && !App.isBusy(view.serverId, "tcp"); onClicked: App.testServer(view.profileId, view.serverId, "tcp") }
                 ActionButton { text: "Real Test"; enabled: !!view.server && !App.isBusy(view.serverId, "real"); onClicked: App.testServer(view.profileId, view.serverId, "real") }
