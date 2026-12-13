@@ -161,6 +161,35 @@ private slots:
         QVERIFY(secondHandshake && secondRequest);
     }
 
+    void rejectsOutboundWithNonSelectableDialerDependency() {
+        const QString profileId = addProfile();
+        const QByteArray json = R"({
+            "outbounds": [
+                {
+                    "tag": "proxy",
+                    "protocol": "vless",
+                    "settings": {
+                        "vnext": [{
+                            "address": "proxy.example.net",
+                            "port": 443,
+                            "users": [{"id": "00000000-0000-4000-8000-000000000001", "encryption": "none"}]
+                        }]
+                    },
+                    "streamSettings": {
+                        "sockopt": {"dialerProxy": "direct"}
+                    }
+                },
+                {"tag": "direct", "protocol": "freedom", "settings": {}}
+            ]
+        })";
+
+        QSignalSpy operationSpy(&controller, &ApplicationController::operationCompleted);
+        controller.importXrayConfig(profileId, QString::fromUtf8(json));
+        QCOMPARE(operationSpy.count(), 1);
+        QVERIFY(!operationSpy.takeFirst().at(0).toBool());
+        QVERIFY(controller.getProfileServersFromUi(profileId).isEmpty());
+    }
+
     void importsXrayConfigWithChainDependencies() {
         // Create ApplicationController (this will initialize the database)
         coredeck::ApplicationController controller;
