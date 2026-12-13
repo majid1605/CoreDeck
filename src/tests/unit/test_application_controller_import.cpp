@@ -1,6 +1,7 @@
 #include "ui/application_controller.h"
 #include "infrastructure/storage_paths.h"
 #include "infrastructure/profile_repository.h"
+#include "core/xray_config_builder.h"
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -245,6 +246,58 @@ private slots:
         }
         QCOMPARE(chainCount, 1);
         QCOMPARE(regularServerCount, 2);
+
+        // Verify the actual persisted imported records can be reloaded and
+        // converted back into a native Xray chain without flattening credentials.
+        QMap<QString, coredeck::Server> serversById;
+        QString chainSettingsJson;
+        for (const auto& serverVar : servers) {
+            const QVariantMap serverMap = serverVar.toMap();
+            coredeck::Server server;
+            server.id = QUuid(serverMap.value(QStringLiteral("id")).toString());
+            server.profileId = QUuid(profileId);
+            server.name = serverMap.value(QStringLiteral("name")).toString();
+            server.protocol = serverMap.value(QStringLiteral("protocol")).toString();
+            server.address = serverMap.value(QStringLiteral("address")).toString();
+            server.port = static_cast<quint16>(serverMap.value(QStringLiteral("port")).toUInt());
+            server.settingsJson = serverMap.value(QStringLiteral("settingsJson")).toString();
+            server.enabled = serverMap.value(QStringLiteral("enabled")).toBool();
+            serversById.insert(server.id.toString(QUuid::WithoutBraces), server);
+            if (server.protocol == QStringLiteral("chain"))
+                chainSettingsJson = server.settingsJson;
+        }
+        QVERIFY(!chainSettingsJson.isEmpty());
+        const QJsonArray orderedIds = QJsonDocument::fromJson(chainSettingsJson.toUtf8())
+            .object().value(QStringLiteral("serverIds")).toArray();
+        QList<coredeck::Server> orderedHops;
+        for (const QJsonValue& value : orderedIds) {
+            const QString id = value.toString();
+            QVERIFY(serversById.contains(id));
+            orderedHops.append(serversById.value(id));
+        }
+        QCOMPARE(orderedHops.size(), 2);
+
+        coredeck::Instance instance;
+        instance.name = QStringLiteral("Imported chain build");
+        instance.socksPort = 10813;
+        instance.httpPort = 10814;
+        const auto generated = coredeck::XrayConfigBuilder().build(instance, orderedHops);
+        QVERIFY2(generated.ok, qPrintable(generated.error));
+        const QJsonArray generatedOutbounds = generated.document.object()
+            .value(QStringLiteral("outbounds")).toArray();
+        QCOMPARE(generatedOutbounds.size() >= 2, true);
+        const QJsonObject primary = generatedOutbounds.first().toObject();
+        QCOMPARE(primary.value(QStringLiteral("protocol")).toString(), QStringLiteral("vless"));
+        QCOMPARE(primary.value(QStringLiteral("settings")).toObject()
+            .value(QStringLiteral("vnext")).toArray().first().toObject()
+            .value(QStringLiteral("users")).toArray().first().toObject()
+            .value(QStringLiteral("id")).toString(),
+            QStringLiteral("11111111-1111-4111-8111-111111111111"));
+        QCOMPARE(primary.value(QStringLiteral("streamSettings")).toObject()
+            .value(QStringLiteral("sockopt")).toObject()
+            .value(QStringLiteral("dialerProxy")).toString(), QStringLiteral("chain-0"));
+        QCOMPARE(generatedOutbounds.at(1).toObject()
+            .value(QStringLiteral("protocol")).toString(), QStringLiteral("socks"));
     }
 
     void importsXrayConfigWithoutDependencies() {
