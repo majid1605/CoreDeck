@@ -208,6 +208,8 @@ public:
     Q_INVOKABLE void editServer(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void removeServer(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void importServers(const QString& profileId, const QString& shareLinks);
+    Q_INVOKABLE void importXrayConfig(const QString& profileId, const QString& jsonText);
+    Q_INVOKABLE void importXrayConfigFromFile(const QString& profileId, const QUrl& fileUrl);
     Q_INVOKABLE void pinServer(const QString& profileId, const QString& serverId, bool pinned);
     Q_INVOKABLE void toggleServerEnabled(const QString& profileId, const QString& serverId, bool enabled);
     Q_INVOKABLE QVariantMap serverDetailsFromUi(const QString& profileId, const QString& serverId) const;

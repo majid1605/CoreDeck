@@ -18,7 +18,7 @@ struct Instance {
     QList<QUuid> chainServerIds;
     bool autoStart{false};
     LogLevel logLevel{LogLevel::Info};
-    QString rawConfig;
+    QString rawConfig{};
     QString dnsJson{QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})")};
     QString routingRulesJson{QStringLiteral("[]")};
     QString optionsJson{QStringLiteral("{}")};

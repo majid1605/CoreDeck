@@ -12,6 +12,7 @@
 #include "core/subscription_payload_decoder.h"
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
+#include "core/xray_config_importer.h"
 #include "infrastructure/database_connection.h"
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/profile_repository.h"
@@ -900,6 +901,106 @@ void ApplicationController::importServers(const QString& profileId, const QStrin
     } else {
         emit operationCompleted(false, "No valid servers found in input");
     }
+}
+
+void ApplicationController::importXrayConfig(const QString& profileId, const QString& jsonText) {
+    if (jsonText.trimmed().isEmpty()) {
+        emit operationCompleted(false, "Empty configuration");
+        return;
+    }
+
+    QUuid profileUuid(profileId);
+    // Check if profile exists by attempting to get its servers
+    const auto existingServers = profileRepository_->servers(profileUuid);
+    if (existingServers.isEmpty() && !profileRepository_->profiles().isEmpty()) {
+        // Profile might not exist - check more explicitly
+        bool profileExists = false;
+        for (const auto& p : profileRepository_->profiles()) {
+            if (p.id == profileUuid) {
+                profileExists = true;
+                break;
+            }
+        }
+        if (!profileExists) {
+            emit operationCompleted(false, "Profile not found");
+            return;
+        }
+    }
+
+    ::coredeck::XrayConfigImporter importer;
+    const auto result = importer.import(jsonText);
+
+    if (!result.ok) {
+        emit operationCompleted(false, result.error);
+        return;
+    }
+
+    int imported = 0;
+    int skipped = 0;
+    int unsupported = 0;
+
+    for (const auto& importedOutbound : result.outbounds) {
+        if (!importedOutbound.selectable) {
+            skipped++;
+            if (!importedOutbound.unsupportedReason.isEmpty()) {
+                unsupported++;
+            }
+            continue;
+        }
+
+        Server server;
+        // Get the server ID from the result's tagToServerId map
+        const QString serverIdStr = result.tagToServerId.value(importedOutbound.originalTag);
+        if (!serverIdStr.isEmpty()) {
+            server.id = QUuid(serverIdStr);
+        } else {
+            server.id = QUuid::createUuid();
+        }
+        server.profileId = profileUuid;
+        server.name = importedOutbound.name.isEmpty() ? importedOutbound.originalTag : importedOutbound.name;
+        server.protocol = importedOutbound.protocol;
+        server.address = importedOutbound.address;
+        server.port = importedOutbound.port;
+        server.settingsJson = importedOutbound.settingsJson;
+        server.enabled = true;
+
+        if (profileRepository_->saveServer(server)) {
+            imported++;
+        }
+    }
+
+    QString message = QString("Imported %1 server(s)").arg(imported);
+    if (skipped > 0) {
+        message += QString(", skipped %1 (infrastructure)").arg(skipped);
+    }
+    if (unsupported > 0) {
+        message += QString(", %1 unsupported").arg(unsupported);
+    }
+    if (!result.warnings.isEmpty()) {
+        message += QString("; warnings: %1").arg(result.warnings.join("; "));
+    }
+
+    emit operationCompleted(true, message);
+    emitUiDataChanged();
+}
+
+void ApplicationController::importXrayConfigFromFile(const QString& profileId, const QUrl& fileUrl) {
+    QString filePath = fileUrl.toLocalFile();
+    if (filePath.isEmpty()) {
+        emit operationCompleted(false, "Invalid file path");
+        return;
+    }
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        emit operationCompleted(false, QString("Cannot open file: %1").arg(file.errorString()));
+        return;
+    }
+
+    QString jsonText = file.readAll();
+    file.close();
+
+    importXrayConfig(profileId, jsonText);
 }
 
 void ApplicationController::pinServer(const QString& profileId, const QString& serverId, bool pinned) {
