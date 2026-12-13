@@ -66,6 +66,9 @@ target_sources(coredeck_domain PRIVATE
 )
 
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)
+if(WIN32)
+    target_link_libraries(coredeck_domain PRIVATE Psapi)
+endif()
 
 # Main executable
 qt_add_executable(coredeck

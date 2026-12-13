@@ -2,16 +2,79 @@
 #include <QFile>
 #include <QTextStream>
 #include <QDir>
-#include <unistd.h>
-#include <sys/sysinfo.h>
+
+#ifdef Q_OS_WIN
+#  define NOMINMAX
+#  include <windows.h>
+#  include <psapi.h>
+#else
+#  include <unistd.h>
+#endif
 
 namespace coredeck {
 
-static long g_clockTicks = sysconf(_SC_CLK_TCK);
-static quint64 g_prevTotalTime = 0;
-static quint64 g_prevProcessTime = 0;
-static bool g_firstCall = true;
+#ifdef Q_OS_WIN
+namespace {
+quint64 fileTimeValue(const FILETIME& value) {
+    ULARGE_INTEGER result{};
+    result.LowPart = value.dwLowDateTime;
+    result.HighPart = value.dwHighDateTime;
+    return result.QuadPart;
+}
+quint64 g_previousSystemTime = 0;
+quint64 g_previousProcessTime = 0;
+bool g_firstCall = true;
+}
+#else
+namespace {
+quint64 g_previousTotalTime = 0;
+quint64 g_previousProcessTime = 0;
+bool g_firstCall = true;
+}
+#endif
 
+ProcessStats getProcessStats(qint64 pid) {
+    ProcessStats stats;
+#ifdef Q_OS_WIN
+    if (pid <= 0 || static_cast<quint64>(pid) > MAXDWORD)
+        return stats;
+
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ,
+                                 FALSE, static_cast<DWORD>(pid));
+    if (!process)
+        return stats;
+
+    FILETIME creationTime{}, exitTime{}, kernelTime{}, userTime{};
+    FILETIME idleTime{}, systemKernelTime{}, systemUserTime{};
+    PROCESS_MEMORY_COUNTERS_EX memory{};
+    memory.cb = sizeof(memory);
+
+    const bool processTimesOk = GetProcessTimes(process, &creationTime, &exitTime,
+                                                &kernelTime, &userTime) != 0;
+    const bool systemTimesOk = GetSystemTimes(&idleTime, &systemKernelTime,
+                                              &systemUserTime) != 0;
+    const bool memoryOk = GetProcessMemoryInfo(process,
+        reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), sizeof(memory)) != 0;
+    CloseHandle(process);
+
+    if (!processTimesOk || !systemTimesOk || !memoryOk)
+        return stats;
+
+    const quint64 processTime = fileTimeValue(kernelTime) + fileTimeValue(userTime);
+    const quint64 systemTime = fileTimeValue(systemKernelTime) + fileTimeValue(systemUserTime);
+    if (!g_firstCall && systemTime > g_previousSystemTime &&
+        processTime >= g_previousProcessTime) {
+        const double systemDelta = static_cast<double>(systemTime - g_previousSystemTime);
+        const double processDelta = static_cast<double>(processTime - g_previousProcessTime);
+        stats.cpuPercent = (processDelta / systemDelta) * 100.0;
+    }
+    g_firstCall = false;
+    g_previousSystemTime = systemTime;
+    g_previousProcessTime = processTime;
+    stats.memoryBytes = static_cast<quint64>(memory.WorkingSetSize);
+    stats.valid = true;
+    return stats;
+#else
 ProcessStats getProcessStats(qint64 pid) {
     ProcessStats stats;
     
@@ -72,14 +135,14 @@ ProcessStats getProcessStats(qint64 pid) {
     }
     
     // Calculate CPU percentage
-    if (!g_firstCall && totalTime > g_prevTotalTime && processTime >= g_prevProcessTime) {
-        double totalDelta = static_cast<double>(totalTime - g_prevTotalTime);
-        double processDelta = static_cast<double>(processTime - g_prevProcessTime);
+    if (!g_firstCall && totalTime > g_previousTotalTime && processTime >= g_previousProcessTime) {
+        double totalDelta = static_cast<double>(totalTime - g_previousTotalTime);
+        double processDelta = static_cast<double>(processTime - g_previousProcessTime);
         stats.cpuPercent = (processDelta / totalDelta) * 100.0;
     }
     g_firstCall = false;
-    g_prevTotalTime = totalTime;
-    g_prevProcessTime = processTime;
+    g_previousTotalTime = totalTime;
+    g_previousProcessTime = processTime;
     
     // Memory in bytes (vsize is in pages, typically 4KB)
     long pageSize = sysconf(_SC_PAGESIZE);
@@ -89,6 +152,7 @@ ProcessStats getProcessStats(qint64 pid) {
     
     stats.valid = true;
     return stats;
+#endif
 }
 
 } // namespace coredeck

@@ -26,16 +26,19 @@ if(WIN32)
         "${PORTABLE_DIR}/plugins/platforms/qwindowsd.dll"
         "${PORTABLE_DIR}/bin/platforms/qwindows.dll"
         "${PORTABLE_DIR}/bin/platforms/qwindowsd.dll"
+        "${PORTABLE_DIR}/lib/qt6/plugins/platforms/qwindows.dll"
     )
     set(_offscreen_plugin_candidates
         "${PORTABLE_DIR}/plugins/platforms/qoffscreen.dll"
         "${PORTABLE_DIR}/bin/platforms/qoffscreen.dll"
+        "${PORTABLE_DIR}/lib/qt6/plugins/platforms/qoffscreen.dll"
     )
     set(_sqlite_plugin_candidates
         "${PORTABLE_DIR}/plugins/sqldrivers/qsqlite.dll"
         "${PORTABLE_DIR}/plugins/sqldrivers/qsqlited.dll"
         "${PORTABLE_DIR}/bin/sqldrivers/qsqlite.dll"
         "${PORTABLE_DIR}/bin/sqldrivers/qsqlited.dll"
+        "${PORTABLE_DIR}/lib/qt6/plugins/sqldrivers/qsqlite.dll"
     )
 else()
     set(_launcher "${PORTABLE_DIR}/CoreDeck")

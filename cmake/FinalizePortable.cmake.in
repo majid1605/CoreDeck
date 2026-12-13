@@ -28,15 +28,18 @@ foreach(_candidate IN LISTS _plugin_roots)
     endif()
 endforeach()
 
-# Keep qt.conf aligned with the actual deployment location. Prefix is relative
-# to bin/coredeck, so all plugin paths below are relative to the portable root.
-if(_plugin_root)
-    file(RELATIVE_PATH _plugin_relative "${_portable_root}" "${_plugin_root}")
-else()
-    set(_plugin_relative "lib/qt6/plugins")
+# Use one stable plugin directory on every platform. Qt's deployment script
+# may choose plugins/, bin/, or lib/qt6/plugins/ depending on the SDK.
+set(_canonical_plugin_root "${_portable_root}/lib/qt6/plugins")
+file(MAKE_DIRECTORY "${_canonical_plugin_root}")
+if(_plugin_root AND NOT _plugin_root STREQUAL _canonical_plugin_root)
+    file(COPY "${_plugin_root}/" DESTINATION "${_canonical_plugin_root}")
 endif()
+
+# Keep qt.conf aligned with the canonical directory. Prefix is relative to
+# bin/coredeck, so Plugins is resolved from the portable root.
 file(WRITE "${_portable_root}/bin/qt.conf"
-    "[Paths]\nPrefix=..\nPlugins=${_plugin_relative}\nQmlImports=qml\n")
+    "[Paths]\nPrefix=..\nPlugins=lib/qt6/plugins\nQmlImports=qml\n")
 
 set(_xray_source [==[@COREDECK_XRAY_EXECUTABLE@]==])
 set(_xray_license [==[@COREDECK_XRAY_LICENSE@]==])
@@ -74,24 +77,34 @@ file(COPY "${_portable_root}/lib/qt6/qml"
     PATTERN "*.dll"
 )
 
-# Ensure required Qt plugins are deployed under lib/qt6/plugins/
-# (the Plugins path in qt.conf). qt_import_plugins may not generate the
-# plugins.cmake file reliably; explicitly copy critical plugins from the
-# Qt installation.
+# Ensure the platform, offscreen, and SQLite plugins exist in the canonical
+# directory. Qt's package manager may deploy some plugins elsewhere or omit
+# them from the install script's plugin manifest.
 set(_qt_plugins_src "@COREDECK_QT_PLUGINS_DIR@")
+if(WIN32)
+    set(_required_qt_plugins
+        "platforms/qwindows.dll"
+        "platforms/qoffscreen.dll"
+        "sqldrivers/qsqlite.dll"
+    )
+else()
+    set(_required_qt_plugins
+        "platforms/libqxcb.so"
+        "platforms/libqoffscreen.so"
+        "sqldrivers/libqsqlite.so"
+    )
+endif()
 if(EXISTS "${_qt_plugins_src}")
-    # Offscreen platform plugin for headless CI testing
-    if(NOT WIN32)
-        file(MAKE_DIRECTORY "${_portable_root}/lib/qt6/plugins/platforms")
-        file(COPY_FILE "${_qt_plugins_src}/platforms/libqoffscreen.so"
-            "${_portable_root}/lib/qt6/plugins/platforms/libqoffscreen.so"
-            ONLY_IF_DIFFERENT)
-    endif()
-    # SQLite driver plugin for database access
-    file(MAKE_DIRECTORY "${_portable_root}/lib/qt6/plugins/sqldrivers")
-    file(COPY_FILE "${_qt_plugins_src}/sqldrivers/libqsqlite.so"
-        "${_portable_root}/lib/qt6/plugins/sqldrivers/libqsqlite.so"
-        ONLY_IF_DIFFERENT)
+    foreach(_relative_plugin IN LISTS _required_qt_plugins)
+        if(NOT EXISTS "${_canonical_plugin_root}/${_relative_plugin}"
+           AND EXISTS "${_qt_plugins_src}/${_relative_plugin}")
+            get_filename_component(_plugin_destination_dir
+                "${_canonical_plugin_root}/${_relative_plugin}" DIRECTORY)
+            file(MAKE_DIRECTORY "${_plugin_destination_dir}")
+            file(COPY_FILE "${_qt_plugins_src}/${_relative_plugin}"
+                "${_canonical_plugin_root}/${_relative_plugin}" ONLY_IF_DIFFERENT)
+        endif()
+    endforeach()
 endif()
 
 # Deploy Qt license files (LGPL/GPL)

@@ -19,6 +19,7 @@ set(_runtime_environment
     "QT_QUICK_BACKEND=software"
     "QT_FORCE_STDERR_LOGGING=1"
     "QT_PLUGIN_PATH=${PORTABLE_DIR}/lib/qt6/plugins"
+    "QT_QPA_PLATFORM_PLUGIN_PATH=${PORTABLE_DIR}/lib/qt6/plugins/platforms"
     "QML2_IMPORT_PATH=${PORTABLE_DIR}/qml"
     "QML_IMPORT_PATH=${PORTABLE_DIR}/qml"
     "COREDECK_PORTABLE_DATA_DIR=${PORTABLE_DIR}/data"
