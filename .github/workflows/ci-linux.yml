@@ -79,9 +79,16 @@ jobs:
           test -f build/release/dist/CoreDeck-Portable/CoreDeck
           test -f build/release/dist/CoreDeck-Portable/bin/coredeck
           test -f build/release/dist/CoreDeck-Portable/bin/qt.conf
-          test -d build/release/dist/CoreDeck-Portable/qml
-          test -d build/release/dist/CoreDeck-Portable/lib/qt6/plugins
-          test -d build/release/dist/CoreDeck-Portable/cores
+          PORTABLE=build/release/dist/CoreDeck-Portable
+          PLUGIN_REL=$(sed -n 's/^Plugins=//p' "$PORTABLE/bin/qt.conf")
+          QML_REL=$(sed -n 's/^QmlImports=//p' "$PORTABLE/bin/qt.conf")
+          test -n "$PLUGIN_REL"
+          test -n "$QML_REL"
+          test -d "$PORTABLE/$QML_REL"
+          test -f "$PORTABLE/$PLUGIN_REL/platforms/libqxcb.so"
+          test -f "$PORTABLE/$PLUGIN_REL/sqldrivers/libqsqlite.so"
+          test -f "$PORTABLE/$QML_REL/QtQuick/Controls/libqtquickcontrols2plugin.so"
+          test -d "$PORTABLE/cores"
           test -d build/release/dist/CoreDeck-Portable/data
           test -d build/release/dist/CoreDeck-Portable/licenses
           test -f build/release/dist/CoreDeck-Portable/licenses/CoreDeck-LICENSE.txt

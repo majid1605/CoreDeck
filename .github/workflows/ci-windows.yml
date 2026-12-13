@@ -84,11 +84,15 @@ jobs:
           Test-Path "$portable/CoreDeck.cmd"
           Test-Path "$portable/bin/coredeck.exe"
           Test-Path "$portable/bin/qt.conf"
-          Test-Path "$portable/qml"
+          $qtPaths = Get-Content "$portable/bin/qt.conf"
+          $pluginRel = (($qtPaths | Where-Object { $_ -match '^Plugins=' }) -replace '^Plugins=', '')
+          $qmlRel = (($qtPaths | Where-Object { $_ -match '^QmlImports=' }) -replace '^QmlImports=', '')
+          if (-not $pluginRel -or -not $qmlRel) { throw "Portable qt.conf is missing Qt plugin/QML paths." }
           $required = @(
-            "$portable/lib/qt6/plugins/platforms/qwindows.dll",
-            "$portable/lib/qt6/plugins/platforms/qoffscreen.dll",
-            "$portable/lib/qt6/plugins/sqldrivers/qsqlite.dll",
+            "$portable/$qmlRel/QtQuick/Controls/qmldir",
+            "$portable/$qmlRel/QtQuick/Controls/qtquickcontrols2plugin.dll",
+            "$portable/$pluginRel/platforms/qwindows.dll",
+            "$portable/$pluginRel/sqldrivers/qsqlite.dll",
             "$portable/cores",
             "$portable/data",
             "$portable/licenses/CoreDeck-LICENSE.txt"
