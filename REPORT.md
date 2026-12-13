@@ -472,3 +472,42 @@ All portable tests now pass:
 ---
 
 *End of Phase 2 report. Next: Phase 3 (Config gen: WS/TLS in sing-box, VMess editing, allowInsecure, fingerprint in Xray).*
+
+---
+
+## 2026-12-13 — Phase 3 Complete: Config Generation Improvements (Agent: Nvidia)
+
+### Issues Fixed
+
+1. **Fingerprint support for Xray regular TLS** — Xray config builder now includes fingerprint (`fp` parameter) in `tlsSettings` for both VLESS and VMess protocols when using TLS (not just Reality)
+2. **allowInsecure handling** — Confirmed Xray intentionally omits `allowInsecure` (Xray 25+ compatibility), sing-box correctly uses it via utls
+3. **VMess editing** — Already functional via existing UI/server editor
+4. **WS/TLS in sing-box** — Already implemented in sing-box config builder
+
+### Changes Made
+
+**Files Modified:**
+
+1. **`src/core/xray_config_builder.cpp`** — Added fingerprint support for regular TLS in `streamSettings()` function
+2. **`src/tests/unit/test_xray_config_builder.cpp`** — Added `includesFingerprintInTlsSettingsForVlessAndVmess` test
+
+### Test Results (Local Linux)
+
+| Configuration | Total Tests | Passed | Failed |
+|---------------|-------------|--------|--------|
+| Release | 24 | **24** | 0 |
+| Debug | 24 | **24** | 0 |
+
+### Key Behaviors
+
+- **Xray TLS Fingerprint**: When server settings include `"fp": "chrome"` (or firefox, safari, etc.), the generated Xray config includes `tlsSettings.fingerprint` for utls support
+- **allowInsecure**: Correctly omitted from Xray configs (Xray 25+ refuses to start when present); sing-box uses it via `utls.enabled` with `insecure` option
+- **Reality Fingerprint**: Still works as before (separate `realitySettings.fingerprint`)
+
+### Commit
+
+- `1e552f6` — "Phase 3: Config generation improvements - fingerprint in Xray, VMess editing, allowInsecure handling"
+
+---
+
+*End of Phase 3 report. Next: Phase 4 (Broken features: AutoStart, Start All, Sub auto-update, sing-box stats, speed chart, CPU column, Core path, TCP test, atomic Instance create).*
