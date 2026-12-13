@@ -99,6 +99,28 @@ QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,Q
             *error = QStringLiteral("Imported outbound protocol does not match the saved server protocol.");
             return {};
         }
+        if (importedProtocol == QStringLiteral("vless")) {
+            // Current Xray releases require an explicit encryption value for
+            // every VLESS user. Older exports commonly omit it because "none"
+            // was implicit, so normalize the imported native outbound.
+            QJsonObject importedSettings = imported.value(QStringLiteral("settings")).toObject();
+            QJsonArray vnext = importedSettings.value(QStringLiteral("vnext")).toArray();
+            for (qsizetype serverIndex = 0; serverIndex < vnext.size(); ++serverIndex) {
+                QJsonObject vnextServer = vnext.at(serverIndex).toObject();
+                QJsonArray users = vnextServer.value(QStringLiteral("users")).toArray();
+                for (qsizetype userIndex = 0; userIndex < users.size(); ++userIndex) {
+                    QJsonObject user = users.at(userIndex).toObject();
+                    if (user.value(QStringLiteral("encryption")).toString().trimmed().isEmpty()) {
+                        user.insert(QStringLiteral("encryption"), QStringLiteral("none"));
+                        users.replace(userIndex, user);
+                    }
+                }
+                vnextServer.insert(QStringLiteral("users"), users);
+                vnext.replace(serverIndex, vnextServer);
+            }
+            importedSettings.insert(QStringLiteral("vnext"), vnext);
+            imported.insert(QStringLiteral("settings"), importedSettings);
+        }
         imported.insert(QStringLiteral("tag"), tag);
         return imported;
     }
