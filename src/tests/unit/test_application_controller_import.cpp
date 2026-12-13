@@ -9,6 +9,8 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QSignalSpy>
+#include <QMap>
+#include <QSharedPointer>
 
 class ApplicationControllerImportTests final : public QObject {
     Q_OBJECT

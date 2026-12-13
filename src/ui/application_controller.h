@@ -12,6 +12,7 @@
 #include "runtime/core_process_manager.h"
 #include <QDate>
 #include <QDateTime>
+#include <QJsonObject>
 #include <QHash>
 #include <QTimer>
 #include <QByteArray>
