@@ -12,6 +12,7 @@ public:
     [[nodiscard]] QUuid instanceId() const noexcept;
     [[nodiscard]] InstanceState state() const noexcept;
     [[nodiscard]] bool isRunning() const noexcept;
+    [[nodiscard]] qint64 processId() const noexcept;
     bool start(const QString& program, const QStringList& arguments, const QString& workingDirectory = {});
     void stop(int gracefulTimeoutMs = 3000);
 signals:

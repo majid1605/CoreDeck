@@ -18,6 +18,7 @@
 #include "infrastructure/storage_paths.h"
 #include "runtime/core_process.h"
 #include "runtime/core_process_manager.h"
+#include "runtime/process_stats.h"
 #include "runtime/latency_probe.h"
 #include "runtime/rotating_log.h"
 #include <QCoreApplication>
@@ -123,6 +124,9 @@ ApplicationController::ApplicationController(QObject* parent)
     // InstanceRegistry doesn't have signals - state changes come from CoreProcess
     // We'll connect to CoreProcess signals when starting processes
 
+    // Start instances marked with autoStart=true on application launch
+    startAllInstances();
+
 
     // Load settings
     loadSettings();
@@ -135,6 +139,16 @@ ApplicationController::ApplicationController(QObject* parent)
     QTimer* statsTimer = new QTimer(this);
     connect(statsTimer, &QTimer::timeout, this, &ApplicationController::refreshTrafficData);
     statsTimer->start(2000);
+
+    // Subscription auto-refresh timer
+    subscriptionRefreshTimer_ = new QTimer(this);
+    connect(subscriptionRefreshTimer_, &QTimer::timeout, this, &ApplicationController::checkSubscriptionAutoRefresh);
+    subscriptionRefreshTimer_->start(60000); // Check every minute
+
+    // Process stats timer (CPU/Memory)
+    processStatsTimer_ = new QTimer(this);
+    connect(processStatsTimer_, &QTimer::timeout, this, &ApplicationController::refreshProcessStats);
+    processStatsTimer_->start(3000); // Update every 3 seconds
 
     qDebug() << "ApplicationController: Initialization complete";
 }
@@ -305,6 +319,74 @@ void ApplicationController::addInstance() {
     }
 }
 
+void ApplicationController::createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
+    // Create a new instance with all settings in one atomic operation
+    Instance instance;
+    instance.id = QUuid::createUuid();
+    
+    QString instanceName = name.trimmed().isEmpty() ? QStringLiteral("Instance") : name.trimmed();
+    const auto existingInstances = instanceRepository_->all();
+    int instanceSuffix = 1;
+    QString originalName = instanceName;
+    while (std::any_of(existingInstances.cbegin(), existingInstances.cend(),
+        [&](const Instance& existing) { return existing.name.compare(instanceName, Qt::CaseInsensitive) == 0; })) {
+        instanceName = QStringLiteral("%1 %2").arg(originalName).arg(++instanceSuffix);
+    }
+    instance.name = instanceName;
+    
+    instance.coreType = (coreType == QStringLiteral("xray")) ? CoreType::Xray : CoreType::SingBox;
+    
+    const QUuid requestedProfileId = profileId.isEmpty() ? QUuid() : QUuid(profileId);
+    if (!profileId.isEmpty() && requestedProfileId.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
+        return;
+    }
+    instance.profileId = requestedProfileId;
+    
+    // Validate and reserve ports
+    const quint16 requestedSocks = socksPort > 0 ? static_cast<quint16>(socksPort) : 0;
+    const quint16 requestedHttp = httpPort > 0 ? static_cast<quint16>(httpPort) : 0;
+    if (requestedSocks == 0 || requestedHttp == 0 || requestedSocks > 45535 || requestedSocks == requestedHttp) {
+        emit operationCompleted(false, QStringLiteral("Proxy ports must be distinct; SOCKS must be between 1 and 45535 and HTTP between 1 and 65535"));
+        return;
+    }
+    
+    PortAllocator allocator;
+    const PortPair requested{requestedSocks, requestedHttp, static_cast<quint16>(requestedSocks + 20000)};
+    if (!allocator.reserveSpecific(requested, instanceRepository_->all(), QUuid())) {
+        emit operationCompleted(false, QStringLiteral("One or more requested proxy ports are already in use"));
+        return;
+    }
+    instance.socksPort = requestedSocks;
+    instance.httpPort = requestedHttp;
+    
+    if (logLevel >= static_cast<int>(LogLevel::Debug) && logLevel <= static_cast<int>(LogLevel::Error))
+        instance.logLevel = static_cast<LogLevel>(logLevel);
+    else
+        instance.logLevel = LogLevel::Info;
+    
+    instance.autoStart = autoStart;
+    
+    // Set server if provided
+    if (!serverId.isEmpty()) {
+        const QUuid serverUuid(serverId);
+        if (!serverUuid.isNull()) {
+            instance.serverId = serverUuid;
+        }
+    }
+    
+    if (instanceRepository_->save(instance)) {
+        instanceRegistry_->add(instance);
+        emit operationCompleted(true, QStringLiteral("Instance created"));
+        emitUiDataChanged();
+    } else {
+        PortAllocator::release(instance.socksPort);
+        PortAllocator::release(instance.httpPort);
+        PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
+        emit operationCompleted(false, "Failed to create instance");
+    }
+}
+
 void ApplicationController::editInstance(const QUuid& instanceId) {
     // This will be handled by QML dialog - just emit signal for now
     // The actual editing happens via setSetting or dedicated methods
@@ -440,6 +522,7 @@ void ApplicationController::toggleAutoStart(const QUuid& instanceId) {
 }
 
 void ApplicationController::startAllInstances() {
+    // Called on app startup - only start instances with autoStart=true
     auto instances = instanceRepository_->all();
     for (const auto& instance : instances) {
         const Instance* regInstance = instanceRegistry_->find(instance.id);
@@ -448,6 +531,18 @@ void ApplicationController::startAllInstances() {
         }
     }
     emit operationCompleted(true, "Starting all auto-start instances");
+}
+
+void ApplicationController::startAllInstancesFromUi() {
+    // Called from UI - start ALL instances that can be started
+    auto instances = instanceRepository_->all();
+    for (const auto& instance : instances) {
+        const Instance* regInstance = instanceRegistry_->find(instance.id);
+        if (regInstance && instanceActions::canStart(regInstance->state)) {
+            startInstanceCore(instance.id);
+        }
+    }
+    emit operationCompleted(true, "Starting all instances");
 }
 
 void ApplicationController::stopAllInstances() {
@@ -1223,6 +1318,47 @@ void ApplicationController::refreshAllSubscriptions(const QString& profileId) {
     }
 }
 
+void ApplicationController::checkSubscriptionAutoRefresh() {
+    auto profiles = profileRepository_->profiles();
+    for (const auto& profile : profiles) {
+        auto subscriptions = profileRepository_->subscriptions(profile.id);
+        for (const auto& sub : subscriptions) {
+            if (!sub.enabled || sub.updateIntervalMinutes <= 0) continue;
+            
+            QDateTime lastUpdated;
+            if (!sub.lastUpdatedUtc.isEmpty()) {
+                lastUpdated = QDateTime::fromString(sub.lastUpdatedUtc, Qt::ISODate);
+            }
+            
+            if (lastUpdated.isNull() || lastUpdated.addSecs(sub.updateIntervalMinutes * 60) <= QDateTime::currentDateTimeUtc()) {
+                refreshSubscription(profile.id.toString(QUuid::WithoutBraces), sub.id.toString(QUuid::WithoutBraces));
+            }
+        }
+    }
+}
+
+void ApplicationController::refreshProcessStats() {
+    auto instances = instanceRepository_->all();
+    for (const auto& instance : instances) {
+        CoreProcess* process = coreProcessManager_->find(instance.id);
+        if (process && process->isRunning()) {
+            qint64 pid = process->processId();
+            if (pid > 0) {
+                auto stats = getProcessStats(pid);
+                if (stats.valid) {
+                    instanceCpuPercent_[instance.id] = stats.cpuPercent;
+                    instanceMemoryBytes_[instance.id] = stats.memoryBytes;
+                }
+            }
+        } else {
+            // Instance not running, clear stats
+            instanceCpuPercent_.remove(instance.id);
+            instanceMemoryBytes_.remove(instance.id);
+        }
+    }
+    emitUiDataChanged();
+}
+
 void ApplicationController::toggleSubscriptionEnabled(const QString& profileId, const QString& subscriptionId, bool enabled) {
     QUuid profileUuid(profileId);
     auto subs = profileRepository_->subscriptions(profileUuid);
@@ -1606,6 +1742,12 @@ QVariantMap ApplicationController::prepareInstanceMap(const Instance& instance) 
     map["uploadTotal"] = trafficCounters_.value(instance.id).first;
     map["downloadTotal"] = trafficCounters_.value(instance.id).second;
 
+    // CPU and Memory data
+    double cpuPct = instanceCpuPercent_.value(instance.id, 0.0);
+    quint64 memBytes = instanceMemoryBytes_.value(instance.id, 0);
+    map["cpuPct"] = cpuPct > 0 ? QString::number(cpuPct, 'f', 1) + "%" : QStringLiteral("—");
+    map["memMb"] = memBytes > 0 ? QString::number(memBytes / (1024 * 1024)) + " MB" : QStringLiteral("—");
+
     return map;
 }
 
@@ -1784,6 +1926,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         selectedServers = resolution.servers;
     }
     QString config;
+    QString apiSecret;
     if (instance.rawConfig.trimmed().isEmpty()) {
         if (instance.coreType == CoreType::Xray) {
             XrayConfigBuilder builder;
@@ -1794,13 +1937,17 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             }
             config = result.document.toJson(QJsonDocument::Compact);
         } else {
+            // Generate API secret for sing-box clash API (traffic stats)
+            apiSecret = QUuid::createUuid().toString(QUuid::WithoutBraces);
             SingBoxConfigBuilder builder;
-            const auto result = builder.build(instance, selectedServers);
+            const auto result = builder.build(instance, selectedServers, apiSecret);
             if (!result.ok) {
                 emit operationCompleted(false, QStringLiteral("Failed to build sing-box config: %1").arg(result.error));
                 return;
             }
             config = result.document.toJson(QJsonDocument::Compact);
+            // Store the secret for traffic stats fetching
+            singBoxApiSecrets_[instanceId] = apiSecret;
         }
     } else {
         config = instance.rawConfig;
@@ -1887,6 +2034,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
 
 void ApplicationController::stopInstanceCore(const QUuid& instanceId) {
     coreProcessManager_->stop(instanceId);
+    singBoxApiSecrets_.remove(instanceId);
 }
 
 QString ApplicationController::generateUniqueProfileName(const QString& baseName) const {
@@ -2485,6 +2633,10 @@ void ApplicationController::addInstanceFromUi() {
     addInstance();
 }
 
+void ApplicationController::createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
+    createInstanceWithSettings(name, coreType, socksPort, httpPort, profileId, serverId, logLevel, autoStart);
+}
+
 void ApplicationController::editInstanceFromUi(const QString& instanceId) {
     Q_UNUSED(instanceId);
     // Handled by QML dialog
@@ -2512,10 +2664,6 @@ void ApplicationController::restartInstanceFromUi(const QString& instanceId) {
 
 void ApplicationController::toggleAutoStartFromUi(const QString& instanceId) {
     toggleAutoStart(QUuid(instanceId));
-}
-
-void ApplicationController::startAllInstancesFromUi() {
-    startAllInstances();
 }
 
 void ApplicationController::stopAllInstancesFromUi() {

@@ -35,6 +35,7 @@ CoreProcess::~CoreProcess(){if(process_.state()!=QProcess::NotRunning){process_.
 QUuid CoreProcess::instanceId()const noexcept{return instanceId_;}
 InstanceState CoreProcess::state()const noexcept{return state_;}
 bool CoreProcess::isRunning()const noexcept{return process_.state()!=QProcess::NotRunning;}
+qint64 CoreProcess::processId() const noexcept { return process_.processId(); }
 void CoreProcess::setState(InstanceState value){if(state_==value)return;state_=value;emit stateChanged(value);}
 bool CoreProcess::start(const QString& program,const QStringList& arguments,const QString& workingDirectory){
     if(program.trimmed().isEmpty()||process_.state()!=QProcess::NotRunning||(state_!=InstanceState::Stopped&&state_!=InstanceState::Failed))return false;

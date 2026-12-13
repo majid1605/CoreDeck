@@ -59,6 +59,8 @@ target_sources(coredeck_domain PRIVATE
     runtime/latency_probe.h
     runtime/rotating_log.cpp
     runtime/rotating_log.h
+    runtime/process_stats.cpp
+    runtime/process_stats.h
 )
 
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)

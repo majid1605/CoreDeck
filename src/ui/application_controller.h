@@ -13,6 +13,7 @@
 #include <QDate>
 #include <QDateTime>
 #include <QHash>
+#include <QTimer>
 #include <QByteArray>
 #include <QSet>
 #include <QQueue>
@@ -156,6 +157,7 @@ public:
 
     // Instance management
     Q_INVOKABLE void addInstance();
+    Q_INVOKABLE void createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
     Q_INVOKABLE void editInstance(const QUuid& instanceId);
     Q_INVOKABLE void removeInstance(const QUuid& instanceId);
     Q_INVOKABLE void duplicateInstance(const QUuid& instanceId);
@@ -169,6 +171,7 @@ public:
 
     // Instance management (UI variants)
     Q_INVOKABLE void addInstanceFromUi();
+    Q_INVOKABLE void createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
     Q_INVOKABLE void editInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void removeInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void duplicateInstanceFromUi(const QString& instanceId);
@@ -367,6 +370,8 @@ private slots:
     void refreshModels();
     void processLatencyQueue();
     int bulkRemove(const QString& profileId, const QList<QUuid>& ids);
+    void checkSubscriptionAutoRefresh();
+    void refreshProcessStats();
 
 private:
     // Data preparation helpers
@@ -471,6 +476,14 @@ private:
 
     // Crash recovery
     QHash<QUuid, int> crashRestartAttempts_;
+
+    // Subscription auto-refresh
+    QTimer* subscriptionRefreshTimer_{nullptr};
+
+    // Process stats (CPU/Memory)
+    QTimer* processStatsTimer_{nullptr};
+    QHash<QUuid, double> instanceCpuPercent_;
+    QHash<QUuid, quint64> instanceMemoryBytes_;
 };
 
 } // namespace coredeck
