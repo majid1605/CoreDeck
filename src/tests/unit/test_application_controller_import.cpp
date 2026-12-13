@@ -13,6 +13,8 @@
 #include <QSignalSpy>
 #include <QMap>
 #include <QSharedPointer>
+#include <QProcess>
+#include <QTemporaryFile>
 
 class ApplicationControllerImportTests final : public QObject {
     Q_OBJECT
@@ -348,6 +350,27 @@ private slots:
             .value(QStringLiteral("dialerProxy")).toString(), QStringLiteral("chain-0"));
         QCOMPARE(generatedOutbounds.at(1).toObject()
             .value(QStringLiteral("protocol")).toString(), QStringLiteral("socks"));
+
+        // If a real Xray binary is supplied by the developer/CI environment,
+        // validate this exact generated chain with Xray's own config parser.
+        const QString xrayExecutable = qEnvironmentVariable("COREDECK_XRAY_EXECUTABLE");
+        if (!xrayExecutable.isEmpty()) {
+            QTemporaryFile configFile;
+            QVERIFY(configFile.open());
+            const QString configPath = configFile.fileName();
+            QVERIFY(configFile.write(generated.document.toJson(QJsonDocument::Indented)) > 0);
+            QVERIFY(configFile.flush());
+            configFile.close();
+
+            QProcess xray;
+            xray.start(xrayExecutable, {QStringLiteral("run"), QStringLiteral("-test"),
+                                         QStringLiteral("-config"), configPath});
+            QVERIFY2(xray.waitForStarted(3000), qPrintable(xray.errorString()));
+            QVERIFY2(xray.waitForFinished(10000), qPrintable(xray.errorString()));
+            const QString xrayOutput = QString::fromUtf8(xray.readAllStandardOutput() + xray.readAllStandardError());
+            QVERIFY2(xray.exitStatus() == QProcess::NormalExit && xray.exitCode() == 0,
+                     qPrintable(xrayOutput));
+        }
     }
 
     void importsXrayConfigWithoutDependencies() {
