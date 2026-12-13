@@ -262,8 +262,19 @@ private slots:
         QCOMPARE(regularServerCount, 2);
         QVERIFY(!importedChainId.isEmpty());
 
+        int selectionPort = 42000;
+        for (; selectionPort < 44000; selectionPort += 2) {
+            QTcpServer socksProbe, httpProbe, apiProbe;
+            if (socksProbe.listen(QHostAddress::LocalHost, static_cast<quint16>(selectionPort)) &&
+                httpProbe.listen(QHostAddress::LocalHost, static_cast<quint16>(selectionPort + 1)) &&
+                apiProbe.listen(QHostAddress::LocalHost, static_cast<quint16>(selectionPort + 20000))) {
+                socksProbe.close(); httpProbe.close(); apiProbe.close();
+                break;
+            }
+        }
+        QVERIFY(selectionPort < 44000);
         controller.createInstanceWithSettingsFromUi(QStringLiteral("Imported chain selection"),
-            QStringLiteral("xray"), 41280, 41281, profileId, QString(), 1, false);
+            QStringLiteral("xray"), selectionPort, selectionPort + 1, profileId, QString(), 1, false);
         QString importedInstanceId;
         for (const auto& instanceVar : controller.instances()) {
             const QVariantMap instanceMap = instanceVar.toMap();
