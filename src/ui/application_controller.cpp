@@ -1091,7 +1091,7 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
 
     QString message = QString("Imported %1 server(s)").arg(imported);
     if (skipped > 0) {
-        message += QString(", skipped %1 (infrastructure)").arg(skipped);
+        message += QString(", skipped %1 unusable/infrastructure outbound(s)").arg(skipped);
     }
     if (unsupported > 0) {
         message += QString(", %1 unsupported").arg(unsupported);
