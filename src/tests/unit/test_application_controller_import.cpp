@@ -162,7 +162,17 @@ private slots:
     }
 
     void rejectsOutboundWithNonSelectableDialerDependency() {
-        const QString profileId = addProfile();
+        coredeck::ApplicationController controller;
+        QTest::qWait(100);
+        QSignalSpy profileSpy(&controller, SIGNAL(operationCompleted(bool,QString)));
+        controller.addProfile();
+        QCoreApplication::processEvents();
+        QVERIFY(profileSpy.count() > 0);
+        const auto profiles = controller.profiles();
+        QVERIFY(!profiles.isEmpty());
+        const QString profileId = profiles.last().toMap().value(QStringLiteral("id")).toString();
+        QVERIFY(!profileId.isEmpty());
+
         const QByteArray json = R"({
             "outbounds": [
                 {
