@@ -81,17 +81,28 @@ if(_xray_source AND EXISTS "${_xray_source}" AND NOT IS_DIRECTORY "${_xray_sourc
     endif()
 endif()
 
-# Copy Qt QML modules to the portable root qml/ directory so that
-# QmlImports=qml in qt.conf finds them. Qt's deployment puts them under
-# lib/qt6/qml/ but the portable layout expects them at qml/.
-file(COPY "${_portable_root}/lib/qt6/qml"
-    DESTINATION "${_portable_root}"
-    FILES_MATCHING
-    PATTERN "*.qml"
-    PATTERN "qmldir"
-    PATTERN "*.so"
-    PATTERN "*.dll"
+# Merge Qt QML modules into the portable root qml/ directory so that
+# QmlImports=qml in qt.conf finds them. Deployment layouts vary by platform
+# and distribution (qml/, bin/qml/, lib/qt6/qml/, or lib/<arch>/qt6/qml/).
+set(_canonical_qml_root "${_portable_root}/qml")
+file(MAKE_DIRECTORY "${_canonical_qml_root}")
+set(_qml_roots
+    "${_portable_root}/bin/qml"
+    "${_portable_root}/lib/qt6/qml"
+    "${_portable_root}/lib/@CMAKE_LIBRARY_ARCHITECTURE@/qt6/qml"
 )
+foreach(_qml_root IN LISTS _qml_roots)
+    if(EXISTS "${_qml_root}")
+        file(COPY "${_qml_root}/"
+            DESTINATION "${_canonical_qml_root}"
+            FILES_MATCHING
+            PATTERN "*.qml"
+            PATTERN "qmldir"
+            PATTERN "*.so"
+            PATTERN "*.dll"
+        )
+    endif()
+endforeach()
 
 # Ensure the platform, offscreen, and SQLite plugins exist in the canonical
 # directory. Qt's package manager may deploy some plugins elsewhere or omit
