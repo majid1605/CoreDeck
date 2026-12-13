@@ -53,11 +53,14 @@ ProcessStats getProcessStats(qint64 pid) {
     if(commandEnd<0)return stats;
     const QStringList fields=QString::fromLatin1(line.mid(commandEnd+1)).trimmed().split(QLatin1Char(' '),Qt::SkipEmptyParts);
     if(fields.size()<22)return stats;
+    // After comm, index 0 is state (field 3): utime/stime are 11/12
+    // and rss is field 24 (index 21), measured in pages.
     bool userOk=false,systemOk=false,memoryOk=false;
-    const quint64 userTicks=fields.at(12).toULongLong(&userOk);
-    const quint64 systemTicks=fields.at(13).toULongLong(&systemOk);
-    const quint64 virtualBytes=fields.at(21).toULongLong(&memoryOk);
-    if(!userOk||!systemOk||!memoryOk)return stats;
+    const quint64 userTicks=fields.at(11).toULongLong(&userOk);
+    const quint64 systemTicks=fields.at(12).toULongLong(&systemOk);
+    const qint64 residentPages=fields.at(21).toLongLong(&memoryOk);
+    const long pageSize=sysconf(_SC_PAGESIZE);
+    if(!userOk||!systemOk||!memoryOk||residentPages<0||pageSize<=0)return stats;
     QFile procStat(QStringLiteral("/proc/stat"));
     if(!procStat.open(QIODevice::ReadOnly|QIODevice::Text))return stats;
     const QList<QByteArray> cpuFields=procStat.readLine().simplified().split(' ');
@@ -71,8 +74,9 @@ ProcessStats getProcessStats(qint64 pid) {
         stats.cpuPercent=(static_cast<double>(processTicks-previousProcessTime)/static_cast<double>(totalTicks-previousTotalTime))*100.0;
     }
     firstCall=false;previousTotalTime=totalTicks;previousProcessTime=processTicks;
-    // Linux /proc/<pid>/stat vsize is already in bytes, not pages.
-    stats.memoryBytes=virtualBytes;stats.valid=true;return stats;
+    // Report resident RAM (RSS), matching Windows WorkingSetSize.
+    stats.memoryBytes=static_cast<quint64>(residentPages)*static_cast<quint64>(pageSize);
+    stats.valid=true;return stats;
 #endif
 }
 } // namespace coredeck

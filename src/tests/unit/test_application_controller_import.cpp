@@ -2,6 +2,7 @@
 #include "infrastructure/storage_paths.h"
 #include "infrastructure/profile_repository.h"
 #include "core/xray_config_builder.h"
+#include "runtime/process_stats.h"
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -29,6 +30,17 @@ private slots:
     void cleanupTestCase() {
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
         temporary_.reset();
+    }
+
+    void reportsCurrentProcessResidentMemory() {
+        const auto first = coredeck::getProcessStats(QCoreApplication::applicationPid());
+        QVERIFY(first.valid);
+        QVERIFY(first.memoryBytes > 0);
+        QTest::qWait(100);
+        const auto second = coredeck::getProcessStats(QCoreApplication::applicationPid());
+        QVERIFY(second.valid);
+        QVERIFY(second.memoryBytes > 0);
+        QVERIFY(second.cpuPercent >= 0.0);
     }
 
     void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances() {
