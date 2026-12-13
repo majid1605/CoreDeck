@@ -1,12 +1,14 @@
+#include "test_xray_config_builder.h"
+
 #include "core/xray_config_builder.h"
+
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QtTest>
+
 using namespace coredeck;
-class XrayConfigBuilderTests final : public QObject {
-    Q_OBJECT
-private slots:
-    void buildsVlessConfigWithIndependentLocalPorts(){
+
+void XrayConfigBuilderTests::buildsVlessConfigWithIndependentLocalPorts() {
         Instance instance;instance.name=QStringLiteral("Work");instance.socksPort=12080;instance.httpPort=12081;
         Server server;server.name=QStringLiteral("Node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("edge.example.net");server.port=443;
         server.settingsJson=QStringLiteral(R"({"user":"11111111-1111-4111-8111-111111111111","security":"tls","sni":"cdn.example.net"})");
@@ -15,14 +17,16 @@ private slots:
         QCOMPARE(inbounds.size(),2);QCOMPARE(inbounds.at(0).toObject().value(QStringLiteral("port")).toInt(),12080);QCOMPARE(inbounds.at(1).toObject().value(QStringLiteral("port")).toInt(),12081);
         const auto proxy=root.value(QStringLiteral("outbounds")).toArray().first().toObject();QCOMPARE(proxy.value(QStringLiteral("protocol")).toString(),QStringLiteral("vless"));
     }
-    void buildsTrojanAndShadowsocksOutbounds(){
+
+void XrayConfigBuilderTests::buildsTrojanAndShadowsocksOutbounds() {
         Instance instance;instance.name=QStringLiteral("Default");
         Server trojan;trojan.name=QStringLiteral("T");trojan.protocol=QStringLiteral("trojan");trojan.address=QStringLiteral("t.example.net");trojan.port=443;trojan.settingsJson=QStringLiteral(R"({"user":"secret"})");
         auto result=XrayConfigBuilder().build(instance,trojan);QVERIFY2(result.ok,qPrintable(result.error));QCOMPARE(result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject().value(QStringLiteral("protocol")).toString(),QStringLiteral("trojan"));
         Server ss;ss.name=QStringLiteral("S");ss.protocol=QStringLiteral("shadowsocks");ss.address=QStringLiteral("s.example.net");ss.port=8388;ss.settingsJson=QStringLiteral(R"({"method":"chacha20-ietf-poly1305","password":"secret"})");
         result=XrayConfigBuilder().build(instance,ss);QVERIFY2(result.ok,qPrintable(result.error));QCOMPARE(result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject().value(QStringLiteral("protocol")).toString(),QStringLiteral("shadowsocks"));
     }
-    void acceptsServerDialogFieldNamesForVlessAndVmess() {
+
+void XrayConfigBuilderTests::acceptsServerDialogFieldNamesForVlessAndVmess() {
         Instance instance;instance.id=QUuid::createUuid();instance.name=QStringLiteral("UI fields");
         Server vless;vless.protocol=QStringLiteral("vless");vless.address=QStringLiteral("vless.example.net");vless.port=443;
         vless.settingsJson=QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","transport":"ws","securityType":"tls","sni":"cdn.example.net","wsPath":"/edge","wsHost":"cdn.example.net","allowInsecure":true})");
@@ -47,7 +51,7 @@ private slots:
             .value(QStringLiteral("users")).toArray().first().toObject().value(QStringLiteral("security")).toString(),QStringLiteral("auto"));
     }
 
-    void includesFingerprintInTlsSettingsForVlessAndVmess(){
+void XrayConfigBuilderTests::includesFingerprintInTlsSettingsForVlessAndVmess() {
         Instance instance;instance.id=QUuid::createUuid();instance.name=QStringLiteral("Fingerprint test");
         Server vless;vless.protocol=QStringLiteral("vless");vless.address=QStringLiteral("vless.example.net");vless.port=443;
         vless.settingsJson=QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","sni":"cdn.example.net","fp":"chrome"})");
@@ -71,12 +75,12 @@ private slots:
         QCOMPARE(tls.value(QStringLiteral("fingerprint")).toString(),QStringLiteral("firefox"));
     }
 
-    void rejectsMalformedServerSettingsAndUnsupportedProtocols(){
+void XrayConfigBuilderTests::rejectsMalformedServerSettingsAndUnsupportedProtocols() {
         Instance instance;instance.name=QStringLiteral("Default");Server server;server.name=QStringLiteral("Broken");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("edge.example.net");server.port=443;server.settingsJson=QStringLiteral("{");
         QVERIFY(!XrayConfigBuilder().build(instance,server).ok);server.protocol=QStringLiteral("unknown");server.settingsJson=QStringLiteral("{}");QVERIFY(!XrayConfigBuilder().build(instance,server).ok);
     }
 
-    void buildsTwoHopChainThroughPreviousOutbound(){
+void XrayConfigBuilderTests::buildsTwoHopChainThroughPreviousOutbound() {
         Instance instance;instance.name=QStringLiteral("Chained");
         Server entry;entry.name=QStringLiteral("Entry");entry.protocol=QStringLiteral("vless");entry.address=QStringLiteral("entry.example.net");entry.port=443;
         entry.settingsJson=QStringLiteral(R"({"user":"11111111-1111-4111-8111-111111111111","security":"tls"})");
@@ -93,8 +97,7 @@ private slots:
         QCOMPARE(result.document.object().value(QStringLiteral("routing")).toObject().value(QStringLiteral("rules")).toArray().size(),1);
     }
 
-
-    void buildsImportedNativeOutboundsAndRemapsDialerProxy() {
+void XrayConfigBuilderTests::buildsImportedNativeOutboundsAndRemapsDialerProxy() {
         Instance instance; instance.name = QStringLiteral("Imported chain");
         Server entry; entry.name = QStringLiteral("Local SOCKS hop"); entry.protocol = QStringLiteral("socks");
         entry.address = QStringLiteral("127.0.0.1"); entry.port = 10810;
@@ -124,7 +127,7 @@ private slots:
             .value(QStringLiteral("port")).toInt(), 10810);
     }
 
-    void remapsImportedTopLevelProxySettingsDependency() {
+void XrayConfigBuilderTests::remapsImportedTopLevelProxySettingsDependency() {
         Instance instance; instance.name = QStringLiteral("Legacy proxySettings");
         Server entry; entry.name = QStringLiteral("Entry"); entry.protocol = QStringLiteral("socks");
         entry.address = QStringLiteral("127.0.0.1"); entry.port = 10810;
@@ -139,22 +142,23 @@ private slots:
         QVERIFY(!proxy.value(QStringLiteral("streamSettings")).toObject().value(QStringLiteral("sockopt")).toObject().contains(QStringLiteral("dialerProxy")));
     }
 
-    void appliesPerInstanceDnsAndAdditionalRoutingRules(){
+void XrayConfigBuilderTests::appliesPerInstanceDnsAndAdditionalRoutingRules() {
         Instance instance;instance.name=QStringLiteral("DNS test");instance.dnsJson=QStringLiteral(R"({"servers":["9.9.9.9","149.112.112.112"],"queryStrategy":"UseIPv4"})");instance.routingRulesJson=QStringLiteral(R"([{"type":"field","domain":["geosite:category-ads-all"],"outboundTag":"block"}])");
         Server server;server.name=QStringLiteral("Node");server.protocol=QStringLiteral("trojan");server.address=QStringLiteral("node.example.net");server.port=443;server.settingsJson=QStringLiteral(R"({"password":"secret"})");
         const auto result=XrayConfigBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));const auto root=result.document.object();QCOMPARE(root.value(QStringLiteral("dns")).toObject().value(QStringLiteral("servers")).toArray().size(),2);const auto rules=root.value(QStringLiteral("routing")).toObject().value(QStringLiteral("rules")).toArray();QCOMPARE(rules.size(),2);QCOMPARE(rules.at(0).toObject().value(QStringLiteral("outboundTag")).toString(),QStringLiteral("block"));
     }
-    void rejectsMalformedPerInstanceDnsAndRouting(){
+
+void XrayConfigBuilderTests::rejectsMalformedPerInstanceDnsAndRouting() {
         Instance instance;instance.name=QStringLiteral("Invalid network config");instance.dnsJson=QStringLiteral("{");Server server;server.name=QStringLiteral("Node");server.protocol=QStringLiteral("trojan");server.address=QStringLiteral("node.example.net");server.port=443;server.settingsJson=QStringLiteral(R"({"password":"secret"})");QVERIFY(!XrayConfigBuilder().build(instance,server).ok);instance.dnsJson=QStringLiteral(R"({"servers":["1.1.1.1"]})");instance.routingRulesJson=QStringLiteral("{}");QVERIFY(!XrayConfigBuilder().build(instance,server).ok);
     }
 
-    void rejectsMissingProtocolCredentials(){
+void XrayConfigBuilderTests::rejectsMissingProtocolCredentials() {
         Instance instance;instance.name=QStringLiteral("Default");
         Server server;server.name=QStringLiteral("Incomplete");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;server.settingsJson=QStringLiteral("{}");
         const auto result=XrayConfigBuilder().build(instance,server);QVERIFY(!result.ok);QVERIFY(result.error.contains(QStringLiteral("UUID")));
     }
 
-    void buildsVmessAndRejectsIncompleteReality(){
+void XrayConfigBuilderTests::buildsVmessAndRejectsIncompleteReality() {
         Instance instance;instance.name=QStringLiteral("Default");
         Server vmess;vmess.name=QStringLiteral("VMess");vmess.protocol=QStringLiteral("vmess");vmess.address=QStringLiteral("vmess.example.net");vmess.port=443;
         vmess.settingsJson=QStringLiteral(R"({"id":"22222222-2222-4222-8222-222222222222","aid":0,"net":"ws","tls":"tls","sni":"cdn.example.net"})");
@@ -164,6 +168,5 @@ private slots:
         reality.settingsJson=QStringLiteral(R"({"user":"11111111-1111-4111-8111-111111111111","security":"reality","sni":"reality.example.net"})");
         const auto invalid=XrayConfigBuilder().build(instance,reality);QVERIFY(!invalid.ok);QVERIFY(invalid.error.contains(QStringLiteral("public key")));
     }
-};
+
 QTEST_GUILESS_MAIN(XrayConfigBuilderTests)
-#include "test_xray_config_builder.moc"

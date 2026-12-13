@@ -1,0 +1,21 @@
+#pragma once
+
+#include <QObject>
+
+class XrayConfigBuilderTests final : public QObject {
+    Q_OBJECT
+
+private slots:
+    void buildsVlessConfigWithIndependentLocalPorts();
+    void buildsTrojanAndShadowsocksOutbounds();
+    void acceptsServerDialogFieldNamesForVlessAndVmess();
+    void includesFingerprintInTlsSettingsForVlessAndVmess();
+    void rejectsMalformedServerSettingsAndUnsupportedProtocols();
+    void buildsTwoHopChainThroughPreviousOutbound();
+    void buildsImportedNativeOutboundsAndRemapsDialerProxy();
+    void remapsImportedTopLevelProxySettingsDependency();
+    void appliesPerInstanceDnsAndAdditionalRoutingRules();
+    void rejectsMalformedPerInstanceDnsAndRouting();
+    void rejectsMissingProtocolCredentials();
+    void buildsVmessAndRejectsIncompleteReality();
+};

@@ -18,7 +18,10 @@ qt_add_executable(test_xray_adapter unit/test_xray_adapter.cpp)
 target_link_libraries(test_xray_adapter PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME xray_adapter COMMAND test_xray_adapter)
 
-qt_add_executable(test_xray_config_builder unit/test_xray_config_builder.cpp)
+qt_add_executable(test_xray_config_builder
+    unit/test_xray_config_builder.cpp
+    unit/test_xray_config_builder.h
+)
 target_link_libraries(test_xray_config_builder PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME xray_config_builder COMMAND test_xray_config_builder)
 
