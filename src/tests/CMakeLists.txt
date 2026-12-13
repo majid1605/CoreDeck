@@ -85,6 +85,10 @@ qt_add_executable(test_singbox_traffic_parser unit/test_singbox_traffic_parser.c
 target_link_libraries(test_singbox_traffic_parser PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME singbox_traffic_parser COMMAND test_singbox_traffic_parser)
 
+qt_add_executable(test_xray_config_importer unit/test_xray_config_importer.cpp)
+target_link_libraries(test_xray_config_importer PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME xray_config_importer COMMAND test_xray_config_importer)
+
 qt_add_executable(test_instance_actions unit/test_instance_actions.cpp)
 target_include_directories(test_instance_actions PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(test_instance_actions PRIVATE Qt6::Test)

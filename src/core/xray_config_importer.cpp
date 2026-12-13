@@ -179,8 +179,8 @@ ImportedOutbound XrayConfigImporter::createImportedOutbound(const OutboundInfo& 
     for (auto it = settings.constBegin(); it != settings.constEnd(); ++it) {
         outboundSettings.insert(it.key(), it.value());
     }
-    for (auto it = stream.constBegin(); it != stream.constEnd(); ++it) {
-        outboundSettings.insert(it.key(), it.value());
+    if (!stream.isEmpty()) {
+        outboundSettings.insert(QStringLiteral("streamSettings"), stream);
     }
 
     result.settingsJson = QJsonDocument(outboundSettings).toJson(QJsonDocument::Compact);
