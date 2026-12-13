@@ -260,6 +260,22 @@ bool ProfileRepository::removeProfile(const QUuid& id){
 }
 bool ProfileRepository::saveServer(const Server& x){
     if(!database_.isOpen()||x.id.isNull()||x.profileId.isNull()||x.name.trimmed().isEmpty()||x.protocol.trimmed().isEmpty()||x.address.trimmed().isEmpty()||x.port==0){lastError_=QStringLiteral("Server requires a Profile, name, protocol, address, and valid port.");return false;}
+    if (!x.subscriptionId.isNull()) {
+        QSqlQuery subscriptionQuery(database_);
+        subscriptionQuery.prepare(QStringLiteral(
+            "SELECT 1 FROM subscriptions WHERE id=:id AND profile_id=:profile"));
+        subscriptionQuery.bindValue(QStringLiteral(":id"), x.subscriptionId.toString(QUuid::WithoutBraces));
+        subscriptionQuery.bindValue(QStringLiteral(":profile"), x.profileId.toString(QUuid::WithoutBraces));
+        if (!subscriptionQuery.exec()) {
+            lastError_ = subscriptionQuery.lastError().text();
+            return false;
+        }
+        if (!subscriptionQuery.next()) {
+            lastError_ = QStringLiteral("Server Subscription does not exist in the same Profile.");
+            return false;
+        }
+        subscriptionQuery.finish();
+    }
     if(!x.enabled){
         QSqlQuery table(database_);if(!table.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){lastError_=table.lastError().text();return false;}
         if(table.next()){

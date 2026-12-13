@@ -101,11 +101,11 @@ void XrayConfigBuilderTests::buildsImportedNativeOutboundsAndRemapsDialerProxy()
         Instance instance; instance.name = QStringLiteral("Imported chain");
         Server entry; entry.name = QStringLiteral("Local SOCKS hop"); entry.protocol = QStringLiteral("socks");
         entry.address = QStringLiteral("127.0.0.1"); entry.port = 10810;
-        entry.settingsJson = QStringLiteral(R"({"servers":[{"address":"127.0.0.1","port":10810}],"_xrayRawOutbound":"{\"tag\":\"local-hop\",\"protocol\":\"socks\",\"settings\":{\"servers\":[{\"address\":\"127.0.0.1\",\"port\":10810}]}}")");
+        entry.settingsJson = QStringLiteral(R"({"servers":[{"address":"127.0.0.1","port":10810}],"_xrayRawOutbound":"{\"tag\":\"local-hop\",\"protocol\":\"socks\",\"settings\":{\"servers\":[{\"address\":\"127.0.0.1\",\"port\":10810}]}}"})");
 
         Server exit; exit.name = QStringLiteral("Imported VLESS Reality"); exit.protocol = QStringLiteral("vless");
         exit.address = QStringLiteral("edge.example.net"); exit.port = 8444;
-        exit.settingsJson = QStringLiteral(R"({"vnext":[{"address":"edge.example.net","port":8444,"users":[{"id":"11111111-1111-4111-8111-111111111111","encryption":"none","flow":"xtls-rprx-vision"}]}],"streamSettings":{"network":"grpc","security":"reality","realitySettings":{"serverName":"cover.example.net","fingerprint":"chrome","publicKey":"public-key","shortId":"0123456789abcdef"},"grpcSettings":{"serviceName":"edge"},"sockopt":{"dialerProxy":"local-hop"}},"_xrayRawOutbound":"{\"tag\":\"imported-exit\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"edge.example.net\",\"port\":8444,\"users\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"encryption\":\"none\",\"flow\":\"xtls-rprx-vision\"}]}]},\"streamSettings\":{\"network\":\"grpc\",\"security\":\"reality\",\"realitySettings\":{\"serverName\":\"cover.example.net\",\"fingerprint\":\"chrome\",\"publicKey\":\"public-key\",\"shortId\":\"0123456789abcdef\"},\"grpcSettings\":{\"serviceName\":\"edge\"},\"sockopt\":{\"dialerProxy\":\"local-hop\"}}}")");
+        exit.settingsJson = QStringLiteral(R"({"vnext":[{"address":"edge.example.net","port":8444,"users":[{"id":"11111111-1111-4111-8111-111111111111","encryption":"none","flow":"xtls-rprx-vision"}]}],"streamSettings":{"network":"grpc","security":"reality","realitySettings":{"serverName":"cover.example.net","fingerprint":"chrome","publicKey":"public-key","shortId":"0123456789abcdef"},"grpcSettings":{"serviceName":"edge"},"sockopt":{"dialerProxy":"local-hop"}},"_xrayRawOutbound":"{\"tag\":\"imported-exit\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"edge.example.net\",\"port\":8444,\"users\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"encryption\":\"none\",\"flow\":\"xtls-rprx-vision\"}]}]},\"streamSettings\":{\"network\":\"grpc\",\"security\":\"reality\",\"realitySettings\":{\"serverName\":\"cover.example.net\",\"fingerprint\":\"chrome\",\"publicKey\":\"public-key\",\"shortId\":\"0123456789abcdef\"},\"grpcSettings\":{\"serviceName\":\"edge\"},\"sockopt\":{\"dialerProxy\":\"local-hop\"}}}"})");
 
         const auto result = XrayConfigBuilder().build(instance, QList<Server>{entry, exit});
         QVERIFY2(result.ok, qPrintable(result.error));
@@ -131,10 +131,10 @@ void XrayConfigBuilderTests::remapsImportedTopLevelProxySettingsDependency() {
         Instance instance; instance.name = QStringLiteral("Legacy proxySettings");
         Server entry; entry.name = QStringLiteral("Entry"); entry.protocol = QStringLiteral("socks");
         entry.address = QStringLiteral("127.0.0.1"); entry.port = 10810;
-        entry.settingsJson = QStringLiteral(R"({"_xrayRawOutbound":"{\"tag\":\"entry\",\"protocol\":\"socks\",\"settings\":{\"servers\":[{\"address\":\"127.0.0.1\",\"port\":10810}]}}")");
+        entry.settingsJson = QStringLiteral(R"({"_xrayRawOutbound":"{\"tag\":\"entry\",\"protocol\":\"socks\",\"settings\":{\"servers\":[{\"address\":\"127.0.0.1\",\"port\":10810}]}}"})");
         Server exit; exit.name = QStringLiteral("Exit"); exit.protocol = QStringLiteral("vless");
         exit.address = QStringLiteral("edge.example.net"); exit.port = 443;
-        exit.settingsJson = QStringLiteral(R"({"_xrayRawOutbound":"{\"tag\":\"exit\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"edge.example.net\",\"port\":443,\"users\":[{\"id\":\"11111111-1111-4111-8111-111111111111\"}]}]},\"proxySettings\":{\"tag\":\"entry\",\"transportLayer\":true}}")");
+        exit.settingsJson = QStringLiteral(R"({"_xrayRawOutbound":"{\"tag\":\"exit\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"edge.example.net\",\"port\":443,\"users\":[{\"id\":\"11111111-1111-4111-8111-111111111111\"}]}]},\"proxySettings\":{\"tag\":\"entry\",\"transportLayer\":true}}"})");
         const auto result = XrayConfigBuilder().build(instance, QList<Server>{entry, exit});
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto proxy = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();

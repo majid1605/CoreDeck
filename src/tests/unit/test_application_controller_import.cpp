@@ -333,7 +333,7 @@ private slots:
             const QVariantMap instanceMap = instanceVar.toMap();
             if (instanceMap.value(QStringLiteral("id")).toString() == importedInstanceId) {
                 selectedChainPersisted =
-                    instanceMap.value(QStringLiteral("activeServerId")).toString() == importedChainId;
+                    instanceMap.value(QStringLiteral("serverId")).toString() == importedChainId;
                 break;
             }
         }
