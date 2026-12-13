@@ -730,3 +730,38 @@ CoreDeck-Portable/
 ### Commits
 
 - (pending - Phase 6 complete)
+
+## 2026-12-13 — Xray Import, Chain Generation, Instance Selection, IP Routing, and CI Repairs
+
+### Changes committed to `master`
+
+- Preserved each imported Xray outbound as its complete original JSON object inside the stored server settings. The Xray builder now emits that native object instead of attempting to reinterpret nested VLESS/VMess/Trojan/Shadowsocks fields as CoreDeck's flattened manual-editor schema.
+- Parsed Xray's top-level `proxySettings` dependency as well as `streamSettings.sockopt.dialerProxy`; generated chains remap the dependency to the newly generated hop tag. Ambiguous multi-dependency chains are rejected instead of being silently truncated.
+- Aligned selectable outbound protocols with current Xray documentation (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, WireGuard, Hysteria, MASQUE), while excluding sing-box-only protocols. Added endpoint extraction for current flat settings and WireGuard peer endpoints.
+- Made Profile JSON import visible through the existing Profile > From File workflow. JSON documents with an `outbounds` array now call the Xray importer; text/share-link imports keep their previous path.
+- Changed Xray Profile imports to build the complete Server + Chain batch before writing and commit the batch in one SQLite transaction. A failed insert rolls the entire import back.
+- Made the selected Server/Chain ID the source of truth for each Instance. Chain hop order remains owned by the Chain record; old copied hop-ID snapshots are only a compatibility fallback for legacy records without a selected server ID. Profile switches clear stale hop snapshots and never silently choose the first server.
+- Reworked IP/API requests to use an explicit per-request SOCKS5 proxy on that Instance's local port, with remote hostname resolution, no system-proxy/direct fallback, HTTP status/body reporting, bounded transport retries, and independent managers/request IDs.
+- Added regression coverage for native imported outbound preservation, top-level proxy dependencies, imported Chain -> persisted records -> generated Xray config, selected-ID restart persistence, stale Chain snapshot handling, atomic rollback, and concurrent requests through two different SOCKS5 listeners.
+- Fixed Windows process-stat compilation using Win32 process/system counters; corrected Linux `/proc/<pid>/stat` memory units and CPU tick accounting.
+- Standardized portable Qt plugins under `lib/qt6/plugins`, added platform/offscreen/SQLite plugin checks, installed the Linux SQLite Qt driver package, and corrected the Windows Qt declarative archive setup.
+
+### Commits
+
+- `d32ccc6` — Preserve imported Xray outbounds when building proxy chains.
+- `67afea7` — Repair cross-platform process stats and portable Qt deployment.
+- `0b034ab` — Persist selected Chain identity and keep hop definitions authoritative.
+- `40503c7` — Make Xray Profile import atomic and reject ambiguous chains.
+- `51b0a85` — Assert the canonical portable Qt plugin layout in CI.
+- `d4f7ab5` — Route IP checks through each Instance SOCKS5 proxy without fallback.
+- `bb6019b` — Support current Xray outbound protocols and WireGuard endpoints.
+- `499462b` — Test imported Xray Chain through persistence and config generation.
+- `eb8615a` — Exercise actual rollback in atomic Profile import tests.
+- `84f1b02` — Wire Xray JSON import into the Profile file workflow.
+- `2276905` — Clear legacy Chain hop snapshots when an Instance changes Profile.
+
+### Verification status and remaining acceptance criteria
+
+- Regression tests have been added but have **not yet been executed in a build environment** during this task.
+- GitHub Actions has not reported a run for these commits yet; therefore Linux/Windows CI is **not verified**.
+- A generated JSON structure test is not a substitute for running the user's exact Xray binary. The final acceptance test remains: import a real two-or-more-hop config, create an Instance using the Chain, restart CoreDeck, start Xray, validate the generated config with `xray run -test`, then send HTTP and HTTPS traffic through that Instance's SOCKS port and confirm the exit IP. Do not mark the Chain feature complete until this passes.
