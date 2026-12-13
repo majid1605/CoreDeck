@@ -71,7 +71,7 @@ private slots:
         QCOMPARE(repository.servers(duplicate.id).size(),6);
     }
 
-    void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),5);}
+    void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),6);}
     void persistsProfileDnsAndRoutingJson(){
         QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("profile-dns-routing.sqlite")));
         QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
@@ -112,7 +112,7 @@ private slots:
             q.bindValue(QStringLiteral(":id"),QUuid::createUuid().toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),profileId);QVERIFY(q.exec());db.close();
         }
         QSqlDatabase::removeDatabase(connection);
-        ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),5);
+        ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),6);
         const auto servers=repository.servers(QUuid(profileId));QCOMPARE(servers.size(),1);QCOMPARE(servers.first().name,QStringLiteral("Legacy node"));QVERIFY(servers.first().subscriptionId.isNull());
     }
     void restoresProfilesServersAndSubscriptionsAfterRestart(){
@@ -200,6 +200,39 @@ private slots:
     void deletingProfileCascadesItsServers(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Temporary");QVERIFY(r.saveProfile(p));Server s;s.profileId=p.id;s.name=QStringLiteral("Node");s.protocol=QStringLiteral("vmess");s.address=QStringLiteral("node.example.net");s.port=443;QVERIFY(r.saveServer(s));QVERIFY(r.removeProfile(p.id));QVERIFY(r.servers(p.id).isEmpty());}
     void storesAndUpdatesSubscriptionsPerProfile(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Subscriptions");QVERIFY(r.saveProfile(p));Subscription s;s.profileId=p.id;s.name=QStringLiteral("Provider");s.url=QStringLiteral("https://sub.example.net/list");s.updateIntervalMinutes=120;QVERIFY2(r.saveSubscription(s),qPrintable(r.lastError()));QCOMPARE(r.subscriptions(p.id).size(),1);QVERIFY(r.markSubscriptionUpdated(s.id,QStringLiteral("2026-11-29T12:00:00Z")));QCOMPARE(r.subscriptions(p.id).first().lastUpdatedUtc,QStringLiteral("2026-11-29T12:00:00Z"));s.url=QStringLiteral("https://sub.example.net/updated");QVERIFY(r.saveSubscription(s));QVERIFY(r.subscriptions(p.id).first().lastUpdatedUtc.isEmpty());QVERIFY(r.removeSubscription(s.id));QVERIFY(r.subscriptions(p.id).isEmpty());}
     void replacesSubscriptionServersWithoutDuplicates(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Profile");QVERIFY(r.saveProfile(p));Subscription sub;sub.profileId=p.id;sub.name=QStringLiteral("Feed");sub.url=QStringLiteral("https://sub.example.net");QVERIFY(r.saveSubscription(sub));Server first;first.id=QUuid::createUuidV5(p.id,QByteArray("one"));first.name=QStringLiteral("One");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("one.example.net");first.port=443;QVERIFY(r.replaceSubscriptionServers(sub.id,p.id,{first}));QCOMPARE(r.servers(p.id).size(),1);Server second;second.id=QUuid::createUuidV5(p.id,QByteArray("two"));second.name=QStringLiteral("Two");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("two.example.net");second.port=443;QVERIFY(r.replaceSubscriptionServers(sub.id,p.id,{second}));QCOMPARE(r.servers(p.id).size(),1);QCOMPARE(r.servers(p.id).first().name,QStringLiteral("Two"));}
+    void subscriptionRefreshPreservesServerIdsForUnchangedServers(){
+        QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("sub-id-preserve.sqlite")));QVERIFY(r.isOpen());
+        Profile p;p.name=QStringLiteral("Profile");QVERIFY(r.saveProfile(p));
+        Subscription sub;sub.profileId=p.id;sub.name=QStringLiteral("Feed");sub.url=QStringLiteral("https://sub.example.net");QVERIFY(r.saveSubscription(sub));
+        
+        // First refresh with two servers
+        Server s1;s1.id=QUuid::createUuidV5(sub.id,QByteArray("server1"));s1.name=QStringLiteral("Server 1");s1.protocol=QStringLiteral("vless");s1.address=QStringLiteral("1.example.net");s1.port=443;
+        Server s2;s2.id=QUuid::createUuidV5(sub.id,QByteArray("server2"));s2.name=QStringLiteral("Server 2");s2.protocol=QStringLiteral("trojan");s2.address=QStringLiteral("2.example.net");s2.port=443;
+        QVERIFY(r.replaceSubscriptionServers(sub.id,p.id,{s1,s2}));
+        const auto servers1=r.servers(p.id);
+        QCOMPARE(servers1.size(),2);
+        const QUuid id1=servers1[0].id;
+        const QUuid id2=servers1[1].id;
+        
+        // Second refresh with same servers (different order) + one new
+        Server s2_again;s2_again.id=QUuid();s2_again.name=QStringLiteral("Server 2");s2_again.protocol=QStringLiteral("trojan");s2_again.address=QStringLiteral("2.example.net");s2_again.port=443;
+        Server s1_again;s1_again.id=QUuid();s1_again.name=QStringLiteral("Server 1");s1_again.protocol=QStringLiteral("vless");s1_again.address=QStringLiteral("1.example.net");s1_again.port=443;
+        Server s3;s3.id=QUuid::createUuidV5(sub.id,QByteArray("server3"));s3.name=QStringLiteral("Server 3");s3.protocol=QStringLiteral("vmess");s3.address=QStringLiteral("3.example.net");s3.port=443;
+        QVERIFY2(r.replaceSubscriptionServers(sub.id,p.id,{s2_again,s1_again,s3}), qPrintable(r.lastError()));
+        
+        const auto servers2=r.servers(p.id);
+        QCOMPARE(servers2.size(),3);
+        // Verify s1 and s2 kept their IDs
+        QUuid foundId1, foundId2, foundId3;
+        for(const auto& s: servers2){
+            if(s.address=="1.example.net") foundId1=s.id;
+            else if(s.address=="2.example.net") foundId2=s.id;
+            else if(s.address=="3.example.net") foundId3=s.id;
+        }
+        QCOMPARE(foundId1,id1); // s1 preserved
+        QCOMPARE(foundId2,id2); // s2 preserved
+        QVERIFY(foundId3!=id1 && foundId3!=id2); // s3 is new
+    }
     void subscriptionRefreshCannotSilentlyBreakProxyChains(){
         QTemporaryDir directory;QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("subscription-chain.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));

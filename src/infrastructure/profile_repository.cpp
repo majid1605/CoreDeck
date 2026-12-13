@@ -33,7 +33,6 @@ bool ProfileRepository::initializeSchema(){
         QStringLiteral("CREATE TABLE IF NOT EXISTS profile_schema_migrations (version INTEGER PRIMARY KEY NOT NULL,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS profiles (id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL COLLATE NOCASE UNIQUE,dns_json TEXT NOT NULL DEFAULT '{\"servers\":[\"1.1.1.1\",\"8.8.8.8\"]}',routing_rules_json TEXT NOT NULL DEFAULT '[]',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS servers (id TEXT PRIMARY KEY NOT NULL,profile_id TEXT NOT NULL,subscription_id TEXT NULL,name TEXT NOT NULL,protocol TEXT NOT NULL,address TEXT NOT NULL,port INTEGER NOT NULL CHECK(port BETWEEN 1 AND 65535),settings_json TEXT NOT NULL DEFAULT '{}',enabled INTEGER NOT NULL DEFAULT 1,sort_order INTEGER NOT NULL DEFAULT 0,is_pinned INTEGER NOT NULL DEFAULT 0,pinned_order INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(profile_id) REFERENCES profiles(id) ON DELETE CASCADE)"),
-        QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_servers_profile_name ON servers(profile_id,name COLLATE NOCASE)"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_servers_profile_order ON servers(profile_id,sort_order)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS server_test_results (server_id TEXT NOT NULL,mode TEXT NOT NULL,status TEXT NOT NULL,result TEXT NOT NULL,metric REAL NOT NULL DEFAULT -1,tested_at_utc TEXT NOT NULL,PRIMARY KEY(server_id,mode),FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE)"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_server_test_results_recent ON server_test_results(server_id,tested_at_utc DESC)"),
@@ -74,6 +73,13 @@ bool ProfileRepository::initializeSchema(){
     if(!query.exec()){lastError_=query.lastError().text();return false;}
     query.prepare(QStringLiteral("INSERT OR IGNORE INTO profile_schema_migrations(version,name) VALUES(5,:name)"));
     query.bindValue(QStringLiteral(":name"),QStringLiteral("profile_dns_and_routing"));
+    if(!query.exec()){lastError_=query.lastError().text();return false;}
+
+    // Migration 6: Allow duplicate server names within a profile
+    // Drop the unique index if it exists from a previous migration
+    if(!query.exec(QStringLiteral("DROP INDEX IF EXISTS idx_servers_profile_name"))){lastError_=query.lastError().text();return false;}
+    query.prepare(QStringLiteral("INSERT OR IGNORE INTO profile_schema_migrations(version,name) VALUES(6,:name)"));
+    query.bindValue(QStringLiteral(":name"),QStringLiteral("allow_duplicate_server_names"));
     if(!query.exec()){lastError_=query.lastError().text();return false;}
     query.finish();
     if(!database_.commit()){lastError_=database_.lastError().text();return false;}
@@ -419,74 +425,175 @@ bool ProfileRepository::reorderPinnedServers(const QUuid& profileId,const QList<
     return true;
 }
 bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,const QUuid& profileId,const QList<Server>& incoming){
-    // Skip entries that already live in Favorites.
-    QSet<QString> favorites;QSet<QUuid> favoriteIds;
-    const auto key=[](const Server& s){return s.protocol.toLower()+QLatin1Char('|')+s.address.toLower()+QLatin1Char('|')+QString::number(s.port)+QLatin1Char('|')+s.settingsJson;};
-    for(const auto& s:servers(profileId))if(s.pinned&&s.subscriptionId.isNull()){favorites.insert(key(s));favoriteIds.insert(s.id);}
-    QList<Server> list;for(const auto& s:incoming)if(!favorites.contains(key(s))&&!favoriteIds.contains(s.id))list.append(s);
-    if(subscriptionId.isNull()||profileId.isNull()||list.isEmpty()){lastError_=QStringLiteral("A subscription refresh must contain at least one valid server.");return false;}
-    if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
-    QHash<QUuid,QPair<bool,int>> pinnedState;
-    QSqlQuery existing(database_);existing.prepare(QStringLiteral("SELECT id,is_pinned,pinned_order FROM servers WHERE subscription_id=:id"));
+    // Build a map of existing subscription servers by their unique identity key
+    // This allows preserving IDs for servers that haven't changed
+    const auto normalizeSettings=[](const QString& json){
+        return json.trimmed().isEmpty() ? QStringLiteral("{}") : json;
+    };
+    const auto serverKey=[&normalizeSettings](const Server& s){
+        return s.protocol.toLower()+QLatin1Char('|')+s.address.toLower()+QLatin1Char('|')+QString::number(s.port)+QLatin1Char('|')+normalizeSettings(s.settingsJson);
+    };
+    
+    QHash<QString, QUuid> existingServerIds; // key -> id
+    QHash<QUuid, QPair<bool,int>> pinnedState;
+    
+    QSqlQuery existing(database_);
+    existing.prepare(QStringLiteral("SELECT id,protocol,address,port,settings_json,is_pinned,pinned_order FROM servers WHERE subscription_id=:id"));
     existing.bindValue(QStringLiteral(":id"),subscriptionId.toString(QUuid::WithoutBraces));
-    if(!existing.exec()){lastError_=existing.lastError().text();database_.rollback();return false;}
-    while(existing.next())pinnedState.insert(QUuid(existing.value(0).toString()),qMakePair(existing.value(1).toBool(),existing.value(2).toInt()));
+    if(!existing.exec()){lastError_=existing.lastError().text();return false;}
+    while(existing.next()){
+        const QUuid id=QUuid(existing.value(0).toString());
+        const QString key=existing.value(1).toString().toLower()+QLatin1Char('|')
+            +existing.value(2).toString().toLower()+QLatin1Char('|')
+            +QString::number(existing.value(3).toInt())+QLatin1Char('|')
+            +normalizeSettings(existing.value(4).toString());
+        existingServerIds.insert(key, id);
+        pinnedState.insert(id, qMakePair(existing.value(5).toBool(), existing.value(6).toInt()));
+    }
     existing.finish();
-    QSet<QUuid> incomingIds;for(const auto& server:list)if(!server.id.isNull())incomingIds.insert(server.id);
-    QSqlQuery chains(database_);chains.prepare(QStringLiteral("SELECT name,settings_json FROM servers WHERE profile_id=:profile AND lower(protocol)='chain'"));
+    
+    // Skip entries that already live in Favorites (pinned servers without subscription)
+    QSet<QString> favoriteKeys; QSet<QUuid> favoriteIds;
+    for(const auto& s:servers(profileId)){
+        if(s.pinned && s.subscriptionId.isNull()){
+            favoriteKeys.insert(serverKey(s));
+            favoriteIds.insert(s.id);
+        }
+    }
+    
+    // Build the final list, preserving IDs where possible
+    QList<Server> list;
+    for(const auto& s: incoming){
+        const QString k = serverKey(s);
+        if(favoriteKeys.contains(k) || favoriteIds.contains(s.id)){
+            continue; // Skip favorites
+        }
+        Server server = s;
+        // Preserve ID if this server already exists in the subscription
+        auto it = existingServerIds.constFind(k);
+        if(it != existingServerIds.cend()){
+            server.id = *it; // Keep existing ID
+        }
+        // If no existing ID and incoming has no ID, a new one will be generated by saveServer
+        list.append(server);
+    }
+    
+    if(subscriptionId.isNull()||profileId.isNull()||list.isEmpty()){
+        lastError_=QStringLiteral("A subscription refresh must contain at least one valid server.");
+        return false;
+    }
+    if(!database_.transaction()){
+        lastError_=database_.lastError().text();
+        return false;
+    }
+    
+    // Collect incoming IDs for chain/instance validation
+    QSet<QUuid> incomingIds;
+    for(const auto& server:list){
+        if(!server.id.isNull()){
+            incomingIds.insert(server.id);
+        }
+    }
+    
+    // Validate: ensure no protected chain hops are being removed
+    QSqlQuery chains(database_);
+    chains.prepare(QStringLiteral("SELECT name,settings_json FROM servers WHERE profile_id=:profile AND lower(protocol)='chain'"));
     chains.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
-    if(!chains.exec()){lastError_=chains.lastError().text();database_.rollback();return false;}
+    if(!chains.exec()){
+        lastError_=chains.lastError().text();
+        database_.rollback();
+        return false;
+    }
     while(chains.next()){
         const auto definition=QJsonDocument::fromJson(chains.value(1).toString().toUtf8()).object();
         for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray()){
             const QUuid hopId(hop.toString());
-            if(pinnedState.contains(hopId)&&!incomingIds.contains(hopId)){
-                lastError_=QStringLiteral("Subscription refresh was not applied because server '%1' is a hop in Proxy Chain '%2'. Edit or remove that Chain first.").arg(hopId.toString(QUuid::WithoutBraces),chains.value(0).toString());
-                chains.finish();database_.rollback();return false;
+            if(pinnedState.contains(hopId) && !incomingIds.contains(hopId)){
+                lastError_=QStringLiteral("Subscription refresh was not applied because server '%1' is a hop in Proxy Chain '%2'. Edit or remove that Chain first.")
+                    .arg(hopId.toString(QUuid::WithoutBraces), chains.value(0).toString());
+                chains.finish();
+                database_.rollback();
+                return false;
             }
         }
     }
     chains.finish();
+    
+    // Validate: ensure no assigned instance servers/hops are being removed
     QSqlQuery instanceTable(database_);
     if(!instanceTable.exec(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name='instances'"))){
-        lastError_=instanceTable.lastError().text();database_.rollback();return false;
+        lastError_=instanceTable.lastError().text();
+        database_.rollback();
+        return false;
     }
     const bool hasInstanceTable=instanceTable.next();
     instanceTable.finish();
+    
     if(hasInstanceTable){
         QSqlQuery assigned(database_);
         assigned.prepare(QStringLiteral("SELECT name,server_id,chain_json FROM instances WHERE profile_id=:profile"));
         assigned.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
-        if(!assigned.exec()){lastError_=assigned.lastError().text();database_.rollback();return false;}
+        if(!assigned.exec()){
+            lastError_=assigned.lastError().text();
+            database_.rollback();
+            return false;
+        }
         while(assigned.next()){
             const QString instanceName=assigned.value(0).toString();
             const QUuid serverId(assigned.value(1).toString());
-            if(pinnedState.contains(serverId)&&!incomingIds.contains(serverId)){
+            if(pinnedState.contains(serverId) && !incomingIds.contains(serverId)){
                 lastError_=QStringLiteral("Subscription refresh was not applied because server '%1' is assigned to Instance '%2'. Reassign that Instance first.")
-                    .arg(serverId.toString(QUuid::WithoutBraces),instanceName);
-                assigned.finish();database_.rollback();return false;
+                    .arg(serverId.toString(QUuid::WithoutBraces), instanceName);
+                assigned.finish();
+                database_.rollback();
+                return false;
             }
             const auto instanceHops=QJsonDocument::fromJson(assigned.value(2).toString().toUtf8()).array();
             for(const auto& hop:instanceHops){
                 const QUuid hopId(hop.toString());
-                if(pinnedState.contains(hopId)&&!incomingIds.contains(hopId)){
+                if(pinnedState.contains(hopId) && !incomingIds.contains(hopId)){
                     lastError_=QStringLiteral("Subscription refresh was not applied because server '%1' is used by the Chain assigned to Instance '%2'. Reassign that Instance first.")
-                        .arg(hopId.toString(QUuid::WithoutBraces),instanceName);
-                    assigned.finish();database_.rollback();return false;
+                        .arg(hopId.toString(QUuid::WithoutBraces), instanceName);
+                    assigned.finish();
+                    database_.rollback();
+                    return false;
                 }
             }
         }
         assigned.finish();
     }
-    QSqlQuery remove(database_);remove.prepare(QStringLiteral("DELETE FROM servers WHERE subscription_id=:id"));remove.bindValue(QStringLiteral(":id"),subscriptionId.toString(QUuid::WithoutBraces));
-    if(!remove.exec()){lastError_=remove.lastError().text();database_.rollback();return false;}
-    for(auto server:list){
-        server.profileId=profileId;server.subscriptionId=subscriptionId;
-        const auto pinned=pinnedState.constFind(server.id);
-        if(pinned!=pinnedState.cend()){server.pinned=pinned->first;server.pinnedOrder=pinned->second;}
-        if(!saveServer(server)){database_.rollback();return false;}
+    
+    // Delete old subscription servers
+    QSqlQuery remove(database_);
+    remove.prepare(QStringLiteral("DELETE FROM servers WHERE subscription_id=:id"));
+    remove.bindValue(QStringLiteral(":id"),subscriptionId.toString(QUuid::WithoutBraces));
+    if(!remove.exec()){
+        lastError_=remove.lastError().text();
+        database_.rollback();
+        return false;
     }
-    if(!database_.commit()){lastError_=database_.lastError().text();database_.rollback();return false;}return true;
+    
+    // Save new/updated servers
+    for(auto server:list){
+        server.profileId=profileId;
+        server.subscriptionId=subscriptionId;
+        const auto pinned=pinnedState.constFind(server.id);
+        if(pinned!=pinnedState.cend()){
+            server.pinned=pinned->first;
+            server.pinnedOrder=pinned->second;
+        }
+        if(!saveServer(server)){
+            database_.rollback();
+            return false;
+        }
+    }
+    
+    if(!database_.commit()){
+        lastError_=database_.lastError().text();
+        database_.rollback();
+        return false;
+    }
+    return true;
 }
 bool ProfileRepository::saveSubscription(const Subscription& x){
     const QUrl url(x.url);
