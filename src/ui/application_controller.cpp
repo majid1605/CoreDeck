@@ -367,11 +367,37 @@ void ApplicationController::createInstanceWithSettings(const QString& name, cons
     
     instance.autoStart = autoStart;
     
-    // Set server if provided
+    // Set server or chain if provided
     if (!serverId.isEmpty()) {
         const QUuid serverUuid(serverId);
         if (!serverUuid.isNull()) {
-            instance.serverId = serverUuid;
+            // Check if the server is a chain
+            const auto profiles = profileRepository_->profiles();
+            for (const auto& profile : profiles) {
+                const auto servers = profileRepository_->servers(profile.id);
+                const auto server = std::find_if(servers.cbegin(), servers.cend(),
+                    [&](const Server& item) { return item.id == serverUuid; });
+                if (server != servers.cend()) {
+                    if (server->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+                        // It's a chain - populate chainServerIds
+                        QJsonParseError parseError;
+                        const QJsonDocument doc = QJsonDocument::fromJson(server->settingsJson.toUtf8(), &parseError);
+                        if (parseError.error == QJsonParseError::NoError && doc.isObject()) {
+                            const QJsonArray ids = doc.object().value(QStringLiteral("serverIds")).toArray();
+                            for (const auto& id : ids) {
+                                if (id.isString()) {
+                                    const QUuid hopId(id.toString());
+                                    if (!hopId.isNull()) instance.chainServerIds.append(hopId);
+                                }
+                            }
+                        }
+                        instance.serverId = serverUuid; // Keep chain server ID for UI display
+                    } else {
+                        instance.serverId = serverUuid;
+                    }
+                    break;
+                }
+            }
         }
     }
     
@@ -2149,24 +2175,52 @@ void ApplicationController::fetchThroughInstance(int requestId, const QString& i
     if (!instance) { emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance not found")); return; }
     const QString user = QJsonDocument::fromJson(instance->optionsJson.toUtf8()).object().value(QStringLiteral("user")).toString();
     const QString pass = QJsonDocument::fromJson(instance->optionsJson.toUtf8()).object().value(QStringLiteral("pass")).toString();
-    auto* manager = new QNetworkAccessManager(this);
-    // Hostname lookups happen on the proxy side, so an exit that resolves differently is seen correctly.
-    manager->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), static_cast<quint16>(instance->socksPort), user, pass));
-    QNetworkRequest request{QUrl(url)};
-    request.setTransferTimeout(15000);
-    request.setRawHeader("User-Agent", "CoreDeck/1.0");
-    request.setRawHeader("Accept", "application/json");
-    const QJsonObject headers = QJsonDocument::fromJson(headersJson.toUtf8()).object();
-    for (auto it = headers.begin(); it != headers.end(); ++it) request.setRawHeader(it.key().toUtf8(), it.value().toString().toUtf8());
-    QNetworkReply* reply = manager->get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, manager, requestId] {
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const bool ok = reply->error() == QNetworkReply::NoError;
-        const QString body = ok ? QString::fromUtf8(reply->read(512 * 1024)) : reply->errorString();
-        reply->deleteLater();
-        manager->deleteLater();
-        emit proxyFetchFinished(requestId, ok, status, body);
-    });
+
+    // Retry mechanism for connection failures (e.g., core not fully initialized yet)
+    const int maxRetries = 3;
+    const int baseDelayMs = 500;
+
+    // Use a shared pointer to allow recursive lambda capture
+    auto attemptFetch = std::make_shared<std::function<void(int)>>();
+    *attemptFetch = [this, requestId, instanceId, url, headersJson, user, pass, maxRetries, baseDelayMs, attemptFetch](int attempt) {
+        const auto instanceOpt = instanceRepository_->find(QUuid(instanceId));
+        if (!instanceOpt) { emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance not found")); return; }
+        auto* manager = new QNetworkAccessManager(this);
+        manager->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), static_cast<quint16>(instanceOpt->socksPort), user, pass));
+        QNetworkRequest request{QUrl(url)};
+        request.setTransferTimeout(15000);
+        request.setRawHeader("User-Agent", "CoreDeck/1.0");
+        request.setRawHeader("Accept", "application/json");
+        const QJsonObject headers = QJsonDocument::fromJson(headersJson.toUtf8()).object();
+        for (auto it = headers.begin(); it != headers.end(); ++it) request.setRawHeader(it.key().toUtf8(), it.value().toString().toUtf8());
+        QNetworkReply* reply = manager->get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, manager, requestId, attempt, maxRetries, baseDelayMs, instanceId, url, headersJson, user, pass, attemptFetch] {
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const bool ok = reply->error() == QNetworkReply::NoError;
+            const QString errorString = reply->errorString();
+            const QString body = ok ? QString::fromUtf8(reply->read(512 * 1024)) : errorString;
+            reply->deleteLater();
+            manager->deleteLater();
+
+            // Check if we should retry on connection failure
+            const bool isConnectionError = !ok && (
+                errorString.contains(QStringLiteral("Connection refused"), Qt::CaseInsensitive) ||
+                errorString.contains(QStringLiteral("Remote host closed"), Qt::CaseInsensitive) ||
+                errorString.contains(QStringLiteral("timeout"), Qt::CaseInsensitive) ||
+                errorString.contains(QStringLiteral("Network is unreachable"), Qt::CaseInsensitive)
+            );
+
+            if (isConnectionError && attempt < maxRetries) {
+                const int delayMs = baseDelayMs * (1 << (attempt - 1)); // Exponential backoff
+                QTimer::singleShot(delayMs, this, [attemptFetch, attempt]() { (*attemptFetch)(attempt + 1); });
+                return;
+            }
+
+            emit proxyFetchFinished(requestId, ok, status, body);
+        });
+    };
+
+    (*attemptFetch)(1);
 }
 
 QString ApplicationController::timeInZone(const QString& ianaZone) const {
@@ -3256,8 +3310,26 @@ void ApplicationController::assignServerToInstanceFromUi(const QString& profileI
         return;
     }
     instance->profileId = profileUuid;
-    instance->serverId = serverUuid;
-    instance->chainServerIds.clear();
+    // If the selected server is a Chain, populate chainServerIds with its hops
+    // Keep serverId as the chain server's ID for UI display, chainServerIds takes precedence in resolution
+    if (server->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+        QJsonParseError parseError;
+        const QJsonDocument doc = QJsonDocument::fromJson(server->settingsJson.toUtf8(), &parseError);
+        if (parseError.error == QJsonParseError::NoError && doc.isObject()) {
+            const QJsonArray ids = doc.object().value(QStringLiteral("serverIds")).toArray();
+            instance->chainServerIds.clear();
+            for (const auto& id : ids) {
+                if (id.isString()) {
+                    const QUuid hopId(id.toString());
+                    if (!hopId.isNull()) instance->chainServerIds.append(hopId);
+                }
+            }
+        }
+        instance->serverId = serverUuid; // Keep chain server ID for UI display
+    } else {
+        instance->serverId = serverUuid;
+        instance->chainServerIds.clear();
+    }
     if (instanceRepository_->save(*instance)) {
         emit operationCompleted(true, QStringLiteral("Server assigned to Instance"));
         emitUiDataChanged();
@@ -3284,8 +3356,26 @@ void ApplicationController::selectServerForInstanceFromUi(const QString& instanc
             return;
         }
         instance->profileId = profile.id;
-        instance->serverId = server->id;
-        instance->chainServerIds.clear();
+        // If the selected server is a Chain, populate chainServerIds with its hops
+        // Keep serverId as the chain server's ID for UI display, chainServerIds takes precedence in resolution
+        if (server->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0) {
+            QJsonParseError parseError;
+            const QJsonDocument doc = QJsonDocument::fromJson(server->settingsJson.toUtf8(), &parseError);
+            if (parseError.error == QJsonParseError::NoError && doc.isObject()) {
+                const QJsonArray ids = doc.object().value(QStringLiteral("serverIds")).toArray();
+                instance->chainServerIds.clear();
+                for (const auto& id : ids) {
+                    if (id.isString()) {
+                        const QUuid hopId(id.toString());
+                        if (!hopId.isNull()) instance->chainServerIds.append(hopId);
+                    }
+                }
+            }
+            instance->serverId = server->id; // Keep chain server ID for UI display
+        } else {
+            instance->serverId = server->id;
+            instance->chainServerIds.clear();
+        }
         if (instanceRepository_->save(*instance)) {
             if (instanceUuid.toString(QUuid::WithoutBraces) == focusedInstanceId_) {
                 activeProfileId_ = profile.id.toString(QUuid::WithoutBraces);
