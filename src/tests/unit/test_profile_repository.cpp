@@ -335,8 +335,9 @@ private slots:
         first.name = QStringLiteral("First"); first.protocol = QStringLiteral("vless");
         first.address = QStringLiteral("first.example.net"); first.port = 443;
         Server invalid; invalid.id = QUuid::createUuid(); invalid.profileId = profile.id;
-        invalid.name = QString(); invalid.protocol = QStringLiteral("trojan");
+        invalid.name = QStringLiteral("Second"); invalid.protocol = QStringLiteral("trojan");
         invalid.address = QStringLiteral("second.example.net"); invalid.port = 443;
+        invalid.subscriptionId = QUuid::createUuid(); // Foreign key does not exist.
 
         QVERIFY(!repository.saveServersAtomically({first, invalid}));
         QVERIFY(repository.servers(profile.id).isEmpty());
