@@ -93,8 +93,8 @@ set(_qml_roots
 )
 foreach(_qml_root IN LISTS _qml_roots)
     if(EXISTS "${_qml_root}")
-        file(COPY "${_qml_root}/"
-            DESTINATION "${_canonical_qml_root}"
+        file(COPY "${_qml_root}"
+            DESTINATION "${_portable_root}"
             FILES_MATCHING
             PATTERN "*.qml"
             PATTERN "qmldir"
