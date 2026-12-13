@@ -69,7 +69,7 @@ jobs:
           test -f build/release/dist/CoreDeck-Portable/bin/coredeck
           test -f build/release/dist/CoreDeck-Portable/bin/qt.conf
           test -d build/release/dist/CoreDeck-Portable/qml
-          test -d build/release/dist/CoreDeck-Portable/plugins
+          test -d build/release/dist/CoreDeck-Portable/lib/qt6/plugins
           test -d build/release/dist/CoreDeck-Portable/cores
           test -d build/release/dist/CoreDeck-Portable/data
           test -d build/release/dist/CoreDeck-Portable/licenses

@@ -72,11 +72,17 @@ jobs:
           Test-Path "$portable/bin/coredeck.exe"
           Test-Path "$portable/bin/qt.conf"
           Test-Path "$portable/qml"
-          Test-Path "$portable/plugins"
-          Test-Path "$portable/cores"
-          Test-Path "$portable/data"
-          Test-Path "$portable/licenses"
-          Test-Path "$portable/licenses/CoreDeck-LICENSE.txt"
+          $required = @(
+            "$portable/lib/qt6/plugins/platforms/qwindows.dll",
+            "$portable/lib/qt6/plugins/platforms/qoffscreen.dll",
+            "$portable/lib/qt6/plugins/sqldrivers/qsqlite.dll",
+            "$portable/cores",
+            "$portable/data",
+            "$portable/licenses/CoreDeck-LICENSE.txt"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path $path)) { throw "Portable package is missing: $path" }
+          }
 
       - name: Create portable ZIP (Release)
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
