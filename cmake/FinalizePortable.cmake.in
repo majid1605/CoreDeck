@@ -8,8 +8,8 @@ file(MAKE_DIRECTORY
     "${_portable_root}/licenses"
 )
 
-# Qt plugins can be deployed under plugins/, bin/, lib/qt6/plugins/, or
-# lib/<architecture>/qt6/plugins/ depending on the SDK and distribution.
+# Preserve Qt's deployment locations. Qt plugins and QML plugins can contain
+# relative RPATHs; copying them to a different directory can make them unloadable.
 set(_plugin_roots
     "${_portable_root}/plugins"
     "${_portable_root}/bin"
@@ -28,34 +28,61 @@ foreach(_candidate IN LISTS _plugin_roots)
         break()
     endif()
 endforeach()
-
-# Use one stable plugin directory on every platform. Qt's deployment script
-# may choose plugins/, bin/, or lib/qt6/plugins/ depending on the SDK.
-set(_canonical_plugin_root "${_portable_root}/lib/qt6/plugins")
-file(MAKE_DIRECTORY "${_canonical_plugin_root}")
-if(_plugin_root AND NOT _plugin_root STREQUAL _canonical_plugin_root)
-    if(_plugin_root STREQUAL "${_portable_root}/bin")
-        # Some Qt deploy scripts put platform and SQL drivers directly below
-        # bin/. Copy plugin subdirectories only; never copy executables or Qt
-        # runtime DLLs into the plugin directory.
-        foreach(_plugin_subdir IN ITEMS
-            platforms sqldrivers imageformats tls networkinformation styles
-            bearer generic iconengines egldeviceintegrations xcbglintegrations
-        )
-            if(IS_DIRECTORY "${_plugin_root}/${_plugin_subdir}")
-                file(COPY "${_plugin_root}/${_plugin_subdir}"
-                    DESTINATION "${_canonical_plugin_root}")
-            endif()
-        endforeach()
-    else()
-        file(COPY "${_plugin_root}/" DESTINATION "${_canonical_plugin_root}")
-    endif()
+if(NOT _plugin_root)
+    message(FATAL_ERROR "Qt platform plugin was not deployed in the portable tree.")
 endif()
 
-# Keep qt.conf aligned with the canonical directory. Prefix is relative to
-# bin/coredeck, so Plugins is resolved from the portable root.
+# The QML deploy script may place modules in qml/, bin/qml/, or under the
+# architecture-specific Qt lib directory. Use the original directory so
+# plugin-relative RPATHs remain valid.
+set(_qml_roots
+    "${_portable_root}/qml"
+    "${_portable_root}/bin/qml"
+    "${_portable_root}/lib/qt6/qml"
+    "${_portable_root}/lib/@CMAKE_LIBRARY_ARCHITECTURE@/qt6/qml"
+)
+set(_qml_root "")
+foreach(_candidate IN LISTS _qml_roots)
+    if(EXISTS "${_candidate}/QtQuick/Controls/qmldir")
+        set(_qml_root "${_candidate}")
+        break()
+    endif()
+endforeach()
+if(NOT _qml_root)
+    message(FATAL_ERROR "QtQuick.Controls QML module was not deployed in the portable tree.")
+endif()
+
+# Ensure the offscreen platform and SQLite driver are present in the detected
+# plugin directory. Copy only missing files and keep the same Qt directory depth.
+set(_qt_plugins_src "@COREDECK_QT_PLUGINS_DIR@")
+if(WIN32)
+    set(_required_qt_plugins
+        "platforms/qoffscreen.dll"
+        "sqldrivers/qsqlite.dll"
+    )
+else()
+    set(_required_qt_plugins
+        "platforms/libqoffscreen.so"
+        "sqldrivers/libqsqlite.so"
+    )
+endif()
+if(EXISTS "${_qt_plugins_src}")
+    foreach(_relative_plugin IN LISTS _required_qt_plugins)
+        if(NOT EXISTS "${_plugin_root}/${_relative_plugin}"
+           AND EXISTS "${_qt_plugins_src}/${_relative_plugin}")
+            get_filename_component(_plugin_destination_dir
+                "${_plugin_root}/${_relative_plugin}" DIRECTORY)
+            file(MAKE_DIRECTORY "${_plugin_destination_dir}")
+            file(COPY_FILE "${_qt_plugins_src}/${_relative_plugin}"
+                "${_plugin_root}/${_relative_plugin}" ONLY_IF_DIFFERENT)
+        endif()
+    endforeach()
+endif()
+
+file(RELATIVE_PATH _plugin_relative_path "${_portable_root}" "${_plugin_root}")
+file(RELATIVE_PATH _qml_relative_path "${_portable_root}" "${_qml_root}")
 file(WRITE "${_portable_root}/bin/qt.conf"
-    "[Paths]\nPrefix=..\nPlugins=lib/qt6/plugins\nQmlImports=qml\n")
+    "[Paths]\nPrefix=..\nPlugins=${_plugin_relative_path}\nQmlImports=${_qml_relative_path}\n")
 
 set(_xray_source [==[@COREDECK_XRAY_EXECUTABLE@]==])
 set(_xray_license [==[@COREDECK_XRAY_LICENSE@]==])
@@ -79,59 +106,6 @@ if(_xray_source AND EXISTS "${_xray_source}" AND NOT IS_DIRECTORY "${_xray_sourc
     if(_xray_license AND EXISTS "${_xray_license}")
         file(COPY_FILE "${_xray_license}" "${_portable_root}/licenses/Xray-LICENSE.txt" ONLY_IF_DIFFERENT)
     endif()
-endif()
-
-# Merge Qt QML modules into the portable root qml/ directory so that
-# QmlImports=qml in qt.conf finds them. Deployment layouts vary by platform
-# and distribution (qml/, bin/qml/, lib/qt6/qml/, or lib/<arch>/qt6/qml/).
-set(_canonical_qml_root "${_portable_root}/qml")
-file(MAKE_DIRECTORY "${_canonical_qml_root}")
-set(_qml_roots
-    "${_portable_root}/bin/qml"
-    "${_portable_root}/lib/qt6/qml"
-    "${_portable_root}/lib/@CMAKE_LIBRARY_ARCHITECTURE@/qt6/qml"
-)
-foreach(_qml_root IN LISTS _qml_roots)
-    if(EXISTS "${_qml_root}")
-        file(COPY "${_qml_root}"
-            DESTINATION "${_portable_root}"
-            FILES_MATCHING
-            PATTERN "*.qml"
-            PATTERN "qmldir"
-            PATTERN "*.so"
-            PATTERN "*.dll"
-        )
-    endif()
-endforeach()
-
-# Ensure the platform, offscreen, and SQLite plugins exist in the canonical
-# directory. Qt's package manager may deploy some plugins elsewhere or omit
-# them from the install script's plugin manifest.
-set(_qt_plugins_src "@COREDECK_QT_PLUGINS_DIR@")
-if(WIN32)
-    set(_required_qt_plugins
-        "platforms/qwindows.dll"
-        "platforms/qoffscreen.dll"
-        "sqldrivers/qsqlite.dll"
-    )
-else()
-    set(_required_qt_plugins
-        "platforms/libqxcb.so"
-        "platforms/libqoffscreen.so"
-        "sqldrivers/libqsqlite.so"
-    )
-endif()
-if(EXISTS "${_qt_plugins_src}")
-    foreach(_relative_plugin IN LISTS _required_qt_plugins)
-        if(NOT EXISTS "${_canonical_plugin_root}/${_relative_plugin}"
-           AND EXISTS "${_qt_plugins_src}/${_relative_plugin}")
-            get_filename_component(_plugin_destination_dir
-                "${_canonical_plugin_root}/${_relative_plugin}" DIRECTORY)
-            file(MAKE_DIRECTORY "${_plugin_destination_dir}")
-            file(COPY_FILE "${_qt_plugins_src}/${_relative_plugin}"
-                "${_canonical_plugin_root}/${_relative_plugin}" ONLY_IF_DIFFERENT)
-        endif()
-    endforeach()
 endif()
 
 # Deploy Qt license files (LGPL/GPL)
