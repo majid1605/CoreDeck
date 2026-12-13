@@ -37,8 +37,8 @@ struct XrayImportResult {
     QList<ImportedChainHop> chainHops;
     QMap<QString, QString> tagToServerId;
     QJsonObject dns;
-    QJsonArray routing;
-    QJsonObject inbounds;
+    QJsonObject routing;
+    QJsonArray inbounds;
     QJsonObject policy;
     QJsonObject log;
     QStringList warnings;
@@ -52,6 +52,7 @@ public:
         QString rawJson;
         QJsonObject settings;
         QJsonObject streamSettings;
+        QJsonObject proxySettings;
         bool isSelectable;
         QString unsupportedReason;
     };

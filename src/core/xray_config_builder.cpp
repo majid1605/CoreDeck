@@ -82,6 +82,27 @@ QJsonObject streamSettings(const QJsonObject& settings,const QString& defaultSec
     return stream;
 }
 QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,QString* error,const QString& tag) {
+    // Imported Xray outbounds keep their native JSON shape. Do not flatten and
+    // rebuild them: credentials, REALITY/TLS, transport and protocol-specific
+    // fields are nested differently for each Xray protocol.
+    const QString importedRaw = valueString(settings, QStringLiteral("_xrayRawOutbound"));
+    if (!importedRaw.isEmpty()) {
+        QJsonParseError rawError;
+        const QJsonDocument rawDocument = QJsonDocument::fromJson(importedRaw.toUtf8(), &rawError);
+        if (rawError.error != QJsonParseError::NoError || !rawDocument.isObject()) {
+            *error = QStringLiteral("Imported Xray outbound JSON is invalid: %1").arg(rawError.errorString());
+            return {};
+        }
+        QJsonObject imported = rawDocument.object();
+        const QString importedProtocol = valueString(imported, QStringLiteral("protocol")).toLower();
+        if (importedProtocol != server.protocol.toLower()) {
+            *error = QStringLiteral("Imported outbound protocol does not match the saved server protocol.");
+            return {};
+        }
+        imported.insert(QStringLiteral("tag"), tag);
+        return imported;
+    }
+
     QJsonObject outbound{{QStringLiteral("tag"),tag}};
     const QString protocol=server.protocol.toLower();
     if(protocol==QStringLiteral("vless")){
@@ -161,11 +182,24 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         QJsonObject outbound=makeProxyOutbound(server,settingsDocument.object(),&error,tag);
         if(!error.isEmpty())return {false,{},error};
         if(i>0){
-            QJsonObject stream=outbound.value(QStringLiteral("streamSettings")).toObject();
-            QJsonObject sockopt=stream.value(QStringLiteral("sockopt")).toObject();
-            sockopt.insert(QStringLiteral("dialerProxy"),QStringLiteral("chain-%1").arg(i-1));
-            stream.insert(QStringLiteral("sockopt"),sockopt);
-            outbound.insert(QStringLiteral("streamSettings"),stream);
+            const QString previousHopTag = QStringLiteral("chain-%1").arg(i-1);
+
+            // Legacy proxySettings and transport-layer sockopt.dialerProxy are
+            // distinct Xray mechanisms. Preserve the mechanism from an imported
+            // outbound and only remap its referenced tag.
+            QJsonObject legacyProxy = outbound.value(QStringLiteral("proxySettings")).toObject();
+            if (!legacyProxy.isEmpty()) {
+                legacyProxy.insert(QStringLiteral("tag"), previousHopTag);
+                outbound.insert(QStringLiteral("proxySettings"), legacyProxy);
+            }
+
+            QJsonObject stream = outbound.value(QStringLiteral("streamSettings")).toObject();
+            QJsonObject sockopt = stream.value(QStringLiteral("sockopt")).toObject();
+            if (sockopt.contains(QStringLiteral("dialerProxy")) || legacyProxy.isEmpty()) {
+                sockopt.insert(QStringLiteral("dialerProxy"), previousHopTag);
+                stream.insert(QStringLiteral("sockopt"), sockopt);
+                outbound.insert(QStringLiteral("streamSettings"), stream);
+            }
         }
         if(i==chain.size()-1)outbounds.prepend(outbound);else outbounds.append(outbound);
     }

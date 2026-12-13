@@ -45,6 +45,10 @@ private slots:
         QCOMPARE(result.outbounds[0].port, quint16(443));
         QVERIFY(result.outbounds[0].settingsJson.contains("vnext"));
         QVERIFY(result.outbounds[0].settingsJson.contains("streamSettings"));
+        QVERIFY(result.outbounds[0].settingsJson.contains("_xrayRawOutbound"));
+        const auto stored = QJsonDocument::fromJson(result.outbounds[0].settingsJson.toUtf8()).object();
+        const auto raw = QJsonDocument::fromJson(stored.value(QStringLiteral("_xrayRawOutbound")).toString().toUtf8()).object();
+        QCOMPARE(raw.value(QStringLiteral("protocol")).toString(), QStringLiteral("vless"));
     }
 
     void importsMultipleOutbounds() {
@@ -91,20 +95,21 @@ private slots:
         QCOMPARE(result.outbounds[2].unsupportedReason, QString("Direct/Infrastructure outbound (not a selectable server)"));
     }
 
-    void importsAllSupportedProtocols() {
+    void distinguishesXrayProtocolsFromSingBoxOnlyProtocols() {
         const QString json = R"({
             "outbounds": [
-                {"tag": "vless", "protocol": "vless", "settings": {"vnext": [{"address": "a.com", "port": 443, "users": [{"id": "1"}]}]}},
-                {"tag": "vmess", "protocol": "vmess", "settings": {"vnext": [{"address": "b.com", "port": 443, "users": [{"id": "2"}]}]}},
+                {"tag": "vless", "protocol": "vless", "settings": {"vnext": [{"address": "a.com", "port": 443, "users": [{"id": "11111111-1111-4111-8111-111111111111"}]}]}},
+                {"tag": "vmess", "protocol": "vmess", "settings": {"vnext": [{"address": "b.com", "port": 443, "users": [{"id": "22222222-2222-4222-8222-222222222222"}]}]}},
                 {"tag": "trojan", "protocol": "trojan", "settings": {"servers": [{"address": "c.com", "port": 443, "password": "pwd"}]}},
                 {"tag": "shadowsocks", "protocol": "shadowsocks", "settings": {"servers": [{"address": "d.com", "port": 443, "method": "aes-256-gcm", "password": "pwd"}]}},
                 {"tag": "socks", "protocol": "socks", "settings": {"servers": [{"address": "e.com", "port": 1080}]}},
                 {"tag": "http", "protocol": "http", "settings": {"servers": [{"address": "f.com", "port": 8080}]}},
+                {"tag": "wireguard", "protocol": "wireguard", "settings": {"secretKey": "key", "peers": [{"endpoint": "k.com:51820", "publicKey": "key"}]}},
+                {"tag": "hysteria", "protocol": "hysteria", "settings": {"version": 2, "address": "g.com", "port": 443}},
                 {"tag": "hysteria2", "protocol": "hysteria2", "settings": {"servers": [{"address": "g.com", "port": 443, "password": "pwd"}]}},
                 {"tag": "tuic", "protocol": "tuic", "settings": {"servers": [{"address": "h.com", "port": 443, "uuid": "1", "password": "pwd"}]}},
                 {"tag": "anytls", "protocol": "anytls", "settings": {"servers": [{"address": "i.com", "port": 443, "password": "pwd"}]}},
                 {"tag": "naive", "protocol": "naive", "settings": {"servers": [{"address": "j.com", "port": 443, "user": "u", "password": "pwd"}]}},
-                {"tag": "wireguard", "protocol": "wireguard", "settings": {"servers": [{"address": "k.com", "port": 51820, "publicKey": "key", "secretKey": "key"}]}},
                 {"tag": "shadowtls", "protocol": "shadowtls", "settings": {"servers": [{"address": "l.com", "port": 443, "password": "pwd"}]}},
                 {"tag": "ssh", "protocol": "ssh", "settings": {"servers": [{"address": "m.com", "port": 22, "user": "u", "password": "pwd"}]}}
             ]
@@ -114,10 +119,11 @@ private slots:
         const auto result = importer.import(json);
 
         QVERIFY2(result.ok, qPrintable(result.error));
-        QCOMPARE(result.outbounds.size(), 13);
-        for (const auto& ob : result.outbounds) {
-            QVERIFY(ob.selectable);
-        }
+        QCOMPARE(result.outbounds.size(), 14);
+        for (int i = 0; i < 8; ++i)
+            QVERIFY2(result.outbounds[i].selectable, qPrintable(result.outbounds[i].protocol));
+        for (int i = 8; i < result.outbounds.size(); ++i)
+            QVERIFY2(!result.outbounds[i].selectable, qPrintable(result.outbounds[i].protocol));
     }
 
     void rejectsInvalidJson() {
@@ -210,6 +216,23 @@ private slots:
         QCOMPARE(result.chainHops[0].dialerProxyTags[0], QString("dialer"));
     }
 
+    void detectsTopLevelProxySettingsDependencies() {
+        const QString json = R"({
+            "outbounds": [
+                {"tag": "dialer", "protocol": "socks", "settings": {"servers": [{"address": "127.0.0.1", "port": 1080}]}},
+                {"tag": "proxy", "protocol": "vless",
+                 "settings": {"vnext": [{"address": "example.com", "port": 443, "users": [{"id": "11111111-1111-4111-8111-111111111111"}]}]},
+                 "proxySettings": {"tag": "dialer", "transportLayer": true}}
+            ]
+        })";
+
+        const auto result = XrayConfigImporter().import(json);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QCOMPARE(result.chainHops.size(), 1);
+        QCOMPARE(result.chainHops[0].outboundTag, QString("proxy"));
+        QCOMPARE(result.chainHops[0].dialerProxyTags, QStringList{QString("dialer")});
+    }
+
     void detectsProxySettingsDependencies() {
         const QString json = R"({
             "outbounds": [
@@ -282,6 +305,19 @@ private slots:
         const auto result = importer.import(json);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains("references missing outbound tag"));
+    }
+
+    void preservesFullRoutingAndArrayInbounds() {
+        const QString json = R"({
+            "inbounds": [{"tag":"socks","listen":"127.0.0.1","port":1080,"protocol":"socks","settings":{}}],
+            "routing": {"domainStrategy":"IPIfNonMatch","rules":[{"type":"field","outboundTag":"proxy"}]},
+            "outbounds": [{"tag":"proxy","protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":1080}]}}]
+        })";
+        const auto result = XrayConfigImporter().import(json);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QCOMPARE(result.inbounds.size(), 1);
+        QCOMPARE(result.routing.value(QStringLiteral("domainStrategy")).toString(), QStringLiteral("IPIfNonMatch"));
+        QCOMPARE(result.routing.value(QStringLiteral("rules")).toArray().size(), 1);
     }
 
     void preservesDnsAndRouting() {

@@ -34,9 +34,11 @@ QJsonArray valueArray(const QJsonObject& object, const QString& key) {
 } // namespace
 
 bool XrayConfigImporter::isSupportedProtocol(const QString& protocol) {
+    // These are outbound protocols understood by Xray-core. sing-box-only
+    // protocols must not be offered as Xray servers.
     static const QSet<QString> supported = {
         "vless", "vmess", "trojan", "shadowsocks", "socks", "http",
-        "hysteria2", "tuic", "anytls", "naive", "wireguard", "shadowtls", "ssh"
+        "wireguard", "hysteria"
     };
     return supported.contains(protocol.toLower());
 }
@@ -69,6 +71,8 @@ void XrayConfigImporter::parseOutbound(const QJsonObject& obj, QList<OutboundInf
     info.rawJson = QJsonDocument(obj).toJson(QJsonDocument::Compact);
     info.settings = valueObject(obj, "settings");
     info.streamSettings = valueObject(obj, "streamSettings");
+    // proxySettings is a top-level OutboundObject field in Xray JSON.
+    info.proxySettings = valueObject(obj, "proxySettings");
     info.isSelectable = isSupportedProtocol(protocol);
     info.unsupportedReason = info.isSelectable ? QString() : classifyUnsupportedProtocol(protocol);
 
@@ -83,13 +87,16 @@ void XrayConfigImporter::extractDependencyGraph(const QList<OutboundInfo>& outbo
             dialerProxyMap[info.tag].append(dialerProxy);
         }
 
-        const QJsonValue proxySettings = info.settings.value("proxySettings");
-        if (proxySettings.isObject()) {
-            const QString proxyTag = valueString(proxySettings.toObject(), "tag");
-            if (!proxyTag.isEmpty()) {
-                dialerProxyMap[info.tag].append(proxyTag);
-            }
-        }
+        // Xray's proxySettings is a top-level outbound field. Keep support for
+        // older CoreDeck imports that stored it under settings as well.
+        const QString topLevelProxyTag = valueString(info.proxySettings, "tag");
+        if (!topLevelProxyTag.isEmpty() && !dialerProxyMap[info.tag].contains(topLevelProxyTag))
+            dialerProxyMap[info.tag].append(topLevelProxyTag);
+
+        const QJsonObject nestedProxySettings = valueObject(info.settings, "proxySettings");
+        const QString nestedProxyTag = valueString(nestedProxySettings, "tag");
+        if (!nestedProxyTag.isEmpty() && !dialerProxyMap[info.tag].contains(nestedProxyTag))
+            dialerProxyMap[info.tag].append(nestedProxyTag);
     }
 }
 
@@ -129,7 +136,7 @@ bool XrayConfigImporter::validateReferences(const QList<OutboundInfo>& outbounds
         const QString& tag = it.key();
         for (const QString& dep : it.value()) {
             if (!existingTags.contains(dep)) {
-                error = QStringLiteral("Outbound '%1' references missing outbound tag '%2' in dialerProxy").arg(tag, dep);
+                error = QStringLiteral("Outbound '%1' references missing outbound tag '%2' in its proxy dependency").arg(tag, dep);
                 return false;
             }
         }
@@ -183,6 +190,11 @@ ImportedOutbound XrayConfigImporter::createImportedOutbound(const OutboundInfo& 
         outboundSettings.insert(QStringLiteral("streamSettings"), stream);
     }
 
+    // Preserve the complete Xray outbound (including top-level proxySettings,
+    // mux, sendThrough, transport details, and future fields). The builder
+    // remaps only the outbound tag and chain dependency when generating a
+    // per-Instance config.
+    outboundSettings.insert(QStringLiteral("_xrayRawOutbound"), info.rawJson);
     result.settingsJson = QJsonDocument(outboundSettings).toJson(QJsonDocument::Compact);
     return result;
 }
@@ -205,15 +217,14 @@ XrayImportResult XrayConfigImporter::import(const QString& jsonText) const {
     const QJsonObject root = doc.object();
     result.rawJson = jsonText;
     result.dns = valueObject(root, "dns");
-    result.routing = valueArray(root, "routing");
-    if (result.routing.isEmpty()) {
-        const QJsonObject routingObj = valueObject(root, "routing");
-        if (!routingObj.isEmpty()) {
-            const QJsonArray rules = valueArray(routingObj, "rules");
-            result.routing = rules;
-        }
-    }
-    result.inbounds = valueObject(root, "inbounds");
+    const QJsonValue routingValue = root.value(QStringLiteral("routing"));
+    if (routingValue.isObject())
+        result.routing = routingValue.toObject();
+    else if (routingValue.isArray())
+        result.routing.insert(QStringLiteral("rules"), routingValue.toArray());
+    const QJsonValue inboundsValue = root.value(QStringLiteral("inbounds"));
+    if (inboundsValue.isArray())
+        result.inbounds = inboundsValue.toArray();
     result.policy = valueObject(root, "policy");
     result.log = valueObject(root, "log");
 
