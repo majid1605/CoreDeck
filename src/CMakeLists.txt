@@ -224,15 +224,20 @@ install(SCRIPT "${coredeck_qml_deploy_script}")
 #   = <Qt6_DIR>/../../../lib/qt6/plugins
 # - Qt SDK: plugins at <prefix>/plugins
 #   = <Qt6_DIR>/../../../plugins
+# Debian/Ubuntu install Qt plugins at <prefix>/lib/<triplet>/qt6/plugins,
+# while Arch-style system installs and SDKs use different relative layouts.
+get_filename_component(_qt_plugins_candidate0 "${Qt6_DIR}/../../qt6/plugins" ABSOLUTE)
 get_filename_component(_qt_plugins_candidate1 "${Qt6_DIR}/../../../lib/qt6/plugins" ABSOLUTE)
 get_filename_component(_qt_plugins_candidate2 "${Qt6_DIR}/../../../plugins" ABSOLUTE)
-if(EXISTS "${_qt_plugins_candidate1}")
+if(EXISTS "${_qt_plugins_candidate0}")
+    set(COREDECK_QT_PLUGINS_DIR "${_qt_plugins_candidate0}")
+elseif(EXISTS "${_qt_plugins_candidate1}")
     set(COREDECK_QT_PLUGINS_DIR "${_qt_plugins_candidate1}")
 elseif(EXISTS "${_qt_plugins_candidate2}")
     set(COREDECK_QT_PLUGINS_DIR "${_qt_plugins_candidate2}")
 else()
-    message(WARNING "Could not find Qt plugins directory. Tried: ${_qt_plugins_candidate1} and ${_qt_plugins_candidate2}")
-    set(COREDECK_QT_PLUGINS_DIR "${_qt_plugins_candidate1}")
+    message(WARNING "Could not find Qt plugins directory. Tried: ${_qt_plugins_candidate0}, ${_qt_plugins_candidate1}, and ${_qt_plugins_candidate2}")
+    set(COREDECK_QT_PLUGINS_DIR "${_qt_plugins_candidate0}")
 endif()
 configure_file(
     "${PROJECT_SOURCE_DIR}/cmake/FinalizePortable.cmake.in"
