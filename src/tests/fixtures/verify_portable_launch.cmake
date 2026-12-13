@@ -30,8 +30,14 @@ set(_qt_qml_dir "${PORTABLE_DIR}/${CMAKE_MATCH_1}")
 
 # Keep the app alive long enough to prove that QQmlApplicationEngine loaded
 # the root window and entered the event loop. A timeout is the expected result.
+if(WIN32)
+    set(_qpa_platform "windows")
+else()
+    set(_qpa_platform "xcb")
+endif()
+
 set(_runtime_environment
-    "QT_QPA_PLATFORM=offscreen"
+    "QT_QPA_PLATFORM=${_qpa_platform}"
     "QT_QUICK_BACKEND=software"
     "QT_FORCE_STDERR_LOGGING=1"
     "QT_PLUGIN_PATH=${_qt_plugins_dir}"
@@ -41,9 +47,18 @@ set(_runtime_environment
     "COREDECK_PORTABLE_DATA_DIR=${PORTABLE_DIR}/data"
 )
 
+set(_launch_command)
+if(UNIX AND NOT APPLE)
+    find_program(_xvfb_run xvfb-run)
+    if(NOT _xvfb_run)
+        message(FATAL_ERROR "xvfb-run is required for the Linux portable QML smoke test.")
+    endif()
+    list(APPEND _launch_command "${_xvfb_run}" "-a")
+endif()
+list(APPEND _launch_command "${CMAKE_COMMAND}" "-E" "env" ${_runtime_environment} "${_executable}")
+
 execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E env ${_runtime_environment}
-        "${_executable}"
+    COMMAND ${_launch_command}
     TIMEOUT 12
     RESULT_VARIABLE _result
     OUTPUT_VARIABLE _stdout

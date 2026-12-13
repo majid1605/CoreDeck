@@ -57,12 +57,10 @@ endif()
 set(_qt_plugins_src "@COREDECK_QT_PLUGINS_DIR@")
 if(WIN32)
     set(_required_qt_plugins
-        "platforms/qoffscreen.dll"
         "sqldrivers/qsqlite.dll"
     )
 else()
     set(_required_qt_plugins
-        "platforms/libqoffscreen.so"
         "sqldrivers/libqsqlite.so"
     )
 endif()
