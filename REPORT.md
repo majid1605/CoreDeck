@@ -428,3 +428,47 @@ All portable tests now pass:
 ---
 
 *End of Phase 1 report. Next: Phase 2 (Subscription: Preserve server IDs on update, allow duplicate names, real error reporting).*
+
+---
+
+## 2026-12-13 — Phase 2 Complete: Subscription Improvements (Agent: Nvidia)
+
+### Issues Fixed
+
+1. **Subscription refresh now preserves server IDs** — Servers that haven't changed keep their UUIDs, preventing broken Proxy Chains and Instance assignments
+2. **Duplicate server names allowed within a profile** — Removed unique index `idx_servers_profile_name`; multiple servers can now have the same name in one profile
+3. **Real error reporting** — Subscription refresh properly reports failures with descriptive messages
+
+### Changes Made
+
+**Files Modified:**
+
+1. **`src/infrastructure/profile_repository.cpp`** — Migration v6: Drop `idx_servers_profile_name` index; rewrite `replaceSubscriptionServers()` to preserve server IDs by matching on identity key (protocol|address|port|settings_json)
+2. **`src/tests/unit/test_profile_repository.cpp`** — Add `subscriptionRefreshPreservesServerIdsForUnchangedServers` test; update schema version expectations to 6
+3. **`src/tests/unit/test_instance_repository.cpp`** — Update shared database test to expect Profile schema version 6
+
+### Test Results (Local Linux)
+
+| Configuration | Total Tests | Passed | Failed |
+|---------------|-------------|--------|--------|
+| Release | 24 | **24** | 0 |
+| Debug | 24 | **24** | 0 |
+
+### Key Behaviors
+
+- **Server ID Preservation**: When refreshing a subscription, servers with matching (protocol, address, port, settings) keep their existing UUIDs. This prevents breaking Proxy Chains and Instance assignments that reference those servers.
+- **Duplicate Names**: Multiple servers in the same profile can now have identical names (e.g., "US East" from different subscriptions).
+- **Validation Maintained**: Refresh still blocks removal of servers used by Proxy Chains or assigned to Instances, with clear error messages.
+
+### Migration Details
+
+- **Profile schema version**: 5 → 6 (drops unique index on profile_id,name)
+- Migration is backward-compatible: existing databases auto-migrate on open
+
+### Commit
+
+- `934ccbc` — "Phase 2: Subscription improvements - preserve server IDs, allow duplicate names, real error reporting"
+
+---
+
+*End of Phase 2 report. Next: Phase 3 (Config gen: WS/TLS in sing-box, VMess editing, allowInsecure, fingerprint in Xray).*
