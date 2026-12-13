@@ -193,7 +193,7 @@ private slots:
             ]
         })";
 
-        QSignalSpy operationSpy(&controller, &ApplicationController::operationCompleted);
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
         controller.importXrayConfig(profileId, QString::fromUtf8(json));
         QCOMPARE(operationSpy.count(), 1);
         QVERIFY(!operationSpy.takeFirst().at(0).toBool());
