@@ -36,7 +36,7 @@ jobs:
           host: "windows"
           target: "desktop"
           arch: "win64_msvc2022_64"
-          archives: "qtdeclarative"
+          archives: "qtbase qtdeclarative"
           setup-python: false
 
       - name: Configure (Release)
