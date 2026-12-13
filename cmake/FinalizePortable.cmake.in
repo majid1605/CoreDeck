@@ -8,12 +8,13 @@ file(MAKE_DIRECTORY
     "${_portable_root}/licenses"
 )
 
-# Qt plugins can be deployed under plugins/, bin/, or lib/qt6/plugins/
-# depending on the Qt SDK and distribution packaging layout.
+# Qt plugins can be deployed under plugins/, bin/, lib/qt6/plugins/, or
+# lib/<architecture>/qt6/plugins/ depending on the SDK and distribution.
 set(_plugin_roots
     "${_portable_root}/plugins"
     "${_portable_root}/bin"
     "${_portable_root}/lib/qt6/plugins"
+    "${_portable_root}/lib/@CMAKE_LIBRARY_ARCHITECTURE@/qt6/plugins"
 )
 set(_plugin_root "")
 foreach(_candidate IN LISTS _plugin_roots)
