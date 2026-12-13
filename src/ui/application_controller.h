@@ -406,6 +406,11 @@ private:
     void fetchInstanceStats(const QUuid& instanceId);
     void onStatsReady(const QUuid& instanceId, const QByteArray& data);
 
+    // Requests routed strictly through an Instance's local SOCKS5 inbound.
+    void fetchThroughInstanceAttempt(int requestId, const QString& instanceId,
+                                     const QUrl& url, const QJsonObject& headers,
+                                     const QString& user, const QString& pass, int attempt);
+
     // Backup/Restore
     QString getBackupDirectory() const;
     bool performBackup(const QString& filePath, QString* error);

@@ -6,6 +6,9 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QtTest>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QSignalSpy>
 
 class ApplicationControllerImportTests final : public QObject {
     Q_OBJECT
@@ -23,6 +26,121 @@ private slots:
     void cleanupTestCase() {
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
         temporary_.reset();
+    }
+
+    void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances() {
+        coredeck::ApplicationController controller;
+        QTest::qWait(100);
+
+        const auto freePair = [](int startPort) {
+            for (int port = startPort; port < 44000; port += 2) {
+                QTcpServer socksProbe, httpProbe, apiProbe;
+                if (socksProbe.listen(QHostAddress::LocalHost, static_cast<quint16>(port)) &&
+                    httpProbe.listen(QHostAddress::LocalHost, static_cast<quint16>(port + 1)) &&
+                    apiProbe.listen(QHostAddress::LocalHost, static_cast<quint16>(port + 20000))) {
+                    socksProbe.close(); httpProbe.close(); apiProbe.close();
+                    return port;
+                }
+            }
+            return 0;
+        };
+
+        const int firstPort = freePair(36000);
+        QVERIFY(firstPort > 0);
+        const int secondPort = freePair(firstPort + 4);
+        QVERIFY(secondPort > 0);
+
+        controller.createInstanceWithSettingsFromUi(QStringLiteral("SOCKS fetch one"),
+            QStringLiteral("xray"), firstPort, firstPort + 1, QString(), QString(), 1, false);
+        controller.createInstanceWithSettingsFromUi(QStringLiteral("SOCKS fetch two"),
+            QStringLiteral("xray"), secondPort, secondPort + 1, QString(), QString(), 1, false);
+        const auto instances = controller.instances();
+        QVERIFY(instances.size() >= 2);
+
+        QString firstId, secondId;
+        for (const auto& value : instances) {
+            const auto item = value.toMap();
+            if (item.value(QStringLiteral("name")).toString() == QStringLiteral("SOCKS fetch one"))
+                firstId = item.value(QStringLiteral("id")).toString();
+            if (item.value(QStringLiteral("name")).toString() == QStringLiteral("SOCKS fetch two"))
+                secondId = item.value(QStringLiteral("id")).toString();
+        }
+        QVERIFY(!firstId.isEmpty());
+        QVERIFY(!secondId.isEmpty());
+
+        const auto attachSocksMock = [](QTcpServer& server, const QByteArray& responseBody,
+                                        bool& handshakeSeen, bool& requestSeen) {
+            QObject::connect(&server, &QTcpServer::newConnection, &server,
+                [&server, responseBody, &handshakeSeen, &requestSeen] {
+                    while (server.hasPendingConnections()) {
+                        QTcpSocket* socket = server.nextPendingConnection();
+                        auto buffer = QSharedPointer<QByteArray>::create();
+                        auto stage = QSharedPointer<int>::create(0);
+                        QObject::connect(socket, &QTcpSocket::readyRead, &server,
+                            [socket, buffer, stage, responseBody, &handshakeSeen, &requestSeen] {
+                                *buffer += socket->readAll();
+                                if (*stage == 0 && buffer->size() >= 2) {
+                                    const int methodCount = static_cast<unsigned char>(buffer->at(1));
+                                    if (buffer->size() < 2 + methodCount) return;
+                                    buffer->remove(0, 2 + methodCount);
+                                    socket->write(QByteArray::fromHex("0500"));
+                                    handshakeSeen = true;
+                                    *stage = 1;
+                                }
+                                if (*stage == 1 && buffer->size() >= 4) {
+                                    const int addressType = static_cast<unsigned char>(buffer->at(3));
+                                    int addressLength = 0;
+                                    int requestLength = 0;
+                                    if (addressType == 1) { addressLength = 4; requestLength = 4 + 4 + 2; }
+                                    else if (addressType == 4) { addressLength = 16; requestLength = 4 + 16 + 2; }
+                                    else if (addressType == 3) {
+                                        if (buffer->size() < 5) return;
+                                        addressLength = static_cast<unsigned char>(buffer->at(4));
+                                        requestLength = 4 + 1 + addressLength + 2;
+                                    } else return;
+                                    Q_UNUSED(addressLength);
+                                    if (buffer->size() < requestLength) return;
+                                    buffer->remove(0, requestLength);
+                                    socket->write(QByteArray::fromHex("050000017f0000010000"));
+                                    *stage = 2;
+                                }
+                                if (*stage == 2 && buffer->contains("\r\n\r\n")) {
+                                    requestSeen = true;
+                                    const QByteArray response = QByteArray("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ") +
+                                        QByteArray::number(responseBody.size()) +
+                                        QByteArray("\r\nConnection: close\r\n\r\n") + responseBody;
+                                    socket->write(response);
+                                    socket->disconnectFromHost();
+                                    *stage = 3;
+                                }
+                            });
+                    }
+                });
+        };
+
+        QTcpServer firstProxy, secondProxy;
+        QVERIFY(firstProxy.listen(QHostAddress::LocalHost, static_cast<quint16>(firstPort)));
+        QVERIFY(secondProxy.listen(QHostAddress::LocalHost, static_cast<quint16>(secondPort)));
+        bool firstHandshake = false, firstRequest = false;
+        bool secondHandshake = false, secondRequest = false;
+        attachSocksMock(firstProxy, QByteArray(R"({"ip":"198.51.100.10"})"), firstHandshake, firstRequest);
+        attachSocksMock(secondProxy, QByteArray(R"({"ip":"203.0.113.20"})"), secondHandshake, secondRequest);
+
+        QSignalSpy fetchSpy(&controller, &coredeck::ApplicationController::proxyFetchFinished);
+        controller.fetchThroughInstance(101, firstId, QStringLiteral("http://one.invalid/check"), QStringLiteral("{}"));
+        controller.fetchThroughInstance(202, secondId, QStringLiteral("http://two.invalid/check"), QStringLiteral("{}"));
+        QTRY_COMPARE_WITH_TIMEOUT(fetchSpy.count(), 2, 8000);
+
+        QMap<int, QString> responseByRequest;
+        for (const auto& arguments : fetchSpy) {
+            QCOMPARE(arguments.at(1).toBool(), true);
+            QCOMPARE(arguments.at(2).toInt(), 200);
+            responseByRequest.insert(arguments.at(0).toInt(), arguments.at(3).toString());
+        }
+        QVERIFY(responseByRequest.value(101).contains(QStringLiteral("198.51.100.10")));
+        QVERIFY(responseByRequest.value(202).contains(QStringLiteral("203.0.113.20")));
+        QVERIFY(firstHandshake && firstRequest);
+        QVERIFY(secondHandshake && secondRequest);
     }
 
     void importsXrayConfigWithChainDependencies() {

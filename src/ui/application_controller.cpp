@@ -2350,57 +2350,97 @@ bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const Q
     return true;
 }
 
-void ApplicationController::fetchThroughInstance(int requestId, const QString& instanceId, const QString& url, const QString& headersJson) {
+void ApplicationController::fetchThroughInstance(int requestId, const QString& instanceId,
+                                                   const QString& url, const QString& headersJson) {
     const auto instance = instanceRepository_->find(QUuid(instanceId));
-    if (!instance) { emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance not found")); return; }
-    const QString user = QJsonDocument::fromJson(instance->optionsJson.toUtf8()).object().value(QStringLiteral("user")).toString();
-    const QString pass = QJsonDocument::fromJson(instance->optionsJson.toUtf8()).object().value(QStringLiteral("pass")).toString();
+    if (!instance) {
+        emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance not found"));
+        return;
+    }
+    if (instance->socksPort == 0) {
+        emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance SOCKS5 port is invalid"));
+        return;
+    }
 
-    // Retry mechanism for connection failures (e.g., core not fully initialized yet)
-    const int maxRetries = 3;
-    const int baseDelayMs = 500;
+    const QUrl targetUrl(url);
+    if (!targetUrl.isValid() || targetUrl.host().isEmpty() ||
+        (targetUrl.scheme() != QStringLiteral("http") && targetUrl.scheme() != QStringLiteral("https"))) {
+        emit proxyFetchFinished(requestId, false, 0,
+            QStringLiteral("IP/API request URL must be a valid HTTP or HTTPS URL"));
+        return;
+    }
 
-    // Use a shared pointer to allow recursive lambda capture
-    auto attemptFetch = std::make_shared<std::function<void(int)>>();
-    *attemptFetch = [this, requestId, instanceId, url, headersJson, user, pass, maxRetries, baseDelayMs, attemptFetch](int attempt) {
-        const auto instanceOpt = instanceRepository_->find(QUuid(instanceId));
-        if (!instanceOpt) { emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance not found")); return; }
-        auto* manager = new QNetworkAccessManager(this);
-        manager->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), static_cast<quint16>(instanceOpt->socksPort), user, pass));
-        QNetworkRequest request{QUrl(url)};
-        request.setTransferTimeout(15000);
-        request.setRawHeader("User-Agent", "CoreDeck/1.0");
-        request.setRawHeader("Accept", "application/json");
-        const QJsonObject headers = QJsonDocument::fromJson(headersJson.toUtf8()).object();
-        for (auto it = headers.begin(); it != headers.end(); ++it) request.setRawHeader(it.key().toUtf8(), it.value().toString().toUtf8());
-        QNetworkReply* reply = manager->get(request);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, manager, requestId, attempt, maxRetries, baseDelayMs, instanceId, url, headersJson, user, pass, attemptFetch] {
+    QJsonParseError headersError;
+    const QJsonDocument headersDocument = QJsonDocument::fromJson(headersJson.toUtf8(), &headersError);
+    if (headersError.error != QJsonParseError::NoError || !headersDocument.isObject()) {
+        emit proxyFetchFinished(requestId, false, 0,
+            QStringLiteral("Request headers must be a valid JSON object"));
+        return;
+    }
+
+    const QJsonObject options = QJsonDocument::fromJson(instance->optionsJson.toUtf8()).object();
+    fetchThroughInstanceAttempt(requestId, instanceId, targetUrl, headersDocument.object(),
+        options.value(QStringLiteral("user")).toString(),
+        options.value(QStringLiteral("pass")).toString(), 1);
+}
+
+void ApplicationController::fetchThroughInstanceAttempt(int requestId, const QString& instanceId,
+                                                          const QUrl& url, const QJsonObject& headers,
+                                                          const QString& user, const QString& pass,
+                                                          int attempt) {
+    const auto instance = instanceRepository_->find(QUuid(instanceId));
+    if (!instance) {
+        emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance not found"));
+        return;
+    }
+
+    // A dedicated manager with an explicit SOCKS5 proxy is used for every
+    // request. There is deliberately no system-proxy or direct-network fallback.
+    auto* manager = new QNetworkAccessManager(this);
+    QNetworkProxy proxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"),
+                        instance->socksPort, user, pass);
+    proxy.setCapabilities(QNetworkProxy::TunnelingCapability |
+                          QNetworkProxy::HostNameLookupCapability);
+    manager->setProxy(proxy);
+
+    QNetworkRequest request(url);
+    request.setTransferTimeout(15000);
+    request.setRawHeader("User-Agent", "CoreDeck/1.0");
+    request.setRawHeader("Accept", "application/json");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    for (auto it = headers.constBegin(); it != headers.constEnd(); ++it)
+        request.setRawHeader(it.key().toUtf8(), it.value().toString().toUtf8());
+
+    QNetworkReply* reply = manager->get(request);
+    connect(reply, &QNetworkReply::finished, this,
+        [this, reply, manager, requestId, instanceId, url, headers, user, pass, attempt] {
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            const bool ok = reply->error() == QNetworkReply::NoError;
+            const auto networkError = reply->error();
             const QString errorString = reply->errorString();
-            const QString body = ok ? QString::fromUtf8(reply->read(512 * 1024)) : errorString;
+            const QByteArray responseBytes = reply->read(512 * 1024);
+            QString body = QString::fromUtf8(responseBytes);
+            if (body.isEmpty() && networkError != QNetworkReply::NoError)
+                body = errorString;
+
+            const bool ok = networkError == QNetworkReply::NoError &&
+                            status >= 200 && status < 300;
+            const bool transportFailure = status == 0 && networkError != QNetworkReply::NoError;
             reply->deleteLater();
             manager->deleteLater();
 
-            // Check if we should retry on connection failure
-            const bool isConnectionError = !ok && (
-                errorString.contains(QStringLiteral("Connection refused"), Qt::CaseInsensitive) ||
-                errorString.contains(QStringLiteral("Remote host closed"), Qt::CaseInsensitive) ||
-                errorString.contains(QStringLiteral("timeout"), Qt::CaseInsensitive) ||
-                errorString.contains(QStringLiteral("Network is unreachable"), Qt::CaseInsensitive)
-            );
-
-            if (isConnectionError && attempt < maxRetries) {
-                const int delayMs = baseDelayMs * (1 << (attempt - 1)); // Exponential backoff
-                QTimer::singleShot(delayMs, this, [attemptFetch, attempt]() { (*attemptFetch)(attempt + 1); });
+            if (transportFailure && attempt < 3) {
+                const int delayMs = 500 * (1 << (attempt - 1));
+                QTimer::singleShot(delayMs, this,
+                    [this, requestId, instanceId, url, headers, user, pass, attempt] {
+                        fetchThroughInstanceAttempt(requestId, instanceId, url, headers,
+                                                    user, pass, attempt + 1);
+                    });
                 return;
             }
 
             emit proxyFetchFinished(requestId, ok, status, body);
         });
-    };
-
-    (*attemptFetch)(1);
 }
 
 QString ApplicationController::timeInZone(const QString& ianaZone) const {
