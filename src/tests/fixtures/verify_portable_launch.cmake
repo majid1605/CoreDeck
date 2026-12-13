@@ -48,7 +48,7 @@ set(_runtime_environment
 )
 
 set(_launch_command)
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT DEFINED ENV{DISPLAY})
     find_program(_xvfb_run xvfb-run)
     if(NOT _xvfb_run)
         message(FATAL_ERROR "xvfb-run is required for the Linux portable QML smoke test.")

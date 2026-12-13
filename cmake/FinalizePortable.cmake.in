@@ -52,8 +52,7 @@ if(NOT _qml_root)
     message(FATAL_ERROR "QtQuick.Controls QML module was not deployed in the portable tree.")
 endif()
 
-# Ensure the offscreen platform and SQLite driver are present in the detected
-# plugin directory. Copy only missing files and keep the same Qt directory depth.
+# Ensure the SQLite driver is present in the detected plugin directory.
 set(_qt_plugins_src "@COREDECK_QT_PLUGINS_DIR@")
 if(WIN32)
     set(_required_qt_plugins

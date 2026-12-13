@@ -26,7 +26,8 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \ xvfb
+          sudo apt-get install -y --no-install-recommends \
+            xvfb
             cmake ninja-build \
             qt6-base-dev qt6-declarative-dev libqt6sql6-sqlite \
             libsqlite3-dev patchelf \
@@ -57,7 +58,7 @@ jobs:
           echo "COREDECK_XRAY_EXECUTABLE=$RUNNER_TEMP/xray/xray" >> "$GITHUB_ENV"
 
       - name: Test (Release)
-        run: ctest --test-dir build/release --output-on-failure
+        run: xvfb-run -a ctest --test-dir build/release --output-on-failure
 
       - name: Configure (Debug)
         run: |
@@ -70,7 +71,7 @@ jobs:
         run: cmake --build build/debug --parallel
 
       - name: Test (Debug)
-        run: ctest --test-dir build/debug --output-on-failure
+        run: xvfb-run -a ctest --test-dir build/debug --output-on-failure
 
       - name: Verify portable layout
         run: |
