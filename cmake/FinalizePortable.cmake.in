@@ -36,6 +36,11 @@ endif()
 # The QML deploy script may place modules in qml/, bin/qml/, or under the
 # architecture-specific Qt lib directory. Use the original directory so
 # plugin-relative RPATHs remain valid.
+if(WIN32)
+    set(_controls_plugin_name "qtquickcontrols2plugin.dll")
+else()
+    set(_controls_plugin_name "libqtquickcontrols2plugin.so")
+endif()
 set(_qml_roots
     "${_portable_root}/qml"
     "${_portable_root}/bin/qml"
@@ -44,7 +49,8 @@ set(_qml_roots
 )
 set(_qml_root "")
 foreach(_candidate IN LISTS _qml_roots)
-    if(EXISTS "${_candidate}/QtQuick/Controls/qmldir")
+    if(EXISTS "${_candidate}/QtQuick/Controls/qmldir"
+       AND EXISTS "${_candidate}/QtQuick/Controls/${_controls_plugin_name}")
         set(_qml_root "${_candidate}")
         break()
     endif()
