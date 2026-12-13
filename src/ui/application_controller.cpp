@@ -949,7 +949,7 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
         server.port = importedOutbound.port;
         server.settingsJson = importedOutbound.settingsJson;
         server.enabled = true;
-        server.sortOrder = importedRecords.size();
+        server.sortOrder = existingServers.size() + importedRecords.size();
         importedTagIds.insert(importedOutbound.originalTag, server.id);
         importedRecords.append(server);
         imported++;
@@ -1025,7 +1025,7 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
             chainServer.address = QStringLiteral("chain");
             chainServer.port = 1;
             chainServer.enabled = true;
-            chainServer.sortOrder = importedRecords.size();
+            chainServer.sortOrder = existingServers.size() + importedRecords.size();
 
             QJsonArray serverIdsArray;
             for (const QUuid& id : chainIds)
