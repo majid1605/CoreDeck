@@ -939,6 +939,7 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
     int skipped = 0;
     int unsupported = 0;
 
+    // First pass: save all selectable outbounds as individual servers
     for (const auto& importedOutbound : result.outbounds) {
         if (!importedOutbound.selectable) {
             skipped++;
@@ -969,12 +970,109 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
         }
     }
 
+    // Second pass: if there are chain dependencies (dialerProxy), create chain servers
+    int chainCount = 0;
+    if (!result.chainHops.isEmpty()) {
+        // Build dependency map: outboundTag -> list of dialerProxyTags
+        QMap<QString, QStringList> depMap;
+        for (const auto& hop : result.chainHops) {
+            depMap[hop.outboundTag] = hop.dialerProxyTags;
+        }
+
+        // Build reverse map: dialerProxyTag -> list of outboundTags that depend on it
+        QMap<QString, QStringList> reverseDepMap;
+        for (auto it = depMap.constBegin(); it != depMap.constEnd(); ++it) {
+            for (const QString& dep : it.value()) {
+                reverseDepMap[dep].append(it.key());
+            }
+        }
+
+        // Find all selectable outbound tags
+        QSet<QString> selectableTags;
+        for (const auto& ob : result.outbounds) {
+            if (ob.selectable) {
+                selectableTags.insert(ob.originalTag);
+            }
+        }
+
+        // Chain ends are selectable outbounds that no other outbound depends on
+        QSet<QString> chainEnds;
+        for (const QString& tag : selectableTags) {
+            if (!reverseDepMap.contains(tag)) {
+                chainEnds.insert(tag);
+            }
+        }
+
+        // For each chain end, trace back to build the full chain
+        QSet<QString> visitedInChains;
+        for (const QString& endTag : chainEnds) {
+            if (visitedInChains.contains(endTag)) continue;
+
+            QList<QUuid> chainIds;
+            QString currentTag = endTag;
+            QSet<QString> currentChainVisited;
+
+            // Trace back through dialerProxy dependencies
+            while (true) {
+                if (currentChainVisited.contains(currentTag)) {
+                    // Cycle detected (should not happen as importer validates this)
+                    break;
+                }
+                currentChainVisited.insert(currentTag);
+
+                const QString serverIdStr = result.tagToServerId.value(currentTag);
+                if (serverIdStr.isEmpty()) break;
+
+                QUuid serverId(serverIdStr);
+                if (serverId.isNull()) break;
+
+                chainIds.prepend(serverId); // Prepend because we're tracing backwards
+                visitedInChains.insert(currentTag);
+
+                // Move to the dialerProxy (previous hop)
+                if (depMap.contains(currentTag) && !depMap[currentTag].isEmpty()) {
+                    // For simplicity, follow the first dialerProxy (Xray typically has one)
+                    currentTag = depMap[currentTag].first();
+                } else {
+                    break; // No more dependencies
+                }
+            }
+
+            // Create chain server if we have at least 2 hops
+            if (chainIds.size() >= 2) {
+                Server chainServer;
+                chainServer.id = QUuid::createUuid();
+                chainServer.profileId = profileUuid;
+                chainServer.name = QString("Imported Chain %1").arg(chainCount + 1);
+                chainServer.protocol = QStringLiteral("chain");
+                chainServer.address = QStringLiteral("chain");
+                chainServer.port = 1;
+                chainServer.enabled = true;
+
+                QJsonObject chainSettings;
+                QJsonArray serverIdsArray;
+                for (const QUuid& id : chainIds) {
+                    serverIdsArray.append(id.toString(QUuid::WithoutBraces));
+                }
+                chainSettings[QStringLiteral("serverIds")] = serverIdsArray;
+                chainServer.settingsJson = QString::fromUtf8(QJsonDocument(chainSettings).toJson(QJsonDocument::Compact));
+
+                if (profileRepository_->saveServer(chainServer)) {
+                    chainCount++;
+                }
+            }
+        }
+    }
+
     QString message = QString("Imported %1 server(s)").arg(imported);
     if (skipped > 0) {
         message += QString(", skipped %1 (infrastructure)").arg(skipped);
     }
     if (unsupported > 0) {
         message += QString(", %1 unsupported").arg(unsupported);
+    }
+    if (chainCount > 0) {
+        message += QString(", created %1 chain(s)").arg(chainCount);
     }
     if (!result.warnings.isEmpty()) {
         message += QString("; warnings: %1").arg(result.warnings.join("; "));

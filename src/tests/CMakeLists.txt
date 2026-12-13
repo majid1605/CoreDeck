@@ -89,6 +89,17 @@ qt_add_executable(test_xray_config_importer unit/test_xray_config_importer.cpp)
 target_link_libraries(test_xray_config_importer PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME xray_config_importer COMMAND test_xray_config_importer)
 
+qt_add_executable(test_application_controller_import
+    unit/test_application_controller_import.cpp
+    ../ui/application_controller.cpp
+    ../ui/application_controller.h
+    ../core/core_release_manager.cpp
+    ../core/core_release_manager.h
+)
+target_include_directories(test_application_controller_import PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../ui ${CMAKE_CURRENT_SOURCE_DIR}/../core)
+target_link_libraries(test_application_controller_import PRIVATE coredeck_domain Qt6::Test Qt6::Sql Qt6::Network Qt6::Qml Qt6::Gui)
+add_test(NAME application_controller_import COMMAND test_application_controller_import)
+
 qt_add_executable(test_instance_actions unit/test_instance_actions.cpp)
 target_include_directories(test_instance_actions PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(test_instance_actions PRIVATE Qt6::Test)
