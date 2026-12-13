@@ -13,6 +13,7 @@
 #include <QSignalSpy>
 #include <QMap>
 #include <QSharedPointer>
+#include <QDir>
 #include <QProcess>
 #include <QTemporaryFile>
 
@@ -355,7 +356,8 @@ private slots:
         // validate this exact generated chain with Xray's own config parser.
         const QString xrayExecutable = qEnvironmentVariable("COREDECK_XRAY_EXECUTABLE");
         if (!xrayExecutable.isEmpty()) {
-            QTemporaryFile configFile;
+            QTemporaryFile configFile(QDir::tempPath() +
+                QStringLiteral("/coredeck-xray-config-XXXXXX.json"));
             QVERIFY(configFile.open());
             const QString configPath = configFile.fileName();
             QVERIFY(configFile.write(generated.document.toJson(QJsonDocument::Indented)) > 0);
