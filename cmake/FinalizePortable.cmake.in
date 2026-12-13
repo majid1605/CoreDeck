@@ -12,6 +12,7 @@ file(MAKE_DIRECTORY
 # relative RPATHs; copying them to a different directory can make them unloadable.
 set(_plugin_roots
     "${_portable_root}/plugins"
+    "${_portable_root}/bin/plugins"
     "${_portable_root}/bin"
     "${_portable_root}/lib/qt6/plugins"
     "${_portable_root}/lib/@CMAKE_LIBRARY_ARCHITECTURE@/qt6/plugins"
