@@ -3554,12 +3554,12 @@ void ApplicationController::assignServerToInstanceFromUi(const QString& profileI
     }
 }
 
-void ApplicationController::selectServerForInstanceFromUi(const QString& instanceId, const QString& serverId) {
+bool ApplicationController::selectServerForInstanceFromUi(const QString& instanceId, const QString& serverId) {
     const QUuid instanceUuid(instanceId);
     auto instance = instanceRepository_->find(instanceUuid);
     if (!instance.has_value()) {
         emit operationCompleted(false, QStringLiteral("Select an Instance first"));
-        return;
+        return false;
     }
     const auto profiles = profileRepository_->profiles();
     for (const auto& profile : profiles) {
@@ -3569,7 +3569,7 @@ void ApplicationController::selectServerForInstanceFromUi(const QString& instanc
         if (server == servers.cend()) continue;
         if (!instance->profileId.isNull() && instance->profileId != profile.id) {
             emit operationCompleted(false, QStringLiteral("This server belongs to another Profile than the Instance"));
-            return;
+            return false;
         }
         instance->profileId = profile.id;
         // Persist the stable selected Server/Chain identity; never duplicate its hops.
@@ -3583,12 +3583,13 @@ void ApplicationController::selectServerForInstanceFromUi(const QString& instanc
             }
             emit operationCompleted(true, QStringLiteral("Server selected for Instance"));
             emitUiDataChanged();
-        } else {
-            emit operationCompleted(false, QStringLiteral("Unable to select server"));
+            return true;
         }
-        return;
+        emit operationCompleted(false, QStringLiteral("Unable to select server"));
+        return false;
     }
     emit operationCompleted(false, QStringLiteral("Server not found"));
+    return false;
 }
 
 void ApplicationController::copyServerToClipboardFromUi(const QString& profileId, const QString& serverId) {

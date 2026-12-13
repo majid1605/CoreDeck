@@ -245,7 +245,7 @@ public:
     Q_INVOKABLE void moveServerFromUi(const QString& profileId, const QString& serverId, const QString& direction);
     Q_INVOKABLE void moveServerToProfileFromUi(const QString& sourceProfileId, const QString& serverId, const QString& targetProfileId);
     Q_INVOKABLE void assignServerToInstanceFromUi(const QString& profileId, const QString& serverId, const QString& instanceId);
-    Q_INVOKABLE void selectServerForInstanceFromUi(const QString& instanceId, const QString& serverId);
+    Q_INVOKABLE bool selectServerForInstanceFromUi(const QString& instanceId, const QString& serverId);
     Q_INVOKABLE void copyServerToClipboardFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE QVariantMap getServerDetailsFromUi(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE QVariantList getProfileServersFromUi(const QString& profileId) const;
