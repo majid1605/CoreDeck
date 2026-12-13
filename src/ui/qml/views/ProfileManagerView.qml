@@ -101,7 +101,11 @@ RowLayout {
         ServerTableCard {
             profileKey: view.pid
             selectedServerId: App.getActiveInstance().activeServerId
-            serversList: view.lists[view.tab].filter(s => (s.name + s.proto + s.addr).toLowerCase().indexOf(filter.text.toLowerCase()) >= 0)
+            serversList: view.lists[view.tab].filter(s => {
+                const local = (s.name + s.proto + s.addr).toLowerCase().indexOf(filter.text.toLowerCase()) >= 0
+                const global = !App.globalSearchText || (s.name + s.proto + s.addr).toLowerCase().indexOf(App.globalSearchText.toLowerCase()) >= 0
+                return local && global
+            })
         }
     }
 }

@@ -148,6 +148,7 @@ qt_add_qml_module(coredeck
         ui/qml/components/ServerTableCard.qml
         ui/qml/components/StatusDot.qml
         ui/qml/dialogs/AboutDialog.qml
+        ui/qml/dialogs/ConfirmDialog.qml
         ui/qml/dialogs/InfoDialog.qml
         ui/qml/dialogs/NewInstanceDialog.qml
         ui/qml/dialogs/NewProfileDialog.qml

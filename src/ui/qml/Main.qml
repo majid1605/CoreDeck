@@ -15,6 +15,8 @@ ApplicationWindow {
     title: "CoreDeck — Multi-Instance Proxy Manager"
     color: Theme.bgCanvas
 
+    onWidthChanged: App.checkResponsive(width)
+
     palette.window: Theme.bgElevated
     palette.windowText: Theme.textMain
     palette.base: Theme.bgCanvas
@@ -34,7 +36,7 @@ ApplicationWindow {
     function toTray() { if (tray.available) window.hide(); else window.showMinimized() }
     function restore() { window.show(); window.raise(); window.requestActivate() }
     onClosing: close => { if (!quitting && tray.available && fileReader.value("closeToTray", "1") === "1") { close.accepted = false; window.hide() } }
-    Component.onCompleted: { Theme.dark = fileReader.darkTheme(); if (tray.available && fileReader.value("startMinimized", "0") === "1") Qt.callLater(window.hide) }
+    Component.onCompleted: { Theme.dark = fileReader.darkTheme(); if (tray.available && fileReader.value("startMinimized", "0") === "1") Qt.callLater(window.hide); App.checkResponsive(width) }
 
     Platform.SystemTrayIcon {
         id: tray
@@ -69,18 +71,25 @@ ApplicationWindow {
         }
     }
     InfoDialog { id: message }
+    ConfirmDialog { id: confirmDialog }
 
     Shortcut { sequence: "Ctrl+N"; onActivated: App.newInstanceRequested() }
     Shortcut { sequence: "Ctrl+V"; onActivated: App.importFromClipboard() }
     Shortcut { sequence: "F5"; onActivated: App.testAllLatency() }
     Shortcut { sequence: "F11"; onActivated: App.fullScreenRequested() }
+    Shortcut { sequence: "Ctrl+S"; onActivated: App.activeView === "settings" ? () => {} : App.activeView = "settings" }
+    Shortcut { sequence: "Ctrl+F"; onActivated: App.activeView === "dashboard" ? () => dashboardSearch.focus = true : App.activeView = "dashboard" }
+    Shortcut { sequence: "Ctrl+Shift+N"; onActivated: App.newProfileRequested() }
+    Shortcut { sequence: "Ctrl+Shift+S"; onActivated: App.toggleAllInstances(false) }
+    Shortcut { sequence: "Ctrl+Shift+R"; onActivated: App.refreshAllSubscriptionsFromUi(App.manualTarget(App.targetProfileId)) }
+    Shortcut { sequence: "Escape"; onActivated: { if (newInstanceDialog.visible) newInstanceDialog.close(); if (serverEditor.visible) serverEditor.close(); if (newProfileDialog.visible) newProfileDialog.close(); if (chainDialog.visible) chainDialog.close(); if (aboutDialog.visible) aboutDialog.close(); if (apiResultDialog.visible) apiResultDialog.close() } }
 
     Connections {
         target: App
         function onServerEditRequested(profId, serverId) { serverEditor.openFor(profId, serverId) }
         function onChainEditRequested(profId, serverId) { chainDialog.openFor(profId, serverId) }
         function onInfoRequested(title, body) { message.show(title, body) }
-        function onConfirmRequested(title, body, action) { message.show(title, body, action) }
+        function onConfirmRequested(title, body, action) { confirmDialog.show(title, body, action, "danger") }
         function onClipboardRequested(profId) { clip.text = ""; clip.paste(); App.importText(clip.text, profId) }
         function onFileRequested(profId) { window.importTarget = profId; fileDialog.open() }
         function onNewInstanceRequested() { newInstanceDialog.open() }
@@ -98,12 +107,65 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 0
 
-        RowLayout {
+        // Toolbar
+        Rectangle {
             Layout.fillWidth: true
-            spacing: 0
-            Text { text: "CoreDeck"; color: Theme.textMain; font.bold: true; Layout.fillWidth: true; Layout.margins: 10 }
-            ActionButton { text: Theme.dark ? "☀ Light" : "🌙 Dark"; onClicked: { Theme.dark = !Theme.dark; fileReader.setDarkTheme(Theme.dark) } }
-            ActionButton { text: "▼ Tray"; Layout.rightMargin: 8; Layout.leftMargin: 6; onClicked: window.toTray() }
+            height: 40
+            color: Theme.bgMenuBar
+
+            // Bottom border
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: Theme.border
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 8
+
+                Text { text: "CoreDeck"; color: Theme.textMain; font.bold: true; font.pixelSize: 14 }
+
+                Item { Layout.fillWidth: true }
+
+                // Global search
+                TextField {
+                    id: globalSearch
+                    Layout.preferredWidth: 220
+                    placeholderText: "Search... (Ctrl+F)"
+                    background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+                    color: Theme.textMain
+                    placeholderTextColor: Theme.textDim
+                    onTextEdited: App.globalSearchText = text
+                }
+
+                // Theme toggle
+                Menu {
+                    id: themeMenu
+                    MenuItem { text: "Dark Blue"; onTriggered: { Theme.applyPreset("dark-blue"); fileReader.setValue("themePreset", "dark-blue") } }
+                    MenuItem { text: "Dark Green"; onTriggered: { Theme.applyPreset("dark-green"); fileReader.setValue("themePreset", "dark-green") } }
+                    MenuItem { text: "Dark Purple"; onTriggered: { Theme.applyPreset("dark-purple"); fileReader.setValue("themePreset", "dark-purple") } }
+                    MenuItem { text: "Dark Orange"; onTriggered: { Theme.applyPreset("dark-orange"); fileReader.setValue("themePreset", "dark-orange") } }
+                    MenuItem { text: "Dark Teal"; onTriggered: { Theme.applyPreset("dark-teal"); fileReader.setValue("themePreset", "dark-teal") } }
+                    MenuItem { text: "Light Blue"; onTriggered: { Theme.applyPreset("light-blue"); fileReader.setValue("themePreset", "light-blue") } }
+                    MenuItem { text: "Light Green"; onTriggered: { Theme.applyPreset("light-green"); fileReader.setValue("themePreset", "light-green") } }
+                    MenuItem { text: "Light Purple"; onTriggered: { Theme.applyPreset("light-purple"); fileReader.setValue("themePreset", "light-purple") } }
+                }
+                ActionButton {
+                    text: Theme.dark ? "🌙" : "☀"
+                    tooltip: "Theme (click for presets)"
+                    onClicked: { Theme.dark = !Theme.dark; fileReader.setDarkTheme(Theme.dark) }
+                    onPressAndHold: themeMenu.open()
+                }
+
+                // Tray
+                ActionButton { text: "▼ Tray"; onClicked: window.toTray() }
+
+                // Fullscreen
+                ActionButton { text: "⛶"; onClicked: App.fullScreenRequested() }
+            }
         }
 
         RowLayout {
@@ -111,7 +173,30 @@ ApplicationWindow {
             Layout.fillHeight: true
             spacing: 0
 
-            Sidebar { Layout.fillHeight: true }
+            // Sidebar (collapsible on narrow screens)
+            Item {
+                id: sidebarContainer
+                Layout.fillHeight: true
+                Layout.preferredWidth: App.sidebarCollapsed ? 56 : 220
+                Layout.minimumWidth: App.sidebarCollapsed ? 56 : 220
+                visible: !App.sidebarCollapsed || App.sidebarCollapsed
+                Sidebar { anchors.fill: parent; collapsed: App.sidebarCollapsed }
+            }
+
+            // Toggle sidebar button (shown when collapsed)
+            Rectangle {
+                width: 44
+                height: 44
+                visible: App.sidebarCollapsed
+                color: "transparent"
+                border.color: Theme.border
+                radius: 6
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: sidebarContainer.right
+                anchors.leftMargin: 4
+                MouseArea { anchors.fill: parent; onClicked: App.sidebarCollapsed = false }
+                Text { anchors.centerIn: parent; text: "☰"; color: Theme.textMain; font.pixelSize: 18 }
+            }
 
             ColumnLayout {
                 Layout.fillWidth: true

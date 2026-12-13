@@ -7,7 +7,9 @@ Rectangle {
     id: control
     property string text: ""
     property string variant: "secondary"
+    property string tooltip: ""
     signal clicked()
+    signal pressAndHold()
     implicitWidth: btnLabel.implicitWidth + 24
     implicitHeight: 30
     radius: 6
@@ -51,5 +53,12 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: parent.clicked()
+        onPressAndHold: parent.pressAndHold()
+    }
+
+    ToolTip {
+        text: control.tooltip
+        visible: control.tooltip !== "" && btnMouse.containsMouse
+        delay: 500
     }
 }

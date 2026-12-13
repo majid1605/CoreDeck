@@ -8,16 +8,35 @@ ColumnLayout {
     visible: App.activeView === "dashboard"
     spacing: 14
     property string filter: "all"
+    property string searchText: ""
     readonly property var all: App.instancesData
     readonly property int running: all.filter(i => i.running).length
     function last(a) { return a.length ? a[a.length - 1].toFixed(2) : "0.00" }
     function total(k) { return (all.reduce((s, i) => s + i[k], 0) / 1073741824).toFixed(2) }
+    function matchesSearch(inst) {
+        if (!searchText) return true
+        const s = searchText.toLowerCase()
+        return inst.name.toLowerCase().includes(s) ||
+               inst.core.toLowerCase().includes(s) ||
+               (inst.profileName || "").toLowerCase().includes(s) ||
+               (inst.serverName || "").toLowerCase().includes(s)
+    }
 
     RowLayout {
         ColumnLayout {
             Layout.fillWidth: true
             Text { text: "Dashboard"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
             Text { text: view.all.length + " instances · " + view.running + " running"; color: Theme.textMuted }
+        }
+        TextField {
+            id: dashboardSearch
+            Layout.preferredWidth: 200
+            placeholderText: "Search instances (Ctrl+F)..."
+            text: view.searchText
+            onTextEdited: view.searchText = text
+            background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+            color: Theme.textMain
+            placeholderTextColor: Theme.textDim
         }
         ActionButton { text: "■ Stop All"; onClicked: App.toggleAllInstances(false) }
         ActionButton { text: "+ New Instance"; onClicked: App.newInstanceRequested() }
@@ -43,7 +62,11 @@ ColumnLayout {
         columnSpacing: 12
         rowSpacing: 12
         Repeater {
-            model: view.visible ? view.all.filter(i => view.filter === "all" || i.running === (view.filter === "running")) : []
+            model: view.visible ? view.all.filter(i => {
+                const filterMatch = view.filter === "all" || i.running === (view.filter === "running")
+                const searchMatch = view.matchesSearch(i)
+                return filterMatch && searchMatch
+            }) : []
             delegate: Card {
                 id: card
                 required property var modelData

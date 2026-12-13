@@ -563,3 +563,58 @@ All portable tests now pass:
 ---
 
 *End of Phase 4 report. Next: Phase 5 (UI/UX polish: settings, themes, toolbar, keyboard shortcuts, confirm dialogs, mobile layout).*
+
+---
+
+## 2026-12-13 — Phase 5 In Progress: UI/UX Polish (Agent: Nvidia)
+
+### Issues Addressed (so far)
+
+1. **Theme presets & accent colors** — New Theme with 8 presets (dark/light × blue/green/purple/orange/teal) and customizable accent colors
+2. **Enhanced keyboard shortcuts** — Added: Ctrl+S (Settings), Ctrl+F (Dashboard search), Ctrl+Shift+N (New Profile), Ctrl+Shift+S (Stop All), Ctrl+Shift+R (Refresh subscriptions), Escape (Close all dialogs)
+3. **Dashboard search & filter** — Real-time search across instance name, core, profile, server; filter by running/all/stopped
+4. **Settings redesign** — Categorized tabs (General, Network, API, Appearance) with combo boxes, switches, text fields
+5. **Help view expanded** — Concepts, shortcuts table, mouse actions, troubleshooting guide
+6. **Toolbar with theme menu** — Global search, theme preset picker, tray, fullscreen buttons
+7. **Collapsible sidebar** — Auto-collapses on narrow windows (<900px); shows icons only when collapsed
+8. **Confirm dialog** — New ConfirmDialog component for destructive actions (delete profile, server, instance, subscription, exit, etc.)
+9. **ActionButton enhancements** — Added tooltip support and pressAndHold signal
+
+### Changes Made
+
+**Files Modified:**
+1. **`src/ui/qml/theme/Theme.qml`** — Added accent color system, presets, applyPreset()
+2. **`src/ui/qml/Main.qml`** — New toolbar, global search, theme menu, responsive width handler
+3. **`src/ui/qml/state/App.qml`** — Added globalSearchText, sidebarCollapsed, checkResponsive()
+4. **`src/ui/qml/layout/Sidebar.qml`** — Collapsible mode with icons, instance list with status
+5. **`src/ui/qml/views/DashboardView.qml`** — Search field, combined filter+search logic
+6. **`src/ui/qml/views/SettingsView.qml`** — Tabbed categories, combo boxes, theme preset selector
+7. **`src/ui/qml/views/HelpView.qml`** — Expanded documentation with 4 cards
+8. **`src/ui/qml/views/InstanceManagerView.qml`** — Global search filter on instance list
+9. **`src/ui/qml/views/ProfileManagerView.qml`** — Global search filter on server table
+10. **`src/ui/qml/components/ActionButton.qml`** — Added tooltip property, pressAndHold signal, ToolTip
+11. **`src/ui/qml/dialogs/ConfirmDialog.qml`** — New: reusable confirm dialog with danger/warning/primary variants
+12. **`src/CMakeLists.txt`** — Added ConfirmDialog to QML module
+
+### Test Results (Local Linux)
+
+| Configuration | Total Tests | Passed | Failed |
+|---------------|-------------|--------|--------|
+| Release | 24 | **24** | 0 |
+| Debug | 24 | **24** | 0 |
+
+### Key Behaviors
+
+- **Theme Presets**: One-click switching between 8 curated dark/light themes with accent colors
+- **Global Search**: Ctrl+F focuses toolbar search; filters Dashboard, Instances, Profiles views
+- **Responsive Layout**: Sidebar auto-collapses to icon bar at <900px width
+- **Confirm Dialogs**: All destructive actions now show confirmation (profile/server/instance/subscription deletion, exit, config override discard)
+- **Keyboard Navigation**: 10 new shortcuts for common actions
+
+### Commits
+
+- (pending - Phase 5 in progress)
+
+---
+
+*Phase 5 in progress. Remaining: mobile layout polish, additional confirm dialogs, settings persistence for theme preset.*

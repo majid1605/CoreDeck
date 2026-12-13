@@ -22,9 +22,11 @@ QtObject {
     property string logLevelFilter: "ALL"
     property string logSearchText: ""
     property string serverSearchText: ""
+    property string globalSearchText: ""
     property string editingInstanceId: ""
     property string selectedProfileManageId: ""
     property string targetProfileId: ""
+    property bool sidebarCollapsed: false
     property int revision: 0
     property int logTick: 0
     property int statsTick: 0
@@ -32,6 +34,11 @@ QtObject {
     property string progress: ""
     property bool favoriteNext: false
     readonly property var activeConnections: []
+
+    // Responsive: collapse sidebar on narrow windows
+    function checkResponsive(width) {
+        sidebarCollapsed = width < 900
+    }
 
 
     property Connections backend: Connections {

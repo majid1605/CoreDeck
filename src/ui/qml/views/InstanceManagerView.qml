@@ -53,7 +53,10 @@ RowLayout {
         Layout.maximumWidth: 240
         ActionButton { text: "+ Add Instance"; variant: "primary"; Layout.fillWidth: true; onClicked: App.newInstanceRequested() }
         Repeater {
-            model: App.instancesData
+            model: App.instancesData.filter(i => {
+                const s = App.globalSearchText.toLowerCase()
+                return !s || i.name.toLowerCase().includes(s) || i.core.toLowerCase().includes(s) || String(i.socksPort).includes(s)
+            })
             delegate: ActionButton {
                 required property var modelData
                 Layout.fillWidth: true
