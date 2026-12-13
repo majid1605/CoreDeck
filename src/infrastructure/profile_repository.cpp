@@ -314,6 +314,57 @@ bool ProfileRepository::saveServer(const Server& x){
     q.bindValue(QStringLiteral(":name"),x.name.trimmed());q.bindValue(QStringLiteral(":protocol"),x.protocol.trimmed().toLower());q.bindValue(QStringLiteral(":address"),x.address.trimmed());q.bindValue(QStringLiteral(":port"),x.port);q.bindValue(QStringLiteral(":settings"),x.settingsJson.isEmpty()?QStringLiteral("{}"):x.settingsJson);q.bindValue(QStringLiteral(":enabled"),x.enabled?1:0);q.bindValue(QStringLiteral(":order"),x.sortOrder);q.bindValue(QStringLiteral(":pinned"),x.pinned?1:0);q.bindValue(QStringLiteral(":pinned_order"),x.pinnedOrder);
     if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
+bool ProfileRepository::saveServersAtomically(const QList<Server>& servers) {
+    if (!database_.isOpen()) {
+        lastError_ = QStringLiteral("Profile database is not open.");
+        return false;
+    }
+    if (servers.isEmpty()) {
+        lastError_.clear();
+        return true;
+    }
+
+    QSet<QUuid> ids;
+    QUuid profileId;
+    for (const Server& server : servers) {
+        if (server.id.isNull() || server.profileId.isNull() ||
+            server.name.trimmed().isEmpty() || server.protocol.trimmed().isEmpty() ||
+            server.address.trimmed().isEmpty() || server.port == 0) {
+            lastError_ = QStringLiteral("Import contains a Server with incomplete identity or endpoint fields.");
+            return false;
+        }
+        if (ids.contains(server.id)) {
+            lastError_ = QStringLiteral("Import contains duplicate Server IDs.");
+            return false;
+        }
+        ids.insert(server.id);
+        if (profileId.isNull()) profileId = server.profileId;
+        else if (profileId != server.profileId) {
+            lastError_ = QStringLiteral("Servers from different Profiles cannot be imported atomically.");
+            return false;
+        }
+    }
+
+    if (!database_.transaction()) {
+        lastError_ = database_.lastError().text();
+        return false;
+    }
+    for (const Server& server : servers) {
+        if (!saveServer(server)) {
+            const QString error = lastError_;
+            database_.rollback();
+            lastError_ = error;
+            return false;
+        }
+    }
+    if (!database_.commit()) {
+        lastError_ = database_.lastError().text();
+        database_.rollback();
+        return false;
+    }
+    lastError_.clear();
+    return true;
+}
 bool ProfileRepository::removeServer(const QUuid& id){return removeServers({id});}
 bool ProfileRepository::removeServers(const QList<QUuid>& ids){
     if(ids.isEmpty()){lastError_=QStringLiteral("No Servers were selected for removal.");return false;}

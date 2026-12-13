@@ -134,6 +134,13 @@ bool XrayConfigImporter::validateReferences(const QList<OutboundInfo>& outbounds
 
     for (auto it = dialerProxyMap.constBegin(); it != dialerProxyMap.constEnd(); ++it) {
         const QString& tag = it.key();
+        QSet<QString> uniqueDependencies;
+        for (const QString& dependency : it.value())
+            uniqueDependencies.insert(dependency);
+        if (uniqueDependencies.size() > 1) {
+            error = QStringLiteral("Outbound '%1' has multiple proxy dependencies; CoreDeck can only represent one ordered dial-through Hop per outbound.").arg(tag);
+            return false;
+        }
         for (const QString& dep : it.value()) {
             if (!existingTags.contains(dep)) {
                 error = QStringLiteral("Outbound '%1' references missing outbound tag '%2' in its proxy dependency").arg(tag, dep);

@@ -325,6 +325,23 @@ private slots:
     }
     void rejectsUnsafeSubscriptionUrl(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Test");QVERIFY(r.saveProfile(p));Subscription s;s.profileId=p.id;s.name=QStringLiteral("Bad");s.url=QStringLiteral("file:///etc/passwd");QVERIFY(!r.saveSubscription(s));}
 
+    void atomicallyRollsBackProfileServerBatchOnFailure() {
+        QTemporaryDir directory; QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("atomic-import.sqlite")));
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        Profile profile; profile.name = QStringLiteral("Atomic import"); QVERIFY(repository.saveProfile(profile));
+
+        Server first; first.id = QUuid::createUuid(); first.profileId = profile.id;
+        first.name = QStringLiteral("First"); first.protocol = QStringLiteral("vless");
+        first.address = QStringLiteral("first.example.net"); first.port = 443;
+        Server invalid; invalid.id = QUuid::createUuid(); invalid.profileId = profile.id;
+        invalid.name = QString(); invalid.protocol = QStringLiteral("trojan");
+        invalid.address = QStringLiteral("second.example.net"); invalid.port = 443;
+
+        QVERIFY(!repository.saveServersAtomically({first, invalid}));
+        QVERIFY(repository.servers(profile.id).isEmpty());
+    }
+
     void storesProxyChainAsAProfileServerEntry(){
         QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("chain-entry.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
         Profile profile;profile.name=QStringLiteral("Chain workspace");QVERIFY(repository.saveProfile(profile));
