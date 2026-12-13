@@ -1056,6 +1056,13 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
     }
     QStringList allWarnings = result.warnings;
     allWarnings.append(chainWarnings);
+    if (!result.inbounds.isEmpty() || !result.dns.isEmpty() ||
+        !result.routing.isEmpty() || !result.policy.isEmpty() || !result.log.isEmpty()) {
+        allWarnings.append(QStringLiteral(
+            "Profile import imports outbound Servers and Chain dependencies only; "
+            "root-level inbounds, DNS, routing, policy and log are not applied. "
+            "CoreDeck generates its own inbounds and uses per-Instance routing settings."));
+    }
     if (!allWarnings.isEmpty())
         message += QString("; warnings: %1").arg(allWarnings.join("; "));
 
