@@ -47,6 +47,30 @@ private slots:
             .value(QStringLiteral("users")).toArray().first().toObject().value(QStringLiteral("security")).toString(),QStringLiteral("auto"));
     }
 
+    void includesFingerprintInTlsSettingsForVlessAndVmess(){
+        Instance instance;instance.id=QUuid::createUuid();instance.name=QStringLiteral("Fingerprint test");
+        Server vless;vless.protocol=QStringLiteral("vless");vless.address=QStringLiteral("vless.example.net");vless.port=443;
+        vless.settingsJson=QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","sni":"cdn.example.net","fp":"chrome"})");
+        auto result=XrayConfigBuilder().build(instance,vless);
+        QVERIFY2(result.ok,qPrintable(result.error));
+        auto outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        auto stream=outbound.value(QStringLiteral("streamSettings")).toObject();
+        auto tls=stream.value(QStringLiteral("tlsSettings")).toObject();
+        QCOMPARE(tls.value(QStringLiteral("fingerprint")).toString(),QStringLiteral("chrome"));
+        // allowInsecure should NOT be present
+        QVERIFY(!tls.contains(QStringLiteral("allowInsecure")));
+
+        // Test VMess with fingerprint
+        Server vmess;vmess.protocol=QStringLiteral("vmess");vmess.address=QStringLiteral("vmess.example.net");vmess.port=443;
+        vmess.settingsJson=QStringLiteral(R"({"uuid":"22222222-2222-4222-8222-222222222222","alterId":"0","security":"auto","securityType":"tls","fp":"firefox"})");
+        result=XrayConfigBuilder().build(instance,vmess);
+        QVERIFY2(result.ok,qPrintable(result.error));
+        outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        stream=outbound.value(QStringLiteral("streamSettings")).toObject();
+        tls=stream.value(QStringLiteral("tlsSettings")).toObject();
+        QCOMPARE(tls.value(QStringLiteral("fingerprint")).toString(),QStringLiteral("firefox"));
+    }
+
     void rejectsMalformedServerSettingsAndUnsupportedProtocols(){
         Instance instance;instance.name=QStringLiteral("Default");Server server;server.name=QStringLiteral("Broken");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("edge.example.net");server.port=443;server.settingsJson=QStringLiteral("{");
         QVERIFY(!XrayConfigBuilder().build(instance,server).ok);server.protocol=QStringLiteral("unknown");server.settingsJson=QStringLiteral("{}");QVERIFY(!XrayConfigBuilder().build(instance,server).ok);

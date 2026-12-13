@@ -33,6 +33,13 @@ QJsonObject streamSettings(const QJsonObject& settings,const QString& defaultSec
                 protocols.append(item.trimmed());
             tls.insert(QStringLiteral("alpn"), protocols);
         }
+        // Fingerprint for TLS (utls)
+        const QString fp = valueString(settings, QStringLiteral("fp"));
+        if (!fp.isEmpty()) {
+            tls.insert(QStringLiteral("fingerprint"), fp);
+        }
+        // allowInsecure is intentionally NOT included for Xray 25+ compatibility
+        // (Xray 25+ refuses to start when allowInsecure is present)
         stream.insert(QStringLiteral("tlsSettings"), tls);
     } else if (security == QStringLiteral("reality")) {
         QJsonObject reality;
