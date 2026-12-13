@@ -1,6 +1,9 @@
 #include "runtime/process_stats.h"
 #include <QFile>
 #include <QStringList>
+#include <QHash>
+#include <QMutex>
+#include <QMutexLocker>
 #ifdef Q_OS_WIN
 #  define NOMINMAX
 #  include <windows.h>
@@ -9,20 +12,22 @@
 #  include <unistd.h>
 #endif
 namespace coredeck {
+namespace {
+struct CpuSample {
+    quint64 systemTime = 0;
+    quint64 processTime = 0;
+};
+QHash<qint64, CpuSample> previousSamples;
+QMutex previousSamplesMutex;
 #ifdef Q_OS_WIN
-namespace {
 quint64 fileTimeValue(const FILETIME& value) {
-    ULARGE_INTEGER result{}; result.LowPart=value.dwLowDateTime; result.HighPart=value.dwHighDateTime; return result.QuadPart;
-}
-quint64 previousSystemTime=0, previousProcessTime=0;
-bool firstCall=true;
-}
-#else
-namespace {
-quint64 previousTotalTime=0, previousProcessTime=0;
-bool firstCall=true;
+    ULARGE_INTEGER result{};
+    result.LowPart = value.dwLowDateTime;
+    result.HighPart = value.dwHighDateTime;
+    return result.QuadPart;
 }
 #endif
+}
 ProcessStats getProcessStats(qint64 pid) {
 #ifdef Q_OS_WIN
     ProcessStats stats;
@@ -38,11 +43,19 @@ ProcessStats getProcessStats(qint64 pid) {
     if(!processOk||!systemOk||!memoryOk)return stats;
     const quint64 processTime=fileTimeValue(kernelTime)+fileTimeValue(userTime);
     const quint64 systemTime=fileTimeValue(systemKernelTime)+fileTimeValue(systemUserTime);
-    if(!firstCall&&systemTime>previousSystemTime&&processTime>=previousProcessTime){
-        stats.cpuPercent=(static_cast<double>(processTime-previousProcessTime)/static_cast<double>(systemTime-previousSystemTime))*100.0;
+    {
+        QMutexLocker lock(&previousSamplesMutex);
+        const auto previous = previousSamples.constFind(pid);
+        if (previous != previousSamples.cend() &&
+            systemTime > previous->systemTime && processTime >= previous->processTime) {
+            stats.cpuPercent = (static_cast<double>(processTime - previous->processTime) /
+                                static_cast<double>(systemTime - previous->systemTime)) * 100.0;
+        }
+        previousSamples.insert(pid, CpuSample{systemTime, processTime});
     }
-    firstCall=false;previousSystemTime=systemTime;previousProcessTime=processTime;
-    stats.memoryBytes=static_cast<quint64>(memory.WorkingSetSize);stats.valid=true;return stats;
+    stats.memoryBytes = static_cast<quint64>(memory.WorkingSetSize);
+    stats.valid = true;
+    return stats;
 #else
     ProcessStats stats;
     if(pid<=0)return stats;
@@ -70,13 +83,20 @@ ProcessStats getProcessStats(qint64 pid) {
         bool ok=false;const quint64 value=cpuFields.at(i).toULongLong(&ok);if(!ok)return stats;totalTicks+=value;
     }
     const quint64 processTicks=userTicks+systemTicks;
-    if(!firstCall&&totalTicks>previousTotalTime&&processTicks>=previousProcessTime){
-        stats.cpuPercent=(static_cast<double>(processTicks-previousProcessTime)/static_cast<double>(totalTicks-previousTotalTime))*100.0;
+    {
+        QMutexLocker lock(&previousSamplesMutex);
+        const auto previous = previousSamples.constFind(pid);
+        if (previous != previousSamples.cend() &&
+            totalTicks > previous->systemTime && processTicks >= previous->processTime) {
+            stats.cpuPercent = (static_cast<double>(processTicks - previous->processTime) /
+                                static_cast<double>(totalTicks - previous->systemTime)) * 100.0;
+        }
+        previousSamples.insert(pid, CpuSample{totalTicks, processTicks});
     }
-    firstCall=false;previousTotalTime=totalTicks;previousProcessTime=processTicks;
     // Report resident RAM (RSS), matching Windows WorkingSetSize.
-    stats.memoryBytes=static_cast<quint64>(residentPages)*static_cast<quint64>(pageSize);
-    stats.valid=true;return stats;
+    stats.memoryBytes = static_cast<quint64>(residentPages) * static_cast<quint64>(pageSize);
+    stats.valid = true;
+    return stats;
 #endif
 }
 } // namespace coredeck
