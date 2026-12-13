@@ -18,7 +18,7 @@ RowLayout {
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
     readonly property var server: servers.find(s => s.id === serverId)
 
-    // The form is a draft: it reloads only on instance change, Apply or Cancel.
+    // Settings remain a draft until Apply/Cancel; same-Profile server picks save immediately.
     function load() {
         const i = App.getActiveInstance()
         if (!i.id) return
