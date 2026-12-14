@@ -1,6 +1,7 @@
 #include "runtime/tor_bridge_scanner.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QRegularExpression>
 #include <QSslSocket>
 #include <QTimer>
@@ -176,7 +177,7 @@ void TorBridgeScanner::startNext() {
         timeout->setSingleShot(true);
         activeProbes_.insert(socket, probe);
         timeouts_.insert(socket, timeout);
-        responseBuffers_.insert(socket, {});
+        responseBuffers_.insert(socket, {});\n        probeStartedMs_.insert(socket, QDateTime::currentMSecsSinceEpoch());
 
         connect(timeout, &QTimer::timeout, this, [this, socket] {
             if (activeProbes_.contains(socket))
