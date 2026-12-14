@@ -14,6 +14,7 @@ target_link_libraries(coredeck_domain PUBLIC Qt6::Core)
 target_sources(coredeck_domain PRIVATE
     application/instance_registry.cpp
     application/instance_registry.h
+    application/instance_dependency_graph.h
     application/port_allocator.cpp
     application/port_allocator.h
 )
