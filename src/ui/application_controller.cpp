@@ -433,6 +433,9 @@ void ApplicationController::startTorServiceFromUi() {
         emit operationCompleted(false, QStringLiteral("Create the Tor service before starting it."));
         return;
     }
+    const Instance* runtime = instanceRegistry_->find(service->id);
+    if (runtime && (runtime->state == InstanceState::Starting || runtime->state == InstanceState::Running))
+        return;
     startInstanceCore(service->id);
 }
 
@@ -657,11 +660,10 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     instance.name = instanceName;
     
     instance.coreType = coreType == QStringLiteral("xray") ? CoreType::Xray
-        : (coreType == QStringLiteral("tor") ? CoreType::Tor
-        : (coreType == QStringLiteral("external") ? CoreType::External : CoreType::SingBox));
-    
-    const QUuid requestedProfileId = (coreType == QStringLiteral("tor") || profileId.isEmpty()) ? QUuid() : QUuid(profileId);
-    if (coreType != QStringLiteral("tor") && !profileId.isEmpty() && requestedProfileId.isNull()) {
+        : (coreType == QStringLiteral("external") ? CoreType::External : CoreType::SingBox);
+
+    const QUuid requestedProfileId = profileId.isEmpty() ? QUuid() : QUuid(profileId);
+    if (!profileId.isEmpty() && requestedProfileId.isNull()) {
         emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
         return {};
     }
@@ -714,7 +716,7 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     instance.autoStart = autoStart;
     
     // Set server or chain if provided
-    if (coreType != QStringLiteral("tor") && !serverId.isEmpty()) {
+    if (!serverId.isEmpty()) {
         const QUuid serverUuid(serverId);
         if (!serverUuid.isNull()) {
             // Check if the server is a chain
@@ -2812,6 +2814,9 @@ bool ApplicationController::validateInstanceConfig(const Instance& instance, QSt
 }
 
 void ApplicationController::applyInstanceProfile(const QUuid& instanceId, const QString& profileId) {
+    const auto selected = findManagedInstance(instanceId);
+    if (selected && selected->coreType == CoreType::Tor) return;
+
     auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) return;
     auto instance = instanceOpt.value();
@@ -3282,6 +3287,12 @@ QVariantMap ApplicationController::serverDetailsFromUi(const QString& profileId,
 }
 
 bool ApplicationController::saveRoutingFromUi(const QString& instanceId, const QString& rulesJson, const QString& dnsJson) {
+    const auto selected = findManagedInstance(QUuid(instanceId));
+    if (selected && selected->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Tor has separate service settings and does not use Instance routing rules."));
+        return false;
+    }
+
     auto instance = findManagedInstance(QUuid(instanceId));
     if (!instance) return false;
     if (!QJsonDocument::fromJson(rulesJson.toUtf8()).isArray() || !QJsonDocument::fromJson(dnsJson.toUtf8()).isObject()) {
@@ -3523,6 +3534,12 @@ void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceI
 }
 
 bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
+    const auto selected = findManagedInstance(QUuid(instanceId));
+    if (selected && selected->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Use the Tor service settings page to change Tor options."));
+        return false;
+    }
+
     auto instance = findManagedInstance(QUuid(instanceId));
     if (!instance || !QJsonDocument::fromJson(optionsJson.toUtf8()).isObject()) return false;
     instance->optionsJson = optionsJson;
@@ -4264,8 +4281,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
         emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
         return;
     }
-    const bool hasConfiguredOutbound = instance.coreType == CoreType::Tor || coreType == QStringLiteral("tor")
-        || !instance.rawConfig.trimmed().isEmpty()
+    const bool hasConfiguredOutbound = !instance.rawConfig.trimmed().isEmpty()
         || (!requestedProfileId.isNull() && requestedProfileId == instance.profileId && !instance.serverId.isNull());
     if (autoStart && !hasConfiguredOutbound) {
         emit operationCompleted(false, QStringLiteral("Select a server or provide a raw config before enabling auto-start"));
@@ -4274,8 +4290,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
     const Instance* registered = instanceRegistry_->find(id);
     const bool runtimeActive = registered && (registered->state == InstanceState::Starting
         || registered->state == InstanceState::Running || registered->state == InstanceState::Stopping);
-    const CoreType requestedCore = coreType == QStringLiteral("xray") ? CoreType::Xray
-        : (coreType == QStringLiteral("tor") ? CoreType::Tor : CoreType::SingBox);
+    const CoreType requestedCore = coreType == QStringLiteral("xray") ? CoreType::Xray : CoreType::SingBox;
     const bool runtimeSettingsChanged = portsChanged || requestedProfileId != instance.profileId
         || (!coreType.isEmpty() && requestedCore != instance.coreType)
         || logLevel != static_cast<int>(instance.logLevel);
@@ -4307,8 +4322,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
             instance.chainServerIds.clear();
         }
     }
-    if (!coreType.isEmpty()) instance.coreType = coreType == QStringLiteral("xray") ? CoreType::Xray
-        : (coreType == QStringLiteral("tor") ? CoreType::Tor : CoreType::SingBox);
+    if (!coreType.isEmpty()) instance.coreType = coreType == QStringLiteral("xray") ? CoreType::Xray : CoreType::SingBox;
     instance.socksPort = requestedSocks;
     instance.httpPort = requestedHttp;
     if (logLevel >= static_cast<int>(LogLevel::Debug) && logLevel <= static_cast<int>(LogLevel::Error))
@@ -4334,6 +4348,9 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
     }
 }
 void ApplicationController::selectInstanceFromUi(const QString& instanceId) {
+    const auto selected = findManagedInstance(QUuid(instanceId));
+    if (selected && selected->coreType == CoreType::Tor) return;
+
     const QUuid id(instanceId);
     if (id.isNull()) return;
     const auto instance = findManagedInstance(id);
