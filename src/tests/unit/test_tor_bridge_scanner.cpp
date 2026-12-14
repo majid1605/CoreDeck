@@ -40,6 +40,9 @@ private slots:
         QCOMPARE(finishedSpy.size(), 1);
         const QVariantMap result = resultSpy.at(0).at(0).toMap();
         QVERIFY(!result.value(QStringLiteral("reachable")).toBool());
+        QCOMPARE(result.value(QStringLiteral("transport")).toString(), QStringLiteral("obfs4"));
+        QCOMPARE(result.value(QStringLiteral("host")).toString(), QStringLiteral("192.0.2.44"));
+        QCOMPARE(result.value(QStringLiteral("port")).toUInt(), 443U);
         QVERIFY(result.value(QStringLiteral("status")).toString().contains(QStringLiteral("documentation")));
     }
 };
