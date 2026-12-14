@@ -181,7 +181,7 @@ QtObject {
                     else state.errors.push(u.split("/")[2] + ": response did not contain an IP address")
                 } catch (e) { state.errors.push(u.split("/")[2] + ": invalid JSON response") }
             } else {
-                const detail = String(body || (status ? "HTTP " + status : "connection failed")).replace(/\\s+/g, " ").slice(0, 140)
+                const detail = String(body || (status ? "HTTP " + status : "connection failed")).replace(/\s+/g, " ").slice(0, 140)
                 state.errors.push(u.split("/")[2] + ": " + detail)
             }
             if (--left === 0) {
