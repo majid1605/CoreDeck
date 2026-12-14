@@ -68,6 +68,8 @@ target_sources(coredeck_domain PRIVATE
     runtime/process_stats.h
     runtime/tor_bridge_scanner.cpp
     runtime/tor_bridge_scanner.h
+    runtime/tor_bridge_source_client.cpp
+    runtime/tor_bridge_source_client.h
 )
 
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)
