@@ -5751,6 +5751,13 @@ void ApplicationController::importTorBundleFromUi(const QUrl& folderUrl) {
 #endif
 
     const QString coresRoot = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores"));
+    const QString sourceCanonical = QFileInfo(source.absolutePath()).canonicalFilePath();
+    const QString coresCanonical = QFileInfo(coresRoot).canonicalFilePath();
+    if (!sourceCanonical.isEmpty() && !coresCanonical.isEmpty() &&
+        (sourceCanonical == coresCanonical || sourceCanonical.startsWith(coresCanonical + QDir::separator()))) {
+        emit operationCompleted(false, QStringLiteral("Choose the original Tor bundle outside CoreDeck's private cores directory."));
+        return;
+    }
     if (!QDir().mkpath(coresRoot)) {
         emit operationCompleted(false, QStringLiteral("Unable to create CoreDeck's private cores directory."));
         return;
@@ -5816,7 +5823,13 @@ void ApplicationController::importTorBundleFromUi(const QUrl& folderUrl) {
 #endif
     versionProbe.setProcessEnvironment(probeEnvironment);
     versionProbe.start();
-    if (!versionProbe.waitForStarted(3000) || !versionProbe.waitForFinished(7000) ||
+    const bool probeStarted = versionProbe.waitForStarted(3000);
+    const bool probeFinished = probeStarted && versionProbe.waitForFinished(7000);
+    if (!probeFinished && versionProbe.state() != QProcess::NotRunning) {
+        versionProbe.kill();
+        versionProbe.waitForFinished(1500);
+    }
+    if (!probeStarted || !probeFinished ||
         versionProbe.exitStatus() != QProcess::NormalExit || versionProbe.exitCode() != 0) {
         const QString diagnostic = QString::fromUtf8(versionProbe.readAllStandardError()).trimmed();
         QDir(stagingPath).removeRecursively();
