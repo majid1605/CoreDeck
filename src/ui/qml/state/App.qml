@@ -48,7 +48,7 @@ QtObject {
         function onOperationCompleted(success, message) { if (!success) app.infoRequested("CoreDeck", message) }
     }
 
-    function coreName(c) { return c === "xray" ? "Xray" : (c === "singbox" ? "sing-box" : "external") }
+    function coreName(c) { return c === "xray" ? "Xray" : (c === "singbox" ? "sing-box" : (c === "tor" ? "Tor" : "external")) }
     function gb(bytes) { return (Number(bytes || 0) / 1073741824).toFixed(2) + " GB" }
 
     readonly property var instancesData: {
@@ -234,7 +234,7 @@ QtObject {
     function toggleAllInstances(run) { if (run) coreDeck.startAllInstancesFromUi(); else coreDeck.stopAllInstancesFromUi() }
     function deleteInstance(id) { confirmRequested("Delete Instance", "Delete " + getInstanceById(id).name + "?", () => coreDeck.removeInstanceFromUi(id)) }
     function createInstance(name, core, port, profileId, serverId) {
-        const coreType = core === "Xray" ? "xray" : "singbox"
+        const coreType = core === "Xray" ? "xray" : (core === "Tor" ? "tor" : "singbox")
         coreDeck.createInstanceWithSettingsFromUi(name, coreType, port, port + 1, profileId, serverId, LogLevel.Info, false)
         revision++
         // The instance will be in the model after the atomic create - select it
