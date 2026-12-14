@@ -130,6 +130,9 @@ private:
         connect(upstream, &QTcpSocket::readyRead, this, [upstream, client] {
             client->write(upstream->readAll());
         });
+        connect(upstream, &QTcpSocket::disconnected, this, [client] {
+            client->disconnectFromHost();
+        });
         connect(upstream, &QTcpSocket::errorOccurred, this, [client, upstream](QAbstractSocket::SocketError) {
             if (upstream->state() != QAbstractSocket::ConnectedState) {
                 client->write(QByteArray::fromHex("05050001000000000000"));
@@ -180,7 +183,9 @@ private slots:
             while (targetServer.hasPendingConnections()) {
                 QTcpSocket* socket = targetServer.nextPendingConnection();
                 connect(socket, &QTcpSocket::readyRead, socket, [socket] {
-                    const QByteArray request = socket->readAll();
+                    QByteArray request = socket->property("requestBuffer").toByteArray();
+                    request += socket->readAll();
+                    socket->setProperty("requestBuffer", request);
                     if (!request.contains("\r\n\r\n") || socket->property("answered").toBool())
                         return;
                     socket->setProperty("answered", true);
