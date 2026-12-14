@@ -5,8 +5,9 @@
 #include <QTimer>
 #include <QStringList>
 #include <QVariantList>
+#include <QVariantMap>
 
-class QTcpSocket;
+class QSslSocket;
 
 namespace coredeck {
 
@@ -29,17 +30,22 @@ private:
         QString line;
         QString transport;
         QString host;
+        QString path;
+        QString expectedWebSocketAccept;
         quint16 port{0};
+        bool webTunnel{false};
+        bool fronted{false};
     };
 
     [[nodiscard]] static bool parseBridge(const QString& line, Probe* probe, QString* error);
     void startNext();
-    void completeCurrent(bool reachable, const QString& error = {});
+    void completeCurrent(bool reachable, const QString& status);
 
     QQueue<Probe> pending_;
-    QTcpSocket* socket_{nullptr};
+    QSslSocket* socket_{nullptr};
     QTimer timeout_;
     Probe current_;
+    QByteArray responseBuffer_;
     int total_{0};
     int completed_{0};
     int reachable_{0};
