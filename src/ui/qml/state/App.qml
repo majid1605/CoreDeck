@@ -251,14 +251,17 @@ QtObject {
     function toggleAllInstances(run) { if (run) coreDeck.startAllInstancesFromUi(); else coreDeck.stopAllInstancesFromUi() }
     function deleteInstance(id) { confirmRequested("Delete Instance", "Delete " + getInstanceById(id).name + "?", () => coreDeck.removeInstanceFromUi(id)) }
     function createInstance(name, core, port, profileId, serverId) {
-        const coreType = core === "Xray" ? "xray" : (core === "Tor" ? "tor" : "singbox")
-        coreDeck.createInstanceWithSettingsFromUi(name, coreType, port, port + 1, profileId, serverId, LogLevel.Info, false)
+        // Tor is a standalone service, never an Instance or an Instance core.
+        const coreType = core === "Xray" ? "xray" : "singbox"
+        const requestedPort = Number(port) > 0 ? Number(port) : 0
+        const id = coreDeck.createInstanceWithSettingsFromUi(name, coreType, requestedPort,
+            requestedPort > 0 ? requestedPort + 1 : 0, profileId, serverId, LogLevel.Info, false)
+        if (!id) return false
         revision++
-        // The instance will be in the model after the atomic create - select it
-        const added = coreDeck.instances.find(i => i.name === name || (name.isEmpty() && i.name.startsWith("Instance")))
-        if (added) selectInstance(added.id)
-        coreDeck.saveRoutingFromUi(added.id, JSON.stringify(routingRules([["lan", "lanDirect", "1"], ["iran", "irDirect", "0"]].filter(x => fileReader.value(x[1], x[2]) === "1").map(x => x[0]))),
+        selectInstance(id)
+        coreDeck.saveRoutingFromUi(id, JSON.stringify(routingRules([["lan", "lanDirect", "1"], ["iran", "irDirect", "0"]].filter(x => fileReader.value(x[1], x[2]) === "1").map(x => x[0]))),
             JSON.stringify({ servers: fileReader.value("defaultDns", "1.1.1.1, 8.8.8.8").split(",").map(s => s.trim()).filter(s => s) }))
+        return true
     }
     function updateInstanceSettings(id, core, socks, http, autoStart) {
         const i = getInstanceById(id)
