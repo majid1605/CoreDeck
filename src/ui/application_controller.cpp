@@ -281,11 +281,13 @@ ApplicationController::ApplicationController(QObject* parent)
     coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
     torBridgeScanner_ = std::make_unique<TorBridgeScanner>(this);
     torBridgeSourceClient_ = std::make_unique<TorBridgeSourceClient>(this);
+    torControlClient_ = std::make_unique<TorControlClient>(this);
     connect(torBridgeScanner_.get(), &TorBridgeScanner::progressChanged, this, &ApplicationController::torBridgeScanProgress);
     connect(torBridgeScanner_.get(), &TorBridgeScanner::bridgeResult, this, &ApplicationController::torBridgeResult);
     connect(torBridgeScanner_.get(), &TorBridgeScanner::finished, this, &ApplicationController::torBridgeScanFinished);
     connect(torBridgeSourceClient_.get(), &TorBridgeSourceClient::sourceFetched, this, &ApplicationController::torBridgeSourceFetched);
     connect(torBridgeSourceClient_.get(), &TorBridgeSourceClient::progressChanged, this, &ApplicationController::torBridgeSourceProgress);
+    connect(torControlClient_.get(), &TorControlClient::finished, this, &ApplicationController::torIdentityFinished);
 
     // Load instances into registry
     auto instances = instanceRepository_->all();
@@ -2834,6 +2836,19 @@ void ApplicationController::fetchTorBridgeSource(const QString& transport, const
 
 void ApplicationController::cancelTorBridgeSourceFetch() {
     if (torBridgeSourceClient_) torBridgeSourceClient_->cancel();
+}
+
+void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceId) {
+    const QUuid id(instanceId);
+    const auto instance = instanceRepository_->find(id);
+    const Instance* registered = instanceRegistry_->find(id);
+    if (!instance || instance->coreType != CoreType::Tor || !registered
+        || registered->state != InstanceState::Running || torBootstrapPercent_.value(id, 0) < 100) {
+        emit torIdentityFinished(false, QStringLiteral("Tor must be running and fully bootstrapped before requesting a new identity."));
+        return;
+    }
+    if (torControlClient_)
+        torControlClient_->requestNewIdentity(StoragePaths::instanceDirectory(id));
 }
 
 bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
