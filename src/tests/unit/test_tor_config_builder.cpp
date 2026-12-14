@@ -97,6 +97,8 @@ private slots:
         const QString snowflake = transportDirectory.filePath(QStringLiteral("snowflake-client"));
 #endif
         QVERIFY(QFile::copy(lyrebird, snowflake));
+        QVERIFY(QFile::setPermissions(snowflake, QFile::permissions(snowflake)
+            | QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther));
         instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
             {QStringLiteral("bridges"), QJsonArray{
                 QStringLiteral("obfs4 192.0.2.10:443 FINGERPRINT cert=abc"),
