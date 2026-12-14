@@ -18,7 +18,7 @@ Popup {
     property string serverId: ""
     property var data_: ({ protocol: "", settings: {} })
     property var values: ({})
-    readonly property var instanceTargetModel: [{ id: "", label: "External SOCKS endpoint" }].concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort })))
+    readonly property var instanceTargetModel: [{ id: "", label: "External SOCKS endpoint" }].concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort }))).concat(App.torServiceData.enabled ? [{ id: App.torServiceData.id, label: "Tor Service · 127.0.0.1:" + App.torServiceData.socksPort }] : [])
     readonly property bool isNew: serverId === ""
     readonly property var protocols: ["vless","vmess","trojan","shadowsocks","hysteria2","tuic","anytls","naive","socks","http","wireguard","ssh","shadowtls","chain"]
     function openNew(profId) {
