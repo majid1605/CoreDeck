@@ -47,6 +47,32 @@ private slots:
         QVERIFY(result.value(QStringLiteral("tested")).toBool());
     }
 
+    void parsesCommaSeparatedFrontAsSingleProbeHost() {
+        TorBridgeScanner scanner;
+        QSignalSpy resultSpy(&scanner, &TorBridgeScanner::bridgeResult);
+        QSignalSpy finishedSpy(&scanner, &TorBridgeScanner::finished);
+        scanner.scan({QStringLiteral("meek_lite 192.0.2.20:80 FINGERPRINT url=https://broker.example/ front=127.0.0.1,cdn.example")});
+        QCOMPARE(resultSpy.size(), 1);
+        QCOMPARE(finishedSpy.size(), 1);
+        const QVariantMap result = resultSpy.at(0).at(0).toMap();
+        QCOMPARE(result.value(QStringLiteral("transport")).toString(), QStringLiteral("meek_lite"));
+        QCOMPARE(result.value(QStringLiteral("host")).toString(), QStringLiteral("127.0.0.1"));
+        QCOMPARE(result.value(QStringLiteral("port")).toUInt(), 443U);
+    }
+
+    void prefersSnowflakeSqsQueueWhenNoFrontIsConfigured() {
+        TorBridgeScanner scanner;
+        QSignalSpy resultSpy(&scanner, &TorBridgeScanner::bridgeResult);
+        QSignalSpy finishedSpy(&scanner, &TorBridgeScanner::finished);
+        scanner.scan({QStringLiteral("snowflake 192.0.2.3:80 FINGERPRINT sqsqueue=https://127.0.0.1/broker url=https://fallback.example/")});
+        QCOMPARE(resultSpy.size(), 1);
+        QCOMPARE(finishedSpy.size(), 1);
+        const QVariantMap result = resultSpy.at(0).at(0).toMap();
+        QCOMPARE(result.value(QStringLiteral("transport")).toString(), QStringLiteral("snowflake"));
+        QCOMPARE(result.value(QStringLiteral("host")).toString(), QStringLiteral("127.0.0.1"));
+        QCOMPARE(result.value(QStringLiteral("port")).toUInt(), 443U);
+    }
+
     void parsesDnsttDnsOverTlsResolverAsProbeTarget() {
         TorBridgeScanner scanner;
         QSignalSpy resultSpy(&scanner, &TorBridgeScanner::bridgeResult);
