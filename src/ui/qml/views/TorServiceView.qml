@@ -460,7 +460,6 @@ ColumnLayout {
             Text { text: "Saved scans: " + view.scanHistory.length; color: Theme.textMuted }
         }
         }
-        }
     }
     Card {
         Layout.fillWidth: true
