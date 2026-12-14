@@ -270,7 +270,7 @@ ColumnLayout {
             ComboBox { Layout.preferredWidth: 90; model: ["IPv4", "IPv6"]; currentIndex: model.indexOf(view.ipVersion); onActivated: view.ipVersion = currentText }
         }
         RowLayout {
-            ActionButton { text: "Fetch bridges"; onClicked: { view.scanStatus = "Fetching…"; coreDeck.fetchTorBridgeSource(view.transport, view.category, view.ipVersion) } }
+            ActionButton { text: "Fetch & scan bridges"; variant: "primary"; onClicked: { view.scanStatus = "Fetching bridge candidates…"; coreDeck.fetchTorBridgeSource(view.transport, view.category, view.ipVersion) } }
             ActionButton { text: "Cancel fetch"; onClicked: coreDeck.cancelTorBridgeSourceFetch() }
         }
         RowLayout {
@@ -304,7 +304,7 @@ ColumnLayout {
             TextArea { id: bridgeInput; font.family: "monospace"; wrapMode: TextEdit.NoWrap; placeholderText: "One Bridge line per row"; selectByMouse: true }
         }
         RowLayout {
-            ActionButton { text: "Scan selected transports"; variant: "primary"; onClicked: view.scanFilteredBridges() }
+            ActionButton { text: "Re-scan selected"; variant: "primary"; onClicked: view.scanFilteredBridges() }
             ActionButton { text: "Cancel scan"; onClicked: coreDeck.cancelTorBridgeScan() }
             ActionButton { text: "Copy"; onClicked: coreDeck.setClipboardTextFromUi(bridgeInput.text) }
             ActionButton { text: "Paste"; onClicked: bridgeInput.text = coreDeck.clipboardTextFromUi() }
