@@ -46,6 +46,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -263,6 +264,52 @@ Instance torRuntimeAdapter(const TorService& service) {
     runtime.profileId = {};
     runtime.serverId = {};
     return runtime;
+}
+
+// Reproduce Tor's managed-transport startup contract before Tor launches a PT.
+// This is diagnostic only: a PT that stays alive after stdin closes is considered
+// healthy, matching OnionHop's preflight behavior.
+QString preflightTorManagedTransport(const QString& executable, const QString& transports,
+                                     const QString& torDirectory, const QString& stateDirectory) {
+    if (executable.isEmpty() || transports.isEmpty()) return {};
+    if (!QDir().mkpath(stateDirectory))
+        return QStringLiteral("Cannot create pluggable-transport state directory: %1").arg(stateDirectory);
+    QProcess process;
+    process.setProgram(executable);
+    process.setWorkingDirectory(torDirectory);
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("TOR_PT_MANAGED_TRANSPORT_VER"), QStringLiteral("1"));
+    environment.insert(QStringLiteral("TOR_PT_STATE_LOCATION"), stateDirectory);
+    environment.insert(QStringLiteral("TOR_PT_EXIT_ON_STDIN_CLOSE"), QStringLiteral("1"));
+    environment.insert(QStringLiteral("TOR_PT_CLIENT_TRANSPORTS"), transports);
+#ifdef Q_OS_WIN
+    QStringList paths{torDirectory, QDir(torDirectory).filePath(QStringLiteral("pluggable_transports"))};
+    const QString existingPath = environment.value(QStringLiteral("PATH"));
+    if (!existingPath.isEmpty()) paths.append(existingPath.split(QDir::listSeparator(), Qt::SkipEmptyParts));
+    environment.insert(QStringLiteral("PATH"), paths.join(QDir::listSeparator()));
+#else
+    QStringList paths{torDirectory, QDir(torDirectory).filePath(QStringLiteral("pluggable_transports"))};
+    const QString existingPath = environment.value(QStringLiteral("LD_LIBRARY_PATH"));
+    if (!existingPath.isEmpty()) paths.append(existingPath.split(QLatin1Char(':'), Qt::SkipEmptyParts));
+    environment.insert(QStringLiteral("LD_LIBRARY_PATH"), paths.join(QLatin1Char(':')));
+#endif
+    process.setProcessEnvironment(environment);
+    process.setProcessChannelMode(QProcess::SeparateChannels);
+    process.start();
+    if (!process.waitForStarted(3000))
+        return QStringLiteral("Cannot start %1: %2").arg(QFileInfo(executable).fileName(), process.errorString());
+    process.closeWriteChannel();
+    if (!process.waitForFinished(4000)) {
+        process.kill();
+        process.waitForFinished(1000);
+        return {}; // It stayed alive: the managed-transport startup handshake succeeded.
+    }
+    const QString output = QString::fromUtf8(process.readAllStandardError()).trimmed()
+        + QStringLiteral("\n") + QString::fromUtf8(process.readAllStandardOutput()).trimmed();
+    if (process.exitCode() == 0) return {};
+    return QStringLiteral("%1 exited with status %2: %3")
+        .arg(QFileInfo(executable).fileName()).arg(process.exitCode())
+        .arg(output.trimmed().isEmpty() ? QStringLiteral("no diagnostic output") : output.trimmed());
 }
 
 } // namespace
@@ -3078,6 +3125,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
                 if (QFileInfo(candidate).isExecutable()) { lyrebirdPath = candidate; break; }
             }
         }
+        if (!lyrebirdPath.isEmpty()) managedTransportPlugins.insert(QStringLiteral("lyrebird"), lyrebirdPath);
         for (const QString& protocol : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
                                         QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
             if (!lyrebirdPath.isEmpty()) managedTransportPlugins.insert(protocol, lyrebirdPath);
@@ -3117,6 +3165,25 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         if (!torConfig.ok) {
             emit operationCompleted(false, QStringLiteral("Unable to build Tor configuration: %1").arg(torConfig.error));
             return;
+        }
+        QStringList requiredLyrebirdProtocols;
+        for (QString bridge : TorConfigBuilder::bridgeLines(instance.optionsJson)) {
+            QString protocol = bridge.section(QLatin1Char(' '), 0, 0).toLower();
+            if (protocol == QStringLiteral("meek-azure")) protocol = QStringLiteral("meek_lite");
+            if (protocol == QStringLiteral("obfs4") || protocol == QStringLiteral("snowflake")
+                || protocol == QStringLiteral("webtunnel") || protocol == QStringLiteral("meek_lite"))
+                if (!requiredLyrebirdProtocols.contains(protocol)) requiredLyrebirdProtocols.append(protocol);
+        }
+        if (!requiredLyrebirdProtocols.isEmpty()) {
+            const QString lyrebirdPath = managedTransportPlugins.value(QStringLiteral("lyrebird")).toString();
+            const QString preflightError = preflightTorManagedTransport(lyrebirdPath,
+                requiredLyrebirdProtocols.join(QLatin1Char(',')), torBundleDirectory.absolutePath(),
+                QDir(instanceDirectory).filePath(QStringLiteral("pt-state")));
+            if (!preflightError.isEmpty()) {
+                appendCoreLog(instanceId, QStringLiteral("Pluggable transport preflight failed: ") + preflightError, true);
+                emit operationCompleted(false, QStringLiteral("Tor transport cannot start: %1").arg(preflightError));
+                return;
+            }
         }
         for (const QString& warning : torConfig.warnings) {
             appendCoreLog(instanceId, QStringLiteral("warning: ") + warning, true);
