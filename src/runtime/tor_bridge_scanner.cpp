@@ -170,7 +170,7 @@ void TorBridgeScanner::cancel() {
 
 void TorBridgeScanner::startNext() {
     if (!scanning_) return;
-    constexpr int maxConcurrent = 8;
+    constexpr int maxConcurrent = 20;
     while (!pending_.isEmpty() && activeProbes_.size() < maxConcurrent) {
         const Probe probe = pending_.dequeue();
         auto* socket = new QSslSocket(this);
@@ -213,25 +213,21 @@ void TorBridgeScanner::startNext() {
             if (!activeProbes_.contains(socket) || !activeProbes_.value(socket).webTunnel) return;
             responseBuffers_[socket].append(socket->readAll());
             if (!responseBuffers_.value(socket).contains(QByteArrayLiteral("\r\n\r\n"))) return;
-            const Probe probe = activeProbes_.value(socket);
             const QString response = QString::fromLatin1(responseBuffers_.value(socket));
+            // Match OnionHop's scanner: the WebTunnel endpoint is considered live when
+            // the exact URL path completes a WebSocket 101 upgrade. Do not reject it
+            // solely because a CDN presents a non-standard Sec-WebSocket-Accept header.
             const bool switchingProtocols = response.startsWith(QStringLiteral("HTTP/1.1 101"))
                 || response.startsWith(QStringLiteral("HTTP/1.0 101"));
-            const QRegularExpression acceptPattern(QStringLiteral("(?:^|\\r\\n)Sec-WebSocket-Accept:\\s*([^\\r\\n]+)"),
-                QRegularExpression::CaseInsensitiveOption);
-            const auto match = acceptPattern.match(response);
-            const bool acceptMatches = match.hasMatch()
-                && match.captured(1).trimmed() == probe.expectedWebSocketAccept;
-            completeProbe(socket, switchingProtocols && acceptMatches,
-                switchingProtocols && acceptMatches
+            completeProbe(socket, switchingProtocols,
+                switchingProtocols
                     ? QStringLiteral("WebTunnel WebSocket upgrade verified")
-                    : QStringLiteral("WebTunnel WebSocket upgrade was rejected"));
+                    : QStringLiteral("WebTunnel endpoint did not return HTTP 101"));
         });
-        connect(socket, &QSslSocket::sslErrors, this, [this, socket](const QList<QSslError>& errors) {
-            if (!activeProbes_.contains(socket)) return;
-            const QString detail = errors.isEmpty() ? QStringLiteral("TLS certificate validation failed")
-                : errors.first().errorString();
-            completeProbe(socket, false, QStringLiteral("WebTunnel TLS failed: %1").arg(detail));
+        connect(socket, &QSslSocket::sslErrors, this, [socket](const QList<QSslError>&) {
+            // This is a reachability preflight, not certificate identity validation.
+            // OnionHop accepts the front's certificate for the same WebSocket probe.
+            socket->ignoreSslErrors();
         });
         connect(socket, &QSslSocket::errorOccurred, this, [this, socket](QAbstractSocket::SocketError) {
             if (!activeProbes_.contains(socket)) return;
@@ -243,7 +239,7 @@ void TorBridgeScanner::startNext() {
             timeout->start(7000);
         } else {
             socket->connectToHost(probe.host, probe.port);
-            timeout->start(2500);
+            timeout->start(5000);
         }
     }
 
