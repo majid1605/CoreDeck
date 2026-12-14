@@ -144,7 +144,9 @@ void TorBridgeScanner::scan(const QStringList& bridgeLines) {
                 {QStringLiteral("host"), probe.host},
                 {QStringLiteral("port"), probe.port},
                 {QStringLiteral("reachable"), false},
+                {QStringLiteral("tested"), true},
                 {QStringLiteral("latencyMs"), QVariant()},
+                {QStringLiteral("testMethod"), QStringLiteral("Parse / validation")},
                 {QStringLiteral("status"), error}
             });
         }
@@ -273,7 +275,10 @@ void TorBridgeScanner::completeProbe(QSslSocket* socket, bool reachable, const Q
         {QStringLiteral("host"), probe.host},
         {QStringLiteral("port"), probe.port},
         {QStringLiteral("reachable"), reachable},
+        {QStringLiteral("tested"), true},
         {QStringLiteral("latencyMs"), elapsed},
+        {QStringLiteral("testMethod"), probe.webTunnel ? QStringLiteral("TLS + WebSocket")
+            : (probe.fronted ? QStringLiteral("Front TCP") : QStringLiteral("Bridge TCP"))},
         {QStringLiteral("status"), status}
     });
     emit progressChanged(completed_, total_);
