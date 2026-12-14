@@ -153,6 +153,29 @@ private slots:
         QVERIFY(result.torrc.contains(QStringLiteral("-registerURL https://registration.refraction.network/api")));
     }
 
+    void appliesExitNodeAndStrictNodePolicy() {
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19072;
+        instance.httpPort = 19073;
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("exitNodes"), QStringLiteral("{de},{nl}")},
+            {QStringLiteral("strictNodes"), true}
+        }).toJson(QJsonDocument::Compact));
+        auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.torrc.contains(QStringLiteral("ExitNodes {de},{nl}")));
+        QVERIFY(result.torrc.contains(QStringLiteral("StrictNodes 1")));
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("exitNodes"), QStringLiteral("{de}")},
+            {QStringLiteral("strictNodes"), false}
+        }).toJson(QJsonDocument::Compact));
+        result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.torrc.contains(QStringLiteral("ExitNodes {de}")));
+        QVERIFY(!result.torrc.contains(QStringLiteral("StrictNodes")));
+    }
+
     void rejectsMalformedOptionsAndUnsafeBridgeLines() {
         Instance instance;
         instance.coreType = CoreType::Tor;

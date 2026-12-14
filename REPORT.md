@@ -1113,3 +1113,39 @@ These are newly recorded requirements, not claims that the feature is already im
 - The bridge-driven selection fix remains: only protocols used by actual configured Bridge lines are emitted. This avoids launching unused PT methods for an obfs4-only Bridge set.
 - App version advanced to 0.1.6. Regression test verifies the official split directive layout.
 - This correction supersedes the earlier Snowflake-executable statements in this report.
+
+
+## 2026-12-14 — Tor implementation stages 2–7
+
+### User's latest runtime evidence (retained as an open issue)
+The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new control connection opened from 127.0.0.1, then the managed proxy at `~/.local/share/CoreDeck/CoreDeck/cores/tor/pluggable_transports/lyrebird` exited with status code 1 (PIDs 670574, 670575, 670625, 670626). This remains an unresolved Stage 1 runtime acceptance issue; it is not being described as fixed by the work below.
+
+### Stage 2 — Parallel, non-blocking bridge scanner
+- Scanner remains event-driven with QSslSocket/QTimer (no blocking network waits on the UI thread), 20 concurrent probes, bounded per-probe timeouts and cancellation.
+- Added deterministic Smart Connect candidate ordering helper: reachable fixed-endpoint transports are sorted by measured latency; fronted/broker transports retain source order because front TCP timing is not bridge latency; untested and failed entries remain later failover candidates; duplicates are removed.
+- Added local-only test injection controls to exercise real asynchronous sockets without probing public endpoints in CI. Production default continues rejecting loopback, wildcard and documentation-only endpoints.
+- Added regression coverage for non-blocking scheduling, 20-probe concurrency cap, TLS timeout/cancellation and Smart Connect candidate ordering.
+
+### Stage 3 — Independent Tor navigation
+- Sidebar now exposes Tor Overview and Bridge Scanner as distinct Tor submenu destinations. Tor remains a standalone service, not an Instance.
+- Tor Service view switches between Overview and Bridge Scanner without duplicating service state.
+
+### Stage 4 — Central Logs with Tor filter
+- Central Logs now has CoreDeck events, Tor Service and per-Instance sources, with live refresh, level/text filters, pause, clear and export.
+- Removed the duplicate inline Tor log panel from the Tor overview/scanner page.
+
+### Stage 5 — Bridge Scanner table and accordion
+- Bridge scanner source controls, candidate list and results are independently collapsible sections.
+- Results now have a fixed header and a bounded internal scrolling list, compact selection checkboxes, per-row details expansion, transport, endpoint, latency, last result/method, source and status.
+- Fetch continues to trigger scanning automatically; every candidate still receives a tested result or an explicit cancellation/missing-result diagnostic.
+
+### Stage 6 — Smart Connect and Exit Node
+- Smart Connect now orders candidates using the scanner's tested/reachable state without treating front/broker TCP latency as bridge latency; backend bootstrap failover remains sequential and accepts only actual Tor bootstrap success.
+- ExitNodes/StrictNodes remain generated in torrc; added regression coverage for both strict and non-strict policies.
+- Exit-node selection is a Tor relay preference, not a guarantee that the selected country has an available exit relay.
+
+### Stage 7 — Automated validation
+- App version advanced to 0.1.7.
+- GitHub Actions for previous HEAD `42afb679af81acec1ba1e8291d46848ce3cb8fd1`: Linux CI, Linux portable build/test and Windows portable build/test completed successfully; Windows CI was still running when this entry was drafted.
+- New scanner and exit-node tests are committed below; new HEAD CI must complete before this stage is marked green.
+- CI cannot verify a live bridge or Tor bootstrap; that remains a separate runtime acceptance check.
