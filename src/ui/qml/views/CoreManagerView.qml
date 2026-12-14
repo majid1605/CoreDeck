@@ -95,32 +95,60 @@ ColumnLayout {
         }
         Label {
             Layout.fillWidth: true; wrapMode: Text.Wrap
-            text: "The official Expert Bundle supplies Tor, its matching runtime dependencies and all transport binaries included for this platform. Checkboxes control which installed transports Tor may use; custom executable paths are saved automatically."
+            text: "The Tor bundle's pluggable_transports folder is detected beside the selected tor executable. Choose Lyrebird once for obfs4, Snowflake, WebTunnel and meek_lite; Conjure and DNSTT paths are configured separately."
             color: Theme.textMuted
         }
-        Repeater {
-            model: ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
-            delegate: RowLayout {
-                required property string modelData
-                CheckBox {
-                    text: modelData === "meek_lite" ? "meek_lite" : modelData
+        RowLayout {
+            Label { text: "Lyrebird"; font.bold: true; Layout.preferredWidth: 105 }
+            Label {
+                Layout.fillWidth: true; elide: Text.ElideMiddle
+                text: (view.status.torTransports || ({})).lyrebird || "Not installed"
+                color: (view.status.torTransports || ({})).lyrebird ? Theme.success : Theme.warning
+            }
+            ActionButton {
+                text: "Choose Lyrebird"
+                onClicked: { view.transportPick = "lyrebird"; transportPicker.open() }
+            }
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 12
+            Repeater {
+                model: ["obfs4", "snowflake", "webtunnel", "meek_lite"]
+                delegate: CheckBox {
+                    required property string modelData
+                    text: modelData
                     checked: view.selectedTransports.indexOf(modelData) >= 0
                     onToggled: view.saveTransportSelection(modelData, checked)
                 }
+            }
+        }
+        Repeater {
+            model: [
+                { key: "conjure", label: "Conjure", file: "conjure-client" },
+                { key: "dnstt", label: "DNSTT", file: "dnstt-client" }
+            ]
+            delegate: RowLayout {
+                required property var modelData
+                Label { text: modelData.label; font.bold: true; Layout.preferredWidth: 105 }
+                CheckBox {
+                    text: "Enabled"
+                    checked: view.selectedTransports.indexOf(modelData.key) >= 0
+                    onToggled: view.saveTransportSelection(modelData.key, checked)
+                }
                 Label {
-                    Layout.fillWidth: true
-                    elide: Text.ElideMiddle
-                    text: (view.status.torTransports || ({}))[modelData] || "Not installed"
-                    color: (view.status.torTransports || ({}))[modelData] ? Theme.success : Theme.warning
+                    Layout.fillWidth: true; elide: Text.ElideMiddle
+                    text: (view.status.torTransports || ({}))[modelData.key] || "Not installed"
+                    color: (view.status.torTransports || ({}))[modelData.key] ? Theme.success : Theme.warning
                 }
                 ActionButton {
-                    text: "Choose path"
-                    onClicked: { view.transportPick = modelData; transportPicker.open() }
+                    text: "Choose " + modelData.file
+                    onClicked: { view.transportPick = modelData.key; transportPicker.open() }
                 }
             }
         }
         Label {
-            text: "Some protocols share the official lyrebird executable (obfs4, Snowflake, WebTunnel and meek_lite). The same saved executable path can serve more than one protocol."
+            text: "Select the Lyrebird executable once for obfs4, Snowflake, WebTunnel and meek_lite. Conjure and DNSTT use separate executables and separate paths."
             color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true
         }
     }
