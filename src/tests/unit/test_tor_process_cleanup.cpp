@@ -14,9 +14,8 @@ class TorProcessCleanupTests final : public QObject {
     Q_OBJECT
 private slots:
     void terminatesOnlyTheExactManagedExecutable() {
-        const QStringList arguments = QCoreApplication::arguments();
-        QVERIFY2(arguments.size() >= 2, "Process fixture path was not supplied by CTest.");
-        const QString fixture = QFileInfo(arguments.at(1)).absoluteFilePath();
+        const QString fixture = qEnvironmentVariable("COREDECK_PROCESS_FIXTURE");
+        QVERIFY2(!fixture.isEmpty(), "Process fixture path was not supplied by CTest.");
         QVERIFY(QFileInfo(fixture).isExecutable());
 
         QTemporaryDir otherDirectory;

@@ -19,7 +19,10 @@ target_link_libraries(coredeck_process_fixture PRIVATE Qt6::Core)
 qt_add_executable(test_tor_process_cleanup unit/test_tor_process_cleanup.cpp)
 target_link_libraries(test_tor_process_cleanup PRIVATE coredeck_domain Qt6::Test)
 add_dependencies(test_tor_process_cleanup coredeck_process_fixture)
-add_test(NAME tor_process_cleanup COMMAND test_tor_process_cleanup "$<TARGET_FILE:coredeck_process_fixture>")
+add_test(NAME tor_process_cleanup
+    COMMAND ${CMAKE_COMMAND} -E env
+        "COREDECK_PROCESS_FIXTURE=$<TARGET_FILE:coredeck_process_fixture>"
+        "$<TARGET_FILE:test_tor_process_cleanup>")
 
 qt_add_executable(test_core_process_manager unit/test_core_process_manager.cpp)
 target_link_libraries(test_core_process_manager PRIVATE coredeck_domain Qt6::Test)

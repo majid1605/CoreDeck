@@ -1202,3 +1202,10 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - The existing CoreProcessManager test source had not been registered in CTest, so the new Tor bundle PATH/LD_LIBRARY_PATH regression test was not actually executed. Added the test target and wired the process fixture path into its environment.
 - The suite now exercises the shared runtime environment builder, independent process lifecycle, graceful stop, duplicate starts, and terminal failure signals on Linux and Windows CI.
 - Application version advanced to 0.1.12.
+
+
+### 2026-12-14 — Fix CTest process fixture invocation and normalized bundle path (0.1.13)
+- CI exposed two test-harness issues: QtTest interpreted the fixture path passed as an argv token as an unknown test name, and the Linux runtime environment builder emitted the bundle root with a trailing `/.` rather than the canonical bundle path.
+- Both process tests now receive the fixture path through `cmake -E env`, and the runtime environment builder inserts a normalized bundle root before its optional library/transport subdirectories.
+- The first CTest run confirmed the Tor config builder and Tor exit-response parser tests passed; the two failing tests were test wiring/path normalization and are corrected here.
+- Application version advanced to 0.1.13.

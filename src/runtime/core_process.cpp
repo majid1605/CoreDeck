@@ -63,11 +63,13 @@ QProcessEnvironment CoreProcess::buildProcessEnvironment(const QString& program)
     environment.insert(QStringLiteral("PATH"), runtimePaths.join(QDir::listSeparator()));
 #else
     QStringList libraryPaths;
-    for (const QString& relative : {QStringLiteral("."), QStringLiteral("lib"),
-                                    QStringLiteral("lib64"), QStringLiteral("lib/x86_64-linux-gnu"),
+    const QString bundlePath = QDir::cleanPath(bundleDirectory.absolutePath());
+    if (QFileInfo(bundlePath).isDir()) libraryPaths.append(bundlePath);
+    for (const QString& relative : {QStringLiteral("lib"), QStringLiteral("lib64"),
+                                    QStringLiteral("lib/x86_64-linux-gnu"),
                                     QStringLiteral("lib/aarch64-linux-gnu"),
                                     QStringLiteral("pluggable_transports")}) {
-        const QString candidate = bundleDirectory.absoluteFilePath(relative);
+        const QString candidate = QDir::cleanPath(bundleDirectory.absoluteFilePath(relative));
         if (QFileInfo(candidate).isDir() && !libraryPaths.contains(candidate))
             libraryPaths.append(candidate);
     }
