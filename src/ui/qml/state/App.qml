@@ -246,7 +246,7 @@ QtObject {
             const every = Math.max(1, Number(fileReader.value("ipCheckMinutes", "5")) || 5) * 60000
             for (const i of app.instancesData.concat(app.torServiceData.id ? [app.torServiceData] : [])) {
                 const info = app.exitInfo[i.id]
-                if (i.running && !(info && info.busy) && (!info || !info.at || Date.now() - info.at.getTime() >= every)) app.checkExit(i.id)
+                if (i.running && (i.core !== "tor" || i.torBootstrapped) && !(info && info.busy) && (!info || !info.at || Date.now() - info.at.getTime() >= every)) app.checkExit(i.id)
             }
         }
     }
