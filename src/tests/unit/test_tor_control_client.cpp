@@ -23,7 +23,9 @@ private:
         QFile portFile(directory.filePath(QStringLiteral("control-port")));
         if (!portFile.open(QIODevice::WriteOnly | QIODevice::Text)) return false;
         portFile.write(QStringLiteral("PORT=127.0.0.1:%1\n").arg(port).toUtf8());
-        portFile.flush();\n        portFile.close();\n        return true;
+        portFile.flush();
+        portFile.close();
+        return true;
     }
 
 private slots:
