@@ -119,6 +119,14 @@ target_include_directories(test_dashboard_layout PRIVATE ${CMAKE_CURRENT_SOURCE_
 target_link_libraries(test_dashboard_layout PRIVATE Qt6::Test)
 add_test(NAME dashboard_layout COMMAND test_dashboard_layout)
 
+qt_add_executable(test_tor_config_builder unit/test_tor_config_builder.cpp)
+target_link_libraries(test_tor_config_builder PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME tor_config_builder COMMAND test_tor_config_builder)
+
+qt_add_executable(test_tor_bridge_scanner unit/test_tor_bridge_scanner.cpp)
+target_link_libraries(test_tor_bridge_scanner PRIVATE coredeck_domain Qt6::Test Qt6::Network)
+add_test(NAME tor_bridge_scanner COMMAND test_tor_bridge_scanner)
+
 # Fixtures and helper executables
 add_executable(coredeck_process_fixture fixtures/process_fixture.cpp)
 target_link_libraries(coredeck_process_fixture PRIVATE Qt6::Core)
