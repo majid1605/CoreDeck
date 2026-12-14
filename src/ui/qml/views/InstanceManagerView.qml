@@ -122,8 +122,7 @@ RowLayout {
         Card {
             id: connCard
             title: "Connection"
-            visible: view.coreName !== "Tor"
-            readonly property var s: view.server
+                        readonly property var s: view.server
             readonly property var chainHops: s && s.hops.length ? s.hops.map(h => view.servers.find(x => x.id === h)).filter(x => x) : []
             Text { text: view.server ? view.server.name + "   " + view.server.proto : "No server selected"; color: Theme.textMain; font.bold: true; font.pixelSize: 15 }
             Text { visible: !!view.server && !view.server.hops.length; color: Theme.textMuted; font.family: "monospace"; text: view.server ? view.server.host + ":" + view.server.port : "" }
@@ -149,7 +148,7 @@ RowLayout {
                 BusyIndicator { visible: running; running: App.isBusy(view.serverId, "tcp") || App.isBusy(view.serverId, "real") || App.isBusy(view.serverId, "speed"); implicitHeight: 22; implicitWidth: 22 }
             }
             RowLayout {
-                ActionButton { visible: view.coreName !== "Tor"; text: "Change Server"; onClicked: picker.open() }
+                ActionButton { text: "Change Server"; onClicked: picker.open() }
                 ServerPicker {
                     id: picker
                     servers: view.servers
@@ -194,13 +193,12 @@ RowLayout {
                 Text { color: Theme.textDim; text: exitCard.e.at ? "Checked " + Qt.formatTime(exitCard.e.at, "hh:mm:ss") : "Not checked yet" }
                 Item { Layout.fillWidth: true }
                 ActionButton { text: "Check now"; enabled: view.inst.running && (true); onClicked: App.checkExit(view.inst.id) }
-                ActionButton { text: "API details…"; enabled: view.inst.running && (view.inst.core !== "Tor" || view.inst.torBootstrapped); onClicked: App.checkWithApi(view.inst.id) }
+                ActionButton { text: "API details…"; enabled: view.inst.running && (true); onClicked: App.checkWithApi(view.inst.id) }
             }
         }
         Card {
             title: "Routing (this instance only)"
-            visible: view.coreName !== "Tor"
-            Switch { text: "LAN / private addresses direct"; checked: view.has("lan"); onToggled: view.preset("lan", checked) }
+                        Switch { text: "LAN / private addresses direct"; checked: view.has("lan"); onToggled: view.preset("lan", checked) }
             Switch { text: ".ir domains direct"; checked: view.has("iran"); onToggled: view.preset("iran", checked) }
             Switch { text: "Block ads (Xray only, needs geosite.dat)"; checked: view.has("ads"); onToggled: view.preset("ads", checked) }
             Repeater {
@@ -238,8 +236,7 @@ RowLayout {
         }
         Card {
             title: "DNS (hosts and servers)"
-            visible: view.coreName !== "Tor"
-            RowLayout {
+                        RowLayout {
                 ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
                 ActionButton { text: "Preset: simple"; onClicked: dns.text = JSON.stringify({ servers: ["1.1.1.1", "8.8.8.8"] }, null, 2) }
             }
@@ -247,8 +244,7 @@ RowLayout {
         }
         Card {
             title: "Inbound, mux and system"
-            visible: view.coreName !== "Tor"
-            Label { text: "Listen address (0.0.0.0 shares with the LAN)" }
+                        Label { text: "Listen address (0.0.0.0 shares with the LAN)" }
             TextField { Layout.fillWidth: true; text: view.o("listen", "127.0.0.1"); onTextEdited: view.put("listen", text) }
             RowLayout {
                 TextField { Layout.fillWidth: true; placeholderText: "Proxy user (optional)"; text: view.o("user", ""); onTextEdited: view.put("user", text) }
@@ -269,7 +265,7 @@ RowLayout {
             }
         }
         RowLayout {
-            ActionButton { visible: view.coreName !== "Tor"; text: "Edit Config File"; onClicked: App.activeView = "config" }
+            ActionButton { text: "Edit Config File"; onClicked: App.activeView = "config" }
             Item { Layout.fillWidth: true }
             ActionButton { text: "Cancel"; onClicked: view.load() }
             ActionButton { text: "Apply"; variant: "primary"; onClicked: view.apply() }
