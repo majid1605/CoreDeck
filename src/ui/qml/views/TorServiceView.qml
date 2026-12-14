@@ -6,9 +6,11 @@ import CoreDeck
 
 ColumnLayout {
     id: view
-    visible: App.activeView === "tor" || App.activeView === "tor-scanner"
+    visible: ["tor", "tor-scanner", "tor-settings"].indexOf(App.activeView) >= 0
     spacing: 14
     readonly property bool scannerView: App.activeView === "tor-scanner"
+    readonly property bool settingsView: App.activeView === "tor-settings"
+    readonly property bool overviewView: App.activeView === "tor"
     property bool sourcePanelExpanded: true
     property bool candidatePanelExpanded: true
     property bool resultsPanelExpanded: true
@@ -208,25 +210,18 @@ ColumnLayout {
         Layout.fillWidth: true
         ColumnLayout {
             Layout.fillWidth: true
-            Text { text: view.scannerView ? "Tor · Bridge Scanner" : "Tor Service"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
-            Text { text: view.scannerView ? "Fetch, test and select bridge candidates. A reachability probe is not a Tor bootstrap test." : "A standalone Tor proxy service. It is not an Instance and can be selected as a SOCKS upstream in any Profile or Chain."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Text { text: view.scannerView ? "Tor · Bridge Scanner" : (view.settingsView ? "Tor · Service Settings" : "Tor Service"); color: Theme.textMain; font.pixelSize: 22; font.bold: true }
+            Text { text: view.scannerView ? "Fetch, test and select bridge candidates. A reachability probe is not a Tor bootstrap test." : (view.settingsView ? "Configure Tor proxy ports, automatic startup and exit-node policy." : "A standalone Tor proxy service, independent from Instances and available as a SOCKS upstream in Profiles and Chains."); color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
         }
         ActionButton { visible: !view.service.enabled && !view.scannerView; text: "Enable Tor"; variant: "primary"; onClicked: view.ensureService() }
         ActionButton { visible: view.service.enabled; text: view.service.running ? "■ Stop" : "▶ Start"; variant: "primary"; onClicked: view.service.running ? App.stopTorService() : App.startTorService() }
         ActionButton { visible: view.service.enabled && !view.scannerView; text: "New Identity"; enabled: view.service.running && view.service.torBootstrapped; onClicked: { view.identityStatus = "Requesting new identity…"; coreDeck.requestTorNewIdentityFromUi(view.service.id) } }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        visible: view.service.enabled
-        ActionButton { text: "Overview"; variant: !view.scannerView ? "primary" : "secondary"; onClicked: App.activeView = "tor" }
-        ActionButton { text: "Bridge Scanner"; variant: view.scannerView ? "primary" : "secondary"; onClicked: App.activeView = "tor-scanner" }
-    }
-
     Card {
         Layout.fillWidth: true
         title: "Connection status"
-        visible: view.service.enabled && !view.scannerView
+        visible: view.service.enabled && view.overviewView
         RowLayout {
             Text {
                 text: !view.service.running ? "Stopped" : (view.service.torBootstrapped ? "Connected · 100%" : "Bootstrapping · " + view.service.torBootstrapPercent + "%")
@@ -269,7 +264,7 @@ ColumnLayout {
     Card {
         Layout.fillWidth: true
         title: "Tor service settings"
-        visible: view.service.enabled && !view.scannerView
+        visible: view.service.enabled && view.settingsView
         GridLayout {
             columns: 2
             Layout.fillWidth: true
@@ -285,16 +280,16 @@ ColumnLayout {
         RowLayout {
             ActionButton { text: "Save Tor settings"; variant: "primary"; onClicked: view.save() }
             Label { text: "Stop Tor before changing proxy ports."; color: Theme.textMuted }
-            ActionButton { text: "Manage cores & transports"; onClicked: App.activeView = "cores" }
+            ActionButton { text: "Manage Tor core & transports"; onClicked: App.activeView = "tor-transports" }
         }
     }
     Card {
         Layout.fillWidth: true
         title: "Tor service"
         visible: !view.service.enabled && !view.scannerView
-        Text { text: "Create the standalone Tor service first. Core and transport downloads are managed separately in Core."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+        Text { text: "Create the standalone Tor service first. Runtime files and transports are managed in the Tor submenu."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
         ActionButton { text: "Create Tor service"; variant: "primary"; onClicked: view.ensureService() }
-        ActionButton { text: "Open Core manager"; onClicked: App.activeView = "cores" }
+        ActionButton { text: "Open Tor Core & Transports"; onClicked: App.activeView = "tor-transports" }
     }
 
     Card {
@@ -317,7 +312,7 @@ ColumnLayout {
         }
         RowLayout {
             ActionButton { text: "Official bridge guide"; onClicked: Qt.openUrlExternally("https://support.torproject.org/little-t-tor/circumvention/using-bridges/") }
-            ActionButton { text: "Manage Tor core & transports"; onClicked: App.activeView = "cores" }
+            ActionButton { text: "Manage Tor core & transports"; onClicked: App.activeView = "tor-transports" }
         }
         Label { text: "Transport filter — select one or more technologies to scan"; color: Theme.textMuted }
         Flow {
