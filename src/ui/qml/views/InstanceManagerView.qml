@@ -63,7 +63,7 @@ RowLayout {
         function onTorBridgeScanProgress(completed, total) { view.bridgeScanStatus = "Scanned " + completed + " / " + total }
         function onTorBridgeScanFinished(reachable, total, cancelled) { view.bridgeScanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " TCP reachable" }
         function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
-        function onTorIdentityFinished(success, message) { view.torIdentityStatus = message }
+        function onTorIdentityFinished(instanceId, success, message) { if (instanceId === view.inst.id) view.torIdentityStatus = message }
         function onTorBridgeSourceFetched(lines, source, error) {
             if (lines.length) {
                 torBridges.text = lines.join("\n")
