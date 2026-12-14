@@ -2138,6 +2138,8 @@ void ApplicationController::onCoreProcessError(const QUuid& instanceId, const QS
     appendCoreLog(instanceId, QStringLiteral("error: ") + error);
     emit logMessage(QString("Core error [%1]: %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), error), 2);
     stopDependentInstances(instanceId);
+    if (torSmartConnectCandidates_.contains(instanceId))
+        return; // Smart Connect advances to the next candidate after process exit.
 
     // Crash recovery
     int attempts = crashRestartAttempts_.value(instanceId, 0);
@@ -2987,6 +2989,12 @@ void ApplicationController::smartConnectTorFromUi(const QString& instanceId, con
         coreProcessManager_->stop(id);
     } else {
         startInstanceCore(id);
+        if (!coreProcessManager_->find(id)) {
+            torSmartConnectCandidates_.remove(id);
+            torSmartConnectIndex_.remove(id);
+            emit torSmartConnectFinished(instanceId, false, QStringLiteral("Tor could not start with the selected bridge configuration."));
+            return;
+        }
         armTorSmartConnectAttempt(id);
     }
     emitUiDataChanged();
@@ -3066,6 +3074,13 @@ void ApplicationController::advanceTorSmartConnect(const QUuid& instanceId) {
         coreProcessManager_->stop(instanceId);
     } else {
         startInstanceCore(instanceId);
+        if (!coreProcessManager_->find(instanceId)) {
+            torSmartConnectCandidates_.remove(instanceId);
+            torSmartConnectIndex_.remove(instanceId);
+            emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), false,
+                QStringLiteral("Tor could not start with the next bridge configuration."));
+            return;
+        }
         armTorSmartConnectAttempt(instanceId);
     }
 }
