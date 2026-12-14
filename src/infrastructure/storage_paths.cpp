@@ -60,4 +60,10 @@ QString StoragePaths::instanceDirectory(const QUuid& instanceId) {
     return path;
 }
 
+QString StoragePaths::torServiceDirectory() {
+    const QString path = QDir(dataDirectory()).filePath(QStringLiteral("tor"));
+    QDir().mkpath(path);
+    return path;
+}
+
 } // namespace coredeck
