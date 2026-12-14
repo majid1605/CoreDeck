@@ -71,7 +71,7 @@ ColumnLayout {
             : r)
         selectedBridgeLines = ({})
         scanStatus = "Scanning " + lines.length + " bridges…"
-        coreDeck.scanTorBridges(lines)
+        coreDeck.scanTorBridgesFromUi(lines.join("\n"))
     }
 
     function readOptions() {
