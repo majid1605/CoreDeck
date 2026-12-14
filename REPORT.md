@@ -1059,3 +1059,17 @@ The latest commit changes migration behavior to fail closed when moving the lega
 - Verify a dependent Xray/sing-box Instance and multi-hop Chain through Tor; confirm upstream-first start and dependent shutdown/blocking with no direct fallback.
 - Manually inspect the authoritative QML redesign against all supplied artboards/HTML references, including menu anchoring, context menus, RTL, dark/light themes, and responsive states. CI smoke tests are not visual acceptance.
 - Re-run the complete CTest suite and portable launcher locally after pulling HEAD; preserve any existing local user data during migration.
+
+
+## 2026-12-14 — Resource ceiling and Tor bridge UX requirements
+
+The user set a hard build-memory ceiling of **4 GiB**. All future documented build commands must use one compile job, low CPU/I/O priority, and a hard `MemoryMax=4G` where the user systemd memory controller is available. Do not recommend `--parallel` without an explicit value or any memory limit above 4 GiB.
+
+Tor must remain optional and user-managed: CoreDeck must explain where to obtain the Tor daemon and pluggable-transport executables, offer system-installed and manually selected paths, and must not silently bundle or download them. Official acquisition references:
+- Tor Project download / Tor Expert Bundle: https://www.torproject.org/download/tor/
+- Official bridge and pluggable transport guide: https://support.torproject.org/little-t-tor/circumvention/using-bridges/
+- Arch Linux users can install the official repository package with `sudo pacman -S tor`; the Tor Expert Bundle supplies transport binaries (including lyrebird for obfs4/Snowflake/WebTunnel support as documented by Tor Project).
+
+The Bridge Manager acceptance target is a selectable table with transport type, endpoint, last test status, latency, test method and timestamp. It must support multi-select, select-all within the active filter, adding multiple selected bridges in one action, transport-specific scan (including multi-transport selection), status filters, latency sorting, progress and cancellation. Latency must not be mislabeled: use TCP connection/handshake timing where meaningful and real Tor connection/bootstrap timing when available; ICMP alone is not a reliable bridge-health metric. Unknown measurements show N/A. Scanning concurrency/timeouts must be bounded.
+
+These are newly recorded requirements, not claims that the feature is already implemented. Implementation and acceptance tests remain outstanding until verified in source and runtime.
