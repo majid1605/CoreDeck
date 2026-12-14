@@ -37,8 +37,47 @@ private slots:
         QVERIFY2(result.ok, qPrintable(result.error));
         QVERIFY(result.torrc.contains("UseBridges 1"));
         QVERIFY(result.torrc.contains("Bridge obfs4 192.0.2.10:443 FINGERPRINT cert=abc"));
-        QVERIFY(result.torrc.contains("ClientTransportPlugin obfs4 exec"));
-        QVERIFY(result.torrc.contains(QDir::fromNativeSeparators(QCoreApplication::applicationFilePath())));
+        const QString executable = QDir::fromNativeSeparators(QCoreApplication::applicationFilePath());
+        QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec ") + executable));
+        QVERIFY(!result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec \"")));
+        QVERIFY(result.torrc.contains(executable));
+    }
+
+    void normalizesWhitespaceInTransportExecutablePaths() {
+        QTemporaryDir sourceDirectory(QDir::tempPath() + QStringLiteral("/CoreDeck PT source-XXXXXX"));
+        QVERIFY(sourceDirectory.isValid());
+#ifdef Q_OS_WIN
+        const QString sourcePath = sourceDirectory.filePath(QStringLiteral("lyrebird.exe"));
+#else
+        const QString sourcePath = sourceDirectory.filePath(QStringLiteral("lyrebird"));
+#endif
+        QVERIFY(QFile::copy(QCoreApplication::applicationFilePath(), sourcePath));
+#ifndef Q_OS_WIN
+        QVERIFY(QFile::setPermissions(sourcePath, QFile::permissions(sourcePath)
+            | QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther));
+#endif
+        QString error;
+        const QString token = TorConfigBuilder::transportExecutablePathToken(sourcePath, &error);
+        QVERIFY2(!token.isEmpty(), qPrintable(error));
+        QVERIFY(!token.contains(QRegularExpression(QStringLiteral("\\s"))));
+        QVERIFY(!token.contains(QLatin1Char('"')));
+        QVERIFY(QFileInfo(token).isFile());
+        QVERIFY(QFileInfo(token).isExecutable());
+
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19074;
+        instance.httpPort = 19075;
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("bridges"), QJsonArray{QStringLiteral("obfs4 192.0.2.10:443 FINGERPRINT cert=abc")}},
+            {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("lyrebird"), sourcePath}}}
+        }).toJson(QJsonDocument::Compact));
+        const QString dataDirectory = sourceDirectory.filePath(QStringLiteral("tor data"));
+        const auto result = TorConfigBuilder().build(instance, dataDirectory, sourceDirectory.filePath(QStringLiteral("control port")));
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec ") + token));
+        QVERIFY(!result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec \"")));
+        QVERIFY(result.torrc.contains(QStringLiteral("DataDirectory \"") + QDir::fromNativeSeparators(dataDirectory)));
     }
 
     void honorsEnabledTransportSelection() {

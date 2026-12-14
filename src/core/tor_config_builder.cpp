@@ -1,7 +1,9 @@
 #include "core/tor_config_builder.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -25,7 +27,77 @@ bool safeDirectiveValue(const QString& value) {
         && !value.contains(QChar::Null);
 }
 
+bool hasWhitespace(const QString& value) {
+    return std::any_of(value.cbegin(), value.cend(), [](QChar c) { return c.isSpace(); });
+}
+
+QString makeTransportExecToken(const QString& executable, QString* error) {
+    const QFileInfo sourceInfo(executable);
+    if (!sourceInfo.isFile() || !sourceInfo.isExecutable()) {
+        if (error) *error = QStringLiteral("Transport executable does not exist or is not executable: %1").arg(executable);
+        return {};
+    }
+    const QString source = sourceInfo.canonicalFilePath().isEmpty()
+        ? sourceInfo.absoluteFilePath() : sourceInfo.canonicalFilePath();
+    if (!hasWhitespace(source)) return source;
+
+    QStringList candidates;
+#ifdef Q_OS_WIN
+    candidates << qEnvironmentVariable("PUBLIC") << qEnvironmentVariable("ProgramData")
+               << QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+               << QDir::tempPath();
+#else
+    candidates << QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
+               << qEnvironmentVariable("XDG_CACHE_HOME")
+               << QDir::homePath() + QStringLiteral("/.cache")
+               << QDir::tempPath() << QStringLiteral("/tmp") << QStringLiteral("/var/tmp");
+#endif
+    const QByteArray hash = QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex().left(12);
+    QString name = sourceInfo.fileName();
+    const int dot = name.lastIndexOf(QLatin1Char('.'));
+    if (dot > 0) name.insert(dot, QLatin1Char('-') + QString::fromLatin1(hash));
+    else name += QLatin1Char('-') + QString::fromLatin1(hash);
+
+    for (QString base : candidates) {
+        base = QDir::cleanPath(base.trimmed());
+        if (base.isEmpty() || hasWhitespace(base)) continue;
+        const QString directory = QDir(base).filePath(QStringLiteral("coredeck-pt/%1").arg(QString::fromLatin1(hash)));
+        if (hasWhitespace(directory) || !QDir().mkpath(directory)) continue;
+#ifndef Q_OS_WIN
+        QFile::setPermissions(QFileInfo(directory).absolutePath(),
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        QFile::setPermissions(directory,
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+#endif
+        const QString destination = QDir(directory).filePath(name);
+        if (hasWhitespace(destination)) continue;
+#ifndef Q_OS_WIN
+        const QFileInfo existing(destination);
+        if (existing.isSymLink() && existing.symLinkTarget() == source) return destination;
+        if (QFileInfo::exists(destination) && !QFile::remove(destination)) continue;
+        if (QFile::link(source, destination)) return destination;
+#endif
+        const QFileInfo cached(destination);
+        if (cached.exists() && cached.size() == sourceInfo.size()
+            && cached.lastModified() == sourceInfo.lastModified()) return destination;
+        if (QFileInfo::exists(destination) && !QFile::remove(destination)) continue;
+        if (!QFile::copy(source, destination)) continue;
+#ifndef Q_OS_WIN
+        QFile::setPermissions(destination, sourceInfo.permissions()
+            | QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther);
+#endif
+        if (QFileInfo(destination).isExecutable()) return destination;
+    }
+    if (error) *error = QStringLiteral("Tor requires a whitespace-free ClientTransportPlugin exec path; CoreDeck could not create one for %1.").arg(source);
+    return {};
+}
+
 } // namespace
+
+QString TorConfigBuilder::transportExecutablePathToken(const QString& executable, QString* error) {
+    if (error) error->clear();
+    return makeTransportExecToken(executable, error);
+}
 
 QStringList TorConfigBuilder::bridgeLines(const QString& optionsJson, QString* error) {
     if (error) error->clear();
@@ -134,9 +206,6 @@ TorConfigBuildResult TorConfigBuilder::build(
         QStringLiteral("obfs4"), QStringLiteral("webtunnel"), QStringLiteral("meek_lite")
     };
     for (const QString& transport : transports) {
-        // Only register PTs referenced by an actual Bridge line. Registering
-        // every enabled transport launches unrelated helpers that may not be
-        // installed in the imported bundle.
         if (!requiredTransports.contains(transport)) continue;
         if (transportSelectionConfigured && !enabledTransports.contains(transport))
             return {false, {}, QStringLiteral("Bridge transport %1 is disabled in Core settings. Enable it in the Core manager first.").arg(transport), {}};
@@ -155,32 +224,27 @@ TorConfigBuildResult TorConfigBuilder::build(
             return {false, {}, QStringLiteral("Configured %1 transport executable does not exist or is not executable: %2")
                 .arg(transport, executable), {}};
         }
-        if (executable.isEmpty()) {
-            if (requiredTransports.contains(transport))
-                return {false, {}, QStringLiteral("Bridge transport %1 requires its pluggable transport executable. Install it or set its path in Tor settings.")
-                    .arg(transport), {}};
-            continue;
-        }
+        if (executable.isEmpty())
+            return {false, {}, QStringLiteral("Bridge transport %1 requires its pluggable transport executable. Install it or set its path in Tor settings.").arg(transport), {}};
         if (!safeDirectiveValue(executable))
             return {false, {}, QStringLiteral("Transport executable path contains an invalid line break."), {}};
+        QString tokenError;
+        const QString executableToken = transportExecutablePathToken(executable, &tokenError);
+        if (executableToken.isEmpty()) return {false, {}, tokenError, {}};
+
         if (sharedLyrebirdProtocols.contains(transport)) {
-            const QFileInfo executableInfo(executable);
-            QString groupKey = executableInfo.canonicalFilePath();
-            if (groupKey.isEmpty()) groupKey = executableInfo.absoluteFilePath();
-            sharedTransportGroups[groupKey].append(transport);
+            sharedTransportGroups[executableToken].append(transport);
             continue;
         }
-
-        QString directive = QStringLiteral("ClientTransportPlugin %1 exec %2")
-            .arg(transport, torPath(executable));
+        QString directive = QStringLiteral("ClientTransportPlugin %1 exec %2").arg(transport, executableToken);
         if (transport == QStringLiteral("conjure"))
             directive += QStringLiteral(" -registerURL https://registration.refraction.network/api");
         lines.append(directive);
     }
     for (auto it = sharedTransportGroups.cbegin(); it != sharedTransportGroups.cend(); ++it) {
-        if (it.value().isEmpty()) continue;
-        lines.append(QStringLiteral("ClientTransportPlugin %1 exec %2")
-            .arg(it.value().join(QLatin1Char(',')), torPath(it.key())));
+        if (!it.value().isEmpty())
+            lines.append(QStringLiteral("ClientTransportPlugin %1 exec %2")
+                .arg(it.value().join(QLatin1Char(',')), it.key()));
     }
 
     if (!bridges.isEmpty()) {
