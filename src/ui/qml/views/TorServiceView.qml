@@ -146,7 +146,9 @@ ColumnLayout {
                     source: source
                 }))
                 view.selectedBridgeLines = ({})
-                view.selectedTransports = [view.normalizedTransport(view.transport)]
+                view.selectedTransports = view.transport.toLowerCase() === "all"
+                    ? ["obfs4", "webtunnel", "vanilla", "snowflake", "meek_lite", "conjure", "dnstt"]
+                    : [view.normalizedTransport(view.transport)]
                 view.scanStatus = "Loaded " + lines.length + " bridge candidates · " + source + (error ? " · " + error : "")
             } else view.scanStatus = error || "No bridge lines received"
         }
@@ -255,7 +257,7 @@ ColumnLayout {
         visible: view.service.enabled
         Text { text: "Bridge scans are reachability preflight checks. A successful Tor bootstrap is the actual connection test."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
         RowLayout {
-            ComboBox { Layout.fillWidth: true; model: ["obfs4", "snowflake", "webtunnel", "vanilla", "meek-azure", "conjure", "dnstt"]; currentIndex: model.indexOf(view.transport); onActivated: view.transport = currentText }
+            ComboBox { Layout.fillWidth: true; model: ["All", "obfs4", "snowflake", "webtunnel", "vanilla", "meek-azure", "conjure", "dnstt"]; currentIndex: model.indexOf(view.transport); onActivated: view.transport = currentText }
             ComboBox { Layout.fillWidth: true; model: ["Tested & Active", "Fresh (72h)", "Full Archive"]; currentIndex: model.indexOf(view.category); onActivated: view.category = currentText }
             ComboBox { Layout.preferredWidth: 90; model: ["IPv4", "IPv6"]; currentIndex: model.indexOf(view.ipVersion); onActivated: view.ipVersion = currentText }
         }
