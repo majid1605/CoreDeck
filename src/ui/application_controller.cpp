@@ -280,9 +280,12 @@ ApplicationController::ApplicationController(QObject* parent)
     instanceRegistry_ = std::make_unique<InstanceRegistry>();
     coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
     torBridgeScanner_ = std::make_unique<TorBridgeScanner>(this);
+    torBridgeSourceClient_ = std::make_unique<TorBridgeSourceClient>(this);
     connect(torBridgeScanner_.get(), &TorBridgeScanner::progressChanged, this, &ApplicationController::torBridgeScanProgress);
     connect(torBridgeScanner_.get(), &TorBridgeScanner::bridgeResult, this, &ApplicationController::torBridgeResult);
     connect(torBridgeScanner_.get(), &TorBridgeScanner::finished, this, &ApplicationController::torBridgeScanFinished);
+    connect(torBridgeSourceClient_.get(), &TorBridgeSourceClient::sourceFetched, this, &ApplicationController::torBridgeSourceFetched);
+    connect(torBridgeSourceClient_.get(), &TorBridgeSourceClient::progressChanged, this, &ApplicationController::torBridgeSourceProgress);
 
     // Load instances into registry
     auto instances = instanceRepository_->all();
@@ -2823,6 +2826,14 @@ void ApplicationController::scanTorBridges(const QStringList& bridgeLines) {
 
 void ApplicationController::cancelTorBridgeScan() {
     if (torBridgeScanner_) torBridgeScanner_->cancel();
+}
+
+void ApplicationController::fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion) {
+    if (torBridgeSourceClient_) torBridgeSourceClient_->fetch(transport, category, ipVersion);
+}
+
+void ApplicationController::cancelTorBridgeSourceFetch() {
+    if (torBridgeSourceClient_) torBridgeSourceClient_->cancel();
 }
 
 bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
