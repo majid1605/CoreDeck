@@ -2733,6 +2733,13 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
     }
     instanceConfigDirectories_.remove(instanceId);
     torBootstrapPercent_.remove(instanceId);
+    torSocksVerificationScheduled_.remove(instanceId);
+    torSocksVerificationAttempts_.remove(instanceId);
+    torSocksVerificationRequestByInstance_.remove(instanceId);
+    for (auto it = torSocksVerificationRequests_.begin(); it != torSocksVerificationRequests_.end();) {
+        if (it.value() == instanceId) it = torSocksVerificationRequests_.erase(it);
+        else ++it;
+    }
     if (torSmartConnectRestartPending_.remove(instanceId)) {
         QTimer::singleShot(300, this, [this, instanceId] {
             if (!torSmartConnectCandidates_.contains(instanceId)) return;
@@ -3353,10 +3360,15 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         managedTorOptions.insert(QStringLiteral("transportPlugins"), managedTransportPlugins);
 
         QStringList managedExecutablePaths{torExecutable};
-        for (auto it = managedTransportPlugins.begin(); it != managedTransportPlugins.end(); ++it)
-            managedExecutablePaths.append(it.value().toString());
-        const QStringList originalManagedPaths = managedExecutablePaths;
-        for (const QString& path : originalManagedPaths) {
+        QStringList transportExecutablePaths;
+        for (auto it = managedTransportPlugins.begin(); it != managedTransportPlugins.end(); ++it) {
+            const QString path = it.value().toString();
+            if (!path.isEmpty()) {
+                managedExecutablePaths.append(path);
+                transportExecutablePaths.append(path);
+            }
+        }
+        for (const QString& path : transportExecutablePaths) {
             const QString token = TorConfigBuilder::transportExecutablePathToken(path);
             if (!token.isEmpty()) managedExecutablePaths.append(token);
         }
@@ -3448,6 +3460,10 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         torSocksVerificationAttempts_.remove(instanceId);
         torSocksVerificationScheduled_.remove(instanceId);
         torSocksVerificationRequestByInstance_.remove(instanceId);
+        for (auto it = torSocksVerificationRequests_.begin(); it != torSocksVerificationRequests_.end();) {
+            if (it.value() == instanceId) it = torSocksVerificationRequests_.erase(it);
+            else ++it;
+        }
         connect(process, &CoreProcess::stateChanged, this, [this, instanceId](InstanceState state) { onCoreProcessStateChanged(instanceId, state); });
         connect(process, &CoreProcess::logMessage, this, [this, instanceId](const QString& message) { onCoreProcessLog(instanceId, message); });
         connect(process, &CoreProcess::processError, this, [this, instanceId](const QString& error) { onCoreProcessError(instanceId, error); });

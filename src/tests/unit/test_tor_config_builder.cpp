@@ -78,10 +78,10 @@ private slots:
         QVERIFY(result.torrc.contains("UseBridges 1"));
         QVERIFY(result.torrc.contains("Bridge obfs4 192.0.2.10:443 FINGERPRINT cert=abc"));
         const QString executable = QDir::fromNativeSeparators(QCoreApplication::applicationFilePath());
-        QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec ") + executable));
-        QVERIFY(!result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec \"")));
         QString normalizedExecutable = executable;
         normalizedExecutable.replace(QLatin1Char('\\'), QLatin1Char('/'));
+        QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec ") + normalizedExecutable));
+        QVERIFY(!result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec \"")));
         QVERIFY(result.torrc.contains(normalizedExecutable));
     }
 

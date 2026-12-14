@@ -1189,3 +1189,10 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Verification retries up to three times. Failure is logged without exposing bridge lines or credentials.
 - Added a separately tested parser for valid Tor exits, non-Tor responses, invalid IPs and malformed JSON.
 - Application version advanced to 0.1.10.
+
+
+### 2026-12-14 — Tor verification lifecycle and Windows test-path correction (0.1.11)
+- Ensure in-flight SOCKS verification requests are invalidated when Tor stops, restarts, or its service is removed, so a delayed response from an earlier process cannot mark a later Tor process Connected.
+- Restrict whitespace-free transport-token creation to actual PT executables; the Tor daemon itself remains launched directly by QProcess and is not copied into the PT cache.
+- Correct Windows path normalization in the no-quotes regression assertion and include the process image metadata header explicitly in the cleanup test.
+- Application version advanced to 0.1.11.
