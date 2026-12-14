@@ -59,13 +59,8 @@ void TorBridgeSourceClient::fetchNextAggregate() {
     }
     transport_ = aggregateQueue_.takeFirst();
     mirrorIndex_ = 0;
-    const QStringList builtIns = builtInLines(transport_);
-    if (!builtIns.isEmpty()) {
-        aggregateLines_.append(builtIns);
-        aggregateSources_.append(transport_);
-        QTimer::singleShot(0, this, &TorBridgeSourceClient::fetchNextAggregate);
-        return;
-    }
+    // Always fetch the collector's current list. The old built-in lines contain
+    // RFC 5737 documentation IPs; those are placeholders, not probe targets.
     requestMirror();
 }
 
@@ -117,21 +112,20 @@ void TorBridgeSourceClient::fetch(const QString& transport, const QString& categ
 
     if (transport_ == QStringLiteral("all")) {
         aggregateMode_ = true;
+        // These are the transports currently published by the collector.
+        // DNSTT has no feed there; users can still paste DNSTT bridge lines manually.
         aggregateQueue_ = {QStringLiteral("obfs4"), QStringLiteral("webtunnel"), QStringLiteral("vanilla"),
-                           QStringLiteral("snowflake"), QStringLiteral("meek-azure"), QStringLiteral("conjure"),
-                           QStringLiteral("dnstt")};
+                           QStringLiteral("snowflake"), QStringLiteral("meek-azure"), QStringLiteral("conjure")};
         fetchNextAggregate();
         return;
     }
     if (transport_ == QStringLiteral("meek_lite")) transport_ = QStringLiteral("meek-azure");
-    const QStringList builtIns = builtInLines(transport_);
-    if (!builtIns.isEmpty()) {
-        emit sourceFetched(builtIns, QStringLiteral("built-in:") + transport_, {});
-        return;
-    }
-    if (transport_ != QStringLiteral("obfs4") && transport_ != QStringLiteral("webtunnel")
-        && transport_ != QStringLiteral("vanilla")) {
-        emit sourceFetched({}, {}, QStringLiteral("No bridge source is configured for this transport."));
+    static const QSet<QString> supported{
+        QStringLiteral("obfs4"), QStringLiteral("webtunnel"), QStringLiteral("vanilla"),
+        QStringLiteral("snowflake"), QStringLiteral("meek-azure"), QStringLiteral("conjure")
+    };
+    if (!supported.contains(transport_)) {
+        emit sourceFetched({}, {}, QStringLiteral("No live bridge feed is available for this transport. Paste bridge lines manually or choose a supported source."));
         return;
     }
     requestMirror();
