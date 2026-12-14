@@ -74,9 +74,6 @@ ColumnLayout {
         try { options = JSON.parse(service.options || "{}") } catch (e) { options = ({}) }
         bridgeInput.text = (options.bridges || []).join("\n")
         scanHistory = options.bridgeScanHistory || []
-        socks.text = String(service.socksPort || 0)
-        http.text = String(service.httpPort || 0)
-        autoStart.checked = !!service.autoStart
         bridgeResults = options.bridgeTestResults || []
         selectedBridgeLines = ({})
         scanStatus = "Ready"
@@ -90,7 +87,7 @@ ColumnLayout {
         const next = Object.assign({}, options)
         next.bridges = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
         options = next
-        const ok = coreDeck.saveTorServiceSettingsFromUi(Number(socks.text), Number(http.text), autoStart.checked, JSON.stringify(options))
+        const ok = coreDeck.saveTorServiceSettingsFromUi(Number(view.service.socksPort), Number(view.service.httpPort), !!view.service.autoStart, JSON.stringify(options))
         if (ok) App.revision++
     }
     function ensureService() {
@@ -211,25 +208,17 @@ ColumnLayout {
 
     Card {
         Layout.fillWidth: true
-        title: "Tor settings"
+        title: "Tor configuration"
         visible: view.service.enabled
-        GridLayout {
-            columns: 2
-            Label { text: "SOCKS port" }
-            TextField { id: socks; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
-            Label { text: "HTTP port" }
-            TextField { id: http; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
-            Label { text: "Core runtime and transports" }
-            RowLayout {
-                Layout.fillWidth: true
-                Label { text: "Managed in the Cores section"; color: Theme.textMuted; Layout.fillWidth: true }
-                ActionButton { text: "Open Cores"; onClicked: App.activeView = "cores" }
-            }
-        }
-        Switch { id: autoStart; text: "Start Tor automatically with CoreDeck" }
         RowLayout {
-            ActionButton { text: "Save settings"; variant: "primary"; onClicked: view.save() }
-            Text { text: "Stop Tor before changing its proxy ports."; color: Theme.textDim }
+            Layout.fillWidth: true
+            ColumnLayout {
+                Layout.fillWidth: true
+                Text { text: "SOCKS 127.0.0.1:" + view.service.socksPort + " · HTTP 127.0.0.1:" + view.service.httpPort; color: Theme.textMain }
+                Text { text: view.service.autoStart ? "Automatic start enabled" : "Automatic start disabled"; color: Theme.textMuted }
+                Text { text: "Core paths, transport executables, ports and Tor options are configured centrally."; color: Theme.textMuted; wrapMode: Text.Wrap }
+            }
+            ActionButton { text: "Manage in Cores"; variant: "primary"; onClicked: App.activeView = "cores" }
         }
     }
 
