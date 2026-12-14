@@ -65,6 +65,8 @@ target_sources(coredeck_domain PRIVATE
     runtime/core_process_manager.h
     runtime/tor_process_cleanup.cpp
     runtime/tor_process_cleanup.h
+    runtime/tor_exit_check.cpp
+    runtime/tor_exit_check.h
     runtime/latency_probe.cpp
     runtime/latency_probe.h
     runtime/rotating_log.cpp
