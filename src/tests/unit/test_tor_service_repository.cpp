@@ -39,7 +39,7 @@ private slots:
             QVERIFY(query.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name='instances'")));
             QVERIFY(!query.next());
 
-            Instance updated = *loaded;
+            TorService updated = *loaded;
             updated.socksPort = 19060;
             updated.httpPort = 19061;
             updated.autoStart = false;
