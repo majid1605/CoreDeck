@@ -2375,7 +2375,7 @@ QVariantMap ApplicationController::getCoreStatus() const {
 #endif
         )) lyrebirdPath.clear();
     if (lyrebirdPath.isEmpty()) {
-        for (const QString& legacy : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+        for (const QString& legacy : {QStringLiteral("obfs4"),
                                       QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
             lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/") + legacy).toString().trimmed();
             if (!lyrebirdPath.isEmpty()) break;
@@ -2392,9 +2392,11 @@ QVariantMap ApplicationController::getCoreStatus() const {
         }
     }
     torTransports.insert(QStringLiteral("lyrebird"), lyrebirdPath);
-    for (const QString& protocol : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+    for (const QString& protocol : {QStringLiteral("obfs4"),
                                     QStringLiteral("webtunnel"), QStringLiteral("meek_lite")})
         torTransports.insert(protocol, lyrebirdPath);
+    torTransports.insert(QStringLiteral("snowflake"),
+        resolveTransport(QStringLiteral("snowflake"), {QStringLiteral("snowflake-client")}));
     torTransports.insert(QStringLiteral("conjure"), resolveTransport(QStringLiteral("conjure"), {QStringLiteral("conjure-client")}));
     torTransports.insert(QStringLiteral("dnstt"), resolveTransport(QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}));
     status["torTransports"] = torTransports;
