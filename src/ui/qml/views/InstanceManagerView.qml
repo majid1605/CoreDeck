@@ -74,6 +74,7 @@ RowLayout {
         }
         function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
         function onTorIdentityFinished(instanceId, success, message) { if (instanceId === view.inst.id) view.torIdentityStatus = message }
+        function onTorSmartConnectFinished(instanceId, success, message) { if (instanceId === view.inst.id) view.torIdentityStatus = message }
         function onTorBridgeSourceFetched(lines, source, error) {
             if (lines.length) {
                 torBridges.text = lines.join("\n")
@@ -232,6 +233,22 @@ RowLayout {
         Card {
             visible: view.coreName === "Tor"
                    RowLayout {
+                ActionButton {
+                    text: "Smart Connect"
+                    enabled: view.coreName === "Tor" && !view.inst.running
+                        && (view.bridgeResults.some(r => r.reachable) || torBridges.text.trim().length > 0)
+                    onClicked: {
+                        const reachable = view.bridgeResults.filter(r => r.reachable)
+                            .sort((a, b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0))
+                            .map(r => r.line)
+                        const candidates = reachable.length ? reachable : torBridges.text.split("\\n").map(x => x.trim()).filter(x => x.length)
+                        view.torIdentityStatus = "Smart Connect is testing bridge candidates…"
+                        coreDeck.smartConnectTorFromUi(view.inst.id, candidates)
+                    }
+                }
+                Text { text: view.bridgeScanHistory.length ? "Saved scans: " + view.bridgeScanHistory.length + " · Last: " + view.bridgeScanHistory[view.bridgeScanHistory.length - 1].reachable + "/" + view.bridgeScanHistory[view.bridgeScanHistory.length - 1].total : "No saved bridge scans"; color: Theme.textMuted }
+            }
+            RowLayout {
                 ActionButton { text: "New Identity"; enabled: view.inst.running && view.inst.torBootstrapped; onClicked: { view.torIdentityStatus = "Requesting new Tor circuit…"; coreDeck.requestTorNewIdentityFromUi(view.inst.id) } }
                 ActionButton { text: "Check exit IP"; enabled: view.inst.running && view.inst.torBootstrapped; onClicked: App.checkExit(view.inst.id) }
                 Text { text: view.torIdentityStatus; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
