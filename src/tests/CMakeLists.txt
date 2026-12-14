@@ -21,6 +21,13 @@ target_link_libraries(test_tor_process_cleanup PRIVATE coredeck_domain Qt6::Test
 add_dependencies(test_tor_process_cleanup coredeck_process_fixture)
 add_test(NAME tor_process_cleanup COMMAND test_tor_process_cleanup "$<TARGET_FILE:coredeck_process_fixture>")
 
+qt_add_executable(test_core_process_manager unit/test_core_process_manager.cpp)
+target_link_libraries(test_core_process_manager PRIVATE coredeck_domain Qt6::Test)
+add_dependencies(test_core_process_manager coredeck_process_fixture)
+add_test(NAME core_process_manager COMMAND test_core_process_manager)
+set_tests_properties(core_process_manager PROPERTIES
+    ENVIRONMENT "COREDECK_PROCESS_FIXTURE=$<TARGET_FILE:coredeck_process_fixture>")
+
 qt_add_executable(test_tor_exit_check unit/test_tor_exit_check.cpp)
 target_link_libraries(test_tor_exit_check PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME tor_exit_check COMMAND test_tor_exit_check)

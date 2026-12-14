@@ -2,6 +2,8 @@
 #include <QTest>
 #include <QSignalSpy>
 #include <QDir>
+#include <QTemporaryDir>
+#include <QStringList>
 
 using namespace coredeck;
 

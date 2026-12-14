@@ -1196,3 +1196,9 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Restrict whitespace-free transport-token creation to actual PT executables; the Tor daemon itself remains launched directly by QProcess and is not copied into the PT cache.
 - Correct Windows path normalization in the no-quotes regression assertion and include the process image metadata header explicitly in the cleanup test.
 - Application version advanced to 0.1.11.
+
+
+### 2026-12-14 — Register process-environment regression suite (0.1.12)
+- The existing CoreProcessManager test source had not been registered in CTest, so the new Tor bundle PATH/LD_LIBRARY_PATH regression test was not actually executed. Added the test target and wired the process fixture path into its environment.
+- The suite now exercises the shared runtime environment builder, independent process lifecycle, graceful stop, duplicate starts, and terminal failure signals on Linux and Windows CI.
+- Application version advanced to 0.1.12.
