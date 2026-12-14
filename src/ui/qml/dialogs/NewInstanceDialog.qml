@@ -68,8 +68,7 @@ Popup {
         }
 
         ColumnLayout {
-            visible: newInstCoreCombo.currentText !== "Tor"
-            Layout.fillWidth: true; spacing: 6
+                        Layout.fillWidth: true; spacing: 6
             Text { text: "Assigned Profile Workspace"; font.pixelSize: 12; color: Theme.textMuted }
             ComboBox {
                 id: newInstProfCombo
@@ -83,7 +82,7 @@ Popup {
             }
         }
 
-            Label { visible: newInstCoreCombo.currentText !== "Tor"; text: "Server (from the selected profile)"; color: Theme.textMuted }
+            Label { text: "Server (from the selected profile)"; color: Theme.textMuted }
             ActionButton {
                 visible: newInstCoreCombo.currentText !== "Tor"
                 id: newInstServerCombo
