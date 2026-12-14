@@ -603,6 +603,21 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
         emit operationCompleted(false, QStringLiteral("Stop this Instance before removing it"));
         return;
     }
+    QStringList dependentNames;
+    for (const Instance& candidate : instanceRepository_->all()) {
+        if (candidate.id == instanceId || candidate.profileId.isNull() || candidate.serverId.isNull())
+            continue;
+        const auto dependencies = collectServerInstanceDependencies(
+            profileRepository_->servers(candidate.profileId), candidate);
+        if (dependencies.instanceIds.contains(instanceId))
+            dependentNames.append(candidate.name);
+    }
+    if (!dependentNames.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Cannot remove this Instance because it is used as a SOCKS upstream by: %1. Edit those Instances or Chains first.")
+            .arg(dependentNames.join(QStringLiteral(", "))));
+        return;
+    }
+
     const quint16 socksPort = instance.socksPort;
     const quint16 httpPort = instance.httpPort;
 
@@ -610,6 +625,16 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
         instanceRegistry_->remove(instanceId);
         coreProcessManager_->remove(instanceId);
         instanceConfigDirectories_.remove(instanceId);
+        if (torControlClients_.contains(instanceId)) {
+            torControlClients_.value(instanceId)->cancel();
+            torControlClients_.value(instanceId)->deleteLater();
+            torControlClients_.remove(instanceId);
+        }
+        torSmartConnectCandidates_.remove(instanceId);
+        torSmartConnectIndex_.remove(instanceId);
+        torSmartConnectGeneration_.remove(instanceId);
+        torBootstrapPercent_.remove(instanceId);
+        QDir(StoragePaths::instanceDirectory(instanceId)).removeRecursively();
         PortAllocator::release(socksPort);
         PortAllocator::release(httpPort);
         if (socksPort <= 45535) PortAllocator::release(static_cast<quint16>(socksPort + 20000));
