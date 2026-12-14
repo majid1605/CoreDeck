@@ -1,7 +1,7 @@
 #include "runtime/tor_bridge_scanner.h"
 
 #include <QCryptographicHash>
-#include <QRandomGenerator>
+#include <QSet>
 #include <QRegularExpression>
 #include <QSslSocket>
 #include <QUrl>
@@ -9,10 +9,10 @@
 namespace coredeck {
 namespace {
 QString firstFront(const QString& line) {
-    const QRegularExpression singular(QStringLiteral("(?:^|\\\\s)front=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression singular(QStringLiteral("(?:^|\\s)front=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
     const auto one = singular.match(line);
     if (one.hasMatch()) return one.captured(1);
-    const QRegularExpression plural(QStringLiteral("(?:^|\\\\s)fronts=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression plural(QStringLiteral("(?:^|\\s)fronts=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
     const auto many = plural.match(line);
     if (many.hasMatch()) return many.captured(1).section(QLatin1Char(','), 0, 0);
     return {};
@@ -66,7 +66,7 @@ TorBridgeScanner::TorBridgeScanner(QObject* parent)
         const QString response = QString::fromLatin1(responseBuffer_);
         const bool switchingProtocols = response.startsWith(QStringLiteral("HTTP/1.1 101"))
             || response.startsWith(QStringLiteral("HTTP/1.0 101"));
-        const QRegularExpression acceptPattern(QStringLiteral("(?:^|\\\\r\\\\n)Sec-WebSocket-Accept:\\\\s*([^\\\\r\\\\n]+)"),
+        const QRegularExpression acceptPattern(QStringLiteral("(?:^|\\r\\n)Sec-WebSocket-Accept:\\s*([^\\r\\n]+)"),
             QRegularExpression::CaseInsensitiveOption);
         const auto match = acceptPattern.match(response);
         const bool acceptMatches = match.hasMatch()
@@ -126,7 +126,7 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
     bool webTunnel = transport == QStringLiteral("webtunnel");
 
     if (webTunnel) {
-        const QRegularExpression urlPattern(QStringLiteral("(?:^|\\\\s)url=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpression urlPattern(QStringLiteral("(?:^|\\s)url=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
         const auto match = urlPattern.match(line);
         if (match.hasMatch()) host = urlHost(match.captured(1), &path, &port);
     } else if (transport == QStringLiteral("snowflake") || transport == QStringLiteral("meek_lite")
@@ -135,18 +135,18 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
         const QString front = firstFront(line);
         if (!front.isEmpty()) { host = front; port = 443; fronted = true; }
         if (host.isEmpty()) {
-            const QRegularExpression urlPattern(QStringLiteral("(?:^|\\\\s)url=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+            const QRegularExpression urlPattern(QStringLiteral("(?:^|\\s)url=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
             const auto match = urlPattern.match(line);
             if (match.hasMatch()) { host = urlHost(match.captured(1), nullptr, &port); fronted = !host.isEmpty(); }
         }
     } else if (transport == QStringLiteral("dnstt")) {
-        const QRegularExpression dohPattern(QStringLiteral("(?:^|\\\\s)doh=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpression dohPattern(QStringLiteral("(?:^|\\s)doh=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
         const auto match = dohPattern.match(line);
         if (match.hasMatch()) { host = urlHost(match.captured(1), nullptr, &port); fronted = !host.isEmpty(); }
     }
 
     if (host.isEmpty()) {
-        const QRegularExpression endpoint(QStringLiteral("(?:^|\\\\s)(\\\\[[^\\\\]]+\\\\]|[^\\\\s:]+):(\\\\d{1,5})(?:\\\\s|$)"));
+        const QRegularExpression endpoint(QStringLiteral("(?:^|\\s)(\\[[^\\]]+\\]|[^\\s:]+):(\\d{1,5})(?:\\s|$)"));
         const auto match = endpoint.match(line);
         if (match.hasMatch()) {
             host = match.captured(1);
