@@ -233,6 +233,8 @@ public:
     Q_INVOKABLE void fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion);
     Q_INVOKABLE void cancelTorBridgeSourceFetch();
     Q_INVOKABLE void requestTorNewIdentityFromUi(const QString& instanceId);
+    Q_INVOKABLE QStringList prioritizeTorBridgeCandidatesFromUi(
+        const QVariantList& probeResults, const QStringList& fallbackLines) const;
     Q_INVOKABLE void smartConnectTorFromUi(const QString& instanceId, const QStringList& candidates);
     Q_INVOKABLE void setClipboardTextFromUi(const QString& text);
     Q_INVOKABLE QString clipboardTextFromUi() const;

@@ -3663,6 +3663,11 @@ QString ApplicationController::clipboardTextFromUi() const {
     return QGuiApplication::clipboard() ? QGuiApplication::clipboard()->text() : QString();
 }
 
+QStringList ApplicationController::prioritizeTorBridgeCandidatesFromUi(
+    const QVariantList& probeResults, const QStringList& fallbackLines) const {
+    return TorBridgeScanner::prioritizeForSmartConnect(probeResults, fallbackLines);
+}
+
 void ApplicationController::smartConnectTorFromUi(const QString& instanceId, const QStringList& candidates) {
     const QUuid id(instanceId);
     auto instance = findManagedInstance(id);

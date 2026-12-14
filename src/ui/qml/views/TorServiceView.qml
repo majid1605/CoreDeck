@@ -6,8 +6,12 @@ import CoreDeck
 
 ColumnLayout {
     id: view
-    visible: App.activeView === "tor"
+    visible: App.activeView === "tor" || App.activeView === "tor-scanner"
     spacing: 14
+    readonly property bool scannerView: App.activeView === "tor-scanner"
+    property bool sourcePanelExpanded: true
+    property bool candidatePanelExpanded: true
+    property bool resultsPanelExpanded: true
     readonly property var service: App.torServiceData
     property var options: ({})
     property var bridgeResults: []
@@ -204,18 +208,25 @@ ColumnLayout {
         Layout.fillWidth: true
         ColumnLayout {
             Layout.fillWidth: true
-            Text { text: "Tor Service"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
-            Text { text: "A standalone Tor proxy service. It is not an Instance and can be selected as a SOCKS upstream in any Profile or Chain."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Text { text: view.scannerView ? "Tor · Bridge Scanner" : "Tor Service"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
+            Text { text: view.scannerView ? "Fetch, test and select bridge candidates. A reachability probe is not a Tor bootstrap test." : "A standalone Tor proxy service. It is not an Instance and can be selected as a SOCKS upstream in any Profile or Chain."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
         }
-        ActionButton { visible: !view.service.enabled; text: "Enable Tor"; variant: "primary"; onClicked: view.ensureService() }
+        ActionButton { visible: !view.service.enabled && !view.scannerView; text: "Enable Tor"; variant: "primary"; onClicked: view.ensureService() }
         ActionButton { visible: view.service.enabled; text: view.service.running ? "■ Stop" : "▶ Start"; variant: "primary"; onClicked: view.service.running ? App.stopTorService() : App.startTorService() }
-        ActionButton { visible: view.service.enabled; text: "New Identity"; enabled: view.service.running && view.service.torBootstrapped; onClicked: { view.identityStatus = "Requesting new identity…"; coreDeck.requestTorNewIdentityFromUi(view.service.id) } }
+        ActionButton { visible: view.service.enabled && !view.scannerView; text: "New Identity"; enabled: view.service.running && view.service.torBootstrapped; onClicked: { view.identityStatus = "Requesting new identity…"; coreDeck.requestTorNewIdentityFromUi(view.service.id) } }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        visible: view.service.enabled
+        ActionButton { text: "Overview"; variant: !view.scannerView ? "primary" : "secondary"; onClicked: App.activeView = "tor" }
+        ActionButton { text: "Bridge Scanner"; variant: view.scannerView ? "primary" : "secondary"; onClicked: App.activeView = "tor-scanner" }
     }
 
     Card {
         Layout.fillWidth: true
         title: "Connection status"
-        visible: view.service.enabled
+        visible: view.service.enabled && !view.scannerView
         RowLayout {
             Text {
                 text: !view.service.running ? "Stopped" : (view.service.torBootstrapped ? "Connected · 100%" : "Bootstrapping · " + view.service.torBootstrapPercent + "%")
@@ -247,9 +258,8 @@ ColumnLayout {
             text: "Smart Connect"
             enabled: view.service.enabled && (view.bridgeResults.some(r => r.reachable) || bridgeInput.text.trim().length > 0)
             onClicked: {
-                const reachable = view.bridgeResults.filter(r => r.reachable)
-                    .sort((a,b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0)).map(r => r.line)
-                const candidates = reachable.length ? reachable : bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
+                const fallback = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
+                const candidates = coreDeck.prioritizeTorBridgeCandidatesFromUi(view.bridgeResults, fallback)
                 view.identityStatus = "Trying bridge candidates…"
                 coreDeck.smartConnectTorFromUi(view.service.id, candidates)
             }
@@ -259,7 +269,7 @@ ColumnLayout {
     Card {
         Layout.fillWidth: true
         title: "Tor service settings"
-        visible: view.service.enabled
+        visible: view.service.enabled && !view.scannerView
         GridLayout {
             columns: 2
             Layout.fillWidth: true
@@ -281,7 +291,7 @@ ColumnLayout {
     Card {
         Layout.fillWidth: true
         title: "Tor service"
-        visible: !view.service.enabled
+        visible: !view.service.enabled && !view.scannerView
         Text { text: "Create the standalone Tor service first. Core and transport downloads are managed separately in Core."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
         ActionButton { text: "Create Tor service"; variant: "primary"; onClicked: view.ensureService() }
         ActionButton { text: "Open Core manager"; onClicked: App.activeView = "cores" }
@@ -290,8 +300,12 @@ ColumnLayout {
     Card {
         Layout.fillWidth: true
         title: "Bridge sources and scanner"
-        visible: view.service.enabled
+        visible: view.service.enabled && view.scannerView
         Text { text: "Bridge scans are reachability preflight checks. A successful Tor bootstrap is the actual connection test."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+        ActionButton { text: (view.sourcePanelExpanded ? "▾ " : "▸ ") + "Bridge sources"; variant: "secondary"; onClicked: view.sourcePanelExpanded = !view.sourcePanelExpanded }
+        ColumnLayout {
+            visible: view.sourcePanelExpanded
+            Layout.fillWidth: true
         RowLayout {
             ComboBox { Layout.fillWidth: true; model: ["All", "obfs4", "snowflake", "webtunnel", "vanilla", "meek-azure", "conjure", "dnstt"]; currentIndex: model.indexOf(view.transport); onActivated: view.transport = currentText }
             ComboBox { Layout.fillWidth: true; model: ["Tested & Active", "Fresh (72h)", "Full Archive"]; currentIndex: model.indexOf(view.category); onActivated: view.category = currentText }
@@ -326,18 +340,28 @@ ColumnLayout {
                 }
             }
         }
-        ScrollView {
+        }
+        ActionButton { text: (view.candidatePanelExpanded ? "▾ " : "▸ ") + "Bridge list and scan controls"; variant: "secondary"; onClicked: view.candidatePanelExpanded = !view.candidatePanelExpanded }
+        ColumnLayout {
+            visible: view.candidatePanelExpanded
             Layout.fillWidth: true
-            Layout.preferredHeight: 125
-            TextArea { id: bridgeInput; font.family: "monospace"; wrapMode: TextEdit.NoWrap; placeholderText: "One Bridge line per row"; selectByMouse: true }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 125
+                TextArea { id: bridgeInput; font.family: "monospace"; wrapMode: TextEdit.NoWrap; placeholderText: "One Bridge line per row"; selectByMouse: true }
+            }
+            RowLayout {
+                ActionButton { text: "Re-scan selected"; variant: "primary"; onClicked: view.scanFilteredBridges() }
+                ActionButton { text: "Cancel scan"; onClicked: coreDeck.cancelTorBridgeScan() }
+                ActionButton { text: "Copy"; onClicked: coreDeck.setClipboardTextFromUi(bridgeInput.text) }
+                ActionButton { text: "Paste"; onClicked: bridgeInput.text = coreDeck.clipboardTextFromUi() }
+                Text { text: view.scanStatus; color: Theme.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            }
         }
-        RowLayout {
-            ActionButton { text: "Re-scan selected"; variant: "primary"; onClicked: view.scanFilteredBridges() }
-            ActionButton { text: "Cancel scan"; onClicked: coreDeck.cancelTorBridgeScan() }
-            ActionButton { text: "Copy"; onClicked: coreDeck.setClipboardTextFromUi(bridgeInput.text) }
-            ActionButton { text: "Paste"; onClicked: bridgeInput.text = coreDeck.clipboardTextFromUi() }
-            Text { text: view.scanStatus; color: Theme.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-        }
+        ActionButton { text: (view.resultsPanelExpanded ? "▾ " : "▸ ") + "Scan results"; variant: "secondary"; onClicked: view.resultsPanelExpanded = !view.resultsPanelExpanded }
+        ColumnLayout {
+            visible: view.resultsPanelExpanded
+            Layout.fillWidth: true
         RowLayout {
             Label { text: "Results: " + view.filteredBridgeResults().length; color: Theme.textMuted }
             ComboBox { model: ["All", "Untested", "Working", "Failed", "Timeout"]; currentIndex: model.indexOf(view.bridgeStatusFilter); onActivated: view.bridgeStatusFilter = currentText }
@@ -353,65 +377,97 @@ ColumnLayout {
             ActionButton { text: "Clear selection"; onClicked: view.selectedBridgeLines = ({}) }
             ActionButton { text: "Add selected (" + view.selectedLines().length + ")"; variant: "primary"; enabled: view.selectedLines().length > 0; onClicked: view.addSelectedBridges() }
         }
-        GridLayout {
+        RowLayout {
             Layout.fillWidth: true
-            columns: 5
-            columnSpacing: 12
-            Label { text: "Select"; font.bold: true }
-            Label { text: "Technology"; font.bold: true }
+            Label { text: "Select"; font.bold: true; Layout.preferredWidth: 26 }
+            Label { text: "Technology"; font.bold: true; Layout.preferredWidth: 105 }
             Label { text: "Bridge endpoint"; font.bold: true; Layout.fillWidth: true }
-            Label { text: "Latency"; font.bold: true }
-            Label { text: "Last test"; font.bold: true }
-            Repeater {
+            Label { text: "Latency"; font.bold: true; Layout.preferredWidth: 75 }
+            Label { text: "Last test"; font.bold: true; Layout.preferredWidth: 205 }
+            Label { text: ""; Layout.preferredWidth: 56 }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 300
+            color: Theme.bgCanvas
+            border.color: Theme.border
+            radius: 6
+            clip: true
+            ListView {
+                id: bridgeResultsList
+                anchors.fill: parent
+                anchors.margins: 4
+                clip: true
+                spacing: 3
                 model: view.filteredBridgeResults()
-                delegate: RowLayout {
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ColumnLayout {
+                    id: bridgeResultRow
                     required property var modelData
-                    Layout.columnSpan: 5
-                    Layout.fillWidth: true
-                    CheckBox {
-                        checked: !!view.selectedBridgeLines[modelData.line]
-                        onToggled: {
-                            const next = Object.assign({}, view.selectedBridgeLines)
-                            if (checked) next[modelData.line] = true
-                            else delete next[modelData.line]
-                            view.selectedBridgeLines = next
+                    property bool expanded: false
+                    width: bridgeResultsList.width - 12
+                    spacing: 2
+                    RowLayout {
+                        Layout.fillWidth: true
+                        CheckBox {
+                            Layout.preferredWidth: 26
+                            indicator.width: 14
+                            indicator.height: 14
+                            checked: !!view.selectedBridgeLines[modelData.line]
+                            onToggled: {
+                                const next = Object.assign({}, view.selectedBridgeLines)
+                                if (checked) next[modelData.line] = true
+                                else delete next[modelData.line]
+                                view.selectedBridgeLines = next
+                            }
+                        }
+                        Label { text: modelData.transport || "unknown"; Layout.preferredWidth: 105; color: Theme.textMain }
+                        Label { text: modelData.host ? modelData.host + ":" + modelData.port : modelData.line; Layout.fillWidth: true; elide: Text.ElideMiddle; color: Theme.textMuted }
+                        Label { text: modelData.reachable ? Number(modelData.latencyMs) + " ms" : "N/A"; Layout.preferredWidth: 75; color: modelData.reachable ? Theme.success : Theme.warning }
+                        Label { text: (modelData.tested ? (modelData.status || "Tested") + " · " + (modelData.testMethod || "probe") : "Untested"); Layout.preferredWidth: 205; color: Theme.textMuted; elide: Text.ElideRight }
+                        ActionButton { text: bridgeResultRow.expanded ? "Hide" : "Details"; Layout.preferredWidth: 56; onClicked: bridgeResultRow.expanded = !bridgeResultRow.expanded }
+                    }
+                    Rectangle {
+                        visible: bridgeResultRow.expanded
+                        Layout.fillWidth: true
+                        implicitHeight: resultDetails.implicitHeight + 12
+                        color: Theme.bgElevated
+                        radius: 5
+                        ColumnLayout {
+                            id: resultDetails
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 6
+                            Label { text: modelData.line; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; font.family: "monospace"; color: Theme.textMain }
+                            Label { text: "Source: " + (modelData.source || "Manual") + " · Method: " + (modelData.testMethod || "Not tested") + " · " + (modelData.status || "No result"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.textMuted }
                         }
                     }
-                    Label { text: modelData.transport || "unknown"; Layout.preferredWidth: 105; color: Theme.textMain }
-                    Label { text: modelData.host ? modelData.host + ":" + modelData.port : modelData.line; Layout.fillWidth: true; elide: Text.ElideMiddle; color: Theme.textMuted }
-                    Label { text: modelData.reachable ? Number(modelData.latencyMs) + " ms" : "N/A"; Layout.preferredWidth: 75; color: modelData.reachable ? Theme.success : Theme.warning }
-                    Label { text: (modelData.tested ? (modelData.status || "Tested") + " · " + (modelData.testMethod || "probe") + " · " + Qt.formatDateTime(new Date(modelData.testedAt), "HH:mm:ss") : "Untested"); Layout.preferredWidth: 205; color: Theme.textMuted; elide: Text.ElideRight }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
                 }
             }
         }
         RowLayout {
             ActionButton {
-                text: "Use fastest working bridges"
-                enabled: view.bridgeResults.some(r => r.reachable)
+                text: "Use Smart Connect order"
+                enabled: view.bridgeResults.length > 0
                 onClicked: {
-                    const sorted = view.bridgeResults.filter(r => r.reachable).sort((a,b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0))
-                    bridgeInput.text = sorted.map(r => r.line).join("\n")
+                    const fallback = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
+                    bridgeInput.text = coreDeck.prioritizeTorBridgeCandidatesFromUi(view.bridgeResults, fallback).join("\n")
                 }
             }
             ActionButton { text: "Clear list"; onClicked: { bridgeInput.text = ""; view.bridgeResults = []; view.selectedBridgeLines = ({}) } }
             Text { text: "Saved scans: " + view.scanHistory.length; color: Theme.textMuted }
         }
-
+        }
+        }
     }
-
     Card {
         Layout.fillWidth: true
-        title: "Tor logs"
-        visible: view.service.enabled
-        TextArea {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 180
-            readOnly: true
-            wrapMode: TextEdit.Wrap
-            text: { App.logTick; App.revision; view.service.id ? coreDeck.getInstanceLogsFromUi(view.service.id, 120) : "" }
-            color: Theme.textMain
-            font.family: "monospace"
-        }
+        title: "Bridge Scanner"
+        visible: !view.service.enabled && view.scannerView
+        Text { text: "Create the standalone Tor service in Overview before managing bridges."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+        ActionButton { text: "Open Overview"; onClicked: App.activeView = "tor" }
     }
     Item { Layout.fillHeight: true }
 }

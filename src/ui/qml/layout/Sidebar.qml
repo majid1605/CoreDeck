@@ -6,6 +6,7 @@ import CoreDeck
 Rectangle {
     id: root
     property bool collapsed: false
+    property bool torExpanded: true
     color: Theme.bgSurface
 
     component Section: Text {
@@ -18,6 +19,27 @@ Rectangle {
         Layout.topMargin: 10
     }
 
+    component SubNav: Rectangle {
+        property string key
+        property string label
+        Layout.fillWidth: true
+        Layout.leftMargin: 18
+        implicitHeight: 29
+        radius: 6
+        visible: !root.collapsed && root.torExpanded
+        color: App.activeView === key ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: label
+            color: App.activeView === key ? Theme.textMain : Theme.textMuted
+            font.pixelSize: 12
+            font.bold: App.activeView === key
+        }
+        MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; onClicked: App.activeView = key }
+    }
+
     component Nav: Rectangle {
         property string key
         property string label
@@ -25,14 +47,14 @@ Rectangle {
         Layout.fillWidth: true
         implicitHeight: 34
         radius: 7
-        color: App.activeView === key ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
+        color: (App.activeView === key || (key === "tor" && App.activeView === "tor-scanner")) ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
         Text {
             visible: !root.collapsed
             x: 12
             anchors.verticalCenter: parent.verticalCenter
             text: label
-            color: App.activeView === key ? Theme.textMain : Theme.textMuted
-            font.bold: App.activeView === key
+            color: (App.activeView === key || (key === "tor" && App.activeView === "tor-scanner")) ? Theme.textMain : Theme.textMuted
+            font.bold: App.activeView === key || (key === "tor" && App.activeView === "tor-scanner")
         }
         Text {
             visible: !root.collapsed
@@ -68,7 +90,7 @@ Rectangle {
             id: hover
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: App.activeView = key
+            onClicked: { if (key === "tor") root.torExpanded = true; App.activeView = key }
         }
     }
 
@@ -81,6 +103,8 @@ Rectangle {
         Nav { key: "dashboard"; label: "Dashboard" }
         Nav { key: "instances"; label: "Instances"; badge: App.instancesData.length }
         Nav { key: "tor"; label: "Tor Service"; badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
+        SubNav { key: "tor"; label: "Overview" }
+        SubNav { key: "tor-scanner"; label: "Bridge Scanner" }
         Nav { key: "profiles"; label: "Profiles"; badge: App.getProfileKeys().length }
         Nav { key: "cores"; label: "Cores" }
 
