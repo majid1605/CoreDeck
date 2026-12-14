@@ -378,7 +378,7 @@ signals:
     void torBridgeScanFinished(int reachable, int total, bool cancelled);
     void torBridgeSourceFetched(const QStringList& lines, const QString& source, const QString& error);
     void torBridgeSourceProgress(const QString& status);
-    void torIdentityFinished(bool success, const QString& message);
+    void torIdentityFinished(const QString& instanceId, bool success, const QString& message);
     void torBootstrapChanged(const QUuid& instanceId, int percent);
 
 private slots:
@@ -393,6 +393,7 @@ private slots:
     void refreshProcessStats();
 
 private:
+    TorControlClient* torControlClientFor(const QUuid& instanceId);
     // Data preparation helpers
     QVariantList prepareInstancesModel() const;
     QVariantList prepareProfilesModel() const;
@@ -467,7 +468,7 @@ private:
     std::unique_ptr<CoreProcessManager> coreProcessManager_;
     std::unique_ptr<TorBridgeScanner> torBridgeScanner_;
     std::unique_ptr<TorBridgeSourceClient> torBridgeSourceClient_;
-    std::unique_ptr<TorControlClient> torControlClient_;
+    QHash<QUuid, TorControlClient*> torControlClients_;
 
     QSettings* settings_;
     QString activeProfileId_;
