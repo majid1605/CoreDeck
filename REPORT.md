@@ -965,3 +965,63 @@ Code commit: `927376ba4646c37d29031eb6a94012940b7acf83`.
 - The standalone Tor Dashboard card, dedicated Sidebar Tor page, separate Tor settings lifecycle, and service-owned persistence/migration have not yet been completed.
 - The Tor SOCKS endpoint must remain selectable as an upstream for arbitrary CoreDeck Instances and Chain hops after the service migration.
 - Do not claim Tor has been fully separated from Instances until those changes and their dependency/runtime tests are complete.
+
+
+---
+
+## 2026-12-14 — Tor Reworked as a Standalone CoreDeck Service
+
+### User requirement clarified
+Tor is not a user-created Instance. It is a singleton CoreDeck service with:
+- A compact Dashboard status card for connection/bootstrap, exit IP/country, SOCKS/HTTP proxy ports, and traffic.
+- A dedicated Sidebar page containing all Tor settings, bridge sources and manual bridge management, scanning, Smart Connect, transport executable paths, New Identity, and logs.
+- No Tor entry in New Instance or Instance Manager.
+- Tor's SOCKS endpoint remains selectable as a Profile SOCKS Server target and therefore usable in any Chain hop.
+- Regular Xray and sing-box Instances must stop/block if their Tor upstream stops or fails; no direct/system-proxy fallback.
+
+### Independent persistence/domain implementation
+- Added `TorService` as a dedicated domain record and `TorServiceRepository` backed by the singleton SQLite `tor_service` table.
+- Tor service configuration (stable UUID, SOCKS/HTTP ports, auto-start and options JSON) is persisted separately from the generic `instances` table.
+- Generic `InstanceRepository::save` now rejects `CoreType::Tor`; a regression test verifies Tor cannot be persisted as an Instance.
+- The process manager and existing Tor config builder currently consume a transient internal runtime adapter for the Tor process. It is not stored in the Instance repository, exposed in the user Instance model, or editable through generic Instance operations.
+- Tor runtime data, private DataDirectory, torrc, ControlPort file and logs use the dedicated application data directory `tor/`, not `instances/<uuid>/`.
+- Startup migration moves old Tor rows into the service table, preserves UUID, ports, auto-start and options, migrates existing Tor DataDirectory/torrc/ControlPort/log files, remaps old Profile SOCKS references to the canonical service UUID, and removes old generic Tor rows.
+
+### Independent lifecycle and dependency behavior
+- Added dedicated create/start/stop/save service APIs.
+- The ordinary Instance create/edit/start/stop/restart/delete/duplicate paths reject Tor.
+- Startup auto-start includes the Tor service independently; the generic Start All/Stop All Instance actions remain scoped to user Instances.
+- Dependency graph construction includes the standalone Tor service as a SOCKS endpoint provider.
+- Xray/sing-box Server and Chain resolution uses the service's current SOCKS port by stable UUID.
+- Dependency start waits for Tor bootstrap 100%; upstream shutdown/failure stops dependents. No direct fallback is introduced.
+- TCP/real/speed probes and exit-IP requests resolve the Tor service through the same managed SOCKS endpoint resolver.
+
+### QML changes
+- Added dedicated `TorServiceView.qml` and registered it in the QML module.
+- Added Tor Service navigation in the Sidebar and a separate Dashboard card.
+- Tor page includes status, bootstrap progress, exit IP, ports, traffic, Tor/transport executable paths, exit-node policy, bridge source selection, manual bridge editor, clipboard actions, scanner/results/history, Smart Connect, New Identity and logs.
+- Removed Tor engine choices and Tor-specific settings panels from New Instance and Instance Manager.
+- Added the standalone Tor service as an available CoreDeck SOCKS upstream target in the Profile Server editor.
+
+### Instance creation regression fix retained
+- Backend create returns the created UUID; QML no longer guesses the new Instance by name.
+- Confirm closes the dialog only after a successful backend result.
+- Blank SOCKS port uses collision-checked automatic SOCKS/HTTP/API port allocation.
+- Added a regression test for successful auto allocation and duplicate-port rejection.
+
+### Relevant implementation commits
+- `5fcfae579d4613286edcb5d0733a9b90a714f854` — dedicated Tor service persistence repository.
+- `8c04f8785c9d3ae5cd47655238d7fa013f53640b` — service lifecycle, migration and runtime resolver integration.
+- `f72dadde0f367d4f1f15e1e54c9a271b27128bef` — Tor service QML page and Dashboard/Sidebar/Server editor wiring.
+- `6286c77ac0c93cf0f6954aef87c01e38e2443660` — reject Tor in generic Instance persistence.
+- `578306c9919ac739f0c7564980ce98f5d3848ad6` — independent Tor repository unit tests.
+- `9edc958ae86ccc1293c44dc703908b3f7e8b1da3` — dedicated Tor data directory and log routing.
+- `4b4c7242758f6143a1e52917e9e5139133d55257` — introduce dedicated TorService domain model and transient runtime adapter.
+- `b29e7ef4be2cea977d85a59c3adf9d78400925c3` — prevent generic Instance APIs from mutating Tor service.
+- `14d2d4039d275b5a3eb549e8709bcdcf31f915ad` — update architecture specification to standalone Tor service.
+
+### Verification status and limitations
+- Dedicated repository tests cover independent singleton persistence, restart persistence, removal and invalid service shapes; generic Instance repository tests now assert Tor rejection.
+- GitHub CI/portable workflows for the latest changes were still running when this section was appended. Do not mark the matrix passed until the latest runs complete.
+- CI does not launch a live Tor daemon or contact public bridges. Real Tor bootstrap, exit IP, transport binaries, and an Instance/Chain through Tor still require acceptance testing on the user's Arch Linux machine.
+- Engine is Tor Classic only; Arti and TUN/VPN routing are not implemented.
