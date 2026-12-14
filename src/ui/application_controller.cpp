@@ -374,6 +374,7 @@ QVariantMap ApplicationController::torService() const {
     map.insert(QStringLiteral("id"), service->id.toString(QUuid::WithoutBraces));
     map.insert(QStringLiteral("enabled"), true);
     map.insert(QStringLiteral("name"), QStringLiteral("Tor"));
+    map.insert(QStringLiteral("core"), QStringLiteral("tor"));
     map.insert(QStringLiteral("running"), state == InstanceState::Running || state == InstanceState::Starting);
     map.insert(QStringLiteral("state"), instanceStateName(state));
     map.insert(QStringLiteral("socksPort"), service->socksPort);
@@ -458,8 +459,11 @@ bool ApplicationController::saveTorServiceSettingsFromUi(int socksPort, int http
     portCandidate.socksPort = static_cast<quint16>(socksPort);
     portCandidate.httpPort = static_cast<quint16>(httpPort);
     PortAllocator allocator;
-    if (!allocator.reserveSpecific({portCandidate.socksPort, portCandidate.httpPort,
-            static_cast<quint16>(portCandidate.socksPort + 20000)}, allManagedInstances(), service->id)) {
+    const bool portsUnchanged = service->socksPort == portCandidate.socksPort
+        && service->httpPort == portCandidate.httpPort;
+    if (!(running && portsUnchanged)
+        && !allocator.reserveSpecific({portCandidate.socksPort, portCandidate.httpPort,
+                static_cast<quint16>(portCandidate.socksPort + 20000)}, allManagedInstances(), service->id)) {
         emit operationCompleted(false, QStringLiteral("One or more Tor ports are already in use."));
         return false;
     }
@@ -2485,6 +2489,24 @@ bool ApplicationController::migrateLegacyTorInstances() {
     if (!service) return true;
 
     const QUuid canonicalId = service->id;
+    if (!legacyTor.isEmpty()) {
+        const QString oldDirectory = StoragePaths::instanceDirectory(canonicalId);
+        const QString serviceDirectory = StoragePaths::torServiceDirectory();
+        const QString oldData = QDir(oldDirectory).filePath(QStringLiteral("tor-data"));
+        const QString newData = QDir(serviceDirectory).filePath(QStringLiteral("tor-data"));
+        if (QDir(oldData).exists() && !QDir(newData).exists())
+            QDir().rename(oldData, newData);
+        for (const QString& fileName : {QStringLiteral("torrc"), QStringLiteral("control-port")}) {
+            const QString source = QDir(oldDirectory).filePath(fileName);
+            const QString destination = QDir(serviceDirectory).filePath(fileName);
+            if (QFileInfo::exists(source) && !QFileInfo::exists(destination))
+                QFile::copy(source, destination);
+        }
+        const QString oldLogs = QDir(oldDirectory).filePath(QStringLiteral("logs"));
+        const QString newLogs = QDir(serviceDirectory).filePath(QStringLiteral("logs"));
+        if (QDir(oldLogs).exists() && !QDir(newLogs).exists())
+            QDir().rename(oldLogs, newLogs);
+    }
     for (const Instance& legacy : legacyTor) {
         if (legacy.id != canonicalId) {
             for (const Profile& profile : profileRepository_->profiles()) {
@@ -2502,6 +2524,9 @@ bool ApplicationController::migrateLegacyTorInstances() {
             }
         }
         if (!instanceRepository_->remove(legacy.id)) return false;
+        const QString legacyDirectory = StoragePaths::instanceDirectory(legacy.id);
+        if (legacy.id != canonicalId || !legacyTor.isEmpty())
+            QDir(legacyDirectory).removeRecursively();
     }
     return true;
 }
