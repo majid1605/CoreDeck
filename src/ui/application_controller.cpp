@@ -4341,7 +4341,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
             PortAllocator allocator;
             const PortPair previous{instanceOpt->socksPort, instanceOpt->httpPort,
                 static_cast<quint16>(instanceOpt->socksPort + 20000)};
-            const bool restored = allocator.reserveSpecific(previous, instanceRepository_->all(), id);
+            const bool restored = allocator.reserveSpecific(previous, allManagedInstances(), id);
             Q_UNUSED(restored);
         }
         emit operationCompleted(false, QStringLiteral("Failed to save instance settings"));
