@@ -52,8 +52,10 @@ bool CoreProcess::start(const QString& program,const QStringList& arguments,cons
     // The Tor Expert Bundle keeps its DLLs beside tor.exe while PT clients live
     // in the transports subdirectory. Propagate both locations to child PTs.
     QStringList runtimePaths{bundleDirectory.absolutePath()};
-    const QString transportDirectory = bundleDirectory.filePath(QStringLiteral("transports"));
-    if (QFileInfo(transportDirectory).isDir()) runtimePaths.append(transportDirectory);
+    for (const QString& name : {QStringLiteral("pluggable_transports"), QStringLiteral("transports")}) {
+        const QString transportDirectory = bundleDirectory.filePath(name);
+        if (QFileInfo(transportDirectory).isDir()) runtimePaths.append(transportDirectory);
+    }
     const QString existing = inherited.value(QStringLiteral("PATH"));
     if (!existing.isEmpty()) runtimePaths.append(existing.split(QDir::listSeparator(), Qt::SkipEmptyParts));
     environment.insert(QStringLiteral("PATH"), runtimePaths.join(QDir::listSeparator()));
@@ -64,7 +66,8 @@ bool CoreProcess::start(const QString& program,const QStringList& arguments,cons
     QStringList libraryPaths;
     for (const QString& relative : {QStringLiteral("."), QStringLiteral("lib"),
                                     QStringLiteral("lib64"), QStringLiteral("lib/x86_64-linux-gnu"),
-                                    QStringLiteral("lib/aarch64-linux-gnu")}) {
+                                    QStringLiteral("lib/aarch64-linux-gnu"),
+                                    QStringLiteral("pluggable_transports")}) {
         const QString candidate = bundleDirectory.absoluteFilePath(relative);
         if (QFileInfo(candidate).isDir() && !libraryPaths.contains(candidate))
             libraryPaths.append(candidate);
