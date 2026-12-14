@@ -394,6 +394,7 @@ private slots:
 
 private:
     TorControlClient* torControlClientFor(const QUuid& instanceId);
+    void stopDependentInstances(const QUuid& upstreamInstanceId);
     // Data preparation helpers
     QVariantList prepareInstancesModel() const;
     QVariantList prepareProfilesModel() const;
