@@ -158,6 +158,7 @@ void TorBridgeSourceClient::finishWithCacheOrError(const QString& reason) {
 void TorBridgeSourceClient::cancel() {
     cancelled_ = true;
     if (reply_) {
+        disconnect(reply_, nullptr, this, nullptr);
         reply_->abort();
         reply_->deleteLater();
         reply_ = nullptr;
