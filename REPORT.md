@@ -1025,3 +1025,37 @@ Tor is not a user-created Instance. It is a singleton CoreDeck service with:
 - GitHub CI/portable workflows for the latest changes were still running when this section was appended. Do not mark the matrix passed until the latest runs complete.
 - CI does not launch a live Tor daemon or contact public bridges. Real Tor bootstrap, exit IP, transport binaries, and an Instance/Chain through Tor still require acceptance testing on the user's Arch Linux machine.
 - Engine is Tor Classic only; Arti and TUN/VPN routing are not implemented.
+
+
+---
+
+## 2026-12-14 — Latest master verification and acceptance boundary
+
+### Repository snapshot
+- Repository: `majid1605/CoreDeck`
+- Branches: only `master` (no feature branches).
+- Verified HEAD: `e0dd836fbffdef4e50d79573e9d7d28e6294cea2`.
+- Latest commit: `Fail safely rather than discard Tor data if migration cannot move files`.
+- The immediately preceding Tor-service changes are on the same master history; Tor is a singleton service backed by `TorServiceRepository`, not a user Instance.
+
+### Automated verification
+All four push workflows for HEAD `e0dd836fbffdef4e50d79573e9d7d28e6294cea2` completed successfully:
+- Linux CI — run `49310637697` — success.
+- Linux portable build and test — run `49310637593` — success.
+- Windows CI — run `49310637559` — success.
+- Windows portable build and test — run `49310637488` — success.
+
+This confirms the CI build/test and portable QML smoke-test gates for this commit. It does not prove a live Tor bridge bootstrap or manual interaction on the user's Arch/Hyprland desktop.
+
+### Instance creation regression status
+The current master contains the regression fix: backend creation returns the persisted Instance UUID; QML uses that UUID rather than searching by name; the dialog closes only after a successful return; empty SOCKS port requests collision-checked automatic SOCKS/HTTP/API allocation; Tor is excluded from the regular Instance dialog. Regression tests cover automatic allocation, returned UUID, persistence, and duplicate-port rejection. The latest four workflows passed.
+
+### Tor migration safety
+The latest commit changes migration behavior to fail closed when moving the legacy Tor DataDirectory, torrc/control-port files, or logs fails. This prevents silently continuing after a failed move. Keep the migration acceptance test on the checklist, especially for existing user data.
+
+### Remaining acceptance work — not claimed complete
+- Run the freshly built portable binary on the user's Arch Linux + Hyprland machine and verify actual create/edit/start/stop/restart of Xray and sing-box Instances.
+- Create a Tor service, configure real Tor and pluggable-transport executable paths, scan bridges, Smart Connect, reach bootstrap 100%, query exit IP, issue New Identity, and inspect logs.
+- Verify a dependent Xray/sing-box Instance and multi-hop Chain through Tor; confirm upstream-first start and dependent shutdown/blocking with no direct fallback.
+- Manually inspect the authoritative QML redesign against all supplied artboards/HTML references, including menu anchoring, context menus, RTL, dark/light themes, and responsive states. CI smoke tests are not visual acceptance.
+- Re-run the complete CTest suite and portable launcher locally after pulling HEAD; preserve any existing local user data during migration.
