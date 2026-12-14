@@ -19,6 +19,7 @@ Popup {
     property string editingId: ""
     property string tempId: ""
     property var hops: []
+    property string lastChainTestMode: "tcp"
     readonly property var servers: { App.revision; return visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : [] }
     readonly property string chainId: editingId || tempId
     readonly property var chain: servers.find(s => s.id === chainId)
@@ -29,6 +30,7 @@ Popup {
         const s = App.loadServers(profId).find(x => x.id === serverId)
         name.text = s ? s.name : ""
         hops = s ? s.hops.slice() : []
+        lastChainTestMode = "tcp"
         open()
     }
     function move(i, d) {
@@ -47,8 +49,15 @@ Popup {
     function test(mode) {
         if (!store() || !chainId) return
         status.text = ""
-        if (mode === "tcp") { for (const h of hops) App.testServer(profileId, h, "tcp") }
-        else App.testServer(profileId, chainId, mode)
+        lastChainTestMode = mode
+
+        // Every Chain test refreshes each member's TCP result independently.
+        // Real/Speed results belong only to the Chain record, never to its hops.
+        for (const hopId of hops)
+            App.testServer(profileId, hopId, "tcp")
+
+        if (mode === "real" || mode === "speed")
+            App.testServer(profileId, chainId, mode)
     }
     function cancel() {
         if (tempId) coreDeck.removeServerFromUi(profileId, tempId)
@@ -112,17 +121,22 @@ Popup {
                 Text {
                     color: Theme.textMuted
                     text: !dlg.chain ? "Run a test to check this chain before saving it."
-                        : "TCP of hops: " + dlg.hops.map(h => App.ms((dlg.byId(h) || {}).tcp)).join("  →  ")
-                          + "\nReal ping: " + (App.isBusy(dlg.chainId, "real") ? "testing…" : App.ms(dlg.chain.real))
-                          + "      Speed: " + (App.isBusy(dlg.chainId, "speed") ? "testing…" : (dlg.chain.speed ? Number(dlg.chain.speed).toFixed(1) + " Mbps" : "—"))
+                        : dlg.lastChainTestMode === "tcp"
+                            ? "TCP results are shown individually beside each Chain member."
+                            : dlg.lastChainTestMode === "real"
+                                ? "Chain Real Test: " + (App.isBusy(dlg.chainId, "real") ? "testing…" : (dlg.chain.real >= 0 ? App.ms(dlg.chain.real) : (dlg.chain.result || "Failed")))
+                                : "Chain Speed Test: " + (App.isBusy(dlg.chainId, "speed") ? "testing…" : (dlg.chain.speed > 0 ? Number(dlg.chain.speed).toFixed(1) + " Mbps" : (dlg.chain.result || "Failed")))
                     wrapMode: Text.Wrap; Layout.fillWidth: true
                 }
-                BusyIndicator { running: App.isBusy(dlg.chainId, "real") || App.isBusy(dlg.chainId, "speed"); visible: running; implicitHeight: 24; implicitWidth: 24 }
+                BusyIndicator {
+                    running: App.isBusy(dlg.chainId, "real") || App.isBusy(dlg.chainId, "speed")
+                    visible: running; implicitHeight: 24; implicitWidth: 24
+                }
             }
         }
         Text { id: status; color: Theme.danger; visible: text !== "" }
         RowLayout {
-            ActionButton { text: "TCP Test (hops)"; onClicked: dlg.test("tcp") }
+            ActionButton { text: "TCP Test (members)"; onClicked: dlg.test("tcp") }
             ActionButton { text: "Real Test"; onClicked: dlg.test("real") }
             ActionButton { text: "Speed Test"; onClicked: dlg.test("speed") }
             Item { Layout.fillWidth: true }
