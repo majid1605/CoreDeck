@@ -2194,20 +2194,24 @@ bool ApplicationController::restoreDataFromFile(const QString& filePath) {
 
 void ApplicationController::installCore(int coreType) {
     const QString destinationDir = QFileInfo(getManagedCorePath(coreType)).absolutePath();
-    QDir().mkpath(destinationDir);
+    if (!QDir().mkpath(destinationDir)) {
+        emit operationCompleted(false, QStringLiteral("Cannot create the managed core directory."));
+        return;
+    }
     QString installedVersion;
     QString error;
-
-    CoreType type = static_cast<CoreType>(coreType);
-
-    // This should be run async with progress - simplified for now
-    bool success = CoreReleaseManager::installLatest(type, destinationDir, &installedVersion, &error);
-
+    bool success = false;
+    if (coreType == 2)
+        success = CoreReleaseManager::installTorExpertBundle(destinationDir, &installedVersion, &error);
+    else if (coreType == 0 || coreType == 1)
+        success = CoreReleaseManager::installLatest(static_cast<CoreType>(coreType), destinationDir, &installedVersion, &error);
+    else
+        error = QStringLiteral("Unsupported core type.");
     if (success) {
-        emit operationCompleted(true, QString("Core installed: %1").arg(installedVersion));
+        emit operationCompleted(true, QStringLiteral("Core/dependencies installed: %1").arg(installedVersion));
         emitUiDataChanged();
     } else {
-        emit operationCompleted(false, "Core installation failed: " + error);
+        emit operationCompleted(false, QStringLiteral("Core installation failed: ") + error);
     }
 }
 
@@ -2223,11 +2227,37 @@ QVariantMap ApplicationController::getCoreStatus() const {
 
     xrayPath = getManagedCorePath(0);
     singBoxPath = getManagedCorePath(1);
+    const QString torPath = getManagedCorePath(2);
     status["xrayInstalled"] = isCoreInstalled(0);
     status["singBoxInstalled"] = isCoreInstalled(1);
+    status["torInstalled"] = isCoreInstalled(2);
     status["xrayPath"] = xrayPath;
     status["singBoxPath"] = singBoxPath;
-
+    status["torPath"] = torPath;
+    QVariantMap torTransports;
+    const QDir transportDir(QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/transports")));
+    const QHash<QString, QStringList> transportCandidates{
+        {QStringLiteral("obfs4"), {QStringLiteral("lyrebird"), QStringLiteral("obfs4proxy")}},
+        {QStringLiteral("snowflake"), {QStringLiteral("snowflake-client"), QStringLiteral("lyrebird")}},
+        {QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client"), QStringLiteral("lyrebird")}},
+        {QStringLiteral("meek_lite"), {QStringLiteral("meek-client"), QStringLiteral("lyrebird")}},
+        {QStringLiteral("conjure"), {QStringLiteral("conjure-client")}},
+        {QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}}
+    };
+    for (auto it = transportCandidates.cbegin(); it != transportCandidates.cend(); ++it) {
+        QString found;
+        for (const QString& candidate : it.value()) {
+#ifdef Q_OS_WIN
+            const QString executable = candidate + QStringLiteral(".exe");
+#else
+            const QString executable = candidate;
+#endif
+            const QString path = transportDir.filePath(executable);
+            if (QFileInfo(path).isFile() && QFileInfo(path).isExecutable()) { found = path; break; }
+        }
+        torTransports.insert(it.key(), found);
+    }
+    status["torTransports"] = torTransports;
     return status;
 }
 
@@ -2982,12 +3012,44 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         const QJsonDocument torOptionsDocument = QJsonDocument::fromJson(instance.optionsJson.toUtf8(), &torOptionsError);
         const QString configuredTorExecutable = torOptionsError.error == QJsonParseError::NoError
             ? torOptionsDocument.object().value(QStringLiteral("torExecutable")).toString().trimmed() : QString();
+        const QString managedTorExecutable = getManagedCorePath(2);
         const QString torExecutable = configuredTorExecutable.isEmpty()
-            ? QStandardPaths::findExecutable(QStringLiteral("tor")) : configuredTorExecutable;
+            ? (QFileInfo(managedTorExecutable).isExecutable() ? managedTorExecutable : QStandardPaths::findExecutable(QStringLiteral("tor")))
+            : configuredTorExecutable;
         if (torExecutable.isEmpty() || !QFileInfo::exists(torExecutable) || !QFileInfo(torExecutable).isExecutable()) {
             emit operationCompleted(false, QStringLiteral("Tor executable not found or not executable. Install Tor or set its executable path in Tor settings."));
             return;
         }
+        QJsonObject managedTorOptions = torOptionsDocument.object();
+        QJsonObject managedTransportPlugins = managedTorOptions.value(QStringLiteral("transportPlugins")).toObject();
+        const QString managedTransportDirectory = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/transports"));
+        const QHash<QString, QStringList> transportCandidates{
+            {QStringLiteral("obfs4"), {QStringLiteral("lyrebird"), QStringLiteral("obfs4proxy")}},
+            {QStringLiteral("snowflake"), {QStringLiteral("snowflake-client"), QStringLiteral("lyrebird")}},
+            {QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client"), QStringLiteral("lyrebird")}},
+            {QStringLiteral("meek_lite"), {QStringLiteral("meek-client"), QStringLiteral("lyrebird")}},
+            {QStringLiteral("conjure"), {QStringLiteral("conjure-client")}},
+            {QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}}
+        };
+        for (auto it = transportCandidates.cbegin(); it != transportCandidates.cend(); ++it) {
+            if (!managedTransportPlugins.value(it.key()).toString().trimmed().isEmpty()) continue;
+            for (const QString& candidate : it.value()) {
+#ifdef Q_OS_WIN
+                const QString fileName = candidate + QStringLiteral(".exe");
+#else
+                const QString fileName = candidate;
+#endif
+                const QString candidatePath = QDir(managedTransportDirectory).filePath(fileName);
+                if (QFileInfo(candidatePath).isExecutable()) {
+                    managedTransportPlugins.insert(it.key(), candidatePath);
+                    break;
+                }
+            }
+        }
+        managedTorOptions.insert(QStringLiteral("transportPlugins"), managedTransportPlugins);
+        if (configuredTorExecutable.isEmpty() && QFileInfo(managedTorExecutable).isExecutable())
+            managedTorOptions.insert(QStringLiteral("torExecutable"), managedTorExecutable);
+        instance.optionsJson = QJsonDocument(managedTorOptions).toJson(QJsonDocument::Compact);
         const QString instanceDirectory = StoragePaths::torServiceDirectory();
         const QString torDataDirectory = QDir(instanceDirectory).filePath(QStringLiteral("tor-data"));
         if (!QDir().mkpath(torDataDirectory)) {
@@ -3910,7 +3972,8 @@ bool ApplicationController::performRestore(const QString& filePath, QString* err
 }
 
 QString ApplicationController::getManagedCorePath(int coreType) const {
-    const QString customKey = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    const QString customKey = coreType == 0 ? QStringLiteral("cores/xrayPath")
+        : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/torPath");
     const QString customPath = settings_->value(customKey).toString().trimmed();
     if (!customPath.isEmpty() && QFileInfo::exists(customPath)) return customPath;
     const QDir appDirectory(QCoreApplication::applicationDirPath());
@@ -3922,11 +3985,9 @@ QString ApplicationController::getManagedCorePath(int coreType) const {
     else if (QFileInfo(presetBuildCores).isDir()) path = presetBuildCores;
     else if (QFileInfo(portableCores).isDir()) path = portableCores;
     else path = StoragePaths::dataDirectory() + QStringLiteral("/cores");
-    if (coreType == 0) { // Xray
-        path += "/xray";
-    } else { // SingBox
-        path += "/sing-box";
-    }
+    if (coreType == 0) path += "/xray";
+    else if (coreType == 1) path += "/sing-box";
+    else path += "/tor/tor";
 #ifdef Q_OS_WIN
     path += ".exe";
 #endif
@@ -5390,15 +5451,20 @@ QVariantMap ApplicationController::getCoreStatusFromUi() const {
     return getCoreStatus();
 }
 
+bool ApplicationController::saveTorCoreSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson) {
+    return saveTorServiceSettingsFromUi(socksPort, httpPort, autoStart, optionsJson);
+}
+
 void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fileUrl) {
-    if (coreType < 0 || coreType > 1) { emit operationCompleted(false, QStringLiteral("Unsupported core type")); return; }
+    if (coreType < 0 || coreType > 2) { emit operationCompleted(false, QStringLiteral("Unsupported core type")); return; }
     const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
     const QFileInfo binary(path);
     if (!binary.exists() || !binary.isFile()) { emit operationCompleted(false, QStringLiteral("Selected core binary does not exist")); return; }
 #ifndef Q_OS_WIN
     if (!binary.isExecutable()) { emit operationCompleted(false, QStringLiteral("Selected file is not executable")); return; }
 #endif
-    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath")
+        : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/torPath");
     settings_->setValue(key, binary.absoluteFilePath());
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Core binary path saved"));

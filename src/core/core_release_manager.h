@@ -17,5 +17,7 @@ public:
         QString* tag,CoreReleaseAssetInfo* asset,QString* error);
     [[nodiscard]] static bool installLatest(CoreType type,
         const QString& destinationDirectory,QString* installedVersion,QString* error);
+    [[nodiscard]] static bool installTorExpertBundle(const QString& destinationDirectory,
+        QString* installedVersion, QString* error);
 };
 } // namespace coredeck

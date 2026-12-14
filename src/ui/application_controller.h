@@ -328,6 +328,7 @@ public:
     Q_INVOKABLE QVariantMap getCoreStatus() const;
     Q_INVOKABLE void installCoreFromUi(int coreType); // 0=Xray, 1=SingBox
     Q_INVOKABLE QVariantMap getCoreStatusFromUi() const;
+    Q_INVOKABLE bool saveTorCoreSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson);
     Q_INVOKABLE void setCustomCorePathFromUi(int coreType, const QUrl& fileUrl);
 
     // Logs
