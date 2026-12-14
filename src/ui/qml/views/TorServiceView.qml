@@ -73,6 +73,12 @@ ColumnLayout {
     function readOptions() {
         try { options = JSON.parse(service.options || "{}") } catch (e) { options = ({}) }
         bridgeInput.text = (options.bridges || []).join("\n")
+        socksPortInput.text = String(service.socksPort || 9050)
+        httpPortInput.text = String(service.httpPort || 9051)
+        autoStartInput.checked = !!service.autoStart
+        torExecutableInput.text = options.torExecutable || ""
+        exitNodesInput.text = options.exitNodes || ""
+        strictNodesInput.checked = !!options.strictNodes
         scanHistory = options.bridgeScanHistory || []
         bridgeResults = options.bridgeTestResults || []
         selectedBridgeLines = ({})
@@ -86,8 +92,12 @@ ColumnLayout {
     function save() {
         const next = Object.assign({}, options)
         next.bridges = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
+        next.torExecutable = torExecutableInput.text.trim()
+        next.exitNodes = exitNodesInput.text.trim()
+        next.strictNodes = strictNodesInput.checked
         options = next
-        const ok = coreDeck.saveTorServiceSettingsFromUi(Number(view.service.socksPort), Number(view.service.httpPort), !!view.service.autoStart, JSON.stringify(options))
+        const ok = coreDeck.saveTorServiceSettingsFromUi(Number(socksPortInput.text), Number(httpPortInput.text),
+            autoStartInput.checked, JSON.stringify(options))
         if (ok) App.revision++
     }
     function ensureService() {
@@ -208,18 +218,35 @@ ColumnLayout {
 
     Card {
         Layout.fillWidth: true
-        title: "Tor configuration"
+        title: "Tor service settings"
         visible: view.service.enabled
-        RowLayout {
+        GridLayout {
+            columns: 2
             Layout.fillWidth: true
-            ColumnLayout {
-                Layout.fillWidth: true
-                Text { text: "SOCKS 127.0.0.1:" + view.service.socksPort + " · HTTP 127.0.0.1:" + view.service.httpPort; color: Theme.textMain }
-                Text { text: view.service.autoStart ? "Automatic start enabled" : "Automatic start disabled"; color: Theme.textMuted }
-                Text { text: "Core paths, transport executables, ports and Tor options are configured centrally."; color: Theme.textMuted; wrapMode: Text.Wrap }
-            }
-            ActionButton { text: "Manage in Cores"; variant: "primary"; onClicked: App.activeView = "cores" }
+            Label { text: "SOCKS proxy port"; color: Theme.textMain }
+            TextField { id: socksPortInput; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
+            Label { text: "HTTP proxy port"; color: Theme.textMain }
+            TextField { id: httpPortInput; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
+            Label { text: "Tor executable override"; color: Theme.textMain }
+            TextField { id: torExecutableInput; Layout.fillWidth: true; placeholderText: "Use managed Core installation" }
+            Label { text: "Exit nodes"; color: Theme.textMain }
+            TextField { id: exitNodesInput; Layout.fillWidth: true; placeholderText: "{us},{de}" }
         }
+        Switch { id: autoStartInput; text: "Start Tor automatically with CoreDeck" }
+        Switch { id: strictNodesInput; text: "Strict exit-node selection" }
+        RowLayout {
+            ActionButton { text: "Save Tor settings"; variant: "primary"; onClicked: view.save() }
+            Label { text: "Stop Tor before changing proxy ports."; color: Theme.textMuted }
+            ActionButton { text: "Manage cores & transports"; onClicked: App.activeView = "cores" }
+        }
+    }
+    Card {
+        Layout.fillWidth: true
+        title: "Tor service"
+        visible: !view.service.enabled
+        Text { text: "Create the standalone Tor service first. Core and transport downloads are managed separately in Core."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+        ActionButton { text: "Create Tor service"; variant: "primary"; onClicked: view.ensureService() }
+        ActionButton { text: "Open Core manager"; onClicked: App.activeView = "cores" }
     }
 
     Card {
