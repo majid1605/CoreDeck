@@ -922,3 +922,46 @@ Code commit: `927376ba4646c37d29031eb6a94012940b7acf83`.
 - CI validates the Tor config builder, ControlPort authentication/commands against a local fake control server, bridge scanner parsing, dependency graph behavior, all existing tests, portable packaging and QML startup.
 - CI does **not** run a live Tor daemon against public bridges. The user's actual Tor executable, pluggable-transport binaries, network, bridge bootstrap, exit IP and end-to-end chained traffic still need live acceptance on the target Linux machine.
 - This delivery uses Tor Classic. Arti/ArtiHop and TUN/VPN mode are not included. Tor and transport binaries are intentionally not bundled.
+
+
+---
+
+## 2026-12-14 — Instance Creation Regression Fix and Tor Architecture Correction
+
+### User clarification
+- Tor is a standalone CoreDeck service, not a user-created Instance.
+- Its runtime status belongs on the Dashboard as a separate service card (connection/bootstrap, exit IP/country, SOCKS/HTTP ports, traffic).
+- Tor configuration, bridge sources/scanning, Smart Connect, identity rotation and logs belong in a dedicated Tor navigation page.
+- Regular Instances remain Xray/sing-box and may consume the Tor SOCKS endpoint as an upstream in a Profile Server or Chain.
+
+### Instance creation defect found
+- The New Instance dialog closed unconditionally after Confirm, including when the backend rejected the operation.
+- QML attempted to locate the newly created Instance immediately and dereferenced `added.id` without guaranteeing that an Instance had been returned.
+- The dialog supplied a count-derived fixed port pair. Deleting Instances or changing ports could make that pair collide with an existing SOCKS/HTTP/metrics port, causing the backend to reject creation.
+- Backend creation previously returned `void`, so QML could not reliably distinguish success from failure.
+
+### Changes committed directly to master
+- Backend create method now returns the created Instance UUID, or an empty string on failure.
+- QML selects and configures the Instance using that returned UUID; it no longer guesses the created object by name or calls routing save with an undefined ID.
+- The dialog remains open when creation fails and closes only after a successful backend result.
+- Empty SOCKS port now requests an automatically probed SOCKS/HTTP/metrics port pair; explicit port input is range-validated.
+- Tor was removed from the New Instance core selector and from regular Instance creation mapping.
+- Added a regression test covering automatic port allocation, returned UUID, successful persistence, and rejection of duplicate ports.
+
+### Commits
+- `73173e712f9e60ac33b2219db1fe9712c4a89df6` — return created Instance ID and allocate collision-free ports.
+- `bab63724db11d1b4136184c2989e90e8428cafb7` — expose returned ID to QML.
+- `892e029bcde07557c8416b915805a0f8a3c3f54c` — handle failed creation safely in App.qml.
+- `44bd642b0131a98e26bc640050866e455b29890e` — remove Tor from the New Instance dialog and enable automatic ports.
+- `b1ace953f20b5f8acf2894b172bb6a9ea49b996c` — permit automatic port allocation in the backend.
+- `0034f03176e0308221184f74a5a5bfb8ac8e9a17` / `6348b504ed73ccab832ca413facf850b102721d3` — add Instance creation regression test.
+
+### Verification status
+- Linux portable workflow run `49289514293` completed successfully.
+- Linux CI, Windows CI and Windows portable workflow were still running when this section was appended; do not describe the full matrix as passed until all conclude successfully.
+
+### Remaining architectural work — NOT complete
+- The existing Tor implementation still uses the generic Instance persistence/runtime path and legacy Tor records can still exist in the Instance model.
+- The standalone Tor Dashboard card, dedicated Sidebar Tor page, separate Tor settings lifecycle, and service-owned persistence/migration have not yet been completed.
+- The Tor SOCKS endpoint must remain selectable as an upstream for arbitrary CoreDeck Instances and Chain hops after the service migration.
+- Do not claim Tor has been fully separated from Instances until those changes and their dependency/runtime tests are complete.
