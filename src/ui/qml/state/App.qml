@@ -61,9 +61,26 @@ QtObject {
 
     // Server lists are loaded only when a screen actually reads them.
     function loadServers(id) {
-        return coreDeck.getProfileServers(id).map(s => ({ id: s.id, name: s.name, proto: s.type, addr: s.endpoint,
-            host: s.address, port: s.port, tcp: s.latency, real: s.realLatency, speed: s.downloadMbps, net: s.protocol === "chain" ? s.serverIds.length + " hops" : s.transportSecurity, hops: s.serverIds, favorite: s.pinned,
-            subId: String(s.subscriptionId || "").replace(/^[{0-]*}?$/, ""), result: s.lastResult, ping: s.latency, enabled: s.enabled, status: s.testStatus }))
+        return coreDeck.getProfileServers(id).map(s => {
+            let settings = {}
+            try { settings = JSON.parse(s.settingsJson || "{}") } catch (e) {}
+            const upstreamId = String(settings.coreDeckInstanceId || "")
+            const upstream = upstreamId ? coreDeck.instances.find(i => String(i.id) === upstreamId) : null
+            return {
+                id: s.id, name: s.name, proto: s.type,
+                addr: upstreamId ? (upstream ? "Instance SOCKS · " + upstream.name : "Missing Instance reference") : s.endpoint,
+                host: upstreamId ? "127.0.0.1" : s.address,
+                port: upstream ? upstream.socksPort : s.port,
+                upstreamId: upstreamId,
+                upstreamName: upstream ? upstream.name : "",
+                upstreamCore: upstream ? coreName(upstream.core) : "",
+                tcp: s.latency, real: s.realLatency, speed: s.downloadMbps,
+                net: s.protocol === "chain" ? s.serverIds.length + " hops" : s.transportSecurity,
+                hops: s.serverIds, favorite: s.pinned,
+                subId: String(s.subscriptionId || "").replace(/^[{0-]*}?$/, ""),
+                result: s.lastResult, ping: s.latency, enabled: s.enabled, status: s.testStatus
+            }
+        })
     }
     readonly property var profilesData: {
         revision
