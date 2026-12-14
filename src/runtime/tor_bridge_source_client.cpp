@@ -25,12 +25,14 @@ TorBridgeSourceClient::TorBridgeSourceClient(QObject* parent)
     : QObject(parent), manager_(new QNetworkAccessManager(this)) {}
 
 QString TorBridgeSourceClient::fileName() const {
-    QString name = transport_.toLower();
-    const QString ipv6 = ipVersion_.compare(QStringLiteral("IPv6"), Qt::CaseInsensitive) == 0
+    const QString name = transport_.toLower();
+    const bool fronted = name == QStringLiteral("snowflake") || name == QStringLiteral("meek-azure")
+        || name == QStringLiteral("conjure");
+    const QString ipv6 = !fronted && ipVersion_.compare(QStringLiteral("IPv6"), Qt::CaseInsensitive) == 0
         ? QStringLiteral("_ipv6") : QString();
     QString suffix;
     if (category_ == QStringLiteral("Tested & Active")) suffix = QStringLiteral("_tested");
-    else if (category_ == QStringLiteral("Fresh (72h)")) suffix = QStringLiteral("_72h");
+    else if (!fronted && category_ == QStringLiteral("Fresh (72h)")) suffix = QStringLiteral("_72h");
     return name + ipv6 + suffix + QStringLiteral(".txt");
 }
 
@@ -83,13 +85,14 @@ void TorBridgeSourceClient::fetch(const QString& transport, const QString& categ
     mirrorIndex_ = 0;
     cancelled_ = false;
 
-    const QStringList builtIn = builtInLines(transport_);
-    if (!builtIn.isEmpty()) {
+    if (transport_ == QStringLiteral("dnstt")) {
+        const QStringList builtIn = builtInLines(transport_);
         emit sourceFetched(builtIn, QStringLiteral("Built-in Tor transport defaults"), {});
         return;
     }
     if (transport_ != QStringLiteral("obfs4") && transport_ != QStringLiteral("webtunnel")
-        && transport_ != QStringLiteral("vanilla")) {
+        && transport_ != QStringLiteral("vanilla") && transport_ != QStringLiteral("snowflake")
+        && transport_ != QStringLiteral("meek-azure") && transport_ != QStringLiteral("conjure")) {
         emit sourceFetched({}, {}, QStringLiteral("No public bridge source is configured for this transport."));
         return;
     }
@@ -143,6 +146,11 @@ void TorBridgeSourceClient::finishWithCacheOrError(const QString& reason) {
             emit sourceFetched(lines, QStringLiteral("Local bridge cache"), reason);
             return;
         }
+    }
+    const QStringList builtIn = builtInLines(transport_);
+    if (!builtIn.isEmpty()) {
+        emit sourceFetched(builtIn, QStringLiteral("Built-in Tor transport defaults"), reason);
+        return;
     }
     emit sourceFetched({}, {}, reason);
 }
