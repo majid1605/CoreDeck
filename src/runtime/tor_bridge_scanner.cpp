@@ -102,6 +102,16 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
         if (error) *error = QStringLiteral("No transport endpoint could be extracted");
         return false;
     }
+    // Populate the row even when the endpoint is intentionally rejected, so
+    // the UI can show which transport failed and why instead of hiding it as "unknown".
+    probe->line = source.trimmed();
+    probe->transport = transport.isEmpty() ? QStringLiteral("vanilla") : transport;
+    probe->host = host;
+    probe->port = port;
+    probe->path = path;
+    probe->webTunnel = webTunnel;
+    probe->fronted = fronted;
+
     const QString normalizedHost = host.toLower();
     if (normalizedHost == QStringLiteral("0.0.0.0") || normalizedHost == QStringLiteral("::")
         || normalizedHost == QStringLiteral("localhost") || normalizedHost == QStringLiteral("127.0.0.1")
@@ -112,13 +122,6 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
         if (error) *error = QStringLiteral("Local, wildcard, or documentation-only bridge endpoints are not scanned");
         return false;
     }
-    probe->line = source.trimmed();
-    probe->transport = transport.isEmpty() ? QStringLiteral("vanilla") : transport;
-    probe->host = host;
-    probe->port = port;
-    probe->path = path;
-    probe->webTunnel = webTunnel;
-    probe->fronted = fronted;
     return true;
 }
 
@@ -137,8 +140,11 @@ void TorBridgeScanner::scan(const QStringList& bridgeLines) {
             ++completed_;
             emit bridgeResult(QVariantMap{
                 {QStringLiteral("line"), line},
-                {QStringLiteral("transport"), QStringLiteral("unknown")},
+                {QStringLiteral("transport"), probe.transport.isEmpty() ? QStringLiteral("unknown") : probe.transport},
+                {QStringLiteral("host"), probe.host},
+                {QStringLiteral("port"), probe.port},
                 {QStringLiteral("reachable"), false},
+                {QStringLiteral("latencyMs"), QVariant()},
                 {QStringLiteral("status"), error}
             });
         }
