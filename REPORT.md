@@ -1121,7 +1121,7 @@ These are newly recorded requirements, not claims that the feature is already im
 The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new control connection opened from 127.0.0.1, then the managed proxy at `~/.local/share/CoreDeck/CoreDeck/cores/tor/pluggable_transports/lyrebird` exited with status code 1 (PIDs 670574, 670575, 670625, 670626). This remains an unresolved Stage 1 runtime acceptance issue; it is not being described as fixed by the work below.
 
 ### Stage 2 — Parallel, non-blocking bridge scanner
-- Scanner remains event-driven with QSslSocket/QTimer (no blocking network waits on the UI thread), 20 concurrent probes, bounded per-probe timeouts and cancellation.
+- Scanner runs on its own QThread event loop using QSslSocket/QTimer, with 20 concurrent probes, bounded per-probe timeouts and cancellation; probe callbacks and DNS/TLS work no longer execute on the QML/UI thread.
 - Added deterministic Smart Connect candidate ordering helper: reachable fixed-endpoint transports are sorted by measured latency; fronted/broker transports retain source order because front TCP timing is not bridge latency; untested and failed entries remain later failover candidates; duplicates are removed.
 - Added local-only test injection controls to exercise real asynchronous sockets without probing public endpoints in CI. Production default continues rejecting loopback, wildcard and documentation-only endpoints.
 - Added regression coverage for non-blocking scheduling, 20-probe concurrency cap, TLS timeout/cancellation and Smart Connect candidate ordering.

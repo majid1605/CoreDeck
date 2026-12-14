@@ -153,11 +153,11 @@ private slots:
         const QString untested = QStringLiteral("vanilla 198.18.0.4:443");
         const QString failed = QStringLiteral("obfs4 198.18.0.5:443 FINGERPRINT cert=failed");
         const QVariantList results{
-            QVariantMap{{"line", slow}, {"tested", true}, {"reachable", true}, {"latencyMs", 80}},
-            QVariantMap{{"line", fronted}, {"tested", true}, {"reachable", true}, {"latencyMs", 1}},
-            QVariantMap{{"line", fast}, {"tested", true}, {"reachable", true}, {"latencyMs", 12}},
-            QVariantMap{{"line", failed}, {"tested", true}, {"reachable", false}},
-            QVariantMap{{"line", untested}, {"tested", false}}
+            QVariantMap{{QStringLiteral("line"), slow}, {QStringLiteral("tested"), true}, {QStringLiteral("reachable"), true}, {QStringLiteral("latencyMs"), 80}},
+            QVariantMap{{QStringLiteral("line"), fronted}, {QStringLiteral("tested"), true}, {QStringLiteral("reachable"), true}, {QStringLiteral("latencyMs"), 1}},
+            QVariantMap{{QStringLiteral("line"), fast}, {QStringLiteral("tested"), true}, {QStringLiteral("reachable"), true}, {QStringLiteral("latencyMs"), 12}},
+            QVariantMap{{QStringLiteral("line"), failed}, {QStringLiteral("tested"), true}, {QStringLiteral("reachable"), false}},
+            QVariantMap{{QStringLiteral("line"), untested}, {QStringLiteral("tested"), false}}
         };
         const QStringList ordered = TorBridgeScanner::prioritizeForSmartConnect(results,
             {slow, QStringLiteral("vanilla 198.18.0.6:443")});
