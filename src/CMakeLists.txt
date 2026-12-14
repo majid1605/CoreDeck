@@ -49,6 +49,8 @@ target_sources(coredeck_domain PRIVATE
     core/subscription_payload_decoder.h
     core/chain_server_resolver.h
     core/core_validation_command.h
+    core/tor_config_builder.cpp
+    core/tor_config_builder.h
 )
 
 # Runtime layer
@@ -63,6 +65,8 @@ target_sources(coredeck_domain PRIVATE
     runtime/rotating_log.h
     runtime/process_stats.cpp
     runtime/process_stats.h
+    runtime/tor_bridge_scanner.cpp
+    runtime/tor_bridge_scanner.h
 )
 
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)
