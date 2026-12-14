@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QHash>
+#include <QtGlobal>
 #include <QQueue>
 #include <QStringList>
 #include <QVariantMap>
@@ -45,6 +46,7 @@ private:
     QHash<QSslSocket*, Probe> activeProbes_;
     QHash<QSslSocket*, QTimer*> timeouts_;
     QHash<QSslSocket*, QByteArray> responseBuffers_;
+    QHash<QSslSocket*, qint64> probeStartedMs_;
     int total_{0};
     int completed_{0};
     int reachable_{0};
