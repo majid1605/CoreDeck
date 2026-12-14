@@ -283,7 +283,8 @@ QString preflightTorManagedTransport(const QString& executable, const QString& t
     environment.insert(QStringLiteral("TOR_PT_EXIT_ON_STDIN_CLOSE"), QStringLiteral("1"));
     environment.insert(QStringLiteral("TOR_PT_CLIENT_TRANSPORTS"), transports);
 #ifdef Q_OS_WIN
-    QStringList paths{torDirectory, QDir(torDirectory).filePath(QStringLiteral("pluggable_transports"))};
+    QStringList paths{torDirectory, QFileInfo(executable).absolutePath(),
+                       QDir(torDirectory).filePath(QStringLiteral("pluggable_transports"))};
     const QString existingPath = environment.value(QStringLiteral("PATH"));
     if (!existingPath.isEmpty()) paths.append(existingPath.split(QDir::listSeparator(), Qt::SkipEmptyParts));
     environment.insert(QStringLiteral("PATH"), paths.join(QDir::listSeparator()));
@@ -2311,6 +2312,11 @@ QVariantMap ApplicationController::getCoreStatus() const {
         return found;
     };
     QString lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/lyrebird")).toString().trimmed();
+    if (!lyrebirdPath.isEmpty() && (!QFileInfo(lyrebirdPath).isFile()
+#ifndef Q_OS_WIN
+        || !QFileInfo(lyrebirdPath).isExecutable()
+#endif
+        )) lyrebirdPath.clear();
     if (lyrebirdPath.isEmpty()) {
         for (const QString& legacy : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
                                       QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
