@@ -46,6 +46,8 @@
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
+#include <QMap>
 #include <QSharedPointer>
 #include <QTcpServer>
 #include <QHostAddress>
@@ -116,6 +118,116 @@ void applyProfileNetworkDefaults(Instance& instance, const Profile& profile) {
         options.insert(QStringLiteral("domainStrategy"), routing.value(QStringLiteral("domainStrategy")).toString());
         instance.optionsJson = QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact));
     }
+}
+
+QJsonObject remapImportedRoutingForCoreDeck(const QJsonObject& sourceRouting,
+                                             const QJsonArray& sourceInbounds,
+                                             const QList<ImportedOutbound>& sourceOutbounds,
+                                             QStringList& warnings) {
+    QMap<QString, QString> outboundTags;
+    QSet<QString> importedRemoteTags;
+    for (const ImportedOutbound& outbound : sourceOutbounds) {
+        if (outbound.selectable) {
+            outboundTags.insert(outbound.originalTag, QStringLiteral("proxy"));
+            importedRemoteTags.insert(outbound.originalTag);
+        } else if (outbound.protocol == QStringLiteral("freedom") ||
+                   outbound.protocol == QStringLiteral("direct")) {
+            outboundTags.insert(outbound.originalTag, QStringLiteral("direct"));
+        } else if (outbound.protocol == QStringLiteral("blackhole") ||
+                   outbound.protocol == QStringLiteral("block")) {
+            outboundTags.insert(outbound.originalTag, QStringLiteral("block"));
+        }
+    }
+
+    QMap<QString, QStringList> inboundTags;
+    for (const QJsonValue& value : sourceInbounds) {
+        if (!value.isObject()) continue;
+        const QJsonObject inbound = value.toObject();
+        const QString tag = inbound.value(QStringLiteral("tag")).toString();
+        const QString protocol = inbound.value(QStringLiteral("protocol")).toString().toLower();
+        if (tag.isEmpty()) continue;
+        QStringList mapped;
+        if (protocol == QStringLiteral("socks"))
+            mapped.append(QStringLiteral("socks-in"));
+        else if (protocol == QStringLiteral("http"))
+            mapped.append(QStringLiteral("http-in"));
+        else if (protocol == QStringLiteral("mixed")) {
+            mapped.append(QStringLiteral("socks-in"));
+            mapped.append(QStringLiteral("http-in"));
+        }
+        if (!mapped.isEmpty()) inboundTags.insert(tag, mapped);
+    }
+
+    QJsonObject normalized = sourceRouting;
+    const QJsonArray sourceRules = sourceRouting.value(QStringLiteral("rules")).toArray();
+    QJsonArray normalizedRules;
+    int skippedRules = 0;
+    for (const QJsonValue& value : sourceRules) {
+        if (!value.isObject()) {
+            ++skippedRules;
+            continue;
+        }
+        QJsonObject rule = value.toObject();
+        if (rule.contains(QStringLiteral("balancerTag"))) {
+            ++skippedRules;
+            continue;
+        }
+
+        if (rule.value(QStringLiteral("outboundTag")).isString()) {
+            const QString originalTag = rule.value(QStringLiteral("outboundTag")).toString();
+            if (outboundTags.contains(originalTag)) {
+                rule.insert(QStringLiteral("outboundTag"), outboundTags.value(originalTag));
+            } else if (originalTag != QStringLiteral("proxy") &&
+                       originalTag != QStringLiteral("direct") &&
+                       originalTag != QStringLiteral("block")) {
+                ++skippedRules;
+                continue;
+            }
+        }
+
+        if (rule.contains(QStringLiteral("inboundTag"))) {
+            QStringList originalInboundTags;
+            const QJsonValue inboundValue = rule.value(QStringLiteral("inboundTag"));
+            if (inboundValue.isArray()) {
+                for (const QJsonValue& tagValue : inboundValue.toArray())
+                    if (tagValue.isString()) originalInboundTags.append(tagValue.toString());
+            } else if (inboundValue.isString()) {
+                originalInboundTags.append(inboundValue.toString());
+            }
+            QStringList mappedInboundTags;
+            for (const QString& originalTag : originalInboundTags) {
+                if (inboundTags.contains(originalTag)) {
+                    for (const QString& mapped : inboundTags.value(originalTag))
+                        if (!mappedInboundTags.contains(mapped)) mappedInboundTags.append(mapped);
+                } else {
+                    const QString lower = originalTag.toLower();
+                    const QString fallback = lower.contains(QStringLiteral("socks")) ? QStringLiteral("socks-in")
+                        : lower.contains(QStringLiteral("http")) ? QStringLiteral("http-in") : QString();
+                    if (!fallback.isEmpty() && !mappedInboundTags.contains(fallback))
+                        mappedInboundTags.append(fallback);
+                }
+            }
+            if (mappedInboundTags.isEmpty()) {
+                ++skippedRules;
+                continue;
+            }
+            QJsonArray mappedArray;
+            for (const QString& tag : mappedInboundTags) mappedArray.append(tag);
+            rule.insert(QStringLiteral("inboundTag"), mappedArray);
+        }
+        normalizedRules.append(rule);
+    }
+    if (sourceRouting.contains(QStringLiteral("rules")))
+        normalized.insert(QStringLiteral("rules"), normalizedRules);
+    if (skippedRules > 0) {
+        warnings.append(QStringLiteral("Skipped %1 imported routing rule(s) that reference unsupported balancers, outbounds, or inbounds.")
+            .arg(skippedRules));
+    }
+    if (importedRemoteTags.size() > 1) {
+        warnings.append(QStringLiteral(
+            "Routing references to imported remote outbound tags are mapped to the Instance's selected outbound because CoreDeck selects one Server/Chain per Instance."));
+    }
+    return normalized;
 }
 } // namespace
 
@@ -1158,8 +1270,13 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
     // for every Instance because local listeners and ports are Instance-owned.
     if (!result.dns.isEmpty())
         importedProfile.dnsJson = QString::fromUtf8(QJsonDocument(result.dns).toJson(QJsonDocument::Compact));
-    if (!result.routing.isEmpty())
-        importedProfile.routingRulesJson = QString::fromUtf8(QJsonDocument(result.routing).toJson(QJsonDocument::Compact));
+    QStringList routingWarnings;
+    if (!result.routing.isEmpty()) {
+        const QJsonObject normalizedRouting = remapImportedRoutingForCoreDeck(
+            result.routing, result.inbounds, result.outbounds, routingWarnings);
+        importedProfile.routingRulesJson = QString::fromUtf8(
+            QJsonDocument(normalizedRouting).toJson(QJsonDocument::Compact));
+    }
 
     if (!profileRepository_->saveProfileAndServersAtomically(importedProfile, importedRecords)) {
         emit operationCompleted(false,
@@ -1179,6 +1296,7 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
     }
     QStringList allWarnings = result.warnings;
     allWarnings.append(chainWarnings);
+    allWarnings.append(routingWarnings);
     if (!result.inbounds.isEmpty()) {
         allWarnings.append(QStringLiteral(
             "Imported inbounds were not copied: CoreDeck generates independent local listeners and ports for each Instance."));

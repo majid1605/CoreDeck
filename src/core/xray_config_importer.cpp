@@ -77,6 +77,16 @@ void XrayConfigImporter::parseOutbound(const QJsonObject& obj, QList<OutboundInf
     info.isSelectable = isSupportedProtocol(protocol);
     info.unsupportedReason = info.isSelectable ? QString() : classifyUnsupportedProtocol(protocol);
 
+    const QJsonObject nestedProxySettings = valueObject(info.settings, "proxySettings");
+    const QJsonObject legacyProxySettings = !info.proxySettings.isEmpty()
+        ? info.proxySettings : nestedProxySettings;
+    if (info.isSelectable && !legacyProxySettings.isEmpty() &&
+        !legacyProxySettings.value(QStringLiteral("transportLayer")).toBool(false)) {
+        info.isSelectable = false;
+        info.unsupportedReason = QStringLiteral(
+            "Legacy Layer-7 proxySettings was removed from current Xray releases; only transportLayer=true can be migrated.");
+    }
+
     outbounds.append(info);
 }
 

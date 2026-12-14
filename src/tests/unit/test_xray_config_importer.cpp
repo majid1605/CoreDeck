@@ -272,6 +272,22 @@ private slots:
         QCOMPARE(result.chainHops[0].dialerProxyTags[0], QString("dialer"));
     }
 
+    void marksRemovedLayer7ProxySettingsAsUnsupported() {
+        const QString json = R"({
+            "outbounds": [
+                {"tag":"entry","protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":1080}]}},
+                {"tag":"exit","protocol":"vless","settings":{"vnext":[{"address":"node.example.net","port":443,"users":[{"id":"11111111-1111-4111-8111-111111111111","encryption":"none"}]}]},"proxySettings":{"tag":"entry","transportLayer":false}}
+            ]
+        })";
+        const auto result = XrayConfigImporter().import(json);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const auto exit = std::find_if(result.outbounds.cbegin(), result.outbounds.cend(),
+            [](const ImportedOutbound& outbound) { return outbound.originalTag == QStringLiteral("exit"); });
+        QVERIFY(exit != result.outbounds.cend());
+        QVERIFY(!exit->selectable);
+        QVERIFY(exit->unsupportedReason.contains(QStringLiteral("Layer-7")));
+    }
+
     void rejectsCircularDependencies() {
         const QString json = R"({
             "outbounds": [
