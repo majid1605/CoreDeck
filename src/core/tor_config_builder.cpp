@@ -105,10 +105,12 @@ TorConfigBuildResult TorConfigBuilder::build(
 
     const QJsonObject plugins = options.value(QStringLiteral("transportPlugins")).toObject();
     QHash<QString, QStringList> executableCandidates;
-    executableCandidates.insert(QStringLiteral("obfs4"), {QStringLiteral("obfs4proxy"), QStringLiteral("lyrebird")});
-    executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("snowflake-client"), QStringLiteral("lyrebird")});
-    executableCandidates.insert(QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client"), QStringLiteral("lyrebird")});
-    executableCandidates.insert(QStringLiteral("meek_lite"), {QStringLiteral("meek-client"), QStringLiteral("lyrebird")});
+    // Lyrebird is one managed executable implementing all four protocols. Keep the
+    // individual Tor directives (Tor passes the selected protocol to the same process).
+    executableCandidates.insert(QStringLiteral("obfs4"), {QStringLiteral("lyrebird"), QStringLiteral("obfs4proxy")});
+    executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("lyrebird"), QStringLiteral("snowflake-client")});
+    executableCandidates.insert(QStringLiteral("webtunnel"), {QStringLiteral("lyrebird"), QStringLiteral("webtunnel-client")});
+    executableCandidates.insert(QStringLiteral("meek_lite"), {QStringLiteral("lyrebird"), QStringLiteral("meek-client")});
     executableCandidates.insert(QStringLiteral("conjure"), {QStringLiteral("conjure-client")});
     executableCandidates.insert(QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")});
     executableCandidates.insert(QStringLiteral("obfs3"), {QStringLiteral("obfs3proxy")});
@@ -132,6 +134,10 @@ TorConfigBuildResult TorConfigBuilder::build(
             continue;
         }
         QString executable = plugins.value(transport).toString().trimmed();
+        if (executable.isEmpty() && (transport == QStringLiteral("obfs4")
+            || transport == QStringLiteral("snowflake") || transport == QStringLiteral("webtunnel")
+            || transport == QStringLiteral("meek_lite")))
+            executable = plugins.value(QStringLiteral("lyrebird")).toString().trimmed();
         if (executable.isEmpty()) {
             for (const QString& candidate : executableCandidates.value(transport)) {
                 executable = QStandardPaths::findExecutable(candidate);
@@ -149,8 +155,11 @@ TorConfigBuildResult TorConfigBuilder::build(
         }
         if (!safeDirectiveValue(executable))
             return {false, {}, QStringLiteral("Transport executable path contains an invalid line break."), {}};
-        lines.append(QStringLiteral("ClientTransportPlugin %1 exec %2")
-            .arg(transport, torPath(executable)));
+        QString directive = QStringLiteral("ClientTransportPlugin %1 exec %2")
+            .arg(transport, torPath(executable));
+        if (transport == QStringLiteral("conjure"))
+            directive += QStringLiteral(" -registerURL https://registration.refraction.network/api");
+        lines.append(directive);
     }
 
     if (!bridges.isEmpty()) {
