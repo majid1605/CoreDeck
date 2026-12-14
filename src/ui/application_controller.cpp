@@ -2868,7 +2868,7 @@ void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceI
     const Instance* registered = instanceRegistry_->find(id);
     if (!instance || instance->coreType != CoreType::Tor || !registered
         || registered->state != InstanceState::Running || torBootstrapPercent_.value(id, 0) < 100) {
-        emit torIdentityFinished(false, QStringLiteral("Tor must be running and fully bootstrapped before requesting a new identity."));
+        emit torIdentityFinished(id.toString(QUuid::WithoutBraces), false, QStringLiteral("Tor must be running and fully bootstrapped before requesting a new identity."));
         return;
     }
     TorControlClient* control = torControlClientFor(id);
