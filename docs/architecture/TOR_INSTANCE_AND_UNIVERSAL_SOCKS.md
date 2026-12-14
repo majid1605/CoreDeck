@@ -1,6 +1,6 @@
 # Tor Instance and Universal SOCKS Dependency Design
 
-Status: implementation plan; not a claim that Tor support is already implemented.
+Status: implemented on `master` for the Tor Classic engine and universal Instance SOCKS dependency path. The implementation and CI acceptance summary are recorded at the end of this document.
 
 ## Product behavior
 
@@ -22,7 +22,7 @@ For each Tor Instance, generate a private torrc/config under CoreDeck's applicat
 - `DataDirectory` unique to that Instance.
 - `SocksPort 127.0.0.1:<instance socks port>`.
 - `HTTPTunnelPort 127.0.0.1:<instance http port>` where supported/enabled.
-- `ControlPort 127.0.0.1:<instance control port>`, `CookieAuthentication 1`, and `ControlPortWriteToFile` inside the private data directory.
+- `ControlPort auto`, `CookieAuthentication 1`, and `ControlPortWriteToFile` in the Instance directory. CoreDeck reads the allocated loopback ControlPort from that file; Tor chooses an ephemeral control port independently for each process.
 - `UseBridges`, `ClientTransportPlugin`, and `Bridge` entries derived from that Instance's saved options.
 - No global proxy, DNS, firewall, or TUN changes in the first proxy-only milestone.
 
@@ -112,3 +112,60 @@ OnionHop and BridgeHop are GPL-3.0 projects, while CoreDeck is MIT-licensed. Tre
 3. Bridge manager and scanner with all transport-aware probe types, source cache, import/export, and saved results.
 4. Tor settings, New Identity, exit IP/country, bridge selection, and dependency-aware start/stop.
 5. Smart Connect and optional Arti engine after the first four milestones are tested.
+
+
+## Implementation status — 2026-12-14
+
+Implemented on `master` (code commit `927376ba4646c37d29031eb6a94012940b7acf83`).
+
+### Tor Classic Instance
+
+- Added `CoreType::Tor` without changing the existing Xray, sing-box, or External enum values or requiring a database schema migration.
+- Tor can be created as an Instance without a Profile Server selection. It uses the normal Instance lifecycle, autostart, Start/Stop/Restart, logs, process supervision, Dashboard card, SOCKS/HTTP port fields, traffic counters, and exit-IP lookup.
+- Each Tor Instance gets its own loopback SOCKS5 and HTTP tunnel ports, private persistent DataDirectory, and cookie-authenticated ControlPort. The ControlPort uses `auto` and is discovered from `ControlPortWriteToFile`.
+- Tor bootstrap is distinct from process-running state. CoreDeck only marks Tor ready after parsing `Bootstrapped 100%`.
+- Added New Identity through authenticated Tor Control Protocol commands.
+- Added exit-node and strict-exit-node settings, configurable Tor executable path, and optional per-transport executable paths. Tor and pluggable transports remain external binaries; no core binaries are bundled.
+- Tor process logs redact Bridge directives, fingerprints, and sensitive bridge attributes.
+
+### Bridge manager and scanner
+
+- Added public bridge-source fetching based on the OnionHop bridge collector's published data layout, with primary/mirror fetch, local cache fallback, built-in transport defaults, and IPv4/IPv6 source selection where the source publishes IPv6 lists.
+- Added manual bridge editing and clipboard Copy/Paste for bridge import/export.
+- Added bounded concurrent scanning, cancellation, per-probe timeout, latency results, and compact persisted scan history.
+- Direct transports use endpoint TCP reachability; fronted transports probe the actual front/broker endpoint; WebTunnel verifies its TLS/WebSocket upgrade rather than treating a live CDN front as a verified bridge.
+- Scanner output labels reachability as preflight only. Smart Connect orders reachable candidates by latency, tries them one at a time, and verifies success using Tor's real bootstrap state; it advances on bootstrap timeout or process failure.
+- Transport executables are auto-detected from PATH or can be set explicitly. A configured bridge whose required transport binary is missing fails early with a clear error.
+
+### Universal SOCKS references and Chain dependencies
+
+- A Profile SOCKS Server can now reference either an external SOCKS endpoint or any CoreDeck Instance by stable UUID.
+- The referenced Instance's current loopback SOCKS port is materialized at config-build/test time; the stored Server does not rely on a stale port snapshot.
+- Xray and sing-box Chain generation both use the same materialized SOCKS endpoint. TCP tests, Real tests, and Speed tests resolve the current upstream port too.
+- Added dependency-graph validation for missing targets and cycles, upstream-first start ordering, Tor-bootstrap readiness gating, downstream-first stop behavior, and no direct/system-proxy fallback.
+- Removing an Instance that is still referenced by a Profile SOCKS Server is blocked with the affected references listed. Deleting a Tor Instance also cleans up its private data directory.
+- Profile server rows and Chain hop rows show the referenced Instance name and live SOCKS port.
+
+### Deliberate scope boundaries
+
+- The managed engine in this delivery is Tor Classic. Arti/ArtiHop is not implemented yet.
+- This is a SOCKS/HTTP proxy Instance; it does not alter system proxy settings and does not add TUN/VPN routing.
+- The CI suite does not launch a live Tor daemon or contact public bridges. Runtime acceptance with the user's Tor and pluggable-transport binaries and network remains a local environment check.
+- OnionHop and BridgeHop implementation code was not copied or linked. Their GPL-3.0 projects were used as behavioral references. The public bridge collector is used as a bridge-data source only; its code was not incorporated.
+
+### Verification
+
+All four CI workflows passed on code commit `927376ba4646c37d29031eb6a94012940b7acf83`:
+
+| Workflow | Result | Tests |
+|---|---|---:|
+| Linux CI | Passed | 30/30 Release and 30/30 Debug |
+| Windows CI | Passed | 30/30 Release and 30/30 Debug |
+| Linux portable | Passed | 30/30; portable QML launch passed |
+| Windows portable | Passed | 30/30; portable QML launch passed |
+
+Portable artifacts:
+- Linux: https://github.com/majid1605/CoreDeck/actions/runs/49256475002/artifacts/16736625903
+- Windows: https://github.com/majid1605/CoreDeck/actions/runs/49256474979/artifacts/16735034651
+
+The CI verifies compilation, unit/integration tests, portable layout, and QML startup. It does not replace a live Tor/bridge acceptance test on the target machine.
