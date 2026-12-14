@@ -219,34 +219,14 @@ ColumnLayout {
             TextField { id: socks; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
             Label { text: "HTTP port" }
             TextField { id: http; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
-            Label { text: "Tor executable" }
-            TextField { Layout.fillWidth: true; placeholderText: "Auto-detect from PATH"; text: view.options.torExecutable || ""; onTextEdited: view.setOption("torExecutable", text) }
-            Label { text: "Exit nodes" }
-            TextField { Layout.fillWidth: true; placeholderText: "{us},{de}"; text: view.options.exitNodes || ""; onTextEdited: view.setOption("exitNodes", text) }
-            Label { text: "Transport binaries" }
-            ColumnLayout {
+            Label { text: "Core runtime and transports" }
+            RowLayout {
                 Layout.fillWidth: true
-                Repeater {
-                    model: ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
-                    delegate: RowLayout {
-                        required property string modelData
-                        Label { text: modelData; Layout.preferredWidth: 100 }
-                        TextField {
-                            Layout.fillWidth: true
-                            placeholderText: "Auto-detect or enter executable path"
-                            text: (view.options.transportPlugins || ({}))[modelData] || ""
-                            onTextEdited: {
-                                const map = Object.assign({}, view.options.transportPlugins || ({}))
-                                map[modelData] = text
-                                view.setOption("transportPlugins", map)
-                            }
-                        }
-                    }
-                }
+                Label { text: "Managed in the Cores section"; color: Theme.textMuted; Layout.fillWidth: true }
+                ActionButton { text: "Open Cores"; onClicked: App.activeView = "cores" }
             }
         }
         Switch { id: autoStart; text: "Start Tor automatically with CoreDeck" }
-        Switch { text: "Strict exit-node selection"; checked: !!view.options.strictNodes; onToggled: view.setOption("strictNodes", checked) }
         RowLayout {
             ActionButton { text: "Save settings"; variant: "primary"; onClicked: view.save() }
             Text { text: "Stop Tor before changing its proxy ports."; color: Theme.textDim }
@@ -267,21 +247,9 @@ ColumnLayout {
             ActionButton { text: "Fetch bridges"; onClicked: { view.scanStatus = "Fetching…"; coreDeck.fetchTorBridgeSource(view.transport, view.category, view.ipVersion) } }
             ActionButton { text: "Cancel fetch"; onClicked: coreDeck.cancelTorBridgeSourceFetch() }
         }
-        Text {
-            text: "Tor and transport binaries are optional. Install Tor from your OS package manager or download the Tor Expert Bundle from torproject.org; set the executable paths above. CoreDeck never downloads or bundles them automatically."
-            color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true
-        }
         RowLayout {
-            ActionButton { text: "Tor Project downloads"; onClicked: Qt.openUrlExternally("https://www.torproject.org/download/tor/") }
             ActionButton { text: "Official bridge guide"; onClicked: Qt.openUrlExternally("https://support.torproject.org/little-t-tor/circumvention/using-bridges/") }
-            ActionButton { text: "Copy Arch install command"; onClicked: coreDeck.setClipboardTextFromUi("sudo pacman -S tor") }
-        }
-        RowLayout {
-            ComboBox { Layout.fillWidth: true; model: ["obfs4", "snowflake", "webtunnel", "vanilla", "meek-azure", "conjure"]; currentIndex: model.indexOf(view.transport); onActivated: view.transport = currentText }
-            ComboBox { Layout.fillWidth: true; model: ["Tested & Active", "Fresh (72h)", "Full Archive"]; currentIndex: model.indexOf(view.category); onActivated: view.category = currentText }
-            ComboBox { Layout.preferredWidth: 90; model: ["IPv4", "IPv6"]; currentIndex: model.indexOf(view.ipVersion); onActivated: view.ipVersion = currentText }
-            ActionButton { text: "Fetch bridges"; onClicked: { view.scanStatus = "Fetching…"; coreDeck.fetchTorBridgeSource(view.transport, view.category, view.ipVersion) } }
-            ActionButton { text: "Cancel fetch"; onClicked: coreDeck.cancelTorBridgeSourceFetch() }
+            ActionButton { text: "Manage Tor core & transports"; onClicked: App.activeView = "cores" }
         }
         Label { text: "Transport filter — select one or more technologies to scan"; color: Theme.textMuted }
         Flow {
