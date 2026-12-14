@@ -203,6 +203,21 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         QString error;
         QJsonObject outbound=makeProxyOutbound(server,settingsDocument.object(),&error,tag);
         if(!error.isEmpty())return {false,{},error};
+        if (i == 0) {
+            const QJsonObject firstSettings = outbound.value(QStringLiteral("settings")).toObject();
+            const QJsonObject firstStream = outbound.value(QStringLiteral("streamSettings")).toObject();
+            const QJsonObject firstSockopt = firstStream.value(QStringLiteral("sockopt")).toObject();
+            const bool hasUnresolvedDialer =
+                !valueString(firstSockopt, QStringLiteral("dialerProxy")).isEmpty() ||
+                !outbound.value(QStringLiteral("proxySettings")).toObject().isEmpty() ||
+                !firstSettings.value(QStringLiteral("proxySettings")).toObject().isEmpty() ||
+                !settingsDocument.object().value(QStringLiteral("dialerServerIds")).toArray().isEmpty();
+            if (hasUnresolvedDialer) {
+                return {false, {}, QStringLiteral(
+                    "The selected Xray outbound requires a dial-through dependency that is missing from this Chain. "
+                    "Select its imported Chain or include the entry hop before this outbound.")};
+            }
+        }
         if(i>0){
             const QString previousHopTag = QStringLiteral("chain-%1").arg(i-1);
 

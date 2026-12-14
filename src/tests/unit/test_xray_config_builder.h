@@ -15,6 +15,7 @@ private slots:
     void buildsImportedNativeOutboundsAndRemapsDialerProxy();
     void remapsImportedTopLevelProxySettingsDependency();
     void remapsLegacyNestedProxySettingsDependency();
+    void rejectsImportedOutboundWithMissingDialerHop();
     void rejectsRemovedLayer7ProxySettings();
     void appliesPerInstanceDnsAndAdditionalRoutingRules();
     void rejectsMalformedPerInstanceDnsAndRouting();

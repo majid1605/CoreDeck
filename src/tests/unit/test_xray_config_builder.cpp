@@ -161,6 +161,16 @@ void XrayConfigBuilderTests::remapsLegacyNestedProxySettingsDependency() {
             .value(QStringLiteral("dialerProxy")).toString(), QStringLiteral("chain-0"));
     }
 
+void XrayConfigBuilderTests::rejectsImportedOutboundWithMissingDialerHop() {
+        Instance instance; instance.name = QStringLiteral("Missing dialer");
+        Server exit; exit.name = QStringLiteral("Exit"); exit.protocol = QStringLiteral("vless");
+        exit.address = QStringLiteral("edge.example.net"); exit.port = 443;
+        exit.settingsJson = QStringLiteral(R"({"_xrayRawOutbound":"{\"tag\":\"exit\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"edge.example.net\",\"port\":443,\"users\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"encryption\":\"none\"}]}]},\"streamSettings\":{\"sockopt\":{\"dialerProxy\":\"missing-entry\"}}}"})");
+        const auto result = XrayConfigBuilder().build(instance, exit);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("dial-through dependency")));
+    }
+
 void XrayConfigBuilderTests::rejectsRemovedLayer7ProxySettings() {
         Instance instance; instance.name = QStringLiteral("Removed legacy layer-7 chain");
         Server entry; entry.name = QStringLiteral("Entry"); entry.protocol = QStringLiteral("socks");
