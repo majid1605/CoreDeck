@@ -254,6 +254,29 @@ QJsonObject remapImportedRoutingForCoreDeck(const QJsonObject& sourceRouting,
     }
     return normalized;
 }
+QString verifyTorConfiguration(const QString& executable, const QString& torrcPath, const QString& workingDirectory) {
+    QProcess process;
+    process.setProgram(executable);
+    process.setArguments({QStringLiteral("--verify-config"), QStringLiteral("-f"), torrcPath});
+    process.setWorkingDirectory(workingDirectory);
+    process.setProcessEnvironment(CoreProcess::buildProcessEnvironment(executable));
+    process.setProcessChannelMode(QProcess::SeparateChannels);
+    process.start();
+    if (!process.waitForStarted(3000))
+        return QStringLiteral("Tor configuration validator could not start: %1").arg(process.errorString());
+    if (!process.waitForFinished(10000)) {
+        process.kill();
+        process.waitForFinished(1000);
+        return QStringLiteral("Tor configuration validation timed out.");
+    }
+    const QString output = QString::fromUtf8(process.readAllStandardError()).trimmed()
+        + QStringLiteral("\n") + QString::fromUtf8(process.readAllStandardOutput()).trimmed();
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
+        return QStringLiteral("Tor rejected the generated torrc: %1")
+            .arg(output.trimmed().isEmpty() ? QStringLiteral("exit code %1").arg(process.exitCode()) : output.trimmed());
+    return {};
+}
+
 Instance torRuntimeAdapter(const TorService& service) {
     Instance runtime;
     runtime.id = service.id;
@@ -3296,8 +3319,18 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             emit operationCompleted(false, QStringLiteral("Unable to write Tor configuration: %1").arg(torrc.errorString()));
             return;
         }
+        const QString torWorkingDirectory = torBundleDirectory.absolutePath();
+        const QString validationError = verifyTorConfiguration(torExecutable, torrcPath, torWorkingDirectory);
+        if (!validationError.isEmpty()) {
+            appendCoreLog(instanceId, QStringLiteral("Tor configuration validation failed: ") + validationError, true);
+            emit operationCompleted(false, validationError);
+            return;
+        }
+        appendCoreLog(instanceId, QStringLiteral("Tor runtime executable: %1").arg(torExecutable), true);
+        appendCoreLog(instanceId, QStringLiteral("Tor runtime working directory: %1").arg(torWorkingDirectory), true);
+        appendCoreLog(instanceId, QStringLiteral("Tor runtime configuration: %1 (verified)").arg(torrcPath), true);
         CoreProcess* process = coreProcessManager_->start(instanceId, torExecutable,
-            {QStringLiteral("-f"), torrcPath}, instanceDirectory);
+            {QStringLiteral("-f"), torrcPath}, torWorkingDirectory);
         if (!process) {
             emit operationCompleted(false, QStringLiteral("The Tor process for this Instance could not be started."));
             return;

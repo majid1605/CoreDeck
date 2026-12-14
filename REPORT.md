@@ -1155,3 +1155,21 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - The first Linux portable CTest run exposed a test-harness issue, not a scanner implementation failure: the scanner test used `QTEST_APPLESS_MAIN`, which does not create the QCoreApplication event loop needed by QTcpServer/QSslSocket/QTimer integration tests. Replaced it with `QTEST_GUILESS_MAIN` so the asynchronous probe tests run with a real Qt core event loop.
 - The same CTest run confirmed the application and all test binaries compiled; `tor_control_client`, `tor_service_repository`, and `tor_config_builder` passed. Scanner integration tests are being rerun with the corrected harness.
 - Fronted transport probes now perform TLS handshakes (including Snowflake, meek_lite, Conjure and DNSTT front/resolver endpoints); WebTunnel continues through TLS plus HTTP 101 WebSocket upgrade. Fronted TLS latency is retained as a preflight only and is not used to rank bridge latency.
+
+
+## 2026-12-14 — Tor transport exec-token and runtime validation fix (0.1.8)
+
+### Confirmed root cause
+- Tor's `ClientTransportPlugin` parser splits the `exec` command on whitespace and does not apply shell-style quote removal. OnionHop's current implementation explicitly documents this and converts transport executable paths to a stable whitespace-free token before writing the Tor directive.
+- CoreDeck's `torPath()` helper was wrapping every executable in double quotes, including paths without spaces. The user's Tor log rendered the path as `"".../lyrebird""`, consistent with literal quotes reaching Tor's managed-proxy argv. The standalone Lyrebird test bypassed Tor's parser and therefore could not detect this.
+
+### Changes
+- Added `TorConfigBuilder::transportExecutablePathToken`: executable paths without whitespace are emitted as plain unquoted absolute paths; paths with whitespace are mapped to a stable per-user cache/temp symlink (Unix) or a whitespace-free copy (Windows), with a hard error if no safe path can be produced.
+- `ClientTransportPlugin` directives now use the unquoted path token. DataDirectory and ControlPortWriteToFile continue to use normal Tor quoted-value syntax.
+- Extracted `CoreProcess::buildProcessEnvironment` so Tor launch and `tor --verify-config -f <torrc>` share the same bundled-library/PATH setup.
+- Tor now runs with the Tor Expert Bundle directory as its working directory, not the separate writable service-data directory. The generated torrc is validated before launch, and the exact executable, working directory, and verified config path are recorded in the Tor log without exposing bridge secrets.
+- Added regression tests for unquoted exec tokens, paths containing spaces, and platform-specific runtime environment construction.
+- Application version advanced to 0.1.8.
+
+### Verification boundary
+- The code and tests are committed; CI must still confirm Linux/Windows compilation and tests. The user's actual bridge bootstrap and SOCKS exit-IP test are not yet confirmed.
