@@ -129,8 +129,9 @@ ColumnLayout {
             // Every submitted candidate must leave the Untested state when the run ends.
             // If the backend omitted a terminal event, expose that as a diagnostic row.
             const terminalAt = Date.now()
+            const completedLines = view.scanningBridgeLines.slice()
             const nextResults = view.bridgeResults.slice()
-            view.scanningBridgeLines.forEach(line => {
+            completedLines.forEach(line => {
                 const index = nextResults.findIndex(r => r.line === line)
                 if (index >= 0 && nextResults[index].tested) return
                 const diagnostic = {
@@ -150,7 +151,10 @@ ColumnLayout {
             })
             view.bridgeResults = nextResults
             view.scanningBridgeLines = []
-            const testedCount = view.bridgeResults.filter(r => r.tested).length
+            const testedCount = completedLines.filter(line => {
+                const result = view.bridgeResults.find(r => r.line === line)
+                return !!(result && result.tested)
+            }).length
             view.scanStatus = (cancelled ? "Cancelled · " : "Finished · ") + testedCount + " / " + total + " tested · " + reachable + " reachable (preflight)"
             const next = Object.assign({}, view.options)
             const history = (next.bridgeScanHistory || []).slice()
