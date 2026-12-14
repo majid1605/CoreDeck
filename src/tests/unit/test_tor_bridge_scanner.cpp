@@ -18,6 +18,8 @@ private slots:
         QVERIFY(!scanner.isScanning());
         const QVariantMap first = resultSpy.at(0).at(0).toMap();
         QVERIFY(!first.value(QStringLiteral("reachable")).toBool());
+        QVERIFY(first.value(QStringLiteral("tested")).toBool());
+        QCOMPARE(first.value(QStringLiteral("testMethod")).toString(), QStringLiteral("Parse / validation"));
         QVERIFY(!first.value(QStringLiteral("status")).toString().isEmpty());
     }
 
