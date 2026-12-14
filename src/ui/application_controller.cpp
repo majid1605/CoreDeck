@@ -3280,8 +3280,10 @@ void ApplicationController::selectProfileForInstanceFromUi(const QString& instan
     }
 
     auto instance = instanceOpt.value();
+    const bool profileChanged = instance.profileId != profileUuid;
+    if (profileChanged)
+        applyProfileNetworkDefaults(instance, *profile);
     instance.profileId = profileUuid;
-    applyProfileNetworkDefaults(instance, *profile);
     const auto servers = profileRepository_->servers(profileUuid);
     const bool selectedServerExists = std::any_of(servers.cbegin(), servers.cend(),
         [&](const Server& server) { return server.id == instance.serverId; });
