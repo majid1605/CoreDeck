@@ -68,7 +68,7 @@ QtObject {
             const upstream = upstreamId ? coreDeck.instances.find(i => String(i.id) === upstreamId) : null
             return {
                 id: s.id, name: s.name, proto: s.type,
-                addr: upstreamId ? (upstream ? "Instance SOCKS · " + upstream.name : "Missing Instance reference") : s.endpoint,
+                addr: upstreamId ? (upstream ? "Instance SOCKS · " + upstream.name + ":" + upstream.socksPort : "Missing Instance reference") : s.endpoint,
                 host: upstreamId ? "127.0.0.1" : s.address,
                 port: upstream ? upstream.socksPort : s.port,
                 upstreamId: upstreamId,
