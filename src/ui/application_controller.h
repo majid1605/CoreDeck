@@ -225,6 +225,7 @@ public:
     Q_INVOKABLE void fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion);
     Q_INVOKABLE void cancelTorBridgeSourceFetch();
     Q_INVOKABLE void requestTorNewIdentityFromUi(const QString& instanceId);
+    Q_INVOKABLE void smartConnectTorFromUi(const QString& instanceId, const QStringList& candidates);
     Q_INVOKABLE void setClipboardTextFromUi(const QString& text);
     Q_INVOKABLE QString clipboardTextFromUi() const;
     // Sends one GET through the instance's own SOCKS port, so the answer shows what the world sees after the instance.
@@ -381,6 +382,7 @@ signals:
     void torBridgeSourceFetched(const QStringList& lines, const QString& source, const QString& error);
     void torBridgeSourceProgress(const QString& status);
     void torIdentityFinished(const QString& instanceId, bool success, const QString& message);
+    void torSmartConnectFinished(const QString& instanceId, bool success, const QString& message);
     void torBootstrapChanged(const QUuid& instanceId, int percent);
 
 private slots:
@@ -397,6 +399,8 @@ private slots:
 private:
     TorControlClient* torControlClientFor(const QUuid& instanceId);
     void stopDependentInstances(const QUuid& upstreamInstanceId);
+    void advanceTorSmartConnect(const QUuid& instanceId);
+    void armTorSmartConnectAttempt(const QUuid& instanceId);
     // Data preparation helpers
     QVariantList prepareInstancesModel() const;
     QVariantList prepareProfilesModel() const;
@@ -492,6 +496,10 @@ private:
     QHash<QUuid, QString> singBoxApiSecrets_;
     QHash<QUuid, int> torBootstrapPercent_;
     QSet<QUuid> pendingDependencyStarts_;
+    QHash<QUuid, QStringList> torSmartConnectCandidates_;
+    QHash<QUuid, int> torSmartConnectIndex_;
+    QHash<QUuid, int> torSmartConnectGeneration_;
+    QSet<QUuid> torSmartConnectRestartPending_;
 
     // Latency testing
     QQueue<std::pair<QString, QString>> latencyQueue_; // profileId, serverId
