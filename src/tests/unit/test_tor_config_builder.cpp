@@ -41,6 +41,30 @@ private slots:
         QVERIFY(result.torrc.contains(QDir::fromNativeSeparators(QCoreApplication::applicationFilePath())));
     }
 
+    void honorsEnabledTransportSelection() {
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19062;
+        instance.httpPort = 19063;
+        const QString executable = QCoreApplication::applicationFilePath();
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("bridges"), QJsonArray{QStringLiteral("obfs4 192.0.2.10:443 FINGERPRINT cert=abc")}},
+            {QStringLiteral("enabledTransports"), QJsonArray{QStringLiteral("snowflake")}},
+            {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("obfs4"), executable}}}
+        }).toJson(QJsonDocument::Compact));
+        auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains("disabled"));
+
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("enabledTransports"), QJsonArray{QStringLiteral("snowflake")}},
+            {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("obfs4"), executable}}}
+        }).toJson(QJsonDocument::Compact));
+        result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(!result.torrc.contains("ClientTransportPlugin obfs4 exec"));
+    }
+
     void rejectsMalformedOptionsAndUnsafeBridgeLines() {
         Instance instance;
         instance.coreType = CoreType::Tor;
