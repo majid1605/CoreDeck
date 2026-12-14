@@ -25,6 +25,8 @@ target_sources(coredeck_domain PRIVATE
     infrastructure/database_connection.h
     infrastructure/instance_repository.cpp
     infrastructure/instance_repository.h
+    infrastructure/tor_service_repository.cpp
+    infrastructure/tor_service_repository.h
     infrastructure/profile_repository.cpp
     infrastructure/profile_repository.h
     infrastructure/storage_paths.cpp
