@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import CoreDeck
 
@@ -112,6 +113,12 @@ ColumnLayout {
             if (id) Qt.callLater(readOptions)
         }
     }
+    FolderDialog {
+        id: torBundleFolderDialog
+        title: "Import Tor Expert Bundle"
+        onAccepted: coreDeck.importTorBundleFromUi(selectedFolder)
+    }
+
     onVisibleChanged: if (visible) Qt.callLater(readOptions)
 
     Connections {
@@ -276,6 +283,7 @@ ColumnLayout {
         Switch { id: strictNodesInput; text: "Strict exit-node selection" }
         RowLayout {
             ActionButton { text: "Save Tor settings"; variant: "primary"; onClicked: view.save() }
+            ActionButton { text: "Import Tor folder"; onClicked: torBundleFolderDialog.open() }
             Label { text: "Stop Tor before changing proxy ports."; color: Theme.textMuted }
             ActionButton { text: "Manage cores & transports"; onClicked: App.activeView = "cores" }
         }
