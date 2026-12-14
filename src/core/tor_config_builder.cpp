@@ -105,8 +105,8 @@ TorConfigBuildResult TorConfigBuilder::build(
 
     const QJsonObject plugins = options.value(QStringLiteral("transportPlugins")).toObject();
     QHash<QString, QStringList> executableCandidates;
-    // Lyrebird is one managed executable implementing all four protocols. Keep the
-    // individual Tor directives (Tor passes the selected protocol to the same process).
+    // Lyrebird implements these protocols in one managed-transport process.
+    // Tor must receive a single comma-separated directive for each shared executable.
     executableCandidates.insert(QStringLiteral("obfs4"), {QStringLiteral("lyrebird"), QStringLiteral("obfs4proxy")});
     executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("lyrebird"), QStringLiteral("snowflake-client")});
     executableCandidates.insert(QStringLiteral("webtunnel"), {QStringLiteral("lyrebird"), QStringLiteral("webtunnel-client")});
@@ -127,6 +127,11 @@ TorConfigBuildResult TorConfigBuilder::build(
     for (const QJsonValue& item : options.value(QStringLiteral("enabledTransports")).toArray()) {
         if (item.isString()) enabledTransports.insert(item.toString());
     }
+    QHash<QString, QStringList> sharedTransportGroups;
+    const QSet<QString> sharedLyrebirdProtocols{
+        QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+        QStringLiteral("webtunnel"), QStringLiteral("meek_lite")
+    };
     for (const QString& transport : transports) {
         if (transportSelectionConfigured && !enabledTransports.contains(transport)) {
             if (requiredTransports.contains(transport))
@@ -155,11 +160,24 @@ TorConfigBuildResult TorConfigBuilder::build(
         }
         if (!safeDirectiveValue(executable))
             return {false, {}, QStringLiteral("Transport executable path contains an invalid line break."), {}};
+        if (sharedLyrebirdProtocols.contains(transport)) {
+            const QFileInfo executableInfo(executable);
+            QString groupKey = executableInfo.canonicalFilePath();
+            if (groupKey.isEmpty()) groupKey = executableInfo.absoluteFilePath();
+            sharedTransportGroups[groupKey].append(transport);
+            continue;
+        }
+
         QString directive = QStringLiteral("ClientTransportPlugin %1 exec %2")
             .arg(transport, torPath(executable));
         if (transport == QStringLiteral("conjure"))
             directive += QStringLiteral(" -registerURL https://registration.refraction.network/api");
         lines.append(directive);
+    }
+    for (auto it = sharedTransportGroups.cbegin(); it != sharedTransportGroups.cend(); ++it) {
+        if (it.value().isEmpty()) continue;
+        lines.append(QStringLiteral("ClientTransportPlugin %1 exec %2")
+            .arg(it.value().join(QLatin1Char(',')), torPath(it.key())));
     }
 
     if (!bridges.isEmpty()) {
