@@ -12,10 +12,10 @@ TorServiceRepository::TorServiceRepository(const QSqlDatabase& database)
         lastError_ = QStringLiteral("Shared database connection is not open.");
         return;
     }
-    initializeSchema();
+    initialized_ = initializeSchema();
 }
 
-bool TorServiceRepository::isOpen() const noexcept { return database_.isOpen(); }
+bool TorServiceRepository::isOpen() const noexcept { return database_.isOpen() && initialized_; }
 QString TorServiceRepository::lastError() const { return lastError_; }
 
 bool TorServiceRepository::initializeSchema() {
@@ -36,6 +36,7 @@ bool TorServiceRepository::initializeSchema() {
         lastError_ = query.lastError().text();
         return false;
     }
+    initialized_ = true;
     return true;
 }
 
@@ -61,7 +62,7 @@ std::optional<TorService> TorServiceRepository::load() const {
 }
 
 bool TorServiceRepository::save(const TorService& service) {
-    if (!database_.isOpen() || service.id.isNull()
+    if (!isOpen() || service.id.isNull()
         || service.socksPort == 0 || service.socksPort > 45535 || service.httpPort == 0
         || service.httpPort > 65535 || service.socksPort == service.httpPort
         || static_cast<quint32>(service.socksPort) + 20000 == service.httpPort) {
@@ -88,6 +89,7 @@ bool TorServiceRepository::save(const TorService& service) {
 }
 
 bool TorServiceRepository::remove() {
+    if (!isOpen()) return false;
     QSqlQuery query(database_);
     if (!query.exec(QStringLiteral("DELETE FROM tor_service WHERE singleton=1"))) {
         lastError_ = query.lastError().text();
