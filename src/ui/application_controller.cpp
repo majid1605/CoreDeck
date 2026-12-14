@@ -5751,15 +5751,17 @@ void ApplicationController::importTorBundleFromUi(const QUrl& folderUrl) {
 #endif
 
     const QString coresRoot = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores"));
+    if (!QDir().mkpath(coresRoot)) {
+        emit operationCompleted(false, QStringLiteral("Unable to create CoreDeck's private cores directory."));
+        return;
+    }
     const QString sourceCanonical = QFileInfo(source.absolutePath()).canonicalFilePath();
     const QString coresCanonical = QFileInfo(coresRoot).canonicalFilePath();
     if (!sourceCanonical.isEmpty() && !coresCanonical.isEmpty() &&
-        (sourceCanonical == coresCanonical || sourceCanonical.startsWith(coresCanonical + QDir::separator()))) {
-        emit operationCompleted(false, QStringLiteral("Choose the original Tor bundle outside CoreDeck's private cores directory."));
-        return;
-    }
-    if (!QDir().mkpath(coresRoot)) {
-        emit operationCompleted(false, QStringLiteral("Unable to create CoreDeck's private cores directory."));
+        (sourceCanonical == coresCanonical ||
+         sourceCanonical.startsWith(coresCanonical + QDir::separator()) ||
+         coresCanonical.startsWith(sourceCanonical + QDir::separator()))) {
+        emit operationCompleted(false, QStringLiteral("Choose the original Tor bundle outside CoreDeck's private data and cores directories."));
         return;
     }
     const QString stagingPath = QDir(coresRoot).filePath(QStringLiteral("tor-import-staging"));
