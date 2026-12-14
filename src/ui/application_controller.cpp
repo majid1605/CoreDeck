@@ -2116,6 +2116,7 @@ void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QStr
         const auto match = bootstrapPattern.match(message);
         if (match.hasMatch()) {
             torBootstrapPercent_[instanceId] = qBound(0, match.captured(1).toInt(), 100);
+            emit torBootstrapChanged(instanceId, torBootstrapPercent_[instanceId]);
             emitUiDataChanged();
         }
     }
@@ -2140,6 +2141,7 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
     Q_UNUSED(exitCode);
     Q_UNUSED(exitStatus);
     instanceConfigDirectories_.remove(instanceId);
+    torBootstrapPercent_.remove(instanceId);
     emitUiDataChanged();
 }
 
@@ -3457,7 +3459,33 @@ void ApplicationController::openConfigEditorFromUi(const QString& instanceId, co
             loadedRawOverride = true;
         } else {
             const auto profileServers = profileRepository_->servers(instance.profileId);
-            const auto resolution = resolveInstanceServers(profileServers, instance);
+            const ServerMaterializer materializeInstanceSocks = [this, currentInstanceId = instance.id](Server& server, QString* error) {
+                QJsonParseError parseError;
+                const QJsonDocument settings = QJsonDocument::fromJson(
+                    server.settingsJson.trimmed().isEmpty() ? QByteArrayLiteral("{}") : server.settingsJson.toUtf8(),
+                    &parseError);
+                if (parseError.error != QJsonParseError::NoError || !settings.isObject()) {
+                    if (error) *error = QStringLiteral("SOCKS server settings are invalid JSON.");
+                    return false;
+                }
+                const QString reference = settings.object().value(QStringLiteral("coreDeckInstanceId")).toString().trimmed();
+                if (reference.isEmpty()) return true;
+                const QUuid targetId(reference);
+                if (targetId.isNull() || targetId == currentInstanceId) {
+                    if (error) *error = QStringLiteral("The CoreDeck Instance SOCKS reference is invalid or circular.");
+                    return false;
+                }
+                const auto target = instanceRepository_->find(targetId);
+                if (!target) {
+                    if (error) *error = QStringLiteral("The referenced CoreDeck SOCKS Instance no longer exists.");
+                    return false;
+                }
+                server.protocol = QStringLiteral("socks");
+                server.address = QStringLiteral("127.0.0.1");
+                server.port = target->socksPort;
+                return true;
+            };
+            const auto resolution = resolveInstanceServers(profileServers, instance, materializeInstanceSocks);
             QList<Server> chain = resolution.servers;
             if (!resolution.ok())
                 buildError = resolution.error;
