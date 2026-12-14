@@ -209,7 +209,15 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
             // Legacy proxySettings and transport-layer sockopt.dialerProxy are
             // distinct Xray mechanisms. Preserve the mechanism from an imported
             // outbound and only remap its referenced tag.
-            const QJsonObject legacyProxy = outbound.value(QStringLiteral("proxySettings")).toObject();
+            QJsonObject outboundSettings = outbound.value(QStringLiteral("settings")).toObject();
+            const QJsonObject topLevelLegacyProxy = outbound.value(QStringLiteral("proxySettings")).toObject();
+            const QJsonObject nestedLegacyProxy = outboundSettings.value(QStringLiteral("proxySettings")).toObject();
+            if (!topLevelLegacyProxy.isEmpty() && !nestedLegacyProxy.isEmpty() &&
+                topLevelLegacyProxy != nestedLegacyProxy) {
+                return {false, {}, QStringLiteral("Imported outbound contains conflicting top-level and nested proxySettings.")};
+            }
+            const QJsonObject legacyProxy = !topLevelLegacyProxy.isEmpty()
+                ? topLevelLegacyProxy : nestedLegacyProxy;
             if (!legacyProxy.isEmpty() &&
                 !legacyProxy.value(QStringLiteral("transportLayer")).toBool(false)) {
                 return {false, {}, QStringLiteral(
@@ -219,8 +227,9 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
 
             // Xray 26.9+ rejects proxySettings entirely. Its legacy
             // transportLayer=true mode is the old spelling of L4 chaining;
-            // migrate it to the supported dialerProxy field instead of
-            // emitting a config that the core refuses to start.
+            // migrate either historical storage location to dialerProxy.
+            outboundSettings.remove(QStringLiteral("proxySettings"));
+            outbound.insert(QStringLiteral("settings"), outboundSettings);
             QJsonObject stream = outbound.value(QStringLiteral("streamSettings")).toObject();
             QJsonObject sockopt = stream.value(QStringLiteral("sockopt")).toObject();
             sockopt.insert(QStringLiteral("dialerProxy"), previousHopTag);

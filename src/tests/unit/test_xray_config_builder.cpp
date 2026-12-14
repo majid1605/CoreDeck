@@ -145,6 +145,22 @@ void XrayConfigBuilderTests::remapsImportedTopLevelProxySettingsDependency() {
             .value(QStringLiteral("dialerProxy")).toString(), QStringLiteral("chain-0"));
     }
 
+void XrayConfigBuilderTests::remapsLegacyNestedProxySettingsDependency() {
+        Instance instance; instance.name = QStringLiteral("Nested legacy chain");
+        Server entry; entry.name = QStringLiteral("Entry"); entry.protocol = QStringLiteral("socks");
+        entry.address = QStringLiteral("127.0.0.1"); entry.port = 10810;
+        entry.settingsJson = QStringLiteral(R"({"_xrayRawOutbound":"{\"tag\":\"entry\",\"protocol\":\"socks\",\"settings\":{\"servers\":[{\"address\":\"127.0.0.1\",\"port\":10810}]}}"})");
+        Server exit; exit.name = QStringLiteral("Exit"); exit.protocol = QStringLiteral("vless");
+        exit.address = QStringLiteral("edge.example.net"); exit.port = 443;
+        exit.settingsJson = QStringLiteral(R"({"_xrayRawOutbound":"{\"tag\":\"exit\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"edge.example.net\",\"port\":443,\"users\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"encryption\":\"none\"}]}],\"proxySettings\":{\"tag\":\"entry\",\"transportLayer\":true}}}"})");
+        const auto result = XrayConfigBuilder().build(instance, QList<Server>{entry, exit});
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const QJsonObject primary = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        QVERIFY(!primary.value(QStringLiteral("settings")).toObject().contains(QStringLiteral("proxySettings")));
+        QCOMPARE(primary.value(QStringLiteral("streamSettings")).toObject().value(QStringLiteral("sockopt")).toObject()
+            .value(QStringLiteral("dialerProxy")).toString(), QStringLiteral("chain-0"));
+    }
+
 void XrayConfigBuilderTests::rejectsRemovedLayer7ProxySettings() {
         Instance instance; instance.name = QStringLiteral("Removed legacy layer-7 chain");
         Server entry; entry.name = QStringLiteral("Entry"); entry.protocol = QStringLiteral("socks");
