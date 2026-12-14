@@ -609,8 +609,7 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
             QJsonParseError parseError;
             const QJsonDocument settings = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
             if (parseError.error == QJsonParseError::NoError && settings.isObject()
-                && settings.object().value(QStringLiteral("coreDeckInstanceId")).toString()
-                    == instanceId.toString(QUuid::WithoutBraces))
+                && QUuid(settings.object().value(QStringLiteral("coreDeckInstanceId")).toString()) == instanceId)
                 dependentNames.append(QStringLiteral("%1 (Profile: %2)").arg(server.name, profile.name));
         }
     }
