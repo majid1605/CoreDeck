@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QSet>
+#include <QStringList>
 
 #include <algorithm>
 #include <functional>
