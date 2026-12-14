@@ -12,6 +12,7 @@
 #include "runtime/core_process_manager.h"
 #include "runtime/tor_bridge_scanner.h"
 #include "runtime/tor_bridge_source_client.h"
+#include "runtime/tor_control_client.h"
 #include "application/instance_dependency_graph.h"
 #include <QDate>
 #include <QDateTime>
@@ -223,6 +224,7 @@ public:
     Q_INVOKABLE void cancelTorBridgeScan();
     Q_INVOKABLE void fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion);
     Q_INVOKABLE void cancelTorBridgeSourceFetch();
+    Q_INVOKABLE void requestTorNewIdentityFromUi(const QString& instanceId);
     // Sends one GET through the instance's own SOCKS port, so the answer shows what the world sees after the instance.
     Q_INVOKABLE void fetchThroughInstance(int requestId, const QString& instanceId, const QString& url, const QString& headersJson);
     Q_INVOKABLE QString timeInZone(const QString& ianaZone) const;
@@ -376,6 +378,7 @@ signals:
     void torBridgeScanFinished(int reachable, int total, bool cancelled);
     void torBridgeSourceFetched(const QStringList& lines, const QString& source, const QString& error);
     void torBridgeSourceProgress(const QString& status);
+    void torIdentityFinished(bool success, const QString& message);
     void torBootstrapChanged(const QUuid& instanceId, int percent);
 
 private slots:
@@ -464,6 +467,7 @@ private:
     std::unique_ptr<CoreProcessManager> coreProcessManager_;
     std::unique_ptr<TorBridgeScanner> torBridgeScanner_;
     std::unique_ptr<TorBridgeSourceClient> torBridgeSourceClient_;
+    std::unique_ptr<TorControlClient> torControlClient_;
 
     QSettings* settings_;
     QString activeProfileId_;
