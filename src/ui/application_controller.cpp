@@ -1470,7 +1470,31 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         return;
     }
     const Server server = *found;
-    const ChainServerResolution resolution = resolveChainServers(servers, server);
+    const ServerMaterializer materializeInstanceSocks = [this](Server& hop, QString* error) {
+        QJsonParseError parseError;
+        const QJsonDocument settings = QJsonDocument::fromJson(
+            hop.settingsJson.trimmed().isEmpty() ? QByteArrayLiteral("{}") : hop.settingsJson.toUtf8(),
+            &parseError);
+        if (parseError.error != QJsonParseError::NoError || !settings.isObject()) {
+            if (error) *error = QStringLiteral("SOCKS server settings are invalid JSON.");
+            return false;
+        }
+        const QString reference = settings.object().value(QStringLiteral("coreDeckInstanceId")).toString().trimmed();
+        if (reference.isEmpty()) return true;
+        const QUuid upstreamId(reference);
+        const auto upstream = instanceRepository_->find(upstreamId);
+        const Instance* registered = instanceRegistry_->find(upstreamId);
+        if (!upstream || !registered || registered->state != InstanceState::Running
+            || (upstream->coreType == CoreType::Tor && torBootstrapPercent_.value(upstreamId, 0) < 100)) {
+            if (error) *error = QStringLiteral("Referenced CoreDeck SOCKS Instance is not running and ready.");
+            return false;
+        }
+        hop.protocol = QStringLiteral("socks");
+        hop.address = QStringLiteral("127.0.0.1");
+        hop.port = upstream->socksPort;
+        return true;
+    };
+    const ChainServerResolution resolution = resolveChainServers(servers, server, materializeInstanceSocks);
     if (!resolution.ok()) {
         emit operationCompleted(false, QStringLiteral("Unable to resolve server for testing: %1").arg(resolution.error));
         if (completion) completion();
@@ -2898,10 +2922,30 @@ void ApplicationController::processLatencyQueue() {
             const auto servers = profileRepository_->servers(QUuid(profileId));
             for (const auto& s : servers) latencyTargets_.insert(s.id, s);
         }
-        const Server server = latencyTargets_.value(uuid);
+        Server server = latencyTargets_.value(uuid);
         if (server.id.isNull() || server.protocol == QStringLiteral("chain")) {
             ++latencyCompleted_;
             continue;
+        }
+        QJsonParseError settingsError;
+        const QJsonDocument serverSettings = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &settingsError);
+        const QString upstreamRef = settingsError.error == QJsonParseError::NoError && serverSettings.isObject()
+            ? serverSettings.object().value(QStringLiteral("coreDeckInstanceId")).toString().trimmed() : QString();
+        if (!upstreamRef.isEmpty()) {
+            const QUuid upstreamId(upstreamRef);
+            const auto upstream = instanceRepository_->find(upstreamId);
+            const Instance* registered = instanceRegistry_->find(upstreamId);
+            if (!upstream || !registered || registered->state != InstanceState::Running
+                || (upstream->coreType == CoreType::Tor && torBootstrapPercent_.value(upstreamId, 0) < 100)) {
+                profileRepository_->saveServerTestResult(uuid, QStringLiteral("tcp"), false,
+                    QStringLiteral("Referenced CoreDeck SOCKS Instance is not running and ready."), -1.0);
+                tcpLatencyMs_[uuid] = -1;
+                ++latencyCompleted_;
+                emitUiDataChanged();
+                continue;
+            }
+            server.address = QStringLiteral("127.0.0.1");
+            server.port = upstream->socksPort;
         }
         auto* probe = new LatencyProbe(this);
         latencyActiveProbes_.insert(probe);
