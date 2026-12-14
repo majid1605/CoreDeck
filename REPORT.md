@@ -1082,3 +1082,26 @@ These are newly recorded requirements, not claims that the feature is already im
 - Added links to official Tor downloads and bridge documentation, plus a copyable Arch package install command. Tor and transport binaries remain user-managed and are not auto-downloaded.
 - Added `scripts/build-limited.sh`: one build job, low CPU/I/O priority, `MemoryHigh=3G`, hard `MemoryMax=4G`; it refuses to run unrestricted if systemd-run is unavailable.
 - Validation is pending GitHub Linux/Windows CI and portable workflows. No local Arch/Hyprland runtime test is claimed because this session has no mounted local checkout or desktop runtime.
+
+## 2026-12-14 — Tor managed-transport mapping regression fix
+
+### Root cause found from runtime evidence and source review
+- The user's generated `torrc` registered `obfs4,snowflake,webtunnel,meek_lite` against one Lyrebird executable even though the configured Bridge list only contained obfs4 plus a direct bridge.
+- `TorConfigBuilder` iterated every enabled transport instead of only the transport protocols referenced by configured Bridge lines. This unnecessarily asked Lyrebird to initialize unrelated methods.
+- CoreDeck also incorrectly mapped Snowflake to Lyrebird. The official Tor Expert Bundle configuration maps Lyrebird to `meek_lite,obfs2,obfs3,obfs4,scramblesuit,webtunnel` and uses a separate `snowflake-client` executable.
+
+### Changes committed directly to master
+- `6a545e9`: register only transports used by actual Bridge entries; separate Snowflake executable from Lyrebird; add regression tests; update app version to 0.1.3.
+- `cacdafb`: correct Core Manager transport-path reporting and legacy path resolution for Snowflake; update app version to 0.1.4.
+- `bf786a2`: register `test_tor_config_builder` with CTest so the new regression tests are actually built and run; update app version to 0.1.5.
+- No new branch was created. No binaries or build artifacts were committed.
+
+### Expected generated configuration for the user's current Bridge list
+- Only `ClientTransportPlugin obfs4 exec \".../lyrebird\"` should be emitted.
+- Snowflake, WebTunnel and meek_lite should not be registered unless a matching Bridge line actually uses that transport.
+- If a Snowflake Bridge is configured, CoreDeck must resolve and preflight the separate `snowflake-client`; it must never silently substitute Lyrebird.
+
+### Verification boundary
+- Regression tests cover bridge-driven transport selection, shared Lyrebird grouping, and dedicated Snowflake mapping; the test target is now registered with CTest.
+- GitHub Actions for master commit `bf786a2be635665aa871c8bdb1775d4b17a782cb` have started. Build, CTest, portable packaging and Tor runtime bootstrap are **not yet confirmed** at the time of this entry.
+- The user has not been asked to run commands. Runtime confirmation on the user's Arch/Hyprland machine remains outstanding.
