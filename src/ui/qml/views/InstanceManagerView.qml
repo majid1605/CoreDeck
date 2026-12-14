@@ -233,6 +233,10 @@ RowLayout {
         }
         Card {
             visible: view.coreName === "Tor"
+            Text {
+                text: !view.inst.running ? "Tor is stopped" : (view.inst.torBootstrapped ? "Connected · Bootstrap 100%" : "Bootstrapping · " + view.inst.torBootstrapPercent + "%")
+                color: view.inst.torBootstrapped ? Theme.success : Theme.warning
+            }
                    RowLayout {
                 ActionButton {
                     text: "Smart Connect"
