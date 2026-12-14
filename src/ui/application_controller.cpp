@@ -313,7 +313,7 @@ ApplicationController::ApplicationController(QObject* parent)
         if (instance.coreType != CoreType::Tor) instanceRegistry_->add(instance);
     }
     if (const auto torService = torServiceRepository_->load())
-        instanceRegistry_->add(*torService);
+        instanceRegistry_->add(torRuntimeAdapter(*torService));
 
     // InstanceRegistry doesn't have signals - state changes come from CoreProcess
     // We'll connect to CoreProcess signals when starting processes
