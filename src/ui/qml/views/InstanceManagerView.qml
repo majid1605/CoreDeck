@@ -66,7 +66,7 @@ RowLayout {
             view.bridgeScanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " TCP reachable"
             const next = Object.assign({}, view.opt)
             const history = (next.bridgeScanHistory || []).slice()
-            history.push({ at: Date.now(), reachable: reachable, total: total, results: view.bridgeResults.slice(-100) })
+            history.push({ at: Date.now(), reachable: reachable, total: total, results: view.bridgeResults.filter(r => r.reachable).sort((a, b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0)).slice(0, 10) })
             next.bridgeScanHistory = history.slice(-10)
             next.bridges = torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length)
             view.opt = next
