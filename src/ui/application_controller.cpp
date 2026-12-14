@@ -416,7 +416,8 @@ QString ApplicationController::createTorServiceFromUi() {
     service.socksPort = ports->socks;
     service.httpPort = ports->http;
     service.autoStart = false;
-    service.optionsJson = QStringLiteral("{}");
+    service.optionsJson = settings_->value(QStringLiteral("cores/torRuntimeOptions"), QStringLiteral("{}")).toString();
+    if (service.optionsJson.trimmed().isEmpty()) service.optionsJson = QStringLiteral("{}");
     if (!torServiceRepository_->save(service)) {
         emit operationCompleted(false, QStringLiteral("Unable to create Tor service: %1").arg(torServiceRepository_->lastError()));
         return {};
@@ -3043,6 +3044,11 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             {QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}}
         };
         for (auto it = transportCandidates.cbegin(); it != transportCandidates.cend(); ++it) {
+            const QString savedPath = settings_->value(QStringLiteral("cores/torTransportPaths/") + it.key()).toString().trimmed();
+            if (!savedPath.isEmpty() && QFileInfo(savedPath).isExecutable()) {
+                managedTransportPlugins.insert(it.key(), savedPath);
+                continue;
+            }
             if (!managedTransportPlugins.value(it.key()).toString().trimmed().isEmpty()) continue;
             for (const QString& candidate : it.value()) {
 #ifdef Q_OS_WIN
@@ -3058,6 +3064,10 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             }
         }
         managedTorOptions.insert(QStringLiteral("transportPlugins"), managedTransportPlugins);
+        const QStringList enabledTransports = settings_->value(QStringLiteral("cores/torEnabledTransports"),
+            QStringList{QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"),
+                        QStringLiteral("meek_lite"), QStringLiteral("conjure"), QStringLiteral("dnstt")}).toStringList();
+        managedTorOptions.insert(QStringLiteral("enabledTransports"), QJsonArray::fromStringList(enabledTransports));
         if (configuredTorExecutable.isEmpty() && QFileInfo(managedTorExecutable).isExecutable())
             managedTorOptions.insert(QStringLiteral("torExecutable"), managedTorExecutable);
         instance.optionsJson = QJsonDocument(managedTorOptions).toJson(QJsonDocument::Compact);
