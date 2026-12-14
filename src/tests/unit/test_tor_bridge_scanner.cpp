@@ -3,6 +3,7 @@
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QSslSocket>
 #include <QElapsedTimer>
 #include <QTimer>
 #include <QtTest>
@@ -117,6 +118,8 @@ private slots:
     }
 
     void probesFrontedTransportsWithTlsAndCancelsWebTunnelHandshakes() {
+        if (!QSslSocket::supportsSsl())
+            QSKIP("The active Qt platform has no TLS backend; TLS probe checks run on TLS-enabled builds.");
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));
         QList<QTcpSocket*> accepted;
