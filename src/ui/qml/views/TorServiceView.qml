@@ -62,6 +62,10 @@ ColumnLayout {
             if (merged.indexOf(line) < 0) merged.push(line)
         })
         const lines = merged.filter(line => selectedTransports.map(view.normalizedTransport).indexOf(view.bridgeTransport(line)) >= 0)
+        if (lines.length === 0) {
+            scanStatus = "No bridge candidates match the selected transports. Fetch bridges or paste bridge lines first."
+            return
+        }
         bridgeResults = bridgeResults.map(r => lines.indexOf(r.line) >= 0
             ? Object.assign({}, r, { tested: false, reachable: false, latencyMs: null, status: "Not tested", testedAt: 0 })
             : r)
