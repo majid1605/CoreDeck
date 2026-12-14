@@ -122,6 +122,7 @@ void applyProfileNetworkDefaults(Instance& instance, const Profile& profile) {
 
 QJsonObject remapImportedRoutingForCoreDeck(const QJsonObject& sourceRouting,
                                              const QJsonArray& sourceInbounds,
+                                             const QJsonObject& sourceDns,
                                              const QList<ImportedOutbound>& sourceOutbounds,
                                              QStringList& warnings) {
     QMap<QString, QString> outboundTags;
@@ -136,6 +137,19 @@ QJsonObject remapImportedRoutingForCoreDeck(const QJsonObject& sourceRouting,
                    outbound.protocol == QStringLiteral("block")) {
             outboundTags.insert(outbound.originalTag, QStringLiteral("block"));
         }
+    }
+
+    // DNS-generated traffic uses DNS-owned tags, not an Xray inbound
+    // object. Preserve these tags because the imported DNS object is retained
+    // verbatim at Profile scope and its routing rules must still match.
+    QSet<QString> dnsTags;
+    const QString dnsTag = sourceDns.value(QStringLiteral("tag")).toString().trimmed();
+    if (!dnsTag.isEmpty()) dnsTags.insert(dnsTag);
+    const QJsonArray dnsServers = sourceDns.value(QStringLiteral("servers")).toArray();
+    for (const QJsonValue& value : dnsServers) {
+        if (!value.isObject()) continue;
+        const QString tag = value.toObject().value(QStringLiteral("tag")).toString().trimmed();
+        if (!tag.isEmpty()) dnsTags.insert(tag);
     }
 
     QMap<QString, QStringList> inboundTags;
@@ -201,6 +215,9 @@ QJsonObject remapImportedRoutingForCoreDeck(const QJsonObject& sourceRouting,
                 if (inboundTags.contains(originalTag)) {
                     for (const QString& mapped : inboundTags.value(originalTag))
                         if (!mappedInboundTags.contains(mapped)) mappedInboundTags.append(mapped);
+                } else if (dnsTags.contains(originalTag)) {
+                    if (!mappedInboundTags.contains(originalTag))
+                        mappedInboundTags.append(originalTag);
                 } else {
                     const QString lower = originalTag.toLower();
                     const QString fallback = lower.contains(QStringLiteral("socks")) ? QStringLiteral("socks-in")
@@ -1275,7 +1292,7 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
     QStringList routingWarnings;
     if (!result.routing.isEmpty()) {
         const QJsonObject normalizedRouting = remapImportedRoutingForCoreDeck(
-            result.routing, result.inbounds, result.outbounds, routingWarnings);
+            result.routing, result.inbounds, result.dns, result.outbounds, routingWarnings);
         importedProfile.routingRulesJson = QString::fromUtf8(
             QJsonDocument(normalizedRouting).toJson(QJsonDocument::Compact));
     }
