@@ -111,6 +111,8 @@ TorConfigBuildResult TorConfigBuilder::build(
     executableCandidates.insert(QStringLiteral("meek_lite"), {QStringLiteral("meek-client")});
     executableCandidates.insert(QStringLiteral("conjure"), {QStringLiteral("conjure-client")});
     executableCandidates.insert(QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")});
+    executableCandidates.insert(QStringLiteral("obfs3"), {QStringLiteral("obfs3proxy")});
+    executableCandidates.insert(QStringLiteral("obfs2"), {QStringLiteral("obfs2proxy")});
     QStringList warnings;
     QSet<QString> requiredTransports;
     for (const QString& bridge : bridges) {
@@ -130,8 +132,8 @@ TorConfigBuildResult TorConfigBuilder::build(
         }
         if (executable.isEmpty()) {
             if (requiredTransports.contains(transport))
-                warnings.append(QStringLiteral("Bridge transport %1 has no detected executable. Install its pluggable transport or set its path in Tor settings.")
-                    .arg(transport));
+                return {false, {}, QStringLiteral("Bridge transport %1 requires its pluggable transport executable. Install it or set its path in Tor settings.")
+                    .arg(transport), {}};
             continue;
         }
         if (!safeDirectiveValue(executable))
