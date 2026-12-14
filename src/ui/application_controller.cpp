@@ -2572,9 +2572,14 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     }
 
     if (instance.coreType == CoreType::Tor) {
-        const QString torExecutable = QStandardPaths::findExecutable(QStringLiteral("tor"));
-        if (torExecutable.isEmpty()) {
-            emit operationCompleted(false, QStringLiteral("Tor executable not found. Install the Tor daemon and ensure tor is on PATH."));
+        QJsonParseError torOptionsError;
+        const QJsonDocument torOptionsDocument = QJsonDocument::fromJson(instance.optionsJson.toUtf8(), &torOptionsError);
+        const QString configuredTorExecutable = torOptionsError.error == QJsonParseError::NoError
+            ? torOptionsDocument.object().value(QStringLiteral("torExecutable")).toString().trimmed() : QString();
+        const QString torExecutable = configuredTorExecutable.isEmpty()
+            ? QStandardPaths::findExecutable(QStringLiteral("tor")) : configuredTorExecutable;
+        if (torExecutable.isEmpty() || !QFileInfo::exists(torExecutable) || !QFileInfo(torExecutable).isExecutable()) {
+            emit operationCompleted(false, QStringLiteral("Tor executable not found or not executable. Install Tor or set its executable path in Tor settings."));
             return;
         }
         const QString instanceDirectory = StoragePaths::instanceDirectory(instanceId);
@@ -2589,6 +2594,10 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         if (!torConfig.ok) {
             emit operationCompleted(false, QStringLiteral("Unable to build Tor configuration: %1").arg(torConfig.error));
             return;
+        }
+        for (const QString& warning : torConfig.warnings) {
+            appendCoreLog(instanceId, QStringLiteral("warning: ") + warning);
+            emit logMessage(QStringLiteral("Tor [%1]: %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), warning), 1);
         }
         QSaveFile torrc(torrcPath);
         const QByteArray torrcBytes = torConfig.torrc.toUtf8();
