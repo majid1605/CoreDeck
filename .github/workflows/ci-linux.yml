@@ -32,7 +32,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             xvfb \
-            cmake ninja-build \
+            cmake ninja-build tor \
             qt6-base-dev qt6-declarative-dev libqt6sql6-sqlite \
             libsqlite3-dev patchelf \
             libxcb-xinerama0 libxcb-cursor0 libxkbcommon-x11-0 \
@@ -62,7 +62,7 @@ jobs:
           echo "COREDECK_XRAY_EXECUTABLE=$RUNNER_TEMP/xray/xray" >> "$GITHUB_ENV"
 
       - name: Test (Release)
-        run: xvfb-run -a ctest --test-dir build/release --output-on-failure
+        run: COREDECK_TOR_EXECUTABLE="$(command -v tor)" xvfb-run -a ctest --test-dir build/release --output-on-failure
 
       - name: Configure (Debug)
         run: |
@@ -75,7 +75,7 @@ jobs:
         run: cmake --build build/debug --parallel
 
       - name: Test (Debug)
-        run: xvfb-run -a ctest --test-dir build/debug --output-on-failure
+        run: COREDECK_TOR_EXECUTABLE="$(command -v tor)" xvfb-run -a ctest --test-dir build/debug --output-on-failure
 
       - name: Verify portable layout
         run: |

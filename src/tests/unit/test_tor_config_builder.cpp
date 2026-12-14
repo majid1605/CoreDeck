@@ -1,4 +1,5 @@
 #include "core/tor_config_builder.h"
+#include "runtime/core_process.h"
 
 #include <QtTest>
 #include <QCoreApplication>
@@ -9,12 +10,47 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QTemporaryDir>
+#include <QProcess>
 
 using namespace coredeck;
 
 class TorConfigBuilderTest final : public QObject {
     Q_OBJECT
 private slots:
+    void verifiesGeneratedConfigurationWithTorBinaryWhenAvailable() {
+        const QString torExecutable = qEnvironmentVariable("COREDECK_TOR_EXECUTABLE");
+        if (torExecutable.isEmpty()) QSKIP("Tor binary is not installed in this test environment.");
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        const QString dataDirectory = temporary.filePath(QStringLiteral("tor-data"));
+        QVERIFY(QDir().mkpath(dataDirectory));
+        const QString torrcPath = temporary.filePath(QStringLiteral("torrc"));
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19076;
+        instance.httpPort = 19077;
+        const auto config = TorConfigBuilder().build(instance, dataDirectory, temporary.filePath(QStringLiteral("control-port")));
+        QVERIFY2(config.ok, qPrintable(config.error));
+        QFile torrc(torrcPath);
+        QVERIFY(torrc.open(QIODevice::WriteOnly | QIODevice::Text));
+        const QByteArray torrcBytes = config.torrc.toUtf8();
+        QCOMPARE(torrc.write(torrcBytes), static_cast<qint64>(torrcBytes.size()));
+        torrc.close();
+
+        QProcess validator;
+        validator.setProgram(torExecutable);
+        validator.setArguments({QStringLiteral("--verify-config"), QStringLiteral("-f"), torrcPath});
+        validator.setWorkingDirectory(QFileInfo(torExecutable).absolutePath());
+        validator.setProcessEnvironment(CoreProcess::buildProcessEnvironment(torExecutable));
+        validator.start();
+        QVERIFY2(validator.waitForStarted(3000), qPrintable(validator.errorString()));
+        QVERIFY2(validator.waitForFinished(10000), "Tor --verify-config timed out.");
+        const QString output = QString::fromUtf8(validator.readAllStandardError())
+            + QString::fromUtf8(validator.readAllStandardOutput());
+        QVERIFY2(validator.exitStatus() == QProcess::NormalExit && validator.exitCode() == 0,
+            qPrintable(output));
+    }
+
     void buildsIsolatedLoopbackTorConfiguration() {
         Instance instance;
         instance.coreType = CoreType::Tor;
