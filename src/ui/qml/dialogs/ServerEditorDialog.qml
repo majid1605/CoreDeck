@@ -96,9 +96,9 @@ Popup {
                     visible: dlg.data_.protocol === "socks"
                     Layout.fillWidth: true
                     Layout.columnSpan: 2
-                    model: [{ id: "", label: "External SOCKS endpoint" }].concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort })))
+                    model: dlg.instanceTargetModel
                     textRole: "label"
-                    currentIndex: Math.max(0, model.findIndex(item => item.id === String(dlg.values.coreDeckInstanceId || "")))
+                    currentIndex: { let index = 0; for (let i = 0; i < dlg.instanceTargetModel.length; ++i) if (dlg.instanceTargetModel[i].id === String(dlg.values.coreDeckInstanceId || "")) index = i; index }
                     onActivated: {
                         const targetId = dlg.instanceTargetModel[currentIndex].id
                         const next = Object.assign({}, dlg.values)
