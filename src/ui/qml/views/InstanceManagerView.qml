@@ -13,6 +13,8 @@ RowLayout {
     property string coreName: "Xray"
     property var rules: []
     property var opt: ({})
+    property var bridgeResults: []
+    property string bridgeScanStatus: "Not scanned"
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -22,16 +24,20 @@ RowLayout {
     function load() {
         const i = App.getActiveInstance()
         if (!i.id) return
-        profileId = i.profileId; serverId = i.activeServerId; coreName = i.core
+        profileId = i.profileId; serverId = i.activeServerId; coreName = i.core === "xray" ? "Xray" : (i.core === "singbox" ? "sing-box" : (i.core === "tor" ? "Tor" : "External"))
         name.text = i.name; socks.text = i.socksPort; http.text = i.httpPort
         auto_.checked = i.autoStart; level.currentIndex = i.logLevel
         try { rules = JSON.parse(i.routingRules) } catch (e) { rules = [] }
         dns.text = JSON.stringify(JSON.parse(i.dns || "{}"), null, 2)
         try { opt = JSON.parse(i.options) } catch (e) { opt = {} }
+        torBridges.text = (opt.bridges || []).join("\\n")
+        bridgeResults = []; bridgeScanStatus = "Not scanned"
     }
     function apply() {
         const i = App.getActiveInstance()
-        coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), profileId, coreName === "Xray" ? "xray" : "singbox", Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
+        put("bridges", torBridges.text.split("\\n").map(x => x.trim()).filter(x => x.length))
+        const selectedCore = coreName === "Xray" ? "xray" : (coreName === "Tor" ? "tor" : "singbox")
+        coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), coreName === "Tor" ? "" : profileId, selectedCore, Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
         if (!coreDeck.saveRoutingFromUi(i.id, JSON.stringify(rules), dns.text)) return
         coreDeck.saveOptionsFromUi(i.id, JSON.stringify(opt))
         if (serverId) coreDeck.selectServerForInstanceFromUi(i.id, serverId)
@@ -45,6 +51,13 @@ RowLayout {
         const p = JSON.stringify(App.routingPresets[name])
         const rest = rules.filter(r => JSON.stringify(r) !== p)
         rules = on ? rest.concat([App.routingPresets[name]]) : rest
+    }
+
+    Connections {
+        target: coreDeck
+        function onTorBridgeResult(result) { view.bridgeResults = view.bridgeResults.concat([result]) }
+        function onTorBridgeScanProgress(completed, total) { view.bridgeScanStatus = "Scanned " + completed + " / " + total }
+        function onTorBridgeScanFinished(reachable, total, cancelled) { view.bridgeScanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " TCP reachable" }
     }
 
     ColumnLayout {
@@ -87,8 +100,9 @@ RowLayout {
                 title: "Instance Settings"
                 Layout.alignment: Qt.AlignTop
                 Label { text: "Name" } TextField { id: name; Layout.fillWidth: true }
-                Label { text: "Profile" }
+                Label { visible: view.coreName !== "Tor"; text: "Profile" }
                 ComboBox {
+                    visible: view.coreName !== "Tor"
                     Layout.fillWidth: true
                     model: App.getProfileKeys().map(k => ({ id: k, name: App.profilesData[k].name }))
                     textRole: "name"
@@ -98,7 +112,7 @@ RowLayout {
                 Label { text: "Core" }
                 RowLayout {
                     Repeater {
-                        model: ["Xray", "sing-box"]
+                        model: ["Xray", "sing-box", "Tor"]
                         delegate: ActionButton { required property string modelData; Layout.fillWidth: true; text: modelData; variant: view.coreName === modelData ? "primary" : "secondary"; onClicked: view.coreName = modelData }
                     }
                 }
@@ -116,6 +130,7 @@ RowLayout {
         Card {
             id: connCard
             title: "Connection"
+            visible: view.coreName !== "Tor"
             readonly property var s: view.server
             readonly property var chainHops: s && s.hops.length ? s.hops.map(h => view.servers.find(x => x.id === h)).filter(x => x) : []
             Text { text: view.server ? view.server.name + "   " + view.server.proto : "No server selected"; color: Theme.textMain; font.bold: true; font.pixelSize: 15 }
@@ -142,7 +157,7 @@ RowLayout {
                 BusyIndicator { visible: running; running: App.isBusy(view.serverId, "tcp") || App.isBusy(view.serverId, "real") || App.isBusy(view.serverId, "speed"); implicitHeight: 22; implicitWidth: 22 }
             }
             RowLayout {
-                ActionButton { text: "Change Server"; onClicked: picker.open() }
+                ActionButton { visible: view.coreName !== "Tor"; text: "Change Server"; onClicked: picker.open() }
                 ServerPicker {
                     id: picker
                     servers: view.servers
@@ -191,7 +206,46 @@ RowLayout {
             }
         }
         Card {
+            visible: view.coreName === "Tor"
+            title: "Tor · Bridges and Transports"
+            Text { text: "Bridge lines (one per line). Scanner results are TCP reachability only; successful TCP does not prove a Tor circuit works."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 140
+                TextArea {
+                    id: torBridges
+                    font.family: "monospace"
+                    placeholderText: "obfs4 192.0.2.1:443 FINGERPRINT cert=...\\nwebtunnel 192.0.2.2:443 FINGERPRINT url=https://example.com/..."
+                    wrapMode: TextEdit.NoWrap
+                }
+            }
+            RowLayout {
+                ActionButton { text: "Scan Bridge Reachability"; onClicked: { view.bridgeResults = []; view.bridgeScanStatus = "Scanning…"; coreDeck.scanTorBridges(torBridges.text.split("\\n").map(x => x.trim()).filter(x => x.length)) } }
+                ActionButton { text: "Cancel Scan"; onClicked: coreDeck.cancelTorBridgeScan() }
+                Text { text: view.bridgeScanStatus; color: Theme.textMuted; Layout.fillWidth: true }
+            }
+            Repeater {
+                model: view.bridgeResults
+                delegate: RowLayout {
+                    required property var modelData
+                    Text { text: modelData.transport || "unknown"; color: Theme.textMain; Layout.preferredWidth: 90 }
+                    Text { text: modelData.host ? modelData.host + ":" + modelData.port : modelData.line; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Text { text: modelData.status || "—"; color: modelData.reachable ? Theme.success : Theme.warning }
+                }
+            }
+            Label { text: "Transport executable paths (optional; leave empty to use Tor's configured defaults)" }
+            Repeater {
+                model: ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
+                delegate: RowLayout {
+                    required property string modelData
+                    Label { text: modelData; Layout.preferredWidth: 100 }
+                    TextField { Layout.fillWidth: true; placeholderText: "/usr/bin/transport-client"; text: view.o("transportPlugins", ({}))[modelData] || ""; onTextEdited: { const p = Object.assign({}, view.o("transportPlugins", ({}))); p[modelData] = text; view.put("transportPlugins", p) } }
+                }
+            }
+        }
+        Card {
             title: "Routing (this instance only)"
+            visible: view.coreName !== "Tor"
             Switch { text: "LAN / private addresses direct"; checked: view.has("lan"); onToggled: view.preset("lan", checked) }
             Switch { text: ".ir domains direct"; checked: view.has("iran"); onToggled: view.preset("iran", checked) }
             Switch { text: "Block ads (Xray only, needs geosite.dat)"; checked: view.has("ads"); onToggled: view.preset("ads", checked) }
@@ -230,6 +284,7 @@ RowLayout {
         }
         Card {
             title: "DNS (hosts and servers)"
+            visible: view.coreName !== "Tor"
             RowLayout {
                 ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
                 ActionButton { text: "Preset: simple"; onClicked: dns.text = JSON.stringify({ servers: ["1.1.1.1", "8.8.8.8"] }, null, 2) }
@@ -238,6 +293,7 @@ RowLayout {
         }
         Card {
             title: "Inbound, mux and system"
+            visible: view.coreName !== "Tor"
             Label { text: "Listen address (0.0.0.0 shares with the LAN)" }
             TextField { Layout.fillWidth: true; text: view.o("listen", "127.0.0.1"); onTextEdited: view.put("listen", text) }
             RowLayout {
