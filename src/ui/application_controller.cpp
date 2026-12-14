@@ -22,6 +22,7 @@
 #include "runtime/core_process.h"
 #include "runtime/core_process_manager.h"
 #include "runtime/tor_process_cleanup.h"
+#include "runtime/tor_exit_check.h"
 #include "runtime/process_stats.h"
 #include "runtime/latency_probe.h"
 #include "runtime/rotating_log.h"
@@ -374,6 +375,10 @@ ApplicationController::ApplicationController(QObject* parent)
 
     instanceRegistry_ = std::make_unique<InstanceRegistry>();
     coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
+    connect(this, &ApplicationController::proxyFetchFinished, this,
+        [this](int requestId, bool ok, int status, const QString& body) {
+            onTorSocksVerificationFinished(requestId, ok, status, body);
+        });
     // Keep DNS/TCP/TLS bridge probes and timers on a dedicated event loop.
     torBridgeScannerThread_ = new QThread(this);
     torBridgeScanner_ = new TorBridgeScanner;
@@ -906,6 +911,13 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
         torSmartConnectRestartPending_.remove(instanceId);
         pendingDependencyStarts_.remove(instanceId);
         torBootstrapPercent_.remove(instanceId);
+    torSocksVerificationScheduled_.remove(instanceId);
+    torSocksVerificationAttempts_.remove(instanceId);
+    torSocksVerificationRequestByInstance_.remove(instanceId);
+    for (auto it = torSocksVerificationRequests_.begin(); it != torSocksVerificationRequests_.end();) {
+        if (it.value() == instanceId) it = torSocksVerificationRequests_.erase(it);
+        else ++it;
+    }
         QDir(StoragePaths::instanceDirectory(instanceId)).removeRecursively();
         PortAllocator::release(socksPort);
         PortAllocator::release(httpPort);
@@ -2597,20 +2609,89 @@ void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QStr
         static const QRegularExpression bootstrapPattern(QStringLiteral("Bootstrapped\\s+(\\d+)%"));
         const auto match = bootstrapPattern.match(message);
         if (match.hasMatch()) {
-            torBootstrapPercent_[instanceId] = qBound(0, match.captured(1).toInt(), 100);
-            emit torBootstrapChanged(instanceId, torBootstrapPercent_[instanceId]);
-            if (torBootstrapPercent_[instanceId] >= 100 && torSmartConnectCandidates_.contains(instanceId)) {
-                torSmartConnectCandidates_.remove(instanceId);
-                torSmartConnectIndex_.remove(instanceId);
-                torSmartConnectGeneration_.remove(instanceId);
-                torSmartConnectRestartPending_.remove(instanceId);
-                emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), true,
-                    QStringLiteral("Tor bootstrapped successfully."));
+            const int observedPercent = qBound(0, match.captured(1).toInt(), 100);
+            if (observedPercent >= 100) {
+                // A Tor bootstrap log is not enough: verify a real request through
+                // the configured SOCKS listener and require IsTor=true before 100%.
+                torBootstrapPercent_[instanceId] = 99;
+                if (!torSocksVerificationRequestByInstance_.contains(instanceId)
+                    && !torSocksVerificationScheduled_.contains(instanceId))
+                    verifyTorSocksRoute(instanceId);
+            } else {
+                torBootstrapPercent_[instanceId] = observedPercent;
             }
+            emit torBootstrapChanged(instanceId, torBootstrapPercent_[instanceId]);
             emitUiDataChanged();
         }
     }
     emit logMessage(QString("[%1] %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), message), 0);
+}
+
+void ApplicationController::verifyTorSocksRoute(const QUuid& instanceId) {
+    if (torSocksVerificationRequestByInstance_.contains(instanceId)
+        || torSocksVerificationScheduled_.contains(instanceId)) return;
+    const auto instance = findManagedInstance(instanceId);
+    const CoreProcess* process = coreProcessManager_ ? coreProcessManager_->find(instanceId) : nullptr;
+    if (!instance || !process || !process->isRunning()) return;
+    const int attempt = torSocksVerificationAttempts_.value(instanceId, 0) + 1;
+    if (attempt > 3) return;
+    torSocksVerificationAttempts_.insert(instanceId, attempt);
+    if (nextTorSocksVerificationRequestId_ >= 0) nextTorSocksVerificationRequestId_ = -1;
+    const int requestId = nextTorSocksVerificationRequestId_--;
+    torSocksVerificationRequests_.insert(requestId, instanceId);
+    torSocksVerificationRequestByInstance_.insert(instanceId, requestId);
+    appendCoreLog(instanceId, QStringLiteral("Tor reached bootstrap 100%; verifying the local SOCKS route and Tor exit identity (attempt %1/3).").arg(attempt), true);
+    fetchThroughInstance(requestId, instanceId.toString(QUuid::WithoutBraces),
+        QStringLiteral("https://check.torproject.org/api/ip"), QStringLiteral("{}"));
+}
+
+void ApplicationController::onTorSocksVerificationFinished(int requestId, bool ok, int status, const QString& body) {
+    const auto request = torSocksVerificationRequests_.find(requestId);
+    if (request == torSocksVerificationRequests_.end()) return;
+    const QUuid instanceId = request.value();
+    torSocksVerificationRequests_.erase(request);
+    torSocksVerificationRequestByInstance_.remove(instanceId);
+    const CoreProcess* process = coreProcessManager_ ? coreProcessManager_->find(instanceId) : nullptr;
+    if (!process || !process->isRunning()) return;
+
+    TorExitCheckResult result;
+    if (ok && status >= 200 && status < 300)
+        result = TorExitCheck::parseResponse(body.toUtf8());
+    else
+        result.error = body.trimmed().isEmpty()
+            ? QStringLiteral("SOCKS exit check failed with HTTP/network status %1.").arg(status)
+            : body.left(500);
+
+    if (result.verified) {
+        torSocksVerificationAttempts_.remove(instanceId);
+        torSocksVerificationScheduled_.remove(instanceId);
+        torBootstrapPercent_[instanceId] = 100;
+        appendCoreLog(instanceId, QStringLiteral("Tor SOCKS route verified. Tor exit IP: %1").arg(result.exitIp), true);
+        emit torBootstrapChanged(instanceId, 100);
+        if (torSmartConnectCandidates_.contains(instanceId)) {
+            torSmartConnectCandidates_.remove(instanceId);
+            torSmartConnectIndex_.remove(instanceId);
+            torSmartConnectGeneration_.remove(instanceId);
+            torSmartConnectRestartPending_.remove(instanceId);
+            emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), true,
+                QStringLiteral("Tor bootstrapped and the SOCKS exit route was verified."));
+        }
+        emitUiDataChanged();
+        return;
+    }
+
+    const int attempts = torSocksVerificationAttempts_.value(instanceId, 0);
+    if (attempts < 3) {
+        torSocksVerificationScheduled_.insert(instanceId);
+        QTimer::singleShot(5000, this, [this, instanceId] {
+            torSocksVerificationScheduled_.remove(instanceId);
+            verifyTorSocksRoute(instanceId);
+        });
+    } else {
+        appendCoreLog(instanceId, QStringLiteral("Tor reached bootstrap 100%, but SOCKS verification failed; CoreDeck will not report Connected: %1").arg(result.error), true);
+        emit logMessage(QStringLiteral("Tor SOCKS verification failed: %1").arg(result.error), 1);
+    }
+    emitUiDataChanged();
 }
 
 void ApplicationController::onCoreProcessError(const QUuid& instanceId, const QString& error) {
@@ -3364,6 +3445,9 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             return;
         }
         torBootstrapPercent_[instanceId] = 0;
+        torSocksVerificationAttempts_.remove(instanceId);
+        torSocksVerificationScheduled_.remove(instanceId);
+        torSocksVerificationRequestByInstance_.remove(instanceId);
         connect(process, &CoreProcess::stateChanged, this, [this, instanceId](InstanceState state) { onCoreProcessStateChanged(instanceId, state); });
         connect(process, &CoreProcess::logMessage, this, [this, instanceId](const QString& message) { onCoreProcessLog(instanceId, message); });
         connect(process, &CoreProcess::processError, this, [this, instanceId](const QString& error) { onCoreProcessError(instanceId, error); });
@@ -3818,6 +3902,15 @@ void ApplicationController::armTorSmartConnectAttempt(const QUuid& instanceId) {
         if (!torSmartConnectCandidates_.contains(instanceId)
             || torSmartConnectGeneration_.value(instanceId, 0) != generation)
             return;
+        if (torSocksVerificationRequestByInstance_.contains(instanceId)
+            || torSocksVerificationScheduled_.contains(instanceId)) {
+            QTimer::singleShot(10000, this, [this, instanceId, generation] {
+                if (torSmartConnectCandidates_.contains(instanceId)
+                    && torSmartConnectGeneration_.value(instanceId, 0) == generation)
+                    armTorSmartConnectAttempt(instanceId);
+            });
+            return;
+        }
         if (torBootstrapPercent_.value(instanceId, 0) >= 100) {
             torSmartConnectCandidates_.remove(instanceId);
             torSmartConnectIndex_.remove(instanceId);

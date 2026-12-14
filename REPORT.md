@@ -1181,3 +1181,11 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Added a regression test that starts a managed fixture and an unrelated copy, verifies only the exact managed executable is terminated, and leaves the unrelated process running.
 - Fixed platform-neutral test includes and path normalization for the transport exec-token regression tests.
 - Application version advanced to 0.1.9.
+
+
+### 2026-12-14 — Require a verified SOCKS/Tor exit before reporting Connected (0.1.10)
+- A Tor log line saying `Bootstrapped 100%` no longer marks the service Connected by itself. CoreDeck now sends an HTTPS request to the official `check.torproject.org/api/ip` endpoint through the Tor service's own SOCKS5 listener, with remote DNS and no direct/system-proxy fallback.
+- The response must contain a valid IP and `IsTor: true`. Only then does CoreDeck publish bootstrap 100%, enable New Identity, and report Smart Connect success. Until then the UI remains at 99% rather than claiming a verified connection.
+- Verification retries up to three times. Failure is logged without exposing bridge lines or credentials.
+- Added a separately tested parser for valid Tor exits, non-Tor responses, invalid IPs and malformed JSON.
+- Application version advanced to 0.1.10.

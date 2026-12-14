@@ -420,6 +420,8 @@ private:
     void stopDependentInstances(const QUuid& upstreamInstanceId);
     void advanceTorSmartConnect(const QUuid& instanceId);
     void armTorSmartConnectAttempt(const QUuid& instanceId);
+    void verifyTorSocksRoute(const QUuid& instanceId);
+    void onTorSocksVerificationFinished(int requestId, bool ok, int status, const QString& body);
     // Data preparation helpers
     QVariantList prepareInstancesModel() const;
     QVariantList prepareProfilesModel() const;
@@ -516,6 +518,11 @@ private:
     QHash<QUuid, int> trafficStreamFailures_;
     QHash<QUuid, QString> singBoxApiSecrets_;
     QHash<QUuid, int> torBootstrapPercent_;
+    QHash<int, QUuid> torSocksVerificationRequests_;
+    QHash<QUuid, int> torSocksVerificationRequestByInstance_;
+    QHash<QUuid, int> torSocksVerificationAttempts_;
+    QSet<QUuid> torSocksVerificationScheduled_;
+    int nextTorSocksVerificationRequestId_{-1};
     QSet<QUuid> pendingDependencyStarts_;
     QHash<QUuid, QStringList> torSmartConnectCandidates_;
     QHash<QUuid, int> torSmartConnectIndex_;
