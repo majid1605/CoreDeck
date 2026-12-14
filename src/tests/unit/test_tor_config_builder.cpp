@@ -81,6 +81,52 @@ private slots:
         QVERIFY(result.torrc.contains("ClientTransportPlugin meek_lite exec"));
     }
 
+    void mapsOneLyrebirdExecutableToEverySharedTransport() {
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19066;
+        instance.httpPort = 19067;
+        const QString lyrebird = QCoreApplication::applicationFilePath();
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("bridges"), QJsonArray{
+                QStringLiteral("obfs4 192.0.2.10:443 FINGERPRINT cert=abc"),
+                QStringLiteral("snowflake 192.0.2.3:80 FINGERPRINT url=https://broker.example/ front=front.example"),
+                QStringLiteral("webtunnel [2001:db8::1]:443 FINGERPRINT url=https://front.example/secret"),
+                QStringLiteral("meek_lite 192.0.2.20:80 FINGERPRINT url=https://meek.example/ front=front.example")
+            }},
+            {QStringLiteral("enabledTransports"), QJsonArray{
+                QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                QStringLiteral("webtunnel"), QStringLiteral("meek_lite")
+            }},
+            {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("lyrebird"), lyrebird}}}
+        }).toJson(QJsonDocument::Compact));
+        const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY2(result.ok, qPrintable(result.error));
+        for (const QString& protocol : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                                        QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
+            QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin %1 exec").arg(protocol)));
+        }
+        QCOMPARE(result.torrc.count(lyrebird), 4);
+    }
+
+    void addsRequiredConjureRegistrationArgument() {
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19068;
+        instance.httpPort = 19069;
+        const QString conjure = QCoreApplication::applicationFilePath();
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("bridges"), QJsonArray{
+                QStringLiteral("conjure 192.0.2.3:80 FINGERPRINT url=https://registration.refraction.network/api front=cdn.example")
+            }},
+            {QStringLiteral("enabledTransports"), QJsonArray{QStringLiteral("conjure")}},
+            {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("conjure"), conjure}}}
+        }).toJson(QJsonDocument::Compact));
+        const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.torrc.contains(QStringLiteral("-registerURL https://registration.refraction.network/api")));
+    }
+
     void rejectsMalformedOptionsAndUnsafeBridgeLines() {
         Instance instance;
         instance.coreType = CoreType::Tor;
