@@ -1122,7 +1122,7 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 
 ### Stage 2 — Parallel, non-blocking bridge scanner
 - Scanner runs on its own QThread event loop using QSslSocket/QTimer, with 20 concurrent probes, bounded per-probe timeouts and cancellation; probe callbacks and DNS/TLS work no longer execute on the QML/UI thread.
-- Added deterministic Smart Connect candidate ordering helper: reachable fixed-endpoint transports are sorted by measured latency; fronted/broker transports retain source order because front TCP timing is not bridge latency; untested and failed entries remain later failover candidates; duplicates are removed.
+- Added deterministic Smart Connect candidate ordering helper: reachable fixed-endpoint transports are sorted by measured latency; fronted/broker transports retain source order because front TLS handshake timing is not bridge latency; untested and failed entries remain later failover candidates; duplicates are removed.
 - Added local-only test injection controls to exercise real asynchronous sockets without probing public endpoints in CI. Production default continues rejecting loopback, wildcard and documentation-only endpoints.
 - Added regression coverage for non-blocking scheduling, 20-probe concurrency cap, TLS timeout/cancellation and Smart Connect candidate ordering.
 
@@ -1149,3 +1149,9 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - GitHub Actions for previous HEAD `42afb679af81acec1ba1e8291d46848ce3cb8fd1`: Linux CI, Linux portable build/test and Windows portable build/test completed successfully; Windows CI was still running when this entry was drafted.
 - New scanner and exit-node tests are committed below; new HEAD CI must complete before this stage is marked green.
 - CI cannot verify a live bridge or Tor bootstrap; that remains a separate runtime acceptance check.
+
+
+### Stage 7 CI correction
+- The first Linux portable CTest run exposed a test-harness issue, not a scanner implementation failure: the scanner test used `QTEST_APPLESS_MAIN`, which does not create the QCoreApplication event loop needed by QTcpServer/QSslSocket/QTimer integration tests. Replaced it with `QTEST_GUILESS_MAIN` so the asynchronous probe tests run with a real Qt core event loop.
+- The same CTest run confirmed the application and all test binaries compiled; `tor_control_client`, `tor_service_repository`, and `tor_config_builder` passed. Scanner integration tests are being rerun with the corrected harness.
+- Fronted transport probes now perform TLS handshakes (including Snowflake, meek_lite, Conjure and DNSTT front/resolver endpoints); WebTunnel continues through TLS plus HTTP 101 WebSocket upgrade. Fronted TLS latency is retained as a preflight only and is not used to rank bridge latency.

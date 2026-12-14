@@ -85,7 +85,7 @@ QStringList TorBridgeScanner::prioritizeForSmartConnect(
         }
     };
     appendUnique(reachableFixed);
-    // Front/broker TCP latency is not bridge latency; preserve source order for these transports.
+    // Front/broker TLS handshake latency is not bridge latency; preserve source order for these transports.
     appendUnique(reachableFronted);
     appendUnique(untested);
     appendUnique(failed);
