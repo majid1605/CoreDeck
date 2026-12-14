@@ -9,3 +9,7 @@ add_test(NAME tor_control_client COMMAND test_tor_control_client)
 qt_add_executable(test_tor_service_repository unit/test_tor_service_repository.cpp)
 target_link_libraries(test_tor_service_repository PRIVATE coredeck_domain Qt6::Test Qt6::Sql)
 add_test(NAME tor_service_repository COMMAND test_tor_service_repository)
+
+qt_add_executable(test_tor_config_builder unit/test_tor_config_builder.cpp)
+target_link_libraries(test_tor_config_builder PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME tor_config_builder COMMAND test_tor_config_builder)
