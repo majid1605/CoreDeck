@@ -765,3 +765,67 @@ CoreDeck-Portable/
 - Regression tests have been added but have **not yet been executed in a build environment** during this task.
 - GitHub Actions has not reported a run for these commits yet; therefore Linux/Windows CI is **not verified**.
 - A generated JSON structure test is not a substitute for running the user's exact Xray binary. The final acceptance test remains: import a real two-or-more-hop config, create an Instance using the Chain, restart CoreDeck, start Xray, validate the generated config with `xray run -test`, then send HTTP and HTTPS traffic through that Instance's SOCKS port and confirm the exit IP. Do not mark the Chain feature complete until this passes.
+
+
+## 2026-12-14 — P0 Chain/Selection/IP Re-audit, DNS Routing Fix, and Cross-platform Verification
+
+### Repository snapshot
+
+- Re-audited the live GitHub repository before making changes. The starting HEAD was `8273066d8b4190a30bcd2bbad35e31ddaa4e96df`.
+- Work was committed directly to `master`; the repository still has exactly one branch (`master`). No force-pushes, history rewrites, or extra branches were used.
+- Code/test commits in this pass:
+  - `fae54e3` — Test both imported Shadowsocks settings layouts against Xray.
+  - `eea9c75` — Preserve Xray DNS tags in imported routing rules.
+  - `c3cc844` — Assert DNS tags and DNS routing rules survive Instance inheritance.
+  - `faff0b7` — Move the ApplicationController import test meta-object into an explicit header and register it with CMake AUTOMOC.
+
+### Findings and fixes
+
+1. **Proxy Chain generation and traffic**
+   - Rechecked the dependency path from imported `streamSettings.sockopt.dialerProxy` through imported Server records, Chain hop IDs, `resolveChainServers`, and `XrayConfigBuilder`.
+   - The generated exit outbound uses `sockopt.dialerProxy` to reference the preceding hop. The hop order remains entry-to-exit; the selected Chain ID is the Instance's persisted selection.
+   - Added regression coverage for both Shadowsocks JSON layouts found in the supplied working examples: flat `settings.address/port/method/password` and legacy `settings.servers[]`. The generated Chain configs are passed to the official Xray parser in CI using the pinned Xray binary.
+   - The existing real-Xray integration test starts Xray and sends actual HTTP traffic through two local SOCKS5 hops, verifying the destination observed by each hop. This is a real forwarding test, not only a JSON-shape assertion.
+
+2. **Per-Instance selected Server/Chain persistence**
+   - Rechecked that `server_id` is read from and written to the Instance repository, exposed as `serverId`, and used by `resolveInstanceServers` at startup.
+   - The selected Server/Chain ID is authoritative. The code does not silently select the first Server when the saved ID is missing or invalid.
+   - Repository reopen regression coverage verifies the selected ID survives persistence; the imported Chain test verifies selection is stored against the imported Chain record.
+
+3. **IP/API requests through the correct Instance**
+   - Rechecked the per-request `QNetworkAccessManager` path: it explicitly sets a SOCKS5 proxy to that Instance's `127.0.0.1:socksPort`, enables remote hostname lookup, and has no system-proxy/direct fallback.
+   - Requests use independent IDs/managers and bounded retries. The QML exit-IP flow queries IPv4 and IPv6 endpoints separately and ignores stale generations.
+   - Regression coverage sends concurrent requests through two different SOCKS5 listeners and verifies the requests stay associated with their respective Instances.
+
+4. **Additional defect found in the supplied DNS/routing structure**
+   - The supplied Xray config uses `dns.tag = dns-module` and per-server DNS tags such as `direct-dns-1` and `direct-dns-2`; routing rules refer to these names through `inboundTag`.
+   - The importer previously remapped only tags belonging to declared Xray inbounds. It therefore dropped DNS-tag routing rules even though it retained the DNS object. This could change direct-vs-proxy DNS routing.
+   - Updated the routing remapper to recognize both the root DNS tag and `dns.servers[].tag`, preserving those names in imported routing rules. Tests now assert the DNS tags and their direct/proxy routing rules survive Profile import and Instance inheritance.
+
+5. **CI meta-object issue**
+   - CI caught that Qt MOC did not generate the meta-object for the enlarged inline ApplicationController test class (`No relevant classes found`, followed by an undefined vtable at link time).
+   - Moved the test class declaration and slots to `test_application_controller_import.h`, added that header to the CMake target, and moved slot bodies out-of-line. The subsequent Linux and Windows builds compile and link the target successfully.
+
+### Verification on commit `faff0b79`
+
+| Workflow | Result | Test details |
+|---|---|---|
+| Linux CI | **Passed** | Release 26/26; Debug 26/26 |
+| Windows CI | **Passed** | Release 26/26; Debug 26/26 |
+| Linux Portable | **Passed** | 26/26; portable QML startup verified |
+| Windows Portable | **Passed** | 26/26; portable QML startup verified |
+
+- Linux CI run: `49231930886`
+- Windows CI run: `49231930918`
+- Linux Portable run: `49231930862`
+- Windows Portable run: `49231930958`
+- Linux CI sets `COREDECK_XRAY_EXECUTABLE` to the downloaded official Xray binary before running tests. The real-Xray two-SOCKS-hop traffic test passed (0.27 s), and the ApplicationController import test passed (0.86 s).
+- Windows CI also downloads the pinned Xray binary before its Release and Debug test suites; both suites passed. The ApplicationController import test passed on Windows Release (1.13 s).
+- Both portable workflows passed all 26 tests; portable QML startup completed in approximately 12 seconds.
+
+### Remaining runtime boundary / acceptance notes
+
+- The uploaded working Xray configs both define their SOCKS dependency as `127.0.0.1:10810`. CoreDeck imports this as a local SOCKS hop; it does not automatically launch the process/listener behind that endpoint. A CoreDeck Instance or external proxy must be listening on port 10810 before traffic can pass through that imported Chain.
+- CI uses controlled local SOCKS relays and test endpoints. It validates real Xray forwarding and the imported Shadowsocks config syntax, but it does not contact the user's live remote server or validate the user's real credentials/network path.
+- Imported inbounds are intentionally regenerated per Instance. Root-level `policy`/`log` settings and routing fields other than `domainStrategy`/`rules` are still reported as not applied; CoreDeck uses its own per-Instance metrics/logging policy.
+- The exact Arch machine and the user's manually installed Xray binary have not been executed from this environment. Final live acceptance still requires pulling this commit, building locally, selecting the imported Chain, and confirming that its upstream listener on port 10810 is active.
