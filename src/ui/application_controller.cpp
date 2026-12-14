@@ -2902,6 +2902,15 @@ TorControlClient* ApplicationController::torControlClientFor(const QUuid& instan
     return client;
 }
 
+void ApplicationController::setClipboardTextFromUi(const QString& text) {
+    if (QGuiApplication::clipboard())
+        QGuiApplication::clipboard()->setText(text);
+}
+
+QString ApplicationController::clipboardTextFromUi() const {
+    return QGuiApplication::clipboard() ? QGuiApplication::clipboard()->text() : QString();
+}
+
 void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceId) {
     const QUuid id(instanceId);
     const auto instance = instanceRepository_->find(id);
