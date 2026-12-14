@@ -1,5 +1,6 @@
 #include "core/xray_config_importer.h"
 #include <QtTest>
+#include <algorithm>
 
 using namespace coredeck;
 
