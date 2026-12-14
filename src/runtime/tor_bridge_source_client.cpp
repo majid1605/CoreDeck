@@ -9,6 +9,8 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QSaveFile>
+#include <QSet>
+#include <QTimer>
 #include <QUrl>
 
 namespace coredeck {
@@ -103,9 +105,9 @@ void TorBridgeSourceClient::requestMirror() {
     const QUrl url(mirrorBases.at(mirrorIndex_) + fileName());
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CoreDeck-TorBridgeSource/1.0"));
-    request.setTransferTimeout(15000);
     emit progressChanged(QStringLiteral("Fetching %1").arg(url.host()));
     reply_ = manager_->get(request);
+    QTimer::singleShot(15000, reply_, [reply = reply_] { if (reply && reply->isRunning()) reply->abort(); });
     connect(reply_, &QNetworkReply::finished, this, [this] {
         QNetworkReply* reply = reply_;
         reply_ = nullptr;
