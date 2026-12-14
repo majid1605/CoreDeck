@@ -10,6 +10,7 @@
 #include "infrastructure/storage_paths.h"
 #include "runtime/core_process.h"
 #include "runtime/core_process_manager.h"
+#include "runtime/tor_bridge_scanner.h"
 #include <QDate>
 #include <QDateTime>
 #include <QJsonObject>
@@ -216,6 +217,8 @@ public:
     Q_INVOKABLE QVariantMap serverDetailsFromUi(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE bool saveRoutingFromUi(const QString& instanceId, const QString& rulesJson, const QString& dnsJson);
     Q_INVOKABLE bool saveOptionsFromUi(const QString& instanceId, const QString& optionsJson);
+    Q_INVOKABLE void scanTorBridges(const QStringList& bridgeLines);
+    Q_INVOKABLE void cancelTorBridgeScan();
     // Sends one GET through the instance's own SOCKS port, so the answer shows what the world sees after the instance.
     Q_INVOKABLE void fetchThroughInstance(int requestId, const QString& instanceId, const QString& url, const QString& headersJson);
     Q_INVOKABLE QString timeInZone(const QString& ianaZone) const;
@@ -364,6 +367,9 @@ signals:
     void logMessage(const QString& message, int level); // level: 0=info, 1=warning, 2=error
     void operationCompleted(bool success, const QString& message);
     void restoreRequested();
+    void torBridgeScanProgress(int completed, int total);
+    void torBridgeResult(const QVariantMap& result);
+    void torBridgeScanFinished(int reachable, int total, bool cancelled);
 
 private slots:
     void onCoreProcessStateChanged(const QUuid& instanceId, InstanceState state);
@@ -449,6 +455,7 @@ private:
     std::unique_ptr<InstanceRegistry> instanceRegistry_;
     QHash<QUuid, QSharedPointer<QTemporaryDir>> instanceConfigDirectories_;
     std::unique_ptr<CoreProcessManager> coreProcessManager_;
+    std::unique_ptr<TorBridgeScanner> torBridgeScanner_;
 
     QSettings* settings_;
     QString activeProfileId_;
@@ -467,6 +474,7 @@ private:
     QHash<QUuid, QByteArray> trafficBuffers_;
     QHash<QUuid, int> trafficStreamFailures_;
     QHash<QUuid, QString> singBoxApiSecrets_;
+    QHash<QUuid, int> torBootstrapPercent_;
 
     // Latency testing
     QQueue<std::pair<QString, QString>> latencyQueue_; // profileId, serverId
