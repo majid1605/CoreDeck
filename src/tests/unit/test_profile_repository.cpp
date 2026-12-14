@@ -361,6 +361,8 @@ private slots:
 
         Profile profile;
         profile.name = QStringLiteral("Rollback profile");
+        profile.dnsJson = QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})");
+        profile.routingRulesJson = QStringLiteral("[]");
         QVERIFY(repository.saveProfile(profile));
         const QString originalDns = profile.dnsJson;
         const QString originalRouting = profile.routingRulesJson;
