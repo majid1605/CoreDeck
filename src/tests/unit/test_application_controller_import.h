@@ -11,6 +11,7 @@ private slots:
     void initTestCase();
     void cleanupTestCase();
     void reportsCurrentProcessResidentMemory();
+    void createsInstancesWithAutomaticPortsAndReturnsTheirId();
     void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances();
     void rejectsOutboundWithNonSelectableDialerDependency();
     void importsXrayConfigWithChainDependencies();
