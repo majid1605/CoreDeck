@@ -25,7 +25,7 @@ ColumnLayout {
         let rows = bridgeResults.filter(r => {
             const transport = String(r.transport || "unknown").toLowerCase()
             const transportOk = selectedTransports.length === 0 || selectedTransports.map(view.normalizedTransport).indexOf(view.normalizedTransport(transport)) >= 0
-            const status = r.reachable ? "Working" : (String(r.status || "").toLowerCase().indexOf("timed out") >= 0 ? "Timeout" : "Failed")
+            const status = !r.tested ? "Untested" : (r.reachable ? "Working" : (String(r.status || "").toLowerCase().indexOf("timed out") >= 0 ? "Timeout" : "Failed"))
             return transportOk && (bridgeStatusFilter === "All" || status === bridgeStatusFilter)
         })
         rows.sort((a,b) => bridgeSort === "Latency"
@@ -53,9 +53,17 @@ ColumnLayout {
         const next = Object.assign({}, options); next.bridges = merged; options = next; save()
     }
     function scanFilteredBridges() {
-        const lines = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
-            .filter(line => selectedTransports.length === 0 || selectedTransports.map(view.normalizedTransport).indexOf(view.bridgeTransport(line)) >= 0)
-        bridgeResults = []; selectedBridgeLines = ({}); scanStatus = "Scanning " + lines.length + " bridges…"
+        const merged = bridgeResults.map(r => r.line)
+        bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length).forEach(line => {
+            if (merged.indexOf(line) < 0) merged.push(line)
+        })
+        const lines = merged.filter(line => selectedTransports.length === 0
+            || selectedTransports.map(view.normalizedTransport).indexOf(view.bridgeTransport(line)) >= 0)
+        bridgeResults = bridgeResults.map(r => lines.indexOf(r.line) >= 0
+            ? Object.assign({}, r, { tested: false, reachable: false, latencyMs: null, status: "Not tested", testedAt: 0 })
+            : r)
+        selectedBridgeLines = ({})
+        scanStatus = "Scanning " + lines.length + " bridges…"
         coreDeck.scanTorBridges(lines)
     }
 
@@ -93,8 +101,12 @@ ColumnLayout {
     Connections {
         target: coreDeck
         function onTorBridgeResult(result) {
-            const enriched = Object.assign({}, result, { testedAt: Date.now(), testMethod: result.transport === "webtunnel" ? "TLS + WebSocket" : "TCP connect" })
-            view.bridgeResults = view.bridgeResults.concat([enriched])
+            const enriched = Object.assign({}, result, { tested: true, testedAt: Date.now(), testMethod: result.transport === "webtunnel" ? "TLS + WebSocket" : "TCP connect" })
+            const next = view.bridgeResults.slice()
+            const index = next.findIndex(r => r.line === enriched.line)
+            if (index >= 0) next[index] = Object.assign({}, next[index], enriched)
+            else next.push(enriched)
+            view.bridgeResults = next
         }
         function onTorBridgeScanProgress(completed, total) { view.scanStatus = "Scanned " + completed + " / " + total }
         function onTorBridgeScanFinished(reachable, total, cancelled) {
@@ -112,8 +124,20 @@ ColumnLayout {
         function onTorBridgeSourceProgress(status) { view.scanStatus = status }
         function onTorBridgeSourceFetched(lines, source, error) {
             if (lines.length) {
-                bridgeInput.text = lines.join("\n")
-                view.scanStatus = "Loaded " + lines.length + " bridges · " + source + (error ? " · " + error : "")
+                view.bridgeResults = lines.map(line => ({
+                    line: line,
+                    transport: view.bridgeTransport(line),
+                    host: "",
+                    port: 0,
+                    reachable: false,
+                    tested: false,
+                    latencyMs: null,
+                    status: "Not tested",
+                    source: source
+                }))
+                view.selectedBridgeLines = ({})
+                view.selectedTransports = [view.normalizedTransport(view.transport)]
+                view.scanStatus = "Loaded " + lines.length + " bridge candidates · " + source + (error ? " · " + error : "")
             } else view.scanStatus = error || "No bridge lines received"
         }
         function onTorIdentityFinished(instanceId, success, message) {
@@ -290,7 +314,7 @@ ColumnLayout {
         }
         RowLayout {
             Label { text: "Results: " + view.filteredBridgeResults().length; color: Theme.textMuted }
-            ComboBox { model: ["All", "Working", "Failed", "Timeout"]; currentIndex: model.indexOf(view.bridgeStatusFilter); onActivated: view.bridgeStatusFilter = currentText }
+            ComboBox { model: ["All", "Untested", "Working", "Failed", "Timeout"]; currentIndex: model.indexOf(view.bridgeStatusFilter); onActivated: view.bridgeStatusFilter = currentText }
             ComboBox { model: ["Latency", "Newest"]; currentIndex: model.indexOf(view.bridgeSort); onActivated: view.bridgeSort = currentText }
             ActionButton {
                 text: "Select visible"
@@ -330,7 +354,7 @@ ColumnLayout {
                     Label { text: modelData.transport || "unknown"; Layout.preferredWidth: 105; color: Theme.textMain }
                     Label { text: modelData.host ? modelData.host + ":" + modelData.port : modelData.line; Layout.fillWidth: true; elide: Text.ElideMiddle; color: Theme.textMuted }
                     Label { text: modelData.reachable ? Number(modelData.latencyMs) + " ms" : "N/A"; Layout.preferredWidth: 75; color: modelData.reachable ? Theme.success : Theme.warning }
-                    Label { text: (modelData.status || "Untested") + " · " + (modelData.testedAt ? Qt.formatDateTime(new Date(modelData.testedAt), "HH:mm:ss") : "—"); Layout.preferredWidth: 205; color: Theme.textMuted; elide: Text.ElideRight }
+                    Label { text: (modelData.tested ? (modelData.status || "Tested") + " · " + Qt.formatDateTime(new Date(modelData.testedAt), "HH:mm:ss") : "Untested"); Layout.preferredWidth: 205; color: Theme.textMuted; elide: Text.ElideRight }
                 }
             }
         }
