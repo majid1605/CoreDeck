@@ -131,6 +131,7 @@ QtObject {
     // ---- exit IP, always asked through the instance itself
     property var exitInfo: ({})
     property var pending: ({})
+    property var exitGeneration: ({})
     property int nextReq: 1
     property var apiResult: ({ rows: [], title: "" })
     signal apiResultReady()
@@ -154,24 +155,40 @@ QtObject {
     }
     function merge(base, add) { const o = Object.assign({}, base); for (const k in add) if (!o[k] && add[k]) o[k] = add[k]; return o }
     function checkExit(instId) {
+        // Ignore late replies from an earlier check for this same Instance.
+        // Request IDs already isolate concurrent requests; this generation
+        // also prevents an older batch overwriting a newer result after retry/stop.
+        const generation = (exitGeneration[instId] || 0) + 1
+        const generations = Object.assign({}, exitGeneration)
+        generations[instId] = generation
+        exitGeneration = generations
+
         const inst = getInstanceById(instId)
-        if (!inst.running) { setExit(instId, { error: "Instance is not running", at: new Date() }); return }
+        if (!inst || !inst.running) {
+            setExit(instId, { error: "Instance is not running", at: new Date() })
+            return
+        }
         const state = { v4: {}, v6: {}, errors: [] }
         let left = 4
-        setExit(instId, Object.assign({}, exitInfo[instId], { busy: true }))
+        setExit(instId, Object.assign({}, exitInfo[instId], { busy: true, error: "" }))
         const urls = ["https://ipv4.geojs.io/v1/ip/geo.json", "https://ipv6.geojs.io/v1/ip/geo.json", "https://ipinfo.io/json", "https://v6.ipinfo.io/json"]
         for (const u of urls) fetchVia(instId, u, {}, (ok, status, body) => {
+            if (exitGeneration[instId] !== generation) return
             if (ok) {
                 try {
                     const n = normalizeGeo(JSON.parse(body))
                     if (n.ip) { const fam = n.ip.indexOf(":") >= 0 ? "v6" : "v4"; state[fam] = merge(state[fam], n) }
-                } catch (e) { state.errors.push(u) }
-            } else state.errors.push(u.split("/")[2])
+                    else state.errors.push(u.split("/")[2] + ": response did not contain an IP address")
+                } catch (e) { state.errors.push(u.split("/")[2] + ": invalid JSON response") }
+            } else {
+                const detail = String(body || (status ? "HTTP " + status : "connection failed")).replace(/\\s+/g, " ").slice(0, 140)
+                state.errors.push(u.split("/")[2] + ": " + detail)
+            }
             if (--left === 0) {
                 const best = merge(state.v6.ip ? state.v6 : state.v4, state.v4.ip ? state.v4 : state.v6)
                 setExit(instId, { v4: state.v4.ip || "", v6: state.v6.ip || "", country: best.country, code: best.code, city: best.city, region: best.region,
                     timezone: best.timezone, org: best.org, at: new Date(),
-                    error: (state.v4.ip || state.v6.ip) ? "" : "Could not reach the IP services through this instance (" + state.errors.join(", ") + ")" })
+                    error: (state.v4.ip || state.v6.ip) ? "" : "Could not reach the IP services through this instance (" + state.errors.join("; ") + ")" })
             }
         })
     }
