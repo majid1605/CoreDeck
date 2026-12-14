@@ -54,7 +54,7 @@ QtObject {
     readonly property var instancesData: {
         revision; statsTick
         return coreDeck.instances.map(i => ({ id: i.id, name: i.name, core: coreName(i.core), socksPort: i.socksPort, httpPort: i.httpPort,
-            running: i.running, profileId: i.profileId, activeServerId: i.serverId, autoStart: i.autoStart, lastActiveServer: true, torBootstrapPercent: i.torBootstrapPercent || 0, torBootstrapped: !!i.torBootstrapped,
+            running: i.running, profileId: i.profileId, activeServerId: i.serverId, autoStart: i.autoStart, lastActiveServer: true, torBootstrapPercent: i.torBootstrapPercent || 0, torBootstrapped: Number(i.torBootstrapPercent || 0) >= 100,
             logLevel: i.logLevel, routingRules: i.routingRules || "[]", options: i.options || "{}", dns: i.dns || "{}", cpuPct: i.state, memMb: "—", up: Number(i.uploadTotal), down: Number(i.downloadTotal),
             totalUpGb: gb(i.uploadTotal), totalDownGb: gb(i.downloadTotal) }))
     }
