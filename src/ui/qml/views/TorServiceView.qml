@@ -237,8 +237,10 @@ ColumnLayout {
             Text { text: "Exit IP"; color: Theme.textMuted }
             Text {
                 Layout.fillWidth: true
-                text: App.exitInfo[view.service.id] && App.exitInfo[view.service.id].v4
-                    ? App.exitInfo[view.service.id].v4 + " · " + (App.exitInfo[view.service.id].country || App.exitInfo[view.service.id].code || "Unknown")
+                text: App.exitInfo[view.service.id] && (App.exitInfo[view.service.id].v4 || App.exitInfo[view.service.id].v6)
+                    ? (App.exitInfo[view.service.id].v4 ? "IPv4 " + App.exitInfo[view.service.id].v4 : "")
+                      + (App.exitInfo[view.service.id].v6 ? (App.exitInfo[view.service.id].v4 ? "  ·  " : "") + "IPv6 " + App.exitInfo[view.service.id].v6 : "")
+                      + " · " + (App.exitInfo[view.service.id].country || App.exitInfo[view.service.id].code || "Unknown")
                     : "Not checked"
                 color: Theme.textMain
             }
@@ -258,6 +260,36 @@ ColumnLayout {
                 view.identityStatus = "Trying bridge candidates…"
                 coreDeck.smartConnectTorFromUi(view.service.id, candidates)
             }
+        }
+    }
+
+    Card {
+        Layout.fillWidth: true
+        title: "Tor network configuration"
+        visible: view.service.enabled && view.overviewView
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 18
+            rowSpacing: 7
+            Label { text: "Configured bridges"; color: Theme.textMuted }
+            Label { text: String((view.options.bridges || []).length); color: Theme.textMain; font.bold: true }
+            Label { text: "Bridge transports"; color: Theme.textMuted }
+            Label {
+                Layout.fillWidth: true
+                text: (view.options.bridges || []).map(line => view.bridgeTransport(line)).filter((v, i, a) => a.indexOf(v) === i).join(", ") || "Direct connection"
+                color: Theme.textMain
+                wrapMode: Text.Wrap
+            }
+            Label { text: "Exit-node policy"; color: Theme.textMuted }
+            Label { text: view.options.exitNodes || "Automatic"; color: Theme.textMain }
+            Label { text: "Automatic startup"; color: Theme.textMuted }
+            Label { text: view.service.autoStart ? "Enabled" : "Disabled"; color: Theme.textMain }
+        }
+        RowLayout {
+            ActionButton { text: "Bridge Scanner"; onClicked: App.activeView = "tor-scanner" }
+            ActionButton { text: "Service Settings"; onClicked: App.activeView = "tor-settings" }
+            ActionButton { text: "Core & Transports"; onClicked: App.activeView = "tor-transports" }
         }
     }
 
