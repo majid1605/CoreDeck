@@ -88,6 +88,36 @@
 #include <optional>
 
 namespace coredeck {
+namespace {
+void applyProfileNetworkDefaults(Instance& instance, const Profile& profile) {
+    if (!profile.dnsJson.trimmed().isEmpty()) {
+        const QJsonDocument dns = QJsonDocument::fromJson(profile.dnsJson.toUtf8());
+        if (dns.isObject())
+            instance.dnsJson = QString::fromUtf8(dns.toJson(QJsonDocument::Compact));
+    }
+
+    if (profile.routingRulesJson.trimmed().isEmpty())
+        return;
+    const QJsonDocument routingDocument = QJsonDocument::fromJson(profile.routingRulesJson.toUtf8());
+    if (routingDocument.isArray()) {
+        instance.routingRulesJson = QString::fromUtf8(routingDocument.toJson(QJsonDocument::Compact));
+        return;
+    }
+    if (!routingDocument.isObject())
+        return;
+
+    const QJsonObject routing = routingDocument.object();
+    const QJsonValue rules = routing.value(QStringLiteral("rules"));
+    if (rules.isArray())
+        instance.routingRulesJson = QString::fromUtf8(QJsonDocument(rules.toArray()).toJson(QJsonDocument::Compact));
+
+    if (routing.value(QStringLiteral("domainStrategy")).isString()) {
+        QJsonObject options = QJsonDocument::fromJson(instance.optionsJson.toUtf8()).object();
+        options.insert(QStringLiteral("domainStrategy"), routing.value(QStringLiteral("domainStrategy")).toString());
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact));
+    }
+}
+} // namespace
 
 ApplicationController::ApplicationController(QObject* parent)
     : QObject(parent)
@@ -343,7 +373,17 @@ void ApplicationController::createInstanceWithSettings(const QString& name, cons
         return;
     }
     instance.profileId = requestedProfileId;
-    
+    if (!requestedProfileId.isNull()) {
+        const auto profiles = profileRepository_->profiles();
+        const auto profile = std::find_if(profiles.cbegin(), profiles.cend(),
+            [&](const Profile& item) { return item.id == requestedProfileId; });
+        if (profile == profiles.cend()) {
+            emit operationCompleted(false, QStringLiteral("Profile not found"));
+            return;
+        }
+        applyProfileNetworkDefaults(instance, *profile);
+    }
+
     // Validate and reserve ports
     const quint16 requestedSocks = socksPort > 0 ? static_cast<quint16>(socksPort) : 0;
     const quint16 requestedHttp = httpPort > 0 ? static_cast<quint16>(httpPort) : 0;
@@ -3232,6 +3272,7 @@ void ApplicationController::selectProfileForInstanceFromUi(const QString& instan
 
     auto instance = instanceOpt.value();
     instance.profileId = profileUuid;
+    applyProfileNetworkDefaults(instance, *profile);
     const auto servers = profileRepository_->servers(profileUuid);
     const bool selectedServerExists = std::any_of(servers.cbegin(), servers.cend(),
         [&](const Server& server) { return server.id == instance.serverId; });
@@ -3634,6 +3675,13 @@ void ApplicationController::assignServerToInstanceFromUi(const QString& profileI
         emit operationCompleted(false, QStringLiteral("Server or Instance not found"));
         return;
     }
+    if (instance->profileId != profileUuid) {
+        const auto profiles = profileRepository_->profiles();
+        const auto profile = std::find_if(profiles.cbegin(), profiles.cend(),
+            [&](const Profile& item) { return item.id == profileUuid; });
+        if (profile != profiles.cend())
+            applyProfileNetworkDefaults(*instance, *profile);
+    }
     instance->profileId = profileUuid;
     // The Chain record owns its current ordered Hop IDs. Persist only the
     // selected Chain/Server identity so edits to a Chain propagate to Instances.
@@ -3664,6 +3712,8 @@ bool ApplicationController::selectServerForInstanceFromUi(const QString& instanc
             emit operationCompleted(false, QStringLiteral("This server belongs to another Profile than the Instance"));
             return false;
         }
+        if (instance->profileId != profile.id)
+            applyProfileNetworkDefaults(*instance, profile);
         instance->profileId = profile.id;
         // Persist the stable selected Server/Chain identity; never duplicate its hops.
         instance->serverId = server->id;
