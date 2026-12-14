@@ -83,7 +83,6 @@ ColumnLayout {
         socksPortInput.text = String(service.socksPort || 9050)
         httpPortInput.text = String(service.httpPort || 9051)
         autoStartInput.checked = !!service.autoStart
-        torExecutableInput.text = options.torExecutable || ""
         exitNodesInput.text = options.exitNodes || ""
         strictNodesInput.checked = !!options.strictNodes
         scanHistory = options.bridgeScanHistory || []
@@ -99,7 +98,7 @@ ColumnLayout {
     function save() {
         const next = Object.assign({}, options)
         next.bridges = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
-        next.torExecutable = torExecutableInput.text.trim()
+        delete next.torExecutable
         next.exitNodes = exitNodesInput.text.trim()
         next.strictNodes = strictNodesInput.checked
         options = next
@@ -113,12 +112,6 @@ ColumnLayout {
             if (id) Qt.callLater(readOptions)
         }
     }
-    FolderDialog {
-        id: torBundleFolderDialog
-        title: "Import Tor Expert Bundle"
-        onAccepted: coreDeck.importTorBundleFromUi(selectedFolder)
-    }
-
     onVisibleChanged: if (visible) Qt.callLater(readOptions)
 
     Connections {
@@ -274,8 +267,6 @@ ColumnLayout {
             TextField { id: socksPortInput; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
             Label { text: "HTTP proxy port"; color: Theme.textMain }
             TextField { id: httpPortInput; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
-            Label { text: "Tor executable override"; color: Theme.textMain }
-            TextField { id: torExecutableInput; Layout.fillWidth: true; placeholderText: "Use managed Core installation" }
             Label { text: "Exit nodes"; color: Theme.textMain }
             TextField { id: exitNodesInput; Layout.fillWidth: true; placeholderText: "{us},{de}" }
         }
@@ -283,7 +274,6 @@ ColumnLayout {
         Switch { id: strictNodesInput; text: "Strict exit-node selection" }
         RowLayout {
             ActionButton { text: "Save Tor settings"; variant: "primary"; onClicked: view.save() }
-            ActionButton { text: "Import Tor folder"; onClicked: torBundleFolderDialog.open() }
             Label { text: "Stop Tor before changing proxy ports."; color: Theme.textMuted }
             ActionButton { text: "Manage cores & transports"; onClicked: App.activeView = "cores" }
         }
@@ -294,7 +284,6 @@ ColumnLayout {
         visible: !view.service.enabled
         Text { text: "Create the standalone Tor service first. Core and transport downloads are managed separately in Core."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
         ActionButton { text: "Create Tor service"; variant: "primary"; onClicked: view.ensureService() }
-        ActionButton { text: "Import Tor folder"; onClicked: torBundleFolderDialog.open() }
         ActionButton { text: "Open Core manager"; onClicked: App.activeView = "cores" }
     }
 
