@@ -289,7 +289,8 @@ QString preflightTorManagedTransport(const QString& executable, const QString& t
     if (!existingPath.isEmpty()) paths.append(existingPath.split(QDir::listSeparator(), Qt::SkipEmptyParts));
     environment.insert(QStringLiteral("PATH"), paths.join(QDir::listSeparator()));
 #else
-    QStringList paths{torDirectory, QDir(torDirectory).filePath(QStringLiteral("pluggable_transports"))};
+    QStringList paths{torDirectory, QFileInfo(executable).absolutePath(),
+                       QDir(torDirectory).filePath(QStringLiteral("pluggable_transports"))};
     const QString existingPath = environment.value(QStringLiteral("LD_LIBRARY_PATH"));
     if (!existingPath.isEmpty()) paths.append(existingPath.split(QLatin1Char(':'), Qt::SkipEmptyParts));
     environment.insert(QStringLiteral("LD_LIBRARY_PATH"), paths.join(QLatin1Char(':')));
@@ -3120,6 +3121,11 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
                 if (!lyrebirdPath.isEmpty()) break;
             }
         }
+        if (!lyrebirdPath.isEmpty() && (!QFileInfo(lyrebirdPath).isFile()
+#ifndef Q_OS_WIN
+            || !QFileInfo(lyrebirdPath).isExecutable()
+#endif
+            )) lyrebirdPath.clear();
 #ifdef Q_OS_WIN
         const QString lyrebirdName = QStringLiteral("lyrebird.exe");
 #else
