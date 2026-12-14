@@ -657,6 +657,162 @@ private slots:
         QCOMPARE(chainCount, 2);
     }
 
+
+    void importsBothShadowsocksDialerSettingsShapesAndValidatesWithXray() {
+        coredeck::ApplicationController controller;
+        QTest::qWait(100);
+
+        QSignalSpy profileSpy(&controller, SIGNAL(operationCompleted(bool,QString)));
+        controller.addProfile();
+        QCoreApplication::processEvents();
+        QVERIFY(profileSpy.count() > 0);
+        QVERIFY(profileSpy.last().at(0).toBool());
+
+        const auto profiles = controller.profiles();
+        QVERIFY(!profiles.isEmpty());
+        const QString profileId = profiles.last().toMap().value(QStringLiteral("id")).toString();
+        QVERIFY(!profileId.isEmpty());
+
+        // These are sanitized copies of the two Shadowsocks JSON layouts used
+        // by the working v2rayN/Xray examples: the modern flat settings object
+        // and the older settings.servers[] object. Both dial through a SOCKS
+        // outbound and must become selectable CoreDeck Chain records.
+        const QString xrayConfig = QStringLiteral(R"({
+            "log":{"loglevel":"warning"},
+            "dns":{"servers":["1.1.1.1","8.8.8.8"]},
+            "inbounds":[{
+                "tag":"socks","port":4208,"listen":"127.0.0.1","protocol":"mixed",
+                "settings":{"auth":"noauth","udp":true}
+            }],
+            "outbounds":[
+                {
+                    "tag":"proxy-flat","protocol":"shadowsocks",
+                    "settings":{
+                        "address":"198.51.100.10","port":443,
+                        "method":"aes-128-gcm","password":"fixture-flat-secret","level":1
+                    },
+                    "streamSettings":{
+                        "network":"raw",
+                        "sockopt":{"dialerProxy":"chain-proxy-1"}
+                    }
+                },
+                {
+                    "tag":"proxy-array","protocol":"shadowsocks",
+                    "settings":{"servers":[{
+                        "address":"198.51.100.20","port":8443,
+                        "method":"chacha20-ietf-poly1305","password":"fixture-array-secret"
+                    }]},
+                    "streamSettings":{
+                        "sockopt":{"dialerProxy":"chain-proxy-1"}
+                    }
+                },
+                {
+                    "tag":"chain-proxy-1","protocol":"socks",
+                    "settings":{"address":"127.0.0.1","port":10810},
+                    "streamSettings":{"network":"raw"}
+                },
+                {"tag":"direct","protocol":"freedom","settings":{}},
+                {"tag":"block","protocol":"blackhole","settings":{}}
+            ],
+            "routing":{
+                "domainStrategy":"IPIfNonMatch",
+                "rules":[{"type":"field","inboundTag":["socks"],"outboundTag":"proxy-flat"}]
+            }
+        })");
+
+        QSignalSpy importSpy(&controller, SIGNAL(operationCompleted(bool,QString)));
+        controller.importXrayConfig(profileId, xrayConfig);
+        QCoreApplication::processEvents();
+        QVERIFY(importSpy.count() > 0);
+        QVERIFY2(importSpy.last().at(0).toBool(),
+                 qPrintable(importSpy.last().at(1).toString()));
+
+        const auto serverValues = controller.getProfileServersFromUi(profileId);
+        QCOMPARE(serverValues.size(), 5);
+
+        QList<coredeck::Server> importedServers;
+        QList<coredeck::Server> importedChains;
+        for (const auto& value : serverValues) {
+            const QVariantMap map = value.toMap();
+            coredeck::Server server;
+            server.id = QUuid(map.value(QStringLiteral("id")).toString());
+            server.profileId = QUuid(profileId);
+            server.name = map.value(QStringLiteral("name")).toString();
+            server.protocol = map.value(QStringLiteral("protocol")).toString();
+            server.address = map.value(QStringLiteral("address")).toString();
+            server.port = static_cast<quint16>(map.value(QStringLiteral("port")).toUInt());
+            server.settingsJson = map.value(QStringLiteral("settingsJson")).toString();
+            server.enabled = map.value(QStringLiteral("enabled")).toBool();
+            importedServers.append(server);
+            if (server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0)
+                importedChains.append(server);
+        }
+        QCOMPARE(importedChains.size(), 2);
+
+        const QString xrayExecutable = qEnvironmentVariable("COREDECK_XRAY_EXECUTABLE");
+        for (const coredeck::Server& chain : importedChains) {
+            const auto resolution = coredeck::resolveChainServers(importedServers, chain);
+            QVERIFY2(resolution.ok(), qPrintable(resolution.error));
+            QCOMPARE(resolution.servers.size(), 2);
+            QCOMPARE(resolution.servers.at(0).protocol, QStringLiteral("socks"));
+            QCOMPARE(resolution.servers.at(1).protocol, QStringLiteral("shadowsocks"));
+
+            coredeck::Instance instance;
+            instance.name = chain.name;
+            instance.socksPort = 32080;
+            instance.httpPort = 32081;
+            instance.profileId = QUuid(profileId);
+            instance.serverId = chain.id;
+            const auto generated = coredeck::XrayConfigBuilder().build(instance, resolution.servers);
+            QVERIFY2(generated.ok, qPrintable(generated.error));
+
+            const QJsonArray outbounds = generated.document.object()
+                .value(QStringLiteral("outbounds")).toArray();
+            QCOMPARE(outbounds.at(0).toObject().value(QStringLiteral("protocol")).toString(),
+                     QStringLiteral("shadowsocks"));
+            QCOMPARE(outbounds.at(0).toObject().value(QStringLiteral("streamSettings")).toObject()
+                .value(QStringLiteral("sockopt")).toObject()
+                .value(QStringLiteral("dialerProxy")).toString(), QStringLiteral("chain-0"));
+            QCOMPARE(outbounds.at(1).toObject().value(QStringLiteral("protocol")).toString(),
+                     QStringLiteral("socks"));
+
+            const QJsonObject rawSettings = outbounds.at(0).toObject()
+                .value(QStringLiteral("settings")).toObject();
+            const QString password = rawSettings.value(QStringLiteral("password")).toString();
+            const QJsonArray shadowServers = rawSettings.value(QStringLiteral("servers")).toArray();
+            if (!shadowServers.isEmpty()) {
+                QCOMPARE(shadowServers.first().toObject().value(QStringLiteral("password")).toString(),
+                         QStringLiteral("fixture-array-secret"));
+            } else {
+                QCOMPARE(password, QStringLiteral("fixture-flat-secret"));
+            }
+
+            // CI pins an official Xray binary and supplies this variable. Run
+            // Xray's own parser against the exact generated configs, not only
+            // CoreDeck's JSON-shape validator.
+            if (!xrayExecutable.isEmpty()) {
+                QTemporaryFile configFile(QDir::tempPath() +
+                    QStringLiteral("/coredeck-shadowsocks-chain-XXXXXX.json"));
+                QVERIFY(configFile.open());
+                const QByteArray bytes = generated.document.toJson(QJsonDocument::Indented);
+                QCOMPARE(configFile.write(bytes), static_cast<qint64>(bytes.size()));
+                QVERIFY(configFile.flush());
+                const QString configPath = configFile.fileName();
+                configFile.close();
+
+                QProcess xray;
+                xray.start(xrayExecutable, {QStringLiteral("run"), QStringLiteral("-test"),
+                                             QStringLiteral("-config"), configPath});
+                QVERIFY2(xray.waitForStarted(3000), qPrintable(xray.errorString()));
+                QVERIFY2(xray.waitForFinished(10000), qPrintable(xray.errorString()));
+                const QString output = QString::fromUtf8(
+                    xray.readAllStandardOutput() + xray.readAllStandardError());
+                QVERIFY2(xray.exitStatus() == QProcess::NormalExit && xray.exitCode() == 0,
+                         qPrintable(output));
+            }
+        }
+    }
+
 private:
     std::unique_ptr<QTemporaryDir> temporary_;
 };
