@@ -215,7 +215,7 @@ ColumnLayout {
         }
         ActionButton { visible: !view.service.enabled && !view.scannerView; text: "Enable Tor"; variant: "primary"; onClicked: view.ensureService() }
         ActionButton { visible: view.service.enabled; text: view.service.running ? "■ Stop" : "▶ Start"; variant: "primary"; onClicked: view.service.running ? App.stopTorService() : App.startTorService() }
-        ActionButton { visible: view.service.enabled && !view.scannerView; text: "New Identity"; enabled: view.service.running && view.service.torBootstrapped; onClicked: { view.identityStatus = "Requesting new identity…"; coreDeck.requestTorNewIdentityFromUi(view.service.id) } }
+        ActionButton { visible: view.service.enabled && view.overviewView; text: "New Identity"; enabled: view.service.running && view.service.torBootstrapped; onClicked: { view.identityStatus = "Requesting new identity…"; coreDeck.requestTorNewIdentityFromUi(view.service.id) } }
     }
 
     Card {
