@@ -2274,6 +2274,41 @@ void ApplicationController::installCore(int coreType) {
                 settings_->remove(QStringLiteral("cores/torTransportVersions/") + key);
             }
             settings_->remove(QStringLiteral("cores/torPath"));
+#ifdef Q_OS_WIN
+            const QString transportSuffix = QStringLiteral(".exe");
+#else
+            const QString transportSuffix;
+#endif
+            const QString transportDirectory = QDir(destinationDir).filePath(QStringLiteral("pluggable_transports"));
+            auto readTransportVersion = [&](const QString& executableName) {
+                const QString executable = QDir(transportDirectory).filePath(executableName + transportSuffix);
+                if (!QFileInfo(executable).isFile()) return QString();
+                QProcess probe;
+                probe.setProgram(executable);
+                probe.setArguments({QStringLiteral("--version")});
+                probe.setWorkingDirectory(destinationDir);
+                QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+#ifndef Q_OS_WIN
+                QStringList loaderPaths{destinationDir};
+                const QString oldLoaderPath = environment.value(QStringLiteral("LD_LIBRARY_PATH"));
+                if (!oldLoaderPath.isEmpty()) loaderPaths.append(oldLoaderPath.split(QLatin1Char(':'), Qt::SkipEmptyParts));
+                environment.insert(QStringLiteral("LD_LIBRARY_PATH"), loaderPaths.join(QLatin1Char(':')));
+#endif
+                probe.setProcessEnvironment(environment);
+                probe.start();
+                if (!probe.waitForStarted(1500)) return QString();
+                if (!probe.waitForFinished(2000)) {
+                    probe.kill();
+                    probe.waitForFinished(500);
+                    return QString();
+                }
+                QString output = QString::fromUtf8(probe.readAllStandardOutput()).trimmed();
+                if (output.isEmpty()) output = QString::fromUtf8(probe.readAllStandardError()).trimmed();
+                return output.section(QLatin1Char('\n'), 0, 0).trimmed();
+            };
+            settings_->setValue(QStringLiteral("cores/torTransportVersions/lyrebird"), readTransportVersion(QStringLiteral("lyrebird")));
+            settings_->setValue(QStringLiteral("cores/torTransportVersions/conjure"), readTransportVersion(QStringLiteral("conjure-client")));
+            settings_->setValue(QStringLiteral("cores/torTransportVersions/dnstt"), readTransportVersion(QStringLiteral("dnstt-client")));
             settings_->sync();
         }
         emit operationCompleted(true, QStringLiteral("Core/dependencies installed: %1").arg(installedVersion));
