@@ -1,18 +1,19 @@
 #include "runtime/tor_bridge_scanner.h"
 
 #include <QCryptographicHash>
-#include <QSet>
 #include <QRegularExpression>
 #include <QSslSocket>
+#include <QTimer>
 #include <QUrl>
+#include <QSet>
 
 namespace coredeck {
 namespace {
 QString firstFront(const QString& line) {
-    const QRegularExpression singular(QStringLiteral("(?:^|\\s)front=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression singular(QStringLiteral("(?:^|\\\\s)front=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
     const auto one = singular.match(line);
     if (one.hasMatch()) return one.captured(1);
-    const QRegularExpression plural(QStringLiteral("(?:^|\\s)fronts=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression plural(QStringLiteral("(?:^|\\\\s)fronts=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
     const auto many = plural.match(line);
     if (many.hasMatch()) return many.captured(1).section(QLatin1Char(','), 0, 0);
     return {};
@@ -29,69 +30,7 @@ QString urlHost(const QString& value, QString* path, quint16* port) {
 }
 }
 
-TorBridgeScanner::TorBridgeScanner(QObject* parent)
-    : QObject(parent), socket_(new QSslSocket(this)) {
-    timeout_.setSingleShot(true);
-    connect(&timeout_, &QTimer::timeout, this, [this] {
-        if (socket_->state() != QAbstractSocket::UnconnectedState)
-            socket_->abort();
-        completeCurrent(false, QStringLiteral("Connection timed out"));
-    });
-    connect(socket_, &QSslSocket::connected, this, [this] {
-        if (current_.webTunnel) return; // WebTunnel is only accepted after TLS + WebSocket Upgrade.
-        completeCurrent(true, current_.fronted
-            ? QStringLiteral("Front TCP reachable (preflight only)")
-            : QStringLiteral("TCP reachable (preflight only)"));
-        socket_->disconnectFromHost();
-    });
-    connect(socket_, &QSslSocket::encrypted, this, [this] {
-        if (!scanning_ || !current_.webTunnel) return;
-        static const QByteArray webSocketKey("dGhlIHNhbXBsZSBub25jZQ==");
-        const QByteArray acceptInput = webSocketKey + QByteArrayLiteral("258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
-        current_.expectedWebSocketAccept = QString::fromLatin1(
-            QCryptographicHash::hash(acceptInput, QCryptographicHash::Sha1).toBase64());
-        const QByteArray request = QByteArrayLiteral("GET ") + current_.path.toUtf8()
-            + QByteArrayLiteral(" HTTP/1.1\r\nHost: ") + current_.host.toUtf8()
-            + QByteArrayLiteral("\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ")
-            + webSocketKey + QByteArrayLiteral("\r\nUser-Agent: CoreDeck-TorBridgeScanner/1.0\r\n\r\n");
-        socket_->write(request);
-        socket_->flush();
-        timeout_.start(5000);
-    });
-    connect(socket_, &QSslSocket::readyRead, this, [this] {
-        if (!scanning_ || !current_.webTunnel) return;
-        responseBuffer_.append(socket_->readAll());
-        if (!responseBuffer_.contains(QByteArrayLiteral("\r\n\r\n"))) return;
-        timeout_.stop();
-        const QString response = QString::fromLatin1(responseBuffer_);
-        const bool switchingProtocols = response.startsWith(QStringLiteral("HTTP/1.1 101"))
-            || response.startsWith(QStringLiteral("HTTP/1.0 101"));
-        const QRegularExpression acceptPattern(QStringLiteral("(?:^|\\r\\n)Sec-WebSocket-Accept:\\s*([^\\r\\n]+)"),
-            QRegularExpression::CaseInsensitiveOption);
-        const auto match = acceptPattern.match(response);
-        const bool acceptMatches = match.hasMatch()
-            && match.captured(1).trimmed() == current_.expectedWebSocketAccept;
-        completeCurrent(switchingProtocols && acceptMatches,
-            switchingProtocols && acceptMatches
-                ? QStringLiteral("WebTunnel WebSocket upgrade verified")
-                : QStringLiteral("WebTunnel WebSocket upgrade was rejected"));
-        socket_->disconnectFromHost();
-    });
-    connect(socket_, &QSslSocket::sslErrors, this, [this](const QList<QSslError>& errors) {
-        if (!scanning_ || !current_.webTunnel) return;
-        const QString detail = errors.isEmpty() ? QStringLiteral("TLS certificate validation failed")
-            : errors.first().errorString();
-        timeout_.stop();
-        socket_->abort();
-        completeCurrent(false, QStringLiteral("WebTunnel TLS failed: %1").arg(detail));
-    });
-    connect(socket_, &QSslSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
-        if (!scanning_ || !timeout_.isActive()) return;
-        timeout_.stop();
-        completeCurrent(false, socket_->errorString());
-    });
-}
-
+TorBridgeScanner::TorBridgeScanner(QObject* parent) : QObject(parent) {}
 bool TorBridgeScanner::isScanning() const noexcept { return scanning_; }
 
 bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString* error) {
@@ -123,10 +62,10 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
     quint16 port = 0;
     QString path;
     bool fronted = false;
-    bool webTunnel = transport == QStringLiteral("webtunnel");
+    const bool webTunnel = transport == QStringLiteral("webtunnel");
 
     if (webTunnel) {
-        const QRegularExpression urlPattern(QStringLiteral("(?:^|\\s)url=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpression urlPattern(QStringLiteral("(?:^|\\\\s)url=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
         const auto match = urlPattern.match(line);
         if (match.hasMatch()) host = urlHost(match.captured(1), &path, &port);
     } else if (transport == QStringLiteral("snowflake") || transport == QStringLiteral("meek_lite")
@@ -135,18 +74,18 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
         const QString front = firstFront(line);
         if (!front.isEmpty()) { host = front; port = 443; fronted = true; }
         if (host.isEmpty()) {
-            const QRegularExpression urlPattern(QStringLiteral("(?:^|\\s)url=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+            const QRegularExpression urlPattern(QStringLiteral("(?:^|\\\\s)url=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
             const auto match = urlPattern.match(line);
             if (match.hasMatch()) { host = urlHost(match.captured(1), nullptr, &port); fronted = !host.isEmpty(); }
         }
     } else if (transport == QStringLiteral("dnstt")) {
-        const QRegularExpression dohPattern(QStringLiteral("(?:^|\\s)doh=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpression dohPattern(QStringLiteral("(?:^|\\\\s)doh=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
         const auto match = dohPattern.match(line);
         if (match.hasMatch()) { host = urlHost(match.captured(1), nullptr, &port); fronted = !host.isEmpty(); }
     }
 
     if (host.isEmpty()) {
-        const QRegularExpression endpoint(QStringLiteral("(?:^|\\s)(\\[[^\\]]+\\]|[^\\s:]+):(\\d{1,5})(?:\\s|$)"));
+        const QRegularExpression endpoint(QStringLiteral("(?:^|\\\\s)(\\\\[[^\\\\]]+\\\\]|[^\\\\s:]+):(\\\\d{1,5})(?:\\\\s|$)"));
         const auto match = endpoint.match(line);
         if (match.hasMatch()) {
             host = match.captured(1);
@@ -195,10 +134,12 @@ void TorBridgeScanner::scan(const QStringList& bridgeLines) {
         if (parseBridge(line, &probe, &error)) pending_.enqueue(probe);
         else {
             ++completed_;
-            QVariantMap result{{QStringLiteral("line"), line},
+            emit bridgeResult(QVariantMap{
+                {QStringLiteral("line"), line},
                 {QStringLiteral("transport"), QStringLiteral("unknown")},
-                {QStringLiteral("reachable"), false}, {QStringLiteral("status"), error}};
-            emit bridgeResult(result);
+                {QStringLiteral("reachable"), false},
+                {QStringLiteral("status"), error}
+            });
         }
     }
     total_ = completed_ + pending_.size();
@@ -212,45 +153,122 @@ void TorBridgeScanner::cancel() {
     if (!scanning_) return;
     cancelled_ = true;
     scanning_ = false;
-    timeout_.stop();
-    socket_->abort();
+    const auto sockets = activeProbes_.keys();
+    for (QSslSocket* socket : sockets) {
+        if (timeouts_.contains(socket)) timeouts_.value(socket)->stop();
+        socket->abort();
+        socket->deleteLater();
+    }
+    activeProbes_.clear();
+    timeouts_.clear();
+    responseBuffers_.clear();
     pending_.clear();
     emit finished(reachable_, total_, true);
 }
 
 void TorBridgeScanner::startNext() {
     if (!scanning_) return;
-    if (pending_.isEmpty()) {
+    constexpr int maxConcurrent = 8;
+    while (!pending_.isEmpty() && activeProbes_.size() < maxConcurrent) {
+        const Probe probe = pending_.dequeue();
+        auto* socket = new QSslSocket(this);
+        auto* timeout = new QTimer(socket);
+        timeout->setSingleShot(true);
+        activeProbes_.insert(socket, probe);
+        timeouts_.insert(socket, timeout);
+        responseBuffers_.insert(socket, {});
+
+        connect(timeout, &QTimer::timeout, this, [this, socket] {
+            if (activeProbes_.contains(socket))
+                completeProbe(socket, false, QStringLiteral("Connection timed out"));
+        });
+        connect(socket, &QSslSocket::connected, this, [this, socket] {
+            if (!activeProbes_.contains(socket)) return;
+            const Probe probe = activeProbes_.value(socket);
+            if (probe.webTunnel) return;
+            completeProbe(socket, true, probe.fronted
+                ? QStringLiteral("Front TCP reachable (preflight only)")
+                : QStringLiteral("TCP reachable (preflight only)"));
+        });
+        connect(socket, &QSslSocket::encrypted, this, [this, socket] {
+            if (!activeProbes_.contains(socket)) return;
+            Probe& probe = activeProbes_[socket];
+            if (!probe.webTunnel) return;
+            static const QByteArray webSocketKey("dGhlIHNhbXBsZSBub25jZQ==");
+            const QByteArray acceptInput = webSocketKey + QByteArrayLiteral("258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
+            probe.expectedWebSocketAccept = QString::fromLatin1(
+                QCryptographicHash::hash(acceptInput, QCryptographicHash::Sha1).toBase64());
+            const QByteArray request = QByteArrayLiteral("GET ") + probe.path.toUtf8()
+                + QByteArrayLiteral(" HTTP/1.1\r\nHost: ") + probe.host.toUtf8()
+                + QByteArrayLiteral("\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ")
+                + webSocketKey + QByteArrayLiteral("\r\nUser-Agent: CoreDeck-TorBridgeScanner/1.0\r\n\r\n");
+            socket->write(request);
+            socket->flush();
+            timeouts_.value(socket)->start(5000);
+        });
+        connect(socket, &QSslSocket::readyRead, this, [this, socket] {
+            if (!activeProbes_.contains(socket) || !activeProbes_.value(socket).webTunnel) return;
+            responseBuffers_[socket].append(socket->readAll());
+            if (!responseBuffers_.value(socket).contains(QByteArrayLiteral("\r\n\r\n"))) return;
+            const Probe probe = activeProbes_.value(socket);
+            const QString response = QString::fromLatin1(responseBuffers_.value(socket));
+            const bool switchingProtocols = response.startsWith(QStringLiteral("HTTP/1.1 101"))
+                || response.startsWith(QStringLiteral("HTTP/1.0 101"));
+            const QRegularExpression acceptPattern(QStringLiteral("(?:^|\\\\r\\\\n)Sec-WebSocket-Accept:\\\\s*([^\\\\r\\\\n]+)"),
+                QRegularExpression::CaseInsensitiveOption);
+            const auto match = acceptPattern.match(response);
+            const bool acceptMatches = match.hasMatch()
+                && match.captured(1).trimmed() == probe.expectedWebSocketAccept;
+            completeProbe(socket, switchingProtocols && acceptMatches,
+                switchingProtocols && acceptMatches
+                    ? QStringLiteral("WebTunnel WebSocket upgrade verified")
+                    : QStringLiteral("WebTunnel WebSocket upgrade was rejected"));
+        });
+        connect(socket, &QSslSocket::sslErrors, this, [this, socket](const QList<QSslError>& errors) {
+            if (!activeProbes_.contains(socket)) return;
+            const QString detail = errors.isEmpty() ? QStringLiteral("TLS certificate validation failed")
+                : errors.first().errorString();
+            completeProbe(socket, false, QStringLiteral("WebTunnel TLS failed: %1").arg(detail));
+        });
+        connect(socket, &QSslSocket::errorOccurred, this, [this, socket](QAbstractSocket::SocketError) {
+            if (!activeProbes_.contains(socket)) return;
+            completeProbe(socket, false, socket->errorString());
+        });
+
+        if (probe.webTunnel) {
+            socket->connectToHostEncrypted(probe.host, probe.port);
+            timeout->start(7000);
+        } else {
+            socket->connectToHost(probe.host, probe.port);
+            timeout->start(2500);
+        }
+    }
+
+    if (pending_.isEmpty() && activeProbes_.isEmpty()) {
         scanning_ = false;
         emit finished(reachable_, total_, cancelled_);
-        return;
-    }
-    socket_->abort();
-    responseBuffer_.clear();
-    current_ = pending_.dequeue();
-    if (current_.webTunnel) {
-        socket_->connectToHostEncrypted(current_.host, current_.port);
-        timeout_.start(7000);
-    } else {
-        socket_->connectToHost(current_.host, current_.port);
-        timeout_.start(2500);
     }
 }
 
-void TorBridgeScanner::completeCurrent(bool reachable, const QString& status) {
-    if (!scanning_) return;
-    timeout_.stop();
-    ++completed_;
+void TorBridgeScanner::completeProbe(QSslSocket* socket, bool reachable, const QString& status) {
+    if (!scanning_ || !activeProbes_.contains(socket)) return;
+    const Probe probe = activeProbes_.take(socket);
+    if (timeouts_.contains(socket)) {
+        timeouts_.take(socket)->stop();
+    }
+    responseBuffers_.remove(socket);
     if (reachable) ++reachable_;
-    QVariantMap result{
-        {QStringLiteral("line"), current_.line},
-        {QStringLiteral("transport"), current_.transport},
-        {QStringLiteral("host"), current_.host},
-        {QStringLiteral("port"), current_.port},
+    ++completed_;
+    socket->abort();
+    socket->deleteLater();
+    emit bridgeResult(QVariantMap{
+        {QStringLiteral("line"), probe.line},
+        {QStringLiteral("transport"), probe.transport},
+        {QStringLiteral("host"), probe.host},
+        {QStringLiteral("port"), probe.port},
         {QStringLiteral("reachable"), reachable},
         {QStringLiteral("status"), status}
-    };
-    emit bridgeResult(result);
+    });
     emit progressChanged(completed_, total_);
     QTimer::singleShot(0, this, [this] { startNext(); });
 }
