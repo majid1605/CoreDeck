@@ -28,7 +28,8 @@ struct ChainServerResolution {
     if (!selection.enabled)
         return {{}, QStringLiteral("The selected server is disabled.")};
 
-    QSet<QUuid> visited;
+    QSet<QUuid> resolvedIds;
+    QSet<QUuid> visiting;
     QList<Server> resolved;
     QString error;
 
@@ -56,46 +57,64 @@ struct ChainServerResolution {
             error = QStringLiteral("%1 has an invalid endpoint.").arg(relation);
             return false;
         }
-        if (server.id.isNull() || visited.contains(server.id)) {
-            error = QStringLiteral("A Proxy Chain contains a cycle or duplicate reference at %1.").arg(relation);
+        if (server.id.isNull()) {
+            error = QStringLiteral("%1 has an invalid Server ID.").arg(relation);
             return false;
         }
-        visited.insert(server.id);
+        if (visiting.contains(server.id)) {
+            error = QStringLiteral("A Proxy Chain contains a circular dial-through dependency at %1.").arg(relation);
+            return false;
+        }
+        // A dependency may already have appeared earlier in an explicitly
+        // ordered Chain. That is satisfied; duplicate explicit hops are
+        // rejected by the caller below.
+        if (resolvedIds.contains(server.id))
+            return true;
 
+        visiting.insert(server.id);
         QJsonParseError parseError;
         const QJsonDocument settings = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
         if (parseError.error != QJsonParseError::NoError || !settings.isObject()) {
+            visiting.remove(server.id);
             error = QStringLiteral("%1 has invalid protocol settings JSON.").arg(relation);
             return false;
         }
         const QJsonValue dialerValue = settings.object().value(QStringLiteral("dialerServerIds"));
         if (!dialerValue.isUndefined()) {
             if (!dialerValue.isArray()) {
+                visiting.remove(server.id);
                 error = QStringLiteral("%1 has an invalid dial-through definition.").arg(relation);
                 return false;
             }
             const QJsonArray dialerIds = dialerValue.toArray();
-            if (dialerIds.size() > 0) {
-                for (qsizetype i = 0; i < dialerIds.size(); ++i) {
-                    if (!dialerIds.at(i).isString()) {
-                        error = QStringLiteral("%1 has a non-string dial-through Hop ID at position %2.").arg(relation).arg(i + 1);
-                        return false;
-                    }
-                    const QUuid hopId(dialerIds.at(i).toString());
-                    if (hopId.isNull()) {
-                        error = QStringLiteral("%1 has an invalid dial-through Hop ID at position %2.").arg(relation).arg(i + 1);
-                        return false;
-                    }
-                    const Server* hop = findServer(hopId);
-                    if (!hop) {
-                        error = QStringLiteral("%1 references a missing dial-through Hop at position %2.").arg(relation).arg(i + 1);
-                        return false;
-                    }
-                    if (!appendNormal(*hop, QStringLiteral("Dial-through Hop %1 for %2").arg(i + 1).arg(server.name)))
-                        return false;
+            QSet<QUuid> localDialerIds;
+            for (qsizetype i = 0; i < dialerIds.size(); ++i) {
+                if (!dialerIds.at(i).isString()) {
+                    visiting.remove(server.id);
+                    error = QStringLiteral("%1 has a non-string dial-through Hop ID at position %2.").arg(relation).arg(i + 1);
+                    return false;
+                }
+                const QUuid hopId(dialerIds.at(i).toString());
+                if (hopId.isNull() || localDialerIds.contains(hopId)) {
+                    visiting.remove(server.id);
+                    error = QStringLiteral("%1 has an invalid or duplicate dial-through Hop ID at position %2.").arg(relation).arg(i + 1);
+                    return false;
+                }
+                localDialerIds.insert(hopId);
+                const Server* hop = findServer(hopId);
+                if (!hop) {
+                    visiting.remove(server.id);
+                    error = QStringLiteral("%1 references a missing dial-through Hop at position %2.").arg(relation).arg(i + 1);
+                    return false;
+                }
+                if (!appendNormal(*hop, QStringLiteral("Dial-through Hop %1 for %2").arg(i + 1).arg(server.name))) {
+                    visiting.remove(server.id);
+                    return false;
                 }
             }
         }
+        visiting.remove(server.id);
+        resolvedIds.insert(server.id);
         resolved.append(server);
         return true;
     };
@@ -110,12 +129,16 @@ struct ChainServerResolution {
         if (ids.isEmpty())
             return {{}, QStringLiteral("A Proxy Chain must contain at least one hop.")};
 
+        QSet<QUuid> explicitIds;
         for (qsizetype i = 0; i < ids.size(); ++i) {
             if (!ids.at(i).isString())
                 return {{}, QStringLiteral("A Proxy Chain hop ID at position %1 is not a string.").arg(i + 1)};
             const QUuid id(ids.at(i).toString());
-            if (id.isNull())
-                return {{}, QStringLiteral("A Proxy Chain contains an invalid Hop ID at position %1.").arg(i + 1)};
+            if (id.isNull() || explicitIds.contains(id))
+                return {{}, QStringLiteral("A Proxy Chain contains an invalid or duplicate Hop ID at position %1.").arg(i + 1)};
+            explicitIds.insert(id);
+            if (resolvedIds.contains(id))
+                return {{}, QStringLiteral("A Proxy Chain is not ordered from entry to exit: Hop %1 was already resolved as a dial-through dependency.").arg(i + 1)};
             const Server* hop = findServer(id);
             if (!hop)
                 return {{}, QStringLiteral("A Proxy Chain references a missing Hop at position %1.").arg(i + 1)};

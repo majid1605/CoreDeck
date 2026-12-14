@@ -203,6 +203,51 @@ private slots:
         QVERIFY(!resolveChainServers({first, target}, target).ok());
     }
 
+    void resolvesImportedOutboundDependenciesWhenSelectingTheOutboundDirectly() {
+        const QUuid profileId = QUuid::createUuid();
+        const Server entry = node(profileId, QByteArray("imported-entry"), QStringLiteral("Imported entry"));
+        Server exit = node(profileId, QByteArray("imported-exit"), QStringLiteral("Imported exit"));
+        exit.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("dialerServerIds"), QJsonArray{entry.id.toString(QUuid::WithoutBraces)}}
+        }).toJson(QJsonDocument::Compact));
+
+        const auto result = resolveChainServers({entry, exit}, exit);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.servers.size(), 2);
+        QCOMPARE(result.servers.at(0).id, entry.id);
+        QCOMPARE(result.servers.at(1).id, exit.id);
+    }
+
+    void explicitImportedChainDoesNotDuplicateItsAlreadyListedDependencies() {
+        const QUuid profileId = QUuid::createUuid();
+        const Server entry = node(profileId, QByteArray("explicit-entry"), QStringLiteral("Entry"));
+        Server exit = node(profileId, QByteArray("explicit-exit"), QStringLiteral("Exit"));
+        exit.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("dialerServerIds"), QJsonArray{entry.id.toString(QUuid::WithoutBraces)}}
+        }).toJson(QJsonDocument::Compact));
+        const Server selectedChain = chain(profileId, {entry.id, exit.id});
+
+        const auto result = resolveChainServers({entry, exit}, selectedChain);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.servers.size(), 2);
+        QCOMPARE(result.servers.at(0).id, entry.id);
+        QCOMPARE(result.servers.at(1).id, exit.id);
+    }
+
+    void rejectsExplicitChainThatListsExitBeforeItsDialer() {
+        const QUuid profileId = QUuid::createUuid();
+        const Server entry = node(profileId, QByteArray("reversed-entry"), QStringLiteral("Entry"));
+        Server exit = node(profileId, QByteArray("reversed-exit"), QStringLiteral("Exit"));
+        exit.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("dialerServerIds"), QJsonArray{entry.id.toString(QUuid::WithoutBraces)}}
+        }).toJson(QJsonDocument::Compact));
+        const Server reversed = chain(profileId, {exit.id, entry.id});
+
+        const auto result = resolveChainServers({entry, exit}, reversed);
+        QVERIFY(!result.ok());
+        QVERIFY(result.error.contains(QStringLiteral("not ordered from entry to exit")));
+    }
+
     void resolvesSingleServerWithoutRewritingIt() {
         const QUuid profileId = QUuid::createUuid();
         const Server server = node(profileId, QByteArray("single"), QStringLiteral("Single"));
