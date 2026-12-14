@@ -251,6 +251,14 @@ bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirect
         if (error) *error = downloadError.isEmpty() ? QStringLiteral("Tor Expert Bundle download returned no data.") : downloadError;
         return false;
     }
+    // Pinned to the SHA-256 published in Tor Project's signed build manifest
+    // for tor-expert-bundle-linux-x86_64-16.0.4.tar.gz.
+    const QByteArray expectedSha256("a5ac5838df392c793e98170ff86b4de01d85e9ac11a6471e5c8b6b60c83fc6c7");
+    const QByteArray actualSha256 = QCryptographicHash::hash(archive, QCryptographicHash::Sha256).toHex();
+    if (actualSha256.compare(expectedSha256, Qt::CaseInsensitive) != 0) {
+        if (error) *error = QStringLiteral("Tor Expert Bundle SHA-256 verification failed. The downloaded archive was rejected.");
+        return false;
+    }
     if (!QDir().mkpath(destinationDirectory)) {
         if (error) *error = QStringLiteral("Cannot create Tor core directory: %1").arg(destinationDirectory);
         return false;
