@@ -2991,9 +2991,19 @@ void ApplicationController::smartConnectTorFromUi(const QString& instanceId, con
     torBootstrapPercent_.remove(id);
     appendCoreLog(id, QStringLiteral("Smart Connect: trying bridge 1 of %1.").arg(clean.size()));
 
-    if (coreProcessManager_->find(id)) {
+    CoreProcess* existingProcess = coreProcessManager_->find(id);
+    const bool processActive = existingProcess
+        && (existingProcess->isRunning() || existingProcess->state() == InstanceState::Starting
+            || existingProcess->state() == InstanceState::Stopping);
+    if (processActive) {
         torSmartConnectRestartPending_.insert(id);
-        coreProcessManager_->stop(id);
+        if (existingProcess->isRunning())
+            coreProcessManager_->stop(id);
+        else
+            QTimer::singleShot(250, this, [this, id] {
+                if (torSmartConnectRestartPending_.contains(id))
+                    coreProcessManager_->stop(id);
+            });
     } else {
         startInstanceCore(id);
         if (!coreProcessManager_->find(id)) {
@@ -3076,9 +3086,19 @@ void ApplicationController::advanceTorSmartConnect(const QUuid& instanceId) {
 
     appendCoreLog(instanceId, QStringLiteral("Smart Connect: trying bridge %1 of %2.")
         .arg(nextIndex + 1).arg(candidates.size()));
-    if (coreProcessManager_->find(instanceId)) {
+    CoreProcess* existingProcess = coreProcessManager_->find(instanceId);
+    const bool processActive = existingProcess
+        && (existingProcess->isRunning() || existingProcess->state() == InstanceState::Starting
+            || existingProcess->state() == InstanceState::Stopping);
+    if (processActive) {
         torSmartConnectRestartPending_.insert(instanceId);
-        coreProcessManager_->stop(instanceId);
+        if (existingProcess->isRunning())
+            coreProcessManager_->stop(instanceId);
+        else
+            QTimer::singleShot(250, this, [this, instanceId] {
+                if (torSmartConnectRestartPending_.contains(instanceId))
+                    coreProcessManager_->stop(instanceId);
+            });
     } else {
         startInstanceCore(instanceId);
         if (!coreProcessManager_->find(instanceId)) {
