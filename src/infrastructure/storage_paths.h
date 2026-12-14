@@ -14,6 +14,7 @@ class StoragePaths final {
 public:
     [[nodiscard]] static QString dataDirectory();
     [[nodiscard]] static QString instanceDirectory(const QUuid& instanceId);
+    [[nodiscard]] static QString torServiceDirectory();
     [[nodiscard]] static bool isPortableMode();
     static void configureSettings();
 };
