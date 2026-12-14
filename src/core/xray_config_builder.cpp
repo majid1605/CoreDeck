@@ -209,19 +209,24 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
             // Legacy proxySettings and transport-layer sockopt.dialerProxy are
             // distinct Xray mechanisms. Preserve the mechanism from an imported
             // outbound and only remap its referenced tag.
-            QJsonObject legacyProxy = outbound.value(QStringLiteral("proxySettings")).toObject();
-            if (!legacyProxy.isEmpty()) {
-                legacyProxy.insert(QStringLiteral("tag"), previousHopTag);
-                outbound.insert(QStringLiteral("proxySettings"), legacyProxy);
+            const QJsonObject legacyProxy = outbound.value(QStringLiteral("proxySettings")).toObject();
+            if (!legacyProxy.isEmpty() &&
+                !legacyProxy.value(QStringLiteral("transportLayer")).toBool(false)) {
+                return {false, {}, QStringLiteral(
+                    "This imported Chain uses legacy Layer-7 proxySettings, which current Xray releases have removed. "
+                    "Only proxySettings with transportLayer=true can be migrated safely to sockopt.dialerProxy.")};
             }
 
+            // Xray 26.9+ rejects proxySettings entirely. Its legacy
+            // transportLayer=true mode is the old spelling of L4 chaining;
+            // migrate it to the supported dialerProxy field instead of
+            // emitting a config that the core refuses to start.
             QJsonObject stream = outbound.value(QStringLiteral("streamSettings")).toObject();
             QJsonObject sockopt = stream.value(QStringLiteral("sockopt")).toObject();
-            if (sockopt.contains(QStringLiteral("dialerProxy")) || legacyProxy.isEmpty()) {
-                sockopt.insert(QStringLiteral("dialerProxy"), previousHopTag);
-                stream.insert(QStringLiteral("sockopt"), sockopt);
-                outbound.insert(QStringLiteral("streamSettings"), stream);
-            }
+            sockopt.insert(QStringLiteral("dialerProxy"), previousHopTag);
+            stream.insert(QStringLiteral("sockopt"), sockopt);
+            outbound.insert(QStringLiteral("streamSettings"), stream);
+            outbound.remove(QStringLiteral("proxySettings"));
         }
         if(i==chain.size()-1)outbounds.prepend(outbound);else outbounds.append(outbound);
     }

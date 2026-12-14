@@ -14,6 +14,7 @@ private slots:
     void buildsTwoHopChainThroughPreviousOutbound();
     void buildsImportedNativeOutboundsAndRemapsDialerProxy();
     void remapsImportedTopLevelProxySettingsDependency();
+    void rejectsRemovedLayer7ProxySettings();
     void appliesPerInstanceDnsAndAdditionalRoutingRules();
     void rejectsMalformedPerInstanceDnsAndRouting();
     void rejectsMissingProtocolCredentials();
