@@ -2,6 +2,8 @@
 
 #include <QtTest>
 #include <QCoreApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
 
 using namespace coredeck;
 
