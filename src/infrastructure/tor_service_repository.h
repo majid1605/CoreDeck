@@ -1,19 +1,10 @@
 #pragma once
 
+#include "domain/tor_service.h"
 #include <QSqlDatabase>
-#include <QString>
-#include <QUuid>
 #include <optional>
 
 namespace coredeck {
-
-struct TorService {
-    QUuid id{QUuid::createUuid()};
-    quint16 socksPort{19050};
-    quint16 httpPort{19051};
-    bool autoStart{false};
-    QString optionsJson{QStringLiteral("{}")};
-};
 
 // Tor is a singleton application service, stored independently from user Instances.
 class TorServiceRepository final {
