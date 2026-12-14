@@ -528,12 +528,14 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     }
 
     // Validate and reserve ports
-    const quint16 requestedSocks = socksPort > 0 ? static_cast<quint16>(socksPort) : 0;
-    const quint16 requestedHttp = httpPort > 0 ? static_cast<quint16>(httpPort) : 0;
-    if (requestedSocks == 0 || requestedHttp == 0 || requestedSocks > 45535 || requestedSocks == requestedHttp) {
+    const bool automaticPorts = socksPort <= 0 && httpPort <= 0;
+    if (!automaticPorts && (socksPort <= 0 || httpPort <= 0 || socksPort > 45535
+        || httpPort > 65535 || socksPort == httpPort)) {
         emit operationCompleted(false, QStringLiteral("Proxy ports must be distinct; SOCKS must be between 1 and 45535 and HTTP between 1 and 65535"));
         return {};
     }
+    const quint16 requestedSocks = automaticPorts ? 0 : static_cast<quint16>(socksPort);
+    const quint16 requestedHttp = automaticPorts ? 0 : static_cast<quint16>(httpPort);
     
     PortAllocator allocator;
     if (requestedSocks == 0 || requestedHttp == 0) {
