@@ -2247,8 +2247,14 @@ QVariantMap ApplicationController::getCoreStatus() const {
         {QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}}
     };
     for (auto it = transportCandidates.cbegin(); it != transportCandidates.cend(); ++it) {
-        QString found;
+        QString found = settings_->value(QStringLiteral("cores/torTransportPaths/") + it.key()).toString().trimmed();
+        if (!found.isEmpty() && (!QFileInfo(found).isFile()
+#ifndef Q_OS_WIN
+            || !QFileInfo(found).isExecutable()
+#endif
+            )) found.clear();
         for (const QString& candidate : it.value()) {
+            if (!found.isEmpty()) break;
 #ifdef Q_OS_WIN
             const QString executable = candidate + QStringLiteral(".exe");
 #else
@@ -2260,6 +2266,9 @@ QVariantMap ApplicationController::getCoreStatus() const {
         torTransports.insert(it.key(), found);
     }
     status["torTransports"] = torTransports;
+    status["torEnabledTransports"] = settings_->value(QStringLiteral("cores/torEnabledTransports"),
+        QStringList{QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"),
+                    QStringLiteral("meek_lite"), QStringLiteral("conjure"), QStringLiteral("dnstt")}).toStringList();
     return status;
 }
 
@@ -5457,6 +5466,78 @@ QVariantMap ApplicationController::getCoreStatusFromUi() const {
 
 bool ApplicationController::saveTorCoreSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson) {
     return saveTorServiceSettingsFromUi(socksPort, httpPort, autoStart, optionsJson);
+}
+
+bool ApplicationController::saveTorRuntimeOptionsFromUi(const QString& optionsJson) {
+    auto service = torServiceRepository_ ? torServiceRepository_->load() : std::nullopt;
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(optionsJson.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        emit operationCompleted(false, QStringLiteral("Tor options must be a valid JSON object."));
+        return false;
+    }
+    if (!service) {
+        settings_->setValue(QStringLiteral("cores/torRuntimeOptions"), optionsJson);
+        settings_->sync();
+        emit operationCompleted(true, QStringLiteral("Tor runtime options saved. Create the Tor service from the Tor page to use them."));
+        emitUiDataChanged();
+        return true;
+    }
+    service->optionsJson = optionsJson;
+    if (!torServiceRepository_->save(*service)) {
+        emit operationCompleted(false, QStringLiteral("Unable to save Tor runtime options: %1").arg(torServiceRepository_->lastError()));
+        return false;
+    }
+    emit operationCompleted(true, QStringLiteral("Tor runtime options saved."));
+    emitUiDataChanged();
+    return true;
+}
+
+void ApplicationController::setTorTransportPathFromUi(const QString& transport, const QUrl& fileUrl) {
+    static const QSet<QString> supported = {
+        QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"),
+        QStringLiteral("meek_lite"), QStringLiteral("conjure"), QStringLiteral("dnstt")
+    };
+    if (!supported.contains(transport)) {
+        emit operationCompleted(false, QStringLiteral("Unsupported Tor transport."));
+        return;
+    }
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
+    const QFileInfo executable(path);
+    if (!executable.exists() || !executable.isFile()) {
+        emit operationCompleted(false, QStringLiteral("Selected transport executable does not exist."));
+        return;
+    }
+#ifndef Q_OS_WIN
+    if (!executable.isExecutable()) {
+        emit operationCompleted(false, QStringLiteral("Selected transport file is not executable."));
+        return;
+    }
+#else
+    if (executable.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) != 0) {
+        emit operationCompleted(false, QStringLiteral("Choose a Windows .exe transport executable."));
+        return;
+    }
+#endif
+    settings_->setValue(QStringLiteral("cores/torTransportPaths/") + transport, executable.absoluteFilePath());
+    settings_->sync();
+    emit operationCompleted(true, QStringLiteral("%1 transport path saved.").arg(transport));
+    emitUiDataChanged();
+}
+
+void ApplicationController::saveTorTransportSelectionFromUi(const QStringList& transports) {
+    static const QSet<QString> supported = {
+        QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"),
+        QStringLiteral("meek_lite"), QStringLiteral("conjure"), QStringLiteral("dnstt")
+    };
+    QStringList selected;
+    for (const QString& name : transports) {
+        if (supported.contains(name) && !selected.contains(name)) selected.append(name);
+    }
+    settings_->setValue(QStringLiteral("cores/torEnabledTransports"), selected);
+    settings_->sync();
+    emit operationCompleted(true, QStringLiteral("Selected Tor transports saved."));
+    emitUiDataChanged();
 }
 
 void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fileUrl) {
