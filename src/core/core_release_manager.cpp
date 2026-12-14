@@ -49,6 +49,58 @@ bool isTrustedReleaseHost(const QUrl& url, bool allowAssetCdn) {
     return allowAssetCdn && (host == QStringLiteral("release-assets.githubusercontent.com") ||
                              host == QStringLiteral("objects.githubusercontent.com"));
 }
+QByteArray downloadWithCurl(const QUrl& url, qint64 expectedSize, QString* error) {
+    QTemporaryDir temporary;
+    if (!temporary.isValid()) {
+        if (error) *error = QStringLiteral("Cannot create a temporary directory for the fallback downloader.");
+        return {};
+    }
+    const QString archivePath = temporary.filePath(QStringLiteral("release-archive.download"));
+    QProcess curl;
+    curl.setProcessChannelMode(QProcess::SeparateChannels);
+    curl.start(QStringLiteral("curl"), {
+        QStringLiteral("--silent"), QStringLiteral("--show-error"),
+        QStringLiteral("--location"), QStringLiteral("--fail"),
+        QStringLiteral("--retry"), QStringLiteral("3"),
+        QStringLiteral("--retry-all-errors"),
+        QStringLiteral("--connect-timeout"), QStringLiteral("20"),
+        QStringLiteral("--max-time"), QStringLiteral("300"),
+        QStringLiteral("--max-filesize"), QString::number(expectedSize),
+        QStringLiteral("--proto"), QStringLiteral("=https"),
+        QStringLiteral("--proto-redir"), QStringLiteral("=https"),
+        QStringLiteral("--output"), archivePath,
+        QStringLiteral("--write-out"), QStringLiteral("%{url_effective}"),
+        url.toString(QUrl::FullyEncoded)
+    });
+    if (!curl.waitForStarted(5000) || !curl.waitForFinished(310000) ||
+        curl.exitStatus() != QProcess::NormalExit || curl.exitCode() != 0) {
+        if (curl.state() != QProcess::NotRunning) {
+            curl.kill();
+            curl.waitForFinished();
+        }
+        const QString details = QString::fromLocal8Bit(curl.readAllStandardError()).trimmed();
+        if (error) *error = details.isEmpty()
+            ? QStringLiteral("Qt download failed and the curl fallback could not complete. Install curl and retry.")
+            : QStringLiteral("Qt download failed; curl fallback also failed: %1").arg(details);
+        return {};
+    }
+    const QUrl effectiveUrl(QString::fromUtf8(curl.readAllStandardOutput()).trimmed());
+    if (!isTrustedReleaseHost(effectiveUrl, true)) {
+        if (error) *error = QStringLiteral("The fallback downloader ended at an untrusted HTTPS host; the archive was rejected.");
+        return {};
+    }
+    QFile archive(archivePath);
+    if (!archive.open(QIODevice::ReadOnly)) {
+        if (error) *error = QStringLiteral("The fallback downloader did not produce a readable archive.");
+        return {};
+    }
+    if (archive.size() <= 0 || archive.size() > expectedSize || archive.size() > 250ll * 1024 * 1024) {
+        if (error) *error = QStringLiteral("The fallback download size is outside the permitted release archive limit.");
+        return {};
+    }
+    return archive.readAll();
+}
+
 QByteArray downloadReleaseArchive(QNetworkAccessManager& manager, QUrl url,
                                   qint64 expectedSize, QString* error) {
     for (int redirectCount = 0; redirectCount <= 5; ++redirectCount) {
@@ -82,7 +134,14 @@ QByteArray downloadReleaseArchive(QNetworkAccessManager& manager, QUrl url,
             continue;
         }
         if (networkError != QNetworkReply::NoError || status < 200 || status >= 300) {
-            if (error) *error = QStringLiteral("Core download failed (%1): %2").arg(status).arg(networkMessage);
+            // Some networks close Qt's TLS connection to Tor/GitHub asset CDNs
+            // before a response body is delivered. Retry through the system
+            // curl TLS stack, still enforcing HTTPS and an allow-listed final host.
+            QString fallbackError;
+            const QByteArray fallback = downloadWithCurl(url, expectedSize, &fallbackError);
+            if (!fallback.isEmpty()) return fallback;
+            if (error) *error = QStringLiteral("Core download failed (%1): %2. %3")
+                .arg(status).arg(networkMessage, fallbackError);
             return {};
         }
         if (bytes.size() > expectedSize || bytes.size() > 250ll * 1024 * 1024) {
