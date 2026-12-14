@@ -200,7 +200,23 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
 }
 
 void TorBridgeScanner::scan(const QStringList& bridgeLines) {
-    cancel();
+    // Replacing an active scan is not a user cancellation. Silently retire its
+    // sockets so its queued finished signal cannot be mistaken for completion
+    // of the new scan by the UI.
+    if (scanning_) {
+        const auto sockets = activeProbes_.keys();
+        for (QSslSocket* socket : sockets) {
+            if (timeouts_.contains(socket)) timeouts_.value(socket)->stop();
+            socket->abort();
+            socket->deleteLater();
+        }
+        activeProbes_.clear();
+        timeouts_.clear();
+        responseBuffers_.clear();
+        probeStartedMs_.clear();
+        pending_.clear();
+        scanning_ = false;
+    }
     pending_.clear();
     completed_ = 0;
     reachable_ = 0;

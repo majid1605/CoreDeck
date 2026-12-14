@@ -146,6 +146,23 @@ private slots:
         qDeleteAll(accepted);
     }
 
+    void replacingAnActiveScanDoesNotEmitAStaleCancelledCompletion() {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        const QString line = QStringLiteral("webtunnel 127.0.0.1:%1 FINGERPRINT url=https://127.0.0.1:%1/tunnel")
+            .arg(server.serverPort());
+        TorBridgeScanner scanner(nullptr, true, 5000);
+        QSignalSpy finishedSpy(&scanner, &TorBridgeScanner::finished);
+        scanner.scan({line});
+        QVERIFY(scanner.isScanning());
+        scanner.scan({line});
+        QVERIFY(scanner.isScanning());
+        QCOMPARE(finishedSpy.size(), 0);
+        scanner.cancel();
+        QCOMPARE(finishedSpy.size(), 1);
+        QVERIFY(finishedSpy.first().at(2).toBool());
+    }
+
     void prioritizesWorkingFixedEndpointsAndDoesNotMisreadFrontLatency() {
         const QString slow = QStringLiteral("obfs4 198.18.0.1:443 FINGERPRINT cert=slow");
         const QString fast = QStringLiteral("webtunnel 198.18.0.2:443 FINGERPRINT url=https://front.example/t");
