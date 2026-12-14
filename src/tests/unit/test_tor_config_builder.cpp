@@ -65,6 +65,22 @@ private slots:
         QVERIFY(!result.torrc.contains("ClientTransportPlugin obfs4 exec"));
     }
 
+    void acceptsMeekAzureAliasWhenMeekLiteIsEnabled() {
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19064;
+        instance.httpPort = 19065;
+        const QString executable = QCoreApplication::applicationFilePath();
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("bridges"), QJsonArray{QStringLiteral("meek-azure 192.0.2.12:443 FINGERPRINT")}},
+            {QStringLiteral("enabledTransports"), QJsonArray{QStringLiteral("meek_lite")}},
+            {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("meek_lite"), executable}}}
+        }).toJson(QJsonDocument::Compact));
+        const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.torrc.contains("ClientTransportPlugin meek_lite exec"));
+    }
+
     void rejectsMalformedOptionsAndUnsafeBridgeLines() {
         Instance instance;
         instance.coreType = CoreType::Tor;
