@@ -125,11 +125,10 @@ QJsonObject remapImportedRoutingForCoreDeck(const QJsonObject& sourceRouting,
                                              const QList<ImportedOutbound>& sourceOutbounds,
                                              QStringList& warnings) {
     QMap<QString, QString> outboundTags;
-    QSet<QString> importedRemoteTags;
+    QSet<QString> mappedRemoteTags;
     for (const ImportedOutbound& outbound : sourceOutbounds) {
         if (outbound.selectable) {
             outboundTags.insert(outbound.originalTag, QStringLiteral("proxy"));
-            importedRemoteTags.insert(outbound.originalTag);
         } else if (outbound.protocol == QStringLiteral("freedom") ||
                    outbound.protocol == QStringLiteral("direct")) {
             outboundTags.insert(outbound.originalTag, QStringLiteral("direct"));
@@ -176,7 +175,10 @@ QJsonObject remapImportedRoutingForCoreDeck(const QJsonObject& sourceRouting,
         if (rule.value(QStringLiteral("outboundTag")).isString()) {
             const QString originalTag = rule.value(QStringLiteral("outboundTag")).toString();
             if (outboundTags.contains(originalTag)) {
-                rule.insert(QStringLiteral("outboundTag"), outboundTags.value(originalTag));
+                const QString mappedTag = outboundTags.value(originalTag);
+                rule.insert(QStringLiteral("outboundTag"), mappedTag);
+                if (mappedTag == QStringLiteral("proxy"))
+                    mappedRemoteTags.insert(originalTag);
             } else if (originalTag != QStringLiteral("proxy") &&
                        originalTag != QStringLiteral("direct") &&
                        originalTag != QStringLiteral("block")) {
@@ -223,7 +225,7 @@ QJsonObject remapImportedRoutingForCoreDeck(const QJsonObject& sourceRouting,
         warnings.append(QStringLiteral("Skipped %1 imported routing rule(s) that reference unsupported balancers, outbounds, or inbounds.")
             .arg(skippedRules));
     }
-    if (importedRemoteTags.size() > 1) {
+    if (mappedRemoteTags.size() > 1) {
         warnings.append(QStringLiteral(
             "Routing references to imported remote outbound tags are mapped to the Instance's selected outbound because CoreDeck selects one Server/Chain per Instance."));
     }
