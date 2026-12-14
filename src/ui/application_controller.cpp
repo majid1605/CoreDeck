@@ -251,6 +251,20 @@ QJsonObject remapImportedRoutingForCoreDeck(const QJsonObject& sourceRouting,
     }
     return normalized;
 }
+Instance torRuntimeAdapter(const TorService& service) {
+    Instance runtime;
+    runtime.id = service.id;
+    runtime.name = QStringLiteral("Tor Service");
+    runtime.coreType = CoreType::Tor; // transient process adapter; never persisted as an Instance
+    runtime.socksPort = service.socksPort;
+    runtime.httpPort = service.httpPort;
+    runtime.autoStart = service.autoStart;
+    runtime.optionsJson = service.optionsJson;
+    runtime.profileId = {};
+    runtime.serverId = {};
+    return runtime;
+}
+
 } // namespace
 
 ApplicationController::ApplicationController(QObject* parent)
@@ -397,10 +411,8 @@ QString ApplicationController::createTorServiceFromUi() {
         emit operationCompleted(false, QStringLiteral("No free local port pair is available for Tor."));
         return {};
     }
-    Instance service;
+    TorService service;
     service.id = QUuid::createUuid();
-    service.name = QStringLiteral("Tor Service");
-    service.coreType = CoreType::Tor;
     service.socksPort = ports->socks;
     service.httpPort = ports->http;
     service.autoStart = false;
@@ -409,7 +421,7 @@ QString ApplicationController::createTorServiceFromUi() {
         emit operationCompleted(false, QStringLiteral("Unable to create Tor service: %1").arg(torServiceRepository_->lastError()));
         return {};
     }
-    instanceRegistry_->add(service);
+    instanceRegistry_->add(torRuntimeAdapter(service));
     emit operationCompleted(true, QStringLiteral("Tor service created. Configure bridges and start it from the Tor page."));
     emitUiDataChanged();
     return service.id.toString(QUuid::WithoutBraces);
@@ -455,20 +467,18 @@ bool ApplicationController::saveTorServiceSettingsFromUi(int socksPort, int http
         emit operationCompleted(false, QStringLiteral("Stop Tor before changing its proxy ports."));
         return false;
     }
-    Instance portCandidate = *service;
-    portCandidate.socksPort = static_cast<quint16>(socksPort);
-    portCandidate.httpPort = static_cast<quint16>(httpPort);
+    const quint16 requestedSocks = static_cast<quint16>(socksPort);
+    const quint16 requestedHttp = static_cast<quint16>(httpPort);
     PortAllocator allocator;
-    const bool portsUnchanged = service->socksPort == portCandidate.socksPort
-        && service->httpPort == portCandidate.httpPort;
+    const bool portsUnchanged = service->socksPort == requestedSocks && service->httpPort == requestedHttp;
     if (!(running && portsUnchanged)
-        && !allocator.reserveSpecific({portCandidate.socksPort, portCandidate.httpPort,
-                static_cast<quint16>(portCandidate.socksPort + 20000)}, allManagedInstances(), service->id)) {
+        && !allocator.reserveSpecific({requestedSocks, requestedHttp,
+                static_cast<quint16>(requestedSocks + 20000)}, allManagedInstances(), service->id)) {
         emit operationCompleted(false, QStringLiteral("One or more Tor ports are already in use."));
         return false;
     }
-    service->socksPort = portCandidate.socksPort;
-    service->httpPort = portCandidate.httpPort;
+    service->socksPort = requestedSocks;
+    service->httpPort = requestedHttp;
     service->autoStart = autoStart;
     service->optionsJson = optionsJson;
     if (!torServiceRepository_->save(*service)) {
@@ -2443,7 +2453,7 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
 std::optional<Instance> ApplicationController::findManagedInstance(const QUuid& instanceId) const {
     if (torServiceRepository_) {
         const auto service = torServiceRepository_->load();
-        if (service && service->id == instanceId) return service;
+        if (service && service->id == instanceId) return torRuntimeAdapter(*service);
     }
     return instanceRepository_ ? instanceRepository_->find(instanceId) : std::nullopt;
 }
@@ -2452,14 +2462,20 @@ QList<Instance> ApplicationController::allManagedInstances() const {
     QList<Instance> result = instanceRepository_ ? instanceRepository_->all() : QList<Instance>{};
     if (torServiceRepository_) {
         const auto service = torServiceRepository_->load();
-        if (service) result.append(*service);
+        if (service) result.append(torRuntimeAdapter(*service));
     }
     return result;
 }
 
 bool ApplicationController::saveManagedInstance(const Instance& instance) {
     if (instance.coreType == CoreType::Tor) {
-        if (!torServiceRepository_ || !torServiceRepository_->save(instance)) {
+        TorService service;
+        service.id = instance.id;
+        service.socksPort = instance.socksPort;
+        service.httpPort = instance.httpPort;
+        service.autoStart = instance.autoStart;
+        service.optionsJson = instance.optionsJson;
+        if (!torServiceRepository_ || !torServiceRepository_->save(service)) {
             emit operationCompleted(false, QStringLiteral("Unable to save Tor service: %1")
                 .arg(torServiceRepository_ ? torServiceRepository_->lastError() : QStringLiteral("repository unavailable")));
             return false;
@@ -2479,15 +2495,13 @@ bool ApplicationController::migrateLegacyTorInstances() {
 
     auto service = torServiceRepository_->load();
     if (!service && !legacyTor.isEmpty()) {
-        Instance migrated = legacyTor.first();
-        migrated.name = QStringLiteral("Tor Service");
-        migrated.profileId = {};
-        migrated.serverId = {};
-        migrated.chainServerIds.clear();
-        migrated.rawConfig.clear();
-        migrated.dnsJson = QStringLiteral("{}");
-        migrated.routingRulesJson = QStringLiteral("[]");
-        migrated.state = InstanceState::Stopped;
+        const Instance& legacy = legacyTor.first();
+        TorService migrated;
+        migrated.id = legacy.id;
+        migrated.socksPort = legacy.socksPort;
+        migrated.httpPort = legacy.httpPort;
+        migrated.autoStart = legacy.autoStart;
+        migrated.optionsJson = legacy.optionsJson;
         if (!torServiceRepository_->save(migrated)) return false;
         service = migrated;
     }
