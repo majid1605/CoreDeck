@@ -2129,6 +2129,7 @@ void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QStr
 void ApplicationController::onCoreProcessError(const QUuid& instanceId, const QString& error) {
     appendCoreLog(instanceId, QStringLiteral("error: ") + error);
     emit logMessage(QString("Core error [%1]: %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), error), 2);
+    stopDependentInstances(instanceId);
 
     // Crash recovery
     int attempts = crashRestartAttempts_.value(instanceId, 0);
@@ -2725,7 +2726,39 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     emit operationCompleted(true, QStringLiteral("Instance starting..."));
 }
 
+void ApplicationController::stopDependentInstances(const QUuid& upstreamInstanceId) {
+    const QList<Instance> allInstances = instanceRepository_->all();
+    QHash<QUuid, QList<QUuid>> dependentMap;
+    QHash<QUuid, QString> dependencyErrors;
+    for (const Instance& candidate : allInstances) {
+        if (candidate.profileId.isNull() || candidate.serverId.isNull()) continue;
+        const auto collected = collectServerInstanceDependencies(
+            profileRepository_->servers(candidate.profileId), candidate);
+        if (!collected.error.isEmpty()) {
+            dependencyErrors.insert(candidate.id, collected.error);
+            continue;
+        }
+        for (const QUuid& dependencyId : collected.instanceIds)
+            dependentMap[dependencyId].append(candidate.id);
+    }
+    const auto stopOrder = resolveInstanceStartOrder(
+        allInstances, dependentMap, upstreamInstanceId, dependencyErrors);
+    if (!stopOrder.ok()) {
+        appendCoreLog(upstreamInstanceId, QStringLiteral("Dependency shutdown graph warning: ") + stopOrder.error);
+        return;
+    }
+    // The inverted graph returns deepest dependents first, so no running child
+    // is left pointing at a SOCKS listener that has already been closed.
+    for (const QUuid& dependentId : stopOrder.startOrder) {
+        coreProcessManager_->stop(dependentId);
+        singBoxApiSecrets_.remove(dependentId);
+        if (torControlClients_.contains(dependentId))
+            torControlClients_.value(dependentId)->cancel();
+    }
+}
+
 void ApplicationController::stopInstanceCore(const QUuid& instanceId) {
+    stopDependentInstances(instanceId);
     coreProcessManager_->stop(instanceId);
     singBoxApiSecrets_.remove(instanceId);
     if (torControlClients_.contains(instanceId))
