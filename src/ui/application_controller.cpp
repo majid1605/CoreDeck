@@ -2301,7 +2301,7 @@ void ApplicationController::refreshTrafficData() {
         const Instance* runtime = service && instanceRegistry_ ? instanceRegistry_->find(service->id) : nullptr;
         if (service && runtime && runtime->state == InstanceState::Running) {
             TorControlClient* control = torControlClientFor(service->id);
-            if (!control->isBusy()) control->requestTrafficStats(StoragePaths::instanceDirectory(service->id));
+            if (!control->isBusy()) control->requestTrafficStats(StoragePaths::torServiceDirectory());
         }
     }
 }
@@ -2335,8 +2335,9 @@ void ApplicationController::onCoreProcessStateChanged(const QUuid& instanceId, I
     }
 }
 
-static void appendCoreLog(const QUuid& instanceId, const QString& message) {
-    const QString dir = StoragePaths::instanceDirectory(instanceId) + QStringLiteral("/logs");
+static void appendCoreLog(const QUuid& instanceId, const QString& message, bool torService = false) {
+    const QString base = torService ? StoragePaths::torServiceDirectory() : StoragePaths::instanceDirectory(instanceId);
+    const QString dir = base + QStringLiteral("/logs");
     QDir().mkpath(dir);
     QFile file(dir + QStringLiteral("/core.log"));
     if (file.size() > 2 * 1024 * 1024) file.remove();
@@ -2355,7 +2356,7 @@ void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QStr
         message.replace(fingerprint, QStringLiteral("<fingerprint>"));
         message.replace(sensitiveBridgeField, QStringLiteral("\\1=<redacted>"));
     }
-    appendCoreLog(instanceId, message);
+    appendCoreLog(instanceId, message, instance && instance->coreType == CoreType::Tor);
     if (instance && instance->coreType == CoreType::Tor) {
         static const QRegularExpression bootstrapPattern(QStringLiteral("Bootstrapped\\s+(\\d+)%"));
         const auto match = bootstrapPattern.match(message);
@@ -2377,7 +2378,8 @@ void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QStr
 }
 
 void ApplicationController::onCoreProcessError(const QUuid& instanceId, const QString& error) {
-    appendCoreLog(instanceId, QStringLiteral("error: ") + error);
+    const auto instance = findManagedInstance(instanceId);
+    appendCoreLog(instanceId, QStringLiteral("error: ") + error, instance && instance->coreType == CoreType::Tor);
     emit logMessage(QString("Core error [%1]: %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), error), 2);
     stopDependentInstances(instanceId);
     if (torSmartConnectCandidates_.contains(instanceId))
@@ -2926,7 +2928,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             emit operationCompleted(false, QStringLiteral("Tor executable not found or not executable. Install Tor or set its executable path in Tor settings."));
             return;
         }
-        const QString instanceDirectory = StoragePaths::instanceDirectory(instanceId);
+        const QString instanceDirectory = StoragePaths::torServiceDirectory();
         const QString torDataDirectory = QDir(instanceDirectory).filePath(QStringLiteral("tor-data"));
         if (!QDir().mkpath(torDataDirectory)) {
             emit operationCompleted(false, QStringLiteral("Unable to create the private Tor data directory."));
@@ -2940,7 +2942,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             return;
         }
         for (const QString& warning : torConfig.warnings) {
-            appendCoreLog(instanceId, QStringLiteral("warning: ") + warning);
+            appendCoreLog(instanceId, QStringLiteral("warning: ") + warning, true);
             emit logMessage(QStringLiteral("Tor [%1]: %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), warning), 1);
         }
         QSaveFile torrc(torrcPath);
@@ -3104,7 +3106,9 @@ void ApplicationController::stopDependentInstances(const QUuid& upstreamInstance
     const auto stopOrder = resolveInstanceStartOrder(
         allInstances, dependentMap, upstreamInstanceId, dependencyErrors);
     if (!stopOrder.ok()) {
-        appendCoreLog(upstreamInstanceId, QStringLiteral("Dependency shutdown graph warning: ") + stopOrder.error);
+        const auto upstream = findManagedInstance(upstreamInstanceId);
+        appendCoreLog(upstreamInstanceId, QStringLiteral("Dependency shutdown graph warning: ") + stopOrder.error,
+            upstream && upstream->coreType == CoreType::Tor);
         return;
     }
     // The inverted graph returns deepest dependents first, so no running child
@@ -3328,7 +3332,7 @@ void ApplicationController::smartConnectTorFromUi(const QString& instanceId, con
         return;
     }
     torBootstrapPercent_.remove(id);
-    appendCoreLog(id, QStringLiteral("Smart Connect: trying bridge 1 of %1.").arg(clean.size()));
+    appendCoreLog(id, QStringLiteral("Smart Connect: trying bridge 1 of %1.").arg(clean.size()), true);
 
     CoreProcess* existingProcess = coreProcessManager_->find(id);
     const bool processActive = existingProcess
@@ -3369,7 +3373,7 @@ void ApplicationController::armTorSmartConnectAttempt(const QUuid& instanceId) {
                 QStringLiteral("Tor bootstrapped successfully."));
             return;
         }
-        appendCoreLog(instanceId, QStringLiteral("Smart Connect: bootstrap timeout; trying the next bridge."));
+        appendCoreLog(instanceId, QStringLiteral("Smart Connect: bootstrap timeout; trying the next bridge."), true);
         advanceTorSmartConnect(instanceId);
     });
 }
@@ -3424,7 +3428,7 @@ void ApplicationController::advanceTorSmartConnect(const QUuid& instanceId) {
     }
 
     appendCoreLog(instanceId, QStringLiteral("Smart Connect: trying bridge %1 of %2.")
-        .arg(nextIndex + 1).arg(candidates.size()));
+        .arg(nextIndex + 1).arg(candidates.size()), true);
     CoreProcess* existingProcess = coreProcessManager_->find(instanceId);
     const bool processActive = existingProcess
         && (existingProcess->isRunning() || existingProcess->state() == InstanceState::Starting
@@ -3466,7 +3470,7 @@ void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceI
             QStringLiteral("Another Tor ControlPort request is already in progress."));
         return;
     }
-    control->requestNewIdentity(StoragePaths::instanceDirectory(id));
+    control->requestNewIdentity(StoragePaths::torServiceDirectory());
 }
 
 bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
@@ -3649,7 +3653,7 @@ void ApplicationController::fetchInstanceStats(const QUuid& instanceId) {
     if (instance.coreType == CoreType::Tor) {
         TorControlClient* control = torControlClientFor(instanceId);
         if (!control->isBusy())
-            control->requestTrafficStats(StoragePaths::instanceDirectory(instanceId));
+            control->requestTrafficStats(StoragePaths::torServiceDirectory());
         return;
     }
 
@@ -4181,6 +4185,11 @@ void ApplicationController::openConfigEditorFromUi(const QString& instanceId, co
 }
 
 void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, bool restartAfterSave) {
+    if (coreType.compare(QStringLiteral("tor"), Qt::CaseInsensitive) == 0) {
+        emit operationCompleted(false, QStringLiteral("Tor is a standalone service and cannot be selected as an Instance core."));
+        return;
+    }
+
     if (const auto existing = findManagedInstance(QUuid(instanceId)); existing && existing->coreType == CoreType::Tor) {
         emit operationCompleted(false, QStringLiteral("Tor settings are managed on the Tor service page."));
         return;
@@ -4232,7 +4241,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
     if (portsChanged) {
         PortAllocator allocator;
         const PortPair requested{requestedSocks, requestedHttp, static_cast<quint16>(requestedSocks + 20000)};
-        if (!allocator.reserveSpecific(requested, instanceRepository_->all(), id)) {
+        if (!allocator.reserveSpecific(requested, allManagedInstances(), id)) {
             emit operationCompleted(false, QStringLiteral("One or more requested proxy ports are already in use"));
             return;
         }
@@ -5344,11 +5353,15 @@ void ApplicationController::clearLogsFromUi(const QString& instanceId, const QSt
     QString path;
     if (tab == QStringLiteral("Access log")) {
         if (instanceId.isEmpty()) { emit operationCompleted(false, QStringLiteral("Select an instance before clearing its access log")); return; }
-        path = StoragePaths::instanceDirectory(QUuid(instanceId)) + QStringLiteral("/logs/access.log");
+        const auto service = torServiceRepository_ ? torServiceRepository_->load() : std::nullopt;
+        const QString base = service && service->id == QUuid(instanceId) ? StoragePaths::torServiceDirectory() : StoragePaths::instanceDirectory(QUuid(instanceId));
+        path = base + QStringLiteral("/logs/access.log");
     } else if (tab == QStringLiteral("CoreDeck events") || instanceId.isEmpty()) {
         path = StoragePaths::dataDirectory() + QStringLiteral("/logs/app.log");
     } else {
-        path = StoragePaths::instanceDirectory(QUuid(instanceId)) + QStringLiteral("/logs/core.log");
+        const auto service = torServiceRepository_ ? torServiceRepository_->load() : std::nullopt;
+        const QString base = service && service->id == QUuid(instanceId) ? StoragePaths::torServiceDirectory() : StoragePaths::instanceDirectory(QUuid(instanceId));
+        path = base + QStringLiteral("/logs/core.log");
     }
     QFile file(path);
     if (!file.exists()) { emit operationCompleted(true, QStringLiteral("There are no log entries to clear")); return; }
