@@ -292,6 +292,8 @@ RowLayout {
                 }
                 ActionButton { text: "Clear bridges"; onClicked: torBridges.text = "" }
             }
+            Label { text: "Tor executable (optional; leave empty to use PATH)" }
+            TextField { Layout.fillWidth: true; placeholderText: "/usr/bin/tor"; text: view.o("torExecutable", ""); onTextEdited: view.put("torExecutable", text) }
             Label { text: "Transport executable paths (optional; leave empty to use Tor's configured defaults)" }
             Repeater {
                 model: ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
