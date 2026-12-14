@@ -3997,8 +3997,13 @@ QString ApplicationController::getManagedCorePath(int coreType) const {
         : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/torPath");
     const QString customPath = settings_->value(customKey).toString().trimmed();
     if (!customPath.isEmpty() && QFileInfo::exists(customPath)) return customPath;
-    if (coreType == 2)
-        return QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/tor"));
+    if (coreType == 2) {
+        QString torPath = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/tor"));
+#ifdef Q_OS_WIN
+        torPath += QStringLiteral(".exe");
+#endif
+        return torPath;
+    }
     const QDir appDirectory(QCoreApplication::applicationDirPath());
     const QString buildCores = appDirectory.absoluteFilePath(QStringLiteral("../cores"));
     const QString presetBuildCores = appDirectory.absoluteFilePath(QStringLiteral("../../cores"));
