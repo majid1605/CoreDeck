@@ -259,6 +259,33 @@ private slots:
         QVERIFY(result.error.contains(QStringLiteral("not ordered from entry to exit")));
     }
 
+    void materializesDynamicCoreDeckSocksEndpoint() {
+        const QUuid profileId = QUuid::createUuid();
+        const QUuid targetInstanceId = QUuid::createUuid();
+        Server socks = node(profileId, QByteArray("instance-socks"), QStringLiteral("Tor upstream"));
+        socks.protocol = QStringLiteral("socks");
+        socks.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("coreDeckInstanceId"), targetInstanceId.toString(QUuid::WithoutBraces)}
+        }).toJson(QJsonDocument::Compact));
+
+        const ServerMaterializer materialize = [targetInstanceId](Server& server, QString* error) {
+            const QJsonObject settings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+            if (settings.value(QStringLiteral("coreDeckInstanceId")).toString()
+                != targetInstanceId.toString(QUuid::WithoutBraces)) return true;
+            Q_UNUSED(error);
+            server.address = QStringLiteral("127.0.0.1");
+            server.port = 19050;
+            server.protocol = QStringLiteral("socks");
+            return true;
+        };
+        const auto result = resolveChainServers({socks}, socks, materialize);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.servers.size(), 1);
+        QCOMPARE(result.servers.first().address, QStringLiteral("127.0.0.1"));
+        QCOMPARE(result.servers.first().port, quint16(19050));
+        QCOMPARE(result.servers.first().protocol, QStringLiteral("socks"));
+    }
+
     void resolvesSingleServerWithoutRewritingIt() {
         const QUuid profileId = QUuid::createUuid();
         const Server server = node(profileId, QByteArray("single"), QStringLiteral("Single"));
