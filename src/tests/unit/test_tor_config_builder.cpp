@@ -2,6 +2,7 @@
 
 #include <QtTest>
 #include <QCoreApplication>
+#include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -37,7 +38,7 @@ private slots:
         QVERIFY(result.torrc.contains("UseBridges 1"));
         QVERIFY(result.torrc.contains("Bridge obfs4 192.0.2.10:443 FINGERPRINT cert=abc"));
         QVERIFY(result.torrc.contains("ClientTransportPlugin obfs4 exec"));
-        QVERIFY(result.torrc.contains(QCoreApplication::applicationFilePath()));
+        QVERIFY(result.torrc.contains(QDir::fromNativeSeparators(QCoreApplication::applicationFilePath())));
     }
 
     void rejectsMalformedOptionsAndUnsafeBridgeLines() {
