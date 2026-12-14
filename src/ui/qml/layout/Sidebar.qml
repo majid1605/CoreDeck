@@ -7,6 +7,7 @@ Rectangle {
     id: root
     property bool collapsed: false
     property bool torExpanded: true
+    function isTorRoute(key) { return ["tor", "tor-scanner", "tor-settings", "tor-transports", "tor-logs"].indexOf(key) >= 0 }
     color: Theme.bgSurface
 
     component Section: Text {
@@ -47,14 +48,14 @@ Rectangle {
         Layout.fillWidth: true
         implicitHeight: 34
         radius: 7
-        color: (App.activeView === key || (key === "tor" && App.activeView === "tor-scanner")) ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
+        color: (App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView))) ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
         Text {
             visible: !root.collapsed
             x: 12
             anchors.verticalCenter: parent.verticalCenter
             text: label
-            color: (App.activeView === key || (key === "tor" && App.activeView === "tor-scanner")) ? Theme.textMain : Theme.textMuted
-            font.bold: App.activeView === key || (key === "tor" && App.activeView === "tor-scanner")
+            color: (App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView))) ? Theme.textMain : Theme.textMuted
+            font.bold: App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView))
         }
         Text {
             visible: !root.collapsed
@@ -105,6 +106,9 @@ Rectangle {
         Nav { key: "tor"; label: "Tor Service"; badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
         SubNav { key: "tor"; label: "Overview" }
         SubNav { key: "tor-scanner"; label: "Bridge Scanner" }
+        SubNav { key: "tor-settings"; label: "Service Settings" }
+        SubNav { key: "tor-transports"; label: "Core & Transports" }
+        SubNav { key: "tor-logs"; label: "Tor Logs" }
         Nav { key: "profiles"; label: "Profiles"; badge: App.getProfileKeys().length }
         Nav { key: "cores"; label: "Cores" }
 
