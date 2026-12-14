@@ -39,8 +39,8 @@ ColumnLayout {
         return name
     }
     function bridgeTransport(line) {
-        let value = String(line || "").trim().replace(/^Bridge\\s+/i, "")
-        const first = (value.split(/\\s+/)[0] || "vanilla").toLowerCase()
+        let value = String(line || "").trim().replace(/^Bridge\s+/i, "")
+        const first = (value.split(/\s+/)[0] || "vanilla").toLowerCase()
         return first.indexOf(":") >= 0 || first.startsWith("[") ? "vanilla" : normalizedTransport(first)
     }
     function selectedLines() { return Object.keys(selectedBridgeLines).filter(k => selectedBridgeLines[k]) }
