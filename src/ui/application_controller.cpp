@@ -2152,12 +2152,12 @@ void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QStr
     QString message = rawMessage;
     const auto instance = instanceRepository_->find(instanceId);
     if (instance && instance->coreType == CoreType::Tor) {
-        static const QRegularExpression bridgeLine(QStringLiteral("\\\\bBridge\\\\s+.*"), QRegularExpression::CaseInsensitiveOption);
-        static const QRegularExpression fingerprint(QStringLiteral("\\\\b[A-Fa-f0-9]{40}\\\\b"));
-        static const QRegularExpression sensitiveBridgeField(QStringLiteral("\\\\b(cert|pubkey|url|front|fronts)=([^\\\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression bridgeLine(QStringLiteral("\\bBridge\\s+.*"), QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression fingerprint(QStringLiteral("\\b[A-Fa-f0-9]{40}\\b"));
+        static const QRegularExpression sensitiveBridgeField(QStringLiteral("\\b(cert|pubkey|url|front|fronts)=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
         message.replace(bridgeLine, QStringLiteral("Bridge <redacted>"));
         message.replace(fingerprint, QStringLiteral("<fingerprint>"));
-        message.replace(sensitiveBridgeField, QStringLiteral("\\\\1=<redacted>"));
+        message.replace(sensitiveBridgeField, QStringLiteral("\\1=<redacted>"));
     }
     appendCoreLog(instanceId, message);
     if (instance && instance->coreType == CoreType::Tor) {
