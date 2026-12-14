@@ -17,7 +17,8 @@ RowLayout {
     property string bridgeScanStatus: "Not scanned"
     property string bridgeSourceTransport: "obfs4"
     property string bridgeSourceCategory: "Tested & Active"
-    property string bridgeSourceIpVersion: "IPv4"\n    property string torIdentityStatus: ""
+    property string bridgeSourceIpVersion: "IPv4"
+    property string torIdentityStatus: ""
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -61,7 +62,8 @@ RowLayout {
         function onTorBridgeResult(result) { view.bridgeResults = view.bridgeResults.concat([result]) }
         function onTorBridgeScanProgress(completed, total) { view.bridgeScanStatus = "Scanned " + completed + " / " + total }
         function onTorBridgeScanFinished(reachable, total, cancelled) { view.bridgeScanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " TCP reachable" }
-        function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }\n        function onTorIdentityFinished(success, message) { view.torIdentityStatus = message }
+        function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
+        function onTorIdentityFinished(success, message) { view.torIdentityStatus = message }
         function onTorBridgeSourceFetched(lines, source, error) {
             if (lines.length) {
                 torBridges.text = lines.join("\n")
