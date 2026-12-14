@@ -4,6 +4,7 @@
 # Domain models
 add_library(coredeck_domain
     domain/instance.h
+    domain/tor_service.h
     domain/profile.h
 )
 
