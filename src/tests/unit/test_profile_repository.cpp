@@ -325,6 +325,64 @@ private slots:
     }
     void rejectsUnsafeSubscriptionUrl(){QTemporaryDir d;ProfileRepository r(d.filePath(QStringLiteral("profiles.sqlite")));QVERIFY(r.isOpen());Profile p;p.name=QStringLiteral("Test");QVERIFY(r.saveProfile(p));Subscription s;s.profileId=p.id;s.name=QStringLiteral("Bad");s.url=QStringLiteral("file:///etc/passwd");QVERIFY(!r.saveSubscription(s));}
 
+    void atomicallySavesImportedProfileNetworkSettingsAndServers() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("profile-import.sqlite")));
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+
+        Profile profile;
+        profile.name = QStringLiteral("Imported network profile");
+        QVERIFY(repository.saveProfile(profile));
+        profile.dnsJson = QStringLiteral(R"({"servers":["9.9.9.9","149.112.112.112"]})");
+        profile.routingRulesJson = QStringLiteral(R"({"domainStrategy":"IPIfNonMatch","rules":[{"type":"field","outboundTag":"proxy"}]})");
+
+        Server server;
+        server.profileId = profile.id;
+        server.name = QStringLiteral("Imported VLESS");
+        server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("node.example.net");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"_xrayRawOutbound":"{}"})");
+
+        QVERIFY2(repository.saveProfileAndServersAtomically(profile, {server}), qPrintable(repository.lastError()));
+        const auto profiles = repository.profiles();
+        QCOMPARE(profiles.size(), 1);
+        QCOMPARE(profiles.first().dnsJson, profile.dnsJson);
+        QCOMPARE(profiles.first().routingRulesJson, profile.routingRulesJson);
+        QCOMPARE(repository.servers(profile.id).size(), 1);
+    }
+
+    void rollsBackImportedProfileSettingsWhenAServerFails() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("profile-import-rollback.sqlite")));
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+
+        Profile profile;
+        profile.name = QStringLiteral("Rollback profile");
+        QVERIFY(repository.saveProfile(profile));
+        const QString originalDns = profile.dnsJson;
+        const QString originalRouting = profile.routingRulesJson;
+        profile.dnsJson = QStringLiteral(R"({"servers":["8.8.8.8"]})");
+        profile.routingRulesJson = QStringLiteral(R"({"domainStrategy":"UseIPv4","rules":[]})");
+
+        Server invalid;
+        invalid.profileId = profile.id;
+        invalid.name = QStringLiteral("Invalid subscription-owned server");
+        invalid.protocol = QStringLiteral("vless");
+        invalid.address = QStringLiteral("node.example.net");
+        invalid.port = 443;
+        invalid.subscriptionId = QUuid::createUuid();
+
+        QVERIFY(!repository.saveProfileAndServersAtomically(profile, {invalid}));
+        const auto restored = repository.profiles();
+        QCOMPARE(restored.size(), 1);
+        QCOMPARE(restored.first().dnsJson, originalDns);
+        QCOMPARE(restored.first().routingRulesJson, originalRouting);
+        QVERIFY(repository.servers(profile.id).isEmpty());
+    }
+
     void atomicallyRollsBackProfileServerBatchOnFailure() {
         QTemporaryDir directory; QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("atomic-import.sqlite")));

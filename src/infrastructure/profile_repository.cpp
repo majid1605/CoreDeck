@@ -381,6 +381,51 @@ bool ProfileRepository::saveServersAtomically(const QList<Server>& servers) {
     lastError_.clear();
     return true;
 }
+bool ProfileRepository::saveProfileAndServersAtomically(const Profile& profile, const QList<Server>& servers) {
+    if (!database_.isOpen() || profile.id.isNull() || profile.name.trimmed().isEmpty()) {
+        lastError_ = QStringLiteral("Profile import requires a valid Profile ID and non-empty name.");
+        return false;
+    }
+    if (servers.isEmpty()) {
+        lastError_ = QStringLiteral("Profile import contains no Servers to save.");
+        return false;
+    }
+    QSet<QUuid> ids;
+    for (const Server& server : servers) {
+        if (server.id.isNull() || server.profileId != profile.id ||
+            server.name.trimmed().isEmpty() || server.protocol.trimmed().isEmpty() ||
+            server.address.trimmed().isEmpty() || server.port == 0 || ids.contains(server.id)) {
+            lastError_ = QStringLiteral("Profile import contains a Server with incomplete fields, duplicate IDs, or a mismatched Profile.");
+            return false;
+        }
+        ids.insert(server.id);
+    }
+    if (!database_.transaction()) {
+        lastError_ = database_.lastError().text();
+        return false;
+    }
+    if (!saveProfile(profile)) {
+        const QString error = lastError_;
+        database_.rollback();
+        lastError_ = error;
+        return false;
+    }
+    for (const Server& server : servers) {
+        if (!saveServer(server)) {
+            const QString error = lastError_;
+            database_.rollback();
+            lastError_ = error;
+            return false;
+        }
+    }
+    if (!database_.commit()) {
+        lastError_ = database_.lastError().text();
+        database_.rollback();
+        return false;
+    }
+    lastError_.clear();
+    return true;
+}
 bool ProfileRepository::removeServer(const QUuid& id){return removeServers({id});}
 bool ProfileRepository::removeServers(const QList<QUuid>& ids){
     if(ids.isEmpty()){lastError_=QStringLiteral("No Servers were selected for removal.");return false;}

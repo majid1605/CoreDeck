@@ -23,6 +23,7 @@ public:
     bool removeProfile(const QUuid& profileId);
     bool saveServer(const Server& server);
     bool saveServersAtomically(const QList<Server>& servers);
+    bool saveProfileAndServersAtomically(const Profile& profile, const QList<Server>& servers);
     bool saveServerTestResult(const QUuid& serverId, const QString& mode, bool success, const QString& result, double metric);
     bool removeServer(const QUuid& serverId);
     bool removeServers(const QList<QUuid>& serverIds);
