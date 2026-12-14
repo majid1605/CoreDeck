@@ -385,9 +385,15 @@ private slots:
                 const auto inheritedDns = QJsonDocument::fromJson(instanceMap.value(QStringLiteral("dns")).toString().toUtf8()).object();
                 const auto inheritedRules = QJsonDocument::fromJson(instanceMap.value(QStringLiteral("routingRules")).toString().toUtf8()).array();
                 const auto inheritedOptions = QJsonDocument::fromJson(instanceMap.value(QStringLiteral("options")).toString().toUtf8()).object();
+                const QJsonArray inheritedDnsServers = inheritedDns.value(QStringLiteral("servers")).toArray();
                 instanceInheritedProfileNetworkSettings =
-                    inheritedDns.value(QStringLiteral("servers")).toArray().size() == 2 &&
-                    inheritedRules.size() == 3 &&
+                    inheritedDns.value(QStringLiteral("tag")).toString() == QStringLiteral("dns-module") &&
+                    inheritedDnsServers.size() == 2 &&
+                    inheritedDnsServers.at(0).toObject().value(QStringLiteral("tag")).toString() == QStringLiteral("direct-dns-1") &&
+                    inheritedDnsServers.at(1).toObject().value(QStringLiteral("tag")).toString() == QStringLiteral("direct-dns-2") &&
+                    inheritedRules.size() == 5 &&
+                    inheritedRules.at(2).toObject().value(QStringLiteral("inboundTag")).toArray().at(0).toString() == QStringLiteral("direct-dns-1") &&
+                    inheritedRules.at(3).toObject().value(QStringLiteral("inboundTag")).toArray().at(0).toString() == QStringLiteral("dns-module") &&
                     inheritedOptions.value(QStringLiteral("domainStrategy")).toString() == QStringLiteral("IPIfNonMatch");
                 break;
             }
