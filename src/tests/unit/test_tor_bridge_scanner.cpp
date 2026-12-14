@@ -162,6 +162,8 @@ private slots:
     }
 
     void replacingAnActiveScanDoesNotEmitAStaleCancelledCompletion() {
+        if (!QSslSocket::supportsSsl())
+            QSKIP("The active Qt platform has no TLS backend; replacement of TLS probes is covered on TLS-enabled builds.");
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));
         const QString line = QStringLiteral("webtunnel 127.0.0.1:%1 FINGERPRINT url=https://127.0.0.1:%1/tunnel")
