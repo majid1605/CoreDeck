@@ -6,8 +6,9 @@ import CoreDeck
 
 ColumnLayout {
     id: view
-    visible: App.activeView === "cores"
+    visible: App.activeView === "cores" || App.activeView === "tor-transports"
     spacing: 12
+    readonly property bool torOnly: App.activeView === "tor-transports"
     property int pick: 0
     property string transportPick: "obfs4"
     property var selectedTransports: []
@@ -48,15 +49,16 @@ ColumnLayout {
     Component.onCompleted: selectedTransports = view.status.torEnabledTransports || ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
     onVisibleChanged: if (visible) selectedTransports = view.status.torEnabledTransports || selectedTransports
 
-    Label { text: "Core & Dependency Manager"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
+    Label { text: view.torOnly ? "Tor · Core & Transports" : "Core & Dependency Manager"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
     Label {
-        text: "All engines, Tor runtime files, pluggable transports and executable paths are managed here. Runtime data is stored in CoreDeck's data directory."
+        text: view.torOnly ? "Manage the Tor Expert Bundle, runtime executable and pluggable transports used by the standalone Tor service." : "All engines, Tor runtime files, pluggable transports and executable paths are managed here. Runtime data is stored in CoreDeck's data directory."
         color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true
     }
 
     Card {
         Layout.fillWidth: true
         title: "Tunnel cores"
+        visible: !view.torOnly
         Repeater {
             model: [
                 { name: "Xray", type: 0, ok: view.status.xrayInstalled, path: view.status.xrayPath,
