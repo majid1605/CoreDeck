@@ -75,7 +75,18 @@ RowLayout {
         }
         function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
         function onTorIdentityFinished(instanceId, success, message) { if (instanceId === view.inst.id) view.torIdentityStatus = message }
-        function onTorSmartConnectFinished(instanceId, success, message) { if (instanceId === view.inst.id) view.torIdentityStatus = message }
+        function onTorSmartConnectFinished(instanceId, success, message) {
+            if (instanceId !== view.inst.id) return
+            view.torIdentityStatus = message
+            if (success) Qt.callLater(function() {
+                const current = App.getInstanceById(instanceId)
+                try {
+                    const saved = JSON.parse(current.options || "{}")
+                    view.opt = saved
+                    torBridges.text = (saved.bridges || []).join("\\n")
+                } catch (e) {}
+            })
+        }
         function onTorBridgeSourceFetched(lines, source, error) {
             if (lines.length) {
                 torBridges.text = lines.join("\n")
