@@ -6,6 +6,7 @@
 #include <QQueue>
 #include <QStringList>
 #include <QVariantMap>
+#include <QVariantList>
 
 class QSslSocket;
 class QTimer;
@@ -15,11 +16,16 @@ namespace coredeck {
 class TorBridgeScanner final : public QObject {
     Q_OBJECT
 public:
-    explicit TorBridgeScanner(QObject* parent = nullptr);
+    explicit TorBridgeScanner(QObject* parent = nullptr,
+                              bool allowPrivateTargetsForTesting = false,
+                              int probeTimeoutMsForTesting = 0);
 
     Q_INVOKABLE void scan(const QStringList& bridgeLines);
     Q_INVOKABLE void cancel();
     [[nodiscard]] bool isScanning() const noexcept;
+    [[nodiscard]] int peakConcurrentProbes() const noexcept;
+    [[nodiscard]] static QStringList prioritizeForSmartConnect(
+        const QVariantList& probeResults, const QStringList& fallbackLines);
 
 signals:
     void progressChanged(int completed, int total);
@@ -38,7 +44,8 @@ private:
         bool fronted{false};
     };
 
-    [[nodiscard]] static bool parseBridge(const QString& line, Probe* probe, QString* error);
+    [[nodiscard]] static bool parseBridge(const QString& line, Probe* probe, QString* error,
+                                          bool allowPrivateTargetsForTesting);
     void startNext();
     void completeProbe(QSslSocket* socket, bool reachable, const QString& status);
 
@@ -52,6 +59,9 @@ private:
     int reachable_{0};
     bool scanning_{false};
     bool cancelled_{false};
+    bool allowPrivateTargetsForTesting_{false};
+    int probeTimeoutMsForTesting_{0};
+    int peakConcurrentProbes_{0};
 };
 
 } // namespace coredeck

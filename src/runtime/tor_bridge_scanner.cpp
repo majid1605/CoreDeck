@@ -7,6 +7,8 @@
 #include <QTimer>
 #include <QUrl>
 #include <QSet>
+#include <algorithm>
+#include <climits>
 
 namespace coredeck {
 namespace {
@@ -34,10 +36,65 @@ QString urlHost(const QString& value, QString* path, quint16* port) {
 }
 }
 
-TorBridgeScanner::TorBridgeScanner(QObject* parent) : QObject(parent) {}
+TorBridgeScanner::TorBridgeScanner(QObject* parent, bool allowPrivateTargetsForTesting,
+                                   int probeTimeoutMsForTesting)
+    : QObject(parent), allowPrivateTargetsForTesting_(allowPrivateTargetsForTesting),
+      probeTimeoutMsForTesting_(qMax(0, probeTimeoutMsForTesting)) {}
 bool TorBridgeScanner::isScanning() const noexcept { return scanning_; }
+int TorBridgeScanner::peakConcurrentProbes() const noexcept { return peakConcurrentProbes_; }
 
-bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString* error) {
+QStringList TorBridgeScanner::prioritizeForSmartConnect(
+    const QVariantList& probeResults, const QStringList& fallbackLines) {
+    QStringList reachableFixed, reachableFronted, untested, failed, sourceOrder;
+    QHash<QString, QVariantMap> resultByLine;
+    QSet<QString> seenResults;
+    for (const QVariant& value : probeResults) {
+        const QVariantMap result = value.toMap();
+        const QString line = result.value(QStringLiteral("line")).toString().trimmed();
+        if (line.isEmpty() || seenResults.contains(line)) continue;
+        seenResults.insert(line);
+        sourceOrder.append(line);
+        resultByLine.insert(line, result);
+    }
+    const auto transportOf = [](const QString& line) {
+        QString first = line.trimmed();
+        if (first.startsWith(QStringLiteral("Bridge "), Qt::CaseInsensitive)) first = first.mid(7).trimmed();
+        first = first.section(QLatin1Char(' '), 0, 0).toLower();
+        if (first == QStringLiteral("meek-azure")) first = QStringLiteral("meek_lite");
+        if (first.contains(QLatin1Char(':')) || first.startsWith(QLatin1Char('['))) return QStringLiteral("vanilla");
+        return first;
+    };
+    const QSet<QString> fronted{QStringLiteral("snowflake"), QStringLiteral("meek"),
+        QStringLiteral("meek_lite"), QStringLiteral("conjure"), QStringLiteral("dnstt")};
+    for (const QString& line : sourceOrder) {
+        const QVariantMap result = resultByLine.value(line);
+        if (!result.value(QStringLiteral("tested"), false).toBool()) { untested.append(line); continue; }
+        if (!result.value(QStringLiteral("reachable"), false).toBool()) { failed.append(line); continue; }
+        if (fronted.contains(transportOf(line))) reachableFronted.append(line);
+        else reachableFixed.append(line);
+    }
+    std::sort(reachableFixed.begin(), reachableFixed.end(), [&](const QString& left, const QString& right) {
+        return resultByLine.value(left).value(QStringLiteral("latencyMs"), INT_MAX).toInt()
+            < resultByLine.value(right).value(QStringLiteral("latencyMs"), INT_MAX).toInt();
+    });
+    QStringList ordered;
+    QSet<QString> seen;
+    const auto appendUnique = [&](const QStringList& lines) {
+        for (const QString& line : lines) if (!line.trimmed().isEmpty() && !seen.contains(line)) {
+            seen.insert(line); ordered.append(line);
+        }
+    };
+    appendUnique(reachableFixed);
+    // Front/broker TCP latency is not bridge latency; preserve source order for these transports.
+    appendUnique(reachableFronted);
+    appendUnique(untested);
+    appendUnique(failed);
+    appendUnique(fallbackLines);
+    return ordered;
+}
+
+bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString* error,
+                                   bool allowPrivateTargetsForTesting) {
     QString line = source.trimmed();
     if (line.startsWith(QStringLiteral("Bridge "), Qt::CaseInsensitive))
         line = line.mid(7).trimmed();
@@ -130,12 +187,12 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
     probe->fronted = fronted;
 
     const QString normalizedHost = host.toLower();
-    if (normalizedHost == QStringLiteral("0.0.0.0") || normalizedHost == QStringLiteral("::")
+    if (!allowPrivateTargetsForTesting && (normalizedHost == QStringLiteral("0.0.0.0") || normalizedHost == QStringLiteral("::")
         || normalizedHost == QStringLiteral("localhost") || normalizedHost == QStringLiteral("127.0.0.1")
         || normalizedHost == QStringLiteral("::1") || normalizedHost.startsWith(QStringLiteral("192.0.2."))
         || normalizedHost.startsWith(QStringLiteral("198.51.100."))
         || normalizedHost.startsWith(QStringLiteral("203.0.113."))
-        || normalizedHost.startsWith(QStringLiteral("2001:db8:"))) {
+        || normalizedHost.startsWith(QStringLiteral("2001:db8:")))) {
         if (error) *error = QStringLiteral("Local, wildcard, or documentation-only bridge endpoints are not scanned");
         return false;
     }
@@ -148,11 +205,12 @@ void TorBridgeScanner::scan(const QStringList& bridgeLines) {
     completed_ = 0;
     reachable_ = 0;
     cancelled_ = false;
+    peakConcurrentProbes_ = 0;
     total_ = bridgeLines.size();
     for (const QString& line : bridgeLines) {
         Probe probe;
         QString error;
-        if (parseBridge(line, &probe, &error)) pending_.enqueue(probe);
+        if (parseBridge(line, &probe, &error, allowPrivateTargetsForTesting_)) pending_.enqueue(probe);
         else {
             ++completed_;
             emit bridgeResult(QVariantMap{
@@ -202,6 +260,7 @@ void TorBridgeScanner::startNext() {
         auto* timeout = new QTimer(socket);
         timeout->setSingleShot(true);
         activeProbes_.insert(socket, probe);
+        peakConcurrentProbes_ = qMax(peakConcurrentProbes_, static_cast<int>(activeProbes_.size()));
         timeouts_.insert(socket, timeout);
         responseBuffers_.insert(socket, {});
         probeStartedMs_.insert(socket, QDateTime::currentMSecsSinceEpoch());
@@ -232,7 +291,7 @@ void TorBridgeScanner::startNext() {
                 + webSocketKey + QByteArrayLiteral("\r\nUser-Agent: CoreDeck-TorBridgeScanner/1.0\r\n\r\n");
             socket->write(request);
             socket->flush();
-            timeouts_.value(socket)->start(5000);
+            timeouts_.value(socket)->start(probeTimeoutMsForTesting_ > 0 ? probeTimeoutMsForTesting_ : 5000);
         });
         connect(socket, &QSslSocket::readyRead, this, [this, socket] {
             if (!activeProbes_.contains(socket) || !activeProbes_.value(socket).webTunnel) return;
@@ -261,10 +320,10 @@ void TorBridgeScanner::startNext() {
 
         if (probe.webTunnel) {
             socket->connectToHostEncrypted(probe.host, probe.port);
-            timeout->start(7000);
+            timeout->start(probeTimeoutMsForTesting_ > 0 ? probeTimeoutMsForTesting_ : 7000);
         } else {
             socket->connectToHost(probe.host, probe.port);
-            timeout->start(5000);
+            timeout->start(probeTimeoutMsForTesting_ > 0 ? probeTimeoutMsForTesting_ : 5000);
         }
     }
 
