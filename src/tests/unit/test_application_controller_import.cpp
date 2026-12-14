@@ -228,7 +228,7 @@ private slots:
             "dns": {"servers": ["9.9.9.9", "149.112.112.112"]},
             "inbounds": [{"tag":"socks","protocol":"mixed","listen":"127.0.0.1","port":1080}],
             "routing": {"domainStrategy": "IPIfNonMatch", "rules": [
-                {"type":"field","inboundTag":["socks"],"outboundTag":"proxy"},
+                {"type":"field","inboundTag":["socks"],"domain":["domain:proxy.example"],"outboundTag":"proxy"},
                 {"type":"field","inboundTag":["socks"],"domain":["domain:direct.example"],"outboundTag":"direct"},
                 {"type":"field","domain":["domain:blocked.example"],"outboundTag":"block"}
             ]},
