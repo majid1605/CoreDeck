@@ -518,6 +518,7 @@ private:
     QHash<QUuid, int> trafficStreamFailures_;
     QHash<QUuid, QString> singBoxApiSecrets_;
     QHash<QUuid, int> torBootstrapPercent_;
+    QHash<QUuid, QString> torVerifiedExitIps_;
     QHash<int, QUuid> torSocksVerificationRequests_;
     QHash<QUuid, int> torSocksVerificationRequestByInstance_;
     QHash<QUuid, int> torSocksVerificationAttempts_;

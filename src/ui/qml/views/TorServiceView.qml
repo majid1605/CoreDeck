@@ -241,7 +241,7 @@ ColumnLayout {
                     ? (App.exitInfo[view.service.id].v4 ? "IPv4 " + App.exitInfo[view.service.id].v4 : "")
                       + (App.exitInfo[view.service.id].v6 ? (App.exitInfo[view.service.id].v4 ? "  ·  " : "") + "IPv6 " + App.exitInfo[view.service.id].v6 : "")
                       + " · " + (App.exitInfo[view.service.id].country || App.exitInfo[view.service.id].code || "Unknown")
-                    : "Not checked"
+                    : (view.service.exitIp ? "Tor verified · " + view.service.exitIp : "Not checked")
                 color: Theme.textMain
             }
             ActionButton { text: "Check exit IP"; enabled: view.service.running && view.service.torBootstrapped; onClicked: App.checkExit(view.service.id) }

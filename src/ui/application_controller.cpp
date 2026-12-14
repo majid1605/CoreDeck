@@ -473,6 +473,8 @@ QVariantMap ApplicationController::torService() const {
         map.insert(QStringLiteral("httpPort"), 0);
         map.insert(QStringLiteral("bootstrapPercent"), 0);
         map.insert(QStringLiteral("bootstrapped"), false);
+        map.insert(QStringLiteral("exitIp"), QString());
+        map.insert(QStringLiteral("socksVerified"), false);
         map.insert(QStringLiteral("options"), QStringLiteral("{}"));
         return map;
     }
@@ -489,6 +491,9 @@ QVariantMap ApplicationController::torService() const {
     map.insert(QStringLiteral("autoStart"), service->autoStart);
     map.insert(QStringLiteral("bootstrapPercent"), torBootstrapPercent_.value(service->id, 0));
     map.insert(QStringLiteral("bootstrapped"), torBootstrapPercent_.value(service->id, 0) >= 100);
+    map.insert(QStringLiteral("exitIp"), torVerifiedExitIps_.value(service->id));
+    map.insert(QStringLiteral("socksVerified"), torBootstrapPercent_.value(service->id, 0) >= 100
+        && !torVerifiedExitIps_.value(service->id).isEmpty());
     map.insert(QStringLiteral("options"), service->optionsJson);
     map.insert(QStringLiteral("uploadTotal"), trafficCounters_.value(service->id).first);
     map.insert(QStringLiteral("downloadTotal"), trafficCounters_.value(service->id).second);
@@ -911,6 +916,7 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
         torSmartConnectRestartPending_.remove(instanceId);
         pendingDependencyStarts_.remove(instanceId);
         torBootstrapPercent_.remove(instanceId);
+        torVerifiedExitIps_.remove(instanceId);
     torSocksVerificationScheduled_.remove(instanceId);
     torSocksVerificationAttempts_.remove(instanceId);
     torSocksVerificationRequestByInstance_.remove(instanceId);
@@ -2665,6 +2671,7 @@ void ApplicationController::onTorSocksVerificationFinished(int requestId, bool o
     if (result.verified) {
         torSocksVerificationAttempts_.remove(instanceId);
         torSocksVerificationScheduled_.remove(instanceId);
+        torVerifiedExitIps_.insert(instanceId, result.exitIp);
         torBootstrapPercent_[instanceId] = 100;
         appendCoreLog(instanceId, QStringLiteral("Tor SOCKS route verified. Tor exit IP: %1").arg(result.exitIp), true);
         emit torBootstrapChanged(instanceId, 100);
@@ -2733,6 +2740,7 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
     }
     instanceConfigDirectories_.remove(instanceId);
     torBootstrapPercent_.remove(instanceId);
+    torVerifiedExitIps_.remove(instanceId);
     torSocksVerificationScheduled_.remove(instanceId);
     torSocksVerificationAttempts_.remove(instanceId);
     torSocksVerificationRequestByInstance_.remove(instanceId);
@@ -3457,6 +3465,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             return;
         }
         torBootstrapPercent_[instanceId] = 0;
+        torVerifiedExitIps_.remove(instanceId);
         torSocksVerificationAttempts_.remove(instanceId);
         torSocksVerificationScheduled_.remove(instanceId);
         torSocksVerificationRequestByInstance_.remove(instanceId);

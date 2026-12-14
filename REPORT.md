@@ -1209,3 +1209,10 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Both process tests now receive the fixture path through `cmake -E env`, and the runtime environment builder inserts a normalized bundle root before its optional library/transport subdirectories.
 - The first CTest run confirmed the Tor config builder and Tor exit-response parser tests passed; the two failing tests were test wiring/path normalization and are corrected here.
 - Application version advanced to 0.1.13.
+
+
+### 2026-12-14 — Publish automatically verified Tor exit IP (0.1.15)
+- The SOCKS/IsTor verification result is now stored in the Tor service status model and displayed automatically in the Tor overview. The existing IPv4/IPv6 lookup remains available for richer geolocation details.
+- The verified IP is cleared when Tor stops, restarts, or the singleton service is removed; a stale exit address cannot be shown as the current connection.
+- The service model exposes `socksVerified` alongside `exitIp`, and the Connected state remains gated by the successful SOCKS/IsTor check.
+- Application version advanced to 0.1.15.
