@@ -11,6 +11,7 @@
 #include "runtime/core_process.h"
 #include "runtime/core_process_manager.h"
 #include "runtime/tor_bridge_scanner.h"
+#include "application/instance_dependency_graph.h"
 #include <QDate>
 #include <QDateTime>
 #include <QJsonObject>
@@ -370,6 +371,7 @@ signals:
     void torBridgeScanProgress(int completed, int total);
     void torBridgeResult(const QVariantMap& result);
     void torBridgeScanFinished(int reachable, int total, bool cancelled);
+    void torBootstrapChanged(const QUuid& instanceId, int percent);
 
 private slots:
     void onCoreProcessStateChanged(const QUuid& instanceId, InstanceState state);
@@ -475,6 +477,7 @@ private:
     QHash<QUuid, int> trafficStreamFailures_;
     QHash<QUuid, QString> singBoxApiSecrets_;
     QHash<QUuid, int> torBootstrapPercent_;
+    QSet<QUuid> pendingDependencyStarts_;
 
     // Latency testing
     QQueue<std::pair<QString, QString>> latencyQueue_; // profileId, serverId
