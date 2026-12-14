@@ -221,6 +221,7 @@ ApplicationWindow {
 
                         DashboardView { Layout.fillWidth: true }
                         InstanceManagerView { Layout.fillWidth: true }
+                        TorServiceView { Layout.fillWidth: true }
                         ProfileManagerView { Layout.fillWidth: true }
                         CoreManagerView { Layout.fillWidth: true }
                         TrafficView { Layout.fillWidth: true }
