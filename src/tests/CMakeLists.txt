@@ -144,6 +144,7 @@ if(COREDECK_BUILD_PORTABLE)
     add_test(NAME portable_layout
         COMMAND "${CMAKE_COMMAND}"
             "-DPORTABLE_DIR=${COREDECK_PORTABLE_ROOT}"
+            "-DPORTABLE_DEBUG=${CMAKE_BUILD_TYPE}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/verify_portable_layout.cmake"
     )
     add_test(NAME portable_qml_launch
