@@ -868,3 +868,57 @@ CoreDeck is MIT-licensed; OnionHop and BridgeHop are GPL-3.0. Their repositories
 - Commit: `8f5a18aa4863a74a297e2de43e3d693696c0d719`
 
 This commit documents the required architecture and acceptance matrix. **It does not implement Tor runtime, bridge scanning, or Instance-to-Instance SOCKS chaining yet.** The delivery order is: universal SOCKS dependency references and graph first; Tor managed Instance second; scanner/bridge manager third; Tor controls and smart-connect refinements after those foundations.
+
+
+---
+
+## 2026-12-14 — Tor Instance and Universal SOCKS Implementation
+
+### Implementation delivered
+
+Code commit: `927376ba4646c37d29031eb6a94012940b7acf83`.
+
+1. **Tor as a first-class Instance**
+   - Added `CoreType::Tor` while preserving existing core enum values and SQLite schema compatibility.
+   - Added independent loopback SOCKS5/HTTP listeners, private persistent Tor DataDirectory, auto-discovered ControlPort with cookie authentication, bootstrap progress, Tor traffic counters, New Identity, exit IP/country, exit-node settings, logs, autostart and Dashboard/Instance Manager UI.
+   - Added configurable Tor executable path. Tor and pluggable-transport executables are external dependencies and are not bundled.
+
+2. **Bridge management**
+   - Added bridge source fetch using the published OnionHop bridge-collector data layout, mirror fallback, local cache, built-in defaults, IPv4/IPv6 source variants where available, manual editing and clipboard Copy/Paste import/export.
+   - Added cancellable bounded-concurrency scanner, TCP/front probes, WebTunnel WebSocket validation, latency results and compact scan history.
+   - Added Smart Connect: order reachable candidates by measured latency, try each separately, and verify success only when Tor reaches 100% bootstrap.
+   - Required pluggable-transport executables are auto-detected or can be configured manually; missing required binaries fail early with a clear error.
+
+3. **Universal SOCKS and unrestricted Instance composition**
+   - Profile SOCKS Server records can reference any CoreDeck Instance by stable UUID or an external SOCKS endpoint.
+   - Xray and sing-box Chain generation, TCP tests, Real tests and Speed tests resolve the target Instance's current SOCKS port dynamically.
+   - Added dependency graph cycle/missing-target validation, upstream-first start ordering, Tor-bootstrap readiness gating, downstream-first stop behavior, and explicit failure instead of direct/system-proxy fallback.
+   - Deleting a still-referenced upstream Instance is blocked and identifies the dependent Profile Server records. Tor Instance deletion cleans its private data directory.
+   - Profile and Chain UI show the upstream Instance identity and live SOCKS port.
+
+4. **QML and documentation**
+   - All added UI is Qt Quick/QML. Tor appears as an Instance in the Dashboard and Instance Manager.
+   - Added `docs/architecture/TOR_INSTANCE_AND_UNIVERSAL_SOCKS.md` with architecture, runtime behavior, dependency rules, tests and scope boundaries.
+   - No GPL implementation code was copied from OnionHop or BridgeHop.
+
+### Verification on code commit `927376ba`
+
+| Workflow | Result |
+|---|---|
+| Linux CI | Passed — 30/30 Release and 30/30 Debug |
+| Windows CI | Passed — 30/30 Release and 30/30 Debug |
+| Linux portable | Passed — 30/30; `portable_qml_launch` passed |
+| Windows portable | Passed — 30/30; `portable_qml_launch` passed |
+
+- Linux CI run: `49256475008`
+- Windows CI run: `49256474970`
+- Linux portable run: `49256475002`
+- Windows portable run: `49256474979`
+- Linux portable artifact: https://github.com/majid1605/CoreDeck/actions/runs/49256475002/artifacts/16736625903
+- Windows portable artifact: https://github.com/majid1605/CoreDeck/actions/runs/49256474979/artifacts/16735034651
+
+### Acceptance boundary / remaining scope
+
+- CI validates the Tor config builder, ControlPort authentication/commands against a local fake control server, bridge scanner parsing, dependency graph behavior, all existing tests, portable packaging and QML startup.
+- CI does **not** run a live Tor daemon against public bridges. The user's actual Tor executable, pluggable-transport binaries, network, bridge bootstrap, exit IP and end-to-end chained traffic still need live acceptance on the target Linux machine.
+- This delivery uses Tor Classic. Arti/ArtiHop and TUN/VPN mode are not included. Tor and transport binaries are intentionally not bundled.
