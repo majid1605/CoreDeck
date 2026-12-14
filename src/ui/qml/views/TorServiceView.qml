@@ -125,7 +125,7 @@ ColumnLayout {
         }
         ActionButton {
             text: "Smart Connect"
-            enabled: view.service.running && (view.bridgeResults.some(r => r.reachable) || bridgeInput.text.trim().length > 0)
+            enabled: view.service.enabled && (view.bridgeResults.some(r => r.reachable) || bridgeInput.text.trim().length > 0)
             onClicked: {
                 const reachable = view.bridgeResults.filter(r => r.reachable)
                     .sort((a,b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0)).map(r => r.line)
@@ -238,7 +238,7 @@ ColumnLayout {
             Layout.preferredHeight: 180
             readOnly: true
             wrapMode: TextEdit.Wrap
-            text: view.service.id ? coreDeck.getInstanceLogsFromUi(view.service.id, 120) : ""
+            text: { App.logTick; App.revision; view.service.id ? coreDeck.getInstanceLogsFromUi(view.service.id, 120) : "" }
             color: Theme.textMain
             font.family: "monospace"
         }
