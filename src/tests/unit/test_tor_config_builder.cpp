@@ -1,0 +1,65 @@
+#include "core/tor_config_builder.h"
+
+#include <QtTest>
+
+using namespace coredeck;
+
+class TorConfigBuilderTest final : public QObject {
+    Q_OBJECT
+private slots:
+    void buildsIsolatedLoopbackTorConfiguration() {
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19050;
+        instance.httpPort = 19051;
+        const auto result = TorConfigBuilder().build(instance, "/tmp/coredeck/tor-data", "/tmp/coredeck/control-port");
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.torrc.contains("SocksPort 127.0.0.1:19050"));
+        QVERIFY(result.torrc.contains("HTTPTunnelPort 127.0.0.1:19051"));
+        QVERIFY(result.torrc.contains("ControlPort auto"));
+        QVERIFY(result.torrc.contains("CookieAuthentication 1"));
+        QVERIFY(result.torrc.contains("DataDirectory"));
+        QVERIFY(result.torrc.contains("UseBridges 0"));
+        QVERIFY(!result.torrc.contains("SocksPort 0.0.0.0"));
+    }
+
+    void writesBridgeAndTransportDirectives() {
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19060;
+        instance.httpPort = 19061;
+        instance.optionsJson = QStringLiteral(R"({"bridges":["obfs4 192.0.2.10:443 FINGERPRINT cert=abc"],"transportPlugins":{"obfs4":"/usr/bin/lyrebird"}})");
+        const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.torrc.contains("UseBridges 1"));
+        QVERIFY(result.torrc.contains("Bridge obfs4 192.0.2.10:443 FINGERPRINT cert=abc"));
+        QVERIFY(result.torrc.contains("ClientTransportPlugin obfs4 exec"));
+        QVERIFY(result.torrc.contains("/usr/bin/lyrebird"));
+    }
+
+    void rejectsMalformedOptionsAndUnsafeBridgeLines() {
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19070;
+        instance.httpPort = 19071;
+        instance.optionsJson = QStringLiteral(R"({"bridges":"not-an-array"})");
+        auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains("array"));
+
+        instance.optionsJson = QStringLiteral(R"({"bridges":["obfs4 192.0.2.1:443\nSocksPort 0.0.0.0:1"]})");
+        result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY(!result.ok);
+    }
+
+    void rejectsNonTorInstance() {
+        Instance instance;
+        instance.coreType = CoreType::Xray;
+        const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains("Tor Instance"));
+    }
+};
+
+QTEST_APPLESS_MAIN(TorConfigBuilderTest)
+#include "test_tor_config_builder.moc"
