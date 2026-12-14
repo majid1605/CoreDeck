@@ -24,6 +24,24 @@ QString missingExecutablePath() {
 class CoreProcessManagerTests final : public QObject {
     Q_OBJECT
 private slots:
+    void runtimeEnvironmentIncludesBundleAndTransportDirectories() {
+        QTemporaryDir bundle;
+        QVERIFY(bundle.isValid());
+        QVERIFY(QDir().mkpath(bundle.filePath(QStringLiteral("pluggable_transports"))));
+        QVERIFY(QDir().mkpath(bundle.filePath(QStringLiteral("lib"))));
+        const auto environment = CoreProcess::buildProcessEnvironment(bundle.filePath(QStringLiteral("tor")));
+#ifdef Q_OS_WIN
+        const QStringList paths = environment.value(QStringLiteral("PATH")).split(QDir::listSeparator());
+        QVERIFY(paths.contains(bundle.path()));
+        QVERIFY(paths.contains(bundle.filePath(QStringLiteral("pluggable_transports"))));
+#else
+        const QStringList paths = environment.value(QStringLiteral("LD_LIBRARY_PATH")).split(QLatin1Char(':'));
+        QVERIFY(paths.contains(bundle.path()));
+        QVERIFY(paths.contains(bundle.filePath(QStringLiteral("pluggable_transports"))));
+        QVERIFY(paths.contains(bundle.filePath(QStringLiteral("lib"))));
+#endif
+    }
+
     void rejectsNullInstanceIdentity() {
         CoreProcessManager manager;
         QVERIFY(manager.start({}, QStringLiteral("xray"), {}) == nullptr);

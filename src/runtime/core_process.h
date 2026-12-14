@@ -2,6 +2,7 @@
 #include "domain/instance.h"
 #include <QObject>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QStringList>
 namespace coredeck {
 class CoreProcess final : public QObject {
@@ -14,6 +15,7 @@ public:
     [[nodiscard]] bool isRunning() const noexcept;
     [[nodiscard]] qint64 processId() const noexcept;
     bool start(const QString& program, const QStringList& arguments, const QString& workingDirectory = {});
+    [[nodiscard]] static QProcessEnvironment buildProcessEnvironment(const QString& program);
     void stop(int gracefulTimeoutMs = 3000);
 signals:
     void stateChanged(coredeck::InstanceState state);

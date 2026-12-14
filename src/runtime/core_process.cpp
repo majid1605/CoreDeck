@@ -44,13 +44,15 @@ bool CoreProcess::start(const QString& program,const QStringList& arguments,cons
     if(program.trimmed().isEmpty()||process_.state()!=QProcess::NotRunning||(state_!=InstanceState::Stopped&&state_!=InstanceState::Failed))return false;
     stopRequested_=false;process_.setProgram(program);process_.setArguments(arguments);
     if(!workingDirectory.isEmpty())process_.setWorkingDirectory(workingDirectory);
+    process_.setProcessEnvironment(buildProcessEnvironment(program));
+    setState(InstanceState::Starting);process_.start();return true;
+}
+QProcessEnvironment CoreProcess::buildProcessEnvironment(const QString& program) {
     const QFileInfo executable(program);
     const QDir bundleDirectory = executable.absoluteDir();
     const QProcessEnvironment inherited = QProcessEnvironment::systemEnvironment();
     QProcessEnvironment environment = inherited;
 #ifdef Q_OS_WIN
-    // The Tor Expert Bundle keeps its DLLs beside tor.exe while PT clients live
-    // in the transports subdirectory. Propagate both locations to child PTs.
     QStringList runtimePaths{bundleDirectory.absolutePath()};
     for (const QString& name : {QStringLiteral("pluggable_transports"), QStringLiteral("transports")}) {
         const QString transportDirectory = bundleDirectory.filePath(name);
@@ -60,9 +62,6 @@ bool CoreProcess::start(const QString& program,const QStringList& arguments,cons
     if (!existing.isEmpty()) runtimePaths.append(existing.split(QDir::listSeparator(), Qt::SkipEmptyParts));
     environment.insert(QStringLiteral("PATH"), runtimePaths.join(QDir::listSeparator()));
 #else
-    // Tor Expert Bundles ship private shared libraries beside the executable.
-    // Prefer those libraries over incompatible system copies (notably libevent),
-    // while preserving the user's existing loader search path.
     QStringList libraryPaths;
     for (const QString& relative : {QStringLiteral("."), QStringLiteral("lib"),
                                     QStringLiteral("lib64"), QStringLiteral("lib/x86_64-linux-gnu"),
@@ -77,8 +76,7 @@ bool CoreProcess::start(const QString& program,const QStringList& arguments,cons
     if (!libraryPaths.isEmpty())
         environment.insert(QStringLiteral("LD_LIBRARY_PATH"), libraryPaths.join(QLatin1Char(':')));
 #endif
-    process_.setProcessEnvironment(environment);
-    setState(InstanceState::Starting);process_.start();return true;
+    return environment;
 }
 void CoreProcess::stop(int gracefulTimeoutMs){
     if(process_.state()==QProcess::NotRunning)return;
