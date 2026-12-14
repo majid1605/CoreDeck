@@ -6,6 +6,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QStandardPaths>
+#include <QHash>
+#include <QSet>
 
 namespace coredeck {
 namespace {
@@ -65,7 +68,7 @@ TorConfigBuildResult TorConfigBuilder::build(
     const Instance& instance, const QString& dataDirectory, const QString& controlPortFile) const {
     if (instance.coreType != CoreType::Tor)
         return {false, {}, QStringLiteral("Tor configuration can only be built for a Tor Instance.")};
-    if (instance.socksPort == 0 || instance.socksPort > 65535 || instance.httpPort == 0)
+    if (instance.socksPort == 0 || instance.httpPort == 0)
         return {false, {}, QStringLiteral("Tor SOCKS/HTTP ports are invalid.")};
     if (dataDirectory.trimmed().isEmpty() || controlPortFile.trimmed().isEmpty())
         return {false, {}, QStringLiteral("Tor data and control-port paths are required.")};
@@ -101,11 +104,39 @@ TorConfigBuildResult TorConfigBuilder::build(
     };
 
     const QJsonObject plugins = options.value(QStringLiteral("transportPlugins")).toObject();
+    const QHash<QString, QStringList> executableCandidates{
+        {QStringLiteral("obfs4"), {QStringLiteral("obfs4proxy"), QStringLiteral("lyrebird")}},
+        {QStringLiteral("snowflake"), {QStringLiteral("snowflake-client")}},
+        {QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client")}},
+        {QStringLiteral("meek_lite"), {QStringLiteral("meek-client")}},
+        {QStringLiteral("conjure"), {QStringLiteral("conjure-client")}},
+        {QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}}
+    };
+    QStringList warnings;
+    QSet<QString> requiredTransports;
+    for (const QString& bridge : bridges) {
+        const QString transport = bridge.section(QLatin1Char(' '), 0, 0).toLower();
+        if (executableCandidates.contains(transport)) requiredTransports.insert(transport);
+    }
     for (const QString& transport : transports) {
-        const QString executable = plugins.value(transport).toString().trimmed();
-        if (executable.isEmpty()) continue;
+        QString executable = plugins.value(transport).toString().trimmed();
+        if (executable.isEmpty()) {
+            for (const QString& candidate : executableCandidates.value(transport)) {
+                executable = QStandardPaths::findExecutable(candidate);
+                if (!executable.isEmpty()) break;
+            }
+        } else if (!QFileInfo::exists(executable) || !QFileInfo(executable).isExecutable()) {
+            return {false, {}, QStringLiteral("Configured %1 transport executable does not exist or is not executable: %2")
+                .arg(transport, executable), {}};
+        }
+        if (executable.isEmpty()) {
+            if (requiredTransports.contains(transport))
+                warnings.append(QStringLiteral("Bridge transport %1 has no detected executable. Install its pluggable transport or set its path in Tor settings.")
+                    .arg(transport));
+            continue;
+        }
         if (!safeDirectiveValue(executable))
-            return {false, {}, QStringLiteral("Transport executable path contains an invalid line break.")};
+            return {false, {}, QStringLiteral("Transport executable path contains an invalid line break."), {}};
         lines.append(QStringLiteral("ClientTransportPlugin %1 exec %2")
             .arg(transport, torPath(executable)));
     }
@@ -127,7 +158,7 @@ TorConfigBuildResult TorConfigBuilder::build(
     if (options.value(QStringLiteral("strictNodes")).toBool())
         lines.append(QStringLiteral("StrictNodes 1"));
 
-    return {true, lines.join(QLatin1Char('\n')) + QLatin1Char('\n'), {}};
+    return {true, lines.join(QLatin1Char('\n')) + QLatin1Char('\n'), {}, warnings};
 }
 
 } // namespace coredeck
