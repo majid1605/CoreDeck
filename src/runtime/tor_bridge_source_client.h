@@ -24,6 +24,8 @@ signals:
 private:
     void requestMirror();
     void finishWithCacheOrError(const QString& reason);
+    void fetchNextAggregate();
+    [[nodiscard]] static QStringList builtInLines(const QString& transport);
     [[nodiscard]] QString fileName() const;
     [[nodiscard]] QString cachePath() const;
     [[nodiscard]] static QStringList parseLines(const QByteArray& data);
@@ -35,6 +37,10 @@ private:
     QString ipVersion_;
     int mirrorIndex_{0};
     bool cancelled_{false};
+    bool aggregateMode_{false};
+    QStringList aggregateQueue_;
+    QStringList aggregateLines_;
+    QStringList aggregateSources_;
 };
 
 } // namespace coredeck
