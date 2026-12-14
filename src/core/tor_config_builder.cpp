@@ -116,7 +116,8 @@ TorConfigBuildResult TorConfigBuilder::build(
     QStringList warnings;
     QSet<QString> requiredTransports;
     for (const QString& bridge : bridges) {
-        const QString transport = bridge.section(QLatin1Char(' '), 0, 0).toLower();
+        QString transport = bridge.section(QLatin1Char(' '), 0, 0).toLower();
+        if (transport == QStringLiteral("meek-azure")) transport = QStringLiteral("meek_lite");
         if (executableCandidates.contains(transport)) requiredTransports.insert(transport);
     }
     const bool transportSelectionConfigured = options.contains(QStringLiteral("enabledTransports"));
