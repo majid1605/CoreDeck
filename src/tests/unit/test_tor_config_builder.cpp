@@ -65,5 +65,5 @@ private slots:
     }
 };
 
-QTEST_APPLESS_MAIN(TorConfigBuilderTest)
+QTEST_GUILESS_MAIN(TorConfigBuilderTest)
 #include "test_tor_config_builder.moc"
