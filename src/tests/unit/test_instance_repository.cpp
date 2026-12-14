@@ -14,6 +14,36 @@ private slots:
     void createsDatabaseAndPersistsInstance(){QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("coredeck.sqlite"));QUuid id,profileId,serverId;QList<QUuid> chainIds;bool autoStart=false;{
         InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Instance x;x.name=QStringLiteral("Default");x.socksPort=12080;x.httpPort=12081;x.profileId=profileId=QUuid::createUuid();x.serverId=serverId=QUuid::createUuid();chainIds={QUuid::createUuid(),QUuid::createUuid()};x.chainServerIds=chainIds;x.autoStart=autoStart=true;id=x.id;QVERIFY2(r.save(x),qPrintable(r.lastError()));QCOMPARE(r.all().size(),1);const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->name,QStringLiteral("Default"));QCOMPARE(loaded->coreType,CoreType::Xray);QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);}
         {InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->socksPort,quint16(12080));QCOMPARE(loaded->httpPort,quint16(12081));QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);QCOMPARE(loaded->chainServerIds,chainIds);QCOMPARE(loaded->autoStart,autoStart);QCOMPARE(loaded->dnsJson,QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})"));QCOMPARE(loaded->routingRulesJson,QStringLiteral("[]"));}}
+    void persistsTorEngineAndIndependentPortsAcrossRepositoryRestart() {
+        QTemporaryDir directory; QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("tor-instance-persistence.sqlite"));
+        const QUuid firstId = QUuid::createUuid();
+        const QUuid secondId = QUuid::createUuid();
+        {
+            InstanceRepository repository(path);
+            QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+            Instance first; first.id = firstId; first.name = QStringLiteral("Tor Primary");
+            first.coreType = CoreType::Tor; first.socksPort = 19050; first.httpPort = 19051;
+            first.optionsJson = QStringLiteral(R"({"bridges":["obfs4 192.0.2.1:443 FINGERPRINT cert=abc"]})");
+            QVERIFY2(repository.save(first), qPrintable(repository.lastError()));
+            Instance second; second.id = secondId; second.name = QStringLiteral("Tor Secondary");
+            second.coreType = CoreType::Tor; second.socksPort = 19060; second.httpPort = 19061;
+            QVERIFY2(repository.save(second), qPrintable(repository.lastError()));
+        }
+        {
+            InstanceRepository repository(path);
+            QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+            const auto first = repository.find(firstId);
+            const auto second = repository.find(secondId);
+            QVERIFY(first.has_value()); QVERIFY(second.has_value());
+            QCOMPARE(first->coreType, CoreType::Tor);
+            QCOMPARE(second->coreType, CoreType::Tor);
+            QCOMPARE(first->socksPort, quint16(19050));
+            QCOMPARE(second->socksPort, quint16(19060));
+            QVERIFY(first->optionsJson.contains(QStringLiteral("obfs4")));
+        }
+    }
+
     void persistsStableSelectedServerIdAcrossRepositoryRestart() {
         QTemporaryDir directory; QVERIFY(directory.isValid());
         const QString path = directory.filePath(QStringLiteral("selected-server-restart.sqlite"));
