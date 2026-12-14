@@ -176,9 +176,11 @@ private slots:
         Socks5Relay exitProxy;
         QVERIFY(entryProxy.listen());
         QVERIFY(exitProxy.listen());
+        qInfo() << "CHAIN-TEST: mock SOCKS proxies listening";
 
         QTcpServer targetServer;
         QVERIFY(targetServer.listen(QHostAddress::LocalHost, 0));
+        qInfo() << "CHAIN-TEST: HTTP target listening";
         connect(&targetServer, &QTcpServer::newConnection, &targetServer, [&targetServer] {
             while (targetServer.hasPendingConnections()) {
                 QTcpSocket* socket = targetServer.nextPendingConnection();
@@ -208,6 +210,7 @@ private slots:
             }
         }
         QVERIFY(socksPort != 0);
+        qInfo() << "CHAIN-TEST: selected local ports" << socksPort;
 
         Instance instance;
         instance.id = QUuid::createUuid();
@@ -237,6 +240,7 @@ private slots:
 
         const auto built = XrayConfigBuilder().build(instance, QList<Server>{entry, exit});
         QVERIFY2(built.ok, qPrintable(built.error));
+        qInfo() << "CHAIN-TEST: generated config";
 
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
@@ -251,6 +255,7 @@ private slots:
         xray.setProcessChannelMode(QProcess::MergedChannels);
         xray.start(executable, {QStringLiteral("run"), QStringLiteral("-c"), configPath});
         QVERIFY2(xray.waitForStarted(5000), qPrintable(xray.errorString()));
+        qInfo() << "CHAIN-TEST: Xray process started";
         const bool listening = waitForListener(instance.socksPort);
         if (!listening) {
             const QString output = QString::fromUtf8(xray.readAll());
@@ -259,17 +264,20 @@ private slots:
             QFAIL(qPrintable(QStringLiteral("Xray did not open its SOCKS inbound: %1").arg(output)));
         }
 
+        qInfo() << "CHAIN-TEST: Xray inbound listening";
         QNetworkAccessManager manager;
         QNetworkProxy localProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), instance.socksPort);
         localProxy.setCapabilities(QNetworkProxy::TunnelingCapability | QNetworkProxy::HostNameLookupCapability);
         manager.setProxy(localProxy);
         QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/chain-check").arg(targetServer.serverPort())));
         request.setTransferTimeout(10000);
+        qInfo() << "CHAIN-TEST: sending HTTP request through SOCKS inbound";
         QNetworkReply* reply = manager.get(request);
         QTRY_VERIFY_WITH_TIMEOUT(reply->isFinished(), 12000);
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QByteArray body = reply->readAll();
         const QString networkError = reply->errorString();
+        qInfo() << "CHAIN-TEST: HTTP request finished" << status << networkError;
         reply->deleteLater();
 
         xray.terminate();
@@ -278,6 +286,7 @@ private slots:
             xray.waitForFinished(3000);
         }
 
+        qInfo() << "CHAIN-TEST: checking hop destinations" << entryProxy.destinations() << exitProxy.destinations();
         QVERIFY2(status == 200, qPrintable(QStringLiteral("HTTP through Xray chain failed (%1): %2")
             .arg(status).arg(networkError)));
         QCOMPARE(body, QByteArray("COREDECK_CHAIN_OK"));
