@@ -2882,7 +2882,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         emit operationCompleted(false, QStringLiteral("Instance not found"));
         return;
     }
-    const Instance instance = instanceOpt.value();
+    Instance instance = instanceOpt.value();
 
     // Resolve every managed Instance SOCKS reference in the selected Profile/Chain.
     // The dependency graph is checked before any process is started, so cycles and
