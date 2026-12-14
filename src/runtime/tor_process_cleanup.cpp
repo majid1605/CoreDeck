@@ -1,6 +1,7 @@
 #include "runtime/tor_process_cleanup.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QSet>
 #include <QThread>
@@ -24,11 +25,6 @@ QString normalizedPath(const QString& path) {
     const QFileInfo info(path);
     const QString canonical = info.canonicalFilePath();
     return QDir::cleanPath(canonical.isEmpty() ? info.absoluteFilePath() : canonical);
-}
-
-bool hasWhitespace(const QString& value) {
-    for (const QChar ch : value) if (ch.isSpace()) return true;
-    return false;
 }
 
 } // namespace
@@ -61,7 +57,7 @@ QStringList TorProcessCleanup::terminateMatchingExecutables(
                                          FALSE, entry.th32ProcessID);
             if (!process) continue;
             wchar_t imagePath[32768]{};
-            DWORD length = static_cast<DWORD>(std::size(imagePath));
+            DWORD length = 32768;
             const bool queried = QueryFullProcessImageNameW(process, 0, imagePath, &length);
             const QString image = queried ? normalizedPath(QString::fromWCharArray(imagePath, static_cast<int>(length))) : QString();
             if (!image.isEmpty() && targets.contains(image.toCaseFolded())) {

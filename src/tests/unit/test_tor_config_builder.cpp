@@ -5,6 +5,10 @@
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+#include <QTemporaryDir>
 
 using namespace coredeck;
 
@@ -40,7 +44,9 @@ private slots:
         const QString executable = QDir::fromNativeSeparators(QCoreApplication::applicationFilePath());
         QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec ") + executable));
         QVERIFY(!result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec \"")));
-        QVERIFY(result.torrc.contains(executable));
+        QString normalizedExecutable = executable;
+        normalizedExecutable.replace(QLatin1Char('\\'), QLatin1Char('/'));
+        QVERIFY(result.torrc.contains(normalizedExecutable));
     }
 
     void normalizesWhitespaceInTransportExecutablePaths() {
@@ -77,7 +83,9 @@ private slots:
         QVERIFY2(result.ok, qPrintable(result.error));
         QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec ") + token));
         QVERIFY(!result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec \"")));
-        QVERIFY(result.torrc.contains(QStringLiteral("DataDirectory \"") + QDir::fromNativeSeparators(dataDirectory)));
+        QString normalizedDataDirectory = dataDirectory;
+        normalizedDataDirectory.replace(QLatin1Char('\\'), QLatin1Char('/'));
+        QVERIFY(result.torrc.contains(QStringLiteral("DataDirectory \"") + normalizedDataDirectory));
     }
 
     void honorsEnabledTransportSelection() {

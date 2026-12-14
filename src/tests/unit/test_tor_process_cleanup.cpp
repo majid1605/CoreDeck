@@ -1,5 +1,6 @@
 #include "runtime/tor_process_cleanup.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QProcess>

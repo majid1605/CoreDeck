@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QCryptographicHash>
 #include <QJsonArray>
+#include <algorithm>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
