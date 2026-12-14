@@ -3153,18 +3153,20 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     if (instance.coreType == CoreType::Tor) {
         QJsonParseError torOptionsError;
         const QJsonDocument torOptionsDocument = QJsonDocument::fromJson(instance.optionsJson.toUtf8(), &torOptionsError);
-        const QString configuredTorExecutable = torOptionsError.error == QJsonParseError::NoError
-            ? torOptionsDocument.object().value(QStringLiteral("torExecutable")).toString().trimmed() : QString();
+        if (torOptionsError.error != QJsonParseError::NoError || !torOptionsDocument.isObject()) {
+            emit operationCompleted(false, QStringLiteral("Saved Tor service options are invalid JSON."));
+            return;
+        }
         const QString managedTorExecutable = getManagedCorePath(2);
-        const QString torExecutable = configuredTorExecutable.isEmpty()
-            ? (QFileInfo(managedTorExecutable).isExecutable() ? managedTorExecutable : QStandardPaths::findExecutable(QStringLiteral("tor")))
-            : configuredTorExecutable;
+        const QString torExecutable = managedTorExecutable;
         if (torExecutable.isEmpty() || !QFileInfo::exists(torExecutable) || !QFileInfo(torExecutable).isExecutable()) {
             emit operationCompleted(false, QStringLiteral("Tor executable not found or not executable. Install Tor or set its executable path in Tor settings."));
             return;
         }
         QJsonObject managedTorOptions = torOptionsDocument.object();
-        QJsonObject managedTransportPlugins = managedTorOptions.value(QStringLiteral("transportPlugins")).toObject();
+        // Never reuse transport executable paths serialized by older CoreDeck
+        // versions. Those may point outside the imported, self-contained bundle.
+        QJsonObject managedTransportPlugins;
         const QString managedTransportDirectory = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/transports"));
         const QDir torBundleDirectory = QFileInfo(torExecutable).absoluteDir();
         const QDir torTransportDirectory = torBundleDirectory.filePath(QStringLiteral("pluggable_transports"));
@@ -3218,8 +3220,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             QStringList{QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"),
                         QStringLiteral("meek_lite"), QStringLiteral("conjure"), QStringLiteral("dnstt")}).toStringList();
         managedTorOptions.insert(QStringLiteral("enabledTransports"), QJsonArray::fromStringList(enabledTransports));
-        if (configuredTorExecutable.isEmpty() && QFileInfo(managedTorExecutable).isExecutable())
-            managedTorOptions.insert(QStringLiteral("torExecutable"), managedTorExecutable);
+        managedTorOptions.remove(QStringLiteral("torExecutable"));
         instance.optionsJson = QJsonDocument(managedTorOptions).toJson(QJsonDocument::Compact);
         const QString instanceDirectory = StoragePaths::torServiceDirectory();
         const QString torDataDirectory = QDir(instanceDirectory).filePath(QStringLiteral("tor-data"));
@@ -5955,6 +5956,24 @@ void ApplicationController::importTorBundleFromUi(const QUrl& folderUrl) {
     }
 
     settings_->remove(QStringLiteral("cores/torPath"));
+    settings_->remove(QStringLiteral("cores/torRuntimeOptions"));
+    if (torServiceRepository_) {
+        auto service = torServiceRepository_->load();
+        if (service) {
+            QJsonParseError savedOptionsError;
+            QJsonDocument savedOptions = QJsonDocument::fromJson(service->optionsJson.toUtf8(), &savedOptionsError);
+            QJsonObject cleanOptions = savedOptionsError.error == QJsonParseError::NoError && savedOptions.isObject()
+                ? savedOptions.object() : QJsonObject{};
+            cleanOptions.remove(QStringLiteral("torExecutable"));
+            cleanOptions.remove(QStringLiteral("transportPlugins"));
+            service->optionsJson = QString::fromUtf8(QJsonDocument(cleanOptions).toJson(QJsonDocument::Compact));
+            if (!torServiceRepository_->save(*service)) {
+                emit operationCompleted(false, QStringLiteral("Tor bundle imported, but legacy service settings could not be reset: %1")
+                    .arg(torServiceRepository_->lastError()));
+                return;
+            }
+        }
+    }
     // A previous manual transport selection must never override the imported
     // bundle. Resolve all managed transports from the same private Tor tree.
     for (const QString& key : {
