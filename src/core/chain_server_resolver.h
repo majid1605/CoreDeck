@@ -73,7 +73,9 @@ struct ChainServerResolution {
 
         visiting.insert(server.id);
         QJsonParseError parseError;
-        const QJsonDocument settings = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
+        const QByteArray settingsBytes = server.settingsJson.trimmed().isEmpty()
+            ? QByteArrayLiteral("{}") : server.settingsJson.toUtf8();
+        const QJsonDocument settings = QJsonDocument::fromJson(settingsBytes, &parseError);
         if (parseError.error != QJsonParseError::NoError || !settings.isObject()) {
             visiting.remove(server.id);
             error = QStringLiteral("%1 has invalid protocol settings JSON.").arg(relation);

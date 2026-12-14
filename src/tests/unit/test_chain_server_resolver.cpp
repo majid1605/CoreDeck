@@ -203,6 +203,17 @@ private slots:
         QVERIFY(!resolveChainServers({first, target}, target).ok());
     }
 
+    void resolvesLegacyServerWithEmptySettingsJson() {
+        const QUuid profileId = QUuid::createUuid();
+        Server server = node(profileId, QByteArray("legacy-empty-settings"), QStringLiteral("Legacy"));
+        server.settingsJson.clear();
+
+        const auto result = resolveChainServers({server}, server);
+        QVERIFY2(result.ok(), qPrintable(result.error));
+        QCOMPARE(result.servers.size(), 1);
+        QCOMPARE(result.servers.first().id, server.id);
+    }
+
     void resolvesImportedOutboundDependenciesWhenSelectingTheOutboundDirectly() {
         const QUuid profileId = QUuid::createUuid();
         const Server entry = node(profileId, QByteArray("imported-entry"), QStringLiteral("Imported entry"));
