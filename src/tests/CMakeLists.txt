@@ -131,6 +131,10 @@ qt_add_executable(test_instance_dependency_graph unit/test_instance_dependency_g
 target_link_libraries(test_instance_dependency_graph PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME instance_dependency_graph COMMAND test_instance_dependency_graph)
 
+qt_add_executable(test_tor_control_client unit/test_tor_control_client.cpp)
+target_link_libraries(test_tor_control_client PRIVATE coredeck_domain Qt6::Test Qt6::Network)
+add_test(NAME tor_control_client COMMAND test_tor_control_client)
+
 # Fixtures and helper executables
 add_executable(coredeck_process_fixture fixtures/process_fixture.cpp)
 target_link_libraries(coredeck_process_fixture PRIVATE Qt6::Core)
