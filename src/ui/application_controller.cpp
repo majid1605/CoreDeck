@@ -2261,6 +2261,11 @@ void ApplicationController::installCore(int coreType) {
     else
         error = QStringLiteral("Unsupported core type.");
     if (success) {
+        if (coreType == 2) {
+            settings_->setValue(QStringLiteral("cores/torInstalledVersion"), installedVersion);
+            settings_->setValue(QStringLiteral("cores/torVersion"), installedVersion);
+            settings_->sync();
+        }
         emit operationCompleted(true, QStringLiteral("Core/dependencies installed: %1").arg(installedVersion));
         emitUiDataChanged();
     } else {
@@ -2287,6 +2292,11 @@ QVariantMap ApplicationController::getCoreStatus() const {
     status["xrayPath"] = xrayPath;
     status["singBoxPath"] = singBoxPath;
     status["torPath"] = torPath;
+    status["torVersion"] = settings_->value(QStringLiteral("cores/torVersion"),
+        settings_->value(QStringLiteral("cores/torInstalledVersion"), QStringLiteral("Unknown"))).toString();
+    status["lyrebirdVersion"] = settings_->value(QStringLiteral("cores/torTransportVersions/lyrebird"), QString()).toString();
+    status["conjureVersion"] = settings_->value(QStringLiteral("cores/torTransportVersions/conjure"), QString()).toString();
+    status["dnsttVersion"] = settings_->value(QStringLiteral("cores/torTransportVersions/dnstt"), QString()).toString();
     QVariantMap torTransports;
     const QString configuredTorPath = getManagedCorePath(2);
     const QDir torBundleDirectory = QFileInfo(configuredTorPath).absoluteDir();
@@ -5846,6 +5856,41 @@ void ApplicationController::importTorBundleFromUi(const QUrl& folderUrl) {
         return;
     }
 
+    auto probeTransportVersion = [&](const QString& executable) {
+        if (!QFileInfo(executable).isFile()) return QString();
+        QProcess probe;
+        probe.setProgram(executable);
+        probe.setArguments({QStringLiteral("--version")});
+        probe.setWorkingDirectory(stagingPath);
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+#ifndef Q_OS_WIN
+        QStringList loaderPaths{stagingPath};
+        const QString oldLoaderPath = environment.value(QStringLiteral("LD_LIBRARY_PATH"));
+        if (!oldLoaderPath.isEmpty()) loaderPaths.append(oldLoaderPath.split(QLatin1Char(':'), Qt::SkipEmptyParts));
+        environment.insert(QStringLiteral("LD_LIBRARY_PATH"), loaderPaths.join(QLatin1Char(':')));
+#endif
+        probe.setProcessEnvironment(environment);
+        probe.start();
+        if (!probe.waitForStarted(1500)) return QString();
+        if (!probe.waitForFinished(2000)) {
+            probe.kill();
+            probe.waitForFinished(500);
+            return QString();
+        }
+        QString output = QString::fromUtf8(probe.readAllStandardOutput()).trimmed();
+        if (output.isEmpty()) output = QString::fromUtf8(probe.readAllStandardError()).trimmed();
+        return output.section(QLatin1Char('\n'), 0, 0).trimmed();
+    };
+#ifdef Q_OS_WIN
+    const QString transportSuffix = QStringLiteral(".exe");
+#else
+    const QString transportSuffix;
+#endif
+    const QString stagedTransportDir = QDir(stagingPath).filePath(QStringLiteral("pluggable_transports"));
+    const QString lyrebirdVersion = probeTransportVersion(QDir(stagedTransportDir).filePath(QStringLiteral("lyrebird") + transportSuffix));
+    const QString conjureVersion = probeTransportVersion(QDir(stagedTransportDir).filePath(QStringLiteral("conjure-client") + transportSuffix));
+    const QString dnsttVersion = probeTransportVersion(QDir(stagedTransportDir).filePath(QStringLiteral("dnstt-client") + transportSuffix));
+
     const QString backupPath = QDir(coresRoot).filePath(QStringLiteral("tor-import-previous"));
     if (QDir(backupPath).exists() && !QDir(backupPath).removeRecursively()) {
         QDir(stagingPath).removeRecursively();
@@ -5865,6 +5910,18 @@ void ApplicationController::importTorBundleFromUi(const QUrl& folderUrl) {
     }
 
     settings_->remove(QStringLiteral("cores/torPath"));
+    // A previous manual transport selection must never override the imported
+    // bundle. Resolve all managed transports from the same private Tor tree.
+    for (const QString& key : {
+             QStringLiteral("lyrebird"), QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+             QStringLiteral("webtunnel"), QStringLiteral("meek_lite"),
+             QStringLiteral("conjure"), QStringLiteral("dnstt")}) {
+        settings_->remove(QStringLiteral("cores/torTransportPaths/") + key);
+    }
+    settings_->setValue(QStringLiteral("cores/torVersion"), versionOutput.section(QLatin1Char('\n'), 0, 0).trimmed());
+    settings_->setValue(QStringLiteral("cores/torTransportVersions/lyrebird"), lyrebirdVersion);
+    settings_->setValue(QStringLiteral("cores/torTransportVersions/conjure"), conjureVersion);
+    settings_->setValue(QStringLiteral("cores/torTransportVersions/dnstt"), dnsttVersion);
     settings_->sync();
     if (torServiceRepository_) {
         auto service = torServiceRepository_->load();
@@ -5885,6 +5942,10 @@ void ApplicationController::importTorBundleFromUi(const QUrl& folderUrl) {
 
 void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fileUrl) {
     if (coreType < 0 || coreType > 2) { emit operationCompleted(false, QStringLiteral("Unsupported core type")); return; }
+    if (coreType == 2) {
+        emit operationCompleted(false, QStringLiteral("Tor must be imported as a complete Expert Bundle from Core Manager; selecting only its executable is disabled."));
+        return;
+    }
     const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
     const QFileInfo binary(path);
     if (!binary.exists() || !binary.isFile()) { emit operationCompleted(false, QStringLiteral("Selected core binary does not exist")); return; }
