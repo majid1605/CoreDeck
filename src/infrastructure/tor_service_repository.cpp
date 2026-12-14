@@ -39,7 +39,7 @@ bool TorServiceRepository::initializeSchema() {
     return true;
 }
 
-std::optional<Instance> TorServiceRepository::load() const {
+std::optional<TorService> TorServiceRepository::load() const {
     QSqlQuery query(database_);
     if (!query.exec(QStringLiteral(
         "SELECT id,socks_port,http_port,auto_start,options_json FROM tor_service WHERE singleton=1"))) {
@@ -47,17 +47,12 @@ std::optional<Instance> TorServiceRepository::load() const {
         return std::nullopt;
     }
     if (!query.next()) return std::nullopt;
-    Instance service;
+    TorService service;
     service.id = QUuid(query.value(0).toString());
-    service.name = QStringLiteral("Tor Service");
-    service.coreType = CoreType::Tor;
     service.socksPort = static_cast<quint16>(query.value(1).toUInt());
     service.httpPort = static_cast<quint16>(query.value(2).toUInt());
     service.autoStart = query.value(3).toBool();
     service.optionsJson = query.value(4).toString();
-    service.profileId = {};
-    service.serverId = {};
-    service.state = InstanceState::Stopped;
     if (service.id.isNull()) {
         lastError_ = QStringLiteral("Stored Tor service identifier is invalid.");
         return std::nullopt;
@@ -65,13 +60,12 @@ std::optional<Instance> TorServiceRepository::load() const {
     return service;
 }
 
-bool TorServiceRepository::save(const Instance& service) {
-    if (!database_.isOpen() || service.id.isNull() || service.coreType != CoreType::Tor
+bool TorServiceRepository::save(const TorService& service) {
+    if (!database_.isOpen() || service.id.isNull()
         || service.socksPort == 0 || service.socksPort > 45535 || service.httpPort == 0
         || service.httpPort > 65535 || service.socksPort == service.httpPort
-        || static_cast<quint32>(service.socksPort) + 20000 == service.httpPort
-        || !service.profileId.isNull() || !service.serverId.isNull()) {
-        lastError_ = QStringLiteral("Invalid Tor service identity, ports, or Instance-only references.");
+        || static_cast<quint32>(service.socksPort) + 20000 == service.httpPort) {
+        lastError_ = QStringLiteral("Invalid Tor service identity or proxy ports.");
         return false;
     }
     QSqlQuery query(database_);
