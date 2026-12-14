@@ -1,13 +1,13 @@
 #pragma once
 
 #include <QObject>
+#include <QHash>
 #include <QQueue>
-#include <QTimer>
 #include <QStringList>
-#include <QVariantList>
 #include <QVariantMap>
 
 class QSslSocket;
+class QTimer;
 
 namespace coredeck {
 
@@ -39,13 +39,12 @@ private:
 
     [[nodiscard]] static bool parseBridge(const QString& line, Probe* probe, QString* error);
     void startNext();
-    void completeCurrent(bool reachable, const QString& status);
+    void completeProbe(QSslSocket* socket, bool reachable, const QString& status);
 
     QQueue<Probe> pending_;
-    QSslSocket* socket_{nullptr};
-    QTimer timeout_;
-    Probe current_;
-    QByteArray responseBuffer_;
+    QHash<QSslSocket*, Probe> activeProbes_;
+    QHash<QSslSocket*, QTimer*> timeouts_;
+    QHash<QSslSocket*, QByteArray> responseBuffers_;
     int total_{0};
     int completed_{0};
     int reachable_{0};
