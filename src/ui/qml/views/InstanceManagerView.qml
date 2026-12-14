@@ -19,6 +19,7 @@ RowLayout {
     property string bridgeSourceCategory: "Tested & Active"
     property string bridgeSourceIpVersion: "IPv4"
     property string torIdentityStatus: ""
+    property var bridgeScanHistory: []
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -35,7 +36,7 @@ RowLayout {
         dns.text = JSON.stringify(JSON.parse(i.dns || "{}"), null, 2)
         try { opt = JSON.parse(i.options) } catch (e) { opt = {} }
         torBridges.text = (opt.bridges || []).join("\n")
-        bridgeResults = []; bridgeScanStatus = "Not scanned"
+        bridgeResults = []; bridgeScanHistory = opt.bridgeScanHistory || []; bridgeScanStatus = "Not scanned"
     }
     function apply() {
         const i = App.getActiveInstance()
@@ -61,7 +62,16 @@ RowLayout {
         target: coreDeck
         function onTorBridgeResult(result) { view.bridgeResults = view.bridgeResults.concat([result]) }
         function onTorBridgeScanProgress(completed, total) { view.bridgeScanStatus = "Scanned " + completed + " / " + total }
-        function onTorBridgeScanFinished(reachable, total, cancelled) { view.bridgeScanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " TCP reachable" }
+        function onTorBridgeScanFinished(reachable, total, cancelled) {
+            view.bridgeScanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " TCP reachable"
+            const next = Object.assign({}, view.opt)
+            const history = (next.bridgeScanHistory || []).slice()
+            history.push({ at: Date.now(), reachable: reachable, total: total, results: view.bridgeResults.slice(-100) })
+            next.bridgeScanHistory = history.slice(-10)
+            next.bridges = torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length)
+            view.opt = next
+            coreDeck.saveOptionsFromUi(view.inst.id, JSON.stringify(next))
+        }
         function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
         function onTorIdentityFinished(instanceId, success, message) { if (instanceId === view.inst.id) view.torIdentityStatus = message }
         function onTorBridgeSourceFetched(lines, source, error) {
@@ -252,6 +262,8 @@ RowLayout {
             RowLayout {
                 ActionButton { text: "Scan Bridge Reachability"; onClicked: { view.bridgeResults = []; view.bridgeScanStatus = "Scanning…"; coreDeck.scanTorBridges(torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length)) } }
                 ActionButton { text: "Cancel Scan"; onClicked: coreDeck.cancelTorBridgeScan() }
+                ActionButton { text: "Copy"; onClicked: coreDeck.setClipboardTextFromUi(torBridges.text) }
+                ActionButton { text: "Paste"; onClicked: torBridges.text = coreDeck.clipboardTextFromUi() }
                 Text { text: view.bridgeScanStatus; color: Theme.textMuted; Layout.fillWidth: true }
             }
             Repeater {
