@@ -1083,8 +1083,7 @@ void ApplicationController::removeServer(const QString& profileId, const QString
 }
 
 void ApplicationController::importServers(const QString& profileId, const QString& shareLinks) {
-    QStringList links = shareLinks.split('
-', Qt::SkipEmptyParts);
+    QStringList links = shareLinks.split('\n', Qt::SkipEmptyParts);
     int imported = 0;
 
     QUuid profileUuid(profileId);
@@ -2058,8 +2057,7 @@ static QString readLastLinesFromFile(const QString& filePath, int maxLines) {
             lines.removeFirst();
         }
     }
-    return lines.join("
-");
+    return lines.join("\n");
 }
 
 QString ApplicationController::getInstanceLogs(const QUuid& instanceId, int maxLines) const {
@@ -2166,9 +2164,7 @@ static void appendCoreLog(const QUuid& instanceId, const QString& message) {
     QFile file(dir + QStringLiteral("/core.log"));
     if (file.size() > 2 * 1024 * 1024) file.remove();
     if (file.open(QIODevice::WriteOnly | QIODevice::Append))
-        file.write(message.endsWith('
-') ? message.toUtf8() : message.toUtf8() + '
-');
+        file.write(message.endsWith('\n') ? message.toUtf8() : message.toUtf8() + '\n');
 }
 
 void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QString& rawMessage) {
