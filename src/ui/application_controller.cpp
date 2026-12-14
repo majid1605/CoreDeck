@@ -2230,13 +2230,17 @@ static QString readLastLinesFromFile(const QString& filePath, int maxLines) {
 }
 
 QString ApplicationController::getInstanceLogs(const QUuid& instanceId, int maxLines) const {
-    QString logPath = StoragePaths::instanceDirectory(instanceId) + "/logs/core.log";
-    return readLastLinesFromFile(logPath, maxLines);
+    const auto service = torServiceRepository_ ? torServiceRepository_->load() : std::nullopt;
+    const QString base = service && service->id == instanceId
+        ? StoragePaths::torServiceDirectory() : StoragePaths::instanceDirectory(instanceId);
+    return readLastLinesFromFile(base + "/logs/core.log", maxLines);
 }
 
 QString ApplicationController::getAccessLogs(const QUuid& instanceId, int maxLines) const {
-    QString logPath = StoragePaths::instanceDirectory(instanceId) + "/logs/access.log";
-    return readLastLinesFromFile(logPath, maxLines);
+    const auto service = torServiceRepository_ ? torServiceRepository_->load() : std::nullopt;
+    const QString base = service && service->id == instanceId
+        ? StoragePaths::torServiceDirectory() : StoragePaths::instanceDirectory(instanceId);
+    return readLastLinesFromFile(base + "/logs/access.log", maxLines);
 }
 
 QString ApplicationController::getAppLogs(int maxLines) const {
