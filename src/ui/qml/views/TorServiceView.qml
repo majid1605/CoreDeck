@@ -16,6 +16,38 @@ ColumnLayout {
     property string transport: "obfs4"
     property string category: "Tested & Active"
     property string ipVersion: "IPv4"
+    property var selectedTransports: ["obfs4"]
+    property var selectedBridgeLines: ({})
+    property string bridgeStatusFilter: "All"
+    property string bridgeSort: "Latency"
+
+    function filteredBridgeResults() {
+        let rows = bridgeResults.filter(r => {
+            const transport = String(r.transport || "unknown").toLowerCase()
+            const transportOk = selectedTransports.length === 0 || selectedTransports.indexOf(transport) >= 0
+            const status = r.reachable ? "Working" : (String(r.status || "").toLowerCase().indexOf("timed out") >= 0 ? "Timeout" : "Failed")
+            return transportOk && (bridgeStatusFilter === "All" || status === bridgeStatusFilter)
+        })
+        rows.sort((a,b) => bridgeSort === "Latency"
+            ? (a.reachable === b.reachable ? Number(a.latencyMs || 999999) - Number(b.latencyMs || 999999) : (a.reachable ? -1 : 1))
+            : Number(b.testedAt || 0) - Number(a.testedAt || 0))
+        return rows
+    }
+    function selectedLines() { return Object.keys(selectedBridgeLines).filter(k => selectedBridgeLines[k]) }
+    function addSelectedBridges() {
+        const lines = selectedLines()
+        if (!lines.length) return
+        const merged = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
+        lines.forEach(line => { if (merged.indexOf(line) < 0) merged.push(line) })
+        bridgeInput.text = merged.join("\n")
+        const next = Object.assign({}, options); next.bridges = merged; options = next; save()
+    }
+    function scanFilteredBridges() {
+        const lines = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
+            .filter(line => selectedTransports.length === 0 || selectedTransports.indexOf((line.split(/\\s+/)[0] || "vanilla").toLowerCase()) >= 0)
+        bridgeResults = []; selectedBridgeLines = ({}); scanStatus = "Scanning " + lines.length + " bridges…"
+        coreDeck.scanTorBridges(lines)
+    }
 
     function readOptions() {
         try { options = JSON.parse(service.options || "{}") } catch (e) { options = ({}) }
@@ -49,7 +81,10 @@ ColumnLayout {
 
     Connections {
         target: coreDeck
-        function onTorBridgeResult(result) { view.bridgeResults = view.bridgeResults.concat([result]) }
+        function onTorBridgeResult(result) {
+            const enriched = Object.assign({}, result, { testedAt: Date.now(), testMethod: result.transport === "webtunnel" ? "TLS + WebSocket" : "TCP connect" })
+            view.bridgeResults = view.bridgeResults.concat([enriched])
+        }
         function onTorBridgeScanProgress(completed, total) { view.scanStatus = "Scanned " + completed + " / " + total }
         function onTorBridgeScanFinished(reachable, total, cancelled) {
             view.scanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " reachable (preflight)"
@@ -57,6 +92,7 @@ ColumnLayout {
             const history = (next.bridgeScanHistory || []).slice()
             history.push({ at: Date.now(), reachable: reachable, total: total })
             next.bridgeScanHistory = history.slice(-10)
+            next.bridgeTestResults = view.bridgeResults
             next.bridges = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
             view.options = next
             view.scanHistory = next.bridgeScanHistory
@@ -193,39 +229,113 @@ ColumnLayout {
             ActionButton { text: "Fetch bridges"; onClicked: { view.scanStatus = "Fetching…"; coreDeck.fetchTorBridgeSource(view.transport, view.category, view.ipVersion) } }
             ActionButton { text: "Cancel fetch"; onClicked: coreDeck.cancelTorBridgeSourceFetch() }
         }
-        ScrollView {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 160
-            TextArea { id: bridgeInput; font.family: "monospace"; wrapMode: TextEdit.NoWrap; placeholderText: "One Bridge line per row" }
+        Text {
+            text: "Tor and transport binaries are optional. Install Tor from your OS package manager or download the Tor Expert Bundle from torproject.org; set the executable paths above. CoreDeck never downloads or bundles them automatically."
+            color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true
         }
         RowLayout {
-            ActionButton { text: "Scan bridges"; onClicked: { view.bridgeResults = []; view.scanStatus = "Scanning…"; coreDeck.scanTorBridges(bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)) } }
+            ActionButton { text: "Tor Project downloads"; onClicked: Qt.openUrlExternally("https://www.torproject.org/download/tor/") }
+            ActionButton { text: "Official bridge guide"; onClicked: Qt.openUrlExternally("https://support.torproject.org/little-t-tor/circumvention/using-bridges/") }
+            ActionButton { text: "Copy Arch install command"; onClicked: coreDeck.setClipboardTextFromUi("sudo pacman -S tor") }
+        }
+        RowLayout {
+            ComboBox { Layout.fillWidth: true; model: ["obfs4", "snowflake", "webtunnel", "vanilla", "meek-azure", "conjure"]; currentIndex: model.indexOf(view.transport); onActivated: view.transport = currentText }
+            ComboBox { Layout.fillWidth: true; model: ["Tested & Active", "Fresh (72h)", "Full Archive"]; currentIndex: model.indexOf(view.category); onActivated: view.category = currentText }
+            ComboBox { Layout.preferredWidth: 90; model: ["IPv4", "IPv6"]; currentIndex: model.indexOf(view.ipVersion); onActivated: view.ipVersion = currentText }
+            ActionButton { text: "Fetch bridges"; onClicked: { view.scanStatus = "Fetching…"; coreDeck.fetchTorBridgeSource(view.transport, view.category, view.ipVersion) } }
+            ActionButton { text: "Cancel fetch"; onClicked: coreDeck.cancelTorBridgeSourceFetch() }
+        }
+        Label { text: "Transport filter — select one or more technologies to scan"; color: Theme.textMuted }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 10
+            Repeater {
+                model: ["obfs4", "webtunnel", "snowflake", "meek_lite", "meek-azure", "conjure", "dnstt", "vanilla"]
+                delegate: CheckBox {
+                    required property string modelData
+                    text: modelData
+                    checked: view.selectedTransports.indexOf(modelData) >= 0
+                    onToggled: {
+                        const next = view.selectedTransports.slice()
+                        const index = next.indexOf(modelData)
+                        if (checked && index < 0) next.push(modelData)
+                        else if (!checked && index >= 0) next.splice(index, 1)
+                        view.selectedTransports = next
+                    }
+                }
+            }
+        }
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 125
+            TextArea { id: bridgeInput; font.family: "monospace"; wrapMode: TextEdit.NoWrap; placeholderText: "One Bridge line per row"; selectByMouse: true }
+        }
+        RowLayout {
+            ActionButton { text: "Scan selected transports"; variant: "primary"; onClicked: view.scanFilteredBridges() }
             ActionButton { text: "Cancel scan"; onClicked: coreDeck.cancelTorBridgeScan() }
             ActionButton { text: "Copy"; onClicked: coreDeck.setClipboardTextFromUi(bridgeInput.text) }
             ActionButton { text: "Paste"; onClicked: bridgeInput.text = coreDeck.clipboardTextFromUi() }
             Text { text: view.scanStatus; color: Theme.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
-        Repeater {
-            model: view.bridgeResults
-            delegate: RowLayout {
-                required property var modelData
-                Text { text: modelData.transport || "unknown"; color: Theme.textMain; Layout.preferredWidth: 90 }
-                Text { text: modelData.host ? modelData.host + ":" + modelData.port : modelData.line; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
-                Text { text: modelData.reachable ? Number(modelData.latencyMs || 0) + " ms" : (modelData.status || "—"); color: modelData.reachable ? Theme.success : Theme.warning }
+        RowLayout {
+            Label { text: "Results: " + view.filteredBridgeResults().length; color: Theme.textMuted }
+            ComboBox { model: ["All", "Working", "Failed", "Timeout"]; currentIndex: model.indexOf(view.bridgeStatusFilter); onActivated: view.bridgeStatusFilter = currentText }
+            ComboBox { model: ["Latency", "Newest"]; currentIndex: model.indexOf(view.bridgeSort); onActivated: view.bridgeSort = currentText }
+            ActionButton {
+                text: "Select visible"
+                onClicked: {
+                    const next = Object.assign({}, view.selectedBridgeLines)
+                    view.filteredBridgeResults().forEach(r => next[r.line] = true)
+                    view.selectedBridgeLines = next
+                }
+            }
+            ActionButton { text: "Clear selection"; onClicked: view.selectedBridgeLines = ({}) }
+            ActionButton { text: "Add selected (" + view.selectedLines().length + ")"; variant: "primary"; enabled: view.selectedLines().length > 0; onClicked: view.addSelectedBridges() }
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 5
+            columnSpacing: 12
+            Label { text: "Select"; font.bold: true }
+            Label { text: "Technology"; font.bold: true }
+            Label { text: "Bridge endpoint"; font.bold: true; Layout.fillWidth: true }
+            Label { text: "Latency"; font.bold: true }
+            Label { text: "Last test"; font.bold: true }
+            Repeater {
+                model: view.filteredBridgeResults()
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.columnSpan: 5
+                    Layout.fillWidth: true
+                    CheckBox {
+                        checked: !!view.selectedBridgeLines[modelData.line]
+                        onToggled: {
+                            const next = Object.assign({}, view.selectedBridgeLines)
+                            if (checked) next[modelData.line] = true
+                            else delete next[modelData.line]
+                            view.selectedBridgeLines = next
+                        }
+                    }
+                    Label { text: modelData.transport || "unknown"; Layout.preferredWidth: 105; color: Theme.textMain }
+                    Label { text: modelData.host ? modelData.host + ":" + modelData.port : modelData.line; Layout.fillWidth: true; elide: Text.ElideMiddle; color: Theme.textMuted }
+                    Label { text: modelData.reachable ? Number(modelData.latencyMs) + " ms" : "N/A"; Layout.preferredWidth: 75; color: modelData.reachable ? Theme.success : Theme.warning }
+                    Label { text: (modelData.status || "Untested") + " · " + (modelData.testedAt ? Qt.formatDateTime(new Date(modelData.testedAt), "HH:mm:ss") : "—"); Layout.preferredWidth: 205; color: Theme.textMuted; elide: Text.ElideRight }
+                }
             }
         }
         RowLayout {
             ActionButton {
-                text: "Use reachable bridges"
+                text: "Use fastest working bridges"
                 enabled: view.bridgeResults.some(r => r.reachable)
                 onClicked: {
                     const sorted = view.bridgeResults.filter(r => r.reachable).sort((a,b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0))
                     bridgeInput.text = sorted.map(r => r.line).join("\n")
                 }
             }
-            ActionButton { text: "Clear"; onClicked: bridgeInput.text = "" }
+            ActionButton { text: "Clear list"; onClicked: { bridgeInput.text = ""; view.bridgeResults = []; view.selectedBridgeLines = ({}) } }
             Text { text: "Saved scans: " + view.scanHistory.length; color: Theme.textMuted }
         }
+
     }
 
     Card {
