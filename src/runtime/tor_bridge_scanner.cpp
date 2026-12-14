@@ -81,8 +81,17 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
         }
     } else if (transport == QStringLiteral("dnstt")) {
         const QRegularExpression dohPattern(QStringLiteral("(?:^|\\s)doh=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
-        const auto match = dohPattern.match(line);
-        if (match.hasMatch()) { host = urlHost(match.captured(1), nullptr, &port); fronted = !host.isEmpty(); }
+        const auto doh = dohPattern.match(line);
+        if (doh.hasMatch()) { host = urlHost(doh.captured(1), nullptr, &port); fronted = !host.isEmpty(); }
+        if (host.isEmpty()) {
+            const QRegularExpression dotPattern(QStringLiteral("(?:^|\\s)dot=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+            const auto dot = dotPattern.match(line);
+            if (dot.hasMatch()) {
+                host = dot.captured(1).section(QLatin1Char(':'), 0, 0);
+                port = 853;
+                fronted = !host.isEmpty();
+            }
+        }
     }
 
     if (host.isEmpty()) {
