@@ -2846,6 +2846,7 @@ void ApplicationController::stopDependentInstances(const QUuid& upstreamInstance
 }
 
 void ApplicationController::stopInstanceCore(const QUuid& instanceId) {
+    pendingDependencyStarts_.remove(instanceId);
     torSmartConnectCandidates_.remove(instanceId);
     torSmartConnectIndex_.remove(instanceId);
     torSmartConnectGeneration_.remove(instanceId);
