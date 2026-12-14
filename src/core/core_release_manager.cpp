@@ -290,19 +290,29 @@ bool CoreReleaseManager::installLatest(CoreType type,const QString& destinationD
 
 bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirectory,
                                                  QString* installedVersion, QString* error) {
-#ifndef Q_OS_LINUX
+#if !defined(Q_OS_LINUX) && !defined(Q_OS_WIN)
     Q_UNUSED(destinationDirectory)
     Q_UNUSED(installedVersion)
-    if (error) *error = QStringLiteral("Automatic Tor Expert Bundle installation is currently supported on Linux. Use the official Tor download page and choose the executable manually on this platform.");
+    if (error) *error = QStringLiteral("Automatic Tor Expert Bundle installation is supported on Windows and Linux x86_64. Choose a compatible Tor executable manually on this platform.");
     return false;
 #else
     const QString architecture = QSysInfo::currentCpuArchitecture().toLower();
-    if (!architecture.contains(QStringLiteral("x86_64")) && !architecture.contains(QStringLiteral("x86"))) {
-        if (error) *error = QStringLiteral("The official Linux Tor Expert Bundle installer currently targets x86_64. This machine reports %1; install a native Tor package or select a compatible executable manually.").arg(architecture);
+    if (!architecture.contains(QStringLiteral("x86_64"))) {
+        if (error) *error = QStringLiteral("The automatic Tor Expert Bundle installer currently targets x86_64. This machine reports %1; install a native Tor package or select a compatible executable manually.").arg(architecture);
         return false;
     }
     const QString bundleVersion = QStringLiteral("16.0.4");
-    const QUrl bundleUrl(QStringLiteral("https://dist.torproject.org/torbrowser/%1/tor-expert-bundle-linux-x86_64-%1.tar.gz").arg(bundleVersion));
+#ifdef Q_OS_WIN
+    const QString platformName = QStringLiteral("windows");
+    const QString torExecutableName = QStringLiteral("tor.exe");
+    const QByteArray expectedSha256("a604c095282582fb7a466a47c945715f0ea148cbe8bbfe71a070970c702dbbd9");
+#else
+    const QString platformName = QStringLiteral("linux");
+    const QString torExecutableName = QStringLiteral("tor");
+    const QByteArray expectedSha256("a5ac5838df392c793e98170ff86b4de01d85e9ac11a6471e5c8b6b60c83fc6c7");
+#endif
+    const QUrl bundleUrl(QStringLiteral("https://dist.torproject.org/torbrowser/%1/tor-expert-bundle-%2-x86_64-%1.tar.gz")
+        .arg(bundleVersion, platformName));
     QNetworkAccessManager manager;
     QString downloadError;
     const QByteArray archive = downloadReleaseArchive(manager, bundleUrl, 240ll * 1024 * 1024, &downloadError);
@@ -310,9 +320,7 @@ bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirect
         if (error) *error = downloadError.isEmpty() ? QStringLiteral("Tor Expert Bundle download returned no data.") : downloadError;
         return false;
     }
-    // Pinned to the SHA-256 published in Tor Project's signed build manifest
-    // for tor-expert-bundle-linux-x86_64-16.0.4.tar.gz.
-    const QByteArray expectedSha256("a5ac5838df392c793e98170ff86b4de01d85e9ac11a6471e5c8b6b60c83fc6c7");
+    // Pinned to Tor Project's signed-build SHA-256 manifest for the selected platform.
     const QByteArray actualSha256 = QCryptographicHash::hash(archive, QCryptographicHash::Sha256).toHex();
     if (actualSha256.compare(expectedSha256, Qt::CaseInsensitive) != 0) {
         if (error) *error = QStringLiteral("Tor Expert Bundle SHA-256 verification failed. The downloaded archive was rejected.");
@@ -344,7 +352,7 @@ bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirect
         return false;
     }
     const QString sourceRoot = staging.filePath(QStringLiteral("tor"));
-    const QString sourceTor = QDir(sourceRoot).filePath(QStringLiteral("tor"));
+    const QString sourceTor = QDir(sourceRoot).filePath(torExecutableName);
     const QString sourceTransports = QDir(sourceRoot).filePath(QStringLiteral("pluggable_transports"));
     if (!QFileInfo(sourceTor).isFile() || !QFileInfo(sourceTransports).isDir()) {
         if (error) *error = QStringLiteral("The official Tor archive did not contain the expected Tor executable and pluggable-transports directory.");
@@ -352,9 +360,15 @@ bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirect
     }
     QProcess version;
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+#ifdef Q_OS_WIN
+    const QString oldLoaderPath = environment.value(QStringLiteral("PATH"));
+    environment.insert(QStringLiteral("PATH"), sourceRoot +
+        (oldLoaderPath.isEmpty() ? QString() : QDir::listSeparator() + oldLoaderPath));
+#else
     const QString oldLoaderPath = environment.value(QStringLiteral("LD_LIBRARY_PATH"));
     environment.insert(QStringLiteral("LD_LIBRARY_PATH"), sourceRoot +
         (oldLoaderPath.isEmpty() ? QString() : QStringLiteral(":") + oldLoaderPath));
+#endif
     version.setProcessEnvironment(environment);
     version.start(sourceTor, {QStringLiteral("--version")});
     if (!version.waitForStarted(5000) || !version.waitForFinished(15000) ||
@@ -385,11 +399,17 @@ bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirect
     while (runtimeFiles.hasNext()) {
         const QString source = runtimeFiles.next();
         const QString name = QFileInfo(source).fileName();
-        if (name == QStringLiteral("tor") || name == QStringLiteral("tor-gencert") ||
-            name.startsWith(QStringLiteral("lib")) || name == QStringLiteral("geoip") ||
-            name == QStringLiteral("geoip6")) {
+        bool runtimeDependency = name == torExecutableName ||
+            name == QStringLiteral("geoip") || name == QStringLiteral("geoip6") ||
+            name.startsWith(QStringLiteral("tor-gencert"));
+#ifdef Q_OS_WIN
+        runtimeDependency = runtimeDependency || name.endsWith(QStringLiteral(".dll"), Qt::CaseInsensitive);
+#else
+        runtimeDependency = runtimeDependency || name.startsWith(QStringLiteral("lib"));
+#endif
+        if (runtimeDependency) {
             if (!copyReplace(source, QDir(destinationDirectory).filePath(name))) return false;
-            if (name == QStringLiteral("tor")) copiedTor = true;
+            if (name == torExecutableName) copiedTor = true;
         }
     }
     if (!copiedTor) {
@@ -407,18 +427,28 @@ bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirect
         const QString source = transportFiles.next();
         const QString target = QDir(transportDirectory).filePath(QFileInfo(source).fileName());
         if (!copyReplace(source, target)) return false;
+#ifndef Q_OS_WIN
         QFile::setPermissions(target, QFile::permissions(target) |
             QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther);
+#endif
         ++transportCount;
     }
-    const QString installedTor = QDir(destinationDirectory).filePath(QStringLiteral("tor"));
+    const QString installedTor = QDir(destinationDirectory).filePath(torExecutableName);
+#ifndef Q_OS_WIN
     QFile::setPermissions(installedTor, QFile::permissions(installedTor) |
         QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther);
+#endif
     QProcess finalCheck;
     QProcessEnvironment finalEnvironment = QProcessEnvironment::systemEnvironment();
+#ifdef Q_OS_WIN
+    const QString existing = finalEnvironment.value(QStringLiteral("PATH"));
+    finalEnvironment.insert(QStringLiteral("PATH"), destinationDirectory +
+        (existing.isEmpty() ? QString() : QDir::listSeparator() + existing));
+#else
     const QString existing = finalEnvironment.value(QStringLiteral("LD_LIBRARY_PATH"));
     finalEnvironment.insert(QStringLiteral("LD_LIBRARY_PATH"), destinationDirectory +
         (existing.isEmpty() ? QString() : QStringLiteral(":") + existing));
+#endif
     finalCheck.setProcessEnvironment(finalEnvironment);
     finalCheck.start(installedTor, {QStringLiteral("--version")});
     if (!finalCheck.waitForStarted(5000) || !finalCheck.waitForFinished(15000) ||
