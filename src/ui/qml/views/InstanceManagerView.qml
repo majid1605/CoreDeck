@@ -70,6 +70,7 @@ RowLayout {
             next.bridgeScanHistory = history.slice(-10)
             next.bridges = torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length)
             view.opt = next
+            view.bridgeScanHistory = next.bridgeScanHistory
             coreDeck.saveOptionsFromUi(view.inst.id, JSON.stringify(next))
         }
         function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
