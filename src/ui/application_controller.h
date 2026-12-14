@@ -228,6 +228,7 @@ public:
     Q_INVOKABLE void stopTorServiceFromUi();
     Q_INVOKABLE bool saveTorServiceSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson);
     Q_INVOKABLE void scanTorBridges(const QStringList& bridgeLines);
+    Q_INVOKABLE void scanTorBridgesFromUi(const QString& newlineSeparatedBridgeLines);
     Q_INVOKABLE void cancelTorBridgeScan();
     Q_INVOKABLE void fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion);
     Q_INVOKABLE void cancelTorBridgeSourceFetch();
