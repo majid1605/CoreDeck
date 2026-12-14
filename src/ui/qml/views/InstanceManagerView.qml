@@ -83,7 +83,7 @@ RowLayout {
                 try {
                     const saved = JSON.parse(current.options || "{}")
                     view.opt = saved
-                    torBridges.text = (saved.bridges || []).join("\\n")
+                    torBridges.text = (saved.bridges || []).join("\n")
                 } catch (e) {}
             })
         }
