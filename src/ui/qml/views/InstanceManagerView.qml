@@ -17,7 +17,7 @@ RowLayout {
     property string bridgeScanStatus: "Not scanned"
     property string bridgeSourceTransport: "obfs4"
     property string bridgeSourceCategory: "Tested & Active"
-    property string bridgeSourceIpVersion: "IPv4"
+    property string bridgeSourceIpVersion: "IPv4"\n    property string torIdentityStatus: ""
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -61,7 +61,7 @@ RowLayout {
         function onTorBridgeResult(result) { view.bridgeResults = view.bridgeResults.concat([result]) }
         function onTorBridgeScanProgress(completed, total) { view.bridgeScanStatus = "Scanned " + completed + " / " + total }
         function onTorBridgeScanFinished(reachable, total, cancelled) { view.bridgeScanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " TCP reachable" }
-        function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
+        function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }\n        function onTorIdentityFinished(success, message) { view.torIdentityStatus = message }
         function onTorBridgeSourceFetched(lines, source, error) {
             if (lines.length) {
                 torBridges.text = lines.join("\n")
@@ -219,7 +219,12 @@ RowLayout {
         }
         Card {
             visible: view.coreName === "Tor"
-            title: "Tor · Bridges and Transports"
+                   RowLayout {
+                ActionButton { text: "New Identity"; enabled: view.inst.running && view.inst.torBootstrapped; onClicked: { view.torIdentityStatus = "Requesting new Tor circuit…"; coreDeck.requestTorNewIdentityFromUi(view.inst.id) } }
+                ActionButton { text: "Check exit IP"; enabled: view.inst.running && view.inst.torBootstrapped; onClicked: App.checkExit(view.inst.id) }
+                Text { text: view.torIdentityStatus; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            }
+     title: "Tor · Bridges and Transports"
             Text { text: "Bridge lines (one per line). Scanner results are TCP reachability only; successful TCP does not prove a Tor circuit works."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
             RowLayout {
                 Label { text: "Source" }
