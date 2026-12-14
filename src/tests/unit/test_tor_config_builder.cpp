@@ -1,6 +1,7 @@
 #include "core/tor_config_builder.h"
 
 #include <QtTest>
+#include <QCoreApplication>
 
 using namespace coredeck;
 
@@ -28,13 +29,13 @@ private slots:
         instance.coreType = CoreType::Tor;
         instance.socksPort = 19060;
         instance.httpPort = 19061;
-        instance.optionsJson = QStringLiteral(R"({"bridges":["obfs4 192.0.2.10:443 FINGERPRINT cert=abc"],"transportPlugins":{"obfs4":"/usr/bin/lyrebird"}})");
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("bridges"), QJsonArray{QStringLiteral("obfs4 192.0.2.10:443 FINGERPRINT cert=abc")}}, {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("obfs4"), QCoreApplication::applicationFilePath()}}}}).toJson(QJsonDocument::Compact));
         const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
         QVERIFY2(result.ok, qPrintable(result.error));
         QVERIFY(result.torrc.contains("UseBridges 1"));
         QVERIFY(result.torrc.contains("Bridge obfs4 192.0.2.10:443 FINGERPRINT cert=abc"));
         QVERIFY(result.torrc.contains("ClientTransportPlugin obfs4 exec"));
-        QVERIFY(result.torrc.contains("/usr/bin/lyrebird"));
+        QVERIFY(result.torrc.contains(QCoreApplication::applicationFilePath()));
     }
 
     void rejectsMalformedOptionsAndUnsafeBridgeLines() {
