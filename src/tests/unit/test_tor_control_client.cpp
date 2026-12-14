@@ -1,5 +1,6 @@
 #include "runtime/tor_control_client.h"
 
+#include <QDir>
 #include <QFile>
 #include <QSignalSpy>
 #include <QTcpServer>
@@ -22,7 +23,7 @@ private:
         QFile portFile(directory.filePath(QStringLiteral("control-port")));
         if (!portFile.open(QIODevice::WriteOnly | QIODevice::Text)) return false;
         portFile.write(QStringLiteral("PORT=127.0.0.1:%1\n").arg(port).toUtf8());
-        return portFile.commit();
+        portFile.flush();\n        portFile.close();\n        return true;
     }
 
 private slots:
