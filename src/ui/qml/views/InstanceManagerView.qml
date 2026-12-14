@@ -260,7 +260,7 @@ RowLayout {
                     required property var modelData
                     Text { text: modelData.transport || "unknown"; color: Theme.textMain; Layout.preferredWidth: 90 }
                     Text { text: modelData.host ? modelData.host + ":" + modelData.port : modelData.line; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
-                    Text { text: modelData.status || "—"; color: modelData.reachable ? Theme.success : Theme.warning }
+                    Text { text: modelData.reachable ? Number(modelData.latencyMs || 0) + " ms" : (modelData.status || "—"); color: modelData.reachable ? Theme.success : Theme.warning }
                 }
             }
             RowLayout {
@@ -274,7 +274,7 @@ RowLayout {
                     enabled: view.bridgeResults.some(r => r.reachable)
                     onClicked: {
                         const sorted = view.bridgeResults.filter(r => r.reachable).sort((a, b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0))
-                        torBridges.text = sorted.map(r => r.line).join("\\n")
+                        torBridges.text = sorted.map(r => r.line).join("\n")
                         view.bridgeScanStatus = "Selected " + sorted.length + " TCP-reachable bridge(s); Tor bootstrap still needs to verify them."
                     }
                 }
