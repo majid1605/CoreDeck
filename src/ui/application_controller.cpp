@@ -60,6 +60,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QMetaObject>
 #include <QUrl>
 #include <QUuid>
 #include <algorithm>
@@ -349,11 +350,16 @@ ApplicationController::ApplicationController(QObject* parent)
 
     instanceRegistry_ = std::make_unique<InstanceRegistry>();
     coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
-    torBridgeScanner_ = std::make_unique<TorBridgeScanner>(this);
+    // Keep DNS/TCP/TLS bridge probes and timers on a dedicated event loop.
+    torBridgeScannerThread_ = new QThread(this);
+    torBridgeScanner_ = new TorBridgeScanner;
+    torBridgeScanner_->moveToThread(torBridgeScannerThread_);
+    connect(torBridgeScannerThread_, &QThread::finished, torBridgeScanner_, &QObject::deleteLater);
     torBridgeSourceClient_ = std::make_unique<TorBridgeSourceClient>(this);
-    connect(torBridgeScanner_.get(), &TorBridgeScanner::progressChanged, this, &ApplicationController::torBridgeScanProgress);
-    connect(torBridgeScanner_.get(), &TorBridgeScanner::bridgeResult, this, &ApplicationController::torBridgeResult);
-    connect(torBridgeScanner_.get(), &TorBridgeScanner::finished, this, &ApplicationController::torBridgeScanFinished);
+    connect(torBridgeScanner_, &TorBridgeScanner::progressChanged, this, &ApplicationController::torBridgeScanProgress);
+    connect(torBridgeScanner_, &TorBridgeScanner::bridgeResult, this, &ApplicationController::torBridgeResult);
+    connect(torBridgeScanner_, &TorBridgeScanner::finished, this, &ApplicationController::torBridgeScanFinished);
+    torBridgeScannerThread_->start();
     connect(torBridgeSourceClient_.get(), &TorBridgeSourceClient::sourceFetched, this, &ApplicationController::torBridgeSourceFetched);
     connect(torBridgeSourceClient_.get(), &TorBridgeSourceClient::progressChanged, this, &ApplicationController::torBridgeSourceProgress);
 
@@ -398,6 +404,14 @@ ApplicationController::ApplicationController(QObject* parent)
 }
 
 ApplicationController::~ApplicationController() {
+    if (torBridgeScannerThread_) {
+        if (torBridgeScanner_)
+            QMetaObject::invokeMethod(torBridgeScanner_, "cancel", Qt::BlockingQueuedConnection);
+        torBridgeScannerThread_->quit();
+        torBridgeScannerThread_->wait();
+        torBridgeScanner_ = nullptr;
+        torBridgeScannerThread_ = nullptr;
+    }
     saveSettings();
 
     // Clean up latency probes
@@ -3615,11 +3629,13 @@ void ApplicationController::scanTorBridges(const QStringList& bridgeLines) {
         emit torBridgeScanFinished(0, bridgeLines.size(), false);
         return;
     }
-    torBridgeScanner_->scan(bridgeLines);
+    QMetaObject::invokeMethod(torBridgeScanner_, "scan", Qt::QueuedConnection,
+                              Q_ARG(QStringList, bridgeLines));
 }
 
 void ApplicationController::cancelTorBridgeScan() {
-    if (torBridgeScanner_) torBridgeScanner_->cancel();
+    if (torBridgeScanner_)
+        QMetaObject::invokeMethod(torBridgeScanner_, "cancel", Qt::QueuedConnection);
 }
 
 void ApplicationController::fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion) {

@@ -493,7 +493,8 @@ private:
     std::unique_ptr<InstanceRegistry> instanceRegistry_;
     QHash<QUuid, QSharedPointer<QTemporaryDir>> instanceConfigDirectories_;
     std::unique_ptr<CoreProcessManager> coreProcessManager_;
-    std::unique_ptr<TorBridgeScanner> torBridgeScanner_;
+    TorBridgeScanner* torBridgeScanner_{nullptr};
+    QThread* torBridgeScannerThread_{nullptr};
     std::unique_ptr<TorBridgeSourceClient> torBridgeSourceClient_;
     QHash<QUuid, TorControlClient*> torControlClients_;
 
