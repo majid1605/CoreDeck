@@ -9,35 +9,17 @@ ColumnLayout {
     visible: App.activeView === "cores"
     spacing: 12
     property int pick: 0
-    property var torOptions: ({})
+    property string transportPick: "obfs4"
+    property var selectedTransports: []
     readonly property var status: { App.revision; return coreDeck.getCoreStatusFromUi() }
-    readonly property var torService: App.torServiceData
 
-    function loadTorOptions() {
-        try { torOptions = JSON.parse(torService.options || "{}") }
-        catch (e) { torOptions = ({}) }
-        torSocks.text = String(torService.socksPort || 9050)
-        torHttp.text = String(torService.httpPort || 9051)
-        torAutoStart.checked = !!torService.autoStart
-        torExecutable.text = torOptions.torExecutable || ""
-        exitNodes.text = torOptions.exitNodes || ""
-        strictNodes.checked = !!torOptions.strictNodes
-    }
-    function setTransportPath(name, value) {
-        const next = Object.assign({}, torOptions)
-        const paths = Object.assign({}, next.transportPlugins || ({}))
-        paths[name] = value
-        next.transportPlugins = paths
-        torOptions = next
-    }
-    function saveTorSettings() {
-        const next = Object.assign({}, torOptions)
-        next.torExecutable = torExecutable.text.trim()
-        next.exitNodes = exitNodes.text.trim()
-        next.strictNodes = strictNodes.checked
-        const ok = coreDeck.saveTorCoreSettingsFromUi(Number(torSocks.text), Number(torHttp.text),
-            torAutoStart.checked, JSON.stringify(next))
-        if (ok) App.revision++
+    function saveTransportSelection(name, enabled) {
+        const next = selectedTransports.slice()
+        const index = next.indexOf(name)
+        if (enabled && index < 0) next.push(name)
+        if (!enabled && index >= 0) next.splice(index, 1)
+        selectedTransports = next
+        coreDeck.saveTorTransportSelectionFromUi(next)
     }
 
     FileDialog {
@@ -46,8 +28,17 @@ ColumnLayout {
         fileMode: FileDialog.OpenFile
         onAccepted: coreDeck.setCustomCorePathFromUi(view.pick, selectedFile)
     }
-    Component.onCompleted: Qt.callLater(loadTorOptions)
-    onVisibleChanged: if (visible) Qt.callLater(loadTorOptions)
+    FileDialog {
+        id: transportPicker
+        title: "Choose pluggable transport executable"
+        fileMode: FileDialog.OpenFile
+        onAccepted: {
+            coreDeck.setTorTransportPathFromUi(view.transportPick, selectedFile)
+            App.revision++
+        }
+    }
+    Component.onCompleted: selectedTransports = view.status.torEnabledTransports || ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
+    onVisibleChanged: if (visible) selectedTransports = view.status.torEnabledTransports || selectedTransports
 
     Label { text: "Core & Dependency Manager"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
     Label {
@@ -90,78 +81,54 @@ ColumnLayout {
                 text: view.status.torInstalled ? view.status.torPath : "Not installed"
                 color: view.status.torInstalled ? Theme.success : Theme.warning
             }
-            ActionButton { text: "Download / Repair Tor + transports"; variant: "primary"; onClicked: coreDeck.installCoreFromUi(2) }
+            ActionButton {
+                text: "Download / Repair selected transports"
+                variant: "primary"
+                enabled: Qt.platform.os === "linux" || Qt.platform.os === "windows"
+                onClicked: coreDeck.installCoreFromUi(2)
+            }
             ActionButton {
                 text: "Manual download"
-                onClicked: Qt.openUrlExternally("https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-linux-x86_64-16.0.4.tar.gz")
+                onClicked: Qt.openUrlExternally(Qt.platform.os === "windows"
+                    ? "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-windows-x86_64-16.0.4.tar.gz"
+                    : "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-linux-x86_64-16.0.4.tar.gz")
             }
             ActionButton { text: "Choose"; onClicked: { view.pick = 2; binaryPicker.open() } }
         }
         Label {
             Layout.fillWidth: true; wrapMode: Text.Wrap
-            text: "Download / Repair fetches one verified official Tor Expert Bundle. It installs the Tor executable, matching libevent/OpenSSL libraries, GeoIP data and every bundled pluggable transport (obfs4, Snowflake, WebTunnel, meek, Conjure and dnstt where supplied). If Qt TLS is closed by a CDN or proxy, CoreDeck retries with curl; install curl if the fallback is unavailable."
+            text: "The official Expert Bundle supplies Tor and its matching runtime dependencies. Select the transports you intend to use; Download installs the verified platform-specific bundle. Custom executable paths are saved automatically."
             color: Theme.textMuted
         }
-        Label { text: "Transport executables"; color: Theme.textMain; font.bold: true }
         Repeater {
             model: ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
             delegate: RowLayout {
                 required property string modelData
-                Label { text: modelData; Layout.preferredWidth: 110; color: Theme.textMain }
+                CheckBox {
+                    text: modelData === "meek_lite" ? "meek_lite" : modelData
+                    checked: view.selectedTransports.indexOf(modelData) >= 0
+                    onToggled: view.saveTransportSelection(modelData, checked)
+                }
                 Label {
-                    Layout.preferredWidth: 190
-                    text: (view.status.torTransports || ({}))[modelData]
-                        ? "Installed · managed bundle" : "Not found in managed bundle"
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    text: (view.status.torTransports || ({}))[modelData] || "Not installed"
                     color: (view.status.torTransports || ({}))[modelData] ? Theme.success : Theme.warning
                 }
-                TextField {
-                    Layout.fillWidth: true
-                    placeholderText: "Custom executable path (optional)"
-                    text: (view.torOptions.transportPlugins || ({}))[modelData] || ""
-                    onTextEdited: view.setTransportPath(modelData, text)
+                ActionButton {
+                    text: "Choose path"
+                    onClicked: { view.transportPick = modelData; transportPicker.open() }
+                }
+                ActionButton {
+                    text: "Download"
+                    enabled: Qt.platform.os === "linux" || Qt.platform.os === "windows"
+                    onClicked: coreDeck.installCoreFromUi(2)
                 }
             }
         }
         Label {
-            text: "Custom paths override the managed bundle. The transport files are installed under cores/tor/transports."
+            text: "Some protocols share the official lyrebird executable (obfs4, Snowflake, WebTunnel and meek_lite). The same saved executable path can serve more than one protocol."
             color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true
-        }
-    }
-
-    Card {
-        Layout.fillWidth: true
-        title: "Tor service configuration"
-        visible: view.torService.enabled
-        GridLayout {
-            columns: 2
-            Layout.fillWidth: true
-            Label { text: "SOCKS port" }
-            TextField { id: torSocks; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
-            Label { text: "HTTP port" }
-            TextField { id: torHttp; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly }
-            Label { text: "Tor executable override" }
-            TextField { id: torExecutable; Layout.fillWidth: true; placeholderText: "Use managed Tor core" }
-            Label { text: "Exit nodes" }
-            TextField { id: exitNodes; Layout.fillWidth: true; placeholderText: "{us},{de}" }
-        }
-        Switch { id: torAutoStart; text: "Start Tor automatically with CoreDeck" }
-        Switch { id: strictNodes; text: "Strict exit-node selection" }
-        RowLayout {
-            ActionButton { text: "Save Tor configuration"; variant: "primary"; onClicked: view.saveTorSettings() }
-            Label { text: "Stop Tor before changing its proxy ports."; color: Theme.textMuted }
-        }
-    }
-    Card {
-        Layout.fillWidth: true
-        title: "Tor service configuration"
-        visible: !view.torService.enabled
-        Label {
-            text: "Install the Tor runtime above, then create the standalone Tor service to configure its proxy ports and runtime options."
-            color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true
-        }
-        ActionButton {
-            text: "Create Tor service"; variant: "primary"
-            onClicked: { App.createTorService(); App.activeView = "cores"; Qt.callLater(view.loadTorOptions) }
         }
     }
 }
