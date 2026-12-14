@@ -44,6 +44,42 @@ void ApplicationControllerImportTests::reportsCurrentProcessResidentMemory() {
         QVERIFY(second.cpuPercent >= 0.0);
     }
 
+void ApplicationControllerImportTests::createsInstancesWithAutomaticPortsAndReturnsTheirId() {
+        coredeck::ApplicationController controller;
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+
+        const QString createdId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Automatically allocated Instance"), QStringLiteral("xray"),
+            0, 0, QString(), QString(), 1, false);
+        QVERIFY2(!createdId.isEmpty(), "The backend did not return the newly-created Instance ID");
+        QVERIFY(!operationSpy.isEmpty());
+        QVERIFY(operationSpy.last().at(0).toBool());
+
+        QVariantMap created;
+        for (const QVariant& value : controller.instances()) {
+            const QVariantMap candidate = value.toMap();
+            if (candidate.value(QStringLiteral("id")).toString() == createdId) {
+                created = candidate;
+                break;
+            }
+        }
+        QVERIFY(!created.isEmpty());
+        const int socksPort = created.value(QStringLiteral("socksPort")).toInt();
+        const int httpPort = created.value(QStringLiteral("httpPort")).toInt();
+        QVERIFY(socksPort >= 1 && socksPort <= 45535);
+        QVERIFY(httpPort >= 1 && httpPort <= 65535);
+        QVERIFY(socksPort != httpPort);
+
+        const int countBeforeDuplicate = controller.instances().size();
+        const QString rejectedId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Duplicate port Instance"), QStringLiteral("xray"),
+            socksPort, httpPort, QString(), QString(), 1, false);
+        QVERIFY(rejectedId.isEmpty());
+        QCOMPARE(controller.instances().size(), countBeforeDuplicate);
+        QVERIFY(!operationSpy.isEmpty());
+        QVERIFY(!operationSpy.last().at(0).toBool());
+}
+
 void ApplicationControllerImportTests::fetchesConcurrentRequestsThroughTheirOwnSocks5Instances() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
