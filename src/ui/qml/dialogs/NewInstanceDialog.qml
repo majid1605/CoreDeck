@@ -84,8 +84,7 @@ Popup {
 
             Label { text: "Server (from the selected profile)"; color: Theme.textMuted }
             ActionButton {
-                visible: newInstCoreCombo.currentText !== "Tor"
-                id: newInstServerCombo
+                                id: newInstServerCombo
                 property string currentValue: ""
                 property var picked: App.profilesData[newInstProfCombo.currentText] ? App.profilesData[newInstProfCombo.currentText].servers.find(s => s.id === currentValue) : null
                 Layout.fillWidth: true
