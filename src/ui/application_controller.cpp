@@ -896,22 +896,20 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
         return;
     }
 
-    QUuid profileUuid(profileId);
-    // Check if profile exists by attempting to get its servers
+    const QUuid profileUuid(profileId);
     const auto existingServers = profileRepository_->servers(profileUuid);
-    if (existingServers.isEmpty() && !profileRepository_->profiles().isEmpty()) {
-        // Profile might not exist - check more explicitly
-        bool profileExists = false;
-        for (const auto& p : profileRepository_->profiles()) {
-            if (p.id == profileUuid) {
-                profileExists = true;
-                break;
-            }
+    Profile importedProfile;
+    bool profileFound = false;
+    for (const auto& profile : profileRepository_->profiles()) {
+        if (profile.id == profileUuid) {
+            importedProfile = profile;
+            profileFound = true;
+            break;
         }
-        if (!profileExists) {
-            emit operationCompleted(false, "Profile not found");
-            return;
-        }
+    }
+    if (!profileFound) {
+        emit operationCompleted(false, QStringLiteral("Profile not found"));
+        return;
     }
 
     ::coredeck::XrayConfigImporter importer;
@@ -1116,7 +1114,14 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
         return;
     }
 
-    if (!profileRepository_->saveServersAtomically(importedRecords)) {
+    // Persist source DNS/routing at Profile scope. Inbounds are regenerated
+    // for every Instance because local listeners and ports are Instance-owned.
+    if (!result.dns.isEmpty())
+        importedProfile.dnsJson = QString::fromUtf8(QJsonDocument(result.dns).toJson(QJsonDocument::Compact));
+    if (!result.routing.isEmpty())
+        importedProfile.routingRulesJson = QString::fromUtf8(QJsonDocument(result.routing).toJson(QJsonDocument::Compact));
+
+    if (!profileRepository_->saveProfileAndServersAtomically(importedProfile, importedRecords)) {
         emit operationCompleted(false,
             QStringLiteral("Xray import was rolled back: %1").arg(profileRepository_->lastError()));
         return;
@@ -1134,12 +1139,13 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
     }
     QStringList allWarnings = result.warnings;
     allWarnings.append(chainWarnings);
-    if (!result.inbounds.isEmpty() || !result.dns.isEmpty() ||
-        !result.routing.isEmpty() || !result.policy.isEmpty() || !result.log.isEmpty()) {
+    if (!result.inbounds.isEmpty()) {
         allWarnings.append(QStringLiteral(
-            "Profile import imports outbound Servers and Chain dependencies only; "
-            "root-level inbounds, DNS, routing, policy and log are not applied. "
-            "CoreDeck generates its own inbounds and uses per-Instance routing settings."));
+            "Imported inbounds were not copied: CoreDeck generates independent local listeners and ports for each Instance."));
+    }
+    if (!result.policy.isEmpty() || !result.log.isEmpty()) {
+        allWarnings.append(QStringLiteral(
+            "Root-level policy/log settings are not applied yet; CoreDeck keeps its own per-Instance runtime policy and log level."));
     }
     if (!allWarnings.isEmpty())
         message += QString("; warnings: %1").arg(allWarnings.join("; "));
@@ -2054,6 +2060,8 @@ QVariantMap ApplicationController::prepareProfileMap(const Profile& profile) con
     const int subscriptionServerCount = static_cast<int>(std::count_if(
         profileServers.cbegin(), profileServers.cend(),
         [](const Server& server) { return !server.subscriptionId.isNull(); }));
+    map["dnsJson"] = profile.dnsJson;
+    map["routingRulesJson"] = profile.routingRulesJson;
     map["serverCount"] = profileServers.size();
     map["subscriptionCount"] = profileSubscriptions.size();
     map["manualServersCount"] = profileServers.size() - subscriptionServerCount;

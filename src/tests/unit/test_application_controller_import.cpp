@@ -225,6 +225,8 @@ private slots:
 
         // Create an Xray config with dialerProxy chain: dialer -> proxy
         const QString xrayConfig = R"({
+            "dns": {"servers": ["9.9.9.9", "149.112.112.112"]},
+            "routing": {"domainStrategy": "IPIfNonMatch", "rules": [{"type":"field","outboundTag":"proxy"}]},
             "outbounds": [
                 {
                     "tag": "dialer",
@@ -276,6 +278,20 @@ private slots:
         qDebug() << "Import message:" << message;
         QVERIFY(message.contains("Imported 2 server(s)"));
         QVERIFY(message.contains("created 1 chain(s)"));
+        bool profileNetworkSettingsPersisted = false;
+        for (const auto& profileVar : controller.profiles()) {
+            const QVariantMap profileMap = profileVar.toMap();
+            if (profileMap.value(QStringLiteral("id")).toString() == profileId) {
+                const auto importedDns = QJsonDocument::fromJson(profileMap.value(QStringLiteral("dnsJson")).toString().toUtf8()).object();
+                const auto importedRouting = QJsonDocument::fromJson(profileMap.value(QStringLiteral("routingRulesJson")).toString().toUtf8()).object();
+                profileNetworkSettingsPersisted =
+                    importedDns.value(QStringLiteral("servers")).toArray().size() == 2 &&
+                    importedRouting.value(QStringLiteral("domainStrategy")).toString() == QStringLiteral("IPIfNonMatch") &&
+                    importedRouting.value(QStringLiteral("rules")).toArray().size() == 1;
+                break;
+            }
+        }
+        QVERIFY(profileNetworkSettingsPersisted);
 
         // Verify servers were created
         const auto servers = controller.getProfileServersFromUi(profileId);
