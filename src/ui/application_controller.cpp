@@ -3511,6 +3511,18 @@ bool ApplicationController::saveRoutingFromUi(const QString& instanceId, const Q
     return true;
 }
 
+void ApplicationController::scanTorBridgesFromUi(const QString& newlineSeparatedBridgeLines) {
+    QStringList lines;
+    const QStringList input = newlineSeparatedBridgeLines.split(QLatin1Char('\n'));
+    for (const QString& line : input) {
+        const QString candidate = line.trimmed();
+        if (!candidate.isEmpty() && !candidate.startsWith(QLatin1Char('#')))
+            lines.append(candidate);
+    }
+    qInfo().noquote() << "[TorBridgeScanner] QML submitted" << lines.size() << "bridge line(s)";
+    scanTorBridges(lines);
+}
+
 void ApplicationController::scanTorBridges(const QStringList& bridgeLines) {
     qInfo().noquote() << "[TorBridgeScanner] scan requested:" << bridgeLines.size() << "candidate(s)";
     if (!torBridgeScanner_) {
