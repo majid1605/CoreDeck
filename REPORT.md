@@ -829,3 +829,42 @@ CoreDeck-Portable/
 - CI uses controlled local SOCKS relays and test endpoints. It validates real Xray forwarding and the imported Shadowsocks config syntax, but it does not contact the user's live remote server or validate the user's real credentials/network path.
 - Imported inbounds are intentionally regenerated per Instance. Root-level `policy`/`log` settings and routing fields other than `domainStrategy`/`rules` are still reported as not applied; CoreDeck uses its own per-Instance metrics/logging policy.
 - The exact Arch machine and the user's manually installed Xray binary have not been executed from this environment. Final live acceptance still requires pulling this commit, building locally, selecting the imported Chain, and confirming that its upstream listener on port 10810 is active.
+
+
+---
+
+## 2026-12-14 — Tor Instance and Universal SOCKS Architecture Research
+
+### Repositories reviewed
+
+- `center2055/OnionHop`: Tor Classic/Arti/ArtiHop runtime choices, per-instance SOCKS listener, Tor Control Protocol, persistent data directory, pluggable transports, bridge source/cache management, bootstrap state and bridge scanner.
+- `center2055/BridgeHop`: independent scanner architecture, bounded/cancellable scanning, per-transport reachability methods, fronted-host probes, WebTunnel WebSocket validation, scan history and bridge source caching.
+- `majid1605/CoreDeck`: current Instance model/repository, process manager, port allocator, Dashboard/QML state adapter, Xray and sing-box config builders, Chain resolver and existing tests.
+
+### Confirmed CoreDeck boundaries
+
+1. CoreDeck's Instance model currently has Xray, sing-box and External core types. Instance persistence stores the core enum, SOCKS/HTTP ports and `options_json`; the repository schema is at migration version 5.
+2. `startInstanceCore` currently rejects every managed core type other than Xray and sing-box. A Tor engine therefore needs an explicit managed runtime path, not merely a new UI label.
+3. The current Instance model and dashboard already provide the basis for Tor as a first-class Instance: stable UUID, independent SOCKS/HTTP ports, autostart, process supervision, logs, traffic and CPU/memory reporting.
+4. Tor needs an additional per-Instance ControlPort and private persistent DataDirectory. The SOCKS endpoint must bind to loopback by default. Dashboard connection state must be based on Tor bootstrap completion, not just QProcess started.
+5. The ordinary Server model and both core config builders already support SOCKS protocol endpoints. The actual restriction is in `resolveChainServers`: it resolves Profile-owned Server IDs only and has no lookup for another CoreDeck Instance's current SOCKS port.
+6. The supplied earlier report already documented the consequence: an imported local SOCKS hop does not start the process behind it. A stable CoreDeck Instance reference is needed so the port can be resolved dynamically and upstream dependencies can be started/validated.
+7. Dependency graph validation must detect self-references and cycles; dependents must not silently fall back to direct when an upstream stops.
+
+### Upstream implementation lessons
+
+- OnionHop supervises Tor as a child process with a private DataDirectory, SOCKS listener, ControlPort cookie authentication, control-port bootstrap/traffic queries, and managed pluggable transports.
+- Bridge scanning cannot use one generic TCP check for all transports. Direct transports can be checked at their endpoint; broker/fronted transports need their actual front host; WebTunnel requires validation of its configured WebSocket path to avoid false positives from a live CDN front.
+- A scan's reachability result is a preflight signal, not proof of a functioning Tor circuit. Deep verification should be distinct from TCP/TLS reachability.
+- Cancellation, bounded concurrency, timeouts, cached bridge sources and transport-specific tests are important to avoid freezing the UI or blocking connect attempts.
+
+### Licensing constraint
+
+CoreDeck is MIT-licensed; OnionHop and BridgeHop are GPL-3.0. Their repositories are used as behavioral and architecture references only. No GPL source was copied into CoreDeck. Any future direct code reuse or linking requires an explicit licensing review.
+
+### Design artifact committed
+
+- `docs/architecture/TOR_INSTANCE_AND_UNIVERSAL_SOCKS.md`
+- Commit: `8f5a18aa4863a74a297e2de43e3d693696c0d719`
+
+This commit documents the required architecture and acceptance matrix. **It does not implement Tor runtime, bridge scanning, or Instance-to-Instance SOCKS chaining yet.** The delivery order is: universal SOCKS dependency references and graph first; Tor managed Instance second; scanner/bridge manager third; Tor controls and smart-connect refinements after those foundations.
