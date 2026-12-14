@@ -102,11 +102,10 @@ private slots:
         }).toJson(QJsonDocument::Compact));
         const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
         QVERIFY2(result.ok, qPrintable(result.error));
-        for (const QString& protocol : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
-                                        QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
-            QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin %1 exec").arg(protocol)));
-        }
-        QCOMPARE(result.torrc.count(lyrebird), 4);
+        QVERIFY(result.torrc.contains(QStringLiteral(
+            "ClientTransportPlugin obfs4,snowflake,webtunnel,meek_lite exec")));
+        QCOMPARE(result.torrc.count(lyrebird), 1);
+        QCOMPARE(result.torrc.count(QStringLiteral("ClientTransportPlugin")), 1);
     }
 
     void addsRequiredConjureRegistrationArgument() {
