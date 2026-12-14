@@ -226,7 +226,12 @@ private slots:
         // Create an Xray config with dialerProxy chain: dialer -> proxy
         const QString xrayConfig = R"({
             "dns": {"servers": ["9.9.9.9", "149.112.112.112"]},
-            "routing": {"domainStrategy": "IPIfNonMatch", "rules": [{"type":"field","outboundTag":"proxy"}]},
+            "inbounds": [{"tag":"socks","protocol":"mixed","listen":"127.0.0.1","port":1080}],
+            "routing": {"domainStrategy": "IPIfNonMatch", "rules": [
+                {"type":"field","inboundTag":["socks"],"outboundTag":"proxy"},
+                {"type":"field","inboundTag":["socks"],"outboundTag":"direct"},
+                {"type":"field","outboundTag":"block"}
+            ]},
             "outbounds": [
                 {
                     "tag": "dialer",
@@ -261,7 +266,9 @@ private slots:
                             "serverName": "example.com"
                         }
                     }
-                }
+                },
+                {"tag":"direct","protocol":"freedom","settings":{}},
+                {"tag":"block","protocol":"blackhole","settings":{}}
             ]
         })";
 
@@ -287,7 +294,15 @@ private slots:
                 profileNetworkSettingsPersisted =
                     importedDns.value(QStringLiteral("servers")).toArray().size() == 2 &&
                     importedRouting.value(QStringLiteral("domainStrategy")).toString() == QStringLiteral("IPIfNonMatch") &&
-                    importedRouting.value(QStringLiteral("rules")).toArray().size() == 1;
+                    importedRouting.value(QStringLiteral("rules")).toArray().size() == 3 &&
+                    importedRouting.value(QStringLiteral("rules")).toArray().at(0).toObject()
+                        .value(QStringLiteral("inboundTag")).toArray().at(0).toString() == QStringLiteral("socks-in") &&
+                    importedRouting.value(QStringLiteral("rules")).toArray().at(0).toObject()
+                        .value(QStringLiteral("inboundTag")).toArray().at(1).toString() == QStringLiteral("http-in") &&
+                    importedRouting.value(QStringLiteral("rules")).toArray().at(1).toObject()
+                        .value(QStringLiteral("outboundTag")).toString() == QStringLiteral("direct") &&
+                    importedRouting.value(QStringLiteral("rules")).toArray().at(2).toObject()
+                        .value(QStringLiteral("outboundTag")).toString() == QStringLiteral("block");
                 break;
             }
         }
@@ -352,7 +367,7 @@ private slots:
                 const auto inheritedRules = QJsonDocument::fromJson(instanceMap.value(QStringLiteral("routingRules")).toString().toUtf8()).array();
                 instanceInheritedProfileNetworkSettings =
                     inheritedDns.value(QStringLiteral("servers")).toArray().size() == 2 &&
-                    inheritedRules.size() == 1;
+                    inheritedRules.size() == 3;
                 break;
             }
         }
