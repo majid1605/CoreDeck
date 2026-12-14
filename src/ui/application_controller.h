@@ -162,7 +162,7 @@ public:
 
     // Instance management
     Q_INVOKABLE void addInstance();
-    Q_INVOKABLE void createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
+    Q_INVOKABLE QString createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
     Q_INVOKABLE void editInstance(const QUuid& instanceId);
     Q_INVOKABLE void removeInstance(const QUuid& instanceId);
     Q_INVOKABLE void duplicateInstance(const QUuid& instanceId);
@@ -176,7 +176,7 @@ public:
 
     // Instance management (UI variants)
     Q_INVOKABLE void addInstanceFromUi();
-    Q_INVOKABLE void createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
+    Q_INVOKABLE QString createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
     Q_INVOKABLE void editInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void removeInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void duplicateInstanceFromUi(const QString& instanceId);
