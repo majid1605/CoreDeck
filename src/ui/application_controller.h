@@ -8,6 +8,7 @@
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/profile_repository.h"
 #include "infrastructure/storage_paths.h"
+#include "infrastructure/tor_service_repository.h"
 #include "runtime/core_process.h"
 #include "runtime/core_process_manager.h"
 #include "runtime/tor_bridge_scanner.h"
@@ -49,6 +50,7 @@ class LatencyProbe;
 class ApplicationController final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList instances READ instances NOTIFY uiDataChanged)
+    Q_PROPERTY(QVariantMap torService READ torService NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList profiles READ profiles NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList servers READ servers NOTIFY uiDataChanged)
     Q_PROPERTY(QVariantList subscriptions READ subscriptions NOTIFY uiDataChanged)
@@ -103,6 +105,7 @@ public:
     ~ApplicationController() override;
 
     QVariantList instances() const;
+    QVariantMap torService() const;
     QVariantList profiles() const;
     QVariantList servers() const;
     QVariantList subscriptions() const;
@@ -220,6 +223,10 @@ public:
     Q_INVOKABLE QVariantMap serverDetailsFromUi(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE bool saveRoutingFromUi(const QString& instanceId, const QString& rulesJson, const QString& dnsJson);
     Q_INVOKABLE bool saveOptionsFromUi(const QString& instanceId, const QString& optionsJson);
+    Q_INVOKABLE QString createTorServiceFromUi();
+    Q_INVOKABLE void startTorServiceFromUi();
+    Q_INVOKABLE void stopTorServiceFromUi();
+    Q_INVOKABLE bool saveTorServiceSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson);
     Q_INVOKABLE void scanTorBridges(const QStringList& bridgeLines);
     Q_INVOKABLE void cancelTorBridgeScan();
     Q_INVOKABLE void fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion);
@@ -398,6 +405,10 @@ private slots:
 
 private:
     TorControlClient* torControlClientFor(const QUuid& instanceId);
+    [[nodiscard]] std::optional<Instance> findManagedInstance(const QUuid& instanceId) const;
+    [[nodiscard]] QList<Instance> allManagedInstances() const;
+    bool saveManagedInstance(const Instance& instance);
+    bool migrateLegacyTorInstances();
     void stopDependentInstances(const QUuid& upstreamInstanceId);
     void advanceTorSmartConnect(const QUuid& instanceId);
     void armTorSmartConnectAttempt(const QUuid& instanceId);
@@ -469,6 +480,7 @@ private:
     // Members
     std::unique_ptr<DatabaseConnection> db_;
     std::unique_ptr<InstanceRepository> instanceRepository_;
+    std::unique_ptr<TorServiceRepository> torServiceRepository_;
     std::unique_ptr<ProfileRepository> profileRepository_;
     std::unique_ptr<InstanceRegistry> instanceRegistry_;
     QHash<QUuid, QSharedPointer<QTemporaryDir>> instanceConfigDirectories_;
