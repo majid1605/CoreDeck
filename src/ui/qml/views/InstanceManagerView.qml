@@ -14,7 +14,8 @@ RowLayout {
     property var rules: []
     property var opt: ({})
     property var bridgeResults: []
-    property string bridgeScanStatus: "Not scanned"\n    property string bridgeSourceTransport: "obfs4"\n    property string bridgeSourceCategory: "Tested & Active"\n    property string bridgeSourceIpVersion: "IPv4"
+    property string bridgeScanStatus: "Not scanned"
+    property string bridgeSourceTransport: "obfs4"\n    property string bridgeSourceCategory: "Tested & Active"\n    property string bridgeSourceIpVersion: "IPv4"
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -61,7 +62,7 @@ RowLayout {
         function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
         function onTorBridgeSourceFetched(lines, source, error) {
             if (lines.length) {
-                torBridges.text = lines.join("\\n")
+                torBridges.text = lines.join("\n")
                 view.bridgeScanStatus = "Loaded " + lines.length + " bridges · " + source + (error ? " · " + error : "")
             } else {
                 view.bridgeScanStatus = error || "No bridge lines received"
@@ -210,8 +211,8 @@ RowLayout {
                 BusyIndicator { visible: running; running: !!exitCard.e.busy; implicitHeight: 22; implicitWidth: 22 }
                 Text { color: Theme.textDim; text: exitCard.e.at ? "Checked " + Qt.formatTime(exitCard.e.at, "hh:mm:ss") : "Not checked yet" }
                 Item { Layout.fillWidth: true }
-                ActionButton { text: "Check now"; enabled: view.inst.running; onClicked: App.checkExit(view.inst.id) }
-                ActionButton { text: "API details…"; enabled: view.inst.running; onClicked: App.checkWithApi(view.inst.id) }
+                ActionButton { text: "Check now"; enabled: view.inst.running && (view.inst.core !== "tor" || view.inst.torBootstrapped); onClicked: App.checkExit(view.inst.id) }
+                ActionButton { text: "API details…"; enabled: view.inst.running && (view.inst.core !== "tor" || view.inst.torBootstrapped); onClicked: App.checkWithApi(view.inst.id) }
             }
         }
         Card {
