@@ -116,7 +116,7 @@ private slots:
         QVERIFY(scanner.peakConcurrentProbes() <= 20);
     }
 
-    void timesOutAndCancelsWebTunnelTlsHandshakes() {
+    void probesFrontedTransportsWithTlsAndCancelsWebTunnelHandshakes() {
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));
         QList<QTcpSocket*> accepted;
@@ -124,6 +124,18 @@ private slots:
             while (server.hasPendingConnections()) accepted.append(server.nextPendingConnection());
         });
         const QString line = QStringLiteral("webtunnel 127.0.0.1:%1 FINGERPRINT url=https://127.0.0.1:%1/tunnel").arg(server.serverPort());
+        const QString frontLine = QStringLiteral("meek_lite 192.0.2.1:80 FINGERPRINT url=https://127.0.0.1:%1/")
+            .arg(server.serverPort());
+        {
+            TorBridgeScanner scanner(nullptr, true, 120);
+            QSignalSpy resultSpy(&scanner, &TorBridgeScanner::bridgeResult);
+            QSignalSpy finishedSpy(&scanner, &TorBridgeScanner::finished);
+            scanner.scan({frontLine});
+            QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.size(), 1, 2000);
+            QCOMPARE(resultSpy.size(), 1);
+            QCOMPARE(resultSpy.first().first().toMap().value(QStringLiteral("testMethod")).toString(), QStringLiteral("Front TLS"));
+            QVERIFY(resultSpy.first().first().toMap().value(QStringLiteral("status")).toString().contains("timed out", Qt::CaseInsensitive));
+        }
         {
             TorBridgeScanner scanner(nullptr, true, 120);
             QSignalSpy resultSpy(&scanner, &TorBridgeScanner::bridgeResult);

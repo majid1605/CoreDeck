@@ -288,15 +288,16 @@ void TorBridgeScanner::startNext() {
         connect(socket, &QSslSocket::connected, this, [this, socket] {
             if (!activeProbes_.contains(socket)) return;
             const Probe probe = activeProbes_.value(socket);
-            if (probe.webTunnel) return;
-            completeProbe(socket, true, probe.fronted
-                ? QStringLiteral("Front TCP reachable (preflight only)")
-                : QStringLiteral("TCP reachable (preflight only)"));
+            if (probe.webTunnel || probe.fronted) return;
+            completeProbe(socket, true, QStringLiteral("TCP reachable (preflight only)"));
         });
         connect(socket, &QSslSocket::encrypted, this, [this, socket] {
             if (!activeProbes_.contains(socket)) return;
             Probe& probe = activeProbes_[socket];
-            if (!probe.webTunnel) return;
+            if (!probe.webTunnel) {
+                completeProbe(socket, true, QStringLiteral("Front TLS reachable (preflight only)"));
+                return;
+            }
             static const QByteArray webSocketKey("dGhlIHNhbXBsZSBub25jZQ==");
             const QByteArray acceptInput = webSocketKey + QByteArrayLiteral("258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
             probe.expectedWebSocketAccept = QString::fromLatin1(
@@ -334,7 +335,7 @@ void TorBridgeScanner::startNext() {
             completeProbe(socket, false, socket->errorString());
         });
 
-        if (probe.webTunnel) {
+        if (probe.webTunnel || probe.fronted) {
             socket->connectToHostEncrypted(probe.host, probe.port);
             timeout->start(probeTimeoutMsForTesting_ > 0 ? probeTimeoutMsForTesting_ : 7000);
         } else {
@@ -370,7 +371,7 @@ void TorBridgeScanner::completeProbe(QSslSocket* socket, bool reachable, const Q
         {QStringLiteral("tested"), true},
         {QStringLiteral("latencyMs"), elapsed},
         {QStringLiteral("testMethod"), probe.webTunnel ? QStringLiteral("TLS + WebSocket")
-            : (probe.fronted ? QStringLiteral("Front TCP") : QStringLiteral("Bridge TCP"))},
+            : (probe.fronted ? QStringLiteral("Front TLS") : QStringLiteral("Bridge TCP"))},
         {QStringLiteral("status"), status}
     });
     emit progressChanged(completed_, total_);
