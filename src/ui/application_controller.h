@@ -225,6 +225,8 @@ public:
     Q_INVOKABLE void fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion);
     Q_INVOKABLE void cancelTorBridgeSourceFetch();
     Q_INVOKABLE void requestTorNewIdentityFromUi(const QString& instanceId);
+    Q_INVOKABLE void setClipboardTextFromUi(const QString& text);
+    Q_INVOKABLE QString clipboardTextFromUi() const;
     // Sends one GET through the instance's own SOCKS port, so the answer shows what the world sees after the instance.
     Q_INVOKABLE void fetchThroughInstance(int requestId, const QString& instanceId, const QString& url, const QString& headersJson);
     Q_INVOKABLE QString timeInZone(const QString& ianaZone) const;
