@@ -27,7 +27,6 @@ private:
     [[nodiscard]] QString fileName() const;
     [[nodiscard]] QString cachePath() const;
     [[nodiscard]] static QStringList parseLines(const QByteArray& data);
-    [[nodiscard]] static QStringList builtInLines(const QString& transport);
 
     QNetworkAccessManager* manager_{nullptr};
     QNetworkReply* reply_{nullptr};

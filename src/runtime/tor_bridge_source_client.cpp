@@ -56,11 +56,6 @@ QStringList TorBridgeSourceClient::parseLines(const QByteArray& data) {
     return result;
 }
 
-QStringList TorBridgeSourceClient::builtInLines(const QString& transport) {
-    Q_UNUSED(transport);
-    // Never ship documentation-range placeholder addresses as usable bridges.
-    return {};
-}
 
 void TorBridgeSourceClient::fetch(const QString& transport, const QString& category,
                                   const QString& ipVersion) {

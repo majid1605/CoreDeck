@@ -1073,3 +1073,12 @@ Tor must remain optional and user-managed: CoreDeck must explain where to obtain
 The Bridge Manager acceptance target is a selectable table with transport type, endpoint, last test status, latency, test method and timestamp. It must support multi-select, select-all within the active filter, adding multiple selected bridges in one action, transport-specific scan (including multi-transport selection), status filters, latency sorting, progress and cancellation. Latency must not be mislabeled: use TCP connection/handshake timing where meaningful and real Tor connection/bootstrap timing when available; ICMP alone is not a reliable bridge-health metric. Unknown measurements show N/A. Scanning concurrency/timeouts must be bounded.
 
 These are newly recorded requirements, not claims that the feature is already implemented. Implementation and acceptance tests remain outstanding until verified in source and runtime.
+
+
+## 2026-12-14 — Tor Bridge Manager implementation pass
+- Tor Service QML now presents bridge results as a selectable table-like grid with transport filtering, status filtering, latency/newest sorting, select-visible, multi-select and bulk-add actions. Scan input is filtered by selected transport technologies.
+- Bridge preflight results are stored in Tor service options with timestamp and test-method metadata and restored when reopening the Tor page.
+- Removed hard-coded documentation-range `192.0.2.x` bridge placeholders from source fallback; the app no longer presents fake defaults as usable bridges.
+- Added links to official Tor downloads and bridge documentation, plus a copyable Arch package install command. Tor and transport binaries remain user-managed and are not auto-downloaded.
+- Added `scripts/build-limited.sh`: one build job, low CPU/I/O priority, `MemoryHigh=3G`, hard `MemoryMax=4G`; it refuses to run unrestricted if systemd-run is unavailable.
+- Validation is pending GitHub Linux/Windows CI and portable workflows. No local Arch/Hyprland runtime test is claimed because this session has no mounted local checkout or desktop runtime.

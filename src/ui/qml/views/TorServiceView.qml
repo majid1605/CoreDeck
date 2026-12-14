@@ -24,7 +24,7 @@ ColumnLayout {
     function filteredBridgeResults() {
         let rows = bridgeResults.filter(r => {
             const transport = String(r.transport || "unknown").toLowerCase()
-            const transportOk = selectedTransports.length === 0 || selectedTransports.indexOf(transport) >= 0
+            const transportOk = selectedTransports.length === 0 || selectedTransports.map(view.normalizedTransport).indexOf(view.normalizedTransport(transport)) >= 0
             const status = r.reachable ? "Working" : (String(r.status || "").toLowerCase().indexOf("timed out") >= 0 ? "Timeout" : "Failed")
             return transportOk && (bridgeStatusFilter === "All" || status === bridgeStatusFilter)
         })
@@ -32,6 +32,16 @@ ColumnLayout {
             ? (a.reachable === b.reachable ? Number(a.latencyMs || 999999) - Number(b.latencyMs || 999999) : (a.reachable ? -1 : 1))
             : Number(b.testedAt || 0) - Number(a.testedAt || 0))
         return rows
+    }
+    function normalizedTransport(value) {
+        const name = String(value || "").toLowerCase()
+        if (name === "meek-azure") return "meek_lite"
+        return name
+    }
+    function bridgeTransport(line) {
+        let value = String(line || "").trim().replace(/^Bridge\\s+/i, "")
+        const first = (value.split(/\\s+/)[0] || "vanilla").toLowerCase()
+        return first.indexOf(":") >= 0 || first.startsWith("[") ? "vanilla" : normalizedTransport(first)
     }
     function selectedLines() { return Object.keys(selectedBridgeLines).filter(k => selectedBridgeLines[k]) }
     function addSelectedBridges() {
@@ -56,7 +66,8 @@ ColumnLayout {
         socks.text = String(service.socksPort || 0)
         http.text = String(service.httpPort || 0)
         autoStart.checked = !!service.autoStart
-        bridgeResults = []
+        bridgeResults = options.bridgeTestResults || []
+        selectedBridgeLines = ({})
         scanStatus = "Ready"
     }
     function setOption(key, value) {

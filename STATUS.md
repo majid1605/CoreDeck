@@ -53,3 +53,8 @@
 - کاربر بتواند فقط Bridgeهای یک transport را فیلتر و اسکن کند، چند نتیجه را انتخاب و یکجا اضافه کند.
 - جدول پس از اسکن و restart داده‌های آخرین نتیجه را نگه دارد؛ نتیجه قدیمی با timestamp مشخص شود.
 - تست‌های واحد برای parser انواع Bridge، تشخیص transport، انتخاب چندتایی/فیلتر و latency timeout اضافه شوند؛ UI QML و Backend واقعی هم‌زمان تکمیل شوند.
+
+
+## اجرای Build با سقف سخت ۴ گیگابایت
+- اسکریپت `scripts/build-limited.sh` اضافه شد. این اسکریپت Build را در systemd scope با `MemoryHigh=3G` و `MemoryMax=4G`، اولویت پایین CPU/I/O و `--parallel 1` اجرا می‌کند.
+- اگر systemd-run در دسترس نباشد، اسکریپت fail-closed می‌کند و Build بدون محدودیت را اجرا نمی‌کند.
