@@ -1043,7 +1043,8 @@ void ApplicationController::removeServer(const QString& profileId, const QString
 }
 
 void ApplicationController::importServers(const QString& profileId, const QString& shareLinks) {
-    QStringList links = shareLinks.split('\n', Qt::SkipEmptyParts);
+    QStringList links = shareLinks.split('
+', Qt::SkipEmptyParts);
     int imported = 0;
 
     QUuid profileUuid(profileId);
@@ -1993,7 +1994,8 @@ static QString readLastLinesFromFile(const QString& filePath, int maxLines) {
             lines.removeFirst();
         }
     }
-    return lines.join("\n");
+    return lines.join("
+");
 }
 
 QString ApplicationController::getInstanceLogs(const QUuid& instanceId, int maxLines) const {
@@ -2100,11 +2102,22 @@ static void appendCoreLog(const QUuid& instanceId, const QString& message) {
     QFile file(dir + QStringLiteral("/core.log"));
     if (file.size() > 2 * 1024 * 1024) file.remove();
     if (file.open(QIODevice::WriteOnly | QIODevice::Append))
-        file.write(message.endsWith('\n') ? message.toUtf8() : message.toUtf8() + '\n');
+        file.write(message.endsWith('
+') ? message.toUtf8() : message.toUtf8() + '
+');
 }
 
 void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QString& message) {
     appendCoreLog(instanceId, message);
+    const auto instance = instanceRepository_->find(instanceId);
+    if (instance && instance->coreType == CoreType::Tor) {
+        static const QRegularExpression bootstrapPattern(QStringLiteral("Bootstrapped\\s+(\\d+)%"));
+        const auto match = bootstrapPattern.match(message);
+        if (match.hasMatch()) {
+            torBootstrapPercent_[instanceId] = qBound(0, match.captured(1).toInt(), 100);
+            emitUiDataChanged();
+        }
+    }
     emit logMessage(QString("[%1] %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), message), 0);
 }
 
@@ -2204,7 +2217,10 @@ QVariantMap ApplicationController::prepareInstanceMap(const Instance& instance) 
     map["stateName"] = instanceStateName(runtimeState);
     map["running"] = runtimeState == InstanceState::Running;
     map["core"] = instance.coreType == CoreType::Xray ? QStringLiteral("xray")
-                  : (instance.coreType == CoreType::SingBox ? QStringLiteral("singbox") : QStringLiteral("external"));
+                  : (instance.coreType == CoreType::SingBox ? QStringLiteral("singbox")
+                  : (instance.coreType == CoreType::Tor ? QStringLiteral("tor") : QStringLiteral("external")));
+    map["torBootstrapPercent"] = torBootstrapPercent_.value(instance.id, 0);
+    map["torBootstrapped"] = instance.coreType == CoreType::Tor && torBootstrapPercent_.value(instance.id, 0) >= 100;
     map["profileName"] = getProfileName(instance.profileId.toString(QUuid::WithoutBraces));
     const QVariantMap selectedServer = getServerDetails(
         instance.profileId.toString(QUuid::WithoutBraces), instance.serverId.toString(QUuid::WithoutBraces));
@@ -2416,6 +2432,52 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         return;
     }
     const Instance instance = instanceOpt.value();
+
+    if (instance.coreType == CoreType::External) {
+        emit operationCompleted(false, QStringLiteral("External Instances are not managed by CoreDeck."));
+        return;
+    }
+
+    if (instance.coreType == CoreType::Tor) {
+        const QString torExecutable = QStandardPaths::findExecutable(QStringLiteral("tor"));
+        if (torExecutable.isEmpty()) {
+            emit operationCompleted(false, QStringLiteral("Tor executable not found. Install the Tor daemon and ensure tor is on PATH."));
+            return;
+        }
+        const QString instanceDirectory = StoragePaths::instanceDirectory(instanceId);
+        const QString torDataDirectory = QDir(instanceDirectory).filePath(QStringLiteral("tor-data"));
+        if (!QDir().mkpath(torDataDirectory)) {
+            emit operationCompleted(false, QStringLiteral("Unable to create the private Tor data directory."));
+            return;
+        }
+        const QString controlPortFile = QDir(instanceDirectory).filePath(QStringLiteral("control-port"));
+        const QString torrcPath = QDir(instanceDirectory).filePath(QStringLiteral("torrc"));
+        const TorConfigBuildResult torConfig = TorConfigBuilder().build(instance, torDataDirectory, controlPortFile);
+        if (!torConfig.ok) {
+            emit operationCompleted(false, QStringLiteral("Unable to build Tor configuration: %1").arg(torConfig.error));
+            return;
+        }
+        QSaveFile torrc(torrcPath);
+        const QByteArray torrcBytes = torConfig.torrc.toUtf8();
+        if (!torrc.open(QIODevice::WriteOnly | QIODevice::Text)
+            || torrc.write(torrcBytes) != torrcBytes.size() || !torrc.commit()) {
+            emit operationCompleted(false, QStringLiteral("Unable to write Tor configuration: %1").arg(torrc.errorString()));
+            return;
+        }
+        CoreProcess* process = coreProcessManager_->start(instanceId, torExecutable,
+            {QStringLiteral("-f"), torrcPath}, instanceDirectory);
+        if (!process) {
+            emit operationCompleted(false, QStringLiteral("The Tor process for this Instance could not be started."));
+            return;
+        }
+        torBootstrapPercent_[instanceId] = 0;
+        connect(process, &CoreProcess::stateChanged, this, [this, instanceId](InstanceState state) { onCoreProcessStateChanged(instanceId, state); });
+        connect(process, &CoreProcess::logMessage, this, [this, instanceId](const QString& message) { onCoreProcessLog(instanceId, message); });
+        connect(process, &CoreProcess::processError, this, [this, instanceId](const QString& error) { onCoreProcessError(instanceId, error); });
+        connect(process, &CoreProcess::finished, this, [this, instanceId](int code, QProcess::ExitStatus status) { onCoreProcessFinished(instanceId, code, status); });
+        emit operationCompleted(true, QStringLiteral("Tor Instance starting; waiting for bootstrap completion."));
+        return;
+    }
 
     if (instance.coreType != CoreType::Xray && instance.coreType != CoreType::SingBox) {
         emit operationCompleted(false, QStringLiteral("This Instance has no supported managed Core selected"));
@@ -2638,7 +2700,15 @@ bool ApplicationController::saveRoutingFromUi(const QString& instanceId, const Q
     return true;
 }
 
-void ApplicationController::scanTorBridges(const QStringList& bridgeLines) {\n    if (torBridgeScanner_) torBridgeScanner_->scan(bridgeLines);\n}\n\nvoid ApplicationController::cancelTorBridgeScan() {\n    if (torBridgeScanner_) torBridgeScanner_->cancel();\n}\n\nbool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
+void ApplicationController::scanTorBridges(const QStringList& bridgeLines) {
+    if (torBridgeScanner_) torBridgeScanner_->scan(bridgeLines);
+}
+
+void ApplicationController::cancelTorBridgeScan() {
+    if (torBridgeScanner_) torBridgeScanner_->cancel();
+}
+
+bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
     auto instance = instanceRepository_->find(QUuid(instanceId));
     if (!instance || !QJsonDocument::fromJson(optionsJson.toUtf8()).isObject()) return false;
     instance->optionsJson = optionsJson;
@@ -3330,7 +3400,8 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
         emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
         return;
     }
-    const bool hasConfiguredOutbound = !instance.rawConfig.trimmed().isEmpty()
+    const bool hasConfiguredOutbound = instance.coreType == CoreType::Tor || coreType == QStringLiteral("tor")
+        || !instance.rawConfig.trimmed().isEmpty()
         || (!requestedProfileId.isNull() && requestedProfileId == instance.profileId && !instance.serverId.isNull());
     if (autoStart && !hasConfiguredOutbound) {
         emit operationCompleted(false, QStringLiteral("Select a server or provide a raw config before enabling auto-start"));
@@ -3339,7 +3410,8 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
     const Instance* registered = instanceRegistry_->find(id);
     const bool runtimeActive = registered && (registered->state == InstanceState::Starting
         || registered->state == InstanceState::Running || registered->state == InstanceState::Stopping);
-    const CoreType requestedCore = coreType == QStringLiteral("xray") ? CoreType::Xray\n        : (coreType == QStringLiteral("tor") ? CoreType::Tor : CoreType::SingBox);
+    const CoreType requestedCore = coreType == QStringLiteral("xray") ? CoreType::Xray
+        : (coreType == QStringLiteral("tor") ? CoreType::Tor : CoreType::SingBox);
     const bool runtimeSettingsChanged = portsChanged || requestedProfileId != instance.profileId
         || (!coreType.isEmpty() && requestedCore != instance.coreType)
         || logLevel != static_cast<int>(instance.logLevel);
@@ -3371,7 +3443,8 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
             instance.chainServerIds.clear();
         }
     }
-    if (!coreType.isEmpty()) instance.coreType = coreType == QStringLiteral("xray") ? CoreType::Xray\n        : (coreType == QStringLiteral("tor") ? CoreType::Tor : CoreType::SingBox);
+    if (!coreType.isEmpty()) instance.coreType = coreType == QStringLiteral("xray") ? CoreType::Xray
+        : (coreType == QStringLiteral("tor") ? CoreType::Tor : CoreType::SingBox);
     instance.socksPort = requestedSocks;
     instance.httpPort = requestedHttp;
     if (logLevel >= static_cast<int>(LogLevel::Debug) && logLevel <= static_cast<int>(LogLevel::Error))
