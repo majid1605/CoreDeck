@@ -18,6 +18,7 @@ Popup {
     property string serverId: ""
     property var data_: ({ protocol: "", settings: {} })
     property var values: ({})
+    readonly property var instanceTargetModel: [{ id: "", label: "External SOCKS endpoint" }].concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort })))
     readonly property bool isNew: serverId === ""
     readonly property var protocols: ["vless","vmess","trojan","shadowsocks","hysteria2","tuic","anytls","naive","socks","http","wireguard","ssh","shadowtls","chain"]
     function openNew(profId) {
@@ -99,7 +100,7 @@ Popup {
                     textRole: "label"
                     currentIndex: Math.max(0, model.findIndex(item => item.id === String(dlg.values.coreDeckInstanceId || "")))
                     onActivated: {
-                        const targetId = model[currentIndex].id
+                        const targetId = dlg.instanceTargetModel[currentIndex].id
                         const next = Object.assign({}, dlg.values)
                         if (targetId) {
                             const target = App.getInstanceById(targetId)
