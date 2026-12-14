@@ -2238,34 +2238,55 @@ QVariantMap ApplicationController::getCoreStatus() const {
     status["singBoxPath"] = singBoxPath;
     status["torPath"] = torPath;
     QVariantMap torTransports;
-    const QDir transportDir(QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/transports")));
-    const QHash<QString, QStringList> transportCandidates{
-        {QStringLiteral("obfs4"), {QStringLiteral("lyrebird"), QStringLiteral("obfs4proxy")}},
-        {QStringLiteral("snowflake"), {QStringLiteral("snowflake-client"), QStringLiteral("lyrebird")}},
-        {QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client"), QStringLiteral("lyrebird")}},
-        {QStringLiteral("meek_lite"), {QStringLiteral("meek-client"), QStringLiteral("lyrebird")}},
-        {QStringLiteral("conjure"), {QStringLiteral("conjure-client")}},
-        {QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}}
-    };
-    for (auto it = transportCandidates.cbegin(); it != transportCandidates.cend(); ++it) {
-        QString found = settings_->value(QStringLiteral("cores/torTransportPaths/") + it.key()).toString().trimmed();
+    const QString configuredTorPath = getManagedCorePath(2);
+    const QDir torBundleDirectory = QFileInfo(configuredTorPath).absoluteDir();
+    const QDir transportDir = torBundleDirectory.filePath(QStringLiteral("pluggable_transports"));
+    const QDir managedTransportDir(QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/transports")));
+    auto resolveTransport = [&](const QString& key, const QStringList& candidates) {
+        QString found = settings_->value(QStringLiteral("cores/torTransportPaths/") + key).toString().trimmed();
         if (!found.isEmpty() && (!QFileInfo(found).isFile()
 #ifndef Q_OS_WIN
             || !QFileInfo(found).isExecutable()
 #endif
             )) found.clear();
-        for (const QString& candidate : it.value()) {
+        for (const QString& candidate : candidates) {
             if (!found.isEmpty()) break;
 #ifdef Q_OS_WIN
             const QString executable = candidate + QStringLiteral(".exe");
 #else
             const QString executable = candidate;
 #endif
-            const QString path = transportDir.filePath(executable);
-            if (QFileInfo(path).isFile() && QFileInfo(path).isExecutable()) { found = path; break; }
+            const QStringList paths{transportDir.filePath(executable), managedTransportDir.filePath(executable)};
+            for (const QString& path : paths) {
+                if (QFileInfo(path).isFile() && QFileInfo(path).isExecutable()) { found = path; break; }
+            }
         }
-        torTransports.insert(it.key(), found);
+        return found;
+    };
+    QString lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/lyrebird")).toString().trimmed();
+    if (lyrebirdPath.isEmpty()) {
+        for (const QString& legacy : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                                      QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
+            lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/") + legacy).toString().trimmed();
+            if (!lyrebirdPath.isEmpty()) break;
+        }
     }
+    if (lyrebirdPath.isEmpty()) {
+#ifdef Q_OS_WIN
+        const QString lyrebirdName = QStringLiteral("lyrebird.exe");
+#else
+        const QString lyrebirdName = QStringLiteral("lyrebird");
+#endif
+        for (const QString& path : {transportDir.filePath(lyrebirdName), managedTransportDir.filePath(lyrebirdName)}) {
+            if (QFileInfo(path).isFile() && QFileInfo(path).isExecutable()) { lyrebirdPath = path; break; }
+        }
+    }
+    torTransports.insert(QStringLiteral("lyrebird"), lyrebirdPath);
+    for (const QString& protocol : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                                    QStringLiteral("webtunnel"), QStringLiteral("meek_lite")})
+        torTransports.insert(protocol, lyrebirdPath);
+    torTransports.insert(QStringLiteral("conjure"), resolveTransport(QStringLiteral("conjure"), {QStringLiteral("conjure-client")}));
+    torTransports.insert(QStringLiteral("dnstt"), resolveTransport(QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}));
     status["torTransports"] = torTransports;
     status["torEnabledTransports"] = settings_->value(QStringLiteral("cores/torEnabledTransports"),
         QStringList{QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"),
@@ -3035,33 +3056,46 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         QJsonObject managedTorOptions = torOptionsDocument.object();
         QJsonObject managedTransportPlugins = managedTorOptions.value(QStringLiteral("transportPlugins")).toObject();
         const QString managedTransportDirectory = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/transports"));
-        const QHash<QString, QStringList> transportCandidates{
-            {QStringLiteral("obfs4"), {QStringLiteral("lyrebird"), QStringLiteral("obfs4proxy")}},
-            {QStringLiteral("snowflake"), {QStringLiteral("snowflake-client"), QStringLiteral("lyrebird")}},
-            {QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client"), QStringLiteral("lyrebird")}},
-            {QStringLiteral("meek_lite"), {QStringLiteral("meek-client"), QStringLiteral("lyrebird")}},
-            {QStringLiteral("conjure"), {QStringLiteral("conjure-client")}},
-            {QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}}
-        };
-        for (auto it = transportCandidates.cbegin(); it != transportCandidates.cend(); ++it) {
-            const QString savedPath = settings_->value(QStringLiteral("cores/torTransportPaths/") + it.key()).toString().trimmed();
-            if (!savedPath.isEmpty() && QFileInfo(savedPath).isExecutable()) {
-                managedTransportPlugins.insert(it.key(), savedPath);
-                continue;
+        const QDir torBundleDirectory = QFileInfo(torExecutable).absoluteDir();
+        const QDir torTransportDirectory = torBundleDirectory.filePath(QStringLiteral("pluggable_transports"));
+        const QDir managedTransportDirectoryPath(managedTransportDirectory);
+        QString lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/lyrebird")).toString().trimmed();
+        if (lyrebirdPath.isEmpty()) {
+            for (const QString& legacy : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                                          QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
+                lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/") + legacy).toString().trimmed();
+                if (!lyrebirdPath.isEmpty()) break;
             }
-            if (!managedTransportPlugins.value(it.key()).toString().trimmed().isEmpty()) continue;
-            for (const QString& candidate : it.value()) {
+        }
 #ifdef Q_OS_WIN
-                const QString fileName = candidate + QStringLiteral(".exe");
+        const QString lyrebirdName = QStringLiteral("lyrebird.exe");
 #else
-                const QString fileName = candidate;
+        const QString lyrebirdName = QStringLiteral("lyrebird");
 #endif
-                const QString candidatePath = QDir(managedTransportDirectory).filePath(fileName);
-                if (QFileInfo(candidatePath).isExecutable()) {
-                    managedTransportPlugins.insert(it.key(), candidatePath);
-                    break;
+        if (lyrebirdPath.isEmpty()) {
+            for (const QString& candidate : {torTransportDirectory.filePath(lyrebirdName),
+                                             managedTransportDirectoryPath.filePath(lyrebirdName)}) {
+                if (QFileInfo(candidate).isExecutable()) { lyrebirdPath = candidate; break; }
+            }
+        }
+        for (const QString& protocol : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                                        QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
+            if (!lyrebirdPath.isEmpty()) managedTransportPlugins.insert(protocol, lyrebirdPath);
+        }
+        for (const QString& protocol : {QStringLiteral("conjure"), QStringLiteral("dnstt")}) {
+            QString savedPath = settings_->value(QStringLiteral("cores/torTransportPaths/") + protocol).toString().trimmed();
+            if (savedPath.isEmpty()) {
+#ifdef Q_OS_WIN
+                const QString candidateName = protocol == QStringLiteral("conjure") ? QStringLiteral("conjure-client.exe") : QStringLiteral("dnstt-client.exe");
+#else
+                const QString candidateName = protocol == QStringLiteral("conjure") ? QStringLiteral("conjure-client") : QStringLiteral("dnstt-client");
+#endif
+                for (const QString& candidate : {torTransportDirectory.filePath(candidateName),
+                                                 managedTransportDirectoryPath.filePath(candidateName)}) {
+                    if (QFileInfo(candidate).isExecutable()) { savedPath = candidate; break; }
                 }
             }
+            if (!savedPath.isEmpty()) managedTransportPlugins.insert(protocol, savedPath);
         }
         managedTorOptions.insert(QStringLiteral("transportPlugins"), managedTransportPlugins);
         const QStringList enabledTransports = settings_->value(QStringLiteral("cores/torEnabledTransports"),
@@ -5510,13 +5544,17 @@ bool ApplicationController::saveTorRuntimeOptionsFromUi(const QString& optionsJs
 
 void ApplicationController::setTorTransportPathFromUi(const QString& transport, const QUrl& fileUrl) {
     static const QSet<QString> supported = {
-        QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"),
-        QStringLiteral("meek_lite"), QStringLiteral("conjure"), QStringLiteral("dnstt")
+        QStringLiteral("lyrebird"), QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+        QStringLiteral("webtunnel"), QStringLiteral("meek_lite"),
+        QStringLiteral("conjure"), QStringLiteral("dnstt")
     };
     if (!supported.contains(transport)) {
         emit operationCompleted(false, QStringLiteral("Unsupported Tor transport."));
         return;
     }
+    const QString settingKey = (transport == QStringLiteral("obfs4") || transport == QStringLiteral("snowflake")
+        || transport == QStringLiteral("webtunnel") || transport == QStringLiteral("meek_lite"))
+        ? QStringLiteral("lyrebird") : transport;
     const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
     const QFileInfo executable(path);
     if (!executable.exists() || !executable.isFile()) {
@@ -5534,9 +5572,9 @@ void ApplicationController::setTorTransportPathFromUi(const QString& transport, 
         return;
     }
 #endif
-    settings_->setValue(QStringLiteral("cores/torTransportPaths/") + transport, executable.absoluteFilePath());
+    settings_->setValue(QStringLiteral("cores/torTransportPaths/") + settingKey, executable.absoluteFilePath());
     settings_->sync();
-    emit operationCompleted(true, QStringLiteral("%1 transport path saved.").arg(transport));
+    emit operationCompleted(true, QStringLiteral("%1 path saved.").arg(settingKey));
     emitUiDataChanged();
 }
 
