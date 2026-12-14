@@ -12,7 +12,7 @@ ApplicationWindow {
     minimumWidth: 960
     minimumHeight: 620
     visible: true
-    title: "CoreDeck — Multi-Instance Proxy Manager"
+    title: "CoreDeck v" + coreDeck.getVersion() + " — Multi-Instance Proxy Manager"
     color: Theme.bgCanvas
 
     onWidthChanged: App.checkResponsive(width)
@@ -127,6 +127,7 @@ ApplicationWindow {
                 spacing: 8
 
                 Text { text: "CoreDeck"; color: Theme.textMain; font.bold: true; font.pixelSize: 14 }
+                Text { text: "v" + coreDeck.getVersion(); color: Theme.textMuted; font.pixelSize: 11; font.family: "monospace" }
 
                 Item { Layout.fillWidth: true }
 
