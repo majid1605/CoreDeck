@@ -491,7 +491,7 @@ void ApplicationController::addInstance() {
     }
 }
 
-void ApplicationController::createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
+QString ApplicationController::createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
     // Create a new instance with all settings in one atomic operation
     Instance instance;
     instance.id = QUuid::createUuid();
@@ -513,7 +513,7 @@ void ApplicationController::createInstanceWithSettings(const QString& name, cons
     const QUuid requestedProfileId = (coreType == QStringLiteral("tor") || profileId.isEmpty()) ? QUuid() : QUuid(profileId);
     if (coreType != QStringLiteral("tor") && !profileId.isEmpty() && requestedProfileId.isNull()) {
         emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
-        return;
+        return {};
     }
     instance.profileId = requestedProfileId;
     if (!requestedProfileId.isNull()) {
@@ -522,7 +522,7 @@ void ApplicationController::createInstanceWithSettings(const QString& name, cons
             [&](const Profile& item) { return item.id == requestedProfileId; });
         if (profile == profiles.cend()) {
             emit operationCompleted(false, QStringLiteral("Profile not found"));
-            return;
+            return {};
         }
         applyProfileNetworkDefaults(instance, *profile);
     }
@@ -532,17 +532,27 @@ void ApplicationController::createInstanceWithSettings(const QString& name, cons
     const quint16 requestedHttp = httpPort > 0 ? static_cast<quint16>(httpPort) : 0;
     if (requestedSocks == 0 || requestedHttp == 0 || requestedSocks > 45535 || requestedSocks == requestedHttp) {
         emit operationCompleted(false, QStringLiteral("Proxy ports must be distinct; SOCKS must be between 1 and 45535 and HTTP between 1 and 65535"));
-        return;
+        return {};
     }
     
     PortAllocator allocator;
-    const PortPair requested{requestedSocks, requestedHttp, static_cast<quint16>(requestedSocks + 20000)};
-    if (!allocator.reserveSpecific(requested, instanceRepository_->all(), QUuid())) {
-        emit operationCompleted(false, QStringLiteral("One or more requested proxy ports are already in use"));
-        return;
+    if (requestedSocks == 0 || requestedHttp == 0) {
+        const auto available = allocator.findAvailable(instanceRepository_->all());
+        if (!available.has_value()) {
+            emit operationCompleted(false, QStringLiteral("No free local proxy port pair is available"));
+            return {};
+        }
+        instance.socksPort = available->socks;
+        instance.httpPort = available->http;
+    } else {
+        const PortPair requested{requestedSocks, requestedHttp, static_cast<quint16>(requestedSocks + 20000)};
+        if (!allocator.reserveSpecific(requested, instanceRepository_->all(), QUuid())) {
+            emit operationCompleted(false, QStringLiteral("One or more requested proxy ports are already in use"));
+            return {};
+        }
+        instance.socksPort = requestedSocks;
+        instance.httpPort = requestedHttp;
     }
-    instance.socksPort = requestedSocks;
-    instance.httpPort = requestedHttp;
     
     if (logLevel >= static_cast<int>(LogLevel::Debug) && logLevel <= static_cast<int>(LogLevel::Error))
         instance.logLevel = static_cast<LogLevel>(logLevel);
@@ -580,8 +590,10 @@ void ApplicationController::createInstanceWithSettings(const QString& name, cons
         PortAllocator::release(instance.socksPort);
         PortAllocator::release(instance.httpPort);
         PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
-        emit operationCompleted(false, "Failed to create instance");
+        emit operationCompleted(false, QStringLiteral("Failed to create instance: %1").arg(instanceRepository_->lastError()));
+        return {};
     }
+    return instance.id.toString(QUuid::WithoutBraces);
 }
 
 void ApplicationController::editInstance(const QUuid& instanceId) {
@@ -3800,8 +3812,8 @@ void ApplicationController::addInstanceFromUi() {
     addInstance();
 }
 
-void ApplicationController::createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
-    createInstanceWithSettings(name, coreType, socksPort, httpPort, profileId, serverId, logLevel, autoStart);
+QString ApplicationController::createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
+    return createInstanceWithSettings(name, coreType, socksPort, httpPort, profileId, serverId, logLevel, autoStart);
 }
 
 void ApplicationController::editInstanceFromUi(const QString& instanceId) {
