@@ -3851,6 +3851,13 @@ void ApplicationController::openConfigEditorFromUi(const QString& instanceId, co
     configEditorText_.clear();
 
     const auto instanceOpt = instanceRepository_->find(QUuid(instanceId));
+    if (instanceOpt.has_value() && instanceOpt->coreType == CoreType::Tor) {
+        configEditorValid_ = false;
+        configEditorStatus_ = QStringLiteral("Tor configuration is managed through Tor settings; JSON core config editing is not supported.");
+        emit operationCompleted(false, configEditorStatus_);
+        emitUiDataChanged();
+        return;
+    }
     QString buildError;
     bool generatedSuccessfully = false;
     bool loadedRawOverride = false;
@@ -4861,6 +4868,10 @@ void ApplicationController::saveConfigEditorFromUi(bool restart) {
         return;
     }
     auto instance = instanceOpt.value();
+    if (instance.coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Tor configuration is managed through Tor settings."));
+        return;
+    }
     
     // Validate JSON
     QJsonDocument doc = QJsonDocument::fromJson(configEditorText_.toUtf8());
