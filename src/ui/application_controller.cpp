@@ -2516,18 +2516,24 @@ bool ApplicationController::migrateLegacyTorInstances() {
         const QString serviceDirectory = StoragePaths::torServiceDirectory();
         const QString oldData = QDir(oldDirectory).filePath(QStringLiteral("tor-data"));
         const QString newData = QDir(serviceDirectory).filePath(QStringLiteral("tor-data"));
-        if (QDir(oldData).exists() && !QDir(newData).exists())
-            QDir().rename(oldData, newData);
+        if (QDir(oldData).exists() && !QDir(newData).exists() && !QDir().rename(oldData, newData)) {
+            qCritical() << "Unable to migrate the legacy Tor DataDirectory:" << oldData;
+            return false;
+        }
         for (const QString& fileName : {QStringLiteral("torrc"), QStringLiteral("control-port")}) {
             const QString source = QDir(oldDirectory).filePath(fileName);
             const QString destination = QDir(serviceDirectory).filePath(fileName);
-            if (QFileInfo::exists(source) && !QFileInfo::exists(destination))
-                QFile::copy(source, destination);
+            if (QFileInfo::exists(source) && !QFileInfo::exists(destination) && !QFile::copy(source, destination)) {
+                qCritical() << "Unable to migrate legacy Tor runtime file:" << source;
+                return false;
+            }
         }
         const QString oldLogs = QDir(oldDirectory).filePath(QStringLiteral("logs"));
         const QString newLogs = QDir(serviceDirectory).filePath(QStringLiteral("logs"));
-        if (QDir(oldLogs).exists() && !QDir(newLogs).exists())
-            QDir().rename(oldLogs, newLogs);
+        if (QDir(oldLogs).exists() && !QDir(newLogs).exists() && !QDir().rename(oldLogs, newLogs)) {
+            qCritical() << "Unable to migrate legacy Tor logs:" << oldLogs;
+            return false;
+        }
     }
     for (const Instance& legacy : legacyTor) {
         if (legacy.id != canonicalId) {
