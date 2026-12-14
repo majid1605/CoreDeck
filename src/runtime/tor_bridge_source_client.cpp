@@ -1,0 +1,157 @@
+#include "runtime/tor_bridge_source_client.h"
+
+#include "infrastructure/storage_paths.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QSaveFile>
+#include <QUrl>
+
+namespace coredeck {
+namespace {
+const QStringList mirrorBases{
+    QStringLiteral("https://raw.githubusercontent.com/center2055/OnionHop-Bridges-Collector/main/bridge/"),
+    QStringLiteral("https://center2055.github.io/OnionHop-Bridges-Collector/bridge/")
+};
+}
+
+TorBridgeSourceClient::TorBridgeSourceClient(QObject* parent)
+    : QObject(parent), manager_(new QNetworkAccessManager(this)) {}
+
+QString TorBridgeSourceClient::fileName() const {
+    QString name = transport_.toLower();
+    const QString ipv6 = ipVersion_.compare(QStringLiteral("IPv6"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("_ipv6") : QString();
+    QString suffix;
+    if (category_ == QStringLiteral("Tested & Active")) suffix = QStringLiteral("_tested");
+    else if (category_ == QStringLiteral("Fresh (72h)")) suffix = QStringLiteral("_72h");
+    return name + ipv6 + suffix + QStringLiteral(".txt");
+}
+
+QString TorBridgeSourceClient::cachePath() const {
+    return QDir(StoragePaths::dataDirectory()).filePath(
+        QStringLiteral("tor/bridge-cache/") + fileName());
+}
+
+QStringList TorBridgeSourceClient::parseLines(const QByteArray& data) {
+    QStringList result;
+    QSet<QString> seen;
+    const QString text = QString::fromUtf8(data);
+    for (QString line : text.split(QLatin1Char('\n'))) {
+        line = line.trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) continue;
+        if (line.startsWith(QStringLiteral("Bridge "), Qt::CaseInsensitive))
+            line = line.mid(7).trimmed();
+        if (line.isEmpty() || line.contains(QLatin1Char('\r')) || line.contains(QChar::Null)) continue;
+        if (!seen.contains(line)) { seen.insert(line); result.append(line); }
+    }
+    return result;
+}
+
+QStringList TorBridgeSourceClient::builtInLines(const QString& transport) {
+    const QString key = transport.trimmed().toLower();
+    if (key == QStringLiteral("snowflake")) return {
+        QStringLiteral("snowflake 192.0.2.3:80 2B280B23E1107BB62ABFC40DDCC8824814F80A72 fingerprint=2B280B23E1107BB62ABFC40DDCC8824814F80A72 url=https://1098762253.rsc.cdn77.org/ fronts=www.cdn77.com,www.phpmyadmin.net ice=stun:stun.l.google.com:19302 utls-imitate=hellorandomizedalpn"),
+        QStringLiteral("snowflake 192.0.2.4:80 8838024498816A039FCBBAB14E6F40A0843051FA fingerprint=8838024498816A039FCBBAB14E6F40A0843051FA url=https://1098762253.rsc.cdn77.org/ fronts=www.cdn77.com,www.phpmyadmin.net ice=stun:stun.l.google.com:19302 utls-imitate=hellorandomizedalpn")
+    };
+    if (key == QStringLiteral("meek-azure")) return {
+        QStringLiteral("meek_lite 192.0.2.20:80 97700DFE9F483596DDA6264C4D7DF7641E1E39CE url=https://meek.azureedge.net/ front=ajax.aspnetcdn.com")
+    };
+    if (key == QStringLiteral("conjure")) return {
+        QStringLiteral("conjure 192.0.2.3:80 2B280B23E1107BB62ABFC40DDCC8824814F80A72 url=https://registration.refraction.network/api fronts=cdn.sstatic.net,assets.cloud.censys.io transport=min")
+    };
+    if (key == QStringLiteral("dnstt")) return {
+        QStringLiteral("dnstt 192.0.2.4:1 A998F319ADB60EE344540EC4B21524CC484F96BE doh=https://dns.google/dns-query pubkey=241169008830694749fe96bb070c4855c5bb5b9c47b3833ed7d88521ba30a43f domain=t.ruhnama.net"),
+        QStringLiteral("dnstt 192.0.2.4:2 80EEFA4F4875ED2B7B5A86DF2D7588AD32E29F15 doh=https://dns.google/dns-query pubkey=a2fb71077eeaa54a02cda7a90be306af5d299ab21822a8b277d4eacbc9168631 domain=t2.bypasscensorship.org"),
+        QStringLiteral("dnstt 192.0.2.4:3 74D409BED3E2F881F365543A72C8F079CB84FFEB doh=https://dns.google/dns-query pubkey=c596c458fc3453dc40903ab235f5854a2609831075640c4c5584f76de05b8271 domain=t.arkadag.org")
+    };
+    return {};
+}
+
+void TorBridgeSourceClient::fetch(const QString& transport, const QString& category,
+                                  const QString& ipVersion) {
+    cancel();
+    transport_ = transport.trimmed().toLower();
+    category_ = category.trimmed();
+    ipVersion_ = ipVersion.trimmed();
+    mirrorIndex_ = 0;
+    cancelled_ = false;
+
+    const QStringList builtIn = builtInLines(transport_);
+    if (!builtIn.isEmpty()) {
+        emit sourceFetched(builtIn, QStringLiteral("Built-in Tor transport defaults"), {});
+        return;
+    }
+    if (transport_ != QStringLiteral("obfs4") && transport_ != QStringLiteral("webtunnel")
+        && transport_ != QStringLiteral("vanilla")) {
+        emit sourceFetched({}, {}, QStringLiteral("No public bridge source is configured for this transport."));
+        return;
+    }
+    requestMirror();
+}
+
+void TorBridgeSourceClient::requestMirror() {
+    if (cancelled_) return;
+    if (mirrorIndex_ >= mirrorBases.size()) {
+        finishWithCacheOrError(QStringLiteral("All bridge mirrors are unavailable or returned an empty list."));
+        return;
+    }
+    const QUrl url(mirrorBases.at(mirrorIndex_) + fileName());
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CoreDeck-TorBridgeSource/1.0"));
+    request.setTransferTimeout(15000);
+    emit progressChanged(QStringLiteral("Fetching %1").arg(url.host()));
+    reply_ = manager_->get(request);
+    connect(reply_, &QNetworkReply::finished, this, [this] {
+        QNetworkReply* reply = reply_;
+        reply_ = nullptr;
+        if (!reply) return;
+        const QByteArray payload = reply->readAll();
+        const bool ok = reply->error() == QNetworkReply::NoError
+            && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() >= 200
+            && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() < 300;
+        const QString source = reply->url().toString();
+        reply->deleteLater();
+        const QStringList lines = ok ? parseLines(payload) : QStringList{};
+        if (!lines.isEmpty()) {
+            const QString path = cachePath();
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            QSaveFile cache(path);
+            if (cache.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                const QByteArray bytes = (lines.join(QLatin1Char('\n')) + QLatin1Char('\n')).toUtf8();
+                if (cache.write(bytes) == bytes.size()) cache.commit();
+            }
+            emit sourceFetched(lines, source, {});
+            return;
+        }
+        ++mirrorIndex_;
+        requestMirror();
+    });
+}
+
+void TorBridgeSourceClient::finishWithCacheOrError(const QString& reason) {
+    QFile cache(cachePath());
+    if (cache.open(QIODevice::ReadOnly)) {
+        const QStringList lines = parseLines(cache.readAll());
+        if (!lines.isEmpty()) {
+            emit sourceFetched(lines, QStringLiteral("Local bridge cache"), reason);
+            return;
+        }
+    }
+    emit sourceFetched({}, {}, reason);
+}
+
+void TorBridgeSourceClient::cancel() {
+    cancelled_ = true;
+    if (reply_) {
+        reply_->abort();
+        reply_->deleteLater();
+        reply_ = nullptr;
+    }
+}
+
+} // namespace coredeck
