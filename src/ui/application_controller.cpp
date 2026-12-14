@@ -2,6 +2,7 @@
 #include "application/instance_actions.h"
 #include "application/instance_registry.h"
 #include "application/port_allocator.h"
+#include "application/instance_dependency_graph.h"
 #include "core/chain_server_resolver.h"
 #include "core/core_release_manager.h"
 #include "core/core_validation_command.h"
@@ -2433,6 +2434,120 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     }
     const Instance instance = instanceOpt.value();
 
+    // Resolve every managed Instance SOCKS reference in the selected Profile/Chain.
+    // The dependency graph is checked before any process is started, so cycles and
+    // missing targets never degrade into a direct connection.
+    const QList<Instance> allInstances = instanceRepository_->all();
+    QHash<QUuid, QList<QUuid>> dependencyMap;
+    QHash<QUuid, QString> dependencyErrors;
+    for (const Instance& candidate : allInstances) {
+        if (candidate.profileId.isNull() || candidate.serverId.isNull()) continue;
+        const auto collected = collectServerInstanceDependencies(
+            profileRepository_->servers(candidate.profileId), candidate);
+        if (!collected.error.isEmpty()) dependencyErrors.insert(candidate.id, collected.error);
+        else dependencyMap.insert(candidate.id, collected.instanceIds);
+    }
+    const auto dependencyOrder = resolveInstanceStartOrder(
+        allInstances, dependencyMap, instanceId, dependencyErrors);
+    if (!dependencyOrder.ok()) {
+        emit operationCompleted(false, dependencyOrder.error);
+        return;
+    }
+
+    for (const QUuid& dependencyId : dependencyOrder.startOrder) {
+        const auto dependency = instanceRepository_->find(dependencyId);
+        if (!dependency) {
+            emit operationCompleted(false, QStringLiteral("A referenced CoreDeck Instance no longer exists."));
+            return;
+        }
+        if (dependency->coreType == CoreType::External) {
+            emit operationCompleted(false, QStringLiteral("A Chain dependency points to an External Instance that CoreDeck cannot start."));
+            return;
+        }
+        const Instance* registeredDependency = instanceRegistry_->find(dependencyId);
+        const InstanceState dependencyState = registeredDependency
+            ? registeredDependency->state : InstanceState::Stopped;
+        const bool torNeedsBootstrap = dependency->coreType == CoreType::Tor
+            && torBootstrapPercent_.value(dependencyId, 0) < 100;
+        if (dependencyState == InstanceState::Running && !torNeedsBootstrap)
+            continue;
+
+        if (pendingDependencyStarts_.contains(instanceId))
+            return;
+        pendingDependencyStarts_.insert(instanceId);
+
+        connect(this, &ApplicationController::instanceStateChanged, this,
+            [this, instanceId, dependencyId](const QUuid& changedId, int stateCode) {
+                if (changedId != dependencyId || !pendingDependencyStarts_.contains(instanceId))
+                    return;
+                const auto dependencyInstance = instanceRepository_->find(dependencyId);
+                if (stateCode == static_cast<int>(InstanceState::Failed)
+                    || stateCode == static_cast<int>(InstanceState::Stopped)) {
+                    pendingDependencyStarts_.remove(instanceId);
+                    emit operationCompleted(false, QStringLiteral("Upstream Instance %1 failed to start; dependent Instance was not started.")
+                        .arg(dependencyInstance ? dependencyInstance->name : dependencyId.toString(QUuid::WithoutBraces)));
+                    return;
+                }
+                if (stateCode != static_cast<int>(InstanceState::Running))
+                    return;
+                if (dependencyInstance && dependencyInstance->coreType == CoreType::Tor
+                    && torBootstrapPercent_.value(dependencyId, 0) < 100)
+                    return;
+                pendingDependencyStarts_.remove(instanceId);
+                startInstanceCore(instanceId);
+            });
+        connect(this, &ApplicationController::torBootstrapChanged, this,
+            [this, instanceId, dependencyId](const QUuid& changedId, int percent) {
+                if (changedId != dependencyId || percent < 100
+                    || !pendingDependencyStarts_.contains(instanceId))
+                    return;
+                pendingDependencyStarts_.remove(instanceId);
+                startInstanceCore(instanceId);
+            });
+
+        if (dependencyState != InstanceState::Starting
+            && dependencyState != InstanceState::Running)
+            startInstanceCore(dependencyId);
+
+        QTimer::singleShot(90000, this, [this, instanceId, dependencyId] {
+            if (!pendingDependencyStarts_.remove(instanceId)) return;
+            emit operationCompleted(false, QStringLiteral("Timed out waiting for upstream Instance %1. The dependent Instance was not started.")
+                .arg(dependencyId.toString(QUuid::WithoutBraces)));
+        });
+        return;
+    }
+
+    const ServerMaterializer materializeInstanceSocks = [this, instanceId](Server& server, QString* error) {
+        QJsonParseError parseError;
+        const QJsonDocument settings = QJsonDocument::fromJson(
+            server.settingsJson.trimmed().isEmpty() ? QByteArrayLiteral("{}") : server.settingsJson.toUtf8(),
+            &parseError);
+        if (parseError.error != QJsonParseError::NoError || !settings.isObject()) {
+            if (error) *error = QStringLiteral("SOCKS server settings are invalid JSON.");
+            return false;
+        }
+        const QString reference = settings.object().value(QStringLiteral("coreDeckInstanceId")).toString().trimmed();
+        if (reference.isEmpty()) return true;
+        const QUuid targetId(reference);
+        if (targetId.isNull()) {
+            if (error) *error = QStringLiteral("The CoreDeck Instance SOCKS reference is invalid.");
+            return false;
+        }
+        if (targetId == instanceId) {
+            if (error) *error = QStringLiteral("An Instance cannot use its own SOCKS port as an upstream.");
+            return false;
+        }
+        const auto target = instanceRepository_->find(targetId);
+        if (!target) {
+            if (error) *error = QStringLiteral("The referenced CoreDeck SOCKS Instance no longer exists.");
+            return false;
+        }
+        server.protocol = QStringLiteral("socks");
+        server.address = QStringLiteral("127.0.0.1");
+        server.port = target->socksPort;
+        return true;
+    };
+
     if (instance.coreType == CoreType::External) {
         emit operationCompleted(false, QStringLiteral("External Instances are not managed by CoreDeck."));
         return;
@@ -2486,7 +2601,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
 
     QList<Server> selectedServers;
     if (instance.rawConfig.trimmed().isEmpty()) {
-        const auto resolution = resolveInstanceServers(profileRepository_->servers(instance.profileId), instance);
+        const auto resolution = resolveInstanceServers(profileRepository_->servers(instance.profileId), instance, materializeInstanceSocks);
         if (!resolution.ok()) {
             emit operationCompleted(false, QStringLiteral("Unable to resolve the selected server: %1").arg(resolution.error));
             return;
