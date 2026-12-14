@@ -16,7 +16,7 @@ ColumnLayout {
     property string transport: "obfs4"
     property string category: "Tested & Active"
     property string ipVersion: "IPv4"
-    property var selectedTransports: ["obfs4"]
+    property var selectedTransports: ["obfs4", "webtunnel", "snowflake", "meek_lite", "conjure", "dnstt", "vanilla"]
     property var selectedBridgeLines: ({})
     property string bridgeStatusFilter: "All"
     property string bridgeSort: "Latency"
@@ -24,7 +24,7 @@ ColumnLayout {
     function filteredBridgeResults() {
         let rows = bridgeResults.filter(r => {
             const transport = String(r.transport || "unknown").toLowerCase()
-            const transportOk = selectedTransports.length === 0 || selectedTransports.map(view.normalizedTransport).indexOf(view.normalizedTransport(transport)) >= 0
+            const transportOk = selectedTransports.map(view.normalizedTransport).indexOf(view.normalizedTransport(transport)) >= 0
             const status = !r.tested ? "Untested" : (r.reachable ? "Working" : (String(r.status || "").toLowerCase().indexOf("timed out") >= 0 ? "Timeout" : "Failed"))
             return transportOk && (bridgeStatusFilter === "All" || status === bridgeStatusFilter)
         })
@@ -53,12 +53,15 @@ ColumnLayout {
         const next = Object.assign({}, options); next.bridges = merged; options = next; save()
     }
     function scanFilteredBridges() {
+        if (selectedTransports.length === 0) {
+            scanStatus = "Select at least one transport to scan."
+            return
+        }
         const merged = bridgeResults.map(r => r.line)
         bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length).forEach(line => {
             if (merged.indexOf(line) < 0) merged.push(line)
         })
-        const lines = merged.filter(line => selectedTransports.length === 0
-            || selectedTransports.map(view.normalizedTransport).indexOf(view.bridgeTransport(line)) >= 0)
+        const lines = merged.filter(line => selectedTransports.map(view.normalizedTransport).indexOf(view.bridgeTransport(line)) >= 0)
         bridgeResults = bridgeResults.map(r => lines.indexOf(r.line) >= 0
             ? Object.assign({}, r, { tested: false, reachable: false, latencyMs: null, status: "Not tested", testedAt: 0 })
             : r)
@@ -285,15 +288,16 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 10
             Repeater {
-                model: ["obfs4", "webtunnel", "snowflake", "meek_lite", "meek-azure", "conjure", "dnstt", "vanilla"]
+                model: ["obfs4", "webtunnel", "snowflake", "meek_lite", "conjure", "dnstt", "vanilla"]
                 delegate: CheckBox {
                     required property string modelData
-                    text: modelData
-                    checked: view.selectedTransports.indexOf(modelData) >= 0
+                    text: modelData === "meek_lite" ? "meek_lite / meek-azure" : modelData
+                    checked: view.selectedTransports.indexOf(view.normalizedTransport(modelData)) >= 0
                     onToggled: {
                         const next = view.selectedTransports.slice()
-                        const index = next.indexOf(modelData)
-                        if (checked && index < 0) next.push(modelData)
+                        const key = view.normalizedTransport(modelData)
+                        const index = next.indexOf(key)
+                        if (checked && index < 0) next.push(key)
                         else if (!checked && index >= 0) next.splice(index, 1)
                         view.selectedTransports = next
                     }
