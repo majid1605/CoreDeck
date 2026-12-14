@@ -5,6 +5,8 @@
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QFile>
+#include <QTemporaryDir>
 
 using namespace coredeck;
 
@@ -87,7 +89,14 @@ private slots:
         instance.socksPort = 19066;
         instance.httpPort = 19067;
         const QString lyrebird = QCoreApplication::applicationFilePath();
-        const QString snowflake = QCoreApplication::applicationFilePath();
+        QTemporaryDir transportDirectory;
+        QVERIFY(transportDirectory.isValid());
+#ifdef Q_OS_WIN
+        const QString snowflake = transportDirectory.filePath(QStringLiteral("snowflake-client.exe"));
+#else
+        const QString snowflake = transportDirectory.filePath(QStringLiteral("snowflake-client"));
+#endif
+        QVERIFY(QFile::copy(lyrebird, snowflake));
         instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
             {QStringLiteral("bridges"), QJsonArray{
                 QStringLiteral("obfs4 192.0.2.10:443 FINGERPRINT cert=abc"),
