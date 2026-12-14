@@ -13,6 +13,7 @@
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
 #include "core/xray_config_importer.h"
+#include "core/tor_config_builder.h"
 #include "infrastructure/database_connection.h"
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/profile_repository.h"
@@ -22,6 +23,7 @@
 #include "runtime/process_stats.h"
 #include "runtime/latency_probe.h"
 #include "runtime/rotating_log.h"
+#include "runtime/tor_bridge_scanner.h"
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
@@ -276,6 +278,10 @@ ApplicationController::ApplicationController(QObject* parent)
 
     instanceRegistry_ = std::make_unique<InstanceRegistry>();
     coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
+    torBridgeScanner_ = std::make_unique<TorBridgeScanner>(this);
+    connect(torBridgeScanner_.get(), &TorBridgeScanner::progressChanged, this, &ApplicationController::torBridgeScanProgress);
+    connect(torBridgeScanner_.get(), &TorBridgeScanner::bridgeResult, this, &ApplicationController::torBridgeResult);
+    connect(torBridgeScanner_.get(), &TorBridgeScanner::finished, this, &ApplicationController::torBridgeScanFinished);
 
     // Load instances into registry
     auto instances = instanceRepository_->all();
@@ -496,10 +502,12 @@ void ApplicationController::createInstanceWithSettings(const QString& name, cons
     }
     instance.name = instanceName;
     
-    instance.coreType = (coreType == QStringLiteral("xray")) ? CoreType::Xray : CoreType::SingBox;
+    instance.coreType = coreType == QStringLiteral("xray") ? CoreType::Xray
+        : (coreType == QStringLiteral("tor") ? CoreType::Tor
+        : (coreType == QStringLiteral("external") ? CoreType::External : CoreType::SingBox));
     
-    const QUuid requestedProfileId = profileId.isEmpty() ? QUuid() : QUuid(profileId);
-    if (!profileId.isEmpty() && requestedProfileId.isNull()) {
+    const QUuid requestedProfileId = (coreType == QStringLiteral("tor") || profileId.isEmpty()) ? QUuid() : QUuid(profileId);
+    if (coreType != QStringLiteral("tor") && !profileId.isEmpty() && requestedProfileId.isNull()) {
         emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
         return;
     }
@@ -540,7 +548,7 @@ void ApplicationController::createInstanceWithSettings(const QString& name, cons
     instance.autoStart = autoStart;
     
     // Set server or chain if provided
-    if (!serverId.isEmpty()) {
+    if (coreType != QStringLiteral("tor") && !serverId.isEmpty()) {
         const QUuid serverUuid(serverId);
         if (!serverUuid.isNull()) {
             // Check if the server is a chain
@@ -2630,7 +2638,7 @@ bool ApplicationController::saveRoutingFromUi(const QString& instanceId, const Q
     return true;
 }
 
-bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
+void ApplicationController::scanTorBridges(const QStringList& bridgeLines) {\n    if (torBridgeScanner_) torBridgeScanner_->scan(bridgeLines);\n}\n\nvoid ApplicationController::cancelTorBridgeScan() {\n    if (torBridgeScanner_) torBridgeScanner_->cancel();\n}\n\nbool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
     auto instance = instanceRepository_->find(QUuid(instanceId));
     if (!instance || !QJsonDocument::fromJson(optionsJson.toUtf8()).isObject()) return false;
     instance->optionsJson = optionsJson;
@@ -3331,7 +3339,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
     const Instance* registered = instanceRegistry_->find(id);
     const bool runtimeActive = registered && (registered->state == InstanceState::Starting
         || registered->state == InstanceState::Running || registered->state == InstanceState::Stopping);
-    const CoreType requestedCore = coreType == QStringLiteral("xray") ? CoreType::Xray : CoreType::SingBox;
+    const CoreType requestedCore = coreType == QStringLiteral("xray") ? CoreType::Xray\n        : (coreType == QStringLiteral("tor") ? CoreType::Tor : CoreType::SingBox);
     const bool runtimeSettingsChanged = portsChanged || requestedProfileId != instance.profileId
         || (!coreType.isEmpty() && requestedCore != instance.coreType)
         || logLevel != static_cast<int>(instance.logLevel);
@@ -3363,7 +3371,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
             instance.chainServerIds.clear();
         }
     }
-    if (!coreType.isEmpty()) instance.coreType = (coreType == QStringLiteral("xray")) ? CoreType::Xray : CoreType::SingBox;
+    if (!coreType.isEmpty()) instance.coreType = coreType == QStringLiteral("xray") ? CoreType::Xray\n        : (coreType == QStringLiteral("tor") ? CoreType::Tor : CoreType::SingBox);
     instance.socksPort = requestedSocks;
     instance.httpPort = requestedHttp;
     if (logLevel >= static_cast<int>(LogLevel::Debug) && logLevel <= static_cast<int>(LogLevel::Error))
