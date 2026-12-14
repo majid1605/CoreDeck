@@ -10,6 +10,7 @@ ColumnLayout {
     readonly property var service: App.torServiceData
     property var options: ({})
     property var bridgeResults: []
+    property var scanningBridgeLines: []
     property var scanHistory: []
     property string scanStatus: "Not scanned"
     property string identityStatus: ""
@@ -70,6 +71,7 @@ ColumnLayout {
             ? Object.assign({}, r, { tested: false, reachable: false, latencyMs: null, status: "Not tested", testedAt: 0 })
             : r)
         selectedBridgeLines = ({})
+        scanningBridgeLines = lines.slice()
         scanStatus = "Scanning " + lines.length + " bridges…"
         coreDeck.scanTorBridgesFromUi(lines.join("\n"))
     }
@@ -124,6 +126,30 @@ ColumnLayout {
         }
         function onTorBridgeScanProgress(completed, total) { view.scanStatus = "Scanned " + completed + " / " + total }
         function onTorBridgeScanFinished(reachable, total, cancelled) {
+            // Every submitted candidate must leave the Untested state when the run ends.
+            // If the backend omitted a terminal event, expose that as a diagnostic row.
+            const terminalAt = Date.now()
+            const nextResults = view.bridgeResults.slice()
+            view.scanningBridgeLines.forEach(line => {
+                const index = nextResults.findIndex(r => r.line === line)
+                if (index >= 0 && nextResults[index].tested) return
+                const diagnostic = {
+                    line: line,
+                    transport: view.bridgeTransport(line),
+                    host: "",
+                    port: 0,
+                    reachable: false,
+                    tested: true,
+                    latencyMs: null,
+                    status: cancelled ? "Cancelled before probe completed" : "No result received from scanner",
+                    testMethod: "Scanner diagnostic",
+                    testedAt: terminalAt
+                }
+                if (index >= 0) nextResults[index] = Object.assign({}, nextResults[index], diagnostic)
+                else nextResults.push(diagnostic)
+            })
+            view.bridgeResults = nextResults
+            view.scanningBridgeLines = []
             const testedCount = view.bridgeResults.filter(r => r.tested).length
             view.scanStatus = (cancelled ? "Cancelled · " : "Finished · ") + testedCount + " / " + total + " tested · " + reachable + " reachable (preflight)"
             const next = Object.assign({}, view.options)
