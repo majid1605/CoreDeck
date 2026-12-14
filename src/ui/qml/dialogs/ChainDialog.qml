@@ -97,7 +97,7 @@ Popup {
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 2
                                 Text { text: hop.srv ? hop.srv.name + "   " + hop.srv.proto : "missing server"; color: Theme.textMain; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
-                                Text { text: hop.srv ? hop.srv.host + ":" + hop.srv.port : ""; color: Theme.textMuted; font.family: "monospace" }
+                                Text { text: hop.srv ? (hop.srv.upstreamId ? hop.srv.upstreamCore + " · " + hop.srv.upstreamName + " · SOCKS 127.0.0.1:" + hop.srv.port : hop.srv.host + ":" + hop.srv.port) : ""; color: Theme.textMuted; font.family: "monospace" }
                             }
                             Text { text: "TCP " + (App.isBusy(hop.modelData, "tcp") ? "…" : App.ms(hop.srv ? hop.srv.tcp : -1)); color: hop.srv ? App.pingColor(hop.srv.tcp) : Theme.textDim; Layout.preferredWidth: 90 }
                             ActionButton { text: "▲"; onClicked: dlg.move(hop.index, -1) }
