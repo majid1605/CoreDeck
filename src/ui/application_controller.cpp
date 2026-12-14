@@ -270,10 +270,16 @@ ApplicationController::ApplicationController(QObject* parent)
     // Share the database connection with repositories
     QSqlDatabase sharedDb = db_->database();
     instanceRepository_ = std::make_unique<InstanceRepository>(sharedDb);
+    torServiceRepository_ = std::make_unique<TorServiceRepository>(sharedDb);
     profileRepository_ = std::make_unique<ProfileRepository>(sharedDb);
 
-    if (!instanceRepository_->isOpen() || !profileRepository_->isOpen()) {
+    if (!instanceRepository_->isOpen() || !torServiceRepository_->isOpen() || !profileRepository_->isOpen()) {
         qCritical() << "Failed to open repositories";
+        return;
+    }
+
+    if (!migrateLegacyTorInstances()) {
+        qCritical() << "Failed to migrate legacy Tor Instances:" << torServiceRepository_->lastError();
         return;
     }
 
@@ -290,8 +296,10 @@ ApplicationController::ApplicationController(QObject* parent)
     // Load instances into registry
     auto instances = instanceRepository_->all();
     for (const auto& instance : instances) {
-        instanceRegistry_->add(instance);
+        if (instance.coreType != CoreType::Tor) instanceRegistry_->add(instance);
     }
+    if (const auto torService = torServiceRepository_->load())
+        instanceRegistry_->add(*torService);
 
     // InstanceRegistry doesn't have signals - state changes come from CoreProcess
     // We'll connect to CoreProcess signals when starting processes
@@ -344,6 +352,130 @@ ApplicationController::~ApplicationController() {
 
 QVariantList ApplicationController::instances() const {
     return prepareInstancesModel();
+}
+
+QVariantMap ApplicationController::torService() const {
+    QVariantMap map;
+    const auto service = torServiceRepository_ ? torServiceRepository_->load() : std::nullopt;
+    if (!service) {
+        map.insert(QStringLiteral("id"), QString());
+        map.insert(QStringLiteral("enabled"), false);
+        map.insert(QStringLiteral("name"), QStringLiteral("Tor"));
+        map.insert(QStringLiteral("running"), false);
+        map.insert(QStringLiteral("socksPort"), 0);
+        map.insert(QStringLiteral("httpPort"), 0);
+        map.insert(QStringLiteral("bootstrapPercent"), 0);
+        map.insert(QStringLiteral("bootstrapped"), false);
+        map.insert(QStringLiteral("options"), QStringLiteral("{}"));
+        return map;
+    }
+    const Instance* runtime = instanceRegistry_ ? instanceRegistry_->find(service->id) : nullptr;
+    const InstanceState state = runtime ? runtime->state : InstanceState::Stopped;
+    map.insert(QStringLiteral("id"), service->id.toString(QUuid::WithoutBraces));
+    map.insert(QStringLiteral("enabled"), true);
+    map.insert(QStringLiteral("name"), QStringLiteral("Tor"));
+    map.insert(QStringLiteral("running"), state == InstanceState::Running || state == InstanceState::Starting);
+    map.insert(QStringLiteral("state"), instanceStateName(state));
+    map.insert(QStringLiteral("socksPort"), service->socksPort);
+    map.insert(QStringLiteral("httpPort"), service->httpPort);
+    map.insert(QStringLiteral("autoStart"), service->autoStart);
+    map.insert(QStringLiteral("bootstrapPercent"), torBootstrapPercent_.value(service->id, 0));
+    map.insert(QStringLiteral("bootstrapped"), torBootstrapPercent_.value(service->id, 0) >= 100);
+    map.insert(QStringLiteral("options"), service->optionsJson);
+    map.insert(QStringLiteral("uploadTotal"), trafficCounters_.value(service->id).first);
+    map.insert(QStringLiteral("downloadTotal"), trafficCounters_.value(service->id).second);
+    return map;
+}
+
+QString ApplicationController::createTorServiceFromUi() {
+    if (const auto existing = torServiceRepository_->load())
+        return existing->id.toString(QUuid::WithoutBraces);
+    PortAllocator allocator;
+    const auto ports = allocator.findAvailable(allManagedInstances());
+    if (!ports) {
+        emit operationCompleted(false, QStringLiteral("No free local port pair is available for Tor."));
+        return {};
+    }
+    Instance service;
+    service.id = QUuid::createUuid();
+    service.name = QStringLiteral("Tor Service");
+    service.coreType = CoreType::Tor;
+    service.socksPort = ports->socks;
+    service.httpPort = ports->http;
+    service.autoStart = false;
+    service.optionsJson = QStringLiteral("{}");
+    if (!torServiceRepository_->save(service)) {
+        emit operationCompleted(false, QStringLiteral("Unable to create Tor service: %1").arg(torServiceRepository_->lastError()));
+        return {};
+    }
+    instanceRegistry_->add(service);
+    emit operationCompleted(true, QStringLiteral("Tor service created. Configure bridges and start it from the Tor page."));
+    emitUiDataChanged();
+    return service.id.toString(QUuid::WithoutBraces);
+}
+
+void ApplicationController::startTorServiceFromUi() {
+    const auto service = torServiceRepository_->load();
+    if (!service) {
+        emit operationCompleted(false, QStringLiteral("Create the Tor service before starting it."));
+        return;
+    }
+    startInstanceCore(service->id);
+}
+
+void ApplicationController::stopTorServiceFromUi() {
+    const auto service = torServiceRepository_->load();
+    if (!service) return;
+    stopInstanceCore(service->id);
+    emit operationCompleted(true, QStringLiteral("Tor service stopped."));
+    emitUiDataChanged();
+}
+
+bool ApplicationController::saveTorServiceSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson) {
+    auto service = torServiceRepository_->load();
+    if (!service) {
+        emit operationCompleted(false, QStringLiteral("Create the Tor service first."));
+        return false;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument options = QJsonDocument::fromJson(optionsJson.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !options.isObject()) {
+        emit operationCompleted(false, QStringLiteral("Tor settings must be a valid JSON object."));
+        return false;
+    }
+    if (socksPort < 1 || socksPort > 45535 || httpPort < 1 || httpPort > 65535 || socksPort == httpPort
+        || socksPort + 20000 == httpPort) {
+        emit operationCompleted(false, QStringLiteral("Tor SOCKS and HTTP ports must be valid and distinct."));
+        return false;
+    }
+    const Instance* runtime = instanceRegistry_->find(service->id);
+    const bool running = runtime && runtime->state != InstanceState::Stopped && runtime->state != InstanceState::Failed;
+    if (running && (service->socksPort != socksPort || service->httpPort != httpPort)) {
+        emit operationCompleted(false, QStringLiteral("Stop Tor before changing its proxy ports."));
+        return false;
+    }
+    Instance portCandidate = *service;
+    portCandidate.socksPort = static_cast<quint16>(socksPort);
+    portCandidate.httpPort = static_cast<quint16>(httpPort);
+    PortAllocator allocator;
+    if (!allocator.reserveSpecific({portCandidate.socksPort, portCandidate.httpPort,
+            static_cast<quint16>(portCandidate.socksPort + 20000)}, allManagedInstances(), service->id)) {
+        emit operationCompleted(false, QStringLiteral("One or more Tor ports are already in use."));
+        return false;
+    }
+    service->socksPort = portCandidate.socksPort;
+    service->httpPort = portCandidate.httpPort;
+    service->autoStart = autoStart;
+    service->optionsJson = optionsJson;
+    if (!torServiceRepository_->save(*service)) {
+        emit operationCompleted(false, QStringLiteral("Unable to save Tor settings: %1").arg(torServiceRepository_->lastError()));
+        return false;
+    }
+    emit operationCompleted(true, running
+        ? QStringLiteral("Tor settings saved; restart the service to apply runtime changes.")
+        : QStringLiteral("Tor settings saved."));
+    emitUiDataChanged();
+    return true;
 }
 
 QVariantList ApplicationController::profiles() const {
@@ -469,7 +601,7 @@ void ApplicationController::addInstance() {
         if (profileAlreadyAssigned) instance.profileId = QUuid();
     }
     PortAllocator allocator;
-    const auto ports = allocator.findAvailable(instanceRepository_->all());
+    const auto ports = allocator.findAvailable(allManagedInstances());
     if (!ports.has_value()) {
         emit operationCompleted(false, QStringLiteral("No free local proxy port pair is available"));
         return;
@@ -479,7 +611,7 @@ void ApplicationController::addInstance() {
     instance.autoStart = false;
     instance.logLevel = LogLevel::Info;
 
-    if (instanceRepository_->save(instance)) {
+    if (saveManagedInstance(instance)) {
         instanceRegistry_->add(instance);
         emit operationCompleted(true, "Instance created");
         emitUiDataChanged();
@@ -492,7 +624,11 @@ void ApplicationController::addInstance() {
 }
 
 QString ApplicationController::createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
-    // Create a new instance with all settings in one atomic operation
+    if (coreType.compare(QStringLiteral("tor"), Qt::CaseInsensitive) == 0) {
+        emit operationCompleted(false, QStringLiteral("Tor is a standalone service. Open the Tor page to configure it."));
+        return {};
+    }
+    // Create a new Instance with all settings in one atomic operation
     Instance instance;
     instance.id = QUuid::createUuid();
     
@@ -539,7 +675,7 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     
     PortAllocator allocator;
     if (requestedSocks == 0 || requestedHttp == 0) {
-        const auto available = allocator.findAvailable(instanceRepository_->all());
+        const auto available = allocator.findAvailable(allManagedInstances());
         if (!available.has_value()) {
             emit operationCompleted(false, QStringLiteral("No free local proxy port pair is available"));
             return {};
@@ -548,7 +684,7 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
         instance.httpPort = available->http;
     } else {
         const PortPair requested{requestedSocks, requestedHttp, static_cast<quint16>(requestedSocks + 20000)};
-        if (!allocator.reserveSpecific(requested, instanceRepository_->all(), QUuid())) {
+        if (!allocator.reserveSpecific(requested, allManagedInstances(), QUuid())) {
             emit operationCompleted(false, QStringLiteral("One or more requested proxy ports are already in use"));
             return {};
         }
@@ -584,7 +720,7 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
         }
     }
     
-    if (instanceRepository_->save(instance)) {
+    if (saveManagedInstance(instance)) {
         instanceRegistry_->add(instance);
         emit operationCompleted(true, QStringLiteral("Instance created"));
         emitUiDataChanged();
@@ -605,8 +741,14 @@ void ApplicationController::editInstance(const QUuid& instanceId) {
 }
 
 void ApplicationController::removeInstance(const QUuid& instanceId) {
+    // Tor has a dedicated lifecycle and must never be deleted as a user Instance.
+    const auto managed = findManagedInstance(instanceId);
+    if (managed && managed->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Tor is a standalone service and cannot be removed from the Instances page."));
+        return;
+    }
     // Get ports before removing from repository
-    auto instanceOpt = instanceRepository_->find(instanceId);
+    auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, "Instance not found");
         return;
@@ -671,7 +813,12 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
 }
 
 void ApplicationController::duplicateInstance(const QUuid& instanceId) {
-    auto instanceOpt = instanceRepository_->find(instanceId);
+    const auto managed = findManagedInstance(instanceId);
+    if (managed && managed->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Tor is a singleton service and cannot be duplicated."));
+        return;
+    }
+    auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, "Instance not found");
         return;
@@ -692,7 +839,7 @@ void ApplicationController::duplicateInstance(const QUuid& instanceId) {
         duplicateName = QStringLiteral("%1 %2").arg(baseName).arg(++duplicateSuffix);
     instance.name = duplicateName;
     PortAllocator allocator;
-    const auto ports = allocator.findAvailable(instanceRepository_->all());
+    const auto ports = allocator.findAvailable(allManagedInstances());
     if (!ports.has_value()) {
         emit operationCompleted(false, QStringLiteral("No free local proxy port pair is available"));
         return;
@@ -700,7 +847,7 @@ void ApplicationController::duplicateInstance(const QUuid& instanceId) {
     instance.socksPort = ports->socks;
     instance.httpPort = ports->http;
 
-    if (instanceRepository_->save(instance)) {
+    if (saveManagedInstance(instance)) {
         instanceRegistry_->add(instance);
         emit operationCompleted(true, "Instance duplicated");
         emitUiDataChanged();
@@ -713,7 +860,11 @@ void ApplicationController::duplicateInstance(const QUuid& instanceId) {
 }
 
 void ApplicationController::startInstance(const QUuid& instanceId) {
-    auto instanceOpt = instanceRepository_->find(instanceId);
+    auto instanceOpt = findManagedInstance(instanceId);
+    if (instanceOpt && instanceOpt->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Tor is a standalone service; use the Tor service controls."));
+        return;
+    }
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, "Instance not found");
         return;
@@ -729,6 +880,11 @@ void ApplicationController::startInstance(const QUuid& instanceId) {
 }
 
 void ApplicationController::stopInstance(const QUuid& instanceId) {
+    const auto managed = findManagedInstance(instanceId);
+    if (managed && managed->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Tor is a standalone service; use the Tor service controls."));
+        return;
+    }
     const Instance* regInstance = instanceRegistry_->find(instanceId);
     if (!regInstance || !instanceActions::canStop(regInstance->state)) {
         emit operationCompleted(false, "Instance cannot be stopped in current state");
@@ -752,7 +908,7 @@ void ApplicationController::restartInstance(const QUuid& instanceId) {
 }
 
 void ApplicationController::toggleAutoStart(const QUuid& instanceId) {
-    auto instanceOpt = instanceRepository_->find(instanceId);
+    auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, "Instance not found");
         return;
@@ -760,7 +916,7 @@ void ApplicationController::toggleAutoStart(const QUuid& instanceId) {
     auto instance = instanceOpt.value();
 
     instance.autoStart = !instance.autoStart;
-    if (instanceRepository_->save(instance)) {
+    if (saveManagedInstance(instance)) {
         emit operationCompleted(true, instance.autoStart ? "Auto-start enabled" : "Auto-start disabled");
         emitUiDataChanged();
     } else {
@@ -770,14 +926,13 @@ void ApplicationController::toggleAutoStart(const QUuid& instanceId) {
 
 void ApplicationController::startAllInstances() {
     // Called on app startup - only start instances with autoStart=true
-    auto instances = instanceRepository_->all();
+    auto instances = allManagedInstances();
     for (const auto& instance : instances) {
         const Instance* regInstance = instanceRegistry_->find(instance.id);
-        if (instance.autoStart && regInstance && instanceActions::canStart(regInstance->state)) {
+        if (instance.autoStart && regInstance && instanceActions::canStart(regInstance->state))
             startInstanceCore(instance.id);
-        }
     }
-    emit operationCompleted(true, "Starting all auto-start instances");
+    emit operationCompleted(true, "Starting all auto-start Instances and enabled services");
 }
 
 void ApplicationController::startAllInstancesFromUi() {
@@ -804,7 +959,7 @@ void ApplicationController::stopAllInstances() {
 }
 
 QVariantMap ApplicationController::getInstanceDetails(const QUuid& instanceId) const {
-    auto instanceOpt = instanceRepository_->find(instanceId);
+    auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) {
         return {};
     }
@@ -866,8 +1021,8 @@ void ApplicationController::removeProfile(const QString& profileId) {
         detached.serverId = QUuid();
         detached.chainServerIds.clear();
         detached.autoStart = false;
-        if (!instanceRepository_->save(detached)) {
-            for (const auto& restore : detachedInstances) instanceRepository_->save(restore);
+        if (!saveManagedInstance(detached)) {
+            for (const auto& restore : detachedInstances) saveManagedInstance(restore);
             emit operationCompleted(false, QStringLiteral("Failed to detach Instances from the Profile"));
             return;
         }
@@ -875,7 +1030,7 @@ void ApplicationController::removeProfile(const QString& profileId) {
     }
 
     if (!profileRepository_->removeProfile(profileUuid)) {
-        for (const auto& restore : detachedInstances) instanceRepository_->save(restore);
+        for (const auto& restore : detachedInstances) saveManagedInstance(restore);
         emit operationCompleted(false, QStringLiteral("Failed to remove Profile"));
         return;
     }
@@ -1089,7 +1244,7 @@ void ApplicationController::removeServer(const QString& profileId, const QString
         } else if (instance.chainServerIds.removeAll(serverUuid) > 0) {
             changed = true;
         }
-        if (changed) instanceRepository_->save(instance);
+        if (changed) saveManagedInstance(instance);
     }
 
     emit operationCompleted(true, QStringLiteral("Server removed"));
@@ -1495,7 +1650,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         const QString reference = settings.object().value(QStringLiteral("coreDeckInstanceId")).toString().trimmed();
         if (reference.isEmpty()) return true;
         const QUuid upstreamId(reference);
-        const auto upstream = instanceRepository_->find(upstreamId);
+        const auto upstream = findManagedInstance(upstreamId);
         const Instance* registered = instanceRegistry_->find(upstreamId);
         if (!upstream || !registered || registered->state != InstanceState::Running
             || (upstream->coreType == CoreType::Tor && torBootstrapPercent_.value(upstreamId, 0) < 100)) {
@@ -1528,7 +1683,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
     testInstance.profileId = profileUuid;
     testInstance.coreType = requiresSingBox ? CoreType::SingBox : CoreType::Xray;
     PortAllocator allocator;
-    const auto testPorts = allocator.findAvailable(instanceRepository_->all());
+    const auto testPorts = allocator.findAvailable(allManagedInstances());
     if (!testPorts.has_value()) {
         emit operationCompleted(false, QStringLiteral("Unable to allocate temporary proxy ports"));
         if (completion) completion();
@@ -2141,6 +2296,14 @@ void ApplicationController::refreshTrafficData() {
             fetchInstanceStats(instance.id);
         }
     }
+    if (torServiceRepository_) {
+        const auto service = torServiceRepository_->load();
+        const Instance* runtime = service && instanceRegistry_ ? instanceRegistry_->find(service->id) : nullptr;
+        if (service && runtime && runtime->state == InstanceState::Running) {
+            TorControlClient* control = torControlClientFor(service->id);
+            if (!control->isBusy()) control->requestTrafficStats(StoragePaths::instanceDirectory(service->id));
+        }
+    }
 }
 
 // Utility
@@ -2157,7 +2320,7 @@ void ApplicationController::openExternalUrl(const QString& url) {
 
 void ApplicationController::onCoreProcessStateChanged(const QUuid& instanceId, InstanceState state) {
     if (!instanceRegistry_->find(instanceId)) {
-        if (const auto stored = instanceRepository_->find(instanceId)) instanceRegistry_->add(*stored);
+        if (const auto stored = findManagedInstance(instanceId)) instanceRegistry_->add(*stored);
     }
     if (const Instance* registered = instanceRegistry_->find(instanceId)) {
         Instance updated = *registered;
@@ -2183,7 +2346,7 @@ static void appendCoreLog(const QUuid& instanceId, const QString& message) {
 
 void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QString& rawMessage) {
     QString message = rawMessage;
-    const auto instance = instanceRepository_->find(instanceId);
+    const auto instance = findManagedInstance(instanceId);
     if (instance && instance->coreType == CoreType::Tor) {
         static const QRegularExpression bridgeLine(QStringLiteral("\\bBridge\\s+.*"), QRegularExpression::CaseInsensitiveOption);
         static const QRegularExpression fingerprint(QStringLiteral("\\b[A-Fa-f0-9]{40}\\b"));
@@ -2262,11 +2425,87 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
 
 // Private methods
 
+std::optional<Instance> ApplicationController::findManagedInstance(const QUuid& instanceId) const {
+    if (torServiceRepository_) {
+        const auto service = torServiceRepository_->load();
+        if (service && service->id == instanceId) return service;
+    }
+    return instanceRepository_ ? instanceRepository_->find(instanceId) : std::nullopt;
+}
+
+QList<Instance> ApplicationController::allManagedInstances() const {
+    QList<Instance> result = instanceRepository_ ? instanceRepository_->all() : QList<Instance>{};
+    if (torServiceRepository_) {
+        const auto service = torServiceRepository_->load();
+        if (service) result.append(*service);
+    }
+    return result;
+}
+
+bool ApplicationController::saveManagedInstance(const Instance& instance) {
+    if (instance.coreType == CoreType::Tor) {
+        if (!torServiceRepository_ || !torServiceRepository_->save(instance)) {
+            emit operationCompleted(false, QStringLiteral("Unable to save Tor service: %1")
+                .arg(torServiceRepository_ ? torServiceRepository_->lastError() : QStringLiteral("repository unavailable")));
+            return false;
+        }
+        emitUiDataChanged();
+        return true;
+    }
+    return instanceRepository_ && instanceRepository_->save(instance);
+}
+
+bool ApplicationController::migrateLegacyTorInstances() {
+    if (!instanceRepository_ || !torServiceRepository_ || !profileRepository_) return false;
+    const QList<Instance> stored = instanceRepository_->all();
+    QList<Instance> legacyTor;
+    for (const Instance& instance : stored)
+        if (instance.coreType == CoreType::Tor) legacyTor.append(instance);
+
+    auto service = torServiceRepository_->load();
+    if (!service && !legacyTor.isEmpty()) {
+        Instance migrated = legacyTor.first();
+        migrated.name = QStringLiteral("Tor Service");
+        migrated.profileId = {};
+        migrated.serverId = {};
+        migrated.chainServerIds.clear();
+        migrated.rawConfig.clear();
+        migrated.dnsJson = QStringLiteral("{}");
+        migrated.routingRulesJson = QStringLiteral("[]");
+        migrated.state = InstanceState::Stopped;
+        if (!torServiceRepository_->save(migrated)) return false;
+        service = migrated;
+    }
+    if (!service) return true;
+
+    const QUuid canonicalId = service->id;
+    for (const Instance& legacy : legacyTor) {
+        if (legacy.id != canonicalId) {
+            for (const Profile& profile : profileRepository_->profiles()) {
+                for (Server server : profileRepository_->servers(profile.id)) {
+                    QJsonParseError parseError;
+                    const QJsonDocument document = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
+                    if (parseError.error != QJsonParseError::NoError || !document.isObject()) continue;
+                    QJsonObject settings = document.object();
+                    if (settings.value(QStringLiteral("coreDeckInstanceId")).toString()
+                        != legacy.id.toString(QUuid::WithoutBraces)) continue;
+                    settings.insert(QStringLiteral("coreDeckInstanceId"), canonicalId.toString(QUuid::WithoutBraces));
+                    server.settingsJson = QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+                    if (!profileRepository_->saveServer(server)) return false;
+                }
+            }
+        }
+        if (!instanceRepository_->remove(legacy.id)) return false;
+    }
+    return true;
+}
+
 QVariantList ApplicationController::prepareInstancesModel() const {
     QVariantList result;
-    auto instances = instanceRepository_->all();
+    const auto instances = instanceRepository_->all();
 
     for (const auto& instance : instances) {
+        if (instance.coreType == CoreType::Tor) continue;
         result.append(prepareInstanceMap(instance));
     }
     return result;
@@ -2522,7 +2761,7 @@ bool ApplicationController::validateInstanceConfig(const Instance& instance, QSt
 }
 
 void ApplicationController::applyInstanceProfile(const QUuid& instanceId, const QString& profileId) {
-    auto instanceOpt = instanceRepository_->find(instanceId);
+    auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) return;
     auto instance = instanceOpt.value();
 
@@ -2537,14 +2776,14 @@ void ApplicationController::applyInstanceProfile(const QUuid& instanceId, const 
         // Hop snapshots are legacy only. The Chain record is authoritative.
         instance.chainServerIds.clear();
     }
-    if (!instanceRepository_->save(instance))
+    if (!saveManagedInstance(instance))
         emit operationCompleted(false, QStringLiteral("Unable to update Instance profile"));
     else
         emitUiDataChanged();
 }
 
 void ApplicationController::startInstanceCore(const QUuid& instanceId) {
-    const auto instanceOpt = instanceRepository_->find(instanceId);
+    const auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, QStringLiteral("Instance not found"));
         return;
@@ -2554,7 +2793,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     // Resolve every managed Instance SOCKS reference in the selected Profile/Chain.
     // The dependency graph is checked before any process is started, so cycles and
     // missing targets never degrade into a direct connection.
-    const QList<Instance> allInstances = instanceRepository_->all();
+    const QList<Instance> allInstances = allManagedInstances();
     QHash<QUuid, QList<QUuid>> dependencyMap;
     QHash<QUuid, QString> dependencyErrors;
     for (const Instance& candidate : allInstances) {
@@ -2572,7 +2811,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     }
 
     for (const QUuid& dependencyId : dependencyOrder.startOrder) {
-        const auto dependency = instanceRepository_->find(dependencyId);
+        const auto dependency = findManagedInstance(dependencyId);
         if (!dependency) {
             emit operationCompleted(false, QStringLiteral("A referenced CoreDeck Instance no longer exists."));
             return;
@@ -2603,7 +2842,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             [this, instanceId, dependencyId](const QUuid& changedId, int stateCode) {
                 if (changedId != dependencyId || !pendingDependencyStarts_.contains(instanceId))
                     return;
-                const auto dependencyInstance = instanceRepository_->find(dependencyId);
+                const auto dependencyInstance = findManagedInstance(dependencyId);
                 if (stateCode == static_cast<int>(InstanceState::Failed)
                     || stateCode == static_cast<int>(InstanceState::Stopped)) {
                     pendingDependencyStarts_.remove(instanceId);
@@ -2660,7 +2899,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             if (error) *error = QStringLiteral("An Instance cannot use its own SOCKS port as an upstream.");
             return false;
         }
-        const auto target = instanceRepository_->find(targetId);
+        const auto target = findManagedInstance(targetId);
         if (!target) {
             if (error) *error = QStringLiteral("The referenced CoreDeck SOCKS Instance no longer exists.");
             return false;
@@ -2848,7 +3087,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
 }
 
 void ApplicationController::stopDependentInstances(const QUuid& upstreamInstanceId) {
-    const QList<Instance> allInstances = instanceRepository_->all();
+    const QList<Instance> allInstances = allManagedInstances();
     QHash<QUuid, QList<QUuid>> dependentMap;
     QHash<QUuid, QString> dependencyErrors;
     for (const Instance& candidate : allInstances) {
@@ -2943,7 +3182,7 @@ void ApplicationController::processLatencyQueue() {
             ? serverSettings.object().value(QStringLiteral("coreDeckInstanceId")).toString().trimmed() : QString();
         if (!upstreamRef.isEmpty()) {
             const QUuid upstreamId(upstreamRef);
-            const auto upstream = instanceRepository_->find(upstreamId);
+            const auto upstream = findManagedInstance(upstreamId);
             const Instance* registered = instanceRegistry_->find(upstreamId);
             if (!upstream || !registered || registered->state != InstanceState::Running
                 || (upstream->coreType == CoreType::Tor && torBootstrapPercent_.value(upstreamId, 0) < 100)) {
@@ -2990,7 +3229,7 @@ QVariantMap ApplicationController::serverDetailsFromUi(const QString& profileId,
 }
 
 bool ApplicationController::saveRoutingFromUi(const QString& instanceId, const QString& rulesJson, const QString& dnsJson) {
-    auto instance = instanceRepository_->find(QUuid(instanceId));
+    auto instance = findManagedInstance(QUuid(instanceId));
     if (!instance) return false;
     if (!QJsonDocument::fromJson(rulesJson.toUtf8()).isArray() || !QJsonDocument::fromJson(dnsJson.toUtf8()).isObject()) {
         emit operationCompleted(false, QStringLiteral("Routing must be a JSON array and DNS a JSON object"));
@@ -2998,7 +3237,7 @@ bool ApplicationController::saveRoutingFromUi(const QString& instanceId, const Q
     }
     instance->routingRulesJson = rulesJson;
     instance->dnsJson = dnsJson;
-    if (!instanceRepository_->save(*instance)) {
+    if (!saveManagedInstance(*instance)) {
         emit operationCompleted(false, QStringLiteral("Unable to save routing"));
         return false;
     }
@@ -3052,7 +3291,7 @@ QString ApplicationController::clipboardTextFromUi() const {
 
 void ApplicationController::smartConnectTorFromUi(const QString& instanceId, const QStringList& candidates) {
     const QUuid id(instanceId);
-    auto instance = instanceRepository_->find(id);
+    auto instance = findManagedInstance(id);
     if (!instance || instance->coreType != CoreType::Tor) {
         emit torSmartConnectFinished(instanceId, false, QStringLiteral("Select a Tor Instance first."));
         return;
@@ -3082,7 +3321,7 @@ void ApplicationController::smartConnectTorFromUi(const QString& instanceId, con
     torSmartConnectGeneration_[id] = torSmartConnectGeneration_.value(id, 0) + 1;
     options.insert(QStringLiteral("bridges"), QJsonArray{clean.first()});
     instance->optionsJson = QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact));
-    if (!instanceRepository_->save(*instance)) {
+    if (!saveManagedInstance(*instance)) {
         torSmartConnectCandidates_.remove(id);
         torSmartConnectIndex_.remove(id);
         emit torSmartConnectFinished(instanceId, false, QStringLiteral("Unable to save the selected Tor bridge."));
@@ -3162,7 +3401,7 @@ void ApplicationController::advanceTorSmartConnect(const QUuid& instanceId) {
     torSmartConnectIndex_.insert(instanceId, nextIndex);
     const int generation = torSmartConnectGeneration_.value(instanceId, 0) + 1;
     torSmartConnectGeneration_.insert(instanceId, generation);
-    auto instance = instanceRepository_->find(instanceId);
+    auto instance = findManagedInstance(instanceId);
     if (!instance) {
         torSmartConnectCandidates_.remove(instanceId);
         torSmartConnectIndex_.remove(instanceId);
@@ -3176,7 +3415,7 @@ void ApplicationController::advanceTorSmartConnect(const QUuid& instanceId) {
         ? document.object() : QJsonObject{};
     options.insert(QStringLiteral("bridges"), QJsonArray{candidates.at(nextIndex)});
     instance->optionsJson = QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact));
-    if (!instanceRepository_->save(*instance)) {
+    if (!saveManagedInstance(*instance)) {
         torSmartConnectCandidates_.remove(instanceId);
         torSmartConnectIndex_.remove(instanceId);
         emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), false,
@@ -3214,7 +3453,7 @@ void ApplicationController::advanceTorSmartConnect(const QUuid& instanceId) {
 
 void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceId) {
     const QUuid id(instanceId);
-    const auto instance = instanceRepository_->find(id);
+    const auto instance = findManagedInstance(id);
     const Instance* registered = instanceRegistry_->find(id);
     if (!instance || instance->coreType != CoreType::Tor || !registered
         || registered->state != InstanceState::Running || torBootstrapPercent_.value(id, 0) < 100) {
@@ -3231,10 +3470,10 @@ void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceI
 }
 
 bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
-    auto instance = instanceRepository_->find(QUuid(instanceId));
+    auto instance = findManagedInstance(QUuid(instanceId));
     if (!instance || !QJsonDocument::fromJson(optionsJson.toUtf8()).isObject()) return false;
     instance->optionsJson = optionsJson;
-    if (!instanceRepository_->save(*instance)) {
+    if (!saveManagedInstance(*instance)) {
         emit operationCompleted(false, QStringLiteral("Unable to save network options"));
         return false;
     }
@@ -3244,7 +3483,7 @@ bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const Q
 
 void ApplicationController::fetchThroughInstance(int requestId, const QString& instanceId,
                                                    const QString& url, const QString& headersJson) {
-    const auto instance = instanceRepository_->find(QUuid(instanceId));
+    const auto instance = findManagedInstance(QUuid(instanceId));
     if (!instance) {
         emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance not found"));
         return;
@@ -3280,7 +3519,7 @@ void ApplicationController::fetchThroughInstanceAttempt(int requestId, const QSt
                                                           const QUrl& url, const QJsonObject& headers,
                                                           const QString& user, const QString& pass,
                                                           int attempt) {
-    const auto instance = instanceRepository_->find(QUuid(instanceId));
+    const auto instance = findManagedInstance(QUuid(instanceId));
     if (!instance) {
         emit proxyFetchFinished(requestId, false, 0, QStringLiteral("Instance not found"));
         return;
@@ -3403,7 +3642,7 @@ int ApplicationController::bulkRemove(const QString& profileId, const QList<QUui
 
 void ApplicationController::fetchInstanceStats(const QUuid& instanceId) {
     if (trafficReplies_.contains(instanceId)) return;
-    auto instanceOpt = instanceRepository_->find(instanceId);
+    auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) return;
     auto instance = instanceOpt.value();
 
@@ -3460,7 +3699,7 @@ void ApplicationController::fetchInstanceStats(const QUuid& instanceId) {
 }
 
 void ApplicationController::onStatsReady(const QUuid& instanceId, const QByteArray& data) {
-    auto instanceOpt = instanceRepository_->find(instanceId);
+    auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) return;
     auto instance = instanceOpt.value();
 
@@ -3634,7 +3873,7 @@ bool ApplicationController::isCoreInstalled(int coreType) const {
 
 bool ApplicationController::focusedInstanceRunning() const {
     if (focusedInstanceId_.isEmpty()) return false;
-    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    const auto instanceOpt = findManagedInstance(QUuid(focusedInstanceId_));
     if (!instanceOpt.has_value()) return false;
     const Instance* runtime = instanceRegistry_->find(instanceOpt->id);
     return runtime && runtime->state == InstanceState::Running;
@@ -3646,32 +3885,32 @@ QString ApplicationController::focusedInstanceId() const {
 
 QString ApplicationController::focusedInstanceName() const {
     if (focusedInstanceId_.isEmpty()) return {};
-    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    const auto instanceOpt = findManagedInstance(QUuid(focusedInstanceId_));
     return instanceOpt.has_value() ? instanceOpt->name : QString();
 }
 
 QString ApplicationController::focusedInstanceCore() const {
     if (focusedInstanceId_.isEmpty()) return {};
-    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    const auto instanceOpt = findManagedInstance(QUuid(focusedInstanceId_));
     if (!instanceOpt.has_value()) return {};
     return instanceOpt->coreType == CoreType::Xray ? QStringLiteral("xray") : QStringLiteral("singbox");
 }
 
 int ApplicationController::focusedInstanceSocksPort() const {
     if (focusedInstanceId_.isEmpty()) return 0;
-    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    const auto instanceOpt = findManagedInstance(QUuid(focusedInstanceId_));
     return instanceOpt.has_value() ? instanceOpt->socksPort : 0;
 }
 
 int ApplicationController::focusedInstanceHttpPort() const {
     if (focusedInstanceId_.isEmpty()) return 0;
-    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    const auto instanceOpt = findManagedInstance(QUuid(focusedInstanceId_));
     return instanceOpt.has_value() ? instanceOpt->httpPort : 0;
 }
 
 QString ApplicationController::focusedInstanceState() const {
     if (focusedInstanceId_.isEmpty()) return QStringLiteral("Stopped");
-    const auto instanceOpt = instanceRepository_->find(QUuid(focusedInstanceId_));
+    const auto instanceOpt = findManagedInstance(QUuid(focusedInstanceId_));
     if (!instanceOpt.has_value()) return QStringLiteral("Stopped");
     const Instance* runtime = instanceRegistry_->find(instanceOpt->id);
     if (!runtime) return QStringLiteral("Stopped");
@@ -3860,7 +4099,7 @@ void ApplicationController::openConfigEditorFromUi(const QString& instanceId, co
     configEditorMode_ = mode;
     configEditorText_.clear();
 
-    const auto instanceOpt = instanceRepository_->find(QUuid(instanceId));
+    const auto instanceOpt = findManagedInstance(QUuid(instanceId));
     if (instanceOpt.has_value() && instanceOpt->coreType == CoreType::Tor) {
         configEditorValid_ = false;
         configEditorStatus_ = QStringLiteral("Tor configuration is managed through Tor settings; JSON core config editing is not supported.");
@@ -3894,7 +4133,7 @@ void ApplicationController::openConfigEditorFromUi(const QString& instanceId, co
                     if (error) *error = QStringLiteral("The CoreDeck Instance SOCKS reference is invalid or circular.");
                     return false;
                 }
-                const auto target = instanceRepository_->find(targetId);
+                const auto target = findManagedInstance(targetId);
                 if (!target) {
                     if (error) *error = QStringLiteral("The referenced CoreDeck SOCKS Instance no longer exists.");
                     return false;
@@ -3942,8 +4181,13 @@ void ApplicationController::openConfigEditorFromUi(const QString& instanceId, co
 }
 
 void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, bool restartAfterSave) {
+    if (const auto existing = findManagedInstance(QUuid(instanceId)); existing && existing->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Tor settings are managed on the Tor service page."));
+        return;
+    }
+
     const QUuid id(instanceId);
-    auto instanceOpt = instanceRepository_->find(id);
+    auto instanceOpt = findManagedInstance(id);
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, QStringLiteral("Instance not found"));
         return;
@@ -4013,7 +4257,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
         instance.logLevel = static_cast<LogLevel>(logLevel);
     instance.autoStart = autoStart;
 
-    if (instanceRepository_->save(instance)) {
+    if (saveManagedInstance(instance)) {
         emit operationCompleted(true, QStringLiteral("Instance settings saved"));
         emitUiDataChanged();
         if (restartAfterSave) restartInstance(id);
@@ -4034,7 +4278,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
 void ApplicationController::selectInstanceFromUi(const QString& instanceId) {
     const QUuid id(instanceId);
     if (id.isNull()) return;
-    const auto instance = instanceRepository_->find(id);
+    const auto instance = findManagedInstance(id);
     if (!instance.has_value()) return;
     const QString profileId = instance->profileId.toString(QUuid::WithoutBraces);
     if (focusedInstanceId_ == instanceId && activeProfileId_ == profileId) return;
@@ -4054,7 +4298,7 @@ void ApplicationController::selectProfileForInstanceFromUi(const QString& instan
     const QUuid instanceUuid(instanceId);
     const QUuid profileUuid(profileId);
     if (instanceUuid.isNull() || profileUuid.isNull()) return;
-    auto instanceOpt = instanceRepository_->find(instanceUuid);
+    auto instanceOpt = findManagedInstance(instanceUuid);
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, QStringLiteral("Instance not found"));
         return;
@@ -4081,7 +4325,7 @@ void ApplicationController::selectProfileForInstanceFromUi(const QString& instan
     // must exist as a Server record in the newly assigned Profile.
     instance.chainServerIds.clear();
 
-    if (!instanceRepository_->save(instance)) {
+    if (!saveManagedInstance(instance)) {
         emit operationCompleted(false, QStringLiteral("Unable to update Instance profile"));
         return;
     }
@@ -4450,7 +4694,7 @@ void ApplicationController::moveServerToProfileFromUi(const QString& sourceProfi
                 update = true;
             }
         }
-        if (update && instanceRepository_->save(instance)
+        if (update && saveManagedInstance(instance)
             && instance.id.toString(QUuid::WithoutBraces) == focusedInstanceId_) {
             activeProfileId_ = targetId.toString(QUuid::WithoutBraces);
             settings_->setValue("activeProfileId", activeProfileId_);
@@ -4469,7 +4713,7 @@ void ApplicationController::assignServerToInstanceFromUi(const QString& profileI
     const auto servers = profileRepository_->servers(profileUuid);
     const auto server = std::find_if(servers.cbegin(), servers.cend(),
         [&](const Server& item) { return item.id == serverUuid; });
-    auto instance = instanceRepository_->find(instanceUuid);
+    auto instance = findManagedInstance(instanceUuid);
     if (server == servers.cend() || !instance.has_value()) {
         emit operationCompleted(false, QStringLiteral("Server or Instance not found"));
         return;
@@ -4486,7 +4730,7 @@ void ApplicationController::assignServerToInstanceFromUi(const QString& profileI
     // selected Chain/Server identity so edits to a Chain propagate to Instances.
     instance->serverId = serverUuid;
     instance->chainServerIds.clear();
-    if (instanceRepository_->save(*instance)) {
+    if (saveManagedInstance(*instance)) {
         emit operationCompleted(true, QStringLiteral("Server assigned to Instance"));
         emitUiDataChanged();
     } else {
@@ -4496,7 +4740,7 @@ void ApplicationController::assignServerToInstanceFromUi(const QString& profileI
 
 bool ApplicationController::selectServerForInstanceFromUi(const QString& instanceId, const QString& serverId) {
     const QUuid instanceUuid(instanceId);
-    auto instance = instanceRepository_->find(instanceUuid);
+    auto instance = findManagedInstance(instanceUuid);
     if (!instance.has_value()) {
         emit operationCompleted(false, QStringLiteral("Select an Instance first"));
         return false;
@@ -4517,7 +4761,7 @@ bool ApplicationController::selectServerForInstanceFromUi(const QString& instanc
         // Persist the stable selected Server/Chain identity; never duplicate its hops.
         instance->serverId = server->id;
         instance->chainServerIds.clear();
-        if (instanceRepository_->save(*instance)) {
+        if (saveManagedInstance(*instance)) {
             if (instanceUuid.toString(QUuid::WithoutBraces) == focusedInstanceId_) {
                 activeProfileId_ = profile.id.toString(QUuid::WithoutBraces);
                 settings_->setValue("activeProfileId", activeProfileId_);
@@ -4816,6 +5060,12 @@ bool ApplicationController::saveChainFromUi(const QString& profileId, const QStr
 // ========================================================================
 
 void ApplicationController::editRawConfigFromUi(const QString& instanceId) {
+    const auto selected = findManagedInstance(QUuid(instanceId));
+    if (selected && selected->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Tor uses its dedicated managed settings and does not accept Xray/sing-box raw JSON."));
+        return;
+    }
+
     openConfigEditorFromUi(instanceId, "raw");
 }
 
@@ -4872,7 +5122,7 @@ void ApplicationController::saveConfigEditorFromUi(bool restart) {
         return;
     }
     
-    auto instanceOpt = instanceRepository_->find(QUuid(configEditorInstanceId_));
+    auto instanceOpt = findManagedInstance(QUuid(configEditorInstanceId_));
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, "Instance not found");
         return;
@@ -4892,7 +5142,7 @@ void ApplicationController::saveConfigEditorFromUi(bool restart) {
     
     instance.rawConfig = configEditorText_;
     
-    if (instanceRepository_->save(instance)) {
+    if (saveManagedInstance(instance)) {
         emit operationCompleted(true, "Configuration saved");
         if (restart) {
             restartInstance(QUuid(configEditorInstanceId_));
@@ -4905,12 +5155,12 @@ void ApplicationController::saveConfigEditorFromUi(bool restart) {
 void ApplicationController::discardConfigOverrideFromUi() {
     if (configEditorInstanceId_.isEmpty()) return;
     
-    auto instanceOpt = instanceRepository_->find(QUuid(configEditorInstanceId_));
+    auto instanceOpt = findManagedInstance(QUuid(configEditorInstanceId_));
     if (!instanceOpt.has_value()) return;
     auto instance = instanceOpt.value();
     
     instance.rawConfig.clear();
-    if (instanceRepository_->save(instance)) {
+    if (saveManagedInstance(instance)) {
         configEditorText_ = instance.rawConfig;
         emit operationCompleted(true, "Override discarded");
         emitUiDataChanged();
@@ -4927,7 +5177,7 @@ void ApplicationController::validateConfigEditorFromUi() {
         ? tr("Valid JSON object")
         : tr("%1 at byte %2").arg(parseError.errorString()).arg(parseError.offset);
 
-    const auto instanceOpt = instanceRepository_->find(QUuid(configEditorInstanceId_));
+    const auto instanceOpt = findManagedInstance(QUuid(configEditorInstanceId_));
     if (!instanceOpt.has_value()) {
         configEditorCoreValid_ = false;
         configEditorCoreStatus_ = tr("Select an existing instance");
