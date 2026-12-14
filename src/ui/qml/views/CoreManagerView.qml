@@ -89,9 +89,7 @@ ColumnLayout {
             }
             ActionButton {
                 text: "Manual download"
-                onClicked: Qt.openUrlExternally(Qt.platform.os === "windows"
-                    ? "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-windows-x86_64-16.0.4.tar.gz"
-                    : "https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-linux-x86_64-16.0.4.tar.gz")
+                onClicked: Qt.openUrlExternally("https://dist.torproject.org/torbrowser/16.0.4/")
             }
             ActionButton { text: "Choose"; onClicked: { view.pick = 2; binaryPicker.open() } }
         }
