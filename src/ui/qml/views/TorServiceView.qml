@@ -294,6 +294,7 @@ ColumnLayout {
         visible: !view.service.enabled
         Text { text: "Create the standalone Tor service first. Core and transport downloads are managed separately in Core."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
         ActionButton { text: "Create Tor service"; variant: "primary"; onClicked: view.ensureService() }
+        ActionButton { text: "Import Tor folder"; onClicked: torBundleFolderDialog.open() }
         ActionButton { text: "Open Core manager"; onClicked: App.activeView = "cores" }
     }
 
