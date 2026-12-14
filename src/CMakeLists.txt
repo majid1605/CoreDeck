@@ -127,6 +127,7 @@ set_source_files_properties(ui/qml/views/ProfileManagerView.qml PROPERTIES QT_RE
 set_source_files_properties(ui/qml/views/SettingsView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/SettingsView.qml)
 set_source_files_properties(ui/qml/views/StatisticsView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/StatisticsView.qml)
 set_source_files_properties(ui/qml/views/TrafficView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/TrafficView.qml)
+set_source_files_properties(ui/qml/views/TorServiceView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/TorServiceView.qml)
 
 set_source_files_properties(ui/qml/views/ConfigEditorView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/ConfigEditorView.qml)
 set_source_files_properties(ui/qml/dialogs/ChainDialog.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/dialogs/ChainDialog.qml)
@@ -181,6 +182,7 @@ qt_add_qml_module(coredeck
         ui/qml/views/SettingsView.qml
         ui/qml/views/StatisticsView.qml
         ui/qml/views/TrafficView.qml
+        ui/qml/views/TorServiceView.qml
 )
 
 # Import QML plugins for static linking
