@@ -21,6 +21,7 @@
 #include "infrastructure/storage_paths.h"
 #include "runtime/core_process.h"
 #include "runtime/core_process_manager.h"
+#include "runtime/tor_process_cleanup.h"
 #include "runtime/process_stats.h"
 #include "runtime/latency_probe.h"
 #include "runtime/rotating_log.h"
@@ -2634,6 +2635,21 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
     Q_UNUSED(exitCode);
     Q_UNUSED(exitStatus);
     stopDependentInstances(instanceId);
+    if (const auto finishedInstance = findManagedInstance(instanceId);
+        finishedInstance && finishedInstance->coreType == CoreType::Tor) {
+        QStringList transportPaths;
+        const QVariantMap transportStatus = getCoreStatus().value(QStringLiteral("torTransports")).toMap();
+        for (const QVariant& value : transportStatus)
+            if (!value.toString().isEmpty()) transportPaths.append(value.toString());
+        const QStringList originalPaths = transportPaths;
+        for (const QString& path : originalPaths) {
+            const QString token = TorConfigBuilder::transportExecutablePathToken(path);
+            if (!token.isEmpty()) transportPaths.append(token);
+        }
+        transportPaths.removeDuplicates();
+        for (const QString& stopped : TorProcessCleanup::terminateMatchingExecutables(transportPaths))
+            appendCoreLog(instanceId, QStringLiteral("Stopped leftover Tor transport: %1").arg(stopped), true);
+    }
     instanceConfigDirectories_.remove(instanceId);
     torBootstrapPercent_.remove(instanceId);
     if (torSmartConnectRestartPending_.remove(instanceId)) {
@@ -3254,6 +3270,18 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             if (!savedPath.isEmpty()) managedTransportPlugins.insert(protocol, savedPath);
         }
         managedTorOptions.insert(QStringLiteral("transportPlugins"), managedTransportPlugins);
+
+        QStringList managedExecutablePaths{torExecutable};
+        for (auto it = managedTransportPlugins.begin(); it != managedTransportPlugins.end(); ++it)
+            managedExecutablePaths.append(it.value().toString());
+        const QStringList originalManagedPaths = managedExecutablePaths;
+        for (const QString& path : originalManagedPaths) {
+            const QString token = TorConfigBuilder::transportExecutablePathToken(path);
+            if (!token.isEmpty()) managedExecutablePaths.append(token);
+        }
+        managedExecutablePaths.removeDuplicates();
+        for (const QString& stopped : TorProcessCleanup::terminateMatchingExecutables(managedExecutablePaths))
+            appendCoreLog(instanceId, QStringLiteral("Stopped stale Tor-managed process: %1").arg(stopped), true);
         const QStringList enabledTransports = settings_->value(QStringLiteral("cores/torEnabledTransports"),
             QStringList{QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"),
                         QStringLiteral("meek_lite"), QStringLiteral("conjure"), QStringLiteral("dnstt")}).toStringList();

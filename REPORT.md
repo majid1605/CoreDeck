@@ -1173,3 +1173,11 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 
 ### Verification boundary
 - The code and tests are committed; CI must still confirm Linux/Windows compilation and tests. The user's actual bridge bootstrap and SOCKS exit-IP test are not yet confirmed.
+
+
+### 2026-12-14 — Tor process lifecycle hardening (0.1.9)
+- Added path-scoped process cleanup for stale Tor and PT processes. It resolves the executable image and only terminates processes whose image path exactly matches the current CoreDeck-managed Tor/transport binaries; unrelated Tor Browser or other transport installations are not targeted.
+- Cleanup runs before a new Tor start and after Tor exits, covering PT children orphaned by forced termination or an application crash. Windows uses process-image lookup and Linux uses `/proc/<pid>/exe` resolution.
+- Added a regression test that starts a managed fixture and an unrelated copy, verifies only the exact managed executable is terminated, and leaves the unrelated process running.
+- Fixed platform-neutral test includes and path normalization for the transport exec-token regression tests.
+- Application version advanced to 0.1.9.
