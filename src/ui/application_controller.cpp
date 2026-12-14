@@ -1183,6 +1183,15 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
         allWarnings.append(QStringLiteral(
             "Imported inbounds were not copied: CoreDeck generates independent local listeners and ports for each Instance."));
     }
+    QStringList unsupportedRoutingFields;
+    for (auto it = result.routing.constBegin(); it != result.routing.constEnd(); ++it) {
+        if (it.key() != QStringLiteral("domainStrategy") && it.key() != QStringLiteral("rules"))
+            unsupportedRoutingFields.append(it.key());
+    }
+    if (!unsupportedRoutingFields.isEmpty()) {
+        allWarnings.append(QStringLiteral("Profile routing fields not yet applied to generated Xray configs: %1.")
+            .arg(unsupportedRoutingFields.join(QStringLiteral(", "))));
+    }
     if (!result.policy.isEmpty() || !result.log.isEmpty()) {
         allWarnings.append(QStringLiteral(
             "Root-level policy/log settings are not applied yet; CoreDeck keeps its own per-Instance runtime policy and log level."));

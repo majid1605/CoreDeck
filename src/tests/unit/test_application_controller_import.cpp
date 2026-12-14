@@ -344,6 +344,19 @@ private slots:
             }
         }
         QVERIFY(!importedInstanceId.isEmpty());
+        bool instanceInheritedProfileNetworkSettings = false;
+        for (const auto& instanceVar : controller.instances()) {
+            const QVariantMap instanceMap = instanceVar.toMap();
+            if (instanceMap.value(QStringLiteral("id")).toString() == importedInstanceId) {
+                const auto inheritedDns = QJsonDocument::fromJson(instanceMap.value(QStringLiteral("dns")).toString().toUtf8()).object();
+                const auto inheritedRules = QJsonDocument::fromJson(instanceMap.value(QStringLiteral("routingRules")).toString().toUtf8()).array();
+                instanceInheritedProfileNetworkSettings =
+                    inheritedDns.value(QStringLiteral("servers")).toArray().size() == 2 &&
+                    inheritedRules.size() == 1;
+                break;
+            }
+        }
+        QVERIFY(instanceInheritedProfileNetworkSettings);
         QVERIFY(controller.selectServerForInstanceFromUi(importedInstanceId, importedChainId));
         bool selectedChainPersisted = false;
         for (const auto& instanceVar : controller.instances()) {
