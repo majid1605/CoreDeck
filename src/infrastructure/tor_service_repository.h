@@ -27,6 +27,7 @@ public:
 private:
     bool initializeSchema();
     QSqlDatabase database_;
+    bool initialized_{false};
     mutable QString lastError_;
 };
 
