@@ -354,7 +354,7 @@ ColumnLayout {
                     Label { text: modelData.transport || "unknown"; Layout.preferredWidth: 105; color: Theme.textMain }
                     Label { text: modelData.host ? modelData.host + ":" + modelData.port : modelData.line; Layout.fillWidth: true; elide: Text.ElideMiddle; color: Theme.textMuted }
                     Label { text: modelData.reachable ? Number(modelData.latencyMs) + " ms" : "N/A"; Layout.preferredWidth: 75; color: modelData.reachable ? Theme.success : Theme.warning }
-                    Label { text: (modelData.tested ? (modelData.status || "Tested") + " · " + Qt.formatDateTime(new Date(modelData.testedAt), "HH:mm:ss") : "Untested"); Layout.preferredWidth: 205; color: Theme.textMuted; elide: Text.ElideRight }
+                    Label { text: (modelData.tested ? (modelData.status || "Tested") + " · " + (modelData.testMethod || "probe") + " · " + Qt.formatDateTime(new Date(modelData.testedAt), "HH:mm:ss") : "Untested"); Layout.preferredWidth: 205; color: Theme.textMuted; elide: Text.ElideRight }
                 }
             }
         }

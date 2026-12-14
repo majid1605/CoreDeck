@@ -30,6 +30,18 @@ private slots:
         QCOMPARE(finishedSpy.size(), 1);
         QVERIFY(!resultSpy.at(0).at(0).toMap().value(QStringLiteral("reachable")).toBool());
     }
+
+    void rejectsDocumentationRangeBridgePlaceholders() {
+        TorBridgeScanner scanner;
+        QSignalSpy resultSpy(&scanner, &TorBridgeScanner::bridgeResult);
+        QSignalSpy finishedSpy(&scanner, &TorBridgeScanner::finished);
+        scanner.scan({QStringLiteral("obfs4 192.0.2.44:443 FINGERPRINT cert=abc")});
+        QCOMPARE(resultSpy.size(), 1);
+        QCOMPARE(finishedSpy.size(), 1);
+        const QVariantMap result = resultSpy.at(0).at(0).toMap();
+        QVERIFY(!result.value(QStringLiteral("reachable")).toBool());
+        QVERIFY(result.value(QStringLiteral("status")).toString().contains(QStringLiteral("documentation")));
+    }
 };
 
 QTEST_APPLESS_MAIN(TorBridgeScannerTest)
