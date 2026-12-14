@@ -2144,6 +2144,7 @@ void ApplicationController::onCoreProcessError(const QUuid& instanceId, const QS
 void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int exitCode, QProcess::ExitStatus exitStatus) {
     Q_UNUSED(exitCode);
     Q_UNUSED(exitStatus);
+    stopDependentInstances(instanceId);
     instanceConfigDirectories_.remove(instanceId);
     torBootstrapPercent_.remove(instanceId);
     if (torControlClients_.contains(instanceId)) {
@@ -2473,6 +2474,12 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         }
         if (dependency->coreType == CoreType::External) {
             emit operationCompleted(false, QStringLiteral("A Chain dependency points to an External Instance that CoreDeck cannot start."));
+            return;
+        }
+        if (dependency->coreType != CoreType::Tor && dependency->rawConfig.trimmed().isEmpty()
+            && (dependency->profileId.isNull() || dependency->serverId.isNull())) {
+            emit operationCompleted(false, QStringLiteral("Upstream Instance %1 has no selected Profile server or raw config.")
+                .arg(dependency->name));
             return;
         }
         const Instance* registeredDependency = instanceRegistry_->find(dependencyId);
