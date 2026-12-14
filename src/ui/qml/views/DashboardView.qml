@@ -49,6 +49,44 @@ ColumnLayout {
         Stat { label: "Upload"; value: view.last(App.upHistory) + " MB/s"; series: App.upHistory; tint: Theme.success }
         Stat { label: "Transferred total"; value: (Number(view.total("down")) + Number(view.total("up"))).toFixed(2) + " GB"; note: "↓ " + view.total("down") + "  ↑ " + view.total("up") }
     }
+    Card {
+        Layout.fillWidth: true
+        title: "Tor Service"
+        RowLayout {
+            Text {
+                text: !App.torServiceData.enabled ? "Not configured" :
+                    (!App.torServiceData.running ? "Stopped" :
+                    (App.torServiceData.torBootstrapped ? "Connected · Bootstrap 100%" : "Connecting · " + App.torServiceData.torBootstrapPercent + "%"))
+                color: App.torServiceData.torBootstrapped ? Theme.success : Theme.warning
+                font.bold: true
+                Layout.fillWidth: true
+            }
+            ActionButton { text: "Tor settings"; onClicked: App.activeView = "tor" }
+            ActionButton {
+                text: !App.torServiceData.enabled ? "Enable Tor" : (App.torServiceData.running ? "■ Stop" : "▶ Start")
+                variant: "primary"
+                onClicked: {
+                    if (!App.torServiceData.enabled) App.createTorService()
+                    else if (App.torServiceData.running) App.stopTorService()
+                    else App.startTorService()
+                }
+            }
+        }
+        RowLayout {
+            Text { text: "SOCKS 127.0.0.1:" + (App.torServiceData.socksPort || "—"); color: Theme.textMain; font.family: "monospace" }
+            Text { text: "HTTP 127.0.0.1:" + (App.torServiceData.httpPort || "—"); color: Theme.textMain; font.family: "monospace" }
+            Text { text: "↓ " + App.gb(App.torServiceData.down) + "   ↑ " + App.gb(App.torServiceData.up); color: Theme.textMuted; Layout.fillWidth: true }
+            ActionButton { text: "Check exit IP"; enabled: App.torServiceData.running && App.torServiceData.torBootstrapped; onClicked: App.checkExit(App.torServiceData.id) }
+        }
+        Text {
+            text: App.torServiceData.enabled && App.exitInfo[App.torServiceData.id] && App.exitInfo[App.torServiceData.id].v4
+                ? "Exit IP: " + App.exitInfo[App.torServiceData.id].v4 + " · " + (App.exitInfo[App.torServiceData.id].country || App.exitInfo[App.torServiceData.id].code || "Unknown country")
+                : "Exit IP: not checked"
+            color: Theme.textMuted
+            visible: App.torServiceData.enabled
+        }
+    }
+
     RowLayout {
         Repeater {
             model: ["all", "running", "stopped"]
