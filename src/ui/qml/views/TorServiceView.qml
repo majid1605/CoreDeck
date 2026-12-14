@@ -46,7 +46,6 @@ ColumnLayout {
         }
     }
     onVisibleChanged: if (visible) Qt.callLater(readOptions)
-    onServiceChanged: if (visible) Qt.callLater(readOptions)
 
     Connections {
         target: coreDeck
