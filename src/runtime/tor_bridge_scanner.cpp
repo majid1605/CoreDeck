@@ -11,12 +11,15 @@
 namespace coredeck {
 namespace {
 QString firstFront(const QString& line) {
-    const QRegularExpression singular(QStringLiteral("(?:^|\\s)front=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
-    const auto one = singular.match(line);
-    if (one.hasMatch()) return one.captured(1);
+    // Tor bridge lines may provide several comma-separated fronts. Prefer the
+    // plural field (same precedence as OnionHop) and always select one hostname,
+    // never pass the comma-joined value to DNS resolution.
     const QRegularExpression plural(QStringLiteral("(?:^|\\s)fronts=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
     const auto many = plural.match(line);
     if (many.hasMatch()) return many.captured(1).section(QLatin1Char(','), 0, 0);
+    const QRegularExpression singular(QStringLiteral("(?:^|\\s)front=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+    const auto one = singular.match(line);
+    if (one.hasMatch()) return one.captured(1).section(QLatin1Char(','), 0, 0);
     return {};
 }
 
@@ -74,6 +77,11 @@ bool TorBridgeScanner::parseBridge(const QString& source, Probe* probe, QString*
         || transport == QStringLiteral("conjure")) {
         const QString front = firstFront(line);
         if (!front.isEmpty()) { host = front; port = 443; fronted = true; }
+        if (host.isEmpty()) {
+            const QRegularExpression sqsPattern(QStringLiteral("(?:^|\\s)sqsqueue=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
+            const auto sqs = sqsPattern.match(line);
+            if (sqs.hasMatch()) { host = urlHost(sqs.captured(1), nullptr, &port); fronted = !host.isEmpty(); }
+        }
         if (host.isEmpty()) {
             const QRegularExpression urlPattern(QStringLiteral("(?:^|\\s)url=([^\\s]+)"), QRegularExpression::CaseInsensitiveOption);
             const auto match = urlPattern.match(line);
