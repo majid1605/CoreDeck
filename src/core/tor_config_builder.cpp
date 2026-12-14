@@ -106,9 +106,9 @@ TorConfigBuildResult TorConfigBuilder::build(
     const QJsonObject plugins = options.value(QStringLiteral("transportPlugins")).toObject();
     QHash<QString, QStringList> executableCandidates;
     executableCandidates.insert(QStringLiteral("obfs4"), {QStringLiteral("obfs4proxy"), QStringLiteral("lyrebird")});
-    executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("snowflake-client")});
-    executableCandidates.insert(QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client")});
-    executableCandidates.insert(QStringLiteral("meek_lite"), {QStringLiteral("meek-client")});
+    executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("snowflake-client"), QStringLiteral("lyrebird")});
+    executableCandidates.insert(QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client"), QStringLiteral("lyrebird")});
+    executableCandidates.insert(QStringLiteral("meek_lite"), {QStringLiteral("meek-client"), QStringLiteral("lyrebird")});
     executableCandidates.insert(QStringLiteral("conjure"), {QStringLiteral("conjure-client")});
     executableCandidates.insert(QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")});
     executableCandidates.insert(QStringLiteral("obfs3"), {QStringLiteral("obfs3proxy")});
@@ -119,7 +119,17 @@ TorConfigBuildResult TorConfigBuilder::build(
         const QString transport = bridge.section(QLatin1Char(' '), 0, 0).toLower();
         if (executableCandidates.contains(transport)) requiredTransports.insert(transport);
     }
+    const bool transportSelectionConfigured = options.contains(QStringLiteral("enabledTransports"));
+    QSet<QString> enabledTransports;
+    for (const QJsonValue& item : options.value(QStringLiteral("enabledTransports")).toArray()) {
+        if (item.isString()) enabledTransports.insert(item.toString());
+    }
     for (const QString& transport : transports) {
+        if (transportSelectionConfigured && !enabledTransports.contains(transport)) {
+            if (requiredTransports.contains(transport))
+                return {false, {}, QStringLiteral("Bridge transport %1 is disabled in Core settings. Enable it in the Core manager first.").arg(transport), {}};
+            continue;
+        }
         QString executable = plugins.value(transport).toString().trimmed();
         if (executable.isEmpty()) {
             for (const QString& candidate : executableCandidates.value(transport)) {
