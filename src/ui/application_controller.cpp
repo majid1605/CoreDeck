@@ -900,6 +900,11 @@ void ApplicationController::stopInstance(const QUuid& instanceId) {
 }
 
 void ApplicationController::restartInstance(const QUuid& instanceId) {
+    const auto managed = findManagedInstance(instanceId);
+    if (managed && managed->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Use the Tor service controls to restart Tor."));
+        return;
+    }
     CoreProcess* process = coreProcessManager_->find(instanceId);
     if (!process || process->state() == InstanceState::Stopped || process->state() == InstanceState::Failed) {
         startInstanceCore(instanceId);
@@ -2490,7 +2495,8 @@ bool ApplicationController::migrateLegacyTorInstances() {
 
     const QUuid canonicalId = service->id;
     if (!legacyTor.isEmpty()) {
-        const QString oldDirectory = StoragePaths::instanceDirectory(canonicalId);
+        const QUuid migrationSourceId = legacyTor.first().id;
+        const QString oldDirectory = StoragePaths::instanceDirectory(migrationSourceId);
         const QString serviceDirectory = StoragePaths::torServiceDirectory();
         const QString oldData = QDir(oldDirectory).filePath(QStringLiteral("tor-data"));
         const QString newData = QDir(serviceDirectory).filePath(QStringLiteral("tor-data"));
