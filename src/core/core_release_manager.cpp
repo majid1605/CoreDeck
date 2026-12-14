@@ -297,8 +297,14 @@ bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirect
     return false;
 #else
     const QString architecture = QSysInfo::currentCpuArchitecture().toLower();
-    if (!architecture.contains(QStringLiteral("x86_64"))) {
-        if (error) *error = QStringLiteral("The automatic Tor Expert Bundle installer currently targets x86_64. This machine reports %1; install a native Tor package or select a compatible executable manually.").arg(architecture);
+    QString architectureName;
+    if (architecture.contains(QStringLiteral("x86_64"))) architectureName = QStringLiteral("x86_64");
+#ifdef Q_OS_LINUX
+    else if (architecture.contains(QStringLiteral("aarch64")) || architecture.contains(QStringLiteral("arm64")))
+        architectureName = QStringLiteral("aarch64");
+#endif
+    if (architectureName.isEmpty()) {
+        if (error) *error = QStringLiteral("No verified Tor Expert Bundle is configured for this platform/architecture (%1).").arg(architecture);
         return false;
     }
     const QString bundleVersion = QStringLiteral("16.0.4");
@@ -309,10 +315,12 @@ bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirect
 #else
     const QString platformName = QStringLiteral("linux");
     const QString torExecutableName = QStringLiteral("tor");
-    const QByteArray expectedSha256("a5ac5838df392c793e98170ff86b4de01d85e9ac11a6471e5c8b6b60c83fc6c7");
+    const QByteArray expectedSha256 = architectureName == QStringLiteral("aarch64")
+        ? QByteArray("e0d3c391e5e94a9052e2a88c3d37548923b6f4a1b6011645d399a0ee7932ce98")
+        : QByteArray("a5ac5838df392c793e98170ff86b4de01d85e9ac11a6471e5c8b6b60c83fc6c7");
 #endif
-    const QUrl bundleUrl(QStringLiteral("https://dist.torproject.org/torbrowser/%1/tor-expert-bundle-%2-x86_64-%1.tar.gz")
-        .arg(bundleVersion, platformName));
+    const QUrl bundleUrl(QStringLiteral("https://dist.torproject.org/torbrowser/%1/tor-expert-bundle-%2-%3-%1.tar.gz")
+        .arg(bundleVersion, platformName, architectureName));
     QNetworkAccessManager manager;
     QString downloadError;
     const QByteArray archive = downloadReleaseArchive(manager, bundleUrl, 240ll * 1024 * 1024, &downloadError);
