@@ -241,7 +241,7 @@ RowLayout {
                         const reachable = view.bridgeResults.filter(r => r.reachable)
                             .sort((a, b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0))
                             .map(r => r.line)
-                        const candidates = reachable.length ? reachable : torBridges.text.split("\\n").map(x => x.trim()).filter(x => x.length)
+                        const candidates = reachable.length ? reachable : torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length)
                         view.torIdentityStatus = "Smart Connect is testing bridge candidates…"
                         coreDeck.smartConnectTorFromUi(view.inst.id, candidates)
                     }
