@@ -2698,12 +2698,20 @@ void ApplicationController::fetchThroughInstanceAttempt(int requestId, const QSt
 
             const bool ok = networkError == QNetworkReply::NoError &&
                             status >= 200 && status < 300;
-            const bool transportFailure = status == 0 && networkError != QNetworkReply::NoError;
+            const bool proxyNotReady =
+                networkError == QNetworkReply::ConnectionRefusedError ||
+                networkError == QNetworkReply::ProxyConnectionRefusedError ||
+                networkError == QNetworkReply::ProxyConnectionClosedError ||
+                networkError == QNetworkReply::ProxyNotFoundError ||
+                networkError == QNetworkReply::ProxyTimeoutError;
             reply->deleteLater();
             manager->deleteLater();
 
-            if (transportFailure && attempt < 3) {
-                const int delayMs = 500 * (1 << (attempt - 1));
+            // Xray may report its process as started a little before the SOCKS
+            // inbound is accepting connections. Retry only proxy-startup
+            // failures; do not repeat remote DNS/TLS/HTTP failures needlessly.
+            if (status == 0 && proxyNotReady && attempt < 6) {
+                const int delayMs = qMin(2000, 500 * attempt);
                 QTimer::singleShot(delayMs, this,
                     [this, requestId, instanceId, url, headers, user, pass, attempt] {
                         fetchThroughInstanceAttempt(requestId, instanceId, url, headers,
