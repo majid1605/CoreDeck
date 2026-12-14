@@ -73,6 +73,10 @@ QString InstanceRepository::setting(const QString& key)const{QSqlQuery q(databas
 bool InstanceRepository::setSetting(const QString& key,const QString& value){QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO app_settings(key,value) VALUES(:key,:value) ON CONFLICT(key) DO UPDATE SET value=excluded.value"));q.bindValue(QStringLiteral(":key"),key);q.bindValue(QStringLiteral(":value"),value);if(!q.exec()){lastError_=q.lastError().text();return false;}return true;}
 bool InstanceRepository::resetTransientStates(){QSqlQuery q(database_);if(!q.exec(QStringLiteral("UPDATE instances SET state=0 WHERE state IN (1,2,3)"))){lastError_=q.lastError().text();return false;}return true;}
 bool InstanceRepository::save(const Instance& x){
+    if (x.coreType == CoreType::Tor) {
+        lastError_ = QStringLiteral("Tor is a standalone service and must be saved through TorServiceRepository.");
+        return false;
+    }
     if(!database_.isOpen()||!x.hasValidIdentity()||x.socksPort==0||x.httpPort==0||x.socksPort==x.httpPort||x.socksPort>45535||static_cast<quint32>(x.socksPort)+20000==x.httpPort){lastError_=QStringLiteral("Invalid Instance identity or ports.");return false;}
     // When the Profile/Server tables are present (the normal application database),
     // validate references here as well as enforcing the unique Profile index in SQLite.
