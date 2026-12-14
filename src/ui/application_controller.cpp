@@ -3173,7 +3173,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         const QDir managedTransportDirectoryPath(managedTransportDirectory);
         QString lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/lyrebird")).toString().trimmed();
         if (lyrebirdPath.isEmpty()) {
-            for (const QString& legacy : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+            for (const QString& legacy : {QStringLiteral("obfs4"),
                                           QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
                 lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/") + legacy).toString().trimmed();
                 if (!lyrebirdPath.isEmpty()) break;
@@ -3196,10 +3196,36 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             }
         }
         if (!lyrebirdPath.isEmpty()) managedTransportPlugins.insert(QStringLiteral("lyrebird"), lyrebirdPath);
-        for (const QString& protocol : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+        for (const QString& protocol : {QStringLiteral("obfs4"),
                                         QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
             if (!lyrebirdPath.isEmpty()) managedTransportPlugins.insert(protocol, lyrebirdPath);
         }
+
+        // Snowflake is a separate managed PT executable in the official Tor
+        // Expert Bundle; never point it at Lyrebird (legacy CoreDeck did so).
+        QString snowflakePath = settings_->value(QStringLiteral("cores/torTransportPaths/snowflake")).toString().trimmed();
+        if (!snowflakePath.isEmpty() && !lyrebirdPath.isEmpty()
+            && QFileInfo(snowflakePath).canonicalFilePath() == QFileInfo(lyrebirdPath).canonicalFilePath())
+            snowflakePath.clear();
+        if (!snowflakePath.isEmpty() && (!QFileInfo(snowflakePath).isFile()
+#ifndef Q_OS_WIN
+            || !QFileInfo(snowflakePath).isExecutable()
+#endif
+            )) snowflakePath.clear();
+#ifdef Q_OS_WIN
+        const QString snowflakeName = QStringLiteral("snowflake-client.exe");
+#else
+        const QString snowflakeName = QStringLiteral("snowflake-client");
+#endif
+        if (snowflakePath.isEmpty()) {
+            for (const QString& candidate : {torTransportDirectory.filePath(snowflakeName),
+                                             managedTransportDirectoryPath.filePath(snowflakeName)}) {
+                if (QFileInfo(candidate).isExecutable()) { snowflakePath = candidate; break; }
+            }
+        }
+        if (!snowflakePath.isEmpty())
+            managedTransportPlugins.insert(QStringLiteral("snowflake"), snowflakePath);
+
         for (const QString& protocol : {QStringLiteral("conjure"), QStringLiteral("dnstt")}) {
             QString savedPath = settings_->value(QStringLiteral("cores/torTransportPaths/") + protocol).toString().trimmed();
             if (savedPath.isEmpty()) {
@@ -3236,21 +3262,37 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             return;
         }
         QStringList requiredLyrebirdProtocols;
+        bool requiresSnowflake = false;
         for (QString bridge : TorConfigBuilder::bridgeLines(instance.optionsJson)) {
             QString protocol = bridge.section(QLatin1Char(' '), 0, 0).toLower();
             if (protocol == QStringLiteral("meek-azure")) protocol = QStringLiteral("meek_lite");
-            if (protocol == QStringLiteral("obfs4") || protocol == QStringLiteral("snowflake")
-                || protocol == QStringLiteral("webtunnel") || protocol == QStringLiteral("meek_lite"))
+            if (protocol == QStringLiteral("snowflake")) {
+                requiresSnowflake = true;
+            } else if (protocol == QStringLiteral("obfs4") || protocol == QStringLiteral("webtunnel")
+                       || protocol == QStringLiteral("meek_lite")) {
                 if (!requiredLyrebirdProtocols.contains(protocol)) requiredLyrebirdProtocols.append(protocol);
+            }
         }
+        const QString ptStateDirectory = QDir(instanceDirectory).filePath(QStringLiteral("pt-state"));
         if (!requiredLyrebirdProtocols.isEmpty()) {
             const QString lyrebirdPath = managedTransportPlugins.value(QStringLiteral("lyrebird")).toString();
             const QString preflightError = preflightTorManagedTransport(lyrebirdPath,
                 requiredLyrebirdProtocols.join(QLatin1Char(',')), torBundleDirectory.absolutePath(),
-                QDir(instanceDirectory).filePath(QStringLiteral("pt-state")));
+                QDir(ptStateDirectory).filePath(QStringLiteral("lyrebird")));
             if (!preflightError.isEmpty()) {
                 appendCoreLog(instanceId, QStringLiteral("Pluggable transport preflight failed: ") + preflightError, true);
                 emit operationCompleted(false, QStringLiteral("Tor transport cannot start: %1").arg(preflightError));
+                return;
+            }
+        }
+        if (requiresSnowflake) {
+            const QString snowflakePath = managedTransportPlugins.value(QStringLiteral("snowflake")).toString();
+            const QString preflightError = preflightTorManagedTransport(snowflakePath,
+                QStringLiteral("snowflake"), torBundleDirectory.absolutePath(),
+                QDir(ptStateDirectory).filePath(QStringLiteral("snowflake")));
+            if (!preflightError.isEmpty()) {
+                appendCoreLog(instanceId, QStringLiteral("Snowflake preflight failed: ") + preflightError, true);
+                emit operationCompleted(false, QStringLiteral("Snowflake transport cannot start: %1").arg(preflightError));
                 return;
             }
         }
@@ -5722,7 +5764,7 @@ void ApplicationController::setTorTransportPathFromUi(const QString& transport, 
         emit operationCompleted(false, QStringLiteral("Unsupported Tor transport."));
         return;
     }
-    const QString settingKey = (transport == QStringLiteral("obfs4") || transport == QStringLiteral("snowflake")
+    const QString settingKey = (transport == QStringLiteral("obfs4")
         || transport == QStringLiteral("webtunnel") || transport == QStringLiteral("meek_lite"))
         ? QStringLiteral("lyrebird") : transport;
     const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();

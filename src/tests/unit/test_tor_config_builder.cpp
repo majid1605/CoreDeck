@@ -81,12 +81,13 @@ private slots:
         QVERIFY(result.torrc.contains("ClientTransportPlugin meek_lite exec"));
     }
 
-    void mapsOneLyrebirdExecutableToEverySharedTransport() {
+    void registersOnlyBridgeTransportsAndUsesDedicatedSnowflakeClient() {
         Instance instance;
         instance.coreType = CoreType::Tor;
         instance.socksPort = 19066;
         instance.httpPort = 19067;
         const QString lyrebird = QCoreApplication::applicationFilePath();
+        const QString snowflake = QCoreApplication::applicationFilePath();
         instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
             {QStringLiteral("bridges"), QJsonArray{
                 QStringLiteral("obfs4 192.0.2.10:443 FINGERPRINT cert=abc"),
@@ -98,13 +99,42 @@ private slots:
                 QStringLiteral("obfs4"), QStringLiteral("snowflake"),
                 QStringLiteral("webtunnel"), QStringLiteral("meek_lite")
             }},
-            {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("lyrebird"), lyrebird}}}
+            {QStringLiteral("transportPlugins"), QJsonObject{
+                {QStringLiteral("lyrebird"), lyrebird},
+                {QStringLiteral("snowflake"), snowflake}
+            }}
         }).toJson(QJsonDocument::Compact));
         const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
         QVERIFY2(result.ok, qPrintable(result.error));
         QVERIFY(result.torrc.contains(QStringLiteral(
-            "ClientTransportPlugin obfs4,snowflake,webtunnel,meek_lite exec")));
-        QCOMPARE(result.torrc.count(lyrebird), 1);
+            "ClientTransportPlugin obfs4,webtunnel,meek_lite exec")));
+        QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin snowflake exec")));
+        QVERIFY(!result.torrc.contains(QStringLiteral("obfs4,snowflake")));
+        QCOMPARE(result.torrc.count(QStringLiteral("ClientTransportPlugin")), 2);
+    }
+
+    void doesNotRegisterEnabledTransportsWithoutMatchingBridges() {
+        Instance instance;
+        instance.coreType = CoreType::Tor;
+        instance.socksPort = 19068;
+        instance.httpPort = 19069;
+        const QString lyrebird = QCoreApplication::applicationFilePath();
+        instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("bridges"), QJsonArray{
+                QStringLiteral("obfs4 192.0.2.10:443 FINGERPRINT cert=abc")
+            }},
+            {QStringLiteral("enabledTransports"), QJsonArray{
+                QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                QStringLiteral("webtunnel"), QStringLiteral("meek_lite")
+            }},
+            {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("lyrebird"), lyrebird}}}
+        }).toJson(QJsonDocument::Compact));
+        const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin obfs4 exec")));
+        QVERIFY(!result.torrc.contains(QStringLiteral("snowflake")));
+        QVERIFY(!result.torrc.contains(QStringLiteral("webtunnel")));
+        QVERIFY(!result.torrc.contains(QStringLiteral("meek_lite")));
         QCOMPARE(result.torrc.count(QStringLiteral("ClientTransportPlugin")), 1);
     }
 

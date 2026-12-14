@@ -108,7 +108,10 @@ TorConfigBuildResult TorConfigBuilder::build(
     // Lyrebird implements these protocols in one managed-transport process.
     // Tor must receive a single comma-separated directive for each shared executable.
     executableCandidates.insert(QStringLiteral("obfs4"), {QStringLiteral("lyrebird"), QStringLiteral("obfs4proxy")});
-    executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("lyrebird"), QStringLiteral("snowflake-client")});
+    // The Tor Expert Bundle ships Snowflake as a separate managed PT binary.
+    // Lyrebird handles obfs4, meek_lite and WebTunnel; it is not Snowflake's
+    // launcher. Keep the two process groups separate.
+    executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("snowflake-client")});
     executableCandidates.insert(QStringLiteral("webtunnel"), {QStringLiteral("lyrebird"), QStringLiteral("webtunnel-client")});
     executableCandidates.insert(QStringLiteral("meek_lite"), {QStringLiteral("lyrebird"), QStringLiteral("meek-client")});
     executableCandidates.insert(QStringLiteral("conjure"), {QStringLiteral("conjure-client")});
@@ -129,19 +132,25 @@ TorConfigBuildResult TorConfigBuilder::build(
     }
     QHash<QString, QStringList> sharedTransportGroups;
     const QSet<QString> sharedLyrebirdProtocols{
-        QStringLiteral("obfs4"), QStringLiteral("snowflake"),
-        QStringLiteral("webtunnel"), QStringLiteral("meek_lite")
+        QStringLiteral("obfs4"), QStringLiteral("webtunnel"), QStringLiteral("meek_lite")
     };
     for (const QString& transport : transports) {
-        if (transportSelectionConfigured && !enabledTransports.contains(transport)) {
-            if (requiredTransports.contains(transport))
-                return {false, {}, QStringLiteral("Bridge transport %1 is disabled in Core settings. Enable it in the Core manager first.").arg(transport), {}};
-            continue;
-        }
+        // Only register PTs referenced by an actual Bridge line. Registering
+        // every enabled transport launches unrelated helpers that may not be
+        // installed in the imported bundle.
+        if (!requiredTransports.contains(transport)) continue;
+        if (transportSelectionConfigured && !enabledTransports.contains(transport))
+            return {false, {}, QStringLiteral("Bridge transport %1 is disabled in Core settings. Enable it in the Core manager first.").arg(transport), {}};
+
         QString executable = plugins.value(transport).toString().trimmed();
+        if (transport == QStringLiteral("snowflake") && !executable.isEmpty()) {
+            const QString lyrebird = plugins.value(QStringLiteral("lyrebird")).toString().trimmed();
+            if (!lyrebird.isEmpty()
+                && QFileInfo(executable).canonicalFilePath() == QFileInfo(lyrebird).canonicalFilePath())
+                executable.clear(); // Discard the legacy Lyrebird-as-Snowflake mapping.
+        }
         if (executable.isEmpty() && (transport == QStringLiteral("obfs4")
-            || transport == QStringLiteral("snowflake") || transport == QStringLiteral("webtunnel")
-            || transport == QStringLiteral("meek_lite")))
+            || transport == QStringLiteral("webtunnel") || transport == QStringLiteral("meek_lite")))
             executable = plugins.value(QStringLiteral("lyrebird")).toString().trimmed();
         if (executable.isEmpty()) {
             for (const QString& candidate : executableCandidates.value(transport)) {
