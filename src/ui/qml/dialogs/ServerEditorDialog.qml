@@ -90,6 +90,28 @@ Popup {
                 Label { text: "Name" } TextField { id: name; Layout.fillWidth: true }
                 Label { text: "Address / IP" } TextField { id: addr; Layout.fillWidth: true }
                 Label { text: "Port" } TextField { id: port; Layout.fillWidth: true }
+                Label { visible: dlg.data_.protocol === "socks"; text: "Upstream source" }
+                ComboBox {
+                    visible: dlg.data_.protocol === "socks"
+                    Layout.fillWidth: true
+                    Layout.columnSpan: 2
+                    model: [{ id: "", label: "External SOCKS endpoint" }].concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort })))
+                    textRole: "label"
+                    currentIndex: Math.max(0, model.findIndex(item => item.id === String(dlg.values.coreDeckInstanceId || "")))
+                    onActivated: {
+                        const targetId = model[currentIndex].id
+                        const next = Object.assign({}, dlg.values)
+                        if (targetId) {
+                            const target = App.getInstanceById(targetId)
+                            next.coreDeckInstanceId = targetId
+                            addr.text = "127.0.0.1"
+                            port.text = String(target.socksPort)
+                        } else {
+                            delete next.coreDeckInstanceId
+                        }
+                        dlg.values = next
+                    }
+                }
                 Repeater {
                     model: dlg.fields.length * 2
                     delegate: Loader {
