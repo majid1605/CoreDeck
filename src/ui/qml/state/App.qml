@@ -53,10 +53,19 @@ QtObject {
 
     readonly property var instancesData: {
         revision; statsTick
-        return coreDeck.instances.map(i => ({ id: i.id, name: i.name, core: coreName(i.core), socksPort: i.socksPort, httpPort: i.httpPort,
-            running: i.running, profileId: i.profileId, activeServerId: i.serverId, autoStart: i.autoStart, lastActiveServer: true, torBootstrapPercent: i.torBootstrapPercent || 0, torBootstrapped: Number(i.torBootstrapPercent || 0) >= 100,
+        return coreDeck.instances.filter(i => i.core !== "tor").map(i => ({ id: i.id, name: i.name, core: coreName(i.core), socksPort: i.socksPort, httpPort: i.httpPort,
+            running: i.running, profileId: i.profileId, activeServerId: i.serverId, autoStart: i.autoStart, lastActiveServer: true,
             logLevel: i.logLevel, routingRules: i.routingRules || "[]", options: i.options || "{}", dns: i.dns || "{}", cpuPct: i.state, memMb: "—", up: Number(i.uploadTotal), down: Number(i.downloadTotal),
             totalUpGb: gb(i.uploadTotal), totalDownGb: gb(i.downloadTotal) }))
+    }
+    readonly property var torServiceData: {
+        revision; statsTick
+        const t = coreDeck.torService
+        return { id: String(t.id || ""), name: "Tor", core: "tor", enabled: !!t.enabled,
+            socksPort: Number(t.socksPort || 0), httpPort: Number(t.httpPort || 0),
+            running: !!t.running, state: t.state || "Stopped", autoStart: !!t.autoStart,
+            torBootstrapPercent: Number(t.bootstrapPercent || 0), torBootstrapped: !!t.bootstrapped,
+            options: t.options || "{}", up: Number(t.uploadTotal || 0), down: Number(t.downloadTotal || 0) }
     }
 
     // Server lists are loaded only when a screen actually reads them.
@@ -65,7 +74,7 @@ QtObject {
             let settings = {}
             try { settings = JSON.parse(s.settingsJson || "{}") } catch (e) {}
             const upstreamId = String(settings.coreDeckInstanceId || "")
-            const upstream = upstreamId ? coreDeck.instances.find(i => String(i.id) === upstreamId) : null
+            const upstream = upstreamId ? (coreDeck.instances.find(i => String(i.id) === upstreamId) || (String(coreDeck.torService.id || "") === upstreamId ? coreDeck.torService : null)) : null
             return {
                 id: s.id, name: s.name, proto: s.type,
                 addr: upstreamId ? (upstream ? "Instance SOCKS · " + upstream.name + ":" + upstream.socksPort : "Missing Instance reference") : s.endpoint,
@@ -106,7 +115,7 @@ QtObject {
     readonly property var emptyInstance: ({ id: "", name: "No instance", core: "—", socksPort: 0, httpPort: 0, running: false, profileId: "", activeServerId: "", totalUpGb: "0 GB", totalDownGb: "0 GB", up: 0, down: 0 })
     readonly property var emptyProfile: ({ type: "manual", name: "No profile", servers: [], subUrl: "", usedGb: 0, totalGb: 0, expireDate: "—", autoUpdateHours: 0, lastUpdated: "" })
 
-    function getInstanceById(id) { return instancesData.find(i => i.id === id) || emptyInstance }
+    function getInstanceById(id) { return instancesData.find(i => i.id === id) || (torServiceData.id === id ? torServiceData : emptyInstance) }
     function getActiveInstance() { return instancesData.find(i => i.id === activeInstanceId) || instancesData[0] || emptyInstance }
     function getProfileKeys() { return Object.keys(profilesData) }
     function getActiveProfile() { return profilesData[getActiveInstance().profileId] || profilesData[getProfileKeys()[0]] || emptyProfile }
@@ -235,7 +244,7 @@ QtObject {
         interval: 20000; running: true; repeat: true
         onTriggered: {
             const every = Math.max(1, Number(fileReader.value("ipCheckMinutes", "5")) || 5) * 60000
-            for (const i of app.instancesData) {
+            for (const i of app.instancesData.concat(app.torServiceData.id ? [app.torServiceData] : [])) {
                 const info = app.exitInfo[i.id]
                 if (i.running && !(info && info.busy) && (!info || !info.at || Date.now() - info.at.getTime() >= every)) app.checkExit(i.id)
             }
@@ -246,6 +255,13 @@ QtObject {
 
     // Instances
     function selectInstance(id) { activeInstanceId = id; coreDeck.selectInstanceFromUi(id) }
+    function createTorService() {
+        const id = coreDeck.createTorServiceFromUi()
+        if (id) { revision++; activeView = "tor" }
+        return id
+    }
+    function startTorService() { coreDeck.startTorServiceFromUi() }
+    function stopTorService() { coreDeck.stopTorServiceFromUi() }
     function toggleInstance(id) { if (getInstanceById(id).running) coreDeck.stopInstanceFromUi(id); else coreDeck.startInstanceFromUi(id) }
     function restartInstance(id) { coreDeck.restartInstanceFromUi(id) }
     function toggleAllInstances(run) { if (run) coreDeck.startAllInstancesFromUi(); else coreDeck.stopAllInstancesFromUi() }
