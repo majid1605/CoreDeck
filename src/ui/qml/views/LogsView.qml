@@ -6,7 +6,7 @@ import QtQuick.Dialogs
 
 ColumnLayout {
     id: view
-    visible: App.activeView === "logs"
+    visible: App.activeView === "logs" || App.activeView === "tor-logs"
     spacing: 10
     property bool paused: false
     property string selectedSource: "active"
@@ -49,7 +49,7 @@ ColumnLayout {
         coreDeck.clearLogsFromUi(sourceId(), selectedSource === "app" ? "CoreDeck events" : "core")
         reload()
     }
-    onVisibleChanged: reload()
+    onVisibleChanged: { if (visible && App.activeView === "tor-logs") selectedSource = "tor"; reload() }
     onLevelsChanged: reload()
     onSelectedSourceChanged: reload()
     Connections {
@@ -65,13 +65,14 @@ ColumnLayout {
     }
 
     RowLayout {
-        Text { text: "Logs"; color: Theme.textMain; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
+        Text { text: App.activeView === "tor-logs" ? "Tor · Service Logs" : "Logs"; color: Theme.textMain; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
         Text { text: view.sourceLabel(); color: Theme.textMuted }
         ActionButton { text: view.paused ? "▶ Resume" : "❚❚ Pause"; onClicked: { view.paused = !view.paused; view.reload() } }
         ActionButton { text: "Clear"; onClicked: view.clearSelected() }
         ActionButton { text: "Export"; onClicked: save.open() }
     }
     Flow {
+        visible: App.activeView === "logs"
         Layout.fillWidth: true
         spacing: 6
         ActionButton { text: "CoreDeck events"; variant: view.selectedSource === "app" ? "primary" : "secondary"; onClicked: view.selectedSource = "app" }
