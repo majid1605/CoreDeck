@@ -37,6 +37,14 @@ ColumnLayout {
             App.revision++
         }
     }
+    FolderDialog {
+        id: torBundleFolderDialog
+        title: "Import Tor Expert Bundle"
+        onAccepted: {
+            coreDeck.importTorBundleFromUi(selectedFolder)
+            Qt.callLater(function() { App.revision++ })
+        }
+    }
     Component.onCompleted: selectedTransports = view.status.torEnabledTransports || ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
     onVisibleChanged: if (visible) selectedTransports = view.status.torEnabledTransports || selectedTransports
 
@@ -91,12 +99,30 @@ ColumnLayout {
                 text: "Manual download"
                 onClicked: Qt.openUrlExternally("https://dist.torproject.org/torbrowser/16.0.4/")
             }
-            ActionButton { text: "Choose"; onClicked: { view.pick = 2; binaryPicker.open() } }
+            ActionButton {
+                text: "Import bundle"
+                variant: "primary"
+                onClicked: torBundleFolderDialog.open()
+            }
         }
         Label {
             Layout.fillWidth: true; wrapMode: Text.Wrap
-            text: "The Tor bundle's pluggable_transports folder is detected beside the selected tor executable. Choose Lyrebird once for obfs4, Snowflake, WebTunnel and meek_lite; Conjure and DNSTT paths are configured separately."
+            text: "Import a complete Tor Expert Bundle here. CoreDeck copies it into its private cores directory, validates Tor with the bundled libraries, and automatically detects the bundled transports."
             color: Theme.textMuted
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 18
+            rowSpacing: 6
+            Label { text: "Tor version"; color: Theme.textMuted }
+            Label { text: view.status.torVersion || "Unknown"; color: Theme.textMain; font.family: "monospace" }
+            Label { text: "Lyrebird"; color: Theme.textMuted }
+            Label { text: view.status.lyrebirdVersion || "Not detected"; color: Theme.textMain; font.family: "monospace" }
+            Label { text: "Conjure"; color: Theme.textMuted }
+            Label { text: view.status.conjureVersion || "Not detected"; color: Theme.textMain; font.family: "monospace" }
+            Label { text: "DNSTT"; color: Theme.textMuted }
+            Label { text: view.status.dnsttVersion || "Not detected"; color: Theme.textMain; font.family: "monospace" }
         }
         RowLayout {
             Label { text: "Lyrebird"; font.bold: true; Layout.preferredWidth: 105 }
