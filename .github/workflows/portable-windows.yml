@@ -47,6 +47,14 @@ jobs:
       - name: Build application, tests, and portable directory
         run: cmake --build build --config Release --parallel 2
 
+      - name: Diagnose Tor bridge scanner
+        continue-on-error: true
+        run: |
+          $test = Get-ChildItem -Path build -Filter test_tor_bridge_scanner.exe -Recurse | Select-Object -First 1
+          if (-not $test) { throw "test_tor_bridge_scanner.exe was not built." }
+          & $test.FullName -v2
+          "diagnostic exit code: $LASTEXITCODE"
+
       - name: Run CTest suite and portable startup checks
         env:
           QT_QPA_PLATFORM: windows
