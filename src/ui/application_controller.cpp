@@ -2264,6 +2264,16 @@ void ApplicationController::installCore(int coreType) {
         if (coreType == 2) {
             settings_->setValue(QStringLiteral("cores/torInstalledVersion"), installedVersion);
             settings_->setValue(QStringLiteral("cores/torVersion"), installedVersion);
+            // The managed Tor bundle owns its transports; do not retain paths
+            // from an older manually configured installation.
+            for (const QString& key : {
+                     QStringLiteral("lyrebird"), QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                     QStringLiteral("webtunnel"), QStringLiteral("meek_lite"),
+                     QStringLiteral("conjure"), QStringLiteral("dnstt")}) {
+                settings_->remove(QStringLiteral("cores/torTransportPaths/") + key);
+                settings_->remove(QStringLiteral("cores/torTransportVersions/") + key);
+            }
+            settings_->remove(QStringLiteral("cores/torPath"));
             settings_->sync();
         }
         emit operationCompleted(true, QStringLiteral("Core/dependencies installed: %1").arg(installedVersion));
