@@ -28,6 +28,7 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -5703,6 +5704,167 @@ void ApplicationController::saveTorTransportSelectionFromUi(const QStringList& t
     settings_->setValue(QStringLiteral("cores/torEnabledTransports"), selected);
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Selected Tor transports saved."));
+    emitUiDataChanged();
+}
+
+void ApplicationController::importTorBundleFromUi(const QUrl& folderUrl) {
+    const QString selectedPath = folderUrl.isLocalFile() ? folderUrl.toLocalFile() : folderUrl.toString();
+    const QFileInfo selectedInfo(selectedPath);
+    if (!selectedInfo.exists() || !selectedInfo.isDir()) {
+        emit operationCompleted(false, QStringLiteral("Select the Tor bundle folder, not an executable file."));
+        return;
+    }
+    if (torServiceRepository_) {
+        const auto service = torServiceRepository_->load();
+        if (service) {
+            const CoreProcess* running = coreProcessManager_ ? coreProcessManager_->find(service->id) : nullptr;
+            if (running && running->isRunning()) {
+                emit operationCompleted(false, QStringLiteral("Stop the Tor service before importing or replacing its bundle."));
+                return;
+            }
+        }
+    }
+
+    QDir source(selectedInfo.absoluteFilePath());
+#ifdef Q_OS_WIN
+    const QString executableName = QStringLiteral("tor.exe");
+#else
+    const QString executableName = QStringLiteral("tor");
+#endif
+    // Accept either the directory containing tor itself or a parent directory
+    // whose immediate "tor" child is the actual Expert Bundle root.
+    if (!QFileInfo(source.filePath(executableName)).isFile() &&
+        QFileInfo(source.filePath(QStringLiteral("tor"))).isDir()) {
+        source.cd(QStringLiteral("tor"));
+    }
+    const QString sourceExecutable = source.filePath(executableName);
+    const QFileInfo sourceBinary(sourceExecutable);
+    if (!sourceBinary.isFile()) {
+        emit operationCompleted(false, QStringLiteral("The selected folder does not contain %1. Select the Tor Expert Bundle directory.").arg(executableName));
+        return;
+    }
+#ifndef Q_OS_WIN
+    if (!sourceBinary.isExecutable()) {
+        emit operationCompleted(false, QStringLiteral("The Tor executable is not marked executable. Fix its permissions and import again."));
+        return;
+    }
+#endif
+
+    const QString coresRoot = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores"));
+    if (!QDir().mkpath(coresRoot)) {
+        emit operationCompleted(false, QStringLiteral("Unable to create CoreDeck's private cores directory."));
+        return;
+    }
+    const QString stagingPath = QDir(coresRoot).filePath(QStringLiteral("tor-import-staging"));
+    const QString destinationPath = QDir(coresRoot).filePath(QStringLiteral("tor"));
+    QDir staging(stagingPath);
+    if (staging.exists() && !staging.removeRecursively()) {
+        emit operationCompleted(false, QStringLiteral("Unable to clear the previous incomplete Tor import."));
+        return;
+    }
+    if (!QDir().mkpath(stagingPath)) {
+        emit operationCompleted(false, QStringLiteral("Unable to create a staging directory for the Tor bundle."));
+        return;
+    }
+
+    QString copyError;
+    QDirIterator it(source.absolutePath(), QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
+                    QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString sourceEntry = it.next();
+        const QFileInfo entryInfo(sourceEntry);
+        const QString relative = source.relativeFilePath(sourceEntry);
+        const QString targetEntry = QDir(stagingPath).filePath(relative);
+        if (entryInfo.isDir()) {
+            if (!QDir().mkpath(targetEntry)) { copyError = QStringLiteral("Cannot create directory: %1").arg(relative); break; }
+            continue;
+        }
+        if (!QDir().mkpath(QFileInfo(targetEntry).absolutePath())) {
+            copyError = QStringLiteral("Cannot create parent directory for: %1").arg(relative); break;
+        }
+        if (QFileInfo::exists(targetEntry) || !QFile::copy(sourceEntry, targetEntry)) {
+            copyError = QStringLiteral("Cannot copy bundle file: %1").arg(relative); break;
+        }
+        QFile::setPermissions(targetEntry, entryInfo.permissions());
+    }
+    if (!copyError.isEmpty()) {
+        QDir(stagingPath).removeRecursively();
+        emit operationCompleted(false, QStringLiteral("Tor bundle import failed: %1").arg(copyError));
+        return;
+    }
+
+    const QString stagedExecutable = QDir(stagingPath).filePath(executableName);
+    if (!QFileInfo(stagedExecutable).isFile()) {
+        QDir(stagingPath).removeRecursively();
+        emit operationCompleted(false, QStringLiteral("The imported bundle is missing its Tor executable."));
+        return;
+    }
+#ifndef Q_OS_WIN
+    QFile::setPermissions(stagedExecutable, QFileInfo(stagedExecutable).permissions()
+        | QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther);
+#endif
+    QProcess versionProbe;
+    versionProbe.setProgram(stagedExecutable);
+    versionProbe.setArguments({QStringLiteral("--version")});
+    versionProbe.setWorkingDirectory(stagingPath);
+    QProcessEnvironment probeEnvironment = QProcessEnvironment::systemEnvironment();
+#ifndef Q_OS_WIN
+    QStringList loaderPaths{stagingPath};
+    const QString oldLoaderPath = probeEnvironment.value(QStringLiteral("LD_LIBRARY_PATH"));
+    if (!oldLoaderPath.isEmpty()) loaderPaths.append(oldLoaderPath.split(QLatin1Char(':'), Qt::SkipEmptyParts));
+    probeEnvironment.insert(QStringLiteral("LD_LIBRARY_PATH"), loaderPaths.join(QLatin1Char(':')));
+#endif
+    versionProbe.setProcessEnvironment(probeEnvironment);
+    versionProbe.start();
+    if (!versionProbe.waitForStarted(3000) || !versionProbe.waitForFinished(7000) ||
+        versionProbe.exitStatus() != QProcess::NormalExit || versionProbe.exitCode() != 0) {
+        const QString diagnostic = QString::fromUtf8(versionProbe.readAllStandardError()).trimmed();
+        QDir(stagingPath).removeRecursively();
+        emit operationCompleted(false, QStringLiteral("Tor bundle validation failed. The executable could not run with its bundled libraries: %1")
+            .arg(diagnostic.isEmpty() ? versionProbe.errorString() : diagnostic));
+        return;
+    }
+    const QString versionOutput = QString::fromUtf8(versionProbe.readAllStandardOutput()).trimmed();
+    if (!versionOutput.contains(QStringLiteral("Tor version"), Qt::CaseInsensitive)) {
+        QDir(stagingPath).removeRecursively();
+        emit operationCompleted(false, QStringLiteral("The selected executable did not identify itself as Tor."));
+        return;
+    }
+
+    const QString backupPath = QDir(coresRoot).filePath(QStringLiteral("tor-import-previous"));
+    if (QDir(backupPath).exists() && !QDir(backupPath).removeRecursively()) {
+        QDir(stagingPath).removeRecursively();
+        emit operationCompleted(false, QStringLiteral("Unable to clear the previous Tor bundle backup."));
+        return;
+    }
+    const bool hadPrevious = QDir(destinationPath).exists();
+    if (hadPrevious && !QDir(coresRoot).rename(QStringLiteral("tor"), QStringLiteral("tor-import-previous"))) {
+        QDir(stagingPath).removeRecursively();
+        emit operationCompleted(false, QStringLiteral("Unable to move the current Tor bundle aside safely."));
+        return;
+    }
+    if (!QDir(coresRoot).rename(QStringLiteral("tor-import-staging"), QStringLiteral("tor"))) {
+        if (hadPrevious) QDir(coresRoot).rename(QStringLiteral("tor-import-previous"), QStringLiteral("tor"));
+        emit operationCompleted(false, QStringLiteral("Unable to activate the imported Tor bundle; the previous installation was restored."));
+        return;
+    }
+
+    settings_->remove(QStringLiteral("cores/torPath"));
+    settings_->sync();
+    if (torServiceRepository_) {
+        auto service = torServiceRepository_->load();
+        if (service) {
+            QJsonParseError optionsError;
+            QJsonDocument optionsDocument = QJsonDocument::fromJson(service->optionsJson.toUtf8(), &optionsError);
+            QJsonObject options = optionsError.error == QJsonParseError::NoError && optionsDocument.isObject()
+                ? optionsDocument.object() : QJsonObject{};
+            options.remove(QStringLiteral("torExecutable"));
+            service->optionsJson = QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact));
+            torServiceRepository_->save(*service);
+        }
+    }
+    emit operationCompleted(true, QStringLiteral("Tor %1 imported and validated. CoreDeck now uses its private bundle at %2.")
+        .arg(versionOutput.section(QLatin1Char('\n'), 0, 0), destinationPath));
     emitUiDataChanged();
 }
 
