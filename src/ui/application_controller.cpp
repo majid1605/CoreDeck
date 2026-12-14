@@ -2120,6 +2120,14 @@ void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QStr
         if (match.hasMatch()) {
             torBootstrapPercent_[instanceId] = qBound(0, match.captured(1).toInt(), 100);
             emit torBootstrapChanged(instanceId, torBootstrapPercent_[instanceId]);
+            if (torBootstrapPercent_[instanceId] >= 100 && torSmartConnectCandidates_.contains(instanceId)) {
+                torSmartConnectCandidates_.remove(instanceId);
+                torSmartConnectIndex_.remove(instanceId);
+                torSmartConnectGeneration_.remove(instanceId);
+                torSmartConnectRestartPending_.remove(instanceId);
+                emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), true,
+                    QStringLiteral("Tor bootstrapped successfully."));
+            }
             emitUiDataChanged();
         }
     }
@@ -2147,6 +2155,15 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
     stopDependentInstances(instanceId);
     instanceConfigDirectories_.remove(instanceId);
     torBootstrapPercent_.remove(instanceId);
+    if (torSmartConnectRestartPending_.remove(instanceId)) {
+        QTimer::singleShot(300, this, [this, instanceId] {
+            if (!torSmartConnectCandidates_.contains(instanceId)) return;
+            startInstanceCore(instanceId);
+            armTorSmartConnectAttempt(instanceId);
+        });
+    } else if (torSmartConnectCandidates_.contains(instanceId)) {
+        QTimer::singleShot(300, this, [this, instanceId] { advanceTorSmartConnect(instanceId); });
+    }
     if (torControlClients_.contains(instanceId)) {
         torControlClients_.value(instanceId)->cancel();
         torControlClients_.value(instanceId)->deleteLater();
@@ -2774,6 +2791,10 @@ void ApplicationController::stopDependentInstances(const QUuid& upstreamInstance
 }
 
 void ApplicationController::stopInstanceCore(const QUuid& instanceId) {
+    torSmartConnectCandidates_.remove(instanceId);
+    torSmartConnectIndex_.remove(instanceId);
+    torSmartConnectGeneration_.remove(instanceId);
+    torSmartConnectRestartPending_.remove(instanceId);
     stopDependentInstances(instanceId);
     coreProcessManager_->stop(instanceId);
     singBoxApiSecrets_.remove(instanceId);
@@ -2918,6 +2939,135 @@ void ApplicationController::setClipboardTextFromUi(const QString& text) {
 
 QString ApplicationController::clipboardTextFromUi() const {
     return QGuiApplication::clipboard() ? QGuiApplication::clipboard()->text() : QString();
+}
+
+void ApplicationController::smartConnectTorFromUi(const QString& instanceId, const QStringList& candidates) {
+    const QUuid id(instanceId);
+    auto instance = instanceRepository_->find(id);
+    if (!instance || instance->coreType != CoreType::Tor) {
+        emit torSmartConnectFinished(instanceId, false, QStringLiteral("Select a Tor Instance first."));
+        return;
+    }
+    QJsonParseError parseError;
+    QJsonDocument optionsDocument = QJsonDocument::fromJson(
+        instance->optionsJson.trimmed().isEmpty() ? QByteArrayLiteral("{}") : instance->optionsJson.toUtf8(),
+        &parseError);
+    if (parseError.error != QJsonParseError::NoError || !optionsDocument.isObject()) {
+        emit torSmartConnectFinished(instanceId, false, QStringLiteral("Tor options are invalid JSON."));
+        return;
+    }
+    QJsonObject options = optionsDocument.object();
+    options.insert(QStringLiteral("bridges"), QJsonArray::fromStringList(candidates));
+    QString bridgeError;
+    const QStringList clean = TorConfigBuilder::bridgeLines(
+        QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact)), &bridgeError);
+    if (!bridgeError.isEmpty() || clean.isEmpty()) {
+        emit torSmartConnectFinished(instanceId, false,
+            bridgeError.isEmpty() ? QStringLiteral("No bridge candidates were provided.") : bridgeError);
+        return;
+    }
+
+    stopDependentInstances(id);
+    torSmartConnectCandidates_.insert(id, clean);
+    torSmartConnectIndex_.insert(id, 0);
+    torSmartConnectGeneration_[id] = torSmartConnectGeneration_.value(id, 0) + 1;
+    options.insert(QStringLiteral("bridges"), QJsonArray{clean.first()});
+    instance->optionsJson = QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact));
+    if (!instanceRepository_->save(*instance)) {
+        torSmartConnectCandidates_.remove(id);
+        torSmartConnectIndex_.remove(id);
+        emit torSmartConnectFinished(instanceId, false, QStringLiteral("Unable to save the selected Tor bridge."));
+        return;
+    }
+    torBootstrapPercent_.remove(id);
+    appendCoreLog(id, QStringLiteral("Smart Connect: trying bridge 1 of %1.").arg(clean.size()));
+
+    if (coreProcessManager_->find(id)) {
+        torSmartConnectRestartPending_.insert(id);
+        coreProcessManager_->stop(id);
+    } else {
+        startInstanceCore(id);
+        armTorSmartConnectAttempt(id);
+    }
+    emitUiDataChanged();
+}
+
+void ApplicationController::armTorSmartConnectAttempt(const QUuid& instanceId) {
+    const int generation = torSmartConnectGeneration_.value(instanceId, 0);
+    QTimer::singleShot(45000, this, [this, instanceId, generation] {
+        if (!torSmartConnectCandidates_.contains(instanceId)
+            || torSmartConnectGeneration_.value(instanceId, 0) != generation)
+            return;
+        if (torBootstrapPercent_.value(instanceId, 0) >= 100) {
+            torSmartConnectCandidates_.remove(instanceId);
+            torSmartConnectIndex_.remove(instanceId);
+            emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), true,
+                QStringLiteral("Tor bootstrapped successfully."));
+            return;
+        }
+        appendCoreLog(instanceId, QStringLiteral("Smart Connect: bootstrap timeout; trying the next bridge."));
+        advanceTorSmartConnect(instanceId);
+    });
+}
+
+void ApplicationController::advanceTorSmartConnect(const QUuid& instanceId) {
+    if (!torSmartConnectCandidates_.contains(instanceId)) return;
+    if (torBootstrapPercent_.value(instanceId, 0) >= 100) {
+        torSmartConnectCandidates_.remove(instanceId);
+        torSmartConnectIndex_.remove(instanceId);
+        torSmartConnectRestartPending_.remove(instanceId);
+        emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), true,
+            QStringLiteral("Tor bootstrapped successfully."));
+        return;
+    }
+
+    const QStringList candidates = torSmartConnectCandidates_.value(instanceId);
+    const int nextIndex = torSmartConnectIndex_.value(instanceId, 0) + 1;
+    if (nextIndex >= candidates.size()) {
+        torSmartConnectCandidates_.remove(instanceId);
+        torSmartConnectIndex_.remove(instanceId);
+        torSmartConnectRestartPending_.remove(instanceId);
+        emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), false,
+            QStringLiteral("All scanned bridge candidates failed to bootstrap Tor."));
+        if (coreProcessManager_->find(instanceId))
+            coreProcessManager_->stop(instanceId);
+        return;
+    }
+
+    torSmartConnectIndex_.insert(instanceId, nextIndex);
+    const int generation = torSmartConnectGeneration_.value(instanceId, 0) + 1;
+    torSmartConnectGeneration_.insert(instanceId, generation);
+    auto instance = instanceRepository_->find(instanceId);
+    if (!instance) {
+        torSmartConnectCandidates_.remove(instanceId);
+        torSmartConnectIndex_.remove(instanceId);
+        emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), false,
+            QStringLiteral("Tor Instance disappeared during Smart Connect."));
+        return;
+    }
+    QJsonParseError parseError;
+    QJsonDocument document = QJsonDocument::fromJson(instance->optionsJson.toUtf8(), &parseError);
+    QJsonObject options = parseError.error == QJsonParseError::NoError && document.isObject()
+        ? document.object() : QJsonObject{};
+    options.insert(QStringLiteral("bridges"), QJsonArray{candidates.at(nextIndex)});
+    instance->optionsJson = QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact));
+    if (!instanceRepository_->save(*instance)) {
+        torSmartConnectCandidates_.remove(instanceId);
+        torSmartConnectIndex_.remove(instanceId);
+        emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), false,
+            QStringLiteral("Unable to persist the next Smart Connect bridge."));
+        return;
+    }
+
+    appendCoreLog(instanceId, QStringLiteral("Smart Connect: trying bridge %1 of %2.")
+        .arg(nextIndex + 1).arg(candidates.size()));
+    if (coreProcessManager_->find(instanceId)) {
+        torSmartConnectRestartPending_.insert(instanceId);
+        coreProcessManager_->stop(instanceId);
+    } else {
+        startInstanceCore(instanceId);
+        armTorSmartConnectAttempt(instanceId);
+    }
 }
 
 void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceId) {
