@@ -127,6 +127,10 @@ qt_add_executable(test_tor_bridge_scanner unit/test_tor_bridge_scanner.cpp)
 target_link_libraries(test_tor_bridge_scanner PRIVATE coredeck_domain Qt6::Test Qt6::Network)
 add_test(NAME tor_bridge_scanner COMMAND test_tor_bridge_scanner)
 
+qt_add_executable(test_instance_dependency_graph unit/test_instance_dependency_graph.cpp)
+target_link_libraries(test_instance_dependency_graph PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME instance_dependency_graph COMMAND test_instance_dependency_graph)
+
 # Fixtures and helper executables
 add_executable(coredeck_process_fixture fixtures/process_fixture.cpp)
 target_link_libraries(coredeck_process_fixture PRIVATE Qt6::Core)
