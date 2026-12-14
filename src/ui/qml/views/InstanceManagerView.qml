@@ -30,12 +30,12 @@ RowLayout {
         try { rules = JSON.parse(i.routingRules) } catch (e) { rules = [] }
         dns.text = JSON.stringify(JSON.parse(i.dns || "{}"), null, 2)
         try { opt = JSON.parse(i.options) } catch (e) { opt = {} }
-        torBridges.text = (opt.bridges || []).join("\\n")
+        torBridges.text = (opt.bridges || []).join("\n")
         bridgeResults = []; bridgeScanStatus = "Not scanned"
     }
     function apply() {
         const i = App.getActiveInstance()
-        put("bridges", torBridges.text.split("\\n").map(x => x.trim()).filter(x => x.length))
+        put("bridges", torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length))
         const selectedCore = coreName === "Xray" ? "xray" : (coreName === "Tor" ? "tor" : "singbox")
         coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), coreName === "Tor" ? "" : profileId, selectedCore, Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
         if (!coreDeck.saveRoutingFromUi(i.id, JSON.stringify(rules), dns.text)) return
@@ -215,12 +215,12 @@ RowLayout {
                 TextArea {
                     id: torBridges
                     font.family: "monospace"
-                    placeholderText: "obfs4 192.0.2.1:443 FINGERPRINT cert=...\\nwebtunnel 192.0.2.2:443 FINGERPRINT url=https://example.com/..."
+                    placeholderText: "obfs4 192.0.2.1:443 FINGERPRINT cert=...\nwebtunnel 192.0.2.2:443 FINGERPRINT url=https://example.com/..."
                     wrapMode: TextEdit.NoWrap
                 }
             }
             RowLayout {
-                ActionButton { text: "Scan Bridge Reachability"; onClicked: { view.bridgeResults = []; view.bridgeScanStatus = "Scanning…"; coreDeck.scanTorBridges(torBridges.text.split("\\n").map(x => x.trim()).filter(x => x.length)) } }
+                ActionButton { text: "Scan Bridge Reachability"; onClicked: { view.bridgeResults = []; view.bridgeScanStatus = "Scanning…"; coreDeck.scanTorBridges(torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length)) } }
                 ActionButton { text: "Cancel Scan"; onClicked: coreDeck.cancelTorBridgeScan() }
                 Text { text: view.bridgeScanStatus; color: Theme.textMuted; Layout.fillWidth: true }
             }
