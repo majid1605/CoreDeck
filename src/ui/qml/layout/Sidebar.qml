@@ -50,6 +50,7 @@ Rectangle {
                 switch (key) {
                     case "dashboard": return "🏠"
                     case "instances": return "📦"
+                    case "tor": return "🧅"
                     case "profiles": return "👤"
                     case "cores": return "⚙"
                     case "logs": return "📜"
@@ -79,6 +80,7 @@ Rectangle {
         Section { text: "WORKSPACE" }
         Nav { key: "dashboard"; label: "Dashboard" }
         Nav { key: "instances"; label: "Instances"; badge: App.instancesData.length }
+        Nav { key: "tor"; label: "Tor Service"; badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
         Nav { key: "profiles"; label: "Profiles"; badge: App.getProfileKeys().length }
         Nav { key: "cores"; label: "Cores" }
 
