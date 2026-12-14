@@ -54,7 +54,7 @@ ColumnLayout {
     }
     function scanFilteredBridges() {
         const lines = bridgeInput.text.split("\n").map(x => x.trim()).filter(x => x.length)
-            .filter(line => selectedTransports.length === 0 || selectedTransports.indexOf((line.split(/\\s+/)[0] || "vanilla").toLowerCase()) >= 0)
+            .filter(line => selectedTransports.length === 0 || selectedTransports.map(view.normalizedTransport).indexOf(view.bridgeTransport(line)) >= 0)
         bridgeResults = []; selectedBridgeLines = ({}); scanStatus = "Scanning " + lines.length + " bridges…"
         coreDeck.scanTorBridges(lines)
     }
