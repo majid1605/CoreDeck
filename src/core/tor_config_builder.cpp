@@ -104,14 +104,13 @@ TorConfigBuildResult TorConfigBuilder::build(
     };
 
     const QJsonObject plugins = options.value(QStringLiteral("transportPlugins")).toObject();
-    const QHash<QString, QStringList> executableCandidates{
-        {QStringLiteral("obfs4"), {QStringLiteral("obfs4proxy"), QStringLiteral("lyrebird")}},
-        {QStringLiteral("snowflake"), {QStringLiteral("snowflake-client")}},
-        {QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client")}},
-        {QStringLiteral("meek_lite"), {QStringLiteral("meek-client")}},
-        {QStringLiteral("conjure"), {QStringLiteral("conjure-client")}},
-        {QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}}
-    };
+    QHash<QString, QStringList> executableCandidates;
+    executableCandidates.insert(QStringLiteral("obfs4"), {QStringLiteral("obfs4proxy"), QStringLiteral("lyrebird")});
+    executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("snowflake-client")});
+    executableCandidates.insert(QStringLiteral("webtunnel"), {QStringLiteral("webtunnel-client")});
+    executableCandidates.insert(QStringLiteral("meek_lite"), {QStringLiteral("meek-client")});
+    executableCandidates.insert(QStringLiteral("conjure"), {QStringLiteral("conjure-client")});
+    executableCandidates.insert(QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")});
     QStringList warnings;
     QSet<QString> requiredTransports;
     for (const QString& bridge : bridges) {
