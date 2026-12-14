@@ -2193,7 +2193,9 @@ bool ApplicationController::restoreDataFromFile(const QString& filePath) {
 // Core Management
 
 void ApplicationController::installCore(int coreType) {
-    const QString destinationDir = QFileInfo(getManagedCorePath(coreType)).absolutePath();
+    const QString destinationDir = coreType == 2
+        ? QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor"))
+        : QFileInfo(getManagedCorePath(coreType)).absolutePath();
     if (!QDir().mkpath(destinationDir)) {
         emit operationCompleted(false, QStringLiteral("Cannot create the managed core directory."));
         return;
@@ -3976,6 +3978,8 @@ QString ApplicationController::getManagedCorePath(int coreType) const {
         : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/torPath");
     const QString customPath = settings_->value(customKey).toString().trimmed();
     if (!customPath.isEmpty() && QFileInfo::exists(customPath)) return customPath;
+    if (coreType == 2)
+        return QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/tor"));
     const QDir appDirectory(QCoreApplication::applicationDirPath());
     const QString buildCores = appDirectory.absoluteFilePath(QStringLiteral("../cores"));
     const QString presetBuildCores = appDirectory.absoluteFilePath(QStringLiteral("../../cores"));
