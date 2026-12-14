@@ -18,8 +18,6 @@ RowLayout {
     property string bridgeSourceTransport: "obfs4"
     property string bridgeSourceCategory: "Tested & Active"
     property string bridgeSourceIpVersion: "IPv4"
-    property string torIdentityStatus: ""
-    property var bridgeScanHistory: []
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -29,23 +27,20 @@ RowLayout {
     function load() {
         const i = App.getActiveInstance()
         if (!i.id) return
-        profileId = i.profileId; serverId = i.activeServerId; coreName = i.core === "Xray" ? "Xray" : (i.core === "sing-box" ? "sing-box" : (i.core === "Tor" ? "Tor" : "External"))
+        profileId = i.profileId; serverId = i.activeServerId; coreName = i.core === "Xray" ? "Xray" : (i.core === "sing-box" ? "sing-box" : "External")
         name.text = i.name; socks.text = i.socksPort; http.text = i.httpPort
         auto_.checked = i.autoStart; level.currentIndex = i.logLevel
         try { rules = JSON.parse(i.routingRules) } catch (e) { rules = [] }
         dns.text = JSON.stringify(JSON.parse(i.dns || "{}"), null, 2)
         try { opt = JSON.parse(i.options) } catch (e) { opt = {} }
-        torBridges.text = (opt.bridges || []).join("\n")
-        bridgeResults = []; bridgeScanHistory = opt.bridgeScanHistory || []; bridgeScanStatus = "Not scanned"
     }
     function apply() {
         const i = App.getActiveInstance()
-        put("bridges", torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length))
-        const selectedCore = coreName === "Xray" ? "xray" : (coreName === "Tor" ? "tor" : "singbox")
+        const selectedCore = coreName === "Xray" ? "xray" : "singbox"
         if (!coreDeck.saveRoutingFromUi(i.id, JSON.stringify(rules), dns.text)) return
         if (!coreDeck.saveOptionsFromUi(i.id, JSON.stringify(opt))) return
-        coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), coreName === "Tor" ? "" : profileId, selectedCore, Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
-        if (coreName !== "Tor" && serverId) coreDeck.selectServerForInstanceFromUi(i.id, serverId)
+        coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), profileId, selectedCore, Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
+        if (serverId) coreDeck.selectServerForInstanceFromUi(i.id, serverId)
         App.revision++
     }
     readonly property string instanceId: inst.id
@@ -56,45 +51,6 @@ RowLayout {
         const p = JSON.stringify(App.routingPresets[name])
         const rest = rules.filter(r => JSON.stringify(r) !== p)
         rules = on ? rest.concat([App.routingPresets[name]]) : rest
-    }
-
-    Connections {
-        target: coreDeck
-        function onTorBridgeResult(result) { view.bridgeResults = view.bridgeResults.concat([result]) }
-        function onTorBridgeScanProgress(completed, total) { view.bridgeScanStatus = "Scanned " + completed + " / " + total }
-        function onTorBridgeScanFinished(reachable, total, cancelled) {
-            view.bridgeScanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " TCP reachable"
-            const next = Object.assign({}, view.opt)
-            const history = (next.bridgeScanHistory || []).slice()
-            history.push({ at: Date.now(), reachable: reachable, total: total, results: view.bridgeResults.filter(r => r.reachable).sort((a, b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0)).slice(0, 10) })
-            next.bridgeScanHistory = history.slice(-10)
-            next.bridges = torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length)
-            view.opt = next
-            view.bridgeScanHistory = next.bridgeScanHistory
-            coreDeck.saveOptionsFromUi(view.inst.id, JSON.stringify(next))
-        }
-        function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
-        function onTorIdentityFinished(instanceId, success, message) { if (instanceId === view.inst.id) view.torIdentityStatus = message }
-        function onTorSmartConnectFinished(instanceId, success, message) {
-            if (instanceId !== view.inst.id) return
-            view.torIdentityStatus = message
-            if (success) Qt.callLater(function() {
-                const current = App.getInstanceById(instanceId)
-                try {
-                    const saved = JSON.parse(current.options || "{}")
-                    view.opt = saved
-                    torBridges.text = (saved.bridges || []).join("\n")
-                } catch (e) {}
-            })
-        }
-        function onTorBridgeSourceFetched(lines, source, error) {
-            if (lines.length) {
-                torBridges.text = lines.join("\n")
-                view.bridgeScanStatus = "Loaded " + lines.length + " bridges · " + source + (error ? " · " + error : "")
-            } else {
-                view.bridgeScanStatus = error || "No bridge lines received"
-            }
-        }
     }
 
     ColumnLayout {
@@ -137,10 +93,9 @@ RowLayout {
                 title: "Instance Settings"
                 Layout.alignment: Qt.AlignTop
                 Label { text: "Name" } TextField { id: name; Layout.fillWidth: true }
-                Label { visible: view.coreName !== "Tor"; text: "Profile" }
+                Label { text: "Profile" }
                 ComboBox {
-                    visible: view.coreName !== "Tor"
-                    Layout.fillWidth: true
+                                        Layout.fillWidth: true
                     model: App.getProfileKeys().map(k => ({ id: k, name: App.profilesData[k].name }))
                     textRole: "name"
                     currentIndex: App.getProfileKeys().indexOf(view.profileId)
@@ -149,7 +104,7 @@ RowLayout {
                 Label { text: "Core" }
                 RowLayout {
                     Repeater {
-                        model: ["Xray", "sing-box", "Tor"]
+                        model: ["Xray", "sing-box"]
                         delegate: ActionButton { required property string modelData; Layout.fillWidth: true; text: modelData; variant: view.coreName === modelData ? "primary" : "secondary"; onClicked: view.coreName = modelData }
                     }
                 }
@@ -238,103 +193,8 @@ RowLayout {
                 BusyIndicator { visible: running; running: !!exitCard.e.busy; implicitHeight: 22; implicitWidth: 22 }
                 Text { color: Theme.textDim; text: exitCard.e.at ? "Checked " + Qt.formatTime(exitCard.e.at, "hh:mm:ss") : "Not checked yet" }
                 Item { Layout.fillWidth: true }
-                ActionButton { text: "Check now"; enabled: view.inst.running && (view.inst.core !== "Tor" || view.inst.torBootstrapped); onClicked: App.checkExit(view.inst.id) }
+                ActionButton { text: "Check now"; enabled: view.inst.running && (true); onClicked: App.checkExit(view.inst.id) }
                 ActionButton { text: "API details…"; enabled: view.inst.running && (view.inst.core !== "Tor" || view.inst.torBootstrapped); onClicked: App.checkWithApi(view.inst.id) }
-            }
-        }
-        Card {
-            visible: view.coreName === "Tor"
-            Text {
-                text: !view.inst.running ? "Tor is stopped" : (view.inst.torBootstrapped ? "Connected · Bootstrap 100%" : "Bootstrapping · " + view.inst.torBootstrapPercent + "%")
-                color: view.inst.torBootstrapped ? Theme.success : Theme.warning
-            }
-                   RowLayout {
-                ActionButton {
-                    text: "Smart Connect"
-                    enabled: view.coreName === "Tor"
-                        && (view.bridgeResults.some(r => r.reachable) || torBridges.text.trim().length > 0)
-                    onClicked: {
-                        const reachable = view.bridgeResults.filter(r => r.reachable)
-                            .sort((a, b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0))
-                            .map(r => r.line)
-                        const candidates = reachable.length ? reachable : torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length)
-                        view.torIdentityStatus = "Smart Connect is testing bridge candidates…"
-                        coreDeck.smartConnectTorFromUi(view.inst.id, candidates)
-                    }
-                }
-                Text { text: view.bridgeScanHistory.length ? "Saved scans: " + view.bridgeScanHistory.length + " · Last: " + view.bridgeScanHistory[view.bridgeScanHistory.length - 1].reachable + "/" + view.bridgeScanHistory[view.bridgeScanHistory.length - 1].total : "No saved bridge scans"; color: Theme.textMuted }
-            }
-            RowLayout {
-                ActionButton { text: "New Identity"; enabled: view.inst.running && view.inst.torBootstrapped; onClicked: { view.torIdentityStatus = "Requesting new Tor circuit…"; coreDeck.requestTorNewIdentityFromUi(view.inst.id) } }
-                ActionButton { text: "Check exit IP"; enabled: view.inst.running && view.inst.torBootstrapped; onClicked: App.checkExit(view.inst.id) }
-                Text { text: view.torIdentityStatus; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            }
-     title: "Tor · Bridges and Transports"
-            Text { text: "Bridge lines (one per line). Scanner results are TCP reachability only; successful TCP does not prove a Tor circuit works."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            RowLayout {
-                Label { text: "Source" }
-                ComboBox { Layout.fillWidth: true; model: ["obfs4", "webtunnel", "vanilla", "snowflake", "meek-azure", "conjure", "dnstt"]; currentIndex: model.indexOf(view.bridgeSourceTransport); onActivated: view.bridgeSourceTransport = currentText }
-                ComboBox { Layout.fillWidth: true; model: ["Tested & Active", "Fresh (72h)", "Full Archive"]; currentIndex: model.indexOf(view.bridgeSourceCategory); onActivated: view.bridgeSourceCategory = currentText }
-                ComboBox { Layout.preferredWidth: 90; model: ["IPv4", "IPv6"]; currentIndex: model.indexOf(view.bridgeSourceIpVersion); onActivated: view.bridgeSourceIpVersion = currentText }
-            }
-            RowLayout {
-                ActionButton { text: "Fetch Bridge List"; onClicked: { view.bridgeScanStatus = "Fetching bridge list…"; coreDeck.fetchTorBridgeSource(view.bridgeSourceTransport, view.bridgeSourceCategory, view.bridgeSourceIpVersion) } }
-                ActionButton { text: "Cancel Fetch"; onClicked: coreDeck.cancelTorBridgeSourceFetch() }
-            }
-
-            ScrollView {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 140
-                TextArea {
-                    id: torBridges
-                    font.family: "monospace"
-                    placeholderText: "obfs4 192.0.2.1:443 FINGERPRINT cert=...\nwebtunnel 192.0.2.2:443 FINGERPRINT url=https://example.com/..."
-                    wrapMode: TextEdit.NoWrap
-                }
-            }
-            RowLayout {
-                ActionButton { text: "Scan Bridge Reachability"; onClicked: { view.bridgeResults = []; view.bridgeScanStatus = "Scanning…"; coreDeck.scanTorBridges(torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length)) } }
-                ActionButton { text: "Cancel Scan"; onClicked: coreDeck.cancelTorBridgeScan() }
-                ActionButton { text: "Copy"; onClicked: coreDeck.setClipboardTextFromUi(torBridges.text) }
-                ActionButton { text: "Paste"; onClicked: torBridges.text = coreDeck.clipboardTextFromUi() }
-                Text { text: view.bridgeScanStatus; color: Theme.textMuted; Layout.fillWidth: true }
-            }
-            Repeater {
-                model: view.bridgeResults
-                delegate: RowLayout {
-                    required property var modelData
-                    Text { text: modelData.transport || "unknown"; color: Theme.textMain; Layout.preferredWidth: 90 }
-                    Text { text: modelData.host ? modelData.host + ":" + modelData.port : modelData.line; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
-                    Text { text: modelData.reachable ? Number(modelData.latencyMs || 0) + " ms" : (modelData.status || "—"); color: modelData.reachable ? Theme.success : Theme.warning }
-                }
-            }
-            RowLayout {
-                Label { text: "Exit nodes (ISO country codes, comma-separated)" }
-                TextField { Layout.fillWidth: true; placeholderText: "{us},{de}"; text: view.o("exitNodes", ""); onTextEdited: view.put("exitNodes", text) }
-            }
-            Switch { text: "Strict exit-node selection"; checked: view.o("strictNodes", false); onToggled: view.put("strictNodes", checked) }
-            RowLayout {
-                ActionButton {
-                    text: "Use reachable bridges only"
-                    enabled: view.bridgeResults.some(r => r.reachable)
-                    onClicked: {
-                        const sorted = view.bridgeResults.filter(r => r.reachable).sort((a, b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0))
-                        torBridges.text = sorted.map(r => r.line).join("\n")
-                        view.bridgeScanStatus = "Selected " + sorted.length + " TCP-reachable bridge(s); Tor bootstrap still needs to verify them."
-                    }
-                }
-                ActionButton { text: "Clear bridges"; onClicked: torBridges.text = "" }
-            }
-            Label { text: "Tor executable (optional; leave empty to use PATH)" }
-            TextField { Layout.fillWidth: true; placeholderText: "/usr/bin/tor"; text: view.o("torExecutable", ""); onTextEdited: view.put("torExecutable", text) }
-            Label { text: "Transport executable paths (optional; leave empty to use Tor's configured defaults)" }
-            Repeater {
-                model: ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
-                delegate: RowLayout {
-                    required property string modelData
-                    Label { text: modelData; Layout.preferredWidth: 100 }
-                    TextField { Layout.fillWidth: true; placeholderText: "/usr/bin/transport-client"; text: view.o("transportPlugins", ({}))[modelData] || ""; onTextEdited: { const p = Object.assign({}, view.o("transportPlugins", ({}))); p[modelData] = text; view.put("transportPlugins", p) } }
-                }
             }
         }
         Card {
