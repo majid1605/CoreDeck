@@ -45,7 +45,12 @@ QtObject {
         target: coreDeck
         function onUiDataChanged() { app.revision++; app.progress = coreDeck.testProgressFromUi() }
         function onLogMessage(message, level) { app.logTick++ }
-        function onOperationCompleted(success, message) { if (!success) app.infoRequested("CoreDeck", message) }
+        function onOperationCompleted(success, message) {
+            // Confirm successful persistence/actions as well as failures.
+            // Several dialogs close immediately after invoking the backend;
+            // this is the durable user-visible acknowledgement.
+            app.infoRequested(success ? "Completed" : "Operation failed", message)
+        }
     }
 
     function coreName(c) { return c === "xray" ? "Xray" : (c === "singbox" ? "sing-box" : (c === "tor" ? "Tor" : "External")) }

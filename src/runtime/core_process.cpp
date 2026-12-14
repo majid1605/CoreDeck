@@ -1,4 +1,7 @@
 #include "runtime/core_process.h"
+#include <QDir>
+#include <QFileInfo>
+#include <QProcessEnvironment>
 #include <QTimer>
 namespace coredeck {
 CoreProcess::CoreProcess(QUuid instanceId,QObject* parent):QObject(parent),instanceId_(std::move(instanceId)){
@@ -41,6 +44,28 @@ bool CoreProcess::start(const QString& program,const QStringList& arguments,cons
     if(program.trimmed().isEmpty()||process_.state()!=QProcess::NotRunning||(state_!=InstanceState::Stopped&&state_!=InstanceState::Failed))return false;
     stopRequested_=false;process_.setProgram(program);process_.setArguments(arguments);
     if(!workingDirectory.isEmpty())process_.setWorkingDirectory(workingDirectory);
+#ifndef Q_OS_WIN
+    // Tor Expert Bundles ship private shared libraries beside the executable.
+    // Prefer those libraries over incompatible system copies (notably libevent),
+    // while preserving the user's existing loader search path.
+    const QFileInfo executable(program);
+    const QDir bundleDirectory = executable.absoluteDir();
+    QStringList libraryPaths;
+    for (const QString& relative : {QStringLiteral("."), QStringLiteral("lib"),
+                                    QStringLiteral("lib64"), QStringLiteral("lib/x86_64-linux-gnu"),
+                                    QStringLiteral("lib/aarch64-linux-gnu")}) {
+        const QString candidate = bundleDirectory.absoluteFilePath(relative);
+        if (QFileInfo(candidate).isDir() && !libraryPaths.contains(candidate))
+            libraryPaths.append(candidate);
+    }
+    const QProcessEnvironment inherited = QProcessEnvironment::systemEnvironment();
+    const QString existing = inherited.value(QStringLiteral("LD_LIBRARY_PATH"));
+    if (!existing.isEmpty()) libraryPaths.append(existing.split(QLatin1Char(':'), Qt::SkipEmptyParts));
+    QProcessEnvironment environment = inherited;
+    if (!libraryPaths.isEmpty())
+        environment.insert(QStringLiteral("LD_LIBRARY_PATH"), libraryPaths.join(QLatin1Char(':')));
+    process_.setProcessEnvironment(environment);
+#endif
     setState(InstanceState::Starting);process_.start();return true;
 }
 void CoreProcess::stop(int gracefulTimeoutMs){
