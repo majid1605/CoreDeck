@@ -35,7 +35,6 @@ private slots:
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));
         QVERIFY(prepareInstanceDirectory(directory, server.serverPort()));
 
-        QSignalSpy finishedSpy(nullptr, nullptr);
         TorControlClient client;
         QSignalSpy spy(&client, &TorControlClient::finished);
         connect(&server, &QTcpServer::newConnection, this, [&] {
