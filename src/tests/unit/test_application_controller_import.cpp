@@ -365,9 +365,11 @@ private slots:
             if (instanceMap.value(QStringLiteral("id")).toString() == importedInstanceId) {
                 const auto inheritedDns = QJsonDocument::fromJson(instanceMap.value(QStringLiteral("dns")).toString().toUtf8()).object();
                 const auto inheritedRules = QJsonDocument::fromJson(instanceMap.value(QStringLiteral("routingRules")).toString().toUtf8()).array();
+                const auto inheritedOptions = QJsonDocument::fromJson(instanceMap.value(QStringLiteral("options")).toString().toUtf8()).object();
                 instanceInheritedProfileNetworkSettings =
                     inheritedDns.value(QStringLiteral("servers")).toArray().size() == 2 &&
-                    inheritedRules.size() == 3;
+                    inheritedRules.size() == 3 &&
+                    inheritedOptions.value(QStringLiteral("domainStrategy")).toString() == QStringLiteral("IPIfNonMatch");
                 break;
             }
         }
