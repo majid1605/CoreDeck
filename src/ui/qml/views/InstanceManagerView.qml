@@ -240,7 +240,7 @@ RowLayout {
                    RowLayout {
                 ActionButton {
                     text: "Smart Connect"
-                    enabled: view.coreName === "Tor" && !view.inst.running
+                    enabled: view.coreName === "Tor"
                         && (view.bridgeResults.some(r => r.reachable) || torBridges.text.trim().length > 0)
                     onClicked: {
                         const reachable = view.bridgeResults.filter(r => r.reachable)
