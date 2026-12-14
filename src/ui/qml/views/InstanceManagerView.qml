@@ -40,7 +40,7 @@ RowLayout {
         coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), coreName === "Tor" ? "" : profileId, selectedCore, Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
         if (!coreDeck.saveRoutingFromUi(i.id, JSON.stringify(rules), dns.text)) return
         coreDeck.saveOptionsFromUi(i.id, JSON.stringify(opt))
-        if (serverId) coreDeck.selectServerForInstanceFromUi(i.id, serverId)
+        if (coreName !== "Tor" && serverId) coreDeck.selectServerForInstanceFromUi(i.id, serverId)
         App.revision++
     }
     readonly property string instanceId: inst.id
