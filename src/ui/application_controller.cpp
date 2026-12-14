@@ -604,12 +604,22 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
         return;
     }
     QStringList dependentNames;
+    for (const Profile& profile : profileRepository_->profiles()) {
+        for (const Server& server : profileRepository_->servers(profile.id)) {
+            QJsonParseError parseError;
+            const QJsonDocument settings = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
+            if (parseError.error == QJsonParseError::NoError && settings.isObject()
+                && settings.object().value(QStringLiteral("coreDeckInstanceId")).toString()
+                    == instanceId.toString(QUuid::WithoutBraces))
+                dependentNames.append(QStringLiteral("%1 (Profile: %2)").arg(server.name, profile.name));
+        }
+    }
     for (const Instance& candidate : instanceRepository_->all()) {
         if (candidate.id == instanceId || candidate.profileId.isNull() || candidate.serverId.isNull())
             continue;
         const auto dependencies = collectServerInstanceDependencies(
             profileRepository_->servers(candidate.profileId), candidate);
-        if (dependencies.instanceIds.contains(instanceId))
+        if (dependencies.instanceIds.contains(instanceId) && !dependentNames.contains(candidate.name))
             dependentNames.append(candidate.name);
     }
     if (!dependentNames.isEmpty()) {
@@ -633,6 +643,8 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
         torSmartConnectCandidates_.remove(instanceId);
         torSmartConnectIndex_.remove(instanceId);
         torSmartConnectGeneration_.remove(instanceId);
+        torSmartConnectRestartPending_.remove(instanceId);
+        pendingDependencyStarts_.remove(instanceId);
         torBootstrapPercent_.remove(instanceId);
         QDir(StoragePaths::instanceDirectory(instanceId)).removeRecursively();
         PortAllocator::release(socksPort);
