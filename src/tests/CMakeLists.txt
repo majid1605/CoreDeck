@@ -1,6 +1,6 @@
 qt_add_executable(test_tor_bridge_scanner unit/test_tor_bridge_scanner.cpp)
 target_link_libraries(test_tor_bridge_scanner PRIVATE coredeck_domain Qt6::Test Qt6::Network)
-add_test(NAME tor_bridge_scanner COMMAND test_tor_bridge_scanner)
+add_test(NAME tor_bridge_scanner COMMAND test_tor_bridge_scanner -v2)
 
 qt_add_executable(test_tor_control_client unit/test_tor_control_client.cpp)
 target_link_libraries(test_tor_control_client PRIVATE coredeck_domain Qt6::Test Qt6::Network)
