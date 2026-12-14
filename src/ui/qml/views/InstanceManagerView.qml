@@ -42,9 +42,9 @@ RowLayout {
         const i = App.getActiveInstance()
         put("bridges", torBridges.text.split("\n").map(x => x.trim()).filter(x => x.length))
         const selectedCore = coreName === "Xray" ? "xray" : (coreName === "Tor" ? "tor" : "singbox")
-        coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), coreName === "Tor" ? "" : profileId, selectedCore, Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
         if (!coreDeck.saveRoutingFromUi(i.id, JSON.stringify(rules), dns.text)) return
-        coreDeck.saveOptionsFromUi(i.id, JSON.stringify(opt))
+        if (!coreDeck.saveOptionsFromUi(i.id, JSON.stringify(opt))) return
+        coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), coreName === "Tor" ? "" : profileId, selectedCore, Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
         if (coreName !== "Tor" && serverId) coreDeck.selectServerForInstanceFromUi(i.id, serverId)
         App.revision++
     }
