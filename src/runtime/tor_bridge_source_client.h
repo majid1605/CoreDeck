@@ -25,7 +25,6 @@ private:
     void requestMirror();
     void finishWithCacheOrError(const QString& reason);
     void fetchNextAggregate();
-    [[nodiscard]] static QStringList builtInLines(const QString& transport);
     [[nodiscard]] QString fileName() const;
     [[nodiscard]] QString cachePath() const;
     [[nodiscard]] static QStringList parseLines(const QByteArray& data);
