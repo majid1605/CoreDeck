@@ -5,8 +5,6 @@
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QFile>
-#include <QTemporaryDir>
 
 using namespace coredeck;
 
@@ -83,22 +81,12 @@ private slots:
         QVERIFY(result.torrc.contains("ClientTransportPlugin meek_lite exec"));
     }
 
-    void registersOnlyBridgeTransportsAndUsesDedicatedSnowflakeClient() {
+    void registersOnlyBridgeTransportsAndKeepsSnowflakeAsItsOwnLyrebirdDirective() {
         Instance instance;
         instance.coreType = CoreType::Tor;
         instance.socksPort = 19066;
         instance.httpPort = 19067;
         const QString lyrebird = QCoreApplication::applicationFilePath();
-        QTemporaryDir transportDirectory;
-        QVERIFY(transportDirectory.isValid());
-#ifdef Q_OS_WIN
-        const QString snowflake = transportDirectory.filePath(QStringLiteral("snowflake-client.exe"));
-#else
-        const QString snowflake = transportDirectory.filePath(QStringLiteral("snowflake-client"));
-#endif
-        QVERIFY(QFile::copy(lyrebird, snowflake));
-        QVERIFY(QFile::setPermissions(snowflake, QFile::permissions(snowflake)
-            | QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther));
         instance.optionsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
             {QStringLiteral("bridges"), QJsonArray{
                 QStringLiteral("obfs4 192.0.2.10:443 FINGERPRINT cert=abc"),
@@ -110,10 +98,7 @@ private slots:
                 QStringLiteral("obfs4"), QStringLiteral("snowflake"),
                 QStringLiteral("webtunnel"), QStringLiteral("meek_lite")
             }},
-            {QStringLiteral("transportPlugins"), QJsonObject{
-                {QStringLiteral("lyrebird"), lyrebird},
-                {QStringLiteral("snowflake"), snowflake}
-            }}
+            {QStringLiteral("transportPlugins"), QJsonObject{{QStringLiteral("lyrebird"), lyrebird}}}
         }).toJson(QJsonDocument::Compact));
         const auto result = TorConfigBuilder().build(instance, "/tmp/tor-data", "/tmp/control-port");
         QVERIFY2(result.ok, qPrintable(result.error));
@@ -121,6 +106,7 @@ private slots:
             "ClientTransportPlugin obfs4,webtunnel,meek_lite exec")));
         QVERIFY(result.torrc.contains(QStringLiteral("ClientTransportPlugin snowflake exec")));
         QVERIFY(!result.torrc.contains(QStringLiteral("obfs4,snowflake")));
+        QCOMPARE(result.torrc.count(lyrebird), 2);
         QCOMPARE(result.torrc.count(QStringLiteral("ClientTransportPlugin")), 2);
     }
 

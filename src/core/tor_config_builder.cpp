@@ -108,10 +108,9 @@ TorConfigBuildResult TorConfigBuilder::build(
     // Lyrebird implements these protocols in one managed-transport process.
     // Tor must receive a single comma-separated directive for each shared executable.
     executableCandidates.insert(QStringLiteral("obfs4"), {QStringLiteral("lyrebird"), QStringLiteral("obfs4proxy")});
-    // The Tor Expert Bundle ships Snowflake as a separate managed PT binary.
-    // Lyrebird handles obfs4, meek_lite and WebTunnel; it is not Snowflake's
-    // launcher. Keep the two process groups separate.
-    executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("snowflake-client")});
+    // Current Tor Expert Bundles run Snowflake through Lyrebird, but declare
+    // it as its own ClientTransportPlugin directive/process.
+    executableCandidates.insert(QStringLiteral("snowflake"), {QStringLiteral("lyrebird")});
     executableCandidates.insert(QStringLiteral("webtunnel"), {QStringLiteral("lyrebird"), QStringLiteral("webtunnel-client")});
     executableCandidates.insert(QStringLiteral("meek_lite"), {QStringLiteral("lyrebird"), QStringLiteral("meek-client")});
     executableCandidates.insert(QStringLiteral("conjure"), {QStringLiteral("conjure-client")});
@@ -143,14 +142,9 @@ TorConfigBuildResult TorConfigBuilder::build(
             return {false, {}, QStringLiteral("Bridge transport %1 is disabled in Core settings. Enable it in the Core manager first.").arg(transport), {}};
 
         QString executable = plugins.value(transport).toString().trimmed();
-        if (transport == QStringLiteral("snowflake") && !executable.isEmpty()) {
-            const QString lyrebird = plugins.value(QStringLiteral("lyrebird")).toString().trimmed();
-            if (!lyrebird.isEmpty()
-                && QFileInfo(executable).canonicalFilePath() == QFileInfo(lyrebird).canonicalFilePath())
-                executable.clear(); // Discard the legacy Lyrebird-as-Snowflake mapping.
-        }
         if (executable.isEmpty() && (transport == QStringLiteral("obfs4")
-            || transport == QStringLiteral("webtunnel") || transport == QStringLiteral("meek_lite")))
+            || transport == QStringLiteral("snowflake") || transport == QStringLiteral("webtunnel")
+            || transport == QStringLiteral("meek_lite")))
             executable = plugins.value(QStringLiteral("lyrebird")).toString().trimmed();
         if (executable.isEmpty()) {
             for (const QString& candidate : executableCandidates.value(transport)) {

@@ -1105,3 +1105,11 @@ These are newly recorded requirements, not claims that the feature is already im
 - Regression tests cover bridge-driven transport selection, shared Lyrebird grouping, and dedicated Snowflake mapping; the test target is now registered with CTest.
 - GitHub Actions for master commit `bf786a2be635665aa871c8bdb1775d4b17a782cb` have started. Build, CTest, portable packaging and Tor runtime bootstrap are **not yet confirmed** at the time of this entry.
 - The user has not been asked to run commands. Runtime confirmation on the user's Arch/Hyprland machine remains outstanding.
+
+
+### 2026-12-14 — Correction from current Tor Expert Bundle source
+- Follow-up verification of the Tor Project's 2026-11-19 `transports.json` source shows that Lyrebird handles Snowflake too, but Snowflake is intentionally emitted as its own `ClientTransportPlugin snowflake exec <lyrebird>` directive, separate from the Lyrebird method group (`meek_lite,obfs2,obfs3,obfs4,scramblesuit,webtunnel`).
+- Corrected the implementation accordingly: CoreDeck uses the same Lyrebird binary for Snowflake, emits Snowflake in its own directive, and runs its preflight with `TOR_PT_CLIENT_TRANSPORTS=snowflake` separately. The earlier separate-`snowflake-client` mapping was removed.
+- The bridge-driven selection fix remains: only protocols used by actual configured Bridge lines are emitted. This avoids launching unused PT methods for an obfs4-only Bridge set.
+- App version advanced to 0.1.6. Regression test verifies the official split directive layout.
+- This correction supersedes the earlier Snowflake-executable statements in this report.
