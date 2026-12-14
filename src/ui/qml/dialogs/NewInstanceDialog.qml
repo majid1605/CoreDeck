@@ -21,7 +21,7 @@ Popup {
 
     onOpened: {
         newInstNameField.text = "";
-        newInstPortField.text = String(10810 + App.instancesData.length * 10);
+        newInstPortField.text = "";
     }
 
     ColumnLayout {
@@ -36,7 +36,7 @@ Popup {
             TextField {
                 id: newInstNameField
                 Layout.fillWidth: true
-                placeholderText: "e.g., Gaming-TUN or Browser-Work"
+                placeholderText: "e.g., Gaming or Browser-Work"
                 color: Theme.textMain
                 placeholderTextColor: Theme.textDim
                 background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
@@ -49,7 +49,7 @@ Popup {
             ComboBox {
                 id: newInstCoreCombo
                 Layout.fillWidth: true
-                model: ["Xray", "sing-box", "Tor"]
+                model: ["Xray", "sing-box"]
                 contentItem: Text { text: newInstCoreCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                 background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
             }
@@ -57,7 +57,7 @@ Popup {
 
         ColumnLayout {
             Layout.fillWidth: true; spacing: 6
-            Text { text: "Local SOCKS5 Port (Must be unique)"; font.pixelSize: 12; color: Theme.textMuted }
+            Text { text: "Local SOCKS5 Port (leave empty for automatic allocation)"; font.pixelSize: 12; color: Theme.textMuted }
             TextField {
                 id: newInstPortField
                 Layout.fillWidth: true
@@ -108,9 +108,16 @@ Popup {
                 text: "Create Instance"
                 variant: "primary"
                 onClicked: {
-                    App.createInstance(newInstNameField.text.trim(), newInstCoreCombo.currentText,
-                            parseInt(newInstPortField.text, 10) || 10850, newInstCoreCombo.currentText === "Tor" ? "" : (newInstProfCombo.currentText || App.getProfileKeys()[0] || ""), newInstCoreCombo.currentText === "Tor" ? "" : (newInstServerCombo.currentValue || ""));
-                        newInstancePopup.close();
+                    const rawPort = newInstPortField.text.trim()
+                    const requestedPort = rawPort.length ? Number(rawPort) : 0
+                    if (rawPort.length && (!Number.isInteger(requestedPort) || requestedPort < 1 || requestedPort > 45535)) {
+                        App.infoRequested("Create Instance", "Enter a valid SOCKS port between 1 and 45535, or leave it empty for automatic allocation.")
+                        return
+                    }
+                    const created = App.createInstance(newInstNameField.text.trim(), newInstCoreCombo.currentText,
+                        requestedPort, newInstProfCombo.currentText || App.getProfileKeys()[0] || "",
+                        newInstServerCombo.currentValue || "")
+                    if (created) newInstancePopup.close()
                 }
             }
         }
