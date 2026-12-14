@@ -12,6 +12,7 @@ struct TorConfigBuildResult {
     bool ok{false};
     QString torrc;
     QString error;
+    QStringList warnings;
 };
 
 class TorConfigBuilder final {
