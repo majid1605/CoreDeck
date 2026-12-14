@@ -281,13 +281,11 @@ ApplicationController::ApplicationController(QObject* parent)
     coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
     torBridgeScanner_ = std::make_unique<TorBridgeScanner>(this);
     torBridgeSourceClient_ = std::make_unique<TorBridgeSourceClient>(this);
-    torControlClient_ = std::make_unique<TorControlClient>(this);
     connect(torBridgeScanner_.get(), &TorBridgeScanner::progressChanged, this, &ApplicationController::torBridgeScanProgress);
     connect(torBridgeScanner_.get(), &TorBridgeScanner::bridgeResult, this, &ApplicationController::torBridgeResult);
     connect(torBridgeScanner_.get(), &TorBridgeScanner::finished, this, &ApplicationController::torBridgeScanFinished);
     connect(torBridgeSourceClient_.get(), &TorBridgeSourceClient::sourceFetched, this, &ApplicationController::torBridgeSourceFetched);
     connect(torBridgeSourceClient_.get(), &TorBridgeSourceClient::progressChanged, this, &ApplicationController::torBridgeSourceProgress);
-    connect(torControlClient_.get(), &TorControlClient::finished, this, &ApplicationController::torIdentityFinished);
 
     // Load instances into registry
     auto instances = instanceRepository_->all();
@@ -2147,6 +2145,11 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
     Q_UNUSED(exitStatus);
     instanceConfigDirectories_.remove(instanceId);
     torBootstrapPercent_.remove(instanceId);
+    if (torControlClients_.contains(instanceId)) {
+        torControlClients_.value(instanceId)->cancel();
+        torControlClients_.value(instanceId)->deleteLater();
+        torControlClients_.remove(instanceId);
+    }
     emitUiDataChanged();
 }
 
@@ -2725,6 +2728,8 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
 void ApplicationController::stopInstanceCore(const QUuid& instanceId) {
     coreProcessManager_->stop(instanceId);
     singBoxApiSecrets_.remove(instanceId);
+    if (torControlClients_.contains(instanceId))
+        torControlClients_.value(instanceId)->cancel();
 }
 
 QString ApplicationController::generateUniqueProfileName(const QString& baseName) const {
@@ -2838,6 +2843,25 @@ void ApplicationController::cancelTorBridgeSourceFetch() {
     if (torBridgeSourceClient_) torBridgeSourceClient_->cancel();
 }
 
+TorControlClient* ApplicationController::torControlClientFor(const QUuid& instanceId) {
+    if (torControlClients_.contains(instanceId))
+        return torControlClients_.value(instanceId);
+    auto* client = new TorControlClient(this);
+    torControlClients_.insert(instanceId, client);
+    connect(client, &TorControlClient::finished, this,
+        [this, instanceId](bool success, const QString& message) {
+            emit torIdentityFinished(instanceId.toString(QUuid::WithoutBraces), success, message);
+        });
+    connect(client, &TorControlClient::trafficStatsReceived, this,
+        [this, instanceId](quint64 bytesRead, quint64 bytesWritten) {
+            trafficCounters_[instanceId] = {bytesWritten, bytesRead};
+            trafficCoreCounters_[instanceId] = {bytesWritten, bytesRead};
+            emit instanceTrafficUpdated(instanceId, bytesWritten, bytesRead);
+            emitUiDataChanged();
+        });
+    return client;
+}
+
 void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceId) {
     const QUuid id(instanceId);
     const auto instance = instanceRepository_->find(id);
@@ -2847,8 +2871,13 @@ void ApplicationController::requestTorNewIdentityFromUi(const QString& instanceI
         emit torIdentityFinished(false, QStringLiteral("Tor must be running and fully bootstrapped before requesting a new identity."));
         return;
     }
-    if (torControlClient_)
-        torControlClient_->requestNewIdentity(StoragePaths::instanceDirectory(id));
+    TorControlClient* control = torControlClientFor(id);
+    if (control->isBusy()) {
+        emit torIdentityFinished(id.toString(QUuid::WithoutBraces), false,
+            QStringLiteral("Another Tor ControlPort request is already in progress."));
+        return;
+    }
+    control->requestNewIdentity(StoragePaths::instanceDirectory(id));
 }
 
 bool ApplicationController::saveOptionsFromUi(const QString& instanceId, const QString& optionsJson) {
@@ -3027,6 +3056,13 @@ void ApplicationController::fetchInstanceStats(const QUuid& instanceId) {
     auto instanceOpt = instanceRepository_->find(instanceId);
     if (!instanceOpt.has_value()) return;
     auto instance = instanceOpt.value();
+
+    if (instance.coreType == CoreType::Tor) {
+        TorControlClient* control = torControlClientFor(instanceId);
+        if (!control->isBusy())
+            control->requestTrafficStats(StoragePaths::instanceDirectory(instanceId));
+        return;
+    }
 
     QString apiUrl;
     if (instance.coreType == CoreType::SingBox) {
