@@ -49,7 +49,7 @@ Popup {
             ComboBox {
                 id: newInstCoreCombo
                 Layout.fillWidth: true
-                model: ["Xray", "sing-box"]
+                model: ["Xray", "sing-box", "Tor"]
                 contentItem: Text { text: newInstCoreCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                 background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
             }
@@ -107,7 +107,7 @@ Popup {
                 variant: "primary"
                 onClicked: {
                     App.createInstance(newInstNameField.text.trim(), newInstCoreCombo.currentText,
-                            parseInt(newInstPortField.text, 10) || 10850, newInstProfCombo.currentText || App.getProfileKeys()[0] || "", newInstServerCombo.currentValue || "");
+                            parseInt(newInstPortField.text, 10) || 10850, newInstCoreCombo.currentText === "Tor" ? "" : (newInstProfCombo.currentText || App.getProfileKeys()[0] || ""), newInstCoreCombo.currentText === "Tor" ? "" : (newInstServerCombo.currentValue || ""));
                         newInstancePopup.close();
                 }
             }
