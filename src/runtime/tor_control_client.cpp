@@ -38,25 +38,39 @@ TorControlClient::TorControlClient(QObject* parent)
 }
 
 void TorControlClient::requestNewIdentity(const QString& instanceDirectory) {
+    beginRequest(instanceDirectory, RequestMode::NewIdentity);
+}
+
+void TorControlClient::requestTrafficStats(const QString& instanceDirectory) {
+    beginRequest(instanceDirectory, RequestMode::TrafficStats);
+}
+
+void TorControlClient::beginRequest(const QString& instanceDirectory, RequestMode mode) {
+    if (active_) return;
     cancel();
     const QString dataDirectory = QDir(instanceDirectory).filePath(QStringLiteral("tor-data"));
     QFile portFile(QDir(instanceDirectory).filePath(QStringLiteral("control-port")));
     if (!portFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        emit finished(false, QStringLiteral("Tor ControlPort file is not available. Is Tor running?"));
+        if (mode == RequestMode::NewIdentity)
+            emit finished(false, QStringLiteral("Tor ControlPort file is not available. Is Tor running?"));
         return;
     }
     const QString contents = QString::fromUtf8(portFile.readAll());
     portFile.close();
-    static const QRegularExpression portPattern(QStringLiteral("(?:^|\\n)PORT=127\\.0\\.0\\.1:(\\d{1,5})"));
+    static const QRegularExpression portPattern(QStringLiteral("(?:^|\n)PORT=127\.0\.0\.1:(\d{1,5})"));
     const auto match = portPattern.match(contents);
     bool ok = false;
     const uint port = match.hasMatch() ? match.captured(1).toUInt(&ok) : 0;
     if (!ok || port == 0 || port > 65535) {
-        emit finished(false, QStringLiteral("Tor did not publish a valid loopback ControlPort."));
+        if (mode == RequestMode::NewIdentity)
+            emit finished(false, QStringLiteral("Tor did not publish a valid loopback ControlPort."));
         return;
     }
     socket_->setProperty("torDataDirectory", dataDirectory);
     buffer_.clear();
+    trafficRead_ = 0;
+    trafficWritten_ = 0;
+    mode_ = mode;
     stage_ = 0;
     active_ = true;
     timeout_->start(5000);
@@ -73,14 +87,19 @@ void TorControlClient::processReplies() {
             fail(QStringLiteral("Tor ControlPort rejected the command: %1").arg(QString::fromUtf8(line)));
             return;
         }
-        if (!line.startsWith("250 ")) continue;
-        if (stage_ == 1) {
+        if (stage_ == 1 && line.startsWith("250 ")) {
             stage_ = 2;
-            socket_->write(QByteArrayLiteral("SIGNAL NEWNYM\r\n"));
+            if (mode_ == RequestMode::NewIdentity)
+                socket_->write(QByteArrayLiteral("SIGNAL NEWNYM\r\n"));
+            else
+                socket_->write(QByteArrayLiteral("GETINFO traffic/read traffic/written\r\n"));
             socket_->flush();
             continue;
         }
-        if (stage_ == 2) {
+        if (stage_ != 2 || !line.startsWith("250")) continue;
+
+        if (mode_ == RequestMode::NewIdentity) {
+            if (!line.startsWith("250 ")) continue;
             timeout_->stop();
             active_ = false;
             socket_->write(QByteArrayLiteral("QUIT\r\n"));
@@ -88,15 +107,32 @@ void TorControlClient::processReplies() {
             emit finished(true, QStringLiteral("Tor accepted NEWNYM. Existing circuits may continue until Tor replaces them."));
             return;
         }
+
+        static const QRegularExpression readPattern(QStringLiteral("traffic/read=(\\d+)"));
+        static const QRegularExpression writtenPattern(QStringLiteral("traffic/written=(\\d+)"));
+        const QString text = QString::fromUtf8(line);
+        const auto readMatch = readPattern.match(text);
+        const auto writtenMatch = writtenPattern.match(text);
+        if (readMatch.hasMatch()) trafficRead_ = readMatch.captured(1).toULongLong();
+        if (writtenMatch.hasMatch()) trafficWritten_ = writtenMatch.captured(1).toULongLong();
+        if (line.startsWith("250 ")) {
+            timeout_->stop();
+            active_ = false;
+            socket_->write(QByteArrayLiteral("QUIT\r\n"));
+            socket_->disconnectFromHost();
+            emit trafficStatsReceived(trafficRead_, trafficWritten_);
+            return;
+        }
     }
 }
 
 void TorControlClient::fail(const QString& message) {
     if (!active_) return;
+    const bool identityRequest = mode_ == RequestMode::NewIdentity;
     active_ = false;
     timeout_->stop();
     socket_->abort();
-    emit finished(false, message);
+    if (identityRequest) emit finished(false, message);
 }
 
 void TorControlClient::cancel() {
