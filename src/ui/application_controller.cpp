@@ -2161,6 +2161,13 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
         QTimer::singleShot(300, this, [this, instanceId] {
             if (!torSmartConnectCandidates_.contains(instanceId)) return;
             startInstanceCore(instanceId);
+            if (!coreProcessManager_->find(instanceId)) {
+                torSmartConnectCandidates_.remove(instanceId);
+                torSmartConnectIndex_.remove(instanceId);
+                emit torSmartConnectFinished(instanceId.toString(QUuid::WithoutBraces), false,
+                    QStringLiteral("Tor could not start with the next bridge configuration."));
+                return;
+            }
             armTorSmartConnectAttempt(instanceId);
         });
     } else if (torSmartConnectCandidates_.contains(instanceId)) {
