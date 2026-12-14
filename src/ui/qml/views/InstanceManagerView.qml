@@ -15,7 +15,8 @@ RowLayout {
     property var opt: ({})
     property var bridgeResults: []
     property string bridgeScanStatus: "Not scanned"
-    property string bridgeSourceTransport: "obfs4"\n    property string bridgeSourceCategory: "Tested & Active"\n    property string bridgeSourceIpVersion: "IPv4"
+    property string bridgeSourceTransport: "obfs4"
+    property string bridgeSourceCategory: "Tested & Active"\n    property string bridgeSourceIpVersion: "IPv4"
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
