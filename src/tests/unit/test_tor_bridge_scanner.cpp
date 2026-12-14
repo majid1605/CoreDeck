@@ -33,6 +33,34 @@ private slots:
         QVERIFY(!resultSpy.at(0).at(0).toMap().value(QStringLiteral("reachable")).toBool());
     }
 
+    void reportsFrontedSnowflakeProbeTargetInsteadOfPlaceholder() {
+        TorBridgeScanner scanner;
+        QSignalSpy resultSpy(&scanner, &TorBridgeScanner::bridgeResult);
+        QSignalSpy finishedSpy(&scanner, &TorBridgeScanner::finished);
+        scanner.scan({QStringLiteral("snowflake 192.0.2.3:80 FINGERPRINT url=https://broker.example/ fronts=127.0.0.1,cdn.example")});
+        QCOMPARE(resultSpy.size(), 1);
+        QCOMPARE(finishedSpy.size(), 1);
+        const QVariantMap result = resultSpy.at(0).at(0).toMap();
+        QCOMPARE(result.value(QStringLiteral("transport")).toString(), QStringLiteral("snowflake"));
+        QCOMPARE(result.value(QStringLiteral("host")).toString(), QStringLiteral("127.0.0.1"));
+        QCOMPARE(result.value(QStringLiteral("port")).toUInt(), 443U);
+        QVERIFY(result.value(QStringLiteral("tested")).toBool());
+    }
+
+    void parsesDnsttDnsOverTlsResolverAsProbeTarget() {
+        TorBridgeScanner scanner;
+        QSignalSpy resultSpy(&scanner, &TorBridgeScanner::bridgeResult);
+        QSignalSpy finishedSpy(&scanner, &TorBridgeScanner::finished);
+        scanner.scan({QStringLiteral("dnstt 192.0.2.4:1 FINGERPRINT dot=127.0.0.1:853 pubkey=abc domain=example.org")});
+        QCOMPARE(resultSpy.size(), 1);
+        QCOMPARE(finishedSpy.size(), 1);
+        const QVariantMap result = resultSpy.at(0).at(0).toMap();
+        QCOMPARE(result.value(QStringLiteral("transport")).toString(), QStringLiteral("dnstt"));
+        QCOMPARE(result.value(QStringLiteral("host")).toString(), QStringLiteral("127.0.0.1"));
+        QCOMPARE(result.value(QStringLiteral("port")).toUInt(), 853U);
+        QVERIFY(result.value(QStringLiteral("tested")).toBool());
+    }
+
     void rejectsDocumentationRangeBridgePlaceholders() {
         TorBridgeScanner scanner;
         QSignalSpy resultSpy(&scanner, &TorBridgeScanner::bridgeResult);
