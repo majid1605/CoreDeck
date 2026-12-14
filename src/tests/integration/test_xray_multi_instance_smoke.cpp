@@ -1,5 +1,6 @@
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
+#include "core/chain_server_resolver.h"
 #include "runtime/core_process_manager.h"
 
 #include <QCoreApplication>
@@ -238,7 +239,23 @@ private slots:
         exit.port = exitProxy.port();
         exit.settingsJson = QStringLiteral("{}");
 
-        const auto built = XrayConfigBuilder().build(instance, QList<Server>{entry, exit});
+        Server selectedChain;
+        selectedChain.id = QUuid::createUuid();
+        selectedChain.profileId = instance.profileId;
+        selectedChain.name = QStringLiteral("Entry -> Exit");
+        selectedChain.protocol = QStringLiteral("chain");
+        selectedChain.address = QStringLiteral("chain");
+        selectedChain.port = 1;
+        selectedChain.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("serverIds"), QJsonArray{
+                entry.id.toString(QUuid::WithoutBraces),
+                exit.id.toString(QUuid::WithoutBraces)
+            }}
+        }).toJson(QJsonDocument::Compact));
+        const auto resolvedChain = resolveChainServers({entry, exit}, selectedChain);
+        QVERIFY2(resolvedChain.ok(), qPrintable(resolvedChain.error));
+        QCOMPARE(resolvedChain.servers.size(), 2);
+        const auto built = XrayConfigBuilder().build(instance, resolvedChain.servers);
         QVERIFY2(built.ok, qPrintable(built.error));
         qInfo() << "CHAIN-TEST: generated config";
 
