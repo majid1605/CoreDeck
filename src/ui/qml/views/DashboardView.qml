@@ -85,6 +85,8 @@ ColumnLayout {
                 Text { visible: card.modelData.core !== "tor"; text: "Ping: " + (card.srv && card.srv.ping >= 0 ? card.srv.ping + " ms" : "—") + "   Test: " + (card.srv ? card.srv.status : "—"); color: Theme.textMuted }
                 Text { visible: card.modelData.core === "tor"; text: card.modelData.torBootstrapped ? "Tor connected · Bootstrap 100%" : "Tor bootstrap · " + card.modelData.torBootstrapPercent + "%"; color: card.modelData.torBootstrapped ? Theme.success : Theme.warning }
                 Text { text: "SOCKS " + card.modelData.socksPort + (card.modelData.core === "tor" ? " · Tor" : " · HTTP " + card.modelData.httpPort + " · " + (card.prof ? card.prof.name : "no profile")); color: Theme.textDim; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { visible: card.modelData.core === "tor"; text: { const e = App.exitInfo[card.modelData.id] || ({}); return e.v4 ? "Exit IP: " + e.v4 + " · " + (e.country || e.code || "Unknown country") : "Exit IP: not checked" }; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
+                ActionButton { visible: card.modelData.core === "tor"; text: "Check exit"; enabled: card.modelData.running && card.modelData.torBootstrapped; onClicked: App.checkExit(card.modelData.id) }
                 Text { text: "↓ " + card.spd.down.toFixed(2) + " MB/s   ↑ " + card.spd.up.toFixed(2) + " MB/s"; color: Theme.textMain; font.family: "monospace" }
                 RowLayout {
                     ActionButton { text: card.modelData.running ? "■ Stop" : "▶ Start"; onClicked: App.toggleInstance(card.modelData.id) }
