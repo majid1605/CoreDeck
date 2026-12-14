@@ -115,7 +115,7 @@ ColumnLayout {
     Connections {
         target: coreDeck
         function onTorBridgeResult(result) {
-            const enriched = Object.assign({}, result, { tested: true, testedAt: Date.now(), testMethod: result.transport === "webtunnel" ? "TLS + WebSocket" : "TCP connect" })
+            const enriched = Object.assign({}, result, { tested: true, testedAt: Date.now(), testMethod: result.testMethod || (result.transport === "webtunnel" ? "TLS + WebSocket" : "TCP connect") })
             const next = view.bridgeResults.slice()
             const index = next.findIndex(r => r.line === enriched.line)
             if (index >= 0) next[index] = Object.assign({}, next[index], enriched)
@@ -124,7 +124,8 @@ ColumnLayout {
         }
         function onTorBridgeScanProgress(completed, total) { view.scanStatus = "Scanned " + completed + " / " + total }
         function onTorBridgeScanFinished(reachable, total, cancelled) {
-            view.scanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " reachable (preflight)"
+            const testedCount = view.bridgeResults.filter(r => r.tested).length
+            view.scanStatus = (cancelled ? "Cancelled · " : "Finished · ") + testedCount + " / " + total + " tested · " + reachable + " reachable (preflight)"
             const next = Object.assign({}, view.options)
             const history = (next.bridgeScanHistory || []).slice()
             history.push({ at: Date.now(), reachable: reachable, total: total })
@@ -153,7 +154,10 @@ ColumnLayout {
                 view.selectedTransports = view.transport.toLowerCase() === "all"
                     ? ["obfs4", "webtunnel", "vanilla", "snowflake", "meek_lite", "conjure", "dnstt"]
                     : [view.normalizedTransport(view.transport)]
-                view.scanStatus = "Loaded " + lines.length + " bridge candidates · " + source + (error ? " · " + error : "")
+                view.scanStatus = "Loaded " + lines.length + " bridge candidates · starting reachability scan…"
+                // Fetch is the first half of the old two-step flow. Automatically start the
+                // actual probes so users never get stranded with a table full of "Untested".
+                Qt.callLater(function() { view.scanFilteredBridges() })
             } else view.scanStatus = error || "No bridge lines received"
         }
         function onTorIdentityFinished(instanceId, success, message) {
