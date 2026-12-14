@@ -57,7 +57,7 @@ void TorControlClient::beginRequest(const QString& instanceDirectory, RequestMod
     }
     const QString contents = QString::fromUtf8(portFile.readAll());
     portFile.close();
-    static const QRegularExpression portPattern(QStringLiteral("(?:^|\n)PORT=127\.0\.0\.1:(\d{1,5})"));
+    static const QRegularExpression portPattern(QStringLiteral("(?:^|\\n)PORT=127\\.0\\.0\\.1:(\\d{1,5})"));
     const auto match = portPattern.match(contents);
     bool ok = false;
     const uint port = match.hasMatch() ? match.captured(1).toUInt(&ok) : 0;
