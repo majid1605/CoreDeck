@@ -90,7 +90,7 @@ ColumnLayout {
                 text: view.status.torInstalled ? view.status.torPath : "Not installed"
                 color: view.status.torInstalled ? Theme.success : Theme.warning
             }
-            ActionButton { text: "Install / Update Tor + transports"; variant: "primary"; onClicked: coreDeck.installCoreFromUi(2) }
+            ActionButton { text: "Download / Repair Tor + transports"; variant: "primary"; onClicked: coreDeck.installCoreFromUi(2) }
             ActionButton {
                 text: "Manual download"
                 onClicked: Qt.openUrlExternally("https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-linux-x86_64-16.0.4.tar.gz")
@@ -99,7 +99,7 @@ ColumnLayout {
         }
         Label {
             Layout.fillWidth: true; wrapMode: Text.Wrap
-            text: "The Linux x86_64 Expert Bundle installs Tor with its matching libevent/OpenSSL runtime libraries and pluggable transports. These private libraries prevent system libevent conflicts such as evutil_secure_rng_add_bytes."
+            text: "Download / Repair fetches one verified official Tor Expert Bundle. It installs the Tor executable, matching libevent/OpenSSL libraries, GeoIP data and every bundled pluggable transport (obfs4, Snowflake, WebTunnel, meek, Conjure and dnstt where supplied). If Qt TLS is closed by a CDN or proxy, CoreDeck retries with curl; install curl if the fallback is unavailable."
             color: Theme.textMuted
         }
         Label { text: "Transport executables"; color: Theme.textMain; font.bold: true }
