@@ -163,6 +163,7 @@ void TorBridgeScanner::cancel() {
     activeProbes_.clear();
     timeouts_.clear();
     responseBuffers_.clear();
+    probeStartedMs_.clear();
     pending_.clear();
     emit finished(reachable_, total_, true);
 }
@@ -177,7 +178,8 @@ void TorBridgeScanner::startNext() {
         timeout->setSingleShot(true);
         activeProbes_.insert(socket, probe);
         timeouts_.insert(socket, timeout);
-        responseBuffers_.insert(socket, {});\n        probeStartedMs_.insert(socket, QDateTime::currentMSecsSinceEpoch());
+        responseBuffers_.insert(socket, {});
+        probeStartedMs_.insert(socket, QDateTime::currentMSecsSinceEpoch());
 
         connect(timeout, &QTimer::timeout, this, [this, socket] {
             if (activeProbes_.contains(socket))
@@ -258,6 +260,7 @@ void TorBridgeScanner::completeProbe(QSslSocket* socket, bool reachable, const Q
         timeouts_.take(socket)->stop();
     }
     responseBuffers_.remove(socket);
+    const qint64 elapsed = qMax<qint64>(0, QDateTime::currentMSecsSinceEpoch() - probeStartedMs_.take(socket));
     if (reachable) ++reachable_;
     ++completed_;
     socket->abort();
@@ -268,6 +271,7 @@ void TorBridgeScanner::completeProbe(QSslSocket* socket, bool reachable, const Q
         {QStringLiteral("host"), probe.host},
         {QStringLiteral("port"), probe.port},
         {QStringLiteral("reachable"), reachable},
+        {QStringLiteral("latencyMs"), elapsed},
         {QStringLiteral("status"), status}
     });
     emit progressChanged(completed_, total_);
