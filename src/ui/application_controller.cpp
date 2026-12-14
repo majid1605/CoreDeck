@@ -3512,7 +3512,24 @@ bool ApplicationController::saveRoutingFromUi(const QString& instanceId, const Q
 }
 
 void ApplicationController::scanTorBridges(const QStringList& bridgeLines) {
-    if (torBridgeScanner_) torBridgeScanner_->scan(bridgeLines);
+    qInfo().noquote() << "[TorBridgeScanner] scan requested:" << bridgeLines.size() << "candidate(s)";
+    if (!torBridgeScanner_) {
+        qWarning() << "[TorBridgeScanner] scanner is unavailable; controller initialization did not create it";
+        for (const QString& line : bridgeLines) {
+            emit torBridgeResult(QVariantMap{
+                {QStringLiteral("line"), line},
+                {QStringLiteral("transport"), QStringLiteral("unknown")},
+                {QStringLiteral("reachable"), false},
+                {QStringLiteral("tested"), true},
+                {QStringLiteral("testMethod"), QStringLiteral("Scanner unavailable")},
+                {QStringLiteral("status"), QStringLiteral("Scanner is unavailable; check CoreDeck initialization logs")}
+            });
+        }
+        emit torBridgeScanProgress(bridgeLines.size(), bridgeLines.size());
+        emit torBridgeScanFinished(0, bridgeLines.size(), false);
+        return;
+    }
+    torBridgeScanner_->scan(bridgeLines);
 }
 
 void ApplicationController::cancelTorBridgeScan() {
@@ -3520,7 +3537,12 @@ void ApplicationController::cancelTorBridgeScan() {
 }
 
 void ApplicationController::fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion) {
-    if (torBridgeSourceClient_) torBridgeSourceClient_->fetch(transport, category, ipVersion);
+    qInfo().noquote() << "[TorBridgeSource] fetch requested:" << transport << category << ipVersion;
+    if (torBridgeSourceClient_) {
+        torBridgeSourceClient_->fetch(transport, category, ipVersion);
+        return;
+    }
+    emit torBridgeSourceFetched({}, {}, QStringLiteral("Bridge source client is unavailable; check CoreDeck initialization logs"));
 }
 
 void ApplicationController::cancelTorBridgeSourceFetch() {
