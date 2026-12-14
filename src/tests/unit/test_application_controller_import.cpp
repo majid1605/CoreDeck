@@ -2,6 +2,7 @@
 #include "infrastructure/storage_paths.h"
 #include "infrastructure/profile_repository.h"
 #include "core/xray_config_builder.h"
+#include "core/chain_server_resolver.h"
 #include "runtime/process_stats.h"
 #include <QTemporaryDir>
 #include <QJsonDocument>
@@ -342,6 +343,7 @@ private slots:
         // Verify the actual persisted imported records can be reloaded and
         // converted back into a native Xray chain without flattening credentials.
         QMap<QString, coredeck::Server> serversById;
+        QList<coredeck::Server> importedServerList;
         QString chainSettingsJson;
         for (const auto& serverVar : servers) {
             const QVariantMap serverMap = serverVar.toMap();
@@ -355,6 +357,7 @@ private slots:
             server.settingsJson = serverMap.value(QStringLiteral("settingsJson")).toString();
             server.enabled = serverMap.value(QStringLiteral("enabled")).toBool();
             serversById.insert(server.id.toString(QUuid::WithoutBraces), server);
+            importedServerList.append(server);
             if (server.protocol == QStringLiteral("chain"))
                 chainSettingsJson = server.settingsJson;
         }
@@ -373,8 +376,33 @@ private slots:
         instance.name = QStringLiteral("Imported chain build");
         instance.socksPort = 10813;
         instance.httpPort = 10814;
-        const auto generated = coredeck::XrayConfigBuilder().build(instance, orderedHops);
+        const auto selectedChain = serversById.value(importedChainId);
+        const auto chainResolution = coredeck::resolveChainServers(importedServerList, selectedChain);
+        QVERIFY2(chainResolution.ok(), qPrintable(chainResolution.error));
+        QCOMPARE(chainResolution.servers.size(), 2);
+
+        const auto generated = coredeck::XrayConfigBuilder().build(instance, chainResolution.servers);
         QVERIFY2(generated.ok, qPrintable(generated.error));
+
+        // Selecting the imported dependent outbound directly must also retain
+        // its dial-through hop rather than emitting a dangling original tag.
+        coredeck::Server importedExit;
+        for (const auto& server : importedServerList) {
+            if (server.protocol == QStringLiteral("vless")) {
+                importedExit = server;
+                break;
+            }
+        }
+        QVERIFY(!importedExit.id.isNull());
+        const auto directResolution = coredeck::resolveChainServers(importedServerList, importedExit);
+        QVERIFY2(directResolution.ok(), qPrintable(directResolution.error));
+        QCOMPARE(directResolution.servers.size(), 2);
+        const auto directGenerated = coredeck::XrayConfigBuilder().build(instance, directResolution.servers);
+        QVERIFY2(directGenerated.ok, qPrintable(directGenerated.error));
+        const QJsonArray directOutbounds = directGenerated.document.object().value(QStringLiteral("outbounds")).toArray();
+        QCOMPARE(directOutbounds.first().toObject().value(QStringLiteral("streamSettings")).toObject()
+            .value(QStringLiteral("sockopt")).toObject().value(QStringLiteral("dialerProxy")).toString(),
+            QStringLiteral("chain-0"));
         const QJsonArray generatedOutbounds = generated.document.object()
             .value(QStringLiteral("outbounds")).toArray();
         QCOMPARE(generatedOutbounds.size() >= 2, true);

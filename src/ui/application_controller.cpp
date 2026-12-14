@@ -1002,6 +1002,39 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
         imported++;
     }
 
+    // Keep each imported outbound's immediate dial-through dependency on the
+    // Server record too. Selecting the dependent outbound directly must resolve
+    // the same ordered hops as selecting the generated Chain entry.
+    QMap<QUuid, QString> importedIdTags;
+    for (auto it = importedTagIds.cbegin(); it != importedTagIds.cend(); ++it)
+        importedIdTags.insert(it.value(), it.key());
+    for (auto& server : importedRecords) {
+        if (server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0)
+            continue;
+        const QString tag = importedIdTags.value(server.id);
+        const QStringList dependencyTags = dependencyMap.value(tag);
+        if (dependencyTags.isEmpty())
+            continue;
+        QJsonParseError settingsError;
+        const QJsonDocument settingsDocument = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &settingsError);
+        if (settingsError.error != QJsonParseError::NoError || !settingsDocument.isObject()) {
+            emit operationCompleted(false, QStringLiteral("Imported outbound '%1' has invalid saved settings JSON.").arg(tag));
+            return;
+        }
+        QJsonArray dialerServerIds;
+        for (const QString& dependencyTag : dependencyTags) {
+            const QUuid dependencyId = importedTagIds.value(dependencyTag);
+            if (dependencyId.isNull()) {
+                emit operationCompleted(false, QStringLiteral("Imported outbound '%1' has an unresolved dial-through dependency '%2'.").arg(tag, dependencyTag));
+                return;
+            }
+            dialerServerIds.append(dependencyId.toString(QUuid::WithoutBraces));
+        }
+        QJsonObject settings = settingsDocument.object();
+        settings.insert(QStringLiteral("dialerServerIds"), dialerServerIds);
+        server.settingsJson = QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+    }
+
     if (!result.chainHops.isEmpty()) {
         QSet<QString> selectableImportedTags;
         for (auto it = importedTagIds.cbegin(); it != importedTagIds.cend(); ++it)
