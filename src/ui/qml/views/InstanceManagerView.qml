@@ -263,6 +263,23 @@ RowLayout {
                     Text { text: modelData.status || "—"; color: modelData.reachable ? Theme.success : Theme.warning }
                 }
             }
+            RowLayout {
+                Label { text: "Exit nodes (ISO country codes, comma-separated)" }
+                TextField { Layout.fillWidth: true; placeholderText: "{us},{de}"; text: view.o("exitNodes", ""); onTextEdited: view.put("exitNodes", text) }
+            }
+            Switch { text: "Strict exit-node selection"; checked: view.o("strictNodes", false); onToggled: view.put("strictNodes", checked) }
+            RowLayout {
+                ActionButton {
+                    text: "Use reachable bridges only"
+                    enabled: view.bridgeResults.some(r => r.reachable)
+                    onClicked: {
+                        const sorted = view.bridgeResults.filter(r => r.reachable).sort((a, b) => Number(a.latencyMs || 0) - Number(b.latencyMs || 0))
+                        torBridges.text = sorted.map(r => r.line).join("\\n")
+                        view.bridgeScanStatus = "Selected " + sorted.length + " TCP-reachable bridge(s); Tor bootstrap still needs to verify them."
+                    }
+                }
+                ActionButton { text: "Clear bridges"; onClicked: torBridges.text = "" }
+            }
             Label { text: "Transport executable paths (optional; leave empty to use Tor's configured defaults)" }
             Repeater {
                 model: ["obfs4", "snowflake", "webtunnel", "meek_lite", "conjure", "dnstt"]
@@ -345,7 +362,7 @@ RowLayout {
             }
         }
         RowLayout {
-            ActionButton { text: "Edit Config File"; onClicked: App.activeView = "config" }
+            ActionButton { visible: view.coreName !== "Tor"; text: "Edit Config File"; onClicked: App.activeView = "config" }
             Item { Layout.fillWidth: true }
             ActionButton { text: "Cancel"; onClicked: view.load() }
             ActionButton { text: "Apply"; variant: "primary"; onClicked: view.apply() }
