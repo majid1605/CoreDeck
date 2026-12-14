@@ -14,7 +14,7 @@ RowLayout {
     property var rules: []
     property var opt: ({})
     property var bridgeResults: []
-    property string bridgeScanStatus: "Not scanned"
+    property string bridgeScanStatus: "Not scanned"\n    property string bridgeSourceTransport: "obfs4"\n    property string bridgeSourceCategory: "Tested & Active"\n    property string bridgeSourceIpVersion: "IPv4"
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -58,6 +58,15 @@ RowLayout {
         function onTorBridgeResult(result) { view.bridgeResults = view.bridgeResults.concat([result]) }
         function onTorBridgeScanProgress(completed, total) { view.bridgeScanStatus = "Scanned " + completed + " / " + total }
         function onTorBridgeScanFinished(reachable, total, cancelled) { view.bridgeScanStatus = (cancelled ? "Cancelled · " : "Finished · ") + reachable + " / " + total + " TCP reachable" }
+        function onTorBridgeSourceProgress(status) { view.bridgeScanStatus = status }
+        function onTorBridgeSourceFetched(lines, source, error) {
+            if (lines.length) {
+                torBridges.text = lines.join("\\n")
+                view.bridgeScanStatus = "Loaded " + lines.length + " bridges · " + source + (error ? " · " + error : "")
+            } else {
+                view.bridgeScanStatus = error || "No bridge lines received"
+            }
+        }
     }
 
     ColumnLayout {
@@ -209,6 +218,17 @@ RowLayout {
             visible: view.coreName === "Tor"
             title: "Tor · Bridges and Transports"
             Text { text: "Bridge lines (one per line). Scanner results are TCP reachability only; successful TCP does not prove a Tor circuit works."; color: Theme.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            RowLayout {
+                Label { text: "Source" }
+                ComboBox { Layout.fillWidth: true; model: ["obfs4", "webtunnel", "vanilla", "snowflake", "meek-azure", "conjure", "dnstt"]; currentIndex: model.indexOf(view.bridgeSourceTransport); onActivated: view.bridgeSourceTransport = currentText }
+                ComboBox { Layout.fillWidth: true; model: ["Tested & Active", "Fresh (72h)", "Full Archive"]; currentIndex: model.indexOf(view.bridgeSourceCategory); onActivated: view.bridgeSourceCategory = currentText }
+                ComboBox { Layout.preferredWidth: 90; model: ["IPv4", "IPv6"]; currentIndex: model.indexOf(view.bridgeSourceIpVersion); onActivated: view.bridgeSourceIpVersion = currentText }
+            }
+            RowLayout {
+                ActionButton { text: "Fetch Bridge List"; onClicked: { view.bridgeScanStatus = "Fetching bridge list…"; coreDeck.fetchTorBridgeSource(view.bridgeSourceTransport, view.bridgeSourceCategory, view.bridgeSourceIpVersion) } }
+                ActionButton { text: "Cancel Fetch"; onClicked: coreDeck.cancelTorBridgeSourceFetch() }
+            }
+
             ScrollView {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 140
