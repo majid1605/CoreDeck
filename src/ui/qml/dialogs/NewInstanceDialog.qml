@@ -68,6 +68,7 @@ Popup {
         }
 
         ColumnLayout {
+            visible: newInstCoreCombo.currentText !== "Tor"
             Layout.fillWidth: true; spacing: 6
             Text { text: "Assigned Profile Workspace"; font.pixelSize: 12; color: Theme.textMuted }
             ComboBox {
@@ -82,8 +83,9 @@ Popup {
             }
         }
 
-            Label { text: "Server (from the selected profile)"; color: Theme.textMuted }
+            Label { visible: newInstCoreCombo.currentText !== "Tor"; text: "Server (from the selected profile)"; color: Theme.textMuted }
             ActionButton {
+                visible: newInstCoreCombo.currentText !== "Tor"
                 id: newInstServerCombo
                 property string currentValue: ""
                 property var picked: App.profilesData[newInstProfCombo.currentText] ? App.profilesData[newInstProfCombo.currentText].servers.find(s => s.id === currentValue) : null
