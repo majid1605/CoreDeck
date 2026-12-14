@@ -29,7 +29,7 @@ RowLayout {
     function load() {
         const i = App.getActiveInstance()
         if (!i.id) return
-        profileId = i.profileId; serverId = i.activeServerId; coreName = i.core === "xray" ? "Xray" : (i.core === "singbox" ? "sing-box" : (i.core === "tor" ? "Tor" : "External"))
+        profileId = i.profileId; serverId = i.activeServerId; coreName = i.core === "Xray" ? "Xray" : (i.core === "sing-box" ? "sing-box" : (i.core === "Tor" ? "Tor" : "External"))
         name.text = i.name; socks.text = i.socksPort; http.text = i.httpPort
         auto_.checked = i.autoStart; level.currentIndex = i.logLevel
         try { rules = JSON.parse(i.routingRules) } catch (e) { rules = [] }
@@ -226,8 +226,8 @@ RowLayout {
                 BusyIndicator { visible: running; running: !!exitCard.e.busy; implicitHeight: 22; implicitWidth: 22 }
                 Text { color: Theme.textDim; text: exitCard.e.at ? "Checked " + Qt.formatTime(exitCard.e.at, "hh:mm:ss") : "Not checked yet" }
                 Item { Layout.fillWidth: true }
-                ActionButton { text: "Check now"; enabled: view.inst.running && (view.inst.core !== "tor" || view.inst.torBootstrapped); onClicked: App.checkExit(view.inst.id) }
-                ActionButton { text: "API details…"; enabled: view.inst.running && (view.inst.core !== "tor" || view.inst.torBootstrapped); onClicked: App.checkWithApi(view.inst.id) }
+                ActionButton { text: "Check now"; enabled: view.inst.running && (view.inst.core !== "Tor" || view.inst.torBootstrapped); onClicked: App.checkExit(view.inst.id) }
+                ActionButton { text: "API details…"; enabled: view.inst.running && (view.inst.core !== "Tor" || view.inst.torBootstrapped); onClicked: App.checkWithApi(view.inst.id) }
             }
         }
         Card {
