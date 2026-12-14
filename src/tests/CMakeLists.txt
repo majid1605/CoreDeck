@@ -94,6 +94,7 @@ add_test(NAME xray_config_importer COMMAND test_xray_config_importer)
 
 qt_add_executable(test_application_controller_import
     unit/test_application_controller_import.cpp
+    unit/test_application_controller_import.h
     ../ui/application_controller.cpp
     ../ui/application_controller.h
     ../core/core_release_manager.cpp

@@ -1,0 +1,23 @@
+#pragma once
+
+#include <QObject>
+#include <QTemporaryDir>
+#include <memory>
+
+class ApplicationControllerImportTests final : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void cleanupTestCase();
+    void reportsCurrentProcessResidentMemory();
+    void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances();
+    void rejectsOutboundWithNonSelectableDialerDependency();
+    void importsXrayConfigWithChainDependencies();
+    void importsXrayConfigWithoutDependencies();
+    void importsXrayConfigWithMultipleChains();
+    void importsBothShadowsocksDialerSettingsShapesAndValidatesWithXray();
+
+private:
+    std::unique_ptr<QTemporaryDir> temporary_;
+};

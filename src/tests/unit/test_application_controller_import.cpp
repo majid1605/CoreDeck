@@ -1,3 +1,4 @@
+#include "test_application_controller_import.h"
 #include "ui/application_controller.h"
 #include "infrastructure/storage_paths.h"
 #include "infrastructure/profile_repository.h"
@@ -18,11 +19,7 @@
 #include <QProcess>
 #include <QTemporaryFile>
 
-class ApplicationControllerImportTests final : public QObject {
-    Q_OBJECT
-
-private slots:
-    void initTestCase() {
+void ApplicationControllerImportTests::initTestCase() {
         // Set up a temporary data directory for testing
         temporary_.reset(new QTemporaryDir());
         QVERIFY(temporary_->isValid());
@@ -31,12 +28,12 @@ private slots:
         QCoreApplication::setApplicationName("ApplicationControllerImportTest");
     }
 
-    void cleanupTestCase() {
+void ApplicationControllerImportTests::cleanupTestCase() {
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
         temporary_.reset();
     }
 
-    void reportsCurrentProcessResidentMemory() {
+void ApplicationControllerImportTests::reportsCurrentProcessResidentMemory() {
         const auto first = coredeck::getProcessStats(QCoreApplication::applicationPid());
         QVERIFY(first.valid);
         QVERIFY(first.memoryBytes > 0);
@@ -47,7 +44,7 @@ private slots:
         QVERIFY(second.cpuPercent >= 0.0);
     }
 
-    void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances() {
+void ApplicationControllerImportTests::fetchesConcurrentRequestsThroughTheirOwnSocks5Instances() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
 
@@ -162,7 +159,7 @@ private slots:
         QVERIFY(secondHandshake && secondRequest);
     }
 
-    void rejectsOutboundWithNonSelectableDialerDependency() {
+void ApplicationControllerImportTests::rejectsOutboundWithNonSelectableDialerDependency() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
         QSignalSpy profileSpy(&controller, SIGNAL(operationCompleted(bool,QString)));
@@ -201,7 +198,7 @@ private slots:
         QVERIFY(controller.getProfileServersFromUi(profileId).isEmpty());
     }
 
-    void importsXrayConfigWithChainDependencies() {
+void ApplicationControllerImportTests::importsXrayConfigWithChainDependencies() {
         // Create ApplicationController (this will initialize the database)
         coredeck::ApplicationController controller;
 
@@ -513,7 +510,7 @@ private slots:
         }
     }
 
-    void importsXrayConfigWithoutDependencies() {
+void ApplicationControllerImportTests::importsXrayConfigWithoutDependencies() {
         // Create ApplicationController
         coredeck::ApplicationController controller;
         QTest::qWait(100);
@@ -582,7 +579,7 @@ private slots:
         }
     }
 
-    void importsXrayConfigWithMultipleChains() {
+void ApplicationControllerImportTests::importsXrayConfigWithMultipleChains() {
         // Create ApplicationController
         coredeck::ApplicationController controller;
         QTest::qWait(100);
@@ -682,8 +679,7 @@ private slots:
         QCOMPARE(chainCount, 2);
     }
 
-
-    void importsBothShadowsocksDialerSettingsShapesAndValidatesWithXray() {
+void ApplicationControllerImportTests::importsBothShadowsocksDialerSettingsShapesAndValidatesWithXray() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
 
@@ -838,9 +834,4 @@ private slots:
         }
     }
 
-private:
-    std::unique_ptr<QTemporaryDir> temporary_;
-};
-
 QTEST_GUILESS_MAIN(ApplicationControllerImportTests)
-#include "test_application_controller_import.moc"
