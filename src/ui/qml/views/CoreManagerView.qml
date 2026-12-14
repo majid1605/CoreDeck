@@ -82,7 +82,7 @@ ColumnLayout {
                 color: view.status.torInstalled ? Theme.success : Theme.warning
             }
             ActionButton {
-                text: "Download / Repair selected transports"
+                text: "Download / Repair Tor + transports"
                 variant: "primary"
                 enabled: Qt.platform.os === "linux" || Qt.platform.os === "windows"
                 onClicked: coreDeck.installCoreFromUi(2)
@@ -97,7 +97,7 @@ ColumnLayout {
         }
         Label {
             Layout.fillWidth: true; wrapMode: Text.Wrap
-            text: "The official Expert Bundle supplies Tor and its matching runtime dependencies. Select the transports you intend to use; Download installs the verified platform-specific bundle. Custom executable paths are saved automatically."
+            text: "The official Expert Bundle supplies Tor, its matching runtime dependencies and all transport binaries included for this platform. Checkboxes control which installed transports Tor may use; custom executable paths are saved automatically."
             color: Theme.textMuted
         }
         Repeater {
@@ -118,11 +118,6 @@ ColumnLayout {
                 ActionButton {
                     text: "Choose path"
                     onClicked: { view.transportPick = modelData; transportPicker.open() }
-                }
-                ActionButton {
-                    text: "Download"
-                    enabled: Qt.platform.os === "linux" || Qt.platform.os === "windows"
-                    onClicked: coreDeck.installCoreFromUi(2)
                 }
             }
         }
