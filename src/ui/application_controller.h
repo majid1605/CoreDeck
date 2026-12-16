@@ -250,6 +250,7 @@ public:
     Q_INVOKABLE void testServerTunnel(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void testServerTunnelFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void testServerSpeedFromUi(const QString& profileId, const QString& serverId);
+    Q_INVOKABLE QVariantList serverTestHistoryFromUi(const QString& serverId, int limit = 100) const;
     Q_INVOKABLE void testAllServerLatencies(const QString& profileId);
     Q_INVOKABLE void testAllServerTunnels(const QString& profileId);
     Q_INVOKABLE QVariantList getProfileServers(const QString& profileId) const;
