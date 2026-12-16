@@ -3086,6 +3086,9 @@ QVariantMap ApplicationController::prepareServerMap(const Server& server) const 
     map["realResult"] = server.realTestResult;
     map["speedResult"] = server.speedTestResult;
     map["lastTestedLabel"] = server.lastTestedAtUtc;
+    map["tcpTestStatus"] = server.tcpTestStatus;
+    map["realTestStatus"] = server.realTestStatus;
+    map["speedTestStatus"] = server.speedTestStatus;
     map["downloadSpeedMbps"] = server.downloadSpeedMbps;
 
     const QJsonDocument settingsDoc = QJsonDocument::fromJson(server.settingsJson.toUtf8());
