@@ -1770,6 +1770,26 @@ void ApplicationController::testServerSpeedFromUi(const QString& profileId, cons
     runServerProbe(profileId, serverId, true);
 }
 
+QVariantList ApplicationController::serverTestHistoryFromUi(const QString& serverId, int limit) const {
+    const QUuid id(serverId);
+    if (id.isNull() || limit < 1 || limit > 500)
+        return {};
+    const auto history = profileRepository_->serverTestHistory(id, limit);
+    QVariantList rows;
+    rows.reserve(history.size());
+    for (const auto& item : history) {
+        rows.append(QVariantMap{
+            {QStringLiteral("id"), item.id},
+            {QStringLiteral("mode"), item.mode},
+            {QStringLiteral("status"), item.status},
+            {QStringLiteral("result"), item.result},
+            {QStringLiteral("metric"), item.metric},
+            {QStringLiteral("testedAtUtc"), item.testedAtUtc}
+        });
+    }
+    return rows;
+}
+
 void ApplicationController::runServerProbe(const QString& profileId, const QString& serverId, bool speedTest, std::function<void()> completion) {
     const QUuid profileUuid(profileId);
     const auto servers = profileRepository_->servers(profileUuid);
