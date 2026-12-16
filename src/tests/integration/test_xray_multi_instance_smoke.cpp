@@ -1,6 +1,8 @@
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
 #include "core/chain_server_resolver.h"
+#include "core/singbox_config_builder.h"
+#include "application/instance_dependency_graph.h"
 #include "runtime/core_process_manager.h"
 
 #include <QCoreApplication>
@@ -313,6 +315,226 @@ private slots:
         QVERIFY2(exitProxy.destinations().contains(
             QStringLiteral("127.0.0.1:%1").arg(targetServer.serverPort())),
             "Exit hop did not carry the request to the final HTTP destination.");
+    }
+
+    void forwardsRealTrafficAcrossXrayAndSingBoxInstanceHops() {
+        const QString xrayExecutable = qEnvironmentVariable("COREDECK_XRAY_EXECUTABLE");
+        const QString singBoxExecutable = qEnvironmentVariable("COREDECK_SINGBOX_EXECUTABLE");
+        if (xrayExecutable.isEmpty() || singBoxExecutable.isEmpty())
+            QSKIP("Set both pinned Xray and sing-box executables to run cross-core traffic validation.");
+
+        const QList<QPair<CoreType, CoreType>> directions{
+            {CoreType::Xray, CoreType::SingBox},
+            {CoreType::SingBox, CoreType::Xray}
+        };
+
+        for (qsizetype direction = 0; direction < directions.size(); ++direction) {
+            const CoreType upstreamType = directions.at(direction).first;
+            const CoreType downstreamType = directions.at(direction).second;
+            const QString upstreamExecutable = upstreamType == CoreType::Xray ? xrayExecutable : singBoxExecutable;
+            const QString downstreamExecutable = downstreamType == CoreType::Xray ? xrayExecutable : singBoxExecutable;
+            const QString label = QStringLiteral("%1 -> %2").arg(coreTypeName(upstreamType), coreTypeName(downstreamType));
+
+            Socks5Relay remoteSocks;
+            QVERIFY2(remoteSocks.listen(), qPrintable(label + QStringLiteral(": cannot start remote SOCKS fixture")));
+
+            QTcpServer targetServer;
+            QVERIFY2(targetServer.listen(QHostAddress::LocalHost, 0), qPrintable(label + QStringLiteral(": cannot start HTTP target")));
+            connect(&targetServer, &QTcpServer::newConnection, &targetServer, [&targetServer] {
+                while (targetServer.hasPendingConnections()) {
+                    QTcpSocket* socket = targetServer.nextPendingConnection();
+                    connect(socket, &QTcpSocket::readyRead, socket, [socket] {
+                        QByteArray request = socket->property("requestBuffer").toByteArray();
+                        request += socket->readAll();
+                        socket->setProperty("requestBuffer", request);
+                        if (!request.contains("\r\n\r\n") || socket->property("answered").toBool())
+                            return;
+                        socket->setProperty("answered", true);
+                        const QByteArray body("COREDECK_CROSS_CORE_OK");
+                        socket->write("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: "
+                            + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                        socket->disconnectFromHost();
+                    });
+                }
+            });
+
+            const auto freePortPair = [](quint16 base) {
+                QTcpServer socks, http, api;
+                if (!socks.listen(QHostAddress::LocalHost, base)
+                    || !http.listen(QHostAddress::LocalHost, static_cast<quint16>(base + 1))
+                    || !api.listen(QHostAddress::LocalHost, static_cast<quint16>(base + 20000)))
+                    return false;
+                return true;
+            };
+            quint16 upstreamPort = 0;
+            quint16 downstreamPort = 0;
+            for (quint16 candidate = static_cast<quint16>(32000 + direction * 40);
+                 candidate < static_cast<quint16>(34000 + direction * 40); candidate = static_cast<quint16>(candidate + 5)) {
+                if (freePortPair(candidate) && freePortPair(static_cast<quint16>(candidate + 2))) {
+                    upstreamPort = candidate;
+                    downstreamPort = static_cast<quint16>(candidate + 2);
+                    break;
+                }
+            }
+            QVERIFY2(upstreamPort != 0, qPrintable(label + QStringLiteral(": cannot allocate test ports")));
+
+            const QUuid profileId = QUuid::createUuid();
+            Instance upstream;
+            upstream.id = QUuid::createUuid();
+            upstream.name = QStringLiteral("Cross-core upstream");
+            upstream.coreType = upstreamType;
+            upstream.socksPort = upstreamPort;
+            upstream.httpPort = static_cast<quint16>(upstreamPort + 1);
+            upstream.profileId = profileId;
+
+            Instance downstream;
+            downstream.id = QUuid::createUuid();
+            downstream.name = QStringLiteral("Cross-core downstream");
+            downstream.coreType = downstreamType;
+            downstream.socksPort = downstreamPort;
+            downstream.httpPort = static_cast<quint16>(downstreamPort + 1);
+            downstream.profileId = profileId;
+
+            Server upstreamServer;
+            upstreamServer.id = QUuid::createUuid();
+            upstreamServer.profileId = profileId;
+            upstreamServer.name = QStringLiteral("Remote SOCKS exit");
+            upstreamServer.protocol = QStringLiteral("socks");
+            upstreamServer.address = QStringLiteral("127.0.0.1");
+            upstreamServer.port = remoteSocks.port();
+            upstream.serverId = upstreamServer.id;
+
+            Server downstreamServer;
+            downstreamServer.id = QUuid::createUuid();
+            downstreamServer.profileId = profileId;
+            downstreamServer.name = QStringLiteral("CoreDeck upstream SOCKS");
+            downstreamServer.protocol = QStringLiteral("socks");
+            downstreamServer.address = QStringLiteral("unresolved.coredeck.instance");
+            downstreamServer.port = 1;
+            downstreamServer.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+                {QStringLiteral("coreDeckInstanceId"), upstream.id.toString(QUuid::WithoutBraces)}
+            }).toJson(QJsonDocument::Compact));
+            downstream.serverId = downstreamServer.id;
+
+            const QList<Server> profileServers{upstreamServer, downstreamServer};
+            const auto dependencies = collectServerInstanceDependencies(profileServers, downstream);
+            QVERIFY2(dependencies.error.isEmpty(), qPrintable(dependencies.error));
+            QCOMPARE(dependencies.instanceIds, QList<QUuid>{upstream.id});
+
+            const ServerMaterializer materialize = [&upstream](Server& server, QString* error) {
+                QJsonParseError parseError;
+                const auto settings = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
+                if (parseError.error != QJsonParseError::NoError || !settings.isObject()) {
+                    if (error) *error = QStringLiteral("Invalid CoreDeck upstream reference.");
+                    return false;
+                }
+                const QUuid reference(settings.object().value(QStringLiteral("coreDeckInstanceId")).toString());
+                if (reference.isNull() || reference != upstream.id) {
+                    if (error) *error = QStringLiteral("Missing or unexpected CoreDeck upstream Instance.");
+                    return false;
+                }
+                server.address = QStringLiteral("127.0.0.1");
+                server.port = upstream.socksPort;
+                return true;
+            };
+            const auto resolved = resolveInstanceServers(profileServers, downstream, materialize);
+            QVERIFY2(resolved.ok(), qPrintable(resolved.error));
+            QCOMPARE(resolved.servers.size(), 1);
+            QCOMPARE(resolved.servers.first().address, QStringLiteral("127.0.0.1"));
+            QCOMPARE(resolved.servers.first().port, upstream.socksPort);
+
+            const auto buildConfig = [](CoreType type, const Instance& instance, const QList<Server>& servers,
+                                        QJsonDocument* document, QString* error) {
+                if (type == CoreType::Xray) {
+                    const auto built = XrayConfigBuilder().build(instance, servers);
+                    if (!built.ok) { *error = built.error; return false; }
+                    *document = built.document;
+                    return true;
+                }
+                const auto built = SingBoxConfigBuilder().build(instance, servers);
+                if (!built.ok) { *error = built.error; return false; }
+                *document = built.document;
+                return true;
+            };
+
+            QTemporaryDir directory;
+            QVERIFY(directory.isValid());
+            const QString upstreamConfigPath = directory.filePath(QStringLiteral("upstream.json"));
+            const QString downstreamConfigPath = directory.filePath(QStringLiteral("downstream.json"));
+            QJsonDocument upstreamDocument;
+            QString buildError;
+            QVERIFY2(buildConfig(upstreamType, upstream, {upstreamServer}, &upstreamDocument, &buildError),
+                     qPrintable(label + QStringLiteral(": upstream config: ") + buildError));
+            QJsonDocument downstreamDocument;
+            QVERIFY2(buildConfig(downstreamType, downstream, resolved.servers, &downstreamDocument, &buildError),
+                     qPrintable(label + QStringLiteral(": downstream config: ") + buildError));
+
+            const auto writeConfig = [](const QString& path, const QJsonDocument& document) {
+                QFile file(path);
+                if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+                const QByteArray bytes = document.toJson(QJsonDocument::Indented);
+                return file.write(bytes) == bytes.size();
+            };
+            QVERIFY(writeConfig(upstreamConfigPath, upstreamDocument));
+            QVERIFY(writeConfig(downstreamConfigPath, downstreamDocument));
+
+            QProcess upstreamProcess;
+            QProcess downstreamProcess;
+            upstreamProcess.setProcessChannelMode(QProcess::MergedChannels);
+            downstreamProcess.setProcessChannelMode(QProcess::MergedChannels);
+            const QStringList upstreamArgs = upstreamType == CoreType::Xray
+                ? QStringList{QStringLiteral("run"), QStringLiteral("-c"), upstreamConfigPath}
+                : QStringList{QStringLiteral("run"), QStringLiteral("-c"), upstreamConfigPath};
+            const QStringList downstreamArgs = downstreamType == CoreType::Xray
+                ? QStringList{QStringLiteral("run"), QStringLiteral("-c"), downstreamConfigPath}
+                : QStringList{QStringLiteral("run"), QStringLiteral("-c"), downstreamConfigPath};
+
+            upstreamProcess.start(upstreamExecutable, upstreamArgs);
+            QVERIFY2(upstreamProcess.waitForStarted(5000), qPrintable(label + QStringLiteral(": upstream start failed: ") + upstreamProcess.errorString()));
+            const bool upstreamListening = waitForListener(upstream.socksPort);
+            if (!upstreamListening) {
+                const QString output = QString::fromUtf8(upstreamProcess.readAll());
+                upstreamProcess.kill();
+                upstreamProcess.waitForFinished(3000);
+                QFAIL(qPrintable(label + QStringLiteral(": upstream SOCKS did not listen: ") + output));
+            }
+
+            downstreamProcess.start(downstreamExecutable, downstreamArgs);
+            QVERIFY2(downstreamProcess.waitForStarted(5000), qPrintable(label + QStringLiteral(": downstream start failed: ") + downstreamProcess.errorString()));
+            const bool downstreamListening = waitForListener(downstream.socksPort);
+            if (!downstreamListening) {
+                const QString output = QString::fromUtf8(downstreamProcess.readAll());
+                downstreamProcess.kill();
+                upstreamProcess.kill();
+                downstreamProcess.waitForFinished(3000);
+                upstreamProcess.waitForFinished(3000);
+                QFAIL(qPrintable(label + QStringLiteral(": downstream SOCKS did not listen: ") + output));
+            }
+
+            QNetworkAccessManager manager;
+            QNetworkProxy proxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), downstream.socksPort);
+            proxy.setCapabilities(QNetworkProxy::TunnelingCapability | QNetworkProxy::HostNameLookupCapability);
+            manager.setProxy(proxy);
+            QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/cross-core").arg(targetServer.serverPort())));
+            request.setTransferTimeout(12000);
+            QNetworkReply* reply = manager.get(request);
+            QTRY_VERIFY_WITH_TIMEOUT(reply->isFinished(), 15000);
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QByteArray body = reply->readAll();
+            const QString networkError = reply->errorString();
+            reply->deleteLater();
+
+            downstreamProcess.terminate();
+            if (!downstreamProcess.waitForFinished(3000)) { downstreamProcess.kill(); downstreamProcess.waitForFinished(3000); }
+            upstreamProcess.terminate();
+            if (!upstreamProcess.waitForFinished(3000)) { upstreamProcess.kill(); upstreamProcess.waitForFinished(3000); }
+
+            QVERIFY2(status == 200, qPrintable(label + QStringLiteral(": HTTP through cross-core route failed: ") + networkError));
+            QCOMPARE(body, QByteArray("COREDECK_CROSS_CORE_OK"));
+            QVERIFY2(remoteSocks.destinations().contains(
+                QStringLiteral("127.0.0.1:%1").arg(targetServer.serverPort())),
+                qPrintable(label + QStringLiteral(": request did not traverse the upstream CoreDeck Instance.")));
+        }
     }
 
     void startsFourIndependentXrayInstances() {
