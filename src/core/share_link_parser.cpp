@@ -93,7 +93,10 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
             settings.insert(QStringLiteral("allowInsecure"), settings.take(QStringLiteral("insecure")).toString() == QStringLiteral("1"));
     } else if (protocol == QStringLiteral("shadowtls")) {
         bool versionOk = false;
-        const int version = settings.value(QStringLiteral("version"), QStringLiteral("3")).toString().toInt(&versionOk);
+        const QString versionText = query.queryItemValue(QStringLiteral("version")).isEmpty()
+            ? QStringLiteral("3")
+            : query.queryItemValue(QStringLiteral("version"));
+        const int version = versionText.toInt(&versionOk);
         if (!versionOk || version < 1 || version > 3)
             return failure(QStringLiteral("ShadowTLS version must be 1, 2, or 3."));
         settings.insert(QStringLiteral("version"), version);
