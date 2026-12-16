@@ -6,10 +6,10 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 
 - C++20 backend, Qt 6.4+ Quick/QML presentation (QML-only UI; no Qt Widgets dependency), CMake and SQLite persistence.
 - Multiple Instances with independent ports, Start/Stop/Restart and Start All/Stop All.
-- Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS and NaiveProxy), per-Profile server lists, direct-server JSON clipboard copy/paste, and standalone Profile archives. Routed servers and Proxy Chains use dependency-aware archives; Profile archives include all server dependencies, omit subscription sources, and import managed server entries as manual servers.
+- Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS, NaiveProxy and ShadowTLS), per-Profile server lists, direct-server JSON clipboard copy/paste, and standalone Profile archives. Routed servers and Proxy Chains use dependency-aware archives; Profile archives include all server dependencies, omit subscription sources, and import managed server entries as manual servers.
 - HTTP(S) subscription add/edit/remove, refresh, automatic interval refresh, and transactional server replacement.
 - Xray configuration generation, ordered Proxy Chain builder with dependency-safe import/export, DNS/routing JSON editor and validated raw JSON overrides. sing-box Hysteria2 includes validated port hopping ranges and hop intervals.
-- sing-box runtime adapter for Hysteria2, TUIC, AnyTLS, NaiveProxy and userspace WireGuard Endpoint, including ordered multi-hop chains. The installed sing-box binary performs a real `sing-box check` before launch; NaiveProxy availability depends on the selected sing-box build.
+- sing-box runtime adapter for Hysteria2, TUIC, AnyTLS, NaiveProxy, ShadowTLS, Shadowsocks, SSH and userspace WireGuard Endpoint, including ordered multi-hop chains. The installed sing-box binary performs a real `sing-box check` before launch; NaiveProxy availability depends on the selected sing-box build.
 - Protocol-specific Add > Server entries, including a manual WireGuard Endpoint editor. WireGuard runs in userspace mode and does not create a system-wide TUN interface.
 - Xray and sing-box executable discovery, portable-core lookup, environment overrides and a Core Manager to select/validate binaries or install the latest stable official release with SHA-256 verification, staging extraction, executable checks, Xray geoip/geosite data installation and rollback-safe replacement. Portable managed cores use relative discovery so moving the whole folder does not pin the installation to an old absolute path.
 - TCP endpoint reachability/latency checks. These are TCP connection timings, not ICMP ping.
@@ -29,13 +29,13 @@ Arch Linux dependencies:
 sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative patchelf
 # Optional: explicitly bundle a manually supplied Xray executable by adding
 # -DCOREDECK_XRAY_EXECUTABLE=/absolute/path/to/xray to the CMake configure command.
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCOREDECK_BUILD_PORTABLE=ON
+./scripts/build-limited.sh build/release
+ctest --test-dir build/release --output-on-failure
 ```
 
 **With the default COREDECK_BUILD_PORTABLE=ON, every normal CMake build assembles a runnable directory at**
-`build/dist/CoreDeck-Portable/`. Launch it with `./CoreDeck` on Linux.
+`build/release/dist/CoreDeck-Portable/`. Launch it with `./CoreDeck` on Linux.
 On Windows, launch `CoreDeck.cmd`. Core binaries are not bundled by default. Place `xray` and/or `sing-box` in the portable `cores/` directory, add them to PATH, or configure them through Tools > Core Manager. Environment overrides are `COREDECK_XRAY_PATH` and `COREDECK_SINGBOX_PATH`.
 
 Windows builds require Visual Studio 2022 C++ tools, CMake and Qt 6.4+ for MSVC. Use the Visual Studio 17 2022 x64 generator and build the Release configuration. The portable directory is assembled under build/dist/CoreDeck-Portable/.
