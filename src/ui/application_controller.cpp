@@ -3604,6 +3604,34 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         return;
     }
 
+    // Validate with the exact selected executable before opening a listener. This catches
+    // version-specific schema/protocol mismatches instead of treating JSON syntax as support.
+    QProcess validator;
+    validator.setProcessChannelMode(QProcess::MergedChannels);
+    validator.setWorkingDirectory(configDirectory->path());
+    validator.setProcessEnvironment(CoreProcess::buildProcessEnvironment(executablePath));
+    validator.start(executablePath, coreValidationArguments(instance.coreType, configPath));
+    if (!validator.waitForStarted(5000)) {
+        emit operationCompleted(false, QStringLiteral("Core configuration validator could not start: %1")
+            .arg(validator.errorString()));
+        return;
+    }
+    if (!validator.waitForFinished(15000)) {
+        validator.kill();
+        validator.waitForFinished(2000);
+        emit operationCompleted(false, QStringLiteral("Core configuration validation timed out after 15 seconds."));
+        return;
+    }
+    const QString validationOutput = QString::fromUtf8(validator.readAll()).trimmed();
+    if (validator.exitStatus() != QProcess::NormalExit || validator.exitCode() != 0) {
+        emit operationCompleted(false, QStringLiteral("%1 rejected this configuration: %2")
+            .arg(instance.coreType == CoreType::Xray ? QStringLiteral("Xray") : QStringLiteral("sing-box"),
+                 validationOutput.isEmpty()
+                    ? QStringLiteral("validator exited with code %1").arg(validator.exitCode())
+                    : validationOutput));
+        return;
+    }
+
     if (instance.coreType == CoreType::Xray) {
         static XrayAdapter adapter;
         arguments = adapter.argumentsForConfig(configPath);

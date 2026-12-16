@@ -1311,3 +1311,12 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Added a Server context-menu entry that opens a history popup showing test mode, result and UTC timestamp. It loads the newest 100 rows; repository query supports 1–500.
 - This is a read-only audit view. It does not change automatic ranking or routing.
 - Application version advanced to 0.1.25. CI verification is pending.
+
+
+## 2026-12-16 — Exact-core startup preflight and migration test correction (0.1.26)
+
+- Corrected the shared-database migration test to expect Profile schema version 7 (the Instance repository schema remains independently versioned).
+- Instance startup now writes its generated or custom config to a temporary file and asks the exact selected executable to validate it before starting the proxy listener: `xray run -test` or `sing-box check`.
+- Validation inherits the managed core process environment (including bundled library paths), runs from the config directory, and has a 15-second timeout. Unsupported schema fields or protocol versions are reported from the actual selected binary and startup is refused rather than silently degrading.
+- This provides reliable runtime version-specific rejection. It does not yet predict unsupported protocols in the editor before the user selects an Instance; that UI capability explanation remains.
+- Application version advanced to 0.1.26. CI verification is pending.

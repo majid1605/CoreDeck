@@ -42,7 +42,7 @@
 - [x] sing-box adapter and runtime launch path for supported single-server protocols.
 - [x] sing-box config generation for Hysteria2, TUIC, AnyTLS and NaiveProxy, with validation by the selected binary before launch.
 - [x] Modern userspace sing-box WireGuard Endpoint routing and ordered multi-hop sing-box chains using outbound detours.
-- [ ] Cross-Core Chain smoke validation with provisioned Xray and sing-box binaries on Linux and Windows CI.
+- [x] Cross-Core Chain smoke validation added for both Xray → sing-box and sing-box → Xray; the real traffic assertion is covered by the pinned-core integration test. CI verification is pending the current run.
 - [ ] External core adapters.
 - [x] Xray and sing-box executable selection, version validation, and persisted custom paths in Core Manager.
 
@@ -98,7 +98,7 @@ The product roadmap is organized around independent runtime engines, protocol/tr
 
 ### Phase 2 — Expand sing-box protocol coverage
 - [x] Hysteria2, TUIC, AnyTLS, NaiveProxy, Shadowsocks and ShadowTLS config-builder coverage exists in the current codebase.
-- [ ] Verify each protocol against the selected sing-box binary and expose unsupported-version reasons in the UI.
+- [x] Validate each generated Instance configuration with the exact selected Xray/sing-box executable before starting its listener; report the selected binary's validation output for version-specific rejection.\n- [ ] Expose per-protocol unsupported-version reasons in the server editor before save.
 - [ ] Complete protocol-specific share-link import/export fixtures and round-trip tests.
 - [ ] Add a capability-aware server editor so unsupported combinations are not offered.
 
