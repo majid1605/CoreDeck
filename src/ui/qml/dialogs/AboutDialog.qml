@@ -22,6 +22,7 @@ Popup {
         width: parent.width
         spacing: 10
         Text { text: "About CoreDeck"; font.pixelSize: 15; font.bold: true; color: Theme.primary }
+        Text { text: "Version " + Qt.application.version; font.pixelSize: 11; color: Theme.textMuted }
         Text { text: "Multi-Instance Proxy Manager for Linux & Windows"; font.pixelSize: 12; color: Theme.textMain }
         Text { text: "Cores: Xray-core (Primary) & sing-box + Extensible Core Slot"; font.pixelSize: 12; color: Theme.textMuted }
         RowLayout {
