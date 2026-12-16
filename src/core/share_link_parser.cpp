@@ -38,12 +38,15 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
         protocol = QStringLiteral("anytls");
     else if (scheme == QStringLiteral("tuic"))
         protocol = QStringLiteral("tuic");
+    else if (scheme == QStringLiteral("shadowtls"))
+        protocol = QStringLiteral("shadowtls");
     else if (scheme == QStringLiteral("socks5") || scheme == QStringLiteral("socks5h"))
         protocol = QStringLiteral("socks");
     if (protocol != QStringLiteral("vless") && protocol != QStringLiteral("trojan") &&
         protocol != QStringLiteral("socks") && protocol != QStringLiteral("http") &&
         protocol != QStringLiteral("hysteria2") && protocol != QStringLiteral("tuic") &&
-        protocol != QStringLiteral("anytls") && protocol != QStringLiteral("naive"))
+        protocol != QStringLiteral("anytls") && protocol != QStringLiteral("naive") &&
+        protocol != QStringLiteral("shadowtls"))
         return failure(QStringLiteral("Unsupported share-link scheme: %1").arg(scheme));
     if (!url.isValid() || url.host().isEmpty() || url.port(-1) < 1 || url.port(-1) > 65535)
         return failure(QStringLiteral("Share link must contain a valid host and port."));
@@ -83,6 +86,15 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
             settings.insert(QStringLiteral("obfsPassword"), settings.take(QStringLiteral("obfs-password")));
         if (settings.contains(QStringLiteral("obfs")))
             settings.insert(QStringLiteral("obfsType"), settings.take(QStringLiteral("obfs")));
+        if (settings.contains(QStringLiteral("insecure")))
+            settings.insert(QStringLiteral("allowInsecure"), settings.take(QStringLiteral("insecure")).toString() == QStringLiteral("1"));
+    } else if (protocol == QStringLiteral("shadowtls")) {
+        bool versionOk = false;
+        const int version = settings.value(QStringLiteral("version"), QStringLiteral("3")).toString().toInt(&versionOk);
+        if (!versionOk || version < 1 || version > 3)
+            return failure(QStringLiteral("ShadowTLS version must be 1, 2, or 3."));
+        settings.insert(QStringLiteral("version"), version);
+        settings.insert(QStringLiteral("password"), userInfo);
         if (settings.contains(QStringLiteral("insecure")))
             settings.insert(QStringLiteral("allowInsecure"), settings.take(QStringLiteral("insecure")).toString() == QStringLiteral("1"));
     } else if (protocol == QStringLiteral("anytls")) {
