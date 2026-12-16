@@ -127,6 +127,14 @@ private slots:
         QCOMPARE(settings.value(QStringLiteral("version")).toInt(), 1);
         QVERIFY(settings.value(QStringLiteral("password")).toString().isEmpty());
     }
+    void defaultsShadowTlsVersionToThree() {
+        ShareLinkParser parser;
+        const auto result = parser.parse(QStringLiteral("shadowtls://secret@st.example.net:443?sni=cdn.example.net#ShadowTLS"),
+                                         QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("version")).toInt(), 3);
+    }
     void rejectsInvalidShadowTlsVersion() {
         ShareLinkParser parser;
         const auto result = parser.parse(QStringLiteral("shadowtls://secret@st.example.net:443?version=9"),
