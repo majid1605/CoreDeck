@@ -104,6 +104,27 @@ private slots:
         QCOMPARE(settings.value(QStringLiteral("sni")).toString(), QStringLiteral("cdn.example.net"));
         QVERIFY(settings.value(QStringLiteral("allowInsecure")).toBool());
     }
+    void parsesShadowTlsShareLink() {
+        ShareLinkParser parser;
+        const auto result = parser.parse(QStringLiteral("shadowtls://secret-token@st.example.net:443?version=3&sni=cdn.example.net&insecure=1#ShadowTLS"),
+                                         QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        QCOMPARE(result.server->protocol, QStringLiteral("shadowtls"));
+        QCOMPARE(result.server->address, QStringLiteral("st.example.net"));
+        QCOMPARE(result.server->port, quint16(443));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("password")).toString(), QStringLiteral("secret-token"));
+        QCOMPARE(settings.value(QStringLiteral("version")).toInt(), 3);
+        QCOMPARE(settings.value(QStringLiteral("sni")).toString(), QStringLiteral("cdn.example.net"));
+        QVERIFY(settings.value(QStringLiteral("allowInsecure")).toBool());
+    }
+    void rejectsInvalidShadowTlsVersion() {
+        ShareLinkParser parser;
+        const auto result = parser.parse(QStringLiteral("shadowtls://secret@st.example.net:443?version=9"),
+                                         QUuid::createUuid());
+        QVERIFY(!result.server.has_value());
+        QVERIFY(result.error.contains(QStringLiteral("version")));
+    }
     void parsesNaiveProxyHttpsAndQuicLinks() {
         ShareLinkParser parser;
         const auto https = parser.parse(QStringLiteral("naive+https://user:pass@naive.example.net:443#Naive"),
