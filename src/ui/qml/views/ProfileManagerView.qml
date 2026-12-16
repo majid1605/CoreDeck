@@ -11,7 +11,41 @@ RowLayout {
     readonly property string pid: App.profilesData[App.openProfileId] ? App.openProfileId : (keys[0] || "")
     readonly property var prof: pid ? App.profilesData[pid] : null
     property int tab: 1
+    property int sortMode: 0
     readonly property var all: visible && prof ? prof.servers : []
+    function ranked(items) {
+        const copy = items.slice()
+        const success = value => value === "success" ? 1 : 0
+        const tie = (a, b) => String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id))
+        copy.sort((a, b) => {
+            if (sortMode === 1) {
+                const ar = success(a.realTestStatus), br = success(b.realTestStatus)
+                if (ar !== br) return br - ar
+                const at = success(a.tcpTestStatus), bt = success(b.tcpTestStatus)
+                if (at !== bt) return bt - at
+                const al = Number(a.realLatency), bl = Number(b.realLatency)
+                if (al >= 0 || bl >= 0) { if (al < 0) return 1; if (bl < 0) return -1; if (al !== bl) return al - bl }
+                const ac = Number(a.latency), bc = Number(b.latency)
+                if (ac >= 0 || bc >= 0) { if (ac < 0) return 1; if (bc < 0) return -1; if (ac !== bc) return ac - bc }
+                const as = Number(a.downloadSpeedMbps), bs = Number(b.downloadSpeedMbps)
+                if (as !== bs) return bs - as
+            } else if (sortMode === 2) {
+                const at = success(a.tcpTestStatus), bt = success(b.tcpTestStatus)
+                if (at !== bt) return bt - at
+                const al = Number(a.latency), bl = Number(b.latency)
+                if (al < 0 && bl >= 0) return 1
+                if (bl < 0 && al >= 0) return -1
+                if (al !== bl) return al - bl
+            } else if (sortMode === 3) {
+                const at = success(a.speedTestStatus), bt = success(b.speedTestStatus)
+                if (at !== bt) return bt - at
+                const as = Number(a.downloadSpeedMbps), bs = Number(b.downloadSpeedMbps)
+                if (as !== bs) return bs - as
+            }
+            return tie(a, b)
+        })
+        return copy
+    }
     readonly property var lists: [all.filter(s => s.favorite), all.filter(s => !s.favorite && !s.subId), all.filter(s => !s.favorite && s.subId)]
     readonly property var subs: { App.revision; return visible && pid ? coreDeck.getProfileSubscriptions(pid) : [] }
     function users(id) { return App.instancesData.filter(i => i.profileId === id).length }
@@ -91,6 +125,15 @@ RowLayout {
         }
         RowLayout {
             TextField { id: filter; Layout.fillWidth: true; placeholderText: "Filter name, IP, protocol…" }
+            ComboBox { Layout.preferredWidth: 170; model: ["Manual", "Best overall", "Lowest TCP", "Highest speed"]; currentIndex: view.sortMode; onActivated: view.sortMode = currentIndex }
+            ActionButton {
+                text: "Use Best"
+                enabled: App.getActiveInstance().profileId === view.pid && view.ranked(view.lists[view.tab].filter(s => s.enabled && s.protocol !== "chain" || s.enabled && s.hops.length > 0)).length > 0
+                onClicked: {
+                    const candidates = view.ranked(view.lists[view.tab].filter(s => s.enabled))
+                    if (candidates.length > 0) App.selectServer(view.pid, candidates[0].id)
+                }
+            }
             Text { text: App.progress; color: Theme.warning }
             ActionButton { text: "Ping All"; variant: "success"; onClicked: coreDeck.testAllServerLatenciesFromUi(view.pid) }
             ActionButton { text: "Real All"; onClicked: coreDeck.testAllServerTunnelsFromUi(view.pid) }
@@ -101,11 +144,11 @@ RowLayout {
         ServerTableCard {
             profileKey: view.pid
             selectedServerId: App.getActiveInstance().activeServerId
-            serversList: view.lists[view.tab].filter(s => {
+            serversList: view.ranked(view.lists[view.tab].filter(s => {
                 const local = (s.name + s.proto + s.addr).toLowerCase().indexOf(filter.text.toLowerCase()) >= 0
                 const global = !App.globalSearchText || (s.name + s.proto + s.addr).toLowerCase().indexOf(App.globalSearchText.toLowerCase()) >= 0
                 return local && global
-            })
+            }))
         }
     }
 }
