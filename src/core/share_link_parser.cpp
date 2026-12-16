@@ -55,7 +55,11 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
     const QString userInfo = QUrl::fromPercentEncoding(url.userInfo(QUrl::FullyEncoded).toUtf8());
     const QString userName = QUrl::fromPercentEncoding(url.userName(QUrl::FullyEncoded).toUtf8());
     const QString password = QUrl::fromPercentEncoding(url.password(QUrl::FullyEncoded).toUtf8());
-    if (userInfo.isEmpty() && protocol != QStringLiteral("naive"))
+    const QUrlQuery query(url);
+    bool shadowVersionOk = false;
+    const int shadowVersion = query.queryItemValue(QStringLiteral("version")).toInt(&shadowVersionOk);
+    if (userInfo.isEmpty() && protocol != QStringLiteral("naive") &&
+        !(protocol == QStringLiteral("shadowtls") && shadowVersionOk && shadowVersion == 1))
         return failure(QStringLiteral("Share link is missing its user ID or password."));
     if (protocol == QStringLiteral("naive") && userName.isEmpty())
         return failure(QStringLiteral("NaiveProxy links must include username and password."));
@@ -67,7 +71,6 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
     server.name = url.fragment(QUrl::FullyDecoded);
     if (server.name.isEmpty()) server.name = server.address + QLatin1Char(':') + QString::number(server.port);
     QJsonObject settings;
-    const QUrlQuery query(url);
     for (const auto& pair : query.queryItems(QUrl::FullyDecoded))
         settings.insert(pair.first, pair.second);
     if (protocol == QStringLiteral("tuic")) {
