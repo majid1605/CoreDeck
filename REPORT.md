@@ -1293,3 +1293,13 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 
 - The new Tor bridge persistence regression test initially failed Linux and Windows compilation because QJsonArray was only forward-declared through QJsonDocument/QJsonObject headers.
 - Added the explicit QJsonArray include; this is a test-only compile fix. CI rerun required.
+
+
+## 2026-12-16 — Append-only connection test history (0.1.24)
+
+- Added Profile schema migration 7 and an append-only `server_test_history` table with an index for newest-first per-Server history.
+- Every TCP, real-tunnel and speed test now writes its immutable history row and updates the existing latest-result summary in the same SQLite transaction. A failed write cannot leave the summary and history inconsistent.
+- Retention is bounded to the newest 500 records per Server; deleting a Server cascades its history.
+- Added repository API to retrieve the latest N records (1–500) and extended persistence tests to verify all three modes, repeated tests and latest-summary behavior after reopening the database.
+- UI history presentation and ranking/parallel scheduling remain outstanding; this commit does not claim them complete.
+- Application version advanced to 0.1.24. CI verification is pending.
