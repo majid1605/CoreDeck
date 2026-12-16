@@ -1303,3 +1303,11 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Added repository API to retrieve the latest N records (1–500) and extended persistence tests to verify all three modes, repeated tests and latest-summary behavior after reopening the database.
 - UI history presentation and ranking/parallel scheduling remain outstanding; this commit does not claim them complete.
 - Application version advanced to 0.1.24. CI verification is pending.
+
+
+## 2026-12-16 — Server test history UI (0.1.25)
+
+- Exposed the persistent test-history query to QML through a bounded controller API.
+- Added a Server context-menu entry that opens a history popup showing test mode, result and UTC timestamp. It loads the newest 100 rows; repository query supports 1–500.
+- This is a read-only audit view. It does not change automatic ranking or routing.
+- Application version advanced to 0.1.25. CI verification is pending.
