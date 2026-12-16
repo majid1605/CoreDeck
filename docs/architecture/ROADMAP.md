@@ -105,8 +105,8 @@ The product roadmap is organized around independent runtime engines, protocol/tr
 ### Phase 3 — Connection Intelligence
 - [ ] Independent TCP, tunnel verification, and speed measurements with distinct result types.
 - [ ] Bounded parallel testing with cancellation and per-host concurrency limits.
-- [ ] Persisted test history with timestamps, measurement method, errors, and core version.
-- [ ] Deterministic ranking and opt-in automatic route selection.
+- [x] Persisted per-Server TCP/real/speed test history with timestamps, status, metric and result; newest-first query with 500-row retention. Core version is not yet attached to individual rows.
+- [x] Deterministic, opt-in best-overall / lowest-TCP / highest-speed ranking in Profile Manager; explicit Use Best action only changes the active Instance when it belongs to the displayed Profile.
 
 ### Phase 4 — Advanced network management
 - [ ] AmneziaWG integration assessment and supported-core decision.
