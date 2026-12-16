@@ -1328,3 +1328,9 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Kept strict checks for a non-empty outbound array, object/type validity, unique outbound tags, valid optional section shapes, and route.final references.
 - Added regression coverage for direct-final configs, omitted optional sections, preserved future top-level fields, and dangling route.final rejection.
 - Application version advanced to 0.1.28. CI verification is pending.
+
+
+## 2026-12-16 — Explicit Qt container dependency (0.1.29)
+
+- Added the direct Qt `QSet` include used by sing-box outbound/endpoint tag validation; no reliance on transitive includes.
+- Application version advanced to 0.1.29. CI verification is pending.

@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QSettings>
+#include <QSet>
 #include <QStandardPaths>
 namespace coredeck {
 CoreType SingBoxAdapter::type() const noexcept { return CoreType::SingBox; }
