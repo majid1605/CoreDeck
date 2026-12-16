@@ -36,6 +36,8 @@ bool ProfileRepository::initializeSchema(){
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_servers_profile_order ON servers(profile_id,sort_order)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS server_test_results (server_id TEXT NOT NULL,mode TEXT NOT NULL,status TEXT NOT NULL,result TEXT NOT NULL,metric REAL NOT NULL DEFAULT -1,tested_at_utc TEXT NOT NULL,PRIMARY KEY(server_id,mode),FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE)"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_server_test_results_recent ON server_test_results(server_id,tested_at_utc DESC)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS server_test_history (id INTEGER PRIMARY KEY AUTOINCREMENT,server_id TEXT NOT NULL,mode TEXT NOT NULL,status TEXT NOT NULL,result TEXT NOT NULL,metric REAL NOT NULL DEFAULT -1,tested_at_utc TEXT NOT NULL,FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_server_test_history_recent ON server_test_history(server_id,tested_at_utc DESC,id DESC)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS subscriptions (id TEXT PRIMARY KEY NOT NULL,profile_id TEXT NOT NULL,name TEXT NOT NULL,url TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,update_interval_minutes INTEGER NOT NULL DEFAULT 360 CHECK(update_interval_minutes BETWEEN 5 AND 10080),last_updated_utc TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(profile_id) REFERENCES profiles(id) ON DELETE CASCADE)"),
         QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_profile_url ON subscriptions(profile_id,url)")
     };
@@ -81,6 +83,10 @@ bool ProfileRepository::initializeSchema(){
     query.prepare(QStringLiteral("INSERT OR IGNORE INTO profile_schema_migrations(version,name) VALUES(6,:name)"));
     query.bindValue(QStringLiteral(":name"),QStringLiteral("allow_duplicate_server_names"));
     if(!query.exec()){lastError_=query.lastError().text();return false;}
+
+    query.prepare(QStringLiteral("INSERT OR IGNORE INTO profile_schema_migrations(version,name) VALUES(7,:name)"));
+    query.bindValue(QStringLiteral(":name"),QStringLiteral("append_only_server_test_history"));
+    if(!query.exec()){lastError_=query.lastError().text();return false;}
     query.finish();
     if(!database_.commit()){lastError_=database_.lastError().text();return false;}
     transaction.committed=true;
@@ -105,11 +111,59 @@ bool ProfileRepository::setFavorite(const QUuid& serverId,bool favorite){
 }
 bool ProfileRepository::saveServerTestResult(const QUuid& serverId,const QString& mode,bool success,const QString& result,double metric){
     const QString normalizedMode=mode.trimmed().toLower();
-    if(serverId.isNull()||(normalizedMode!=QStringLiteral("tcp")&&normalizedMode!=QStringLiteral("real")&&normalizedMode!=QStringLiteral("speed"))){lastError_=QStringLiteral("Invalid server test result identity or mode.");return false;}
-    QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO server_test_results(server_id,mode,status,result,metric,tested_at_utc) VALUES(:server,:mode,:status,:result,:metric,:tested) ON CONFLICT(server_id,mode) DO UPDATE SET status=excluded.status,result=excluded.result,metric=excluded.metric,tested_at_utc=excluded.tested_at_utc"));
-    q.bindValue(QStringLiteral(":server"),serverId.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":mode"),normalizedMode);q.bindValue(QStringLiteral(":status"),success?QStringLiteral("success"):QStringLiteral("failed"));q.bindValue(QStringLiteral(":result"),result);q.bindValue(QStringLiteral(":metric"),metric);q.bindValue(QStringLiteral(":tested"),QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
-    if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
+    if(serverId.isNull()||(normalizedMode!=QStringLiteral("tcp")&&normalizedMode!=QStringLiteral("real")&&normalizedMode!=QStringLiteral("speed"))){
+        lastError_=QStringLiteral("Invalid server test result identity or mode.");return false;
+    }
+    if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
+    const QString timestamp=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    const QString status=success?QStringLiteral("success"):QStringLiteral("failed");
+    QSqlQuery history(database_);
+    history.prepare(QStringLiteral("INSERT INTO server_test_history(server_id,mode,status,result,metric,tested_at_utc) VALUES(:server,:mode,:status,:result,:metric,:tested)"));
+    history.bindValue(QStringLiteral(":server"),serverId.toString(QUuid::WithoutBraces));
+    history.bindValue(QStringLiteral(":mode"),normalizedMode);
+    history.bindValue(QStringLiteral(":status"),status);
+    history.bindValue(QStringLiteral(":result"),result);
+    history.bindValue(QStringLiteral(":metric"),metric);
+    history.bindValue(QStringLiteral(":tested"),timestamp);
+    if(!history.exec()){lastError_=history.lastError().text();database_.rollback();return false;}
+    QSqlQuery latest(database_);
+    latest.prepare(QStringLiteral("INSERT INTO server_test_results(server_id,mode,status,result,metric,tested_at_utc) VALUES(:server,:mode,:status,:result,:metric,:tested) ON CONFLICT(server_id,mode) DO UPDATE SET status=excluded.status,result=excluded.result,metric=excluded.metric,tested_at_utc=excluded.tested_at_utc"));
+    latest.bindValue(QStringLiteral(":server"),serverId.toString(QUuid::WithoutBraces));
+    latest.bindValue(QStringLiteral(":mode"),normalizedMode);
+    latest.bindValue(QStringLiteral(":status"),status);
+    latest.bindValue(QStringLiteral(":result"),result);
+    latest.bindValue(QStringLiteral(":metric"),metric);
+    latest.bindValue(QStringLiteral(":tested"),timestamp);
+    if(!latest.exec()){lastError_=latest.lastError().text();database_.rollback();return false;}
+    QSqlQuery prune(database_);
+    prune.prepare(QStringLiteral("DELETE FROM server_test_history WHERE server_id=:server AND id NOT IN (SELECT id FROM server_test_history WHERE server_id=:server ORDER BY tested_at_utc DESC,id DESC LIMIT 500)"));
+    prune.bindValue(QStringLiteral(":server"),serverId.toString(QUuid::WithoutBraces));
+    if(!prune.exec()){lastError_=prune.lastError().text();database_.rollback();return false;}
+    if(!database_.commit()){lastError_=database_.lastError().text();database_.rollback();return false;}
+    lastError_.clear();return true;
 }
+QList<ServerTestHistory> ProfileRepository::serverTestHistory(const QUuid& serverId,int limit)const{
+    QList<ServerTestHistory> result;
+    if(serverId.isNull()||limit<1||limit>500){lastError_=QStringLiteral("Test history requires a valid Server ID and a limit between 1 and 500.");return result;}
+    QSqlQuery query(database_);
+    query.prepare(QStringLiteral("SELECT id,server_id,mode,status,result,metric,tested_at_utc FROM server_test_history WHERE server_id=:server ORDER BY tested_at_utc DESC,id DESC LIMIT :limit"));
+    query.bindValue(QStringLiteral(":server"),serverId.toString(QUuid::WithoutBraces));
+    query.bindValue(QStringLiteral(":limit"),limit);
+    if(!query.exec()){lastError_=query.lastError().text();return result;}
+    while(query.next()){
+        ServerTestHistory item;
+        item.id=query.value(0).toLongLong();
+        item.serverId=QUuid(query.value(1).toString());
+        item.mode=query.value(2).toString();
+        item.status=query.value(3).toString();
+        item.result=query.value(4).toString();
+        item.metric=query.value(5).toDouble();
+        item.testedAtUtc=query.value(6).toString();
+        result.append(item);
+    }
+    lastError_.clear();return result;
+}
+
 QList<Subscription> ProfileRepository::subscriptions(const QUuid& profileId)const{
     QList<Subscription> result;QSqlQuery q(database_);q.prepare(QStringLiteral("SELECT id,profile_id,name,url,enabled,update_interval_minutes,last_updated_utc FROM subscriptions WHERE profile_id=:profile ORDER BY name COLLATE NOCASE"));
     q.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));if(!q.exec()){lastError_=q.lastError().text();return result;}
