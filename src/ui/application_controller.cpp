@@ -5,6 +5,7 @@
 #include "application/instance_dependency_graph.h"
 #include "core/chain_server_resolver.h"
 #include "core/core_release_manager.h"
+#include "core/core_capability_registry.h"
 #include "core/core_validation_command.h"
 #include "core/share_link_parser.h"
 #include "core/singbox_adapter.h"
@@ -455,6 +456,20 @@ ApplicationController::~ApplicationController() {
         reply->deleteLater();
     }
     trafficReplies_.clear();
+}
+
+QStringList ApplicationController::supportedServerProtocolsFromUi() const
+{
+    QStringList protocols;
+    for (const auto& capability : CoreCapabilityRegistry::all()) {
+        if (capability.runtimeService || !capability.capabilitiesKnown)
+            continue;
+        for (const auto& protocol : capability.protocols) {
+            if (!protocols.contains(protocol))
+                protocols.append(protocol);
+        }
+    }
+    return protocols;
 }
 
 QVariantList ApplicationController::instances() const {
