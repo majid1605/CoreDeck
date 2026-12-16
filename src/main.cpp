@@ -20,7 +20,7 @@ int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     qInfo() << "QGuiApplication created";
     QCoreApplication::setApplicationName(QStringLiteral("CoreDeck"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.17"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.18"));
     QCoreApplication::setOrganizationName(QStringLiteral("CoreDeck"));
     coredeck::StoragePaths::configureSettings();
     qDebug() << "StoragePaths configured";
