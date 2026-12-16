@@ -1278,3 +1278,12 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - The integration test exercises CoreDeck's `coreDeckInstanceId` dependency reference, dependency collection, SOCKS endpoint materialization, both real core processes, and an HTTP request sent through the downstream SOCKS inbound. The request must be observed by the upstream SOCKS relay; a direct fallback cannot satisfy the assertion.
 - Both pinned binaries are already provisioned by Linux and Windows CI. The test is registered through the existing `xray_multi_instance_smoke` CTest target and will skip explicitly only when one of the two executable paths is absent.
 - Application version advanced to 0.1.22. Verification is pending the latest Linux/Windows and portable CI runs; no local runtime test is claimed.
+
+
+## 2026-12-16 — Tor bridge scan persistence regression coverage (0.1.23)
+
+- Added a repository regression test for durable Tor bridge candidate storage, per-bridge tested/reachable state, measured latency and method, scan history, and preservation of unknown future option keys.
+- Source audit confirms transport filtering and multi-select are implemented in the Tor Bridge Scanner view, with bounded asynchronous probes and cancellation in the scanner worker.
+- Tor's Connected state is gated by a successful request through its own SOCKS listener to the Tor Project check endpoint and a valid `IsTor=true` response; a 100% bootstrap log alone is insufficient.
+- The CI test can verify persistence and logic, but cannot prove a live bridge works on the user's network. That final network acceptance remains explicitly unverified.
+- Application version advanced to 0.1.23. CI verification is pending.
