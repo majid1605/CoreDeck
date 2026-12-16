@@ -1320,3 +1320,11 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Validation inherits the managed core process environment (including bundled library paths), runs from the config directory, and has a 15-second timeout. Unsupported schema fields or protocol versions are reported from the actual selected binary and startup is refused rather than silently degrading.
 - This provides reliable runtime version-specific rejection. It does not yet predict unsupported protocols in the editor before the user selects an Instance; that UI capability explanation remains.
 - Application version advanced to 0.1.26. CI verification is pending.
+
+
+## 2026-12-16 — Sing-box import validation compatibility (0.1.28)
+
+- Relaxed sing-box structural validation to accept valid configurations that omit optional `inbounds` or `route` sections and that use any defined outbound/endpoint as `route.final` (including `direct`).
+- Kept strict checks for a non-empty outbound array, object/type validity, unique outbound tags, valid optional section shapes, and route.final references.
+- Added regression coverage for direct-final configs, omitted optional sections, preserved future top-level fields, and dangling route.final rejection.
+- Application version advanced to 0.1.28. CI verification is pending.

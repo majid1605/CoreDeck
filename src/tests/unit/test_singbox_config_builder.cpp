@@ -162,10 +162,13 @@ private slots:
         QVERIFY(!SingBoxConfigBuilder().build(instance,server).ok);
     }
 
-    void validatesRequiredInboundAndProxyRoute() {
-        const QByteArray valid=R"({"inbounds":[{"type":"socks"}],"outbounds":[{"type":"hysteria2","tag":"proxy"}],"route":{"final":"proxy"}})";
-        QVERIFY(SingBoxAdapter().validateConfig(valid).valid);
+    void validatesRequiredOutboundAndOptionalSections() {
+        const QByteArray generated=R"({"inbounds":[{"type":"socks"}],"outbounds":[{"type":"hysteria2","tag":"proxy"}],"route":{"final":"proxy"}})";
+        QVERIFY(SingBoxAdapter().validateConfig(generated).valid);
+        QVERIFY(SingBoxAdapter().validateConfig(R"({"outbounds":[{"type":"direct","tag":"direct"}]})").valid);
+        QVERIFY(SingBoxAdapter().validateConfig(R"({"inbounds":[{"type":"socks"}],"outbounds":[{"type":"direct","tag":"direct"}],"route":{"final":"direct"},"future_option":{"keep":true}})").valid);
         QVERIFY(!SingBoxAdapter().validateConfig(R"({"inbounds":[],"outbounds":[]})").valid);
+        QVERIFY(!SingBoxAdapter().validateConfig(R"({"outbounds":[{"type":"direct","tag":"direct"}],"route":{"final":"missing"}})").valid);
     }
 };
 QTEST_GUILESS_MAIN(SingBoxConfigBuilderTests)

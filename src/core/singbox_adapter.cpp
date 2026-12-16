@@ -28,34 +28,48 @@ ConfigValidationResult SingBoxAdapter::validateConfig(const QByteArray& json) co
     if(!document.isObject()) return {false,QStringLiteral("sing-box configuration root must be an object.")};
     const auto root=document.object();
     const auto inbounds=root.value(QStringLiteral("inbounds"));
+    if(!inbounds.isUndefined()&&!inbounds.isArray())
+        return {false,QStringLiteral("If present, sing-box inbounds must be an array.")};
     const auto outbounds=root.value(QStringLiteral("outbounds"));
-    if(!inbounds.isArray()||inbounds.toArray().isEmpty())
-        return {false,QStringLiteral("sing-box configuration requires at least one inbound.")};
     if(!outbounds.isArray()||outbounds.toArray().isEmpty())
         return {false,QStringLiteral("sing-box configuration requires at least one outbound.")};
-    bool proxyFound=false;
+    QSet<QString> outboundTags;
     for(const auto& item:outbounds.toArray()) {
         if(!item.isObject()) return {false,QStringLiteral("Every sing-box outbound must be an object.")};
         const auto outbound=item.toObject();
-        if(outbound.value(QStringLiteral("tag")).toString()==QStringLiteral("proxy")) {
-            proxyFound=true;
-            if(outbound.value(QStringLiteral("type")).toString().isEmpty())
-                return {false,QStringLiteral("The proxy outbound is missing its type.")};
+        if(outbound.value(QStringLiteral("type")).toString().isEmpty())
+            return {false,QStringLiteral("Every sing-box outbound must have a type.")};
+        const QString tag=outbound.value(QStringLiteral("tag")).toString();
+        if(!tag.isEmpty()) {
+            if(outboundTags.contains(tag))
+                return {false,QStringLiteral("sing-box outbound tags must be unique: %1").arg(tag)};
+            outboundTags.insert(tag);
         }
+    }
+    const auto endpoints=root.value(QStringLiteral("endpoints"));
+    QSet<QString> endpointTags;
+    if(!endpoints.isUndefined()&&!endpoints.isArray())
+        return {false,QStringLiteral("If present, sing-box endpoints must be an array.")};
+    for(const auto& item:endpoints.toArray()) {
+        if(!item.isObject()) return {false,QStringLiteral("Every sing-box endpoint must be an object.")};
+        const auto endpoint=item.toObject();
+        const QString tag=endpoint.value(QStringLiteral("tag")).toString();
+        if(!tag.isEmpty()) endpointTags.insert(tag);
     }
     const auto route=root.value(QStringLiteral("route"));
-    if(!route.isObject())return {false,QStringLiteral("sing-box configuration requires a route object.")};
-    const QString finalTag=route.toObject().value(QStringLiteral("final")).toString();
-    if(finalTag==QStringLiteral("proxy")&&proxyFound)return {true,{}};
-    const auto endpoints=root.value(QStringLiteral("endpoints"));
-    if(endpoints.isArray()){
-        for(const auto& item:endpoints.toArray()){
-            if(item.isObject()&&item.toObject().value(QStringLiteral("tag")).toString()==finalTag&&
-               !item.toObject().value(QStringLiteral("type")).toString().isEmpty())return {true,{}};
-        }
+    if(!route.isUndefined()&&!route.isObject())
+        return {false,QStringLiteral("If present, sing-box route must be an object.")};
+    if(route.isObject()) {
+        const auto routeObject=route.toObject();
+        if(routeObject.contains(QStringLiteral("rules"))&&!routeObject.value(QStringLiteral("rules")).isArray())
+            return {false,QStringLiteral("sing-box route.rules must be an array.")};
+        const QString finalTag=routeObject.value(QStringLiteral("final")).toString();
+        if(!finalTag.isEmpty()&&!outboundTags.contains(finalTag)&&!endpointTags.contains(finalTag))
+            return {false,QStringLiteral("sing-box route.final references an unknown outbound or endpoint: %1").arg(finalTag)};
     }
-    return {false,QStringLiteral("sing-box route.final must point to a configured proxy outbound or endpoint.")};
+    return {true,{}};
 }
+
 QString SingBoxAdapter::findExecutable(const QString& applicationDirectory) const {
     const QString overridePath=QProcessEnvironment::systemEnvironment().value(QStringLiteral("COREDECK_SINGBOX_PATH")).trimmed();
     if(!overridePath.isEmpty()&&QFileInfo(overridePath).isFile()) return QFileInfo(overridePath).absoluteFilePath();
