@@ -20,7 +20,7 @@ Popup {
     property var values: ({})
     readonly property var instanceTargetModel: [{ id: "", label: "External SOCKS endpoint" }].concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort }))).concat(App.torServiceData.enabled ? [{ id: App.torServiceData.id, label: "Tor Service · 127.0.0.1:" + App.torServiceData.socksPort }] : [])
     readonly property bool isNew: serverId === ""
-    readonly property var protocols: ["vless","vmess","trojan","shadowsocks","hysteria2","tuic","anytls","naive","socks","http","wireguard","ssh","shadowtls","chain"]
+    readonly property var protocols: coreDeck.supportedServerProtocolsFromUi().concat(["chain"])
     function openNew(profId) {
         profileId = profId; serverId = ""; values = {}; data_ = { protocol: "vless", settings: {} }
         name.text = ""; addr.text = ""; port.text = "443"; link.text = ""; error.text = ""; proto.currentIndex = 0
@@ -41,7 +41,7 @@ Popup {
         http: [["user","Username"],["password","Password"]],
         wireguard: [["privateKey","Private key"],["peerPublicKey","Peer public key"],["preSharedKey","Pre-shared key"],["localAddress","Local addresses (comma)"],["allowedIPs","Allowed IPs"],["reserved","Reserved (3 bytes)"],["mtu","MTU"],["keepalive","Keepalive (s)"]],
         ssh: [["user","User"],["password","Password"],["privateKeyPath","Private key file"]],
-        shadowtls: [["password","ShadowTLS password"],["sni","SNI"],["ssMethod","Shadowsocks method"],["ssPassword","Shadowsocks password"]]
+        shadowtls: [["version","Version (1–3)"],["password","ShadowTLS password"],["sni","SNI"],["allowInsecure","Allow insecure (0/1)"]]
     })
     // Unknown protocols still expose every stored key.
     readonly property var fields: schema[String(data_.protocol).toLowerCase()] || Object.keys(data_.settings).map(k => [k, k])
