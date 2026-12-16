@@ -1,4 +1,5 @@
 #include "core/singbox_config_builder.h"
+#include "domain/profile.h"
 
 #include <QDir>
 #include <QFile>
