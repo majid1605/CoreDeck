@@ -94,7 +94,7 @@ The product roadmap is organized around independent runtime engines, protocol/tr
 - [x] Verify sing-box config generation against pinned sing-box 1.13.0 and 1.14.9 releases on Linux and Windows; expose remaining version-specific capability limits in the editor as a follow-up.
 - [ ] Complete Tor bridge scan persistence, transport filtering, multi-select, and real bootstrap validation.
 - [x] Preserve Profile DNS and routing JSON (including unknown fields) in version-1 Profile archives; preserve complete per-Server settings and remap Profile-owned Chain/Dial-through IDs on import. Xray raw outbound round-trip is retained.\n- [ ] Add dedicated sing-box JSON import/export and round-trip support; current CoreDeck Profile archives preserve sing-box server settings but are not a native sing-box config importer/exporter.
-- [ ] Add cross-core chain smoke tests with real Xray and sing-box binaries.
+- [ ] Add cross-core chain smoke tests with real Xray and sing-box binaries (bidirectional Xray → sing-box and sing-box → Xray SOCKS traffic test added; awaiting CI verification).
 
 ### Phase 2 — Expand sing-box protocol coverage
 - [x] Hysteria2, TUIC, AnyTLS, NaiveProxy, Shadowsocks and ShadowTLS config-builder coverage exists in the current codebase.
