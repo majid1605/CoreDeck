@@ -113,10 +113,8 @@ Popup {
                             port.text = String(target.socksPort)
                         } else {
                             delete next.coreDeckInstanceId
-                            if (next.externalAddress !== undefined)
-                                addr.text = String(next.externalAddress)
-                            if (next.externalPort !== undefined)
-                                port.text = String(next.externalPort)
+                            addr.text = next.externalAddress !== undefined ? String(next.externalAddress) : ""
+                            port.text = next.externalPort !== undefined ? String(next.externalPort) : ""
                             delete next.externalAddress
                             delete next.externalPort
                         }
