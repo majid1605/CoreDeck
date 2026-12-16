@@ -80,6 +80,72 @@ void ApplicationControllerImportTests::createsInstancesWithAutomaticPortsAndRetu
         QVERIFY(!operationSpy.last().at(0).toBool());
 }
 
+void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelectedProfile() {
+        coredeck::ApplicationController controller;
+        QTest::qWait(100);
+
+        const auto createProfile = [&controller]() {
+            controller.addProfile();
+            QCoreApplication::processEvents();
+            const auto values = controller.profiles();
+            return values.isEmpty() ? QString() : values.last().toMap()
+                .value(QStringLiteral("id")).toString();
+        };
+        const QString sourceProfileId = createProfile();
+        const QString targetProfileId = createProfile();
+        QVERIFY(!sourceProfileId.isEmpty());
+        QVERIFY(!targetProfileId.isEmpty());
+        QVERIFY(sourceProfileId != targetProfileId);
+
+        const QString config = QStringLiteral(R"({
+            "outbounds": [{
+                "tag": "proxy",
+                "protocol": "vless",
+                "settings": {"vnext": [{
+                    "address": "server.example.net",
+                    "port": 443,
+                    "users": [{"id": "11111111-1111-4111-8111-111111111111", "encryption": "none"}]
+                }]}
+            }]
+        })");
+        QSignalSpy importSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        controller.importXrayConfig(sourceProfileId, config);
+        QVERIFY(!importSpy.isEmpty());
+        QVERIFY2(importSpy.last().at(0).toBool(), qPrintable(importSpy.last().at(1).toString()));
+
+        const auto sourceServers = controller.getProfileServersFromUi(sourceProfileId);
+        QVERIFY(!sourceServers.isEmpty());
+        const QString serverId = sourceServers.first().toMap()
+            .value(QStringLiteral("id")).toString();
+        QVERIFY(!serverId.isEmpty());
+
+        const int before = controller.instances().size();
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        const QString rejected = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Cross-profile assignment"), QStringLiteral("xray"),
+            0, 0, targetProfileId, serverId, 1, false);
+        QVERIFY(rejected.isEmpty());
+        QCOMPARE(controller.instances().size(), before);
+        QVERIFY(!operationSpy.isEmpty());
+        QVERIFY(!operationSpy.last().at(0).toBool());
+        QVERIFY(operationSpy.last().at(1).toString().contains(
+            QStringLiteral("does not belong to the assigned Profile")));
+
+        const QString malformed = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Malformed server assignment"), QStringLiteral("xray"),
+            0, 0, sourceProfileId, QStringLiteral("not-a-uuid"), 1, false);
+        QVERIFY(malformed.isEmpty());
+        QCOMPARE(controller.instances().size(), before);
+
+        const QString valid = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Valid server assignment"), QStringLiteral("xray"),
+            0, 0, sourceProfileId, serverId, 1, false);
+        QVERIFY(!valid.isEmpty());
+        const auto details = controller.getInstanceDetailsFromUi(valid);
+        QCOMPARE(details.value(QStringLiteral("serverId")).toString(), serverId);
+        QCOMPARE(details.value(QStringLiteral("profileId")).toString(), sourceProfileId);
+    }
+
 void ApplicationControllerImportTests::fetchesConcurrentRequestsThroughTheirOwnSocks5Instances() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);

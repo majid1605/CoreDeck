@@ -793,6 +793,31 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
         applyProfileNetworkDefaults(instance, *profile);
     }
 
+    // A selected Server is meaningful only inside the Instance's assigned
+    // Profile. Reject stale, malformed, or cross-Profile IDs instead of
+    // silently creating an Instance with no route (or a route from another
+    // workspace).
+    if (!serverId.trimmed().isEmpty()) {
+        const QUuid serverUuid(serverId);
+        if (serverUuid.isNull()) {
+            emit operationCompleted(false, QStringLiteral("Invalid Server identifier"));
+            return {};
+        }
+        if (requestedProfileId.isNull()) {
+            emit operationCompleted(false, QStringLiteral("A Profile must be selected when assigning a Server"));
+            return {};
+        }
+        const auto profileServers = profileRepository_->servers(requestedProfileId);
+        const auto selectedServer = std::find_if(profileServers.cbegin(), profileServers.cend(),
+            [&](const Server& item) { return item.id == serverUuid; });
+        if (selectedServer == profileServers.cend()) {
+            emit operationCompleted(false, QStringLiteral("Selected Server does not belong to the assigned Profile"));
+            return {};
+        }
+        instance.serverId = serverUuid;
+        instance.chainServerIds.clear();
+    }
+
     // Validate and reserve ports
     const bool automaticPorts = socksPort <= 0 && httpPort <= 0;
     if (!automaticPorts && (socksPort <= 0 || httpPort <= 0 || socksPort > 45535
@@ -828,27 +853,6 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
         instance.logLevel = LogLevel::Info;
     
     instance.autoStart = autoStart;
-    
-    // Set server or chain if provided
-    if (!serverId.isEmpty()) {
-        const QUuid serverUuid(serverId);
-        if (!serverUuid.isNull()) {
-            // Check if the server is a chain
-            const auto profiles = profileRepository_->profiles();
-            for (const auto& profile : profiles) {
-                const auto servers = profileRepository_->servers(profile.id);
-                const auto server = std::find_if(servers.cbegin(), servers.cend(),
-                    [&](const Server& item) { return item.id == serverUuid; });
-                if (server != servers.cend()) {
-                    // Persist the selected Server/Chain ID only. The Chain's
-                    // current ordered Hop IDs remain owned by its Profile record.
-                    instance.serverId = serverUuid;
-                    instance.chainServerIds.clear();
-                    break;
-                }
-            }
-        }
-    }
     
     if (saveManagedInstance(instance)) {
         instanceRegistry_->add(instance);
