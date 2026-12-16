@@ -105,3 +105,7 @@ add_test(NAME xray_multi_instance_smoke COMMAND test_xray_multi_instance_smoke)
 qt_add_executable(test_singbox_real_core_validation integration/test_singbox_real_core_validation.cpp)
 target_link_libraries(test_singbox_real_core_validation PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME singbox_real_core_validation COMMAND test_singbox_real_core_validation)
+
+qt_add_executable(test_xray_real_core_validation integration/test_xray_real_core_validation.cpp)
+target_link_libraries(test_xray_real_core_validation PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME xray_real_core_validation COMMAND test_xray_real_core_validation)
