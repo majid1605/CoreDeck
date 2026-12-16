@@ -36,7 +36,7 @@ CoreCapability singBox()
          QStringLiteral("shadowtls"), QStringLiteral("naive"), QStringLiteral("wireguard"),
          QStringLiteral("ssh")},
         {QStringLiteral("tcp"), QStringLiteral("ws"), QStringLiteral("grpc"),
-         QStringLiteral("http"), QStringLiteral("httpupgrade"), QStringLiteral("quic")},
+         QStringLiteral("httpupgrade")},
         {QStringLiteral("none"), QStringLiteral("tls"), QStringLiteral("reality")},
         {QStringLiteral("dns"), QStringLiteral("routing"), QStringLiteral("proxy-chain"),
          QStringLiteral("tun"), QStringLiteral("wireguard-endpoint"), QStringLiteral("clash-api")},
