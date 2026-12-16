@@ -60,10 +60,60 @@ Item {
         MenuItem { text: "Real Test"; onTriggered: App.testServer(control.profileKey, control.current.id, "real") }
         MenuItem { text: "Speed Test"; onTriggered: App.testServer(control.profileKey, control.current.id, "speed") }
         MenuItem { text: "Last Result"; onTriggered: App.infoRequested(control.current.name, control.current.result) }
+        MenuItem { text: "Test History…"; onTriggered: { historyPopup.serverName = control.current.name; historyPopup.serverId = control.current.id; historyPopup.historyRows = coreDeck.serverTestHistoryFromUi(control.current.id, 100); historyPopup.open() } }
         MenuSeparator {}
         MenuItem { text: "Duplicate"; onTriggered: coreDeck.duplicateServerFromUi(control.profileKey, control.current.id) }
         MenuItem { text: "Copy"; onTriggered: coreDeck.copyServerToClipboardFromUi(control.profileKey, control.current.id) }
         MenuItem { text: control.current.enabled ? "Disable" : "Enable"; onTriggered: coreDeck.toggleServerEnabledFromUi(control.profileKey, control.current.id, !control.current.enabled) }
         MenuItem { text: "Delete…"; onTriggered: App.deleteServer(control.profileKey, control.current.id) }
+    }
+
+    Popup {
+        id: historyPopup
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: 560
+        height: 420
+        modal: true
+        focus: true
+        padding: 16
+        property string serverName: ""
+        property string serverId: ""
+        property var historyRows: []
+        background: Rectangle { color: Theme.bgSurface; border.color: Theme.border; radius: 8 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            Label { text: "Test history — " + historyPopup.serverName; font.bold: true; color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
+            RowLayout {
+                Layout.fillWidth: true
+                Label { text: "Mode"; color: Theme.textMuted; Layout.preferredWidth: 75 }
+                Label { text: "Result"; color: Theme.textMuted; Layout.fillWidth: true }
+                Label { text: "Date (UTC)"; color: Theme.textMuted; Layout.preferredWidth: 175 }
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 4
+                model: historyPopup.historyRows
+                delegate: Rectangle {
+                    required property var modelData
+                    width: ListView.view.width
+                    height: 38
+                    radius: 4
+                    color: Theme.bgElevated
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        Label { text: modelData.mode.toUpperCase(); color: Theme.textMain; Layout.preferredWidth: 75 }
+                        Label { text: modelData.result; color: modelData.status === "success" ? Theme.textMain : Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label { text: modelData.testedAtUtc; color: Theme.textMuted; Layout.preferredWidth: 175; font.pixelSize: 10 }
+                    }
+                }
+            }
+            Label { visible: historyPopup.historyRows.length === 0; text: "No test history yet."; color: Theme.textMuted }
+            RowLayout { Layout.fillWidth: true; Item { Layout.fillWidth: true } ActionButton { text: "Close"; onClicked: historyPopup.close() } }
+        }
     }
 }
