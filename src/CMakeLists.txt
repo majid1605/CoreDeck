@@ -37,6 +37,8 @@ target_sources(coredeck_domain PRIVATE
 # Core adapters
 target_sources(coredeck_domain PRIVATE
     core/core_adapter.h
+    core/core_capability_registry.cpp
+    core/core_capability_registry.h
     core/xray_adapter.cpp
     core/xray_adapter.h
     core/xray_config_builder.cpp
