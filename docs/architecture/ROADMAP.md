@@ -79,3 +79,43 @@
 
 ## Packaging policy
 - Core binaries are excluded from default Linux and Windows portable downloads. Users place their own cores in `cores/` or configure an executable path.
+
+
+## Strategic roadmap — multi-core and transport intelligence
+
+The product roadmap is organized around independent runtime engines, protocol/transport capabilities, network tools, connection intelligence, and network management. A protocol name must never be treated as a core or transport unless it is implemented at that layer.
+
+### Phase 1 — Stabilize existing engines
+- [x] Introduce a shared Core Capability Registry separating protocols, transports, security modes, and runtime features.
+- [x] Add registry regression tests and register them with CTest.
+- [x] Register Xray/sing-box config generation, chain resolution, and share-link parser tests with CTest.
+- [x] Add ShadowTLS share-link parsing with validation for versions 1–3.
+- [ ] Verify Xray generated JSON against pinned real Xray binaries on Linux and Windows.
+- [ ] Verify sing-box config generation against multiple pinned sing-box releases and report version-specific capability limits.
+- [ ] Complete Tor bridge scan persistence, transport filtering, multi-select, and real bootstrap validation.
+- [ ] Audit Import/Export round-trips for Xray and sing-box JSON, including unknown-field preservation and profile ownership.
+- [ ] Add cross-core chain smoke tests with real Xray and sing-box binaries.
+
+### Phase 2 — Expand sing-box protocol coverage
+- [x] Hysteria2, TUIC, AnyTLS, NaiveProxy, Shadowsocks and ShadowTLS config-builder coverage exists in the current codebase.
+- [ ] Verify each protocol against the selected sing-box binary and expose unsupported-version reasons in the UI.
+- [ ] Complete protocol-specific share-link import/export fixtures and round-trip tests.
+- [ ] Add a capability-aware server editor so unsupported combinations are not offered.
+
+### Phase 3 — Connection Intelligence
+- [ ] Independent TCP, tunnel verification, and speed measurements with distinct result types.
+- [ ] Bounded parallel testing with cancellation and per-host concurrency limits.
+- [ ] Persisted test history with timestamps, measurement method, errors, and core version.
+- [ ] Deterministic ranking and opt-in automatic route selection.
+
+### Phase 4 — Advanced network management
+- [ ] AmneziaWG integration assessment and supported-core decision.
+- [ ] Xray XHTTP combinations and REALITY/Vision regression coverage.
+- [ ] Advanced routing, DNS policy, and TUN lifecycle management.
+
+### Phase 5 — Research and complementary tools
+- [ ] Evaluate zapret2, Conjure, MASQUE, and new Tor pluggable transports independently.
+- [ ] Require an implementation, dependency/licensing review, threat model, and end-to-end tests before exposing any tool in the UI.
+
+### Registry policy
+The registry is descriptive metadata, not a substitute for runtime validation. Core version/build tags can remove or change features; before launch, CoreDeck must validate generated configuration with the selected executable. Unknown external cores must not be presented as supporting a feature until capabilities are explicitly discovered or configured.
