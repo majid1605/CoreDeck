@@ -35,3 +35,7 @@ add_test(NAME core_process_manager
 qt_add_executable(test_tor_exit_check unit/test_tor_exit_check.cpp)
 target_link_libraries(test_tor_exit_check PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME tor_exit_check COMMAND test_tor_exit_check)
+
+qt_add_executable(test_core_capability_registry unit/test_core_capability_registry.cpp)
+target_link_libraries(test_core_capability_registry PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME core_capability_registry COMMAND test_core_capability_registry)
