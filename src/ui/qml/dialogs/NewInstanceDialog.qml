@@ -22,6 +22,8 @@ Popup {
     onOpened: {
         newInstNameField.text = "";
         newInstPortField.text = "";
+        newInstProfCombo.currentIndex = App.getProfileKeys().length > 0 ? 0 : -1;
+        newInstServerCombo.currentValue = "";
     }
 
     ColumnLayout {
@@ -77,6 +79,7 @@ Popup {
                 textRole: ""
                 delegate: ItemDelegate { required property string modelData; width: newInstProfCombo.width; text: App.profilesData[modelData] ? App.profilesData[modelData].name : modelData }
                 displayText: App.profilesData[currentText] ? App.profilesData[currentText].name : currentText
+                onActivated: newInstServerCombo.currentValue = ""
                 contentItem: Text { text: parent.displayText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                 background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
             }
