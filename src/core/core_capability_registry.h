@@ -1,6 +1,7 @@
 #pragma once
 
 #include "domain/instance.h"
+#include <QList>
 #include <QStringList>
 #include <QVector>
 
