@@ -1269,3 +1269,12 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Extended ProfileRepository round-trip coverage with non-default DNS, routing metadata, and unknown nested fields; tests assert exact preservation across export/import.
 - Existing archive behavior remains: Server settings JSON is preserved, Profile-owned Chain and Dial-through IDs are remapped, subscriptions are deliberately excluded and imported subscription Servers become manual.
 - CI verification for this commit is pending. No local build is claimed.
+
+
+## 2026-12-16 — Real cross-core Instance SOCKS chain test and Profile archive correction (0.1.22)
+
+- Profile export/import now preserves Profile-level DNS and routing JSON, including unknown nested fields. Legacy version-1 archives remain readable; optional fields are validated before the import transaction. Added exact round-trip assertions.
+- Added a real bidirectional cross-core traffic integration test: Xray upstream → sing-box downstream and sing-box upstream → Xray downstream.
+- The integration test exercises CoreDeck's `coreDeckInstanceId` dependency reference, dependency collection, SOCKS endpoint materialization, both real core processes, and an HTTP request sent through the downstream SOCKS inbound. The request must be observed by the upstream SOCKS relay; a direct fallback cannot satisfy the assertion.
+- Both pinned binaries are already provisioned by Linux and Windows CI. The test is registered through the existing `xray_multi_instance_smoke` CTest target and will skip explicitly only when one of the two executable paths is absent.
+- Application version advanced to 0.1.22. Verification is pending the latest Linux/Windows and portable CI runs; no local runtime test is claimed.
