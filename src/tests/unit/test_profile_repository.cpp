@@ -500,7 +500,10 @@ private slots:
         QTemporaryDir directory;QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("profile-archive.sqlite")));
         QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
-        Profile source;source.name=QStringLiteral("Workspace");QVERIFY(repository.saveProfile(source));
+        Profile source;source.name=QStringLiteral("Workspace");
+        source.dnsJson=QStringLiteral(R"({"servers":["9.9.9.9"],"strategy":"prefer_ipv4","futureDnsOption":{"enabled":true}})");
+        source.routingRulesJson=QStringLiteral(R"({"domainStrategy":"IPIfNonMatch","rules":[{"type":"field","outboundTag":"proxy","futureRuleField":"keep-me"}],"futureRoutingOption":7})");
+        QVERIFY(repository.saveProfile(source));
         Subscription feed;feed.profileId=source.id;feed.name=QStringLiteral("Managed feed");feed.url=QStringLiteral("https://feed.example.net/nodes");QVERIFY(repository.saveSubscription(feed));
         Server first;first.profileId=source.id;first.subscriptionId=feed.id;first.name=QStringLiteral("First hop");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;first.settingsJson=QStringLiteral(R"({"id":"11111111-1111-4111-8111-111111111111"})");first.pinned=true;first.pinnedOrder=0;QVERIFY(repository.saveServer(first));
         Server second;second.profileId=source.id;second.name=QStringLiteral("Second hop");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=8443;second.settingsJson=QStringLiteral(R"({"password":"secret"})");second.sortOrder=0;QVERIFY(repository.saveServer(second));
@@ -517,6 +520,9 @@ private slots:
         QCOMPARE(archive.object().value(QStringLiteral("format")).toString(),QStringLiteral("coredeck.profile"));
         QCOMPARE(archive.object().value(QStringLiteral("servers")).toArray().size(),6);
         QVERIFY(!archive.object().value(QStringLiteral("subscriptionsIncluded")).toBool());
+        const auto archivedProfile=archive.object().value(QStringLiteral("profile")).toObject();
+        QCOMPARE(archivedProfile.value(QStringLiteral("dnsJson")).toString(),source.dnsJson);
+        QCOMPARE(archivedProfile.value(QStringLiteral("routingRulesJson")).toString(),source.routingRulesJson);
         const auto archivedServers=archive.object().value(QStringLiteral("servers")).toArray();
         for(const auto& value:archivedServers)QVERIFY(!value.toObject().contains(QStringLiteral("subscriptionId")));
 
@@ -524,6 +530,8 @@ private slots:
         QVERIFY2(repository.importProfile(archive,&imported),qPrintable(repository.lastError()));
         QVERIFY(!imported.id.isNull());QVERIFY(imported.id!=source.id);
         QCOMPARE(imported.name,QStringLiteral("Workspace (Imported 1)"));
+        QCOMPARE(imported.dnsJson,source.dnsJson);
+        QCOMPARE(imported.routingRulesJson,source.routingRulesJson);
         QCOMPARE(repository.subscriptions(imported.id).size(),0);
         const auto importedServers=repository.servers(imported.id);QCOMPARE(importedServers.size(),6);
         QSet<QString> importedNames;for(const auto& server:importedServers)importedNames.insert(server.name);
