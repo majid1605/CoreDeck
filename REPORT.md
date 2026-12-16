@@ -1216,3 +1216,37 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - The verified IP is cleared when Tor stops, restarts, or the singleton service is removed; a stale exit address cannot be shown as the current connection.
 - The service model exposes `socksVerified` alongside `exitIp`, and the Connected state remains gated by the successful SOCKS/IsTor check.
 - Application version advanced to 0.1.15.
+
+
+---
+
+## 2026-12-16 — Multi-core roadmap implementation (Agent: GPT-6)
+
+### Repository baseline
+- Work continued directly on `master`; no side branch was created.
+- Baseline HEAD before this task: `b562decda453f94cb6734eb9654ccce681b89a6e` (`0.1.15`).
+- The baseline Linux CI run for that commit was successful. New commits created during this task have separate CI runs and must not be considered verified until those runs complete.
+
+### Implemented
+- Added `CoreCapabilityRegistry` with distinct metadata for runtime engines, protocols, transports, security modes, and runtime features.
+- Added canonicalization for protocol aliases such as `hy2`, `ss`, `socks5`, and `naive+quic`.
+- Distinguished Tor as a singleton runtime service and external cores as unknown-capability engines.
+- Added unit tests for registry lookup, aliases, protocol/transport separation, and core compatibility.
+- Registered the registry test with CTest.
+- Added ShadowTLS share-link import with version validation and regression tests.
+- Registered share-link parser, Xray builder, sing-box builder, and chain resolver regression tests with CTest; these test sources existed but were not registered by the prior `src/tests/CMakeLists.txt`.
+- Bumped application/project version from `0.1.15` to `0.1.16`.
+
+### Verification and limitations
+- GitHub Actions was triggered for the new commits. At the time of this report, the latest workflow runs were pending/in progress; no success claim is made for the new code.
+- No local Linux/Arch runtime test was possible in this session.
+- The registry is descriptive metadata. Actual compatibility remains gated by validation using the selected core binary; version-specific feature discovery and UI consumption remain future work.
+- ShadowTLS share-link support is limited to parsing its endpoint, password, version, and TLS query settings. Full ShadowTLS + Shadowsocks detour composition and round-trip fidelity require separate implementation and tests.
+- Existing protocol builders for Hysteria2, TUIC, AnyTLS, NaiveProxy, Shadowsocks, ShadowTLS, and WireGuard are not equivalent to confirmed runtime support across every sing-box version.
+
+### Next priorities
+1. Wait for and inspect Linux/Windows CI for the new registry and import tests; fix any compile/test failures.
+2. Integrate the capability registry into server-editor option filtering and core selection.
+3. Audit real Xray and sing-box JSON validation against pinned binaries and multiple sing-box versions.
+4. Complete Tor bridge scanner persistence/filtering and end-to-end bridge/bootstrap validation.
+5. Audit JSON Import/Export round trips and preserve unknown fields.
