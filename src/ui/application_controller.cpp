@@ -5761,7 +5761,7 @@ void ApplicationController::importConfigEditorFromUi(const QUrl& fileUrl) {
     const QByteArray bytes = file.readAll(); file.close();
     const ConfigValidationResult validation = instance->coreType == CoreType::Xray
         ? XrayAdapter().validateConfig(bytes) : SingBoxAdapter().validateConfig(bytes);
-    if (!validation.ok) {
+    if (!validation.valid) {
         emit operationCompleted(false, QStringLiteral("The selected Core rejected this JSON: %1").arg(validation.error)); return;
     }
     // Preserve original JSON text verbatim so unknown future fields survive round-trips.
@@ -5814,7 +5814,7 @@ void ApplicationController::saveConfigEditorFromUi(bool restart) {
     const QByteArray configBytes = configEditorText_.toUtf8();
     const ConfigValidationResult validation = instance.coreType == CoreType::Xray
         ? XrayAdapter().validateConfig(configBytes) : SingBoxAdapter().validateConfig(configBytes);
-    if (!validation.ok) {
+    if (!validation.valid) {
         emit operationCompleted(false, QStringLiteral("The selected Core rejected this configuration: %1").arg(validation.error));
         return;
     }
