@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(CoreDeck VERSION 0.1.29 LANGUAGES CXX)
+project(CoreDeck VERSION 0.1.24 LANGUAGES CXX)
 
 # Qt initializes its generated deployment-support configuration while the
 # Qt6 package is loaded. Set this before find_package(Qt6), otherwise the
