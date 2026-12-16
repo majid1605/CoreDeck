@@ -66,6 +66,29 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $xrayDir -Force
           "COREDECK_XRAY_EXECUTABLE=$xrayDir\xray.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      - name: Download pinned sing-box releases for config compatibility validation
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "sing-box"
+          $latestDir = Join-Path $root "1.14.9"
+          $compatDir = Join-Path $root "1.13.0"
+          New-Item -ItemType Directory -Force -Path $latestDir, $compatDir | Out-Null
+          $latestArchive = Join-Path $latestDir "core.zip"
+          Invoke-WebRequest -Uri "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-windows-amd64.zip" -OutFile $latestArchive
+          $latestHash = (Get-FileHash -Path $latestArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($latestHash -ne "51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1") { throw "sing-box 1.14.9 archive SHA256 mismatch: $latestHash" }
+          Expand-Archive -Path $latestArchive -DestinationPath $latestDir -Force
+          $compatArchive = Join-Path $compatDir "core.zip"
+          Invoke-WebRequest -Uri "https://github.com/SagerNet/sing-box/releases/download/v1.13.0/sing-box-1.13.0-windows-amd64.zip" -OutFile $compatArchive
+          $compatHash = (Get-FileHash -Path $compatArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($compatHash -ne "c080ac4f53f1e92fe44a5440958bfe6ff6a3db75347fe6b31afc6d6517a8d76e") { throw "sing-box 1.13.0 archive SHA256 mismatch: $compatHash" }
+          Expand-Archive -Path $compatArchive -DestinationPath $compatDir -Force
+          $latest = (Get-ChildItem -Path $latestDir -Filter "sing-box.exe" -Recurse | Select-Object -First 1).FullName
+          $compat = (Get-ChildItem -Path $compatDir -Filter "sing-box.exe" -Recurse | Select-Object -First 1).FullName
+          if (-not $latest -or -not $compat) { throw "Pinned sing-box executable was not found after extraction." }
+          "COREDECK_SINGBOX_EXECUTABLE=$latest" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "COREDECK_SINGBOX_COMPAT_EXECUTABLE=$compat" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Diagnose Tor bridge scanner (Release)
         continue-on-error: true
         run: |
