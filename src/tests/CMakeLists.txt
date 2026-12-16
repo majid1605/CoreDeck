@@ -39,3 +39,22 @@ add_test(NAME tor_exit_check COMMAND test_tor_exit_check)
 qt_add_executable(test_core_capability_registry unit/test_core_capability_registry.cpp)
 target_link_libraries(test_core_capability_registry PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME core_capability_registry COMMAND test_core_capability_registry)
+
+qt_add_executable(test_share_link_parser unit/test_share_link_parser.cpp)
+target_link_libraries(test_share_link_parser PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME share_link_parser COMMAND test_share_link_parser)
+
+qt_add_executable(test_xray_config_builder
+    unit/test_xray_config_builder.cpp
+    unit/test_xray_config_builder.h
+)
+target_link_libraries(test_xray_config_builder PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME xray_config_builder COMMAND test_xray_config_builder)
+
+qt_add_executable(test_singbox_config_builder unit/test_singbox_config_builder.cpp)
+target_link_libraries(test_singbox_config_builder PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME singbox_config_builder COMMAND test_singbox_config_builder)
+
+qt_add_executable(test_chain_server_resolver unit/test_chain_server_resolver.cpp)
+target_link_libraries(test_chain_server_resolver PRIVATE coredeck_domain Qt6::Test)
+add_test(NAME chain_server_resolver COMMAND test_chain_server_resolver)
