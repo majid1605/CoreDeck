@@ -144,6 +144,22 @@ void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelecte
         const auto details = controller.getInstanceDetailsFromUi(valid);
         QCOMPARE(details.value(QStringLiteral("serverId")).toString(), serverId);
         QCOMPARE(details.value(QStringLiteral("profileId")).toString(), sourceProfileId);
+
+        // A syntactically valid but nonexistent Profile must never be persisted.
+        const QString missingProfileId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QSignalSpy settingsSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        controller.saveInstanceSettingsFromUi(valid, QStringLiteral("Valid server assignment"),
+            missingProfileId, QStringLiteral("xray"), details.value(QStringLiteral("socksPort")).toInt(),
+            details.value(QStringLiteral("httpPort")).toInt(), 1, false, false);
+        QVERIFY(!settingsSpy.isEmpty());
+        QVERIFY(!settingsSpy.last().at(0).toBool());
+        QCOMPARE(controller.getInstanceDetailsFromUi(valid).value(QStringLiteral("profileId")).toString(),
+            sourceProfileId);
+
+        // A malformed Server ID is rejected without changing the existing assignment.
+        QVERIFY(!controller.selectServerForInstanceFromUi(valid, QStringLiteral("not-a-uuid")));
+        QCOMPARE(controller.getInstanceDetailsFromUi(valid).value(QStringLiteral("serverId")).toString(),
+            serverId);
     }
 
 void ApplicationControllerImportTests::fetchesConcurrentRequestsThroughTheirOwnSocks5Instances() {

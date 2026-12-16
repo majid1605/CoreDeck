@@ -814,6 +814,11 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
             emit operationCompleted(false, QStringLiteral("Selected Server does not belong to the assigned Profile"));
             return {};
         }
+        const auto resolution = resolveChainServers(profileServers, *selectedServer);
+        if (!resolution.ok()) {
+            emit operationCompleted(false, QStringLiteral("Selected Server/Chain is not usable: %1").arg(resolution.error));
+            return {};
+        }
         instance.serverId = serverUuid;
         instance.chainServerIds.clear();
     }
@@ -4867,6 +4872,15 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
         emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
         return;
     }
+    if (!requestedProfileId.isNull()) {
+        const auto profiles = profileRepository_->profiles();
+        const bool profileExists = std::any_of(profiles.cbegin(), profiles.cend(),
+            [&](const Profile& profile) { return profile.id == requestedProfileId; });
+        if (!profileExists) {
+            emit operationCompleted(false, QStringLiteral("Profile not found"));
+            return;
+        }
+    }
     const bool hasConfiguredOutbound = !instance.rawConfig.trimmed().isEmpty()
         || (!requestedProfileId.isNull() && requestedProfileId == instance.profileId && !instance.serverId.isNull());
     if (autoStart && !hasConfiguredOutbound) {
@@ -5379,6 +5393,15 @@ void ApplicationController::assignServerToInstanceFromUi(const QString& profileI
         emit operationCompleted(false, QStringLiteral("Server or Instance not found"));
         return;
     }
+    if (profileUuid.isNull() || serverUuid.isNull() || !server->enabled) {
+        emit operationCompleted(false, QStringLiteral("Select an enabled Server from a valid Profile"));
+        return;
+    }
+    const auto resolution = resolveChainServers(servers, *server);
+    if (!resolution.ok()) {
+        emit operationCompleted(false, QStringLiteral("Selected Server/Chain is not usable: %1").arg(resolution.error));
+        return;
+    }
     if (instance->profileId != profileUuid) {
         const auto profiles = profileRepository_->profiles();
         const auto profile = std::find_if(profiles.cbegin(), profiles.cend(),
@@ -5406,12 +5429,26 @@ bool ApplicationController::selectServerForInstanceFromUi(const QString& instanc
         emit operationCompleted(false, QStringLiteral("Select an Instance first"));
         return false;
     }
+    const QUuid selectedServerId(serverId);
+    if (selectedServerId.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Invalid Server identifier"));
+        return false;
+    }
     const auto profiles = profileRepository_->profiles();
     for (const auto& profile : profiles) {
         const auto servers = profileRepository_->servers(profile.id);
         const auto server = std::find_if(servers.cbegin(), servers.cend(),
-            [&](const Server& item) { return item.id == QUuid(serverId); });
+            [&](const Server& item) { return item.id == selectedServerId; });
         if (server == servers.cend()) continue;
+        if (!server->enabled) {
+            emit operationCompleted(false, QStringLiteral("The selected Server is disabled"));
+            return false;
+        }
+        const auto resolution = resolveChainServers(servers, *server);
+        if (!resolution.ok()) {
+            emit operationCompleted(false, QStringLiteral("Selected Server/Chain is not usable: %1").arg(resolution.error));
+            return false;
+        }
         if (!instance->profileId.isNull() && instance->profileId != profile.id) {
             emit operationCompleted(false, QStringLiteral("This server belongs to another Profile than the Instance"));
             return false;
