@@ -1342,3 +1342,12 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Both imported JSON validation and saved override validation now use the actual result contract.
 - CI on 0.1.23 exposed this before tests could run; no green status is claimed for that revision.
 - Application version advanced to 0.1.24. Awaiting all four CI workflows.
+
+
+## 2026-12-16 — Deterministic server ranking and explicit best-route action (0.1.30)
+
+- Added latest per-mode test status (success/failed) to the Server query model, alongside the already persisted TCP/real latency and speed metrics.
+- Added deterministic Profile Manager sort modes: manual order, best overall, lowest TCP latency, and highest measured speed. Untested/failed entries sort behind successful measurements; ties resolve by server name and stable ID.
+- Added an explicit **Use Best** action. It is never automatic: the user chooses the ranking mode and confirms by clicking. It only acts when the active Instance belongs to the currently displayed Profile and only considers enabled servers.
+- The selected Server is applied through the existing App.selectServer path; no hidden failover or direct-route fallback is introduced.
+- Repository regression coverage verifies latest status fields after reopen. CI verification is pending.
