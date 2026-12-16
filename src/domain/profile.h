@@ -24,6 +24,9 @@ struct Server {
     qint64 realLatencyMs{-1};
     double downloadSpeedMbps{-1.0};
     QString lastTestedAtUtc;
+    QString tcpTestStatus;
+    QString realTestStatus;
+    QString speedTestStatus;
 };
 struct ServerTestHistory {
     qint64 id{0};
