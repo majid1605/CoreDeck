@@ -104,11 +104,21 @@ Popup {
                         const next = Object.assign({}, dlg.values)
                         if (targetId) {
                             const target = App.getInstanceById(targetId)
+                            if (!next.coreDeckInstanceId) {
+                                next.externalAddress = addr.text
+                                next.externalPort = port.text
+                            }
                             next.coreDeckInstanceId = targetId
                             addr.text = "127.0.0.1"
                             port.text = String(target.socksPort)
                         } else {
                             delete next.coreDeckInstanceId
+                            if (next.externalAddress !== undefined)
+                                addr.text = String(next.externalAddress)
+                            if (next.externalPort !== undefined)
+                                port.text = String(next.externalPort)
+                            delete next.externalAddress
+                            delete next.externalPort
                         }
                         dlg.values = next
                     }
