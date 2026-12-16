@@ -1287,3 +1287,9 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Tor's Connected state is gated by a successful request through its own SOCKS listener to the Tor Project check endpoint and a valid `IsTor=true` response; a 100% bootstrap log alone is insufficient.
 - The CI test can verify persistence and logic, but cannot prove a live bridge works on the user's network. That final network acceptance remains explicitly unverified.
 - Application version advanced to 0.1.23. CI verification is pending.
+
+
+## 2026-12-16 — CI compile correction (0.1.24)
+
+- The new Tor bridge persistence regression test initially failed Linux and Windows compilation because QJsonArray was only forward-declared through QJsonDocument/QJsonObject headers.
+- Added the explicit QJsonArray include; this is a test-only compile fix. CI rerun required.
