@@ -25,6 +25,15 @@ struct Server {
     double downloadSpeedMbps{-1.0};
     QString lastTestedAtUtc;
 };
+struct ServerTestHistory {
+    qint64 id{0};
+    QUuid serverId;
+    QString mode;
+    QString status;
+    QString result;
+    double metric{-1.0};
+    QString testedAtUtc;
+};
 struct Subscription {
     QUuid id{QUuid::createUuid()};
     QUuid profileId;
