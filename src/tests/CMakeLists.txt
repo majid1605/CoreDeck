@@ -85,3 +85,15 @@ coredeck_add_unit_test(test_core_release_manager
     unit/test_core_release_manager.cpp
     ../core/core_release_manager.cpp
 )
+
+qt_add_executable(test_application_controller_import
+    unit/test_application_controller_import.cpp
+    unit/test_application_controller_import.h
+    ../ui/application_controller.cpp
+    ../ui/application_controller.h
+    ../core/core_release_manager.cpp
+)
+target_link_libraries(test_application_controller_import PRIVATE
+    coredeck_domain Qt6::Test Qt6::Quick Qt6::Qml Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Gui
+)
+add_test(NAME application_controller_import COMMAND test_application_controller_import)
