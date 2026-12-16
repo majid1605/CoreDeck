@@ -97,3 +97,7 @@ target_link_libraries(test_application_controller_import PRIVATE
     coredeck_domain Qt6::Test Qt6::Quick Qt6::Qml Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Gui
 )
 add_test(NAME application_controller_import COMMAND test_application_controller_import)
+
+qt_add_executable(test_xray_multi_instance_smoke integration/test_xray_multi_instance_smoke.cpp)
+target_link_libraries(test_xray_multi_instance_smoke PRIVATE coredeck_domain Qt6::Test Qt6::Network)
+add_test(NAME xray_multi_instance_smoke COMMAND test_xray_multi_instance_smoke)
