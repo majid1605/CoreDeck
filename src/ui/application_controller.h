@@ -164,6 +164,7 @@ public:
     QVariantMap appSettings() const;
 
     // Instance management
+    Q_INVOKABLE QStringList supportedServerProtocolsFromUi() const;
     Q_INVOKABLE void addInstance();
     Q_INVOKABLE QString createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
     Q_INVOKABLE void editInstance(const QUuid& instanceId);
