@@ -1259,3 +1259,13 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Expanded CTest registration to cover the existing pure unit tests for adapters, config builders, config import, persistence, ports, routing/chain resolution, traffic parsing, and core release metadata.
 - Enabled the existing ApplicationController import regression suite and the real-Xray multi-instance/chain smoke suite. The Xray smoke suite uses the pinned Xray binary provisioned by Linux CI; it skips explicitly where the executable is not provisioned.
 - These additions are included in commit `09afe3b95922907841c02262ca4ee454f79ec587`. CI for this exact HEAD is the verification gate; earlier runs were cancelled by subsequent pushes and do not verify this final state.
+
+
+## 2026-12-16 — Profile archive fidelity correction (0.1.21)
+
+- Fixed a data-loss issue in Profile export/import: Profile DNS and routing JSON were stored in SQLite but omitted from the portable Profile archive.
+- Profile archives now include `dnsJson` and `routingRulesJson`; imports restore both fields. Existing version-1 archives remain backward compatible because these fields are optional.
+- Import validates the JSON shape before creating a Profile (DNS must be an object; routing may be an object or array), preventing malformed archive content from being silently persisted.
+- Extended ProfileRepository round-trip coverage with non-default DNS, routing metadata, and unknown nested fields; tests assert exact preservation across export/import.
+- Existing archive behavior remains: Server settings JSON is preserved, Profile-owned Chain and Dial-through IDs are remapped, subscriptions are deliberately excluded and imported subscription Servers become manual.
+- CI verification for this commit is pending. No local build is claimed.
