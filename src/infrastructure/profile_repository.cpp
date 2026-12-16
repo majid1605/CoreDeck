@@ -1048,7 +1048,11 @@ QJsonDocument ProfileRepository::exportProfile(const QUuid& profileId) const {
     return QJsonDocument(QJsonObject{
         {QStringLiteral("format"),QStringLiteral("coredeck.profile")},
         {QStringLiteral("version"),1},
-        {QStringLiteral("profile"),QJsonObject{{QStringLiteral("name"),profile->name}}},
+        {QStringLiteral("profile"),QJsonObject{
+            {QStringLiteral("name"),profile->name},
+            {QStringLiteral("dnsJson"),profile->dnsJson},
+            {QStringLiteral("routingRulesJson"),profile->routingRulesJson}
+        }},
         {QStringLiteral("servers"),exportedServers},
         {QStringLiteral("subscriptionsIncluded"),false},
         {QStringLiteral("subscriptionServersImportedAsManual"),true}
@@ -1068,7 +1072,25 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
     if(!root.value(QStringLiteral("profile")).isObject()||!root.value(QStringLiteral("servers")).isArray()){
         lastError_=QStringLiteral("Profile archive is missing its Profile object or Servers array.");return false;
     }
-    const QString requestedName=root.value(QStringLiteral("profile")).toObject().value(QStringLiteral("name")).toString().trimmed();
+    const QJsonObject archivedProfile=root.value(QStringLiteral("profile")).toObject();
+    const QString requestedName=archivedProfile.value(QStringLiteral("name")).toString().trimmed();
+    const QString dnsJson=archivedProfile.value(QStringLiteral("dnsJson")).toString();
+    const QString routingRulesJson=archivedProfile.value(QStringLiteral("routingRulesJson")).toString();
+    const auto validateProfileJson=[](const QString& value,bool expectObject,const QString& label)->QString{
+        if(value.isEmpty())return {};
+        QJsonParseError error;
+        const QJsonDocument document=QJsonDocument::fromJson(value.toUtf8(),&error);
+        if(error.error!=QJsonParseError::NoError||
+           (expectObject?!document.isObject():!(document.isArray()||document.isObject())))
+            return QStringLiteral("Profile archive contains invalid %1 JSON.").arg(label);
+        return {};
+    };
+    if(const QString error=validateProfileJson(dnsJson,true,QStringLiteral("DNS"));!error.isEmpty()){
+        lastError_=error;return false;
+    }
+    if(const QString error=validateProfileJson(routingRulesJson,false,QStringLiteral("routing"));!error.isEmpty()){
+        lastError_=error;return false;
+    }
     const auto serverArray=root.value(QStringLiteral("servers")).toArray();
     if(requestedName.isEmpty()){
         lastError_=QStringLiteral("Profile archive does not contain a valid Profile name.");return false;
@@ -1167,6 +1189,8 @@ bool ProfileRepository::importProfile(const QJsonDocument& archive,Profile* impo
     if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
     struct TransactionRollback {QSqlDatabase& database;bool committed{false};~TransactionRollback(){if(!committed)database.rollback();}} transaction{database_};
     Profile createdProfile;createdProfile.name=profileName;
+    createdProfile.dnsJson=dnsJson;
+    createdProfile.routingRulesJson=routingRulesJson;
     if(!saveProfile(createdProfile))return false;
     QHash<QUuid,QUuid> mappedIds;
     for(const auto& definition:definitions)mappedIds.insert(definition.sourceId,QUuid::createUuid());
