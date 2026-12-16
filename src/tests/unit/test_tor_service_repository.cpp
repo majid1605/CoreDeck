@@ -4,6 +4,7 @@
 #include <QSqlQuery>
 #include <QTest>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
 
 using namespace coredeck;
