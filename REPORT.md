@@ -1334,3 +1334,11 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 
 - Added the direct Qt `QSet` include used by sing-box outbound/endpoint tag validation; no reliance on transitive includes.
 - Application version advanced to 0.1.29. CI verification is pending.
+
+
+## 2026-12-16 — CI compile correction (0.1.24)
+
+- Fixed two compile errors in the Config Editor import/save paths: `ConfigValidationResult` exposes `valid` (and an explicit bool conversion), not an `ok` member.
+- Both imported JSON validation and saved override validation now use the actual result contract.
+- CI on 0.1.23 exposed this before tests could run; no green status is claimed for that revision.
+- Application version advanced to 0.1.24. Awaiting all four CI workflows.
