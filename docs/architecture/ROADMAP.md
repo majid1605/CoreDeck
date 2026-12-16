@@ -90,7 +90,7 @@ The product roadmap is organized around independent runtime engines, protocol/tr
 - [x] Add registry regression tests and register them with CTest.
 - [x] Register Xray/sing-box config generation, chain resolution, and share-link parser tests with CTest.
 - [x] Add ShadowTLS share-link parsing with validation for versions 1–3.
-- [ ] Verify Xray generated JSON against pinned real Xray binaries on Linux and Windows.
+- [x] Verify generated Xray protocol/transport JSON against pinned real Xray binaries on Linux and Windows (Xray 26.11.9; VLESS TLS/REALITY+Vision/XHTTP/WebSocket, VMess gRPC, Trojan, Shadowsocks, SOCKS and HTTP).
 - [ ] Verify sing-box config generation against multiple pinned sing-box releases and report version-specific capability limits.
 - [ ] Complete Tor bridge scan persistence, transport filtering, multi-select, and real bootstrap validation.
 - [ ] Audit Import/Export round-trips for Xray and sing-box JSON, including unknown-field preservation and profile ownership.
