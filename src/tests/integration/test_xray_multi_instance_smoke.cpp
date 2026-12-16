@@ -402,6 +402,7 @@ private slots:
             upstreamServer.protocol = QStringLiteral("socks");
             upstreamServer.address = QStringLiteral("127.0.0.1");
             upstreamServer.port = remoteSocks.port();
+            upstreamServer.settingsJson = QStringLiteral("{}");
             upstream.serverId = upstreamServer.id;
 
             Server downstreamServer;
