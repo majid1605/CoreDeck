@@ -1250,3 +1250,12 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 3. Audit real Xray and sing-box JSON validation against pinned binaries and multiple sing-box versions.
 4. Complete Tor bridge scanner persistence/filtering and end-to-end bridge/bootstrap validation.
 5. Audit JSON Import/Export round trips and preserve unknown fields.
+
+
+### Follow-up implementation after initial report
+- The shared capability list is now consumed by `ServerEditorDialog.qml` through `ApplicationController::supportedServerProtocolsFromUi()`; Tor remains a separate service and is excluded from ordinary server protocols.
+- Tightened sing-box transport metadata to the formats currently emitted by the sing-box config builder.
+- Added ShadowTLS v1 import without a password while retaining mandatory passwords for versions 2 and 3; invalid versions are rejected.
+- Expanded CTest registration to cover the existing pure unit tests for adapters, config builders, config import, persistence, ports, routing/chain resolution, traffic parsing, and core release metadata.
+- Enabled the existing ApplicationController import regression suite and the real-Xray multi-instance/chain smoke suite. The Xray smoke suite uses the pinned Xray binary provisioned by Linux CI; it skips explicitly where the executable is not provisioned.
+- These additions are included in commit `09afe3b95922907841c02262ca4ee454f79ec587`. CI for this exact HEAD is the verification gate; earlier runs were cancelled by subsequent pushes and do not verify this final state.
