@@ -91,9 +91,9 @@ The product roadmap is organized around independent runtime engines, protocol/tr
 - [x] Register Xray/sing-box config generation, chain resolution, and share-link parser tests with CTest.
 - [x] Add ShadowTLS share-link parsing with validation for versions 1–3.
 - [x] Verify generated Xray protocol/transport JSON against pinned real Xray binaries on Linux and Windows (Xray 26.11.9; VLESS TLS/REALITY+Vision/XHTTP/WebSocket, VMess gRPC, Trojan, Shadowsocks, SOCKS and HTTP).
-- [ ] Verify sing-box config generation against multiple pinned sing-box releases and report version-specific capability limits.
+- [x] Verify sing-box config generation against pinned sing-box 1.13.0 and 1.14.9 releases on Linux and Windows; expose remaining version-specific capability limits in the editor as a follow-up.
 - [ ] Complete Tor bridge scan persistence, transport filtering, multi-select, and real bootstrap validation.
-- [ ] Audit Import/Export round-trips for Xray and sing-box JSON, including unknown-field preservation and profile ownership.
+- [x] Preserve Profile DNS and routing JSON (including unknown fields) in version-1 Profile archives; preserve complete per-Server settings and remap Profile-owned Chain/Dial-through IDs on import. Xray raw outbound round-trip is retained.\n- [ ] Add dedicated sing-box JSON import/export and round-trip support; current CoreDeck Profile archives preserve sing-box server settings but are not a native sing-box config importer/exporter.
 - [ ] Add cross-core chain smoke tests with real Xray and sing-box binaries.
 
 ### Phase 2 — Expand sing-box protocol coverage
