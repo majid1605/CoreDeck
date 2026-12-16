@@ -311,6 +311,7 @@ public:
     Q_INVOKABLE void editDnsRoutingFromUi(const QString& instanceId);
     Q_INVOKABLE void setConfigEditorTextFromUi(const QString& text);
     Q_INVOKABLE QString getConfigEditorTextFromUi() const;
+    Q_INVOKABLE void importConfigEditorFromUi(const QUrl& fileUrl);
     Q_INVOKABLE void exportConfigEditorFromUi(const QUrl& fileUrl);
     Q_INVOKABLE void copyConfigEditorToClipboardFromUi();
     Q_INVOKABLE void saveConfigEditorFromUi(bool restart);

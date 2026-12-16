@@ -95,6 +95,26 @@ private slots:
             }
         }
     }
+    void boundsServerTestHistoryAndDeletesItWithServer() {
+        QTemporaryDir directory; QVERIFY(directory.isValid());
+        Profile profile; profile.name = QStringLiteral("History retention");
+        ProfileRepository repository(directory.filePath(QStringLiteral("history-retention.sqlite")));
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        QVERIFY(repository.saveProfile(profile));
+        Server server; server.profileId = profile.id; server.name = QStringLiteral("History node");
+        server.protocol = QStringLiteral("socks"); server.address = QStringLiteral("127.0.0.1"); server.port = 1080;
+        QVERIFY(repository.saveServer(server));
+        for (int i = 0; i < 505; ++i)
+            QVERIFY2(repository.saveServerTestResult(server.id, QStringLiteral("tcp"), true,
+                QStringLiteral("probe-%1").arg(i), i), qPrintable(repository.lastError()));
+        const auto latest = repository.serverTestHistory(server.id, 500);
+        QCOMPARE(latest.size(), 500);
+        QCOMPARE(latest.first().result, QStringLiteral("probe-504"));
+        QCOMPARE(latest.last().result, QStringLiteral("probe-5"));
+        QVERIFY(repository.removeServer(server.id));
+        QVERIFY(repository.serverTestHistory(server.id).isEmpty());
+    }
+
     void persistsIndependentServerTestResults(){
         QTemporaryDir d;const QString path=d.filePath(QStringLiteral("tests.sqlite"));Profile profile;profile.name=QStringLiteral("Test results");QUuid serverId;
         {ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QVERIFY(repository.saveProfile(profile));Server server;server.profileId=profile.id;server.name=QStringLiteral("Persisted test node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("test.example.net");server.port=443;serverId=server.id;QVERIFY(repository.saveServer(server));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("tcp"),true,QStringLiteral("42 ms"),42));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("real"),false,QStringLiteral("HTTP 502"),-1));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("speed"),true,QStringLiteral("18.5 Mbit/s"),18.5));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("tcp"),true,QStringLiteral("38 ms"),38));}

@@ -136,7 +136,7 @@ bool ProfileRepository::saveServerTestResult(const QUuid& serverId,const QString
     latest.bindValue(QStringLiteral(":tested"),timestamp);
     if(!latest.exec()){lastError_=latest.lastError().text();database_.rollback();return false;}
     QSqlQuery prune(database_);
-    prune.prepare(QStringLiteral("DELETE FROM server_test_history WHERE server_id=:server AND id NOT IN (SELECT id FROM server_test_history WHERE server_id=:server ORDER BY tested_at_utc DESC,id DESC LIMIT 500)"));
+    prune.prepare(QStringLiteral("DELETE FROM server_test_history WHERE server_id=:server AND id NOT IN (SELECT id FROM server_test_history WHERE server_id=:server ORDER BY id DESC LIMIT 500)"));
     prune.bindValue(QStringLiteral(":server"),serverId.toString(QUuid::WithoutBraces));
     if(!prune.exec()){lastError_=prune.lastError().text();database_.rollback();return false;}
     if(!database_.commit()){lastError_=database_.lastError().text();database_.rollback();return false;}
@@ -146,7 +146,7 @@ QList<ServerTestHistory> ProfileRepository::serverTestHistory(const QUuid& serve
     QList<ServerTestHistory> result;
     if(serverId.isNull()||limit<1||limit>500){lastError_=QStringLiteral("Test history requires a valid Server ID and a limit between 1 and 500.");return result;}
     QSqlQuery query(database_);
-    query.prepare(QStringLiteral("SELECT id,server_id,mode,status,result,metric,tested_at_utc FROM server_test_history WHERE server_id=:server ORDER BY tested_at_utc DESC,id DESC LIMIT :limit"));
+    query.prepare(QStringLiteral("SELECT id,server_id,mode,status,result,metric,tested_at_utc FROM server_test_history WHERE server_id=:server ORDER BY id DESC LIMIT :limit"));
     query.bindValue(QStringLiteral(":server"),serverId.toString(QUuid::WithoutBraces));
     query.bindValue(QStringLiteral(":limit"),limit);
     if(!query.exec()){lastError_=query.lastError().text();return result;}

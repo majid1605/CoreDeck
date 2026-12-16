@@ -5746,6 +5746,30 @@ QString ApplicationController::getConfigEditorTextFromUi() const {
     return configEditorText_;
 }
 
+void ApplicationController::importConfigEditorFromUi(const QUrl& fileUrl) {
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : QString();
+    if (path.isEmpty()) { emit operationCompleted(false, QStringLiteral("Choose a local JSON file")); return; }
+    const auto instance = findManagedInstance(QUuid(configEditorInstanceId_));
+    if (!instance.has_value() || instance->coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Select an Xray or sing-box Instance before importing JSON."));
+        return;
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        emit operationCompleted(false, QStringLiteral("Unable to import configuration: %1").arg(file.errorString())); return;
+    }
+    const QByteArray bytes = file.readAll(); file.close();
+    const ConfigValidationResult validation = instance->coreType == CoreType::Xray
+        ? XrayAdapter().validateConfig(bytes) : SingBoxAdapter().validateConfig(bytes);
+    if (!validation.ok) {
+        emit operationCompleted(false, QStringLiteral("The selected Core rejected this JSON: %1").arg(validation.error)); return;
+    }
+    // Preserve original JSON text verbatim so unknown future fields survive round-trips.
+    configEditorText_ = QString::fromUtf8(bytes);
+    validateConfigEditorFromUi();
+    emit operationCompleted(true, QStringLiteral("Configuration loaded into the editor. Save Override to apply it."));
+}
+
 void ApplicationController::exportConfigEditorFromUi(const QUrl& fileUrl) {
     const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : QString();
     if (path.isEmpty()) {
@@ -5787,13 +5811,13 @@ void ApplicationController::saveConfigEditorFromUi(bool restart) {
         return;
     }
     
-    // Validate JSON
-    QJsonDocument doc = QJsonDocument::fromJson(configEditorText_.toUtf8());
-    if (doc.isNull()) {
-        emit operationCompleted(false, "Invalid JSON");
+    const QByteArray configBytes = configEditorText_.toUtf8();
+    const ConfigValidationResult validation = instance.coreType == CoreType::Xray
+        ? XrayAdapter().validateConfig(configBytes) : SingBoxAdapter().validateConfig(configBytes);
+    if (!validation.ok) {
+        emit operationCompleted(false, QStringLiteral("The selected Core rejected this configuration: %1").arg(validation.error));
         return;
     }
-    
     instance.rawConfig = configEditorText_;
     
     if (saveManagedInstance(instance)) {
