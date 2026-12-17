@@ -733,6 +733,8 @@ private slots:
         QCOMPARE(counts.value(QStringLiteral("firstSubscriptionName")).toString(), QStringLiteral("Feed"));
         QCOMPARE(counts.value(QStringLiteral("firstSubscriptionUrl")).toString(),
                  QStringLiteral("https://feed.example.net/list"));
+        const auto perSubscription = repository.subscriptionServerCounts(profile.id);
+        QCOMPARE(perSubscription.value(subscription.id.toString(QUuid::WithoutBraces)), 1);
     }
 
     void removingSubscriptionRemovesOwnedServers(){
