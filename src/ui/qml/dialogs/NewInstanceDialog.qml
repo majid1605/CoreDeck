@@ -99,7 +99,6 @@ Popup {
                 onClicked: newInstPicker.open()
                 ServerPicker {
                     rtl: newInstancePopup.rtl
-                    rtl: newInstancePopup.rtl
                     id: newInstPicker
                     servers: App.profilesData[newInstProfCombo.selectedProfileId] ? App.profilesData[newInstProfCombo.selectedProfileId].servers : []
                     selectedId: newInstServerCombo.currentValue

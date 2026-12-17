@@ -108,16 +108,25 @@ void ApplicationController::addInstance() {
     instance.autoStart = false;
     instance.logLevel = LogLevel::Info;
 
-    if (saveManagedInstance(instance)) {
-        instanceRegistry_->add(instance);
-        emit operationCompleted(true, "Instance created");
-        emitUiDataChanged();
-    } else {
+    QString registryError;
+    if (!instanceRegistry_->add(instance, &registryError)) {
         PortAllocator::release(instance.socksPort);
         PortAllocator::release(instance.httpPort);
         PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
-        emit operationCompleted(false, "Failed to create instance");
+        emit operationCompleted(false, QStringLiteral("Unable to register Instance: %1").arg(registryError));
+        return;
     }
+    if (!saveManagedInstance(instance)) {
+        QString ignoredRegistryError;
+        instanceRegistry_->remove(instance.id, &ignoredRegistryError);
+        PortAllocator::release(instance.socksPort);
+        PortAllocator::release(instance.httpPort);
+        PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
+        emit operationCompleted(false, QStringLiteral("Failed to create instance"));
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Instance created"));
+    emitUiDataChanged();
 }
 
 QString ApplicationController::createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
@@ -231,17 +240,25 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     
     instance.autoStart = autoStart;
     
-    if (saveManagedInstance(instance)) {
-        instanceRegistry_->add(instance);
-        emit operationCompleted(true, QStringLiteral("Instance created"));
-        emitUiDataChanged();
-    } else {
+    QString registryError;
+    if (!instanceRegistry_->add(instance, &registryError)) {
+        PortAllocator::release(instance.socksPort);
+        PortAllocator::release(instance.httpPort);
+        PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
+        emit operationCompleted(false, QStringLiteral("Unable to register Instance: %1").arg(registryError));
+        return {};
+    }
+    if (!saveManagedInstance(instance)) {
+        QString ignoredRegistryError;
+        instanceRegistry_->remove(instance.id, &ignoredRegistryError);
         PortAllocator::release(instance.socksPort);
         PortAllocator::release(instance.httpPort);
         PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
         emit operationCompleted(false, QStringLiteral("Failed to create instance: %1").arg(instanceRepository_->lastError()));
         return {};
     }
+    emit operationCompleted(true, QStringLiteral("Instance created"));
+    emitUiDataChanged();
     return instance.id.toString(QUuid::WithoutBraces);
 }
 
@@ -367,16 +384,25 @@ void ApplicationController::duplicateInstance(const QUuid& instanceId) {
     instance.socksPort = ports->socks;
     instance.httpPort = ports->http;
 
-    if (saveManagedInstance(instance)) {
-        instanceRegistry_->add(instance);
-        emit operationCompleted(true, "Instance duplicated");
-        emitUiDataChanged();
-    } else {
+    QString registryError;
+    if (!instanceRegistry_->add(instance, &registryError)) {
         PortAllocator::release(instance.socksPort);
         PortAllocator::release(instance.httpPort);
         PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
-        emit operationCompleted(false, "Failed to duplicate instance");
+        emit operationCompleted(false, QStringLiteral("Unable to register duplicated Instance: %1").arg(registryError));
+        return;
     }
+    if (!saveManagedInstance(instance)) {
+        QString ignoredRegistryError;
+        instanceRegistry_->remove(instance.id, &ignoredRegistryError);
+        PortAllocator::release(instance.socksPort);
+        PortAllocator::release(instance.httpPort);
+        PortAllocator::release(static_cast<quint16>(instance.socksPort + 20000));
+        emit operationCompleted(false, QStringLiteral("Failed to duplicate instance"));
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Instance duplicated"));
+    emitUiDataChanged();
 }
 
 
