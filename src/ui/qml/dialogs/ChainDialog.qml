@@ -57,8 +57,13 @@ Popup {
         for (const hopId of hops)
             App.testServer(profileId, hopId, "tcp")
 
-        if (mode === "real" || mode === "speed")
+        if (mode === "real" || mode === "speed") {
+            // Show per-member results alongside the result for the complete
+            // route, so a failing hop can be isolated without guessing.
+            for (const hopId of hops)
+                App.testServer(profileId, hopId, mode)
             App.testServer(profileId, chainId, mode)
+        }
     }
     function cancel() {
         if (tempId) coreDeck.removeServerFromUi(profileId, tempId)
@@ -100,9 +105,31 @@ Popup {
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 2
                                 Text { text: hop.srv ? hop.srv.name + "   " + hop.srv.proto : "missing server"; color: Theme.textMain; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
-                                Text { text: hop.srv ? (hop.srv.upstreamId ? hop.srv.upstreamCore + " · " + hop.srv.upstreamName + " · SOCKS 127.0.0.1:" + hop.srv.port : hop.srv.host + ":" + hop.srv.port) : ""; color: Theme.textMuted; font.family: "monospace" }
+                                Text {
+                                    text: hop.srv ? (hop.srv.upstreamId
+                                        ? hop.srv.upstreamCore + " · " + hop.srv.upstreamName + " · SOCKS 127.0.0.1:" + hop.srv.port
+                                        : hop.srv.host + ":" + hop.srv.port) + " · " + hop.srv.net : ""
+                                    color: Theme.textMuted; font.family: "monospace"
+                                }
                             }
-                            Text { text: "TCP " + (App.isBusy(hop.modelData, "tcp") ? "…" : App.ms(hop.srv ? hop.srv.tcp : -1)); color: hop.srv ? App.pingColor(hop.srv.tcp) : Theme.textDim; Layout.preferredWidth: 90 }
+                            Text {
+                                text: "TCP " + (App.isBusy(hop.modelData, "tcp") ? "…"
+                                    : (hop.srv && hop.srv.tcp >= 0 ? App.ms(hop.srv.tcp) : (hop.srv ? hop.srv.tcpResult || "—" : "—")))
+                                color: hop.srv ? App.pingColor(hop.srv.tcp) : Theme.textDim
+                                Layout.preferredWidth: 90
+                            }
+                            Text {
+                                text: "Real " + (App.isBusy(hop.modelData, "real") ? "…"
+                                    : (hop.srv && hop.srv.real >= 0 ? App.ms(hop.srv.real) : (hop.srv ? hop.srv.realResult || "—" : "—")))
+                                color: hop.srv ? App.pingColor(hop.srv.real) : Theme.textDim
+                                Layout.preferredWidth: 90
+                            }
+                            Text {
+                                text: "Speed " + (App.isBusy(hop.modelData, "speed") ? "…"
+                                    : (hop.srv && hop.srv.speed > 0 ? Number(hop.srv.speed).toFixed(1) + " Mbps" : (hop.srv ? hop.srv.speedResult || "—" : "—")))
+                                color: hop.srv && hop.srv.speed > 0 ? Theme.success : Theme.textDim
+                                Layout.preferredWidth: 100
+                            }
                             ActionButton { text: "▲"; onClicked: dlg.move(hop.index, -1) }
                             ActionButton { text: "▼"; onClicked: dlg.move(hop.index, 1) }
                             ActionButton { text: "✕"; variant: "danger"; onClicked: dlg.hops = dlg.hops.filter(h => h !== hop.modelData) }
@@ -125,7 +152,7 @@ Popup {
                     color: Theme.textMuted
                     text: !dlg.chain ? "Run a test to check this chain before saving it."
                         : dlg.lastChainTestMode === "tcp"
-                            ? "TCP results are shown individually beside each Chain member."
+                            ? "TCP results are shown for every member; Real and Speed tests show each member plus the complete Chain."
                             : dlg.lastChainTestMode === "real"
                                 ? "Chain Real Test: " + (App.isBusy(dlg.chainId, "real") ? "testing…" : (dlg.chain.real >= 0 ? App.ms(dlg.chain.real) : (dlg.chain.result || "Failed")))
                                 : "Chain Speed Test: " + (App.isBusy(dlg.chainId, "speed") ? "testing…" : (dlg.chain.speed > 0 ? Number(dlg.chain.speed).toFixed(1) + " Mbps" : (dlg.chain.result || "Failed")))
