@@ -71,6 +71,45 @@ private slots:
         QCOMPARE(repository.servers(duplicate.id).size(),6);
     }
 
+    void createsProfileAndInitialSubscriptionAtomically() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("atomic-profile-subscription.sqlite")));
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+
+        Profile profile;
+        profile.name = QStringLiteral("Atomic workspace");
+        Subscription subscription;
+        subscription.profileId = profile.id;
+        subscription.name = QStringLiteral("Initial feed");
+        subscription.url = QStringLiteral("https://feed.example.net/nodes");
+        subscription.updateIntervalMinutes = 720;
+        QVERIFY2(repository.saveProfileAndSubscriptionAtomically(profile, subscription),
+                 qPrintable(repository.lastError()));
+        QCOMPARE(repository.profiles().size(), 1);
+        QCOMPARE(repository.subscriptions(profile.id).size(), 1);
+
+        Profile duplicate;
+        duplicate.name = profile.name;
+        Subscription duplicateSubscription;
+        duplicateSubscription.profileId = duplicate.id;
+        duplicateSubscription.name = QStringLiteral("Duplicate feed");
+        duplicateSubscription.url = QStringLiteral("https://other.example.net/nodes");
+        QVERIFY(!repository.saveProfileAndSubscriptionAtomically(duplicate, duplicateSubscription));
+        QCOMPARE(repository.profiles().size(), 1);
+        QCOMPARE(repository.subscriptions(profile.id).size(), 1);
+
+        Profile invalid;
+        invalid.name = QStringLiteral("Invalid feed workspace");
+        Subscription invalidSubscription;
+        invalidSubscription.profileId = invalid.id;
+        invalidSubscription.name = QStringLiteral("Invalid feed");
+        invalidSubscription.url = QStringLiteral("file:///etc/passwd");
+        QVERIFY(!repository.saveProfileAndSubscriptionAtomically(invalid, invalidSubscription));
+        QCOMPARE(repository.profiles().size(), 1);
+        QCOMPARE(repository.subscriptions(invalid.id).size(), 0);
+    }
+
     void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);}
     void persistsProfileDnsAndRoutingJson(){
         QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("profile-dns-routing.sqlite")));
