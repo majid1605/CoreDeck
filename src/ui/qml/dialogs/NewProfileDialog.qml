@@ -29,8 +29,8 @@ Popup {
             ActionButton {
                 text: "Create"; variant: "primary"
                 onClicked: {
-                                        App.createNewProfile(nameField.text, urlField.text)
-                    dlg.close()
+                    const created = App.createNewProfile(nameField.text, urlField.text)
+                    if (created) dlg.close()
                 }
             }
         }
