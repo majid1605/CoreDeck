@@ -10,12 +10,23 @@ Item {
     property string selectedServerId: ""
     property var current: ({ id: "", name: "", result: "", favorite: false, enabled: true, hops: [] })
     Layout.fillWidth: true
-    Layout.preferredHeight: Math.max(44, Math.min(serversList.length * 44, 440))
+    Layout.preferredHeight: Math.max(44, Math.min(serversList.length * 44, 440)) + (serversList.some(s => s.pinned) ? 18 : 0)
     onServersListChanged: { const y = list.contentY; list.model = serversList; list.contentY = Math.min(y, Math.max(0, list.contentHeight - list.height)) }
+
+    Text {
+        visible: control.serversList.some(s => s.pinned)
+        anchors.left: parent.left
+        anchors.top: parent.top
+        height: 16
+        text: "Pinned · drag to reorder"
+        color: Theme.textDim
+        font.pixelSize: 10
+    }
 
     ListView {
         id: list
         anchors.fill: parent
+        anchors.topMargin: control.serversList.some(s => s.pinned) ? 18 : 0
         clip: true
         spacing: 4
         reuseItems: true
