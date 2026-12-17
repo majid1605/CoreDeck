@@ -17,7 +17,6 @@ ColumnLayout {
                 ["closeToTray", "Close button keeps CoreDeck in the tray", "1", "b"],
                 ["startMinimized", "Start hidden in the tray", "0", "b"],
                 ["confirmExit", "Confirm before exit", "1", "b"],
-                ["language", "Language", "system", "c", ["system", "en", "fa", "zh", "ru", "tr"]]
             ]
         },
         {
@@ -96,8 +95,6 @@ ColumnLayout {
         if (String(draft.apiHeader || "").indexOf("\n") >= 0
             || String(draft.apiHeader || "").indexOf("\r") >= 0)
             return "API key header must be a single line."
-        if (!["system", "en", "fa", "zh", "ru", "tr"].includes(String(draft.language)))
-            return "Select a supported language."
         if (!["iconOnly", "textOnly", "iconAndText"].includes(String(draft.toolbarStyle)))
             return "Select a valid toolbar style."
         if (!Theme.presets.some(preset => preset.name === draft.themePreset) && draft.followSystem !== "1")
