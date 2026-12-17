@@ -70,7 +70,8 @@ Item {
                     drop.acceptProposedAction()
                     const source = drop.source && drop.source.modelData
                     if (!source || !source.pinned || !row.modelData.pinned || source.id === row.modelData.id) return
-                    const ids = control.serversList.filter(s => s.pinned).map(s => s.id)
+                    const profile = App.profilesData[control.profileKey]
+                    const ids = profile ? profile.servers.filter(s => s.pinned).map(s => s.id) : []
                     const from = ids.indexOf(source.id)
                     if (from < 0 || ids.indexOf(row.modelData.id) < 0) return
                     const movedId = ids.splice(from, 1)[0]
