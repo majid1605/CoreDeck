@@ -47,9 +47,11 @@ Item {
                     if (!source || !source.pinned || !row.modelData.pinned || source.id === row.modelData.id) return
                     const ids = control.serversList.filter(s => s.pinned).map(s => s.id)
                     const from = ids.indexOf(source.id)
+                    if (from < 0 || ids.indexOf(row.modelData.id) < 0) return
+                    const movedId = ids.splice(from, 1)[0]
                     const to = ids.indexOf(row.modelData.id)
-                    if (from < 0 || to < 0) return
-                    ids.splice(to, 0, ids.splice(from, 1)[0])
+                    if (to < 0) return
+                    ids.splice(to, 0, movedId)
                     coreDeck.reorderPinnedServersFromUi(control.profileKey, ids)
                     App.revision++
                 }
