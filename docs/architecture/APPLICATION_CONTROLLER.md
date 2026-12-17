@@ -8,6 +8,7 @@
 |---|---|
 | `application_controller.cpp` | Runtime orchestration, lifecycle coordination, and shared facade behavior |
 | `application_controller_backup.cpp` | Backup/restore UI actions and user-facing operation results |
+| `application_controller_view_state.cpp` | Focused-Instance, selected-Profile, status, and config-editor view properties |
 | `application_controller_preferences.cpp` | Load/save and validation of UI preferences through `UiPreferences` |
 | `application_controller_profiles.cpp` | Named Profile creation and Server deletion dependency analysis |
 | `application_controller_models.cpp` | Batched Profile, Server, and Subscription view-model assembly |
@@ -32,7 +33,7 @@
 
 - Profile list construction uses one aggregate statistics query rather than one server/subscription query per Profile.
 - Server list loading reads all three persisted test result types through one grouped join, rather than issuing multiple correlated lookups per Server.
-- Backup/restore entry points are isolated from the main controller unit; the infrastructure service validates companion manifests before replacing user files.
+- Backup/restore entry points and read-only view-state properties are isolated from the main controller unit; the infrastructure service validates companion manifests before replacing user files.
 - Instance/Profile/Server CRUD and backup UI adapters are compiled as dedicated controller translation units, with corresponding regression-test sources registered but not executed.
 - Instance creation, update, and deletion are grouped in a dedicated unit. Edits persist Profile and selected Server together, validate their ownership, update the runtime registry, and only restart a running Instance when runtime-relevant fields changed.
 - Server deletion dependencies are calculated and enforced in C++, not duplicated in QML.
