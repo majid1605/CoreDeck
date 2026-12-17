@@ -103,8 +103,8 @@ Rectangle {
         ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
         ColumnLayout {
-                width: sidebarScroll.availableWidth
-            anchors.margins: root.collapsed ? 6 : 10
+            x: root.collapsed ? 6 : 10
+            width: Math.max(0, sidebarScroll.availableWidth - (root.collapsed ? 12 : 20))
             spacing: 3
     
             Section { text: qsTr("WORKSPACE") }
