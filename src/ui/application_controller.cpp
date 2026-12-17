@@ -4572,7 +4572,12 @@ bool ApplicationController::performRestore(const QString& filePath, QString* err
     }
 
     QFile::remove(rollbackPath);
+    activeProfileId_.clear();
     focusedInstanceId_.clear();
+    settings_->remove(QStringLiteral("activeProfileId"));
+    settings_->remove(QStringLiteral("focusedInstanceId"));
+    settings_->sync();
+    loadSettings();
     refreshModels();
     if (error) error->clear();
     return true;
