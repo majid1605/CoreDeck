@@ -193,7 +193,7 @@ ApplicationWindow {
                         // A manually toggled mode must take precedence over a previously selected preset.
                         fileReader.setValue("themePreset", "")
                         fileReader.setValue("themeAccent", Theme.accent)
-                        fileReader.setValue("followSystem", "0")
+                        coreDeck.setAppearancePreferenceFromUi("followSystem", false)
                         fileReader.setDarkTheme(Theme.dark)
                     }
                     onPressAndHold: themeMenu.open()
