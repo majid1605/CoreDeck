@@ -39,10 +39,13 @@ Item {
             Drag.active: pinDrag.active
             Drag.keys: ["coredeck-pinned-server"]
             Drag.source: row
+            Drag.supportedActions: Qt.MoveAction
+            Drag.proposedAction: Qt.MoveAction
             DropArea {
                 anchors.fill: parent
                 keys: ["coredeck-pinned-server"]
                 onDropped: function(drop) {
+                    drop.acceptProposedAction()
                     const source = drop.source && drop.source.modelData
                     if (!source || !source.pinned || !row.modelData.pinned || source.id === row.modelData.id) return
                     const ids = control.serversList.filter(s => s.pinned).map(s => s.id)
