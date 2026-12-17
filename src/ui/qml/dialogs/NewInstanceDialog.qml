@@ -23,6 +23,7 @@ Popup {
     onOpened: {
         newInstNameField.text = "";
         newInstPortField.text = "";
+        newInstProfCombo.profileOptions = App.getProfileKeys().map(id => ({ id: id, name: App.profilesData[id] ? App.profilesData[id].name : id }));
         newInstProfCombo.currentIndex = newInstProfCombo.profileOptions.length > 0 ? 0 : -1;
         newInstServerCombo.currentValue = "";
     }

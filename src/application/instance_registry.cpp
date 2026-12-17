@@ -6,7 +6,7 @@ const Instance* InstanceRegistry::find(const QUuid& id)const{const auto it=std::
 bool InstanceRegistry::add(const Instance& x,QString* error){
     const auto fail=[error](const QString& m){if(error)*error=m;return false;};
     if(!x.hasValidIdentity())return fail(QStringLiteral("Instance must have a valid ID and non-empty name."));
-    if(x.socksPort==0||x.httpPort==0||x.socksPort==x.httpPort||x.socksPort>45535)return fail(QStringLiteral("SOCKS/HTTP ports are invalid or leave no room for the derived Xray API port."));
+    if(x.socksPort==0||x.httpPort==0||x.socksPort==x.httpPort||x.socksPort>45535||static_cast<quint32>(x.socksPort)+20000==x.httpPort)return fail(QStringLiteral("SOCKS/HTTP/API ports are invalid or overlap."));
     if(find(x.id))return fail(QStringLiteral("An Instance with this ID already exists."));
     for(const auto& current:instances_){
         if(current.name.compare(x.name.trimmed(),Qt::CaseInsensitive)==0)return fail(QStringLiteral("Instance names must be unique."));
@@ -18,7 +18,7 @@ bool InstanceRegistry::add(const Instance& x,QString* error){
 bool InstanceRegistry::update(const Instance& x,QString* error){
     auto it=std::find_if(instances_.begin(),instances_.end(),[&x](const Instance& current){return current.id==x.id;});
     if(it==instances_.end()){if(error)*error=QStringLiteral("Instance was not found.");return false;}
-    if(!x.hasValidIdentity()||x.socksPort==0||x.httpPort==0||x.socksPort==x.httpPort||x.socksPort>45535){if(error)*error=QStringLiteral("Invalid Instance identity or ports.");return false;}
+    if(!x.hasValidIdentity()||x.socksPort==0||x.httpPort==0||x.socksPort==x.httpPort||x.socksPort>45535||static_cast<quint32>(x.socksPort)+20000==x.httpPort){if(error)*error=QStringLiteral("Invalid Instance identity or non-overlapping SOCKS/HTTP/API ports are required.");return false;}
     for(const auto& current:instances_)if(current.id!=x.id){
         if(current.name.compare(x.name.trimmed(),Qt::CaseInsensitive)==0){if(error)*error=QStringLiteral("Instance names must be unique.");return false;}
         const quint16 api=static_cast<quint16>(x.socksPort+20000);const quint16 currentApi=current.socksPort<=45535?static_cast<quint16>(current.socksPort+20000):0;
