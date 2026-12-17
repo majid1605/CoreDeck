@@ -78,6 +78,7 @@ ColumnLayout {
         // Apply theme preset if changed
         if (draft.themePreset) {
             Theme.applyPreset(draft.themePreset)
+            fileReader.setDarkTheme(Theme.dark)
         }
         load()
     }
