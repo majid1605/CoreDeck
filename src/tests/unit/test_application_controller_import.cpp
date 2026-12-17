@@ -160,6 +160,42 @@ void ApplicationControllerImportTests::managesCustomCorePathsWithoutAliasingExec
                 != QFileInfo(executablePath).canonicalFilePath());
     }
 
+void ApplicationControllerImportTests::savesChangedProfileAndSelectedServerAtomically() {
+        coredeck::ApplicationController controller;
+        controller.addProfile();
+        const auto profiles = controller.profiles();
+        QVERIFY(!profiles.isEmpty());
+        const QString profileId = profiles.last().toMap().value(QStringLiteral("id")).toString();
+        QVERIFY(!profileId.isEmpty());
+
+        controller.addServerFromUi(profileId, QStringLiteral("vless"), QStringLiteral("Assigned server"),
+            QStringLiteral("assigned.example.net"), 443, QStringLiteral("{}"));
+        const auto servers = controller.getProfileServersFromUi(profileId);
+        QCOMPARE(servers.size(), 1);
+        const QString serverId = servers.first().toMap().value(QStringLiteral("id")).toString();
+        QVERIFY(!serverId.isEmpty());
+
+        const QString instanceId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Profile edit"), QStringLiteral("xray"), 0, 0,
+            QString(), QString(), 1, false);
+        QVERIFY(!instanceId.isEmpty());
+        const QVariantMap before = controller.getInstanceDetailsFromUi(instanceId);
+
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        const bool saved = controller.saveInstanceSettingsAndServerFromUi(instanceId,
+            QStringLiteral("Profile edit"), profileId, QStringLiteral("xray"),
+            before.value(QStringLiteral("socksPort")).toInt(),
+            before.value(QStringLiteral("httpPort")).toInt(), 1, true, serverId, false);
+        QVERIFY(saved);
+        QVERIFY(!operationSpy.isEmpty());
+        QVERIFY(operationSpy.last().at(0).toBool());
+
+        const QVariantMap after = controller.getInstanceDetailsFromUi(instanceId);
+        QCOMPARE(after.value(QStringLiteral("profileId")).toString(), profileId);
+        QCOMPARE(after.value(QStringLiteral("serverId")).toString(), serverId);
+        QVERIFY(after.value(QStringLiteral("autoStart")).toBool());
+    }
+
 void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelectedProfile() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
