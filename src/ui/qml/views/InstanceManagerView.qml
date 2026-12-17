@@ -172,15 +172,9 @@ RowLayout {
                     selectedId: view.serverId
                     onPicked: id => {
                         view.serverId = id
-                        // Persist immediately when the assigned Profile is unchanged.
-                        // A Profile change stays a draft until Apply, so ownership is
-                        // validated against the new Profile before the server is saved.
-                        if (view.inst.id && view.profileId === view.inst.profileId) {
-                            if (coreDeck.selectServerForInstanceFromUi(view.inst.id, id))
-                                App.revision++
-                            else
-                                view.serverId = view.inst.activeServerId
-                        }
+                        // Keep server selection as a draft. It is persisted together
+                        // with the other Instance changes only after the user confirms.
+
                     }
                 }
                 ActionButton { text: "Edit"; enabled: !!view.server; onClicked: view.server.hops.length ? App.chainEditRequested(view.profileId, view.serverId) : App.serverEditRequested(view.profileId, view.serverId) }
