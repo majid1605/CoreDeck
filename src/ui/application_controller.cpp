@@ -3064,6 +3064,11 @@ QVariantMap ApplicationController::prepareProfileMap(const Profile& profile,
     map["subscriptionCount"] = statistics.value(QStringLiteral("subscriptionCount"), 0);
     map["manualServersCount"] = statistics.value(QStringLiteral("manualServersCount"), 0);
     map["subscriptionServersCount"] = statistics.value(QStringLiteral("subscriptionServersCount"), 0);
+    map["firstSubscriptionId"] = statistics.value(QStringLiteral("firstSubscriptionId"));
+    map["firstSubscriptionName"] = statistics.value(QStringLiteral("firstSubscriptionName"));
+    map["firstSubscriptionUrl"] = statistics.value(QStringLiteral("firstSubscriptionUrl"));
+    map["firstSubscriptionInterval"] = statistics.value(QStringLiteral("firstSubscriptionInterval"), 0);
+    map["firstSubscriptionLastRefresh"] = statistics.value(QStringLiteral("firstSubscriptionLastRefresh"));
     map["selectionStrategy"] = QStringLiteral("Manual");
     for (const Instance& instance : instances) {
         if (instance.profileId != profile.id)
