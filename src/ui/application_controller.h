@@ -339,6 +339,7 @@ public:
     Q_INVOKABLE void setTorTransportPathFromUi(const QString& transport, const QUrl& fileUrl);
     Q_INVOKABLE void saveTorTransportSelectionFromUi(const QStringList& transports);
     Q_INVOKABLE void setCustomCorePathFromUi(int coreType, const QUrl& fileUrl);
+    Q_INVOKABLE void clearCustomCorePathFromUi(int coreType);
     Q_INVOKABLE void importTorBundleFromUi(const QUrl& folderUrl);
 
     // Logs
