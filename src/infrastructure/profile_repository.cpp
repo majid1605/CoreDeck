@@ -39,7 +39,8 @@ bool ProfileRepository::initializeSchema(){
         QStringLiteral("CREATE TABLE IF NOT EXISTS server_test_history (id INTEGER PRIMARY KEY AUTOINCREMENT,server_id TEXT NOT NULL,mode TEXT NOT NULL,status TEXT NOT NULL,result TEXT NOT NULL,metric REAL NOT NULL DEFAULT -1,tested_at_utc TEXT NOT NULL,FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE)"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_server_test_history_recent ON server_test_history(server_id,tested_at_utc DESC,id DESC)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS subscriptions (id TEXT PRIMARY KEY NOT NULL,profile_id TEXT NOT NULL,name TEXT NOT NULL,url TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,update_interval_minutes INTEGER NOT NULL DEFAULT 360 CHECK(update_interval_minutes BETWEEN 5 AND 10080),last_updated_utc TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(profile_id) REFERENCES profiles(id) ON DELETE CASCADE)"),
-        QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_profile_url ON subscriptions(profile_id,url)")
+        QStringLiteral("CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_profile_url ON subscriptions(profile_id,url)"),
+        QStringLiteral("CREATE INDEX IF NOT EXISTS idx_subscriptions_profile_name ON subscriptions(profile_id,name COLLATE NOCASE)")
     };
     for(const auto& statement:statements)if(!query.exec(statement)){lastError_=query.lastError().text();return false;}
     bool hasSubscriptionColumn=false;
