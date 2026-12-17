@@ -113,7 +113,7 @@ ColumnLayout {
                         tooltip: "Choose this instance dashboard card color"
                         onClicked: {
                             view.colorTargetInstanceId = modelData.id
-                            instanceColorDialog.currentColor = modelData.dashboardColor || "#3B82F6"
+                            instanceColorDialog.selectedColor = modelData.dashboardColor || "#3B82F6"
                             instanceColorDialog.open()
                         }
                     }

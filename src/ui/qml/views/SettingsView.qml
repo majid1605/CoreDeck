@@ -161,6 +161,12 @@ ColumnLayout {
         if (validationError.length > 0) return false
         const category = categories.find(cat => cat.id === categoryId)
         if (!category) return false
+        // Apply language before persisting the draft. A failed catalog load must
+        // leave both the active language and its saved preference unchanged.
+        if (categoryId === "general" && !languageManager.setLanguage(String(draft.language || "en"))) {
+            validationError = "Could not load the selected language."
+            return false
+        }
         for (const item of category.items)
             fileReader.setValue(item[0], view.draft[item[0]])
         if (categoryId === "ui") {
@@ -169,10 +175,6 @@ ColumnLayout {
                 toolbarVisible: draft.toolbarVisible === "1",
                 toolbarStyle: draft.toolbarStyle
             })
-        }
-        if (categoryId === "general" && !languageManager.setLanguage(String(draft.language || "en"))) {
-            validationError = "Could not load the selected language."
-            return false
         }
         // Apply theme preset if changed
         if (categoryId === "ui" && draft.followSystem === "1") {
@@ -260,16 +262,8 @@ ColumnLayout {
                             if (opts.length === 0 || currentIndex < 0 || currentIndex >= opts.length) return
                             const selected = typeof opts[currentIndex] === "object"
                                 ? (opts[currentIndex].id || opts[currentIndex].name) : opts[currentIndex]
-                            if (modelData[0] === "language") {
-                                if (!languageManager.setLanguage(String(selected))) {
-                                    view.validationError = "Could not load the selected language."
-                                    view.draft.language = languageManager.language || "en"
-                                    return
-                                }
-                                fileReader.setValue("language", selected)
-                                view.validationError = ""
-                                App.revision++
-                            }
+                            // Keep every selection in the category draft. Language changes
+                            // are applied only by Save section, so Cancel really cancels.
                             view.draft[modelData[0]] = selected
                         }
                         contentItem: Text { text: parent.displayText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
