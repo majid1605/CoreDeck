@@ -8,7 +8,7 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QProcessEnvironment>
-#include <QStandardPaths>
+#include <QStringList>
 
 namespace coredeck {
 
