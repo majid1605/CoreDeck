@@ -64,7 +64,8 @@ ColumnLayout {
                     d[i[0]] = coreDeck.toolbarVisible ? "1" : "0"
                 } else if (i[0] === "toolbarStyle") {
                     const styles = ["iconOnly", "textOnly", "iconAndText"]
-                    d[i[0]] = styles[coreDeck.toolbarStyle] || styles[0]
+                    const styleIndex = Math.max(0, Math.min(2, Number(coreDeck.toolbarStyle) || 0))
+                    d[i[0]] = styles[styleIndex]
                 } else if (i[3] === "c") {
                     const firstOption = i[4][0]
                     const defaultValue = firstOption && typeof firstOption === "object" ? firstOption.name : firstOption
