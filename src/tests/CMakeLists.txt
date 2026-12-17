@@ -93,6 +93,7 @@ qt_add_executable(test_application_controller_import
     unit/test_application_controller_import.h
     ../ui/application_controller.cpp
     ../ui/application_controller_backup.cpp
+    ../ui/application_controller_view_state.cpp
     ../ui/application_controller_preferences.cpp
     ../ui/application_controller_profiles.cpp
     ../ui/application_controller_models.cpp
