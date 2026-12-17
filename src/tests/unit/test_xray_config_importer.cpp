@@ -22,8 +22,13 @@ private slots:
                                 "id": "11111111-1111-4111-8111-111111111111",
                                 "flow": "xtls-rprx-vision"
                             }]
-                        }]
+                        }],
+                        "futureSettings": {
+                            "nullable": null,
+                            "array": [1, null, {"nested": ["alpha", false, 3.5]}]
+                        }
                     },
+                    "futureOutboundField": {"enabled": true, "values": [null, "preserve"]},
                     "streamSettings": {
                         "network": "tcp",
                         "security": "tls",
@@ -50,6 +55,16 @@ private slots:
         const auto stored = QJsonDocument::fromJson(result.outbounds[0].settingsJson.toUtf8()).object();
         const auto raw = QJsonDocument::fromJson(stored.value(QStringLiteral("_xrayRawOutbound")).toString().toUtf8()).object();
         QCOMPARE(raw.value(QStringLiteral("protocol")).toString(), QStringLiteral("vless"));
+        const QJsonObject futureSettings = raw.value(QStringLiteral("settings")).toObject()
+            .value(QStringLiteral("futureSettings")).toObject();
+        QVERIFY(futureSettings.value(QStringLiteral("nullable")).isNull());
+        const QJsonArray nestedValues = futureSettings.value(QStringLiteral("array")).toArray();
+        QCOMPARE(nestedValues.size(), 3);
+        QVERIFY(nestedValues.at(1).isNull());
+        QCOMPARE(nestedValues.at(2).toObject().value(QStringLiteral("nested")).toArray().at(0).toString(),
+                 QStringLiteral("alpha"));
+        QVERIFY(raw.value(QStringLiteral("futureOutboundField")).toObject()
+            .value(QStringLiteral("values")).toArray().at(0).isNull());
     }
 
     void importsMultipleOutbounds() {
