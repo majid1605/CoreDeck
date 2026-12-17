@@ -33,11 +33,13 @@ ColumnLayout {
         let rows = bridgeResults.filter(r => {
             const transport = String(r.transport || "unknown").toLowerCase()
             const transportOk = selectedTransports.map(view.normalizedTransport).indexOf(view.normalizedTransport(transport)) >= 0
-            const status = !r.tested ? "Untested" : (r.reachable ? "Working" : (String(r.status || "").toLowerCase().indexOf("timed out") >= 0 ? "Timeout" : "Failed"))
+            const statusText = String(r.status || "").toLowerCase()
+            const timedOut = statusText.indexOf("timeout") >= 0 || statusText.indexOf("timed out") >= 0
+            const status = !r.tested ? "Untested" : (r.reachable ? "Working" : (timedOut ? "Timeout" : "Failed"))
             return transportOk && (bridgeStatusFilter === "All" || status === bridgeStatusFilter)
         })
         rows.sort((a,b) => bridgeSort === "Latency"
-            ? (a.reachable === b.reachable ? Number(a.latencyMs || 999999) - Number(b.latencyMs || 999999) : (a.reachable ? -1 : 1))
+            ? (a.reachable === b.reachable ? Number(a.latencyMs ?? 999999) - Number(b.latencyMs ?? 999999) : (a.reachable ? -1 : 1))
             : Number(b.testedAt || 0) - Number(a.testedAt || 0))
         return rows
     }
