@@ -199,7 +199,7 @@ void ApplicationControllerImportTests::savesChangedProfileAndSelectedServerAtomi
 void ApplicationControllerImportTests::createsNamedProfilesAtomicallyWithUniqueNames() {
         coredeck::ApplicationController controller;
         const QString firstId = controller.createProfileFromUi(QStringLiteral("Work"));
-        const QString secondId = controller.createProfileFromUi(QStringLiteral("Work"));
+        const QString secondId = controller.createProfileFromUi(QStringLiteral("work"));
         QVERIFY(!firstId.isEmpty());
         QVERIFY(!secondId.isEmpty());
         QVERIFY(firstId != secondId);
@@ -214,7 +214,7 @@ void ApplicationControllerImportTests::createsNamedProfilesAtomicallyWithUniqueN
                 secondName = profile.value(QStringLiteral("name")).toString();
         }
         QCOMPARE(firstName, QStringLiteral("Work"));
-        QCOMPARE(secondName, QStringLiteral("Work 2"));
+        QCOMPARE(secondName, QStringLiteral("work 2"));
     }
 
 void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelectedProfile() {
