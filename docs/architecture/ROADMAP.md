@@ -131,7 +131,7 @@ The registry is descriptive metadata, not a substitute for runtime validation. C
 - [x] Remove unused placeholder/no-op QML facade methods, move default Profile target resolution and Profile/initial Subscription creation into C++, and consolidate duplicate Instance settings persistence behind one atomic API.
 - [x] Batch per-Server test results, per-Subscription Server counts, and Instance Profile/Server view data instead of repeated full-list reads.
 - [x] Validate backup companion manifests strictly before restoring files; reject unknown, duplicate, non-string, missing, symlink, or wrong-type entries.
-- [x] Add regression coverage for malformed backup manifests, default Profile target resolution, Profile detachment, atomic Profile/Subscription creation, atomic Instance settings, and custom core path metadata; tests are authored but not executed.
+- [x] Add regression coverage for malformed backup manifests, default Profile target resolution, Profile detachment, atomic Profile/Subscription creation, atomic Instance settings, Follow System persistence, and custom core path metadata; tests are authored but not executed.
 - [x] Persist manual light/dark mode toggles independently from saved theme presets, add a native system-appearance preference, and apply RTL mirroring from the application root and modal content layouts.
 - [x] Let portable Linux users override the default XWayland Qt backend with an explicit Wayland selection.
 - [ ] Complete remaining ApplicationController lifecycle/service extraction and reduce the public QML invokable surface without breaking compatibility.
