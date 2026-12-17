@@ -40,8 +40,19 @@ ApplicationWindow {
     }
     function toTray() { if (tray.available) window.hide(); else window.showMinimized() }
     function restore() { window.show(); window.raise(); window.requestActivate() }
+    function applyThemePreset(presetId) {
+        Theme.applyPreset(presetId)
+        fileReader.setValue("themePreset", presetId)
+        fileReader.setDarkTheme(Theme.dark)
+    }
     onClosing: close => { if (!quitting && tray.available && fileReader.value("closeToTray", "1") === "1") { close.accepted = false; window.hide() } }
-    Component.onCompleted: { Theme.dark = fileReader.darkTheme(); if (tray.available && fileReader.value("startMinimized", "0") === "1") Qt.callLater(window.hide); App.checkResponsive(width) }
+    Component.onCompleted: {
+        const savedPreset = String(fileReader.value("themePreset", ""))
+        if (savedPreset.length) Theme.applyPreset(savedPreset)
+        else Theme.dark = fileReader.darkTheme()
+        if (tray.available && fileReader.value("startMinimized", "0") === "1") Qt.callLater(window.hide)
+        App.checkResponsive(width)
+    }
 
     Platform.SystemTrayIcon {
         id: tray
@@ -152,14 +163,14 @@ ApplicationWindow {
                 // Theme toggle
                 Menu {
                     id: themeMenu
-                    MenuItem { text: "Dark Blue"; onTriggered: { Theme.applyPreset("dark-blue"); fileReader.setValue("themePreset", "dark-blue") } }
-                    MenuItem { text: "Dark Green"; onTriggered: { Theme.applyPreset("dark-green"); fileReader.setValue("themePreset", "dark-green") } }
-                    MenuItem { text: "Dark Purple"; onTriggered: { Theme.applyPreset("dark-purple"); fileReader.setValue("themePreset", "dark-purple") } }
-                    MenuItem { text: "Dark Orange"; onTriggered: { Theme.applyPreset("dark-orange"); fileReader.setValue("themePreset", "dark-orange") } }
-                    MenuItem { text: "Dark Teal"; onTriggered: { Theme.applyPreset("dark-teal"); fileReader.setValue("themePreset", "dark-teal") } }
-                    MenuItem { text: "Light Blue"; onTriggered: { Theme.applyPreset("light-blue"); fileReader.setValue("themePreset", "light-blue") } }
-                    MenuItem { text: "Light Green"; onTriggered: { Theme.applyPreset("light-green"); fileReader.setValue("themePreset", "light-green") } }
-                    MenuItem { text: "Light Purple"; onTriggered: { Theme.applyPreset("light-purple"); fileReader.setValue("themePreset", "light-purple") } }
+                    MenuItem { text: "Dark Blue"; onTriggered: window.applyThemePreset("dark-blue") }
+                    MenuItem { text: "Dark Green"; onTriggered: window.applyThemePreset("dark-green") }
+                    MenuItem { text: "Dark Purple"; onTriggered: window.applyThemePreset("dark-purple") }
+                    MenuItem { text: "Dark Orange"; onTriggered: window.applyThemePreset("dark-orange") }
+                    MenuItem { text: "Dark Teal"; onTriggered: window.applyThemePreset("dark-teal") }
+                    MenuItem { text: "Light Blue"; onTriggered: window.applyThemePreset("light-blue") }
+                    MenuItem { text: "Light Green"; onTriggered: window.applyThemePreset("light-green") }
+                    MenuItem { text: "Light Purple"; onTriggered: window.applyThemePreset("light-purple") }
                 }
                 ActionButton {
                     text: Theme.dark ? "🌙" : "☀"
