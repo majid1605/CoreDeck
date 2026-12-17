@@ -362,6 +362,34 @@ void ApplicationControllerImportTests::resolvesManualProfileTargetsInCppWithoutD
             qunsetenv("COREDECK_PORTABLE_DATA_DIR");
     }
 
+void ApplicationControllerImportTests::createsProfileAndSubscriptionThroughOneCppUseCase() {
+        QTemporaryDir isolatedData;
+        QVERIFY(isolatedData.isValid());
+        const bool hadDataOverride = qEnvironmentVariableIsSet("COREDECK_PORTABLE_DATA_DIR");
+        const QByteArray previousDataOverride = qgetenv("COREDECK_PORTABLE_DATA_DIR");
+        qputenv("COREDECK_PORTABLE_DATA_DIR", isolatedData.path().toUtf8());
+        {
+            coredeck::ApplicationController controller;
+            const QString profileId = controller.createProfileWithSubscriptionFromUi(
+                QStringLiteral("Workspace with feed"),
+                QStringLiteral("https://feed.example.net/nodes"), 720);
+            QVERIFY(!profileId.isEmpty());
+            const QVariantList subscriptions = controller.getProfileSubscriptionsFromUi(profileId);
+            QCOMPARE(subscriptions.size(), 1);
+            QCOMPARE(subscriptions.first().toMap().value(QStringLiteral("name")).toString(),
+                     QStringLiteral("Workspace with feed"));
+            QCOMPARE(subscriptions.first().toMap().value(QStringLiteral("updateIntervalMinutes")).toInt(), 720);
+
+            QVERIFY(controller.createProfileWithSubscriptionFromUi(
+                QStringLiteral("Invalid feed"), QStringLiteral("file:///etc/passwd"), 720).isEmpty());
+            QCOMPARE(controller.profiles().size(), 1);
+        }
+        if (hadDataOverride)
+            qputenv("COREDECK_PORTABLE_DATA_DIR", previousDataOverride);
+        else
+            qunsetenv("COREDECK_PORTABLE_DATA_DIR");
+    }
+
 void ApplicationControllerImportTests::removingProfileDetachesStoppedInstancesAndClearsAutoStart() {
         coredeck::ApplicationController controller;
         const QString profileId = controller.createProfileFromUi(QStringLiteral("Temporary Profile"));
