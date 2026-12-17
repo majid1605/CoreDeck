@@ -24,6 +24,40 @@ QString ApplicationController::createProfileFromUi(const QString& name) {
     return profile.id.toString(QUuid::WithoutBraces);
 }
 
+QString ApplicationController::manualProfileTargetFromUi(const QString& requestedProfileId) {
+    const auto availableProfiles = profileRepository_->profiles();
+    if (!profileRepository_->lastError().isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Cannot load Profiles: %1").arg(profileRepository_->lastError()));
+        return {};
+    }
+
+    if (!requestedProfileId.trimmed().isEmpty()) {
+        const QUuid requestedId(requestedProfileId);
+        const auto found = std::find_if(availableProfiles.cbegin(), availableProfiles.cend(),
+            [&](const Profile& profile) { return profile.id == requestedId; });
+        if (requestedId.isNull() || found == availableProfiles.cend()) {
+            emit operationCompleted(false, QStringLiteral("The requested Profile does not exist."));
+            return {};
+        }
+        return found->id.toString(QUuid::WithoutBraces);
+    }
+
+    if (!focusedInstanceId_.isEmpty()) {
+        const auto focused = findManagedInstance(QUuid(focusedInstanceId_));
+        if (focused.has_value() && !focused->profileId.isNull()) {
+            const auto assigned = std::find_if(availableProfiles.cbegin(), availableProfiles.cend(),
+                [&](const Profile& profile) { return profile.id == focused->profileId; });
+            if (assigned != availableProfiles.cend())
+                return assigned->id.toString(QUuid::WithoutBraces);
+        }
+    }
+
+    if (!availableProfiles.isEmpty())
+        return availableProfiles.first().id.toString(QUuid::WithoutBraces);
+
+    return createProfileFromUi(QStringLiteral("My Servers"));
+}
+
 
 QVariantMap ApplicationController::serverDeletionImpactFromUi(const QString& profileId, const QString& serverId) const {
     QVariantMap result;
