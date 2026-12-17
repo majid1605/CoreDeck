@@ -27,6 +27,40 @@ void ApplicationController::loadSettings() {
         focusedInstanceId_ = availableInstances.isEmpty() ? QString() : availableInstances.first().id.toString(QUuid::WithoutBraces);
 }
 
+void ApplicationController::setAppearancePreferenceFromUi(const QString& key, const QVariant& value) {
+    if (key == QStringLiteral("followSystem")) {
+        followSystem_ = value.toBool();
+    } else if (key == QStringLiteral("toolbarVisible")) {
+        toolbarVisible_ = value.toBool();
+    } else if (key == QStringLiteral("toolbarStyle")) {
+        const QString style = value.toString();
+        if (style == QStringLiteral("iconOnly") || style == QStringLiteral("0"))
+            toolbarStyle_ = 0;
+        else if (style == QStringLiteral("textOnly") || style == QStringLiteral("1"))
+            toolbarStyle_ = 1;
+        else if (style == QStringLiteral("iconAndText") || style == QStringLiteral("2") || style == QStringLiteral("3"))
+            toolbarStyle_ = 2;
+        else {
+            emit operationCompleted(false, QStringLiteral("Unsupported toolbar style."));
+            return;
+        }
+    } else if (key == QStringLiteral("themeMode")) {
+        bool ok = false;
+        const int mode = value.toInt(&ok);
+        if (!ok || mode < 0 || mode > 2) {
+            emit operationCompleted(false, QStringLiteral("Theme mode must be between 0 and 2."));
+            return;
+        }
+        themeMode_ = mode;
+    } else {
+        emit operationCompleted(false, QStringLiteral("Unknown appearance preference: %1").arg(key));
+        return;
+    }
+    saveSettings();
+    emit operationCompleted(true, QStringLiteral("Appearance preference saved"));
+    emitUiDataChanged();
+}
+
 void ApplicationController::saveSettings() {
     UiPreferences preferences;
     preferences.themeMode = themeMode_;

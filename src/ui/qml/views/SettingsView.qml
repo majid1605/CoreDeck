@@ -130,6 +130,8 @@ ColumnLayout {
             }
         }
         coreDeck.setAppearancePreferenceFromUi("followSystem", draft.followSystem === "1")
+        coreDeck.setAppearancePreferenceFromUi("toolbarVisible", draft.toolbarVisible === "1")
+        coreDeck.setAppearancePreferenceFromUi("toolbarStyle", draft.toolbarStyle)
         // Apply theme preset if changed
         if (draft.followSystem === "1") {
             Theme.dark = !coreDeck.systemPrefersLight
