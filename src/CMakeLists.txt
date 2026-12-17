@@ -108,6 +108,7 @@ qt_add_executable(coredeck
     ui/application_controller_traffic.cpp
     ui/application_controller_ui.cpp
     ui/application_controller_instances.cpp
+    ui/application_controller_servers.cpp
     ui/application_controller.h
     ui/json_syntax_highlighter.cpp
     ui/json_syntax_highlighter.h
