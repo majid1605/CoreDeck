@@ -274,6 +274,29 @@ QHash<QString, QVariantMap> ProfileRepository::profileStatistics() const {
     return result;
 }
 
+QHash<QString, int> ProfileRepository::subscriptionServerCounts(const QUuid& profileId) const {
+    QHash<QString, int> result;
+    if (!database_.isOpen() || profileId.isNull()) {
+        lastError_ = QStringLiteral("An open database and valid Profile ID are required.");
+        return result;
+    }
+
+    QSqlQuery query(database_);
+    query.prepare(QStringLiteral(
+        "SELECT subscription_id,COUNT(*) FROM servers "
+        "WHERE profile_id=:profile AND subscription_id IS NOT NULL "
+        "GROUP BY subscription_id"));
+    query.bindValue(QStringLiteral(":profile"), profileId.toString(QUuid::WithoutBraces));
+    if (!query.exec()) {
+        lastError_ = query.lastError().text();
+        return result;
+    }
+    while (query.next())
+        result.insert(query.value(0).toString(), query.value(1).toInt());
+    lastError_.clear();
+    return result;
+}
+
 bool ProfileRepository::saveProfile(const Profile& x){
     if(!database_.isOpen()||x.id.isNull()||x.name.trimmed().isEmpty()){lastError_=QStringLiteral("Profile requires a valid ID and non-empty name.");return false;}
     QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO profiles(id,name,dns_json,routing_rules_json) VALUES(:id,:name,:dns,:routing) ON CONFLICT(id) DO UPDATE SET name=excluded.name,dns_json=excluded.dns_json,routing_rules_json=excluded.routing_rules_json,updated_at=CURRENT_TIMESTAMP"));
