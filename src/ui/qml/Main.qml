@@ -9,7 +9,7 @@ ApplicationWindow {
     id: window
     width: 1240
     height: 800
-    minimumWidth: 720
+    minimumWidth: 640
     minimumHeight: 540
     visible: true
     title: "CoreDeck v" + coreDeck.getVersion() + " — " + qsTr("Multi-Instance Proxy Manager")
@@ -37,7 +37,7 @@ ApplicationWindow {
     property bool quitting: false
     readonly property bool rtlUi: {
         App.revision
-        const selected = String(fileReader.value("language", "system")).toLowerCase()
+        const selected = String(languageManager.language || "en").toLowerCase()
         const language = selected === "system" ? String(Qt.locale().name).slice(0, 2).toLowerCase() : selected
         return ["fa", "ar", "he", "ur"].indexOf(language) >= 0
     }

@@ -143,21 +143,27 @@ ColumnLayout {
         visible: !!view.prof
         spacing: 10
         Card {
-            RowLayout {
-                TextField { id: rename; Layout.fillWidth: true; text: view.prof ? view.prof.name : "" }
-                ActionButton { text: "Rename"; onClicked: { coreDeck.renameProfileFromUi(view.pid, rename.text.trim()); App.revision++ } }
-                ActionButton { text: "Use in Active Instance"; onClicked: App.changeInstanceProfile(view.pid) }
-                ActionButton { text: "Network Defaults"; onClicked: view.openNetworkDefaults() }
-                ActionButton { text: "Delete"; variant: "danger"; onClicked: App.confirmRequested("Delete Profile", "Delete \"" + view.prof.name + "\"?", () => App.deleteProfile(view.pid)) }
+            Flow {
+                width: parent.width
+                spacing: 8
+                TextField { id: rename; width: Math.min(220, parent.width); text: view.prof ? view.prof.name : "" }
+                ActionButton { width: 100; text: "Rename"; onClicked: { coreDeck.renameProfileFromUi(view.pid, rename.text.trim()); App.revision++ } }
+                ActionButton { width: 170; text: "Use in Active Instance"; onClicked: App.changeInstanceProfile(view.pid) }
+                ActionButton { width: 145; text: "Network Defaults"; onClicked: view.openNetworkDefaults() }
+                ActionButton { width: 90; text: "Delete"; variant: "danger"; onClicked: App.confirmRequested("Delete Profile", "Delete \"" + view.prof.name + "\"?", () => App.deleteProfile(view.pid)) }
             }
         }
-        RowLayout {
+        Flow {
+            width: parent.width
+            spacing: 8
             Repeater {
                 model: ["★ Favorites", "Manual", "Subscriptions"]
-                delegate: ActionButton { required property string modelData; required property int index; text: modelData + "  " + view.lists[index].length; variant: view.tab === index ? "primary" : "secondary"; onClicked: view.tab = index }
+                delegate: ActionButton { required property string modelData; required property int index; width: 160; text: modelData + "  " + view.lists[index].length; variant: view.tab === index ? "primary" : "secondary"; onClicked: view.tab = index }
             }
         }
-        RowLayout {
+        Flow {
+            width: parent.width
+            spacing: 8
             visible: view.tab !== 2
             ActionButton { text: "+ Add Server"; onClicked: { App.targetProfileId = view.pid; App.favoriteNext = view.tab === 0; App.newServerRequested() } }
             ActionButton { visible: view.tab === 1; text: "From Clipboard"; onClicked: App.clipboardRequested(view.pid) }
@@ -166,7 +172,7 @@ ColumnLayout {
         }
         Card {
             visible: view.tab === 2
-            title: qsTr("Subscriptions"),
+            title: qsTr("Subscriptions")
             helpText: "Manage subscription URLs and refresh intervals belonging to this profile."
         // Manage subscription sources and refresh intervals for this profile.
             Repeater {
@@ -187,9 +193,11 @@ ColumnLayout {
                 ActionButton { text: "+ Add Subscription"; onClicked: if (newUrl.text.trim()) { coreDeck.addSubscriptionFromUi(view.pid, "Subscription " + (view.subs.length + 1), newUrl.text.trim(), 360); newUrl.text = ""; App.revision++ } }
             }
         }
-        RowLayout {
-            TextField { id: filter; Layout.fillWidth: true; placeholderText: "Filter name, IP, protocol…" }
-            ComboBox { Layout.preferredWidth: 170; model: ["Manual", "Best overall", "Lowest TCP", "Highest speed"]; currentIndex: view.sortMode; onActivated: view.sortMode = currentIndex }
+        Flow {
+            width: parent.width
+            spacing: 8
+            TextField { id: filter; width: Math.min(230, parent.width); placeholderText: "Filter name, IP, protocol…" }
+            ComboBox { width: 165; model: ["Manual", "Best overall", "Lowest TCP", "Highest speed"]; currentIndex: view.sortMode; onActivated: view.sortMode = currentIndex }
             ActionButton {
                 text: "Use Best"
                 enabled: App.getActiveInstance().profileId === view.pid && view.ranked(view.lists[view.tab].filter(s => s.enabled && s.protocol !== "chain" || s.enabled && s.hops.length > 0)).length > 0
@@ -199,11 +207,11 @@ ColumnLayout {
                 }
             }
             Text { text: App.progress; color: Theme.warning }
-            ActionButton { text: "Ping All"; variant: "success"; onClicked: coreDeck.testAllServerLatenciesFromUi(view.pid) }
-            ActionButton { text: "Real All"; onClicked: coreDeck.testAllServerTunnelsFromUi(view.pid) }
-            ActionButton { text: "■ Stop"; variant: "danger"; enabled: App.progress !== ""; onClicked: coreDeck.cancelTestsFromUi() }
-            ActionButton { text: "Duplicates"; onClicked: App.confirmRequested("Duplicates", "Remove duplicate servers?", () => coreDeck.removeDuplicateServersFromUi(view.pid)) }
-            ActionButton { text: "Remove Failed"; onClicked: App.confirmRequested("Failed servers", "Remove only the servers whose test failed? Untested servers are kept.", () => coreDeck.removeTestedInvalidServersFromUi(view.pid)) }
+            ActionButton { width: 95; text: "Ping All"; variant: "success"; onClicked: coreDeck.testAllServerLatenciesFromUi(view.pid) }
+            ActionButton { width: 90; text: "Real All"; onClicked: coreDeck.testAllServerTunnelsFromUi(view.pid) }
+            ActionButton { width: 85; text: "■ Stop"; variant: "danger"; enabled: App.progress !== ""; onClicked: coreDeck.cancelTestsFromUi() }
+            ActionButton { width: 100; text: "Duplicates"; onClicked: App.confirmRequested("Duplicates", "Remove duplicate servers?", () => coreDeck.removeDuplicateServersFromUi(view.pid)) }
+            ActionButton { width: 115; text: "Remove Failed"; onClicked: App.confirmRequested("Failed servers", "Remove only the servers whose test failed? Untested servers are kept.", () => coreDeck.removeTestedInvalidServersFromUi(view.pid)) }
         }
         ServerTableCard {
             profileKey: view.pid

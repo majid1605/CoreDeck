@@ -105,11 +105,13 @@ ColumnLayout {
         spacing: 12
 
         Card {
-            RowLayout {
-                Text { text: view.inst.name + (view.inst.running ? "  •  Running" : "  •  Stopped"); color: view.inst.running ? Theme.success : Theme.textMain; font.bold: true; font.pixelSize: 16; Layout.fillWidth: true }
-                ActionButton { text: view.inst.running ? "■ Stop" : "▶ Start"; onClicked: App.toggleInstance(view.inst.id) }
-                ActionButton { text: "↻ Restart"; onClicked: App.restartInstance(view.inst.id) }
-                ActionButton { text: "Delete"; variant: "danger"; onClicked: App.deleteInstance(view.inst.id) }
+            Flow {
+                width: parent.width
+                spacing: 8
+                Text { text: view.inst.name + (view.inst.running ? "  •  Running" : "  •  Stopped"); color: view.inst.running ? Theme.success : Theme.textMain; font.bold: true; font.pixelSize: 16; width: Math.min(250, parent.width); verticalAlignment: Text.AlignVCenter }
+                ActionButton { width: 90; text: view.inst.running ? "■ Stop" : "▶ Start"; onClicked: App.toggleInstance(view.inst.id) }
+                ActionButton { width: 100; text: "↻ Restart"; onClicked: App.restartInstance(view.inst.id) }
+                ActionButton { width: 85; text: "Delete"; variant: "danger"; onClicked: App.deleteInstance(view.inst.id) }
             }
         }
         GridLayout {
@@ -178,8 +180,10 @@ ColumnLayout {
                 Text { color: Theme.textMuted; text: "Speed: " + (App.isBusy(view.serverId, "speed") ? "testing…" : (view.server && view.server.speed ? Number(view.server.speed).toFixed(1) + " Mbps" : "—")) }
                 BusyIndicator { visible: running; running: App.isBusy(view.serverId, "tcp") || App.isBusy(view.serverId, "real") || App.isBusy(view.serverId, "speed"); implicitHeight: 22; implicitWidth: 22 }
             }
-            RowLayout {
-                ActionButton { text: "Change Server"; onClicked: picker.open() }
+            Flow {
+                width: parent.width
+                spacing: 8
+                ActionButton { width: 130; text: "Change Server"; onClicked: picker.open() }
                 ServerPicker {
                     id: picker
                     servers: view.servers
@@ -188,13 +192,12 @@ ColumnLayout {
                         view.serverId = id
                         // Keep server selection as a draft. It is persisted together
                         // with the other Instance changes only after the user confirms.
-
                     }
                 }
-                ActionButton { text: "Edit"; enabled: !!view.server; onClicked: view.server.hops.length ? App.chainEditRequested(view.profileId, view.serverId) : App.serverEditRequested(view.profileId, view.serverId) }
-                ActionButton { text: "TCP Test"; enabled: !!view.server && !view.server.hops.length && !App.isBusy(view.serverId, "tcp"); onClicked: App.testServer(view.profileId, view.serverId, "tcp") }
-                ActionButton { text: "Real Test"; enabled: !!view.server && !App.isBusy(view.serverId, "real"); onClicked: App.testServer(view.profileId, view.serverId, "real") }
-                ActionButton { text: "Speed Test"; enabled: !!view.server && !App.isBusy(view.serverId, "speed"); onClicked: App.testServer(view.profileId, view.serverId, "speed") }
+                ActionButton { width: 75; text: "Edit"; enabled: !!view.server; onClicked: view.server.hops.length ? App.chainEditRequested(view.profileId, view.serverId) : App.serverEditRequested(view.profileId, view.serverId) }
+                ActionButton { width: 85; text: "TCP Test"; enabled: !!view.server && !view.server.hops.length && !App.isBusy(view.serverId, "tcp"); onClicked: App.testServer(view.profileId, view.serverId, "tcp") }
+                ActionButton { width: 85; text: "Real Test"; enabled: !!view.server && !App.isBusy(view.serverId, "real"); onClicked: App.testServer(view.profileId, view.serverId, "real") }
+                ActionButton { width: 90; text: "Speed Test"; enabled: !!view.server && !App.isBusy(view.serverId, "speed"); onClicked: App.testServer(view.profileId, view.serverId, "speed") }
             }
         }
         Card {
@@ -253,7 +256,9 @@ ColumnLayout {
                     }
                 }
             }
-            RowLayout {
+            Flow {
+                width: parent.width
+                spacing: 8
                 ActionButton { text: "Preset: v2rayN rules"; onClicked: view.rules = App.v2rayRules.slice() }
                 ActionButton { text: "Clear rules"; onClicked: view.rules = [] }
                 ActionButton { text: "Rules → JSON"; onClicked: ruleJson.text = JSON.stringify(view.rules, null, 2) }
@@ -264,7 +269,9 @@ ColumnLayout {
         Card {
             title: "DNS (hosts and servers)"
             helpText: "Edit DNS servers and host overrides used by this instance."
-                        RowLayout {
+                        Flow {
+                width: parent.width
+                spacing: 8
                 ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
                 ActionButton { text: "Preset: simple"; onClicked: dns.text = JSON.stringify({ servers: ["1.1.1.1", "8.8.8.8"] }, null, 2) }
             }
@@ -288,14 +295,17 @@ ColumnLayout {
                 Label { text: "Domain strategy" }
                 ComboBox { model: ["AsIs", "IPIfNonMatch", "IPOnDemand"]; currentIndex: model.indexOf(view.o("domainStrategy", "AsIs")); onActivated: view.put("domainStrategy", currentText) }
             }
-            RowLayout {
+            Flow {
+                width: parent.width
+                spacing: 8
                 ActionButton { text: "Set as System Proxy"; onClicked: App.infoRequested("System proxy", fileReader.setSystemProxy(view.inst.socksPort, view.inst.httpPort)) }
                 ActionButton { text: "System Proxy Off"; onClicked: App.infoRequested("System proxy", fileReader.setSystemProxy(0)) }
             }
         }
-        RowLayout {
+        Flow {
+            width: parent.width
+            spacing: 8
             ActionButton { text: "Edit Config File"; onClicked: App.activeView = "config" }
-            Item { Layout.fillWidth: true }
             ActionButton { text: "Cancel"; onClicked: view.load() }
             ActionButton { text: "Confirm changes"; variant: "primary"; onClicked: view.apply() }
         }

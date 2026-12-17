@@ -283,14 +283,15 @@ ColumnLayout {
     }
 
     // Each category saves only its own settings; unrelated drafts remain untouched.
-    RowLayout {
-        ActionButton { text: "Fetch IP details with API"; onClicked: App.checkWithApi(App.getActiveInstance().id) }
-        ActionButton { text: "Backup Data"; onClicked: coreDeck.backupDataFromUi() }
-        ActionButton { text: "Restore Data"; onClicked: coreDeck.restoreDataFromUi() }
-        Item { Layout.fillWidth: true }
-        ActionButton { text: "Reset defaults"; onClicked: resetDialog.open() }
-        ActionButton { text: "Cancel"; onClicked: view.load() }
-        ActionButton { text: qsTr("Save section") + " · " + (view.categories.find(c => c.id === view.activeCategory)?.title || ""); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
+    Flow {
+        width: parent.width
+        spacing: 8
+        ActionButton { width: 155; text: "Fetch IP details with API"; onClicked: App.checkWithApi(App.getActiveInstance().id) }
+        ActionButton { width: 115; text: "Backup Data"; onClicked: coreDeck.backupDataFromUi() }
+        ActionButton { width: 115; text: "Restore Data"; onClicked: coreDeck.restoreDataFromUi() }
+        ActionButton { width: 120; text: "Reset defaults"; onClicked: resetDialog.open() }
+        ActionButton { width: 90; text: "Cancel"; onClicked: view.load() }
+        ActionButton { width: 170; text: qsTr("Save section") + " · " + (view.categories.find(c => c.id === view.activeCategory)?.title || ""); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
     }
 
     Dialog {
