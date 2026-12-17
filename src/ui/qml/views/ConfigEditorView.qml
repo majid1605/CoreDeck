@@ -16,7 +16,7 @@ ColumnLayout {
     property string pendingView: ""
     property bool pendingExit: false
     readonly property bool dirty: area.text !== savedText
-    readonly property var editableInstances: App.instancesData.filter(i => i.core !== "Tor")
+    readonly property var editableInstances: App.instancesData.filter(i => i.core === "Xray" || i.core === "sing-box")
     readonly property string previousKey: "previousConfig." + selectedInstanceId
 
     function loadInstance(id) {
