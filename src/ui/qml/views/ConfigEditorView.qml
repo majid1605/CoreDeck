@@ -104,9 +104,10 @@ ColumnLayout {
         coreDeck.validateConfigEditorFromUi()
         if (!coreDeck.configEditorValid) return
         if (coreDeck.saveConfigEditorFromUi(false)) {
+            previousText = savedText
+            fileReader.setValue(previousKey, previousText)
             savedText = target
             area.text = target
-            previousText = fileReader.value(previousKey, "")
         }
     }
 
@@ -172,7 +173,7 @@ ColumnLayout {
         ActionButton { text: "Save"; enabled: !!view.selectedInstanceId && view.dirty; variant: "primary"; onClicked: view.saveOverride() }
         ActionButton {
             text: "Restore previous"
-            enabled: !!view.selectedInstanceId && view.previousText.length > 0 && view.previousText !== area.text
+            enabled: !!view.selectedInstanceId && !view.dirty && view.previousText.length > 0 && view.previousText !== area.text
             onClicked: App.confirmRequested("Config", "Restore the previous saved configuration version?", () => view.restorePrevious())
         }
         ActionButton {

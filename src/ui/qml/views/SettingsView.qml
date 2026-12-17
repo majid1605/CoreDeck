@@ -209,6 +209,7 @@ ColumnLayout {
 
     // Settings content
     Card {
+        visible: view.activeCategory !== "data"
         title: "Settings"
         helpText: "Edit the options in the selected category. Save this section to apply only these settings."
         Layout.fillWidth: true
