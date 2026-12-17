@@ -9,6 +9,7 @@ void ApplicationController::loadSettings() {
     const UiPreferences preferences = UiPreferences::load(*settings_);
     themeMode_ = preferences.themeMode;
     toolbarVisible_ = preferences.toolbarVisible;
+    followSystem_ = preferences.followSystem;
     toolbarStyle_ = preferences.toolbarStyle;
     activeProfileId_ = preferences.activeProfileId;
     focusedInstanceId_ = preferences.focusedInstanceId;
@@ -30,6 +31,7 @@ void ApplicationController::saveSettings() {
     UiPreferences preferences;
     preferences.themeMode = themeMode_;
     preferences.toolbarVisible = toolbarVisible_;
+    preferences.followSystem = followSystem_;
     preferences.toolbarStyle = toolbarStyle_;
     preferences.activeProfileId = activeProfileId_;
     preferences.focusedInstanceId = focusedInstanceId_;
