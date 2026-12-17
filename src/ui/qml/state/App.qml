@@ -296,7 +296,7 @@ QtObject {
         try {
             id = coreDeck.createInstanceWithSettingsFromUi(name, coreType, requestedPort,
                 requestedPort > 0 ? requestedPort + 1 : 0, profileId || "", serverId || "",
-                LogLevel.Info, false)
+                1, false) // LogLevel::Info; LogLevel is a C++ enum, not a QML-registered enum.
         } catch (error) {
             console.error("[InstanceCreate] QML-to-C++ invocation failed:", error)
             infoRequested("Instance creation failed", String(error))
