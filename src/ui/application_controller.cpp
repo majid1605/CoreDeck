@@ -4953,21 +4953,36 @@ void ApplicationController::openConfigEditorFromUi(const QString& instanceId, co
 }
 
 void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, bool restartAfterSave) {
-    if (coreType.compare(QStringLiteral("tor"), Qt::CaseInsensitive) == 0) {
+    const auto current = findManagedInstance(QUuid(instanceId));
+    const QUuid requestedProfileId(profileId);
+    const QString selectedServerId = current && current->profileId == requestedProfileId
+        ? current->serverId.toString(QUuid::WithoutBraces) : QString();
+    saveInstanceSettingsAndServerFromUi(instanceId, name, profileId, coreType, socksPort,
+        httpPort, logLevel, autoStart, selectedServerId, restartAfterSave);
+}
+
+bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, const QString& serverId, bool restartAfterSave) {
+    const QString normalizedCore = coreType.trimmed().toLower();
+    if (normalizedCore == QStringLiteral("tor")) {
         emit operationCompleted(false, QStringLiteral("Tor is a standalone service and cannot be selected as an Instance core."));
-        return;
+        return false;
+    }
+    if (!normalizedCore.isEmpty() && normalizedCore != QStringLiteral("xray")
+        && normalizedCore != QStringLiteral("singbox")) {
+        emit operationCompleted(false, QStringLiteral("Unsupported Instance core type."));
+        return false;
     }
 
     if (const auto existing = findManagedInstance(QUuid(instanceId)); existing && existing->coreType == CoreType::Tor) {
         emit operationCompleted(false, QStringLiteral("Tor settings are managed on the Tor service page."));
-        return;
+        return false;
     }
 
     const QUuid id(instanceId);
     auto instanceOpt = findManagedInstance(id);
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, QStringLiteral("Instance not found"));
-        return;
+        return false;
     }
     auto instance = instanceOpt.value();
     const quint16 requestedSocks = socksPort > 0 ? static_cast<quint16>(socksPort) : instance.socksPort;
@@ -4975,13 +4990,13 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
     if (socksPort > 65535 || httpPort > 65535 || requestedSocks == 0 || requestedHttp == 0
         || requestedSocks > 45535 || requestedSocks == requestedHttp) {
         emit operationCompleted(false, QStringLiteral("Proxy ports must be distinct; SOCKS must be between 1 and 45535 and HTTP between 1 and 65535"));
-        return;
+        return false;
     }
     const bool portsChanged = requestedSocks != instance.socksPort || requestedHttp != instance.httpPort;
     const QUuid requestedProfileId = profileId.isEmpty() ? QUuid() : QUuid(profileId);
     if (!profileId.isEmpty() && requestedProfileId.isNull()) {
         emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
-        return;
+        return false;
     }
     if (!requestedProfileId.isNull()) {
         const auto profiles = profileRepository_->profiles();
@@ -4989,51 +5004,70 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
             [&](const Profile& profile) { return profile.id == requestedProfileId; });
         if (!profileExists) {
             emit operationCompleted(false, QStringLiteral("Profile not found"));
-            return;
+            return false;
         }
     }
-    const bool hasConfiguredOutbound = !instance.rawConfig.trimmed().isEmpty()
-        || (!requestedProfileId.isNull() && requestedProfileId == instance.profileId && !instance.serverId.isNull());
+
+    const QUuid requestedServerId = serverId.trimmed().isEmpty() ? QUuid() : QUuid(serverId);
+    if (!serverId.trimmed().isEmpty() && requestedServerId.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Invalid Server identifier"));
+        return false;
+    }
+    if (!requestedServerId.isNull()) {
+        if (requestedProfileId.isNull()) {
+            emit operationCompleted(false, QStringLiteral("A Profile must be selected when assigning a Server"));
+            return false;
+        }
+        const auto profileServers = profileRepository_->servers(requestedProfileId);
+        const auto selectedServer = std::find_if(profileServers.cbegin(), profileServers.cend(),
+            [&](const Server& server) { return server.id == requestedServerId; });
+        if (selectedServer == profileServers.cend() || !selectedServer->enabled) {
+            emit operationCompleted(false, QStringLiteral("Selected Server is missing, disabled, or belongs to another Profile"));
+            return false;
+        }
+        const auto resolution = resolveChainServers(profileServers, *selectedServer);
+        if (!resolution.ok()) {
+            emit operationCompleted(false, QStringLiteral("Selected Server/Chain is not usable: %1").arg(resolution.error));
+            return false;
+        }
+    }
+    const bool serverChanged = requestedServerId != instance.serverId;
+    const bool hasConfiguredOutbound = !instance.rawConfig.trimmed().isEmpty() || !requestedServerId.isNull();
     if (autoStart && !hasConfiguredOutbound) {
         emit operationCompleted(false, QStringLiteral("Select a server or provide a raw config before enabling auto-start"));
-        return;
+        return false;
     }
     const Instance* registered = instanceRegistry_->find(id);
     const bool runtimeActive = registered && (registered->state == InstanceState::Starting
         || registered->state == InstanceState::Running || registered->state == InstanceState::Stopping);
-    const CoreType requestedCore = coreType == QStringLiteral("xray") ? CoreType::Xray : CoreType::SingBox;
+    const CoreType requestedCore = normalizedCore == QStringLiteral("xray") ? CoreType::Xray : CoreType::SingBox;
     const bool runtimeSettingsChanged = portsChanged || requestedProfileId != instance.profileId
-        || (!coreType.isEmpty() && requestedCore != instance.coreType)
+        || serverChanged || (!coreType.isEmpty() && requestedCore != instance.coreType)
         || logLevel != static_cast<int>(instance.logLevel);
     if (runtimeActive && portsChanged) {
         emit operationCompleted(false, QStringLiteral("Stop this Instance before changing its proxy ports"));
-        return;
+        return false;
     }
     if (runtimeActive && runtimeSettingsChanged && !restartAfterSave) {
         emit operationCompleted(false, QStringLiteral("Use Save & restart to apply Core, Profile, port or log-level changes"));
-        return;
+        return false;
     }
     if (portsChanged) {
         PortAllocator allocator;
         const PortPair requested{requestedSocks, requestedHttp, static_cast<quint16>(requestedSocks + 20000)};
         if (!allocator.reserveSpecific(requested, allManagedInstances(), id)) {
             emit operationCompleted(false, QStringLiteral("One or more requested proxy ports are already in use"));
-            return;
+            return false;
         }
     }
 
     if (!name.trimmed().isEmpty()) instance.name = name.trimmed();
-    if (instance.profileId != requestedProfileId) {
+    if (instance.profileId != requestedProfileId || serverChanged) {
         instance.profileId = requestedProfileId;
-        const auto newProfileServers = profileRepository_->servers(instance.profileId);
-        const bool selectedServerStillExists = std::any_of(newProfileServers.cbegin(), newProfileServers.cend(),
-            [&](const Server& server) { return server.id == instance.serverId; });
-        if (!selectedServerStillExists) {
-            instance.serverId = QUuid();
-            instance.chainServerIds.clear();
-        }
+        instance.serverId = requestedServerId;
+        instance.chainServerIds.clear();
     }
-    if (!coreType.isEmpty()) instance.coreType = coreType == QStringLiteral("xray") ? CoreType::Xray : CoreType::SingBox;
+    if (!normalizedCore.isEmpty()) instance.coreType = requestedCore;
     instance.socksPort = requestedSocks;
     instance.httpPort = requestedHttp;
     if (logLevel >= static_cast<int>(LogLevel::Debug) && logLevel <= static_cast<int>(LogLevel::Error))
@@ -5050,6 +5084,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
         emit operationCompleted(true, QStringLiteral("Instance settings saved"));
         emitUiDataChanged();
         if (restartAfterSave) restartInstance(id);
+        return true;
     } else {
         if (portsChanged) {
             PortAllocator::release(requestedSocks);
@@ -5063,6 +5098,7 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
         }
         emit operationCompleted(false, QStringLiteral("Failed to save Instance settings: %1")
             .arg(instanceRepository_ ? instanceRepository_->lastError() : QStringLiteral("repository unavailable")));
+        return false;
     }
 }
 void ApplicationController::selectInstanceFromUi(const QString& instanceId) {
