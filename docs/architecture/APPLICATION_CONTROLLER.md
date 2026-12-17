@@ -32,6 +32,7 @@
 ## Current improvements
 
 - Profile list construction uses one aggregate statistics query rather than one server/subscription query per Profile.
+- Subscription view models use one grouped per-Profile Server-count query; they no longer reload the entire Server list once per Subscription, and each feed reports its own Server count.
 - Server list loading reads all three persisted test result types through one grouped join, rather than issuing multiple correlated lookups per Server.
 - Backup/restore entry points and read-only view-state properties are isolated from the main controller unit; the infrastructure service validates companion manifests before replacing user files.
 - Instance/Profile/Server CRUD and backup UI adapters are compiled as dedicated controller translation units, with corresponding regression-test sources registered but not executed.
