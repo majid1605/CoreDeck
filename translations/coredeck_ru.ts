@@ -173,6 +173,26 @@
       <source>Subscriptions</source>
       <translation>Подписки</translation>
     </message>
+    <message>
+      <source>Data &amp; Backup</source>
+      <translation>Данные и резервное копирование</translation>
+    </message>
+    <message>
+      <source>Backup &amp; Restore</source>
+      <translation>Резервное копирование и восстановление</translation>
+    </message>
+    <message>
+      <source>Reset category</source>
+      <translation>Сбросить категорию</translation>
+    </message>
+    <message>
+      <source>Reset settings to defaults?</source>
+      <translation>Сбросить настройки этой категории?</translation>
+    </message>
+    <message>
+      <source>This resets the settings shown here. Existing Profiles, Instances, Servers and Core files are not changed.</source>
+      <translation>Будут сброшены только настройки этой категории. Профили, экземпляры, серверы и файлы ядер не изменятся.</translation>
+    </message>
   </context>
   <context>
     <name>Card</name>

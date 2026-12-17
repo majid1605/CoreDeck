@@ -103,15 +103,17 @@ ColumnLayout {
                         Layout.preferredWidth: Math.min(205, view.width - 80)
                         text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
                         variant: modelData.id === view.inst.id ? "primary" : "secondary"
+                        customColor: modelData.dashboardColor.length > 0 ? modelData.dashboardColor : "transparent"
                         onClicked: App.selectInstance(modelData.id)
                     }
                     ActionButton {
                         Layout.preferredWidth: 42
                         text: "●"
+                        customColor: modelData.dashboardColor.length > 0 ? modelData.dashboardColor : "transparent"
                         tooltip: "Choose this instance dashboard card color"
                         onClicked: {
                             view.colorTargetInstanceId = modelData.id
-                            instanceColorDialog.selectedColor = modelData.dashboardColor || "#3B82F6"
+                            instanceColorDialog.currentColor = modelData.dashboardColor || "#3B82F6"
                             instanceColorDialog.open()
                         }
                     }

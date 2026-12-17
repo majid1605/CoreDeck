@@ -173,6 +173,26 @@
       <source>Subscriptions</source>
       <translation>اشتراک‌ها</translation>
     </message>
+    <message>
+      <source>Data &amp; Backup</source>
+      <translation>داده‌ها و پشتیبان‌گیری</translation>
+    </message>
+    <message>
+      <source>Backup &amp; Restore</source>
+      <translation>پشتیبان‌گیری و بازیابی</translation>
+    </message>
+    <message>
+      <source>Reset category</source>
+      <translation>بازنشانی دسته</translation>
+    </message>
+    <message>
+      <source>Reset settings to defaults?</source>
+      <translation>تنظیمات این دسته به حالت پیش‌فرض بازگردد؟</translation>
+    </message>
+    <message>
+      <source>This resets the settings shown here. Existing Profiles, Instances, Servers and Core files are not changed.</source>
+      <translation>فقط تنظیمات همین دسته بازنشانی می‌شوند. پروفایل‌ها، اینستنس‌ها، سرورها و فایل‌های هسته تغییر نمی‌کنند.</translation>
+    </message>
   </context>
   <context>
     <name>Card</name>

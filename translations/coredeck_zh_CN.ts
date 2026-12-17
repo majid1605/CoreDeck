@@ -173,6 +173,26 @@
       <source>Subscriptions</source>
       <translation>订阅</translation>
     </message>
+    <message>
+      <source>Data &amp; Backup</source>
+      <translation>数据与备份</translation>
+    </message>
+    <message>
+      <source>Backup &amp; Restore</source>
+      <translation>备份与恢复</translation>
+    </message>
+    <message>
+      <source>Reset category</source>
+      <translation>重置类别</translation>
+    </message>
+    <message>
+      <source>Reset settings to defaults?</source>
+      <translation>将此类别的设置恢复为默认值？</translation>
+    </message>
+    <message>
+      <source>This resets the settings shown here. Existing Profiles, Instances, Servers and Core files are not changed.</source>
+      <translation>仅重置此类别中显示的设置，不会更改现有配置组、实例、服务器或核心文件。</translation>
+    </message>
   </context>
   <context>
     <name>Card</name>
