@@ -167,7 +167,7 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
     return result;
 }
 
-// A favorite is moved out of its subscription, so a refresh never replaces or removes it.
+// Legacy favorite API maps to pin state without changing subscription ownership.
 bool ProfileRepository::setFavorite(const QUuid& serverId,bool favorite){
     // Favorites are represented by the persisted pin state. Pinning must not
     // detach a subscription-owned server from its subscription.
