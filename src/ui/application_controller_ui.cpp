@@ -237,15 +237,6 @@ void ApplicationController::openConfigEditorFromUi(const QString& instanceId, co
     emitUiDataChanged();
 }
 
-void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, bool restartAfterSave) {
-    const auto current = findManagedInstance(QUuid(instanceId));
-    const QUuid requestedProfileId(profileId);
-    const QString selectedServerId = current && current->profileId == requestedProfileId
-        ? current->serverId.toString(QUuid::WithoutBraces) : QString();
-    saveInstanceSettingsAndServerFromUi(instanceId, name, profileId, coreType, socksPort,
-        httpPort, logLevel, autoStart, selectedServerId, restartAfterSave);
-}
-
 bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, const QString& serverId, bool restartAfterSave) {
     const QString normalizedCore = coreType.trimmed().toLower();
     if (normalizedCore == QStringLiteral("tor")) {
