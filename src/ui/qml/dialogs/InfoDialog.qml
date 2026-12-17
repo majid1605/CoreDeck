@@ -5,6 +5,7 @@ import CoreDeck
 
 Popup {
     id: dlg
+    property bool rtl: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: 460
@@ -19,6 +20,8 @@ Popup {
     function show(title, text, fn) { heading = title; body = text; action = fn || null; open() }
 
     ColumnLayout {
+        LayoutMirroring.enabled: dlg.rtl
+        LayoutMirroring.childrenInherit: true
         width: parent.width
         spacing: 12
         Label { text: dlg.heading; font.bold: true; font.pixelSize: 15 }
