@@ -1,5 +1,6 @@
 #include "application/profile_defaults.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
