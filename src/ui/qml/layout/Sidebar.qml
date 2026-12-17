@@ -94,7 +94,7 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             onClicked: {
-                if (key === "tor") { root.torExpanded = !root.torExpanded; App.activeView = "tor" }
+                if (key === "tor") { root.torExpanded = true; App.activeView = "tor" }
                 else if (key === "workspace") { root.workspaceExpanded = !root.workspaceExpanded; App.activeView = "instances" }
                 else App.activeView = key
             }
