@@ -2945,10 +2945,14 @@ QVariantList ApplicationController::prepareInstancesModel() const {
 
 QVariantList ApplicationController::prepareProfilesModel() const {
     QVariantList result;
-    auto profiles = profileRepository_->profiles();
+    const auto profiles = profileRepository_->profiles();
+    const auto statistics = profileRepository_->profileStatistics();
+    const auto instances = instanceRepository_->all();
+    result.reserve(profiles.size());
 
     for (const auto& profile : profiles) {
-        result.append(prepareProfileMap(profile));
+        const QString key = profile.id.toString(QUuid::WithoutBraces);
+        result.append(prepareProfileMap(profile, statistics.value(key), instances));
     }
     return result;
 }
@@ -3047,27 +3051,23 @@ QVariantMap ApplicationController::prepareInstanceMap(const Instance& instance) 
     return map;
 }
 
-QVariantMap ApplicationController::prepareProfileMap(const Profile& profile) const {
+QVariantMap ApplicationController::prepareProfileMap(const Profile& profile,
+                                                              const QVariantMap& statistics,
+                                                              const QList<Instance>& instances) const {
     QVariantMap map;
     map["id"] = profile.id.toString(QUuid::WithoutBraces);
     map["name"] = profile.name;
     map["isActive"] = (profile.id.toString(QUuid::WithoutBraces) == activeProfileId_);
-
-    QUuid profileUuid(profile.id);
-    const auto profileServers = profileRepository_->servers(profileUuid);
-    const auto profileSubscriptions = profileRepository_->subscriptions(profileUuid);
-    const int subscriptionServerCount = static_cast<int>(std::count_if(
-        profileServers.cbegin(), profileServers.cend(),
-        [](const Server& server) { return !server.subscriptionId.isNull(); }));
     map["dnsJson"] = profile.dnsJson;
     map["routingRulesJson"] = profile.routingRulesJson;
-    map["serverCount"] = profileServers.size();
-    map["subscriptionCount"] = profileSubscriptions.size();
-    map["manualServersCount"] = profileServers.size() - subscriptionServerCount;
-    map["subscriptionServersCount"] = subscriptionServerCount;
+    map["serverCount"] = statistics.value(QStringLiteral("serverCount"), 0);
+    map["subscriptionCount"] = statistics.value(QStringLiteral("subscriptionCount"), 0);
+    map["manualServersCount"] = statistics.value(QStringLiteral("manualServersCount"), 0);
+    map["subscriptionServersCount"] = statistics.value(QStringLiteral("subscriptionServersCount"), 0);
     map["selectionStrategy"] = QStringLiteral("Manual");
-    for (const auto& instance : instanceRepository_->all()) {
-        if (instance.profileId != profile.id) continue;
+    for (const Instance& instance : instances) {
+        if (instance.profileId != profile.id)
+            continue;
         const Instance* runtime = instanceRegistry_->find(instance.id);
         map["usedByInstanceName"] = instance.name;
         map["usedByCore"] = coreTypeName(instance.coreType);
