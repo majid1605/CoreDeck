@@ -5049,7 +5049,7 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
         return false;
     }
     if (runtimeActive && runtimeSettingsChanged && !restartAfterSave) {
-        emit operationCompleted(false, QStringLiteral("Use Save & restart to apply Core, Profile, port or log-level changes"));
+        emit operationCompleted(false, QStringLiteral("Use Save & restart to apply Core, Profile, Server, port or log-level changes"));
         return false;
     }
     if (portsChanged) {
