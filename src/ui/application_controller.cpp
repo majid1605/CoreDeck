@@ -38,6 +38,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QPalette>
 #include <QClipboard>
 #include <QColor>
 #include <QElapsedTimer>
@@ -3754,8 +3755,8 @@ QString ApplicationController::currentAccent() const {
 }
 
 bool ApplicationController::systemPrefersLight() const {
-    return settings_->value("appearance/followSystem", false).toBool() && 
-           false;
+    const QPalette systemPalette = QGuiApplication::palette();
+    return systemPalette.color(QPalette::Window).lightness() >= 128;
 }
 
 QString ApplicationController::selectedProfileName() const {
