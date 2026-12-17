@@ -97,11 +97,12 @@ RowLayout {
                 Label { text: "Name" } TextField { id: name; Layout.fillWidth: true }
                 Label { text: "Profile" }
                 ComboBox {
-                                        Layout.fillWidth: true
-                    model: App.getProfileKeys().map(k => ({ id: k, name: App.profilesData[k].name }))
+                    Layout.fillWidth: true
+                    property var profileOptions: App.getProfileKeys().map(id => ({ id: id, name: App.profilesData[id].name }))
+                    model: profileOptions
                     textRole: "name"
-                    currentIndex: App.getProfileKeys().indexOf(view.profileId)
-                    onActivated: { view.profileId = App.getProfileKeys()[currentIndex]; view.serverId = "" }
+                    currentIndex: profileOptions.findIndex(option => option.id === view.profileId)
+                    onActivated: { view.profileId = profileOptions[currentIndex].id; view.serverId = "" }
                 }
                 Label { text: "Core" }
                 RowLayout {
