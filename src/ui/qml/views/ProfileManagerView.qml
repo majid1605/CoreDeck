@@ -12,6 +12,22 @@ RowLayout {
     readonly property var prof: pid ? App.profilesData[pid] : null
     property int tab: 1
     property int sortMode: 0
+    function openNetworkDefaults() {
+        const defaults = coreDeck.getProfileRoutingDns(view.pid)
+        dnsDefaultsArea.text = defaults.dnsJson || ""
+        routingDefaultsArea.text = defaults.routingRulesJson || ""
+        networkDefaultsDialog.open()
+    }
+    function saveNetworkDefaults() {
+        const saved = coreDeck.saveProfileRoutingDns(view.pid, {
+            dnsJson: dnsDefaultsArea.text.trim(),
+            routingRulesJson: routingDefaultsArea.text.trim()
+        })
+        if (saved) {
+            App.revision++
+            networkDefaultsDialog.close()
+        }
+    }
     readonly property var all: visible && prof ? prof.servers : []
     function ranked(items) {
         const copy = items.slice()
@@ -76,6 +92,49 @@ RowLayout {
         }
     }
 
+    Dialog {
+        id: networkDefaultsDialog
+        title: "Profile Network Defaults"
+        modal: true
+        width: Math.min(760, view.width - 40)
+        height: Math.min(640, view.height - 40)
+        standardButtons: Dialog.NoButton
+        ColumnLayout {
+            anchors.fill: parent
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.textMuted
+                text: "These settings are inherited by new Instances using this Profile. Leave either field empty to use the application-wide default for that section."
+            }
+            Label { text: "DNS JSON object"; color: Theme.textMain; font.bold: true }
+            TextArea {
+                id: dnsDefaultsArea
+                Layout.fillWidth: true
+                Layout.preferredHeight: 130
+                font.family: "monospace"
+                placeholderText: "{ \"servers\": [\"1.1.1.1\", \"8.8.8.8\"] }"
+                background: Rectangle { color: Theme.bgConsole; border.color: Theme.border; radius: 6 }
+            }
+            Label { text: "Routing rules JSON (array or object)"; color: Theme.textMain; font.bold: true }
+            TextArea {
+                id: routingDefaultsArea
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                font.family: "monospace"
+                placeholderText: "[]"
+                background: Rectangle { color: Theme.bgConsole; border.color: Theme.border; radius: 6 }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                ActionButton { text: "Use application defaults"; onClicked: { dnsDefaultsArea.text = ""; routingDefaultsArea.text = "" } }
+                ActionButton { text: "Cancel"; onClicked: networkDefaultsDialog.close() }
+                ActionButton { text: "Save"; variant: "primary"; onClicked: view.saveNetworkDefaults() }
+            }
+        }
+    }
+
     ColumnLayout {
         Layout.fillWidth: true
         Layout.alignment: Qt.AlignTop
@@ -86,6 +145,7 @@ RowLayout {
                 TextField { id: rename; Layout.fillWidth: true; text: view.prof ? view.prof.name : "" }
                 ActionButton { text: "Rename"; onClicked: { coreDeck.renameProfileFromUi(view.pid, rename.text.trim()); App.revision++ } }
                 ActionButton { text: "Use in Active Instance"; onClicked: App.changeInstanceProfile(view.pid) }
+                ActionButton { text: "Network Defaults"; onClicked: view.openNetworkDefaults() }
                 ActionButton { text: "Delete"; variant: "danger"; onClicked: App.confirmRequested("Delete Profile", "Delete \"" + view.prof.name + "\"?", () => App.deleteProfile(view.pid)) }
             }
         }

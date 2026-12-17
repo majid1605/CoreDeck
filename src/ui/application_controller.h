@@ -313,7 +313,7 @@ public:
 
     // Profile routing/DNS
     Q_INVOKABLE QVariantMap getProfileRoutingDns(const QString& profileId) const;
-    Q_INVOKABLE void saveProfileRoutingDns(const QString& profileId, const QVariantMap& config);
+    Q_INVOKABLE bool saveProfileRoutingDns(const QString& profileId, const QVariantMap& config);
 
     // Backup/Restore
     void backupData();

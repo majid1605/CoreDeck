@@ -176,18 +176,18 @@ QVariantMap ApplicationController::getProfileRoutingDns(const QString& profileId
     };
 }
 
-void ApplicationController::saveProfileRoutingDns(const QString& profileId, const QVariantMap& config) {
+bool ApplicationController::saveProfileRoutingDns(const QString& profileId, const QVariantMap& config) {
     const QUuid id(profileId);
     if (id.isNull()) {
         emit operationCompleted(false, QStringLiteral("A valid Profile is required to save DNS and routing defaults."));
-        return;
+        return false;
     }
     const auto profiles = profileRepository_->profiles();
     auto profile = std::find_if(profiles.begin(), profiles.end(),
         [&](const Profile& item) { return item.id == id; });
     if (profile == profiles.end()) {
         emit operationCompleted(false, QStringLiteral("Profile not found."));
-        return;
+        return false;
     }
 
     const QString dnsJson = config.value(QStringLiteral("dnsJson")).toString().trimmed();
@@ -197,7 +197,7 @@ void ApplicationController::saveProfileRoutingDns(const QString& profileId, cons
         const QJsonDocument document = QJsonDocument::fromJson(dnsJson.toUtf8(), &parseError);
         if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
             emit operationCompleted(false, QStringLiteral("Profile DNS defaults must be a valid JSON object."));
-            return;
+            return false;
         }
     }
     if (!routingJson.isEmpty()) {
@@ -205,7 +205,7 @@ void ApplicationController::saveProfileRoutingDns(const QString& profileId, cons
         const QJsonDocument document = QJsonDocument::fromJson(routingJson.toUtf8(), &parseError);
         if (parseError.error != QJsonParseError::NoError || (!document.isArray() && !document.isObject())) {
             emit operationCompleted(false, QStringLiteral("Profile routing defaults must be a valid JSON array or object."));
-            return;
+            return false;
         }
     }
 
@@ -213,10 +213,11 @@ void ApplicationController::saveProfileRoutingDns(const QString& profileId, cons
     profile->routingRulesJson = routingJson;
     if (!profileRepository_->saveProfile(*profile)) {
         emit operationCompleted(false, profileRepository_->lastError());
-        return;
+        return false;
     }
     emit operationCompleted(true, QStringLiteral("Profile DNS and routing defaults saved"));
     emitUiDataChanged();
+    return true;
 }
 
 // Profile Management
