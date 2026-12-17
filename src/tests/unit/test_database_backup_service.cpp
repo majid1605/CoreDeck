@@ -2,6 +2,7 @@
 #include "infrastructure/database_connection.h"
 
 #include <QFile>
+#include <QDir>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
@@ -61,6 +62,63 @@ private slots:
         QVERIFY(error.contains(QStringLiteral("already exists")));
         QVERIFY(existing.open(QIODevice::ReadOnly));
         QCOMPARE(existing.readAll(), QByteArray("keep"));
+    }
+
+    void backsUpAndRestoresApplicationFilesAndSettings()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString dataDirectory = directory.filePath(QStringLiteral("data"));
+        const QString instanceDirectory = QDir(dataDirectory).filePath(QStringLiteral("instances/instance-1"));
+        const QString logDirectory = QDir(dataDirectory).filePath(QStringLiteral("logs"));
+        QVERIFY(QDir().mkpath(instanceDirectory));
+        QVERIFY(QDir().mkpath(logDirectory));
+
+        const auto writeText = [](const QString& path, const QByteArray& value) {
+            QFile file(path);
+            if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+                return false;
+            return file.write(value) == value.size();
+        };
+        const QString configPath = QDir(instanceDirectory).filePath(QStringLiteral("config.json"));
+        const QString logPath = QDir(logDirectory).filePath(QStringLiteral("app.log"));
+        const QString settingsPath = directory.filePath(QStringLiteral("settings.ini"));
+        const QString backupPath = directory.filePath(QStringLiteral("bundle.sqlite"));
+        QVERIFY(writeText(configPath, QByteArrayLiteral("{\"version\":1}")));
+        QVERIFY(writeText(logPath, QByteArrayLiteral("before backup")));
+        QVERIFY(writeText(settingsPath, QByteArrayLiteral("[ui]\ntheme=dark")));
+
+        QString error;
+        QVERIFY2(DatabaseBackupService::createCompanionFiles(backupPath, dataDirectory, settingsPath, &error),
+                 qPrintable(error));
+        QVERIFY(writeText(configPath, QByteArrayLiteral("{\"version\":2}")));
+        QVERIFY(writeText(logPath, QByteArrayLiteral("changed after backup")));
+        QVERIFY(writeText(settingsPath, QByteArrayLiteral("[ui]\ntheme=light")));
+        QVERIFY(writeText(QDir(instanceDirectory).filePath(QStringLiteral("new-file")), QByteArrayLiteral("remove me")));
+
+        QVERIFY2(DatabaseBackupService::restoreCompanionFiles(backupPath, dataDirectory, settingsPath, &error),
+                 qPrintable(error));
+        QFile config(configPath);
+        QVERIFY(config.open(QIODevice::ReadOnly));
+        QCOMPARE(config.readAll(), QByteArrayLiteral("{\"version\":1}"));
+        QFile log(logPath);
+        QVERIFY(log.open(QIODevice::ReadOnly));
+        QCOMPARE(log.readAll(), QByteArrayLiteral("before backup"));
+        QFile settings(settingsPath);
+        QVERIFY(settings.open(QIODevice::ReadOnly));
+        QCOMPARE(settings.readAll(), QByteArrayLiteral("[ui]\ntheme=dark"));
+        QVERIFY(!QFileInfo::exists(QDir(instanceDirectory).filePath(QStringLiteral("new-file"))));
+    }
+
+    void acceptsLegacyDatabaseOnlyBackup()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QString error;
+        QVERIFY2(DatabaseBackupService::restoreCompanionFiles(
+                     directory.filePath(QStringLiteral("legacy.sqlite")),
+                     directory.path(), directory.filePath(QStringLiteral("settings.ini")), &error),
+                 qPrintable(error));
     }
 
     void rejectsCorruptSnapshot()
