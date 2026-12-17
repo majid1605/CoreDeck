@@ -167,11 +167,17 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
     return result;
 }
 
-// Legacy favorite API maps to pin state without changing subscription ownership.
+// A favorite is moved out of its subscription, so a refresh never replaces or removes it.
 bool ProfileRepository::setFavorite(const QUuid& serverId,bool favorite){
-    // Favorites are represented by the persisted pin state. Pinning must not
-    // detach a subscription-owned server from its subscription.
-    return setServerPinned(serverId, favorite);
+    QSqlQuery query(database_);
+    query.prepare(favorite
+        ? QStringLiteral("UPDATE servers SET is_pinned=1,subscription_id=NULL WHERE id=:id")
+        : QStringLiteral("UPDATE servers SET is_pinned=0 WHERE id=:id"));
+    query.bindValue(QStringLiteral(":id"),serverId.toString(QUuid::WithoutBraces));
+    if(!query.exec()){lastError_=query.lastError().text();return false;}
+    if(query.numRowsAffected()==0){lastError_=QStringLiteral("Server was not found.");return false;}
+    lastError_.clear();
+    return true;
 }
 bool ProfileRepository::saveServerTestResult(const QUuid& serverId,const QString& mode,bool success,const QString& result,double metric){
     const QString normalizedMode=mode.trimmed().toLower();
