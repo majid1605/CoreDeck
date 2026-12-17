@@ -96,7 +96,8 @@ private:
                 && toolbarStyle != QStringLiteral("iconAndText"))
                 settings.setValue(QStringLiteral("deck/toolbarStyle"), QStringLiteral("iconAndText"));
         }
-        settings.setValue(QStringLiteral("deck/settingsVersion"), currentVersion);
+        if (version < currentVersion)
+            settings.setValue(QStringLiteral("deck/settingsVersion"), currentVersion);
         settings.sync();
     }
 };
