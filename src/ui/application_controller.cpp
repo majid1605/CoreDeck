@@ -2313,7 +2313,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
 
     QList<Server> selectedServers;
     if (instance.rawConfig.trimmed().isEmpty()) {
-        const auto resolution = resolveInstanceServers(profileRepository_->servers(instance.profileId), instance, materializeInstanceSocks);
+        const auto resolution = resolveInstanceServers(serversByProfile.value(instance.profileId), instance, materializeInstanceSocks);
         if (!resolution.ok()) {
             emit operationCompleted(false, QStringLiteral("Unable to resolve the selected server: %1").arg(resolution.error));
             return;
