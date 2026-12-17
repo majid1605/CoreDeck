@@ -13,6 +13,7 @@ private slots:
     void reportsCurrentProcessResidentMemory();
     void createsInstancesWithAutomaticPortsAndReturnsTheirId();
     void allowsMultipleQuickInstancesToShareActiveProfile();
+    void pinsAndReordersServersWithinTheirProfile();
     void editsAndDeletesInstancesWithoutLeavingStaleRegistryEntries();
     void savesChangedProfileAndSelectedServerAtomically();
     void createsNamedProfilesAtomicallyWithUniqueNames();

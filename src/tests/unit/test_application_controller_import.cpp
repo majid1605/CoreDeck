@@ -125,6 +125,37 @@ void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActive
         QCOMPARE(assignedCount, 2);
     }
 
+void ApplicationControllerImportTests::pinsAndReordersServersWithinTheirProfile() {
+        coredeck::ApplicationController controller;
+        controller.addProfile();
+        const auto profiles = controller.profiles();
+        QVERIFY(!profiles.isEmpty());
+        const QString profileId = profiles.last().toMap().value(QStringLiteral("id")).toString();
+        QVERIFY(!profileId.isEmpty());
+
+        controller.addServerFromUi(profileId, QStringLiteral("vless"), QStringLiteral("First"),
+            QStringLiteral("first.example.net"), 443, QStringLiteral("{}"));
+        controller.addServerFromUi(profileId, QStringLiteral("trojan"), QStringLiteral("Second"),
+            QStringLiteral("second.example.net"), 443, QStringLiteral("{}"));
+        auto servers = controller.getProfileServersFromUi(profileId);
+        QCOMPARE(servers.size(), 2);
+        const QString firstId = servers.at(0).toMap().value(QStringLiteral("id")).toString();
+        const QString secondId = servers.at(1).toMap().value(QStringLiteral("id")).toString();
+        QVERIFY(!firstId.isEmpty());
+        QVERIFY(!secondId.isEmpty());
+
+        controller.setServerPinnedFromUi(profileId, firstId, true);
+        controller.setServerPinnedFromUi(profileId, secondId, true);
+        controller.reorderPinnedServersFromUi(profileId, {secondId, firstId});
+
+        servers = controller.getProfileServersFromUi(profileId);
+        QCOMPARE(servers.size(), 2);
+        QCOMPARE(servers.at(0).toMap().value(QStringLiteral("id")).toString(), secondId);
+        QCOMPARE(servers.at(1).toMap().value(QStringLiteral("id")).toString(), firstId);
+        QVERIFY(servers.at(0).toMap().value(QStringLiteral("pinned")).toBool());
+        QVERIFY(servers.at(1).toMap().value(QStringLiteral("pinned")).toBool());
+    }
+
 void ApplicationControllerImportTests::editsAndDeletesInstancesWithoutLeavingStaleRegistryEntries() {
         coredeck::ApplicationController controller;
         const QString firstId = controller.createInstanceWithSettingsFromUi(
