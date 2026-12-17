@@ -80,6 +80,55 @@ void ApplicationControllerImportTests::createsInstancesWithAutomaticPortsAndRetu
         QVERIFY(!operationSpy.last().at(0).toBool());
 }
 
+void ApplicationControllerImportTests::editsAndDeletesInstancesWithoutLeavingStaleRegistryEntries() {
+        coredeck::ApplicationController controller;
+        const QString firstId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("CRUD first"), QStringLiteral("xray"), 0, 0,
+            QString(), QString(), 1, false);
+        const QString secondId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("CRUD second"), QStringLiteral("xray"), 0, 0,
+            QString(), QString(), 1, false);
+        QVERIFY(!firstId.isEmpty());
+        QVERIFY(!secondId.isEmpty());
+
+        const QVariantMap firstBefore = controller.getInstanceDetailsFromUi(firstId);
+        const QVariantMap secondBefore = controller.getInstanceDetailsFromUi(secondId);
+        QVERIFY(!firstBefore.isEmpty());
+        QVERIFY(!secondBefore.isEmpty());
+
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        controller.saveInstanceSettingsFromUi(firstId,
+            secondBefore.value(QStringLiteral("name")).toString(), QString(),
+            QStringLiteral("xray"), firstBefore.value(QStringLiteral("socksPort")).toInt(),
+            firstBefore.value(QStringLiteral("httpPort")).toInt(), 1, false, false);
+        QVERIFY(!operationSpy.isEmpty());
+        QVERIFY(!operationSpy.last().at(0).toBool());
+        QCOMPARE(controller.getInstanceDetailsFromUi(firstId).value(QStringLiteral("name")).toString(),
+                 QStringLiteral("CRUD first"));
+
+        controller.saveInstanceSettingsFromUi(firstId, QStringLiteral("CRUD renamed"),
+            QString(), QStringLiteral("singbox"),
+            firstBefore.value(QStringLiteral("socksPort")).toInt(),
+            firstBefore.value(QStringLiteral("httpPort")).toInt(), 2, false, false);
+        QVERIFY(operationSpy.last().at(0).toBool());
+        const QVariantMap edited = controller.getInstanceDetailsFromUi(firstId);
+        QCOMPARE(edited.value(QStringLiteral("name")).toString(), QStringLiteral("CRUD renamed"));
+        QCOMPARE(edited.value(QStringLiteral("coreType")).toInt(),
+                 static_cast<int>(coredeck::CoreType::SingBox));
+        QCOMPARE(edited.value(QStringLiteral("logLevel")).toInt(), 2);
+
+        controller.removeInstanceFromUi(firstId);
+        QVERIFY(operationSpy.last().at(0).toBool());
+        QVERIFY(controller.getInstanceDetailsFromUi(firstId).isEmpty());
+        for (const QVariant& value : controller.instances()) {
+            QVERIFY(value.toMap().value(QStringLiteral("id")).toString() != firstId);
+        }
+
+        controller.removeInstanceFromUi(secondId);
+        QVERIFY(operationSpy.last().at(0).toBool());
+        QVERIFY(controller.getInstanceDetailsFromUi(secondId).isEmpty());
+    }
+
 void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelectedProfile() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
