@@ -33,6 +33,11 @@ ApplicationWindow {
 
     property string importTarget: ""
     property bool quitting: false
+    readonly property bool rtlUi: {
+        const selected = String(fileReader.value("language", "system")).toLowerCase()
+        const language = selected === "system" ? String(Qt.locale().name).slice(0, 2).toLowerCase() : selected
+        return ["fa", "ar", "he", "ur"].indexOf(language) >= 0
+    }
     function toTray() { if (tray.available) window.hide(); else window.showMinimized() }
     function restore() { window.show(); window.raise(); window.requestActivate() }
     onClosing: close => { if (!quitting && tray.available && fileReader.value("closeToTray", "1") === "1") { close.accepted = false; window.hide() } }
@@ -105,6 +110,8 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.fill: parent
+        LayoutMirroring.enabled: window.rtlUi
+        LayoutMirroring.childrenInherit: true
         spacing: 0
 
         // Toolbar
