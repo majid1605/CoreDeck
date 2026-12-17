@@ -238,12 +238,35 @@ bool DatabaseBackupService::restoreCompanionFiles(const QString& databaseBackupP
         return false;
     }
 
+    const QJsonValue filesValue = manifest.value(QStringLiteral("files"));
+    if (!filesValue.isArray()) {
+        setError(error, QStringLiteral("Backup companion manifest has no valid files list."));
+        return false;
+    }
+
+    const QSet<QString> allowedFiles{
+        QStringLiteral("instances"), QStringLiteral("tor"),
+        QStringLiteral("logs"), QStringLiteral("settings.ini")
+    };
     QSet<QString> included;
-    for (const QJsonValue& value : manifest.value(QStringLiteral("files")).toArray()) {
+    for (const QJsonValue& value : filesValue.toArray()) {
+        if (!value.isString()) {
+            setError(error, QStringLiteral("Backup companion manifest contains a non-string entry."));
+            return false;
+        }
         const QString name = value.toString();
-        if (name == QStringLiteral("instances") || name == QStringLiteral("tor")
-            || name == QStringLiteral("logs") || name == QStringLiteral("settings.ini"))
-            included.insert(name);
+        if (!allowedFiles.contains(name) || included.contains(name)) {
+            setError(error, QStringLiteral("Backup companion manifest contains an unknown or duplicate entry."));
+            return false;
+        }
+
+        const QFileInfo entryInfo(QDir(companionPath).filePath(name));
+        if (!entryInfo.exists() || entryInfo.isSymLink()
+            || (name == QStringLiteral("settings.ini") ? !entryInfo.isFile() : !entryInfo.isDir())) {
+            setError(error, QStringLiteral("Backup companion entry is missing or has an invalid type: %1").arg(name));
+            return false;
+        }
+        included.insert(name);
     }
 
     const QString stagingRoot = QDir(dataDirectory).filePath(
