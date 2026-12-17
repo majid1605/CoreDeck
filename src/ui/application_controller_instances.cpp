@@ -73,33 +73,8 @@
 #include <chrono>
 #include <functional>
 #include <optional>
-#include <QCoreApplication>
 #include <QCryptographicHash>
-#include <QDateTime>
 #include <QDebug>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
-#include <QProcess>
-#include <QRandomGenerator>
-#include <QRegularExpression>
-#include <QSaveFile>
-#include <QSettings>
-#include <QStandardPaths>
-#include <QTemporaryDir>
-#include <QTimer>
-#include <QUrl>
-#include <QUuid>
-#include <algorithm>
-#include <chrono>
-#include <functional>
-#include <optional>
 
 namespace coredeck {
 
