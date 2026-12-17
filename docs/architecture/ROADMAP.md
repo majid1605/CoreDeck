@@ -58,7 +58,7 @@
 - [x] Bounded crash recovery: unexpected non-zero exits trigger up to three automatic restarts with 1s/3s/8s backoff; clean stops are not restarted.
 - [x] Per-Instance rotating text logs (5 MiB active file plus three retained rotations).
 - [x] Linux portable tar.gz packaging scripts/configuration are present; GitHub workflow definitions are retained as manual-only; automatic triggers are disabled.
-- [x] Windows portable ZIP packaging scripts/configuration are present; GitHub workflow automation has been removed.
+- [x] Windows portable ZIP packaging scripts/configuration are present; GitHub workflow definitions are retained as manual-only and automatic triggers are disabled.
 - [x] Portable directory layout and QML startup smoke test definitions exist; workflow definitions are manual-only; do not dispatch them unless explicitly requested.
 - [x] Restart-persistence regression tests for Instance, last-active preference, Profile, Server and Subscription records.
 - [x] First-run portable data-root isolation test proving separate installations do not share SQLite state.
