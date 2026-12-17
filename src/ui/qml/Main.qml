@@ -47,7 +47,7 @@ ApplicationWindow {
         Theme.applyPreset(presetId)
         fileReader.setValue("themePreset", presetId)
         fileReader.setValue("themeAccent", Theme.accent)
-        fileReader.setValue("followSystem", "0")
+        coreDeck.setAppearancePreferenceFromUi("followSystem", false)
         fileReader.setDarkTheme(Theme.dark)
     }
     onClosing: close => { if (!quitting && tray.available && fileReader.value("closeToTray", "1") === "1") { close.accepted = false; window.hide() } }
@@ -55,7 +55,7 @@ ApplicationWindow {
         const savedPreset = String(fileReader.value("themePreset", ""))
         const presetExists = Theme.presets.some(preset => preset.id === savedPreset)
         Theme.accent = String(fileReader.value("themeAccent", "blue"))
-        if (fileReader.value("followSystem", "0") === "1") {
+        if (coreDeck.followSystem) {
             Theme.dark = !coreDeck.systemPrefersLight
             fileReader.setDarkTheme(Theme.dark)
         } else if (presetExists) {
