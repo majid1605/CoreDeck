@@ -1,4 +1,5 @@
 #include "ui/application_controller.h"
+#include "ui/language_manager.h"
 #include "ui/json_syntax_highlighter.h"
 #include "infrastructure/storage_paths.h"
 #include "ui/filereader.h"
@@ -34,6 +35,8 @@ int main(int argc, char* argv[]) {
     app.setQuitOnLastWindowClosed(false);
     coredeck::ApplicationController controller;
     FileReader fileReader;
+    LanguageManager languageManager;
+    languageManager.setLanguage(fileReader.value(QStringLiteral("language"), QStringLiteral("en")).toString());
     qInfo() << "ApplicationController created";
 
     QQmlApplicationEngine engine;
@@ -42,6 +45,7 @@ int main(int argc, char* argv[]) {
     qInfo() << "Context property set";
 
     engine.rootContext()->setContextProperty("fileReader", &fileReader);
+    engine.rootContext()->setContextProperty("languageManager", &languageManager);
     const QUrl url(QStringLiteral("qrc:/CoreDeck/ui/qml/Main.qml"));
     qInfo() << "Loading QML from:" << url;
     engine.load(url);

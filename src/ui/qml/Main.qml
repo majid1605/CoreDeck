@@ -12,7 +12,7 @@ ApplicationWindow {
     minimumWidth: 720
     minimumHeight: 540
     visible: true
-    title: "CoreDeck v" + coreDeck.getVersion() + " — Multi-Instance Proxy Manager"
+    title: "CoreDeck v" + coreDeck.getVersion() + " — " + qsTr("Multi-Instance Proxy Manager")
     color: Theme.bgCanvas
     LayoutMirroring.enabled: rtlUi
     LayoutMirroring.childrenInherit: true
@@ -74,23 +74,23 @@ ApplicationWindow {
         tooltip: "CoreDeck"
         onActivated: window.restore()
         menu: Platform.Menu {
-            Platform.MenuItem { text: "Show"; onTriggered: window.restore() }
-            Platform.MenuItem { text: "Start All"; onTriggered: App.toggleAllInstances(true) }
-            Platform.MenuItem { text: "Stop All"; onTriggered: App.toggleAllInstances(false) }
-            Platform.MenuItem { text: "Exit"; onTriggered: { window.quitting = true; Qt.quit() } }
+            Platform.MenuItem { text: qsTr("Show"); onTriggered: window.restore() }
+            Platform.MenuItem { text: qsTr("Start All"); onTriggered: App.toggleAllInstances(true) }
+            Platform.MenuItem { text: qsTr("Stop All"); onTriggered: App.toggleAllInstances(false) }
+            Platform.MenuItem { text: qsTr("Exit"); onTriggered: { window.quitting = true; Qt.quit() } }
         }
     }
 
     TextEdit { id: clip; visible: false }
     FileDialog {
         id: fileDialog
-        title: "Import server list or Xray JSON"
+        title: qsTr("Import server list or Xray JSON")
         nameFilters: ["Server lists (*.txt *.conf)", "Xray configuration (*.json)", "All files (*)"]
         onAccepted: App.importText(fileReader.read(selectedFile), window.importTarget)
     }
     FileDialog {
         id: restoreDialog
-        title: "Select backup file to restore"
+        title: qsTr("Select backup file to restore")
         nameFilters: ["SQLite database (*.sqlite)", "All files (*)"]
         fileMode: FileDialog.OpenFile
         onAccepted: {
@@ -172,7 +172,7 @@ ApplicationWindow {
                     id: globalSearch
                     Layout.preferredWidth: App.compactLayout ? 130 : 220
                     visible: !App.compactLayout
-                    placeholderText: "Search... (Ctrl+F)"
+                    placeholderText: qsTr("Search... (Ctrl+F)")
                     background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
                     color: Theme.textMain
                     placeholderTextColor: Theme.textDim
@@ -193,7 +193,7 @@ ApplicationWindow {
                 }
                 ActionButton {
                     text: Theme.dark ? "🌙" : "☀"
-                    tooltip: "Theme (click for presets)"
+                    tooltip: qsTr("Theme (click for presets)")
                     onClicked: {
                         Theme.dark = !Theme.dark
                         // A manually toggled mode must take precedence over a previously selected preset.

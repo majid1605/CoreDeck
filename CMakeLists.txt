@@ -32,7 +32,7 @@ include(CTest)
 option(COREDECK_BUILD_PORTABLE "Assemble a relocatable portable directory as part of the default build" ON)
 set(COREDECK_PORTABLE_ROOT "${CMAKE_BINARY_DIR}/dist/CoreDeck-Portable")
 
-set(_coredeck_qt_components Sql Network Quick Qml QuickControls2 QuickDialogs2 Gui)
+set(_coredeck_qt_components Sql Network Quick Qml QuickControls2 QuickDialogs2 Gui LinguistTools)
 if(BUILD_TESTING)
     list(APPEND _coredeck_qt_components Test)
 endif()

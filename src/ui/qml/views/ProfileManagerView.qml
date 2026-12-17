@@ -67,7 +67,7 @@ ColumnLayout {
     function users(id) { return App.instancesData.filter(i => i.profileId === id).length }
 
     Card {
-        title: "Profiles"
+        title: qsTr("Profiles")
         helpText: "Select a profile to manage its servers, subscriptions, favorites and proxy chains."
         Layout.fillWidth: true
         Flow {
@@ -166,7 +166,8 @@ ColumnLayout {
         }
         Card {
             visible: view.tab === 2
-            title: "Subscriptions"
+            title: qsTr("Subscriptions"),
+            helpText: "Manage subscription URLs and refresh intervals belonging to this profile."
         // Manage subscription sources and refresh intervals for this profile.
             Repeater {
                 model: view.subs

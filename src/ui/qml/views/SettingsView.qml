@@ -12,16 +12,22 @@ ColumnLayout {
     readonly property var categories: [
         {
             id: "general",
-            title: "General",
+            title: qsTr("General"),
             items: [
                 ["closeToTray", "Close button keeps CoreDeck in the tray", "1", "b"],
                 ["startMinimized", "Start hidden in the tray", "0", "b"],
                 ["confirmExit", "Confirm before exit", "1", "b"],
+                ["language", qsTr("Language"), "en", "c", [
+                    { name: "en", label: qsTr("English") },
+                    { name: "fa", label: qsTr("Persian") },
+                    { name: "ru", label: qsTr("Russian") },
+                    { name: "zh_CN", label: qsTr("Chinese") }
+                ]],
             ]
         },
         {
             id: "network",
-            title: "Network & Testing",
+            title: qsTr("Network & Testing"),
             items: [
                 ["tcpParallel", "Parallel TCP tests (1-256)", "64", "t"],
                 ["tcpTimeoutMs", "TCP test timeout (ms)", "3000", "t"],
@@ -33,7 +39,7 @@ ColumnLayout {
         },
         {
             id: "api",
-            title: "IP API",
+            title: qsTr("IP API"),
             items: [
                 ["apiUrl", "IP API URL ({key} is replaced by the key)", "https://ipinfo.io/json?token={key}", "t"],
                 ["apiKey", "IP API key", "", "t"],
@@ -42,7 +48,7 @@ ColumnLayout {
         },
         {
             id: "ui",
-            title: "Appearance",
+            title: qsTr("Appearance"),
             items: [
                 ["themePreset", "Theme preset", "dark-blue", "c", Theme.presets],
                 ["followSystem", "Follow system light/dark appearance", "0", "b"],
@@ -140,17 +146,23 @@ ColumnLayout {
         if (!category) return false
         for (const item of category.items)
             fileReader.setValue(item[0], view.draft[item[0]])
-        coreDeck.setAppearancePreferencesFromUi({
-            followSystem: draft.followSystem === "1",
-            toolbarVisible: draft.toolbarVisible === "1",
-            toolbarStyle: draft.toolbarStyle
-        })
+        if (categoryId === "ui") {
+            coreDeck.setAppearancePreferencesFromUi({
+                followSystem: draft.followSystem === "1",
+                toolbarVisible: draft.toolbarVisible === "1",
+                toolbarStyle: draft.toolbarStyle
+            })
+        }
+        if (categoryId === "general" && !languageManager.setLanguage(String(draft.language || "en"))) {
+            validationError = "Could not load the selected language."
+            return false
+        }
         // Apply theme preset if changed
-        if (draft.followSystem === "1") {
+        if (categoryId === "ui" && draft.followSystem === "1") {
             Theme.dark = !coreDeck.systemPrefersLight
             fileReader.setValue("themePreset", "")
             fileReader.setDarkTheme(Theme.dark)
-        } else if (draft.themePreset) {
+        } else if (categoryId === "ui" && draft.themePreset) {
             Theme.applyPreset(draft.themePreset)
             fileReader.setValue("themeAccent", Theme.accent)
             fileReader.setDarkTheme(Theme.dark)
@@ -161,7 +173,7 @@ ColumnLayout {
 
     onVisibleChanged: if (visible) load()
 
-    Text { text: "Settings"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
+    Text { text: qsTr("Settings"); color: Theme.textMain; font.pixelSize: 22; font.bold: true }
 
     // Category tabs
     RowLayout {
@@ -189,7 +201,7 @@ ColumnLayout {
                     required property var modelData
                     spacing: 12
                     Label {
-                        text: modelData[1]
+                        text: qsTr(modelData[1])
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         font.pixelSize: 13
@@ -213,7 +225,7 @@ ColumnLayout {
                         enabled: modelData[0] !== "themePreset" || view.draft.followSystem !== "1"
                         Layout.preferredWidth: 300
                         model: view.optionsFor(modelData)
-                        textRole: { const opts = view.optionsFor(modelData); return opts.length > 0 && typeof opts[0] === "object" ? "name" : "" }
+                        textRole: { const opts = view.optionsFor(modelData); return opts.length > 0 && typeof opts[0] === "object" ? "label" : "" }
                         currentIndex: {
                             const val = view.draft[modelData[0]]
                             const opts = view.optionsFor(modelData)
@@ -237,7 +249,7 @@ ColumnLayout {
                         delegate: ItemDelegate {
                             required property string modelData
                             width: parent.width
-                            text: typeof modelData === "object" ? modelData.name : modelData
+                            text: typeof modelData === "object" ? (modelData.label || modelData.name) : modelData
                         }
                     }
                 }
@@ -270,7 +282,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
         ActionButton { text: "Reset defaults"; onClicked: resetDialog.open() }
         ActionButton { text: "Cancel"; onClicked: view.load() }
-        ActionButton { text: "Save " + (view.categories.find(c => c.id === view.activeCategory)?.title || "section"); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
+        ActionButton { text: qsTr("Save section") + " · " + (view.categories.find(c => c.id === view.activeCategory)?.title || ""); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
     }
 
     Dialog {

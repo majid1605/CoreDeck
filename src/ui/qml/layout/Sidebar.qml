@@ -100,24 +100,24 @@ Rectangle {
         anchors.margins: root.collapsed ? 6 : 10
         spacing: 3
 
-        Section { text: "WORKSPACE" }
-        Nav { key: "dashboard"; label: "Dashboard" }
-        Nav { key: "instances"; label: "Instances"; badge: App.instancesData.length }
-        Nav { key: "tor"; label: "Tor Service"; badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
-        SubNav { key: "tor"; label: "Overview" }
-        SubNav { key: "tor-scanner"; label: "Bridge Scanner" }
-        SubNav { key: "tor-settings"; label: "Service Settings" }
-        SubNav { key: "tor-transports"; label: "Core & Transports" }
-        SubNav { key: "tor-logs"; label: "Tor Logs" }
-        Nav { key: "profiles"; label: "Profiles"; badge: App.getProfileKeys().length }
-        Nav { key: "cores"; label: "Cores" }
+        Section { text: qsTr("WORKSPACE") }
+        Nav { key: "dashboard"; label: qsTr("Dashboard") }
+        Nav { key: "instances"; label: qsTr("Instances"); badge: App.instancesData.length }
+        Nav { key: "tor"; label: qsTr("Tor Service"); badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
+        SubNav { key: "tor"; label: qsTr("Overview") }
+        SubNav { key: "tor-scanner"; label: qsTr("Bridge Scanner") }
+        SubNav { key: "tor-settings"; label: qsTr("Service Settings") }
+        SubNav { key: "tor-transports"; label: qsTr("Core & Transports") }
+        SubNav { key: "tor-logs"; label: qsTr("Tor Logs") }
+        Nav { key: "profiles"; label: qsTr("Profiles"); badge: App.getProfileKeys().length }
+        Nav { key: "cores"; label: qsTr("Cores") }
 
-        Section { text: "MONITOR" }
-        Nav { key: "logs"; label: "Logs" }
-        Nav { key: "traffic"; label: "Traffic Monitor" }
-        Nav { key: "statistics"; label: "Statistics" }
+        Section { text: qsTr("MONITOR") }
+        Nav { key: "logs"; label: qsTr("Logs") }
+        Nav { key: "traffic"; label: qsTr("Traffic Monitor") }
+        Nav { key: "statistics"; label: qsTr("Statistics") }
 
-        Section { text: "QUICK STATUS" }
+        Section { text: qsTr("QUICK STATUS") }
         Repeater {
             model: App.instancesData
             delegate: Item {
@@ -139,12 +139,12 @@ Rectangle {
 
         Item { Layout.fillHeight: true }
 
-        Nav { key: "config"; label: "Config Editor" }
-        Nav { key: "settings"; label: "Settings" }
-        Nav { key: "help"; label: "Help" }
+        Nav { key: "config"; label: qsTr("Config Editor") }
+        Nav { key: "settings"; label: qsTr("Settings") }
+        Nav { key: "help"; label: qsTr("Help") }
         ActionButton {
             visible: !root.collapsed
-            text: "⏻ Exit"
+            text: qsTr("⏻ Exit")
             variant: "danger"
             Layout.fillWidth: true
             onClicked: { if (fileReader.value("confirmExit", "1") === "1") App.confirmRequested("Exit", "Stop CoreDeck and quit?", () => Qt.quit()); else Qt.quit() }

@@ -99,6 +99,8 @@ qt_add_executable(coredeck
     main.cpp
     ui/filereader.h
     ui/application_controller.cpp
+    ui/language_manager.cpp
+    ui/language_manager.h
     ui/application_controller_backup.cpp
     ui/application_controller_view_state.cpp
     ui/application_controller_preferences.cpp
@@ -307,3 +309,12 @@ install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/FinalizePortable.cmake")
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
+
+
+qt_add_translations(coredeck
+    TS_FILES
+        ${PROJECT_SOURCE_DIR}/translations/coredeck_fa.ts
+        ${PROJECT_SOURCE_DIR}/translations/coredeck_ru.ts
+        ${PROJECT_SOURCE_DIR}/translations/coredeck_zh_CN.ts
+    RESOURCE_PREFIX "/i18n"
+)
