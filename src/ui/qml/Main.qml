@@ -50,7 +50,17 @@ ApplicationWindow {
         coreDeck.setAppearancePreferenceFromUi("followSystem", false)
         fileReader.setDarkTheme(Theme.dark)
     }
-    onClosing: close => { if (!quitting && tray.available && fileReader.value("closeToTray", "1") === "1") { close.accepted = false; window.hide() } }
+    onClosing: close => {
+        if (!quitting && configEditorView.dirty) {
+            close.accepted = false
+            configEditorView.requestExit()
+            return
+        }
+        if (!quitting && tray.available && fileReader.value("closeToTray", "1") === "1") {
+            close.accepted = false
+            window.hide()
+        }
+    }
     Component.onCompleted: {
         const savedPreset = String(fileReader.value("themePreset", ""))
         const presetExists = Theme.presets.some(preset => preset.id === savedPreset)
@@ -274,7 +284,7 @@ ApplicationWindow {
                         SettingsView { Layout.fillWidth: true }
                         StatisticsView { Layout.fillWidth: true }
                         HelpView { Layout.fillWidth: true }
-                        ConfigEditorView { Layout.fillWidth: true }
+                        ConfigEditorView { id: configEditorView; Layout.fillWidth: true }
                     }
                 }
             }

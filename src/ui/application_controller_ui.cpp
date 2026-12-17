@@ -1123,21 +1123,21 @@ void ApplicationController::copyConfigEditorToClipboardFromUi() {
     emit operationCompleted(true, QStringLiteral("Configuration copied to clipboard"));
 }
 
-void ApplicationController::saveConfigEditorFromUi(bool restart) {
+bool ApplicationController::saveConfigEditorFromUi(bool restart) {
     if (configEditorInstanceId_.isEmpty()) {
         emit operationCompleted(false, "No instance selected");
-        return;
+        return false;
     }
     
     auto instanceOpt = findManagedInstance(QUuid(configEditorInstanceId_));
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, "Instance not found");
-        return;
+        return false;
     }
     auto instance = instanceOpt.value();
     if (instance.coreType == CoreType::Tor) {
         emit operationCompleted(false, QStringLiteral("Tor configuration is managed through Tor settings."));
-        return;
+        return false;
     }
     
     const QByteArray configBytes = configEditorText_.toUtf8();
@@ -1145,7 +1145,7 @@ void ApplicationController::saveConfigEditorFromUi(bool restart) {
         ? XrayAdapter().validateConfig(configBytes) : SingBoxAdapter().validateConfig(configBytes);
     if (!validation.valid) {
         emit operationCompleted(false, QStringLiteral("The selected Core rejected this configuration: %1").arg(validation.error));
-        return;
+        return false;
     }
     instance.rawConfig = configEditorText_;
     
@@ -1154,9 +1154,10 @@ void ApplicationController::saveConfigEditorFromUi(bool restart) {
         if (restart) {
             restartInstance(QUuid(configEditorInstanceId_));
         }
-    } else {
-        emit operationCompleted(false, "Failed to save configuration");
+        return true;
     }
+    emit operationCompleted(false, "Failed to save configuration");
+    return false;
 }
 
 void ApplicationController::discardConfigOverrideFromUi() {

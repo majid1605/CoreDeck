@@ -308,7 +308,7 @@ public:
     Q_INVOKABLE void importConfigEditorFromUi(const QUrl& fileUrl);
     Q_INVOKABLE void exportConfigEditorFromUi(const QUrl& fileUrl);
     void copyConfigEditorToClipboardFromUi();
-    Q_INVOKABLE void saveConfigEditorFromUi(bool restart);
+    Q_INVOKABLE bool saveConfigEditorFromUi(bool restart);
     Q_INVOKABLE void discardConfigOverrideFromUi();
     Q_INVOKABLE void validateConfigEditorFromUi();
 
