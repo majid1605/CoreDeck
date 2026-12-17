@@ -3043,7 +3043,14 @@ int ApplicationController::serverCountFromUi(const QString& profileId) const {
 }
 
 void ApplicationController::setFavoriteFromUi(const QString& profileId, const QString& serverId, bool favorite) {
-    setServerPinnedFromUi(profileId, serverId, favorite);
+    Q_UNUSED(profileId);
+    if (!profileRepository_->setFavorite(QUuid(serverId), favorite)) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
+    emit operationCompleted(true, favorite ? QStringLiteral("Server added to favorites")
+                                           : QStringLiteral("Server removed from favorites"));
+    emitUiDataChanged();
 }
 
 void ApplicationController::setServerPinnedFromUi(const QString& profileId, const QString& serverId, bool pinned) {
