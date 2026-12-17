@@ -2398,6 +2398,7 @@ void ApplicationController::installCore(int coreType) {
             settings_->setValue(QStringLiteral("cores/torTransportVersions/dnstt"), readTransportVersion(QStringLiteral("dnstt-client")));
             settings_->sync();
         }
+        settings_->sync();
         emit operationCompleted(true, QStringLiteral("Core/dependencies installed: %1").arg(installedVersion));
         emitUiDataChanged();
     } else {
