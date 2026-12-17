@@ -17,6 +17,7 @@
 #include "core/xray_config_importer.h"
 #include "core/tor_config_builder.h"
 #include "infrastructure/database_connection.h"
+#include "infrastructure/database_backup_service.h"
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/profile_repository.h"
 #include "infrastructure/storage_paths.h"
@@ -4396,95 +4397,187 @@ QString ApplicationController::getBackupDirectory() const {
 }
 
 bool ApplicationController::performBackup(const QString& filePath, QString* error) {
-    QString dbPath = StoragePaths::dataDirectory() + "/coredeck.db";
-
-    QFile source(dbPath);
-    if (!source.exists()) {
-        if (error) *error = "Database file not found";
+    if (!db_ || !db_->isOpen()) {
+        if (error) *error = QStringLiteral("The application database is not available.");
         return false;
     }
-
-    if (!source.copy(filePath)) {
-        if (error) *error = "Failed to copy database: " + source.errorString();
-        return false;
-    }
-
-    // Verify backup
-    QSqlDatabase backupDb = QSqlDatabase::addDatabase("QSQLITE", "backup_check");
-    backupDb.setDatabaseName(filePath);
-    if (!backupDb.open()) {
-        if (error) *error = "Backup verification failed: cannot open database";
-        return false;
-    }
-    backupDb.close();
-    QSqlDatabase::removeDatabase("backup_check");
-
-    return true;
+    return DatabaseBackupService::createSnapshot(db_->database(), filePath, error);
 }
 
 bool ApplicationController::performRestore(const QString& filePath, QString* error) {
-    QFile source(filePath);
-    if (!source.exists()) {
-        if (error) *error = "Backup file not found";
+    const QFileInfo sourceInfo(filePath);
+    if (!sourceInfo.exists() || !sourceInfo.isFile()) {
+        if (error) *error = QStringLiteral("Backup file not found.");
         return false;
     }
 
-    // Stop all instances first
-    stopAllInstances();
-    QThread::msleep(500);
+    QString validationError;
+    if (!DatabaseBackupService::verifySnapshot(sourceInfo.absoluteFilePath(), &validationError)) {
+        if (error) *error = QStringLiteral("Backup validation failed: %1").arg(validationError);
+        return false;
+    }
 
-    QString dbPath = StoragePaths::dataDirectory() + "/coredeck.db";
-    QString backupPath = dbPath + ".backup";
+    const QString dbPath = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("coredeck.db"));
+    if (sourceInfo.canonicalFilePath() == QFileInfo(dbPath).canonicalFilePath()) {
+        if (error) *error = QStringLiteral("The selected file is the currently active database.");
+        return false;
+    }
 
-    // Backup current database
-    if (QFile::exists(dbPath)) {
-        if (!QFile::copy(dbPath, backupPath)) {
-            if (error) *error = "Failed to backup current database";
+    // A restore must never replace a database while any managed process can
+    // still write state or logs. Ask the user to stop active instances first.
+    if (instanceRegistry_) {
+        for (const Instance& instance : instanceRepository_->all()) {
+            const Instance* runtime = instanceRegistry_->find(instance.id);
+            if (runtime && runtime->state != InstanceState::Stopped && runtime->state != InstanceState::Failed) {
+                if (error) *error = QStringLiteral("Stop all running Instances and retry the restore.");
+                return false;
+            }
+        }
+        if (const auto tor = torServiceRepository_ ? torServiceRepository_->load() : std::nullopt) {
+            const Instance* runtime = instanceRegistry_->find(tor->id);
+            if (runtime && runtime->state != InstanceState::Stopped && runtime->state != InstanceState::Failed) {
+                if (error) *error = QStringLiteral("Stop the Tor service and retry the restore.");
+                return false;
+            }
+        }
+    }
+
+    // Keep a consistent pre-restore snapshot for rollback and user recovery.
+    const QString backupDirectory = getBackupDirectory();
+    if (!QDir().mkpath(backupDirectory)) {
+        if (error) *error = QStringLiteral("Cannot create the backup directory.");
+        return false;
+    }
+    const QString safetyPath = QDir(backupDirectory).filePath(
+        QStringLiteral("coredeck-pre-restore-%1.sqlite")
+            .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss-zzz"))));
+    QString safetyError;
+    if (!performBackup(safetyPath, &safetyError)) {
+        if (error) *error = QStringLiteral("Could not create a safety backup: %1").arg(safetyError);
+        return false;
+    }
+
+    const QString stagingPath = dbPath + QStringLiteral(".restore-staging-")
+        + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString rollbackPath = dbPath + QStringLiteral(".rollback-")
+        + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    if (!QFile::copy(sourceInfo.absoluteFilePath(), stagingPath)) {
+        if (error) *error = QStringLiteral("Could not stage the selected backup file.");
+        return false;
+    }
+
+    // Validate the application schema before touching the active database.
+    const QString checkConnectionName = QStringLiteral("coredeck-restore-schema-")
+        + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    bool schemaValid = false;
+    QString schemaError;
+    {
+        QSqlDatabase check = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), checkConnectionName);
+        check.setDatabaseName(stagingPath);
+        check.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+        if (!check.open()) {
+            schemaError = check.lastError().text();
+        } else {
+            schemaValid = true;
+            const QStringList requiredTables{QStringLiteral("instances"), QStringLiteral("profiles"),
+                QStringLiteral("servers"), QStringLiteral("subscriptions")};
+            for (const QString& table : requiredTables) {
+                QSqlQuery query(check);
+                query.prepare(QStringLiteral("SELECT 1 FROM sqlite_master WHERE type='table' AND name=:name"));
+                query.bindValue(QStringLiteral(":name"), table);
+                if (!query.exec() || !query.next()) {
+                    schemaValid = false;
+                    schemaError = QStringLiteral("Required table '%1' is missing.").arg(table);
+                    break;
+                }
+            }
+            check.close();
+        }
+        check = QSqlDatabase();
+    }
+    QSqlDatabase::removeDatabase(checkConnectionName);
+    if (!schemaValid) {
+        QFile::remove(stagingPath);
+        if (error) *error = QStringLiteral("Selected file is not a CoreDeck backup: %1").arg(schemaError);
+        return false;
+    }
+
+    // Drop every object holding the old SQLite connection before atomically
+    // swapping files. The safety snapshot above remains available on disk.
+    coreProcessManager_.reset();
+    instanceRegistry_.reset();
+    instanceConfigDirectories_.clear();
+    profileRepository_.reset();
+    instanceRepository_.reset();
+    torServiceRepository_.reset();
+    db_.reset();
+
+    if (!QFile::rename(dbPath, rollbackPath)) {
+        QFile::remove(stagingPath);
+        if (error) *error = QStringLiteral("Cannot move the current database out of the way.");
+        return false;
+    }
+    if (!QFile::rename(stagingPath, dbPath)) {
+        QFile::rename(rollbackPath, dbPath);
+        QFile::remove(stagingPath);
+        if (error) *error = QStringLiteral("Cannot install the selected backup file.");
+        return false;
+    }
+
+    const auto reopenDatabase = [this](QString* reopenError) {
+        db_ = std::make_unique<DatabaseConnection>(
+            QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("coredeck.db")));
+        if (!db_->isOpen()) {
+            if (reopenError) *reopenError = db_->lastError();
             return false;
         }
-    }
-
-    // Restore
-    if (!QFile::copy(filePath, dbPath)) {
-        // Restore original on failure
-        if (QFile::exists(backupPath)) {
-            QFile::copy(backupPath, dbPath);
+        const QSqlDatabase sharedDatabase = db_->database();
+        instanceRepository_ = std::make_unique<InstanceRepository>(sharedDatabase);
+        profileRepository_ = std::make_unique<ProfileRepository>(sharedDatabase);
+        torServiceRepository_ = std::make_unique<TorServiceRepository>(sharedDatabase);
+        if (!instanceRepository_->isOpen() || !profileRepository_->isOpen() || !torServiceRepository_->isOpen()) {
+            if (reopenError) *reopenError = QStringLiteral("One or more repositories could not be initialized.");
+            return false;
         }
-        if (error) *error = "Failed to restore database";
-        return false;
-    }
-
-    // Reopen database
-    db_ = std::make_unique<DatabaseConnection>(dbPath);
-    if (!db_->isOpen()) {
-        // Restore original on failure
-        if (QFile::exists(backupPath)) {
-            QFile::copy(backupPath, dbPath);
+        if (!migrateLegacyTorInstances()) {
+            if (reopenError) *reopenError = torServiceRepository_->lastError();
+            return false;
         }
-        if (error) *error = "Failed to reopen database after restore: " + db_->lastError();
+        instanceRegistry_ = std::make_unique<InstanceRegistry>();
+        for (const Instance& instance : instanceRepository_->all()) {
+            if (instance.coreType != CoreType::Tor)
+                instanceRegistry_->add(instance);
+        }
+        if (const auto tor = torServiceRepository_->load())
+            instanceRegistry_->add(torRuntimeAdapter(*tor));
+        coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
+        return true;
+    };
+
+    QString reopenError;
+    if (!reopenDatabase(&reopenError)) {
+        coreProcessManager_.reset();
+        instanceRegistry_.reset();
+        profileRepository_.reset();
+        instanceRepository_.reset();
+        torServiceRepository_.reset();
+        db_.reset();
+        QFile::remove(dbPath);
+        const bool rolledBack = QFile::rename(rollbackPath, dbPath);
+        QString rollbackError;
+        const bool reopenedOriginal = rolledBack && reopenDatabase(&rollbackError);
+        if (error) {
+            *error = QStringLiteral("Restored database could not be opened: %1. Original database rollback %2%3")
+                .arg(reopenError, reopenedOriginal ? QStringLiteral("succeeded") : QStringLiteral("failed"),
+                     rollbackError.isEmpty() ? QString() : QStringLiteral(": ") + rollbackError);
+        }
         return false;
     }
 
-    // Refresh repositories with shared database
-    QSqlDatabase sharedDb = db_->database();
-    instanceRepository_ = std::make_unique<InstanceRepository>(sharedDb);
-    profileRepository_ = std::make_unique<ProfileRepository>(sharedDb);
-
-    if (!instanceRepository_->isOpen() || !profileRepository_->isOpen()) {
-        if (error) *error = "Failed to open repositories after restore";
-        return false;
-    }
-
-    instanceRegistry_ = std::make_unique<InstanceRegistry>();
-    coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
-
-    // Reload instances into registry
-    auto instances = instanceRepository_->all();
-    for (const auto& instance : instances) {
-        instanceRegistry_->add(instance);
-    }
-
-    emitUiDataChanged();
+    QFile::remove(rollbackPath);
+    focusedInstanceId_.clear();
+    refreshModels();
+    if (error) error->clear();
     return true;
 }
 
