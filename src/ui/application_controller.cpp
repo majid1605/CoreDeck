@@ -2000,12 +2000,15 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     // The dependency graph is checked before any process is started, so cycles and
     // missing targets never degrade into a direct connection.
     const QList<Instance> allInstances = allManagedInstances();
+    QHash<QUuid, QList<Server>> serversByProfile;
+    for (const Server& server : profileRepository_->allServers())
+        serversByProfile[server.profileId].append(server);
     QHash<QUuid, QList<QUuid>> dependencyMap;
     QHash<QUuid, QString> dependencyErrors;
     for (const Instance& candidate : allInstances) {
         if (candidate.profileId.isNull() || candidate.serverId.isNull()) continue;
         const auto collected = collectServerInstanceDependencies(
-            profileRepository_->servers(candidate.profileId), candidate);
+            serversByProfile.value(candidate.profileId), candidate);
         if (!collected.error.isEmpty()) dependencyErrors.insert(candidate.id, collected.error);
         else dependencyMap.insert(candidate.id, collected.instanceIds);
     }
