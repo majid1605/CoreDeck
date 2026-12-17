@@ -1,6 +1,9 @@
 #include "test_application_controller_import.h"
 #include "ui/application_controller.h"
 #include "infrastructure/storage_paths.h"
+#include "infrastructure/database_connection.h"
+#include "infrastructure/database_backup_service.h"
+#include "infrastructure/instance_repository.h"
 #include "infrastructure/profile_repository.h"
 #include "core/xray_config_builder.h"
 #include "core/chain_server_resolver.h"
@@ -223,6 +226,60 @@ void ApplicationControllerImportTests::createsNamedProfilesAtomicallyWithUniqueN
         }
         QCOMPARE(firstName, QStringLiteral("Work"));
         QCOMPARE(secondName, QStringLiteral("work 2"));
+    }
+
+void ApplicationControllerImportTests::restoresValidatedDatabaseSnapshotAndReopensRepositories() {
+        coredeck::ApplicationController controller;
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString sourcePath = directory.filePath(QStringLiteral("restore-source.sqlite"));
+        const QString snapshotPath = directory.filePath(QStringLiteral("restore-snapshot.sqlite"));
+        const QUuid profileId = QUuid::createUuid();
+        const QUuid instanceId = QUuid::createUuid();
+
+        {
+            coredeck::DatabaseConnection source(sourcePath);
+            QVERIFY2(source.isOpen(), qPrintable(source.lastError()));
+            coredeck::InstanceRepository instances(source.database());
+            coredeck::ProfileRepository profiles(source.database());
+            QVERIFY2(instances.isOpen(), qPrintable(instances.lastError()));
+            QVERIFY2(profiles.isOpen(), qPrintable(profiles.lastError()));
+
+            coredeck::Profile profile;
+            profile.id = profileId;
+            profile.name = QStringLiteral("Restored Profile");
+            QVERIFY2(profiles.saveProfile(profile), qPrintable(profiles.lastError()));
+
+            coredeck::Instance instance;
+            instance.id = instanceId;
+            instance.name = QStringLiteral("Restored Instance");
+            instance.socksPort = 21080;
+            instance.httpPort = 21081;
+            instance.profileId = profileId;
+            QVERIFY2(instances.save(instance), qPrintable(instances.lastError()));
+
+            QString backupError;
+            QVERIFY2(coredeck::DatabaseBackupService::createSnapshot(source.database(), snapshotPath, &backupError),
+                     qPrintable(backupError));
+        }
+
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        QVERIFY2(controller.restoreDataFromFile(snapshotPath), "The validated database snapshot was not restored.");
+        QVERIFY(!operationSpy.isEmpty());
+        QVERIFY(operationSpy.last().at(0).toBool());
+
+        const bool profileRestored = std::any_of(controller.profiles().cbegin(), controller.profiles().cend(),
+            [&](const QVariant& value) {
+                return value.toMap().value(QStringLiteral("id")).toString()
+                    == profileId.toString(QUuid::WithoutBraces);
+            });
+        QVERIFY(profileRestored);
+        const bool instanceRestored = std::any_of(controller.instances().cbegin(), controller.instances().cend(),
+            [&](const QVariant& value) {
+                return value.toMap().value(QStringLiteral("id")).toString()
+                    == instanceId.toString(QUuid::WithoutBraces);
+            });
+        QVERIFY(instanceRestored);
     }
 
 void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelectedProfile() {
