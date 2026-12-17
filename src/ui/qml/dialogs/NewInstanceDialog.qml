@@ -5,6 +5,7 @@ import CoreDeck
 
 Popup {
     id: newInstancePopup
+    property bool rtl: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: 420
@@ -27,6 +28,8 @@ Popup {
     }
 
     ColumnLayout {
+        LayoutMirroring.enabled: newInstancePopup.rtl
+        LayoutMirroring.childrenInherit: true
         width: parent.width
         spacing: 14
 
@@ -95,6 +98,7 @@ Popup {
                 text: picked ? App.serverSummary(picked) : "Choose a server…"
                 onClicked: newInstPicker.open()
                 ServerPicker {
+                    rtl: newInstancePopup.rtl
                     id: newInstPicker
                     servers: App.profilesData[newInstProfCombo.selectedProfileId] ? App.profilesData[newInstProfCombo.selectedProfileId].servers : []
                     selectedId: newInstServerCombo.currentValue
