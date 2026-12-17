@@ -82,10 +82,15 @@ void ApplicationController::installCore(int coreType) {
     else
         error = QStringLiteral("Unsupported core type.");
     if (success) {
-        if (coreType == 0)
-            settings_->setValue(QStringLiteral("cores/xrayInstalledVersion"), installedVersion);
-        else if (coreType == 1)
-            settings_->setValue(QStringLiteral("cores/singBoxInstalledVersion"), installedVersion);
+        if (coreType == 0) {
+            const bool customPath = !settings_->value(QStringLiteral("cores/xrayPath")).toString().trimmed().isEmpty();
+            settings_->setValue(customPath ? QStringLiteral("cores/xrayCustomVersion")
+                                           : QStringLiteral("cores/xrayInstalledVersion"), installedVersion);
+        } else if (coreType == 1) {
+            const bool customPath = !settings_->value(QStringLiteral("cores/singBoxPath")).toString().trimmed().isEmpty();
+            settings_->setValue(customPath ? QStringLiteral("cores/singBoxCustomVersion")
+                                           : QStringLiteral("cores/singBoxInstalledVersion"), installedVersion);
+        }
         if (coreType == 2) {
             settings_->setValue(QStringLiteral("cores/torInstalledVersion"), installedVersion);
             settings_->setValue(QStringLiteral("cores/torVersion"), installedVersion);
@@ -163,8 +168,14 @@ QVariantMap ApplicationController::getCoreStatus() const {
     status["xrayPath"] = xrayPath;
     status["singBoxPath"] = singBoxPath;
     status["torPath"] = torPath;
-    status["xrayVersion"] = settings_->value(QStringLiteral("cores/xrayInstalledVersion"), QStringLiteral("Unknown")).toString();
-    status["singBoxVersion"] = settings_->value(QStringLiteral("cores/singBoxInstalledVersion"), QStringLiteral("Unknown")).toString();
+    const bool customXrayPath = !settings_->value(QStringLiteral("cores/xrayPath")).toString().trimmed().isEmpty();
+    const bool customSingBoxPath = !settings_->value(QStringLiteral("cores/singBoxPath")).toString().trimmed().isEmpty();
+    const QString xrayVersion = settings_->value(
+        customXrayPath ? QStringLiteral("cores/xrayCustomVersion") : QStringLiteral("cores/xrayInstalledVersion")).toString().trimmed();
+    const QString singBoxVersion = settings_->value(
+        customSingBoxPath ? QStringLiteral("cores/singBoxCustomVersion") : QStringLiteral("cores/singBoxInstalledVersion")).toString().trimmed();
+    status["xrayVersion"] = xrayVersion.isEmpty() ? (customXrayPath ? QStringLiteral("Custom") : QStringLiteral("Unknown")) : xrayVersion;
+    status["singBoxVersion"] = singBoxVersion.isEmpty() ? (customSingBoxPath ? QStringLiteral("Custom") : QStringLiteral("Unknown")) : singBoxVersion;
     status["torVersion"] = settings_->value(QStringLiteral("cores/torVersion"),
         settings_->value(QStringLiteral("cores/torInstalledVersion"), QStringLiteral("Unknown"))).toString();
     status["lyrebirdVersion"] = settings_->value(QStringLiteral("cores/torTransportVersions/lyrebird"), QString()).toString();
@@ -255,8 +266,8 @@ void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fi
     }
     const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
     settings_->setValue(key, canonicalPath);
-    settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayInstalledVersion")
-                                    : QStringLiteral("cores/singBoxInstalledVersion"));
+    settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
+                                    : QStringLiteral("cores/singBoxCustomVersion"));
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Core binary path saved"));
     emitUiDataChanged();
@@ -269,8 +280,8 @@ void ApplicationController::clearCustomCorePathFromUi(int coreType) {
     }
     const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
     settings_->remove(key);
-    settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayInstalledVersion")
-                                    : QStringLiteral("cores/singBoxInstalledVersion"));
+    settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
+                                    : QStringLiteral("cores/singBoxCustomVersion"));
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Custom core path cleared; CoreDeck will use its managed path."));
     emitUiDataChanged();
