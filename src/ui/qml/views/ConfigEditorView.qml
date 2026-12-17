@@ -9,8 +9,31 @@ ColumnLayout {
     visible: App.activeView === "config"
     spacing: 8
     readonly property string instanceId: App.getActiveInstance().id
-    function load() { if (visible && instanceId) { coreDeck.openConfigEditorFromUi(instanceId, "raw"); area.text = coreDeck.getConfigEditorTextFromUi() } }
+    property string previousText: ""
+    readonly property string previousKey: "previousConfig." + instanceId
+    function load() {
+        if (visible && instanceId) {
+            coreDeck.openConfigEditorFromUi(instanceId, "raw")
+            area.text = coreDeck.getConfigEditorTextFromUi()
+            previousText = fileReader.value(previousKey, "")
+        }
+    }
     function push() { coreDeck.setConfigEditorTextFromUi(area.text) }
+    function rememberCurrent() {
+        if (!instanceId) return
+        previousText = area.text
+        fileReader.setValue(previousKey, previousText)
+    }
+    function restorePrevious() {
+        if (!previousText.length) return
+        const current = area.text
+        area.text = previousText
+        previousText = current
+        fileReader.setValue(previousKey, previousText)
+        push()
+        coreDeck.saveConfigEditorFromUi(false)
+        load()
+    }
     onVisibleChanged: load()
     onInstanceIdChanged: load()
 
@@ -19,8 +42,9 @@ ColumnLayout {
         ActionButton { text: "Import JSON"; onClicked: importDialog.open() }
         ActionButton { text: "Export JSON"; onClicked: { view.push(); exportDialog.open() } }
         ActionButton { text: "Validate"; onClicked: { view.push(); coreDeck.validateConfigEditorFromUi() } }
-        ActionButton { text: "Save Override"; variant: "primary"; onClicked: { view.push(); coreDeck.saveConfigEditorFromUi(false) } }
-        ActionButton { text: "Back to Generated"; variant: "danger"; onClicked: App.confirmRequested("Config", "Discard the manual override?", () => { coreDeck.discardConfigOverrideFromUi(); view.load() }) }
+        ActionButton { text: "Save Override"; variant: "primary"; onClicked: { view.push(); view.rememberCurrent(); coreDeck.saveConfigEditorFromUi(false) } }
+        ActionButton { text: "Restore previous"; enabled: view.previousText.length > 0 && view.previousText !== area.text; onClicked: App.confirmRequested("Config", "Restore the previous saved configuration version?", () => view.restorePrevious()) }
+        ActionButton { text: "Back to Generated"; variant: "danger"; onClicked: App.confirmRequested("Config", "Discard the manual override?", () => { view.rememberCurrent(); coreDeck.discardConfigOverrideFromUi(); view.load() }) }
     }
     Label { text: coreDeck.configEditorStatus + "  " + coreDeck.configEditorCoreStatus; Layout.fillWidth: true; wrapMode: Text.Wrap; color: coreDeck.configEditorValid ? Theme.success : Theme.warning }
     ScrollView {
