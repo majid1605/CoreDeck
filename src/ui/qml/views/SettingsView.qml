@@ -83,6 +83,7 @@ ColumnLayout {
             fileReader.setDarkTheme(Theme.dark)
         } else if (draft.themePreset) {
             Theme.applyPreset(draft.themePreset)
+            fileReader.setValue("themeAccent", Theme.accent)
             fileReader.setDarkTheme(Theme.dark)
         }
         load()
