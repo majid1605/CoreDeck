@@ -48,7 +48,8 @@ ApplicationWindow {
     onClosing: close => { if (!quitting && tray.available && fileReader.value("closeToTray", "1") === "1") { close.accepted = false; window.hide() } }
     Component.onCompleted: {
         const savedPreset = String(fileReader.value("themePreset", ""))
-        if (savedPreset.length) Theme.applyPreset(savedPreset)
+        const presetExists = Theme.presets.some(preset => preset.id === savedPreset)
+        if (presetExists) Theme.applyPreset(savedPreset)
         else Theme.dark = fileReader.darkTheme()
         if (tray.available && fileReader.value("startMinimized", "0") === "1") Qt.callLater(window.hide)
         App.checkResponsive(width)
