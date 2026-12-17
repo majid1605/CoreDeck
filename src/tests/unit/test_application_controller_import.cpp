@@ -160,6 +160,14 @@ void ApplicationControllerImportTests::editsAndDeletesInstancesWithoutLeavingSta
         }
         QVERIFY(foundFirstInRegistry);
 
+        controller.saveInstanceSettingsAndServerFromUi(firstId, QStringLiteral("Invalid negative port"),
+            firstBefore.value(QStringLiteral("profileId")).toString(), QStringLiteral("xray"),
+            -1, firstBefore.value(QStringLiteral("httpPort")).toInt(), 1, false,
+            firstBefore.value(QStringLiteral("serverId")).toString(), false);
+        QVERIFY(!operationSpy.last().at(0).toBool());
+        QCOMPARE(controller.getInstanceDetailsFromUi(firstId).value(QStringLiteral("name")).toString(),
+                 QStringLiteral("CRUD first"));
+
         controller.saveInstanceSettingsAndServerFromUi(firstId, QStringLiteral("CRUD renamed"),
             QString(), QStringLiteral("singbox"),
             firstBefore.value(QStringLiteral("socksPort")).toInt(),

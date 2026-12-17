@@ -438,7 +438,7 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
     auto instance = instanceOpt.value();
     const quint16 requestedSocks = socksPort > 0 ? static_cast<quint16>(socksPort) : instance.socksPort;
     const quint16 requestedHttp = httpPort > 0 ? static_cast<quint16>(httpPort) : instance.httpPort;
-    if (socksPort > 65535 || httpPort > 65535 || requestedSocks == 0 || requestedHttp == 0
+    if (socksPort < 0 || httpPort < 0 || socksPort > 65535 || httpPort > 65535 || requestedSocks == 0 || requestedHttp == 0
         || requestedSocks > 45535 || requestedSocks == requestedHttp) {
         emit operationCompleted(false, QStringLiteral("Proxy ports must be distinct; SOCKS must be between 1 and 45535 and HTTP between 1 and 65535"));
         return false;
