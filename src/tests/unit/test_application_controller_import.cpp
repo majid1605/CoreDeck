@@ -140,6 +140,12 @@ void ApplicationControllerImportTests::pinsAndReordersServersWithinTheirProfile(
         QVERIFY(!firstId.isEmpty());
         QVERIFY(!secondId.isEmpty());
 
+        const QString otherProfileId = controller.createProfileFromUi(QStringLiteral("Other pin profile"));
+        QVERIFY(!otherProfileId.isEmpty());
+        controller.setServerPinnedFromUi(otherProfileId, firstId, true);
+        servers = controller.getProfileServers(profileId);
+        QVERIFY(!servers.at(0).toMap().value(QStringLiteral("pinned")).toBool());
+
         controller.setServerPinnedFromUi(profileId, firstId, true);
         controller.setServerPinnedFromUi(profileId, secondId, true);
         controller.reorderPinnedServersFromUi(profileId, {secondId, firstId});
