@@ -80,6 +80,7 @@ QVariantMap ApplicationController::prepareSubscriptionMap(const Subscription& su
 QVariantList ApplicationController::prepareInstancesModel() const {
     QVariantList result;
     const auto instances = instanceRepository_->all();
+    if (instances.isEmpty()) return result;
     const auto profiles = profileRepository_->profiles();
 
     QHash<QUuid, QString> profileNames;
