@@ -167,56 +167,56 @@ public:
 
     // Instance management
     Q_INVOKABLE QStringList supportedServerProtocolsFromUi() const;
-    Q_INVOKABLE void addInstance();
-    Q_INVOKABLE QString createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
-    Q_INVOKABLE void removeInstance(const QUuid& instanceId);
-    Q_INVOKABLE void duplicateInstance(const QUuid& instanceId);
-    Q_INVOKABLE void startInstance(const QUuid& instanceId);
-    Q_INVOKABLE void stopInstance(const QUuid& instanceId);
-    Q_INVOKABLE void restartInstance(const QUuid& instanceId);
-    Q_INVOKABLE void toggleAutoStart(const QUuid& instanceId);
-    Q_INVOKABLE void startAllInstances();
-    Q_INVOKABLE void stopAllInstances();
-    Q_INVOKABLE QVariantMap getInstanceDetails(const QUuid& instanceId) const;
+    void addInstance();
+    QString createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
+    void removeInstance(const QUuid& instanceId);
+    void duplicateInstance(const QUuid& instanceId);
+    void startInstance(const QUuid& instanceId);
+    void stopInstance(const QUuid& instanceId);
+    void restartInstance(const QUuid& instanceId);
+    void toggleAutoStart(const QUuid& instanceId);
+    void startAllInstances();
+    void stopAllInstances();
+    QVariantMap getInstanceDetails(const QUuid& instanceId) const;
 
     // Instance management (UI variants)
-    Q_INVOKABLE void addInstanceFromUi();
+    void addInstanceFromUi();
     Q_INVOKABLE QString createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
     Q_INVOKABLE void removeInstanceFromUi(const QString& instanceId);
-    Q_INVOKABLE void duplicateInstanceFromUi(const QString& instanceId);
+    void duplicateInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void startInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void stopInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void restartInstanceFromUi(const QString& instanceId);
-    Q_INVOKABLE void toggleAutoStartFromUi(const QString& instanceId);
+    void toggleAutoStartFromUi(const QString& instanceId);
     Q_INVOKABLE void startAllInstancesFromUi();
     Q_INVOKABLE void stopAllInstancesFromUi();
-    Q_INVOKABLE QVariantMap getInstanceDetailsFromUi(const QString& instanceId) const;
+    QVariantMap getInstanceDetailsFromUi(const QString& instanceId) const;
     Q_INVOKABLE void openConfigEditorFromUi(const QString& instanceId, const QString& mode);
     Q_INVOKABLE bool saveInstanceSettingsAndServerFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, const QString& serverId, bool restartAfterSave);
 
     // Profile management
-    Q_INVOKABLE void addProfile();
+    void addProfile();
     Q_INVOKABLE void removeProfile(const QString& profileId);
-    Q_INVOKABLE void duplicateProfile(const QString& profileId);
-    Q_INVOKABLE void renameProfile(const QString& profileId, const QString& newName);
-    Q_INVOKABLE QVariantMap getProfileDetails(const QString& profileId) const;
+    void duplicateProfile(const QString& profileId);
+    void renameProfile(const QString& profileId, const QString& newName);
+    QVariantMap getProfileDetails(const QString& profileId) const;
 
     Q_INVOKABLE QString createProfileFromUi(const QString& name);
     Q_INVOKABLE QString createProfileWithSubscriptionFromUi(const QString& name, const QString& subscriptionUrl, int intervalMinutes);
     Q_INVOKABLE QString manualProfileTargetFromUi(const QString& requestedProfileId);
-    Q_INVOKABLE void exportProfileFromUi(const QString& profileId, const QUrl& fileUrl);
+    void exportProfileFromUi(const QString& profileId, const QUrl& fileUrl);
     Q_INVOKABLE void renameProfileFromUi(const QString& profileId, const QString& newName);
-    Q_INVOKABLE QVariantMap getProfileDetailsFromUi(const QString& profileId) const;
-    Q_INVOKABLE QString getProfileName(const QString& profileId) const;
+    QVariantMap getProfileDetailsFromUi(const QString& profileId) const;
+    QString getProfileName(const QString& profileId) const;
 
     // Server management
-    Q_INVOKABLE void addServer(const QString& profileId, const QString& protocol = "vless");
-    Q_INVOKABLE void removeServer(const QString& profileId, const QString& serverId);
+    void addServer(const QString& profileId, const QString& protocol = "vless");
+    void removeServer(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void importServers(const QString& profileId, const QString& shareLinks);
     Q_INVOKABLE void importXrayConfig(const QString& profileId, const QString& jsonText);
     Q_INVOKABLE void importXrayConfigFromFile(const QString& profileId, const QUrl& fileUrl);
-    Q_INVOKABLE void pinServer(const QString& profileId, const QString& serverId, bool pinned);
-    Q_INVOKABLE void toggleServerEnabled(const QString& profileId, const QString& serverId, bool enabled);
+    void pinServer(const QString& profileId, const QString& serverId, bool pinned);
+    void toggleServerEnabled(const QString& profileId, const QString& serverId, bool enabled);
     Q_INVOKABLE QVariantMap serverDetailsFromUi(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE bool saveRoutingFromUi(const QString& instanceId, const QString& rulesJson, const QString& dnsJson);
     Q_INVOKABLE bool saveOptionsFromUi(const QString& instanceId, const QString& optionsJson);
@@ -224,7 +224,7 @@ public:
     Q_INVOKABLE void startTorServiceFromUi();
     Q_INVOKABLE void stopTorServiceFromUi();
     Q_INVOKABLE bool saveTorServiceSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson);
-    Q_INVOKABLE void scanTorBridges(const QStringList& bridgeLines);
+    void scanTorBridges(const QStringList& bridgeLines);
     Q_INVOKABLE void scanTorBridgesFromUi(const QString& newlineSeparatedBridgeLines);
     Q_INVOKABLE void cancelTorBridgeScan();
     Q_INVOKABLE void fetchTorBridgeSource(const QString& transport, const QString& category, const QString& ipVersion);
@@ -240,46 +240,46 @@ public:
     Q_INVOKABLE QString timeInZone(const QString& ianaZone) const;
     Q_INVOKABLE void cancelTestsFromUi();
     Q_INVOKABLE QString testProgressFromUi() const;
-    Q_INVOKABLE int serverCountFromUi(const QString& profileId) const;
+    int serverCountFromUi(const QString& profileId) const;
     Q_INVOKABLE void setFavoriteFromUi(const QString& profileId, const QString& serverId, bool favorite);
     Q_INVOKABLE void testServerLatency(const QString& profileId, const QString& serverId);
-    Q_INVOKABLE void testServerTunnel(const QString& profileId, const QString& serverId);
+    void testServerTunnel(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void testServerTunnelFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void testServerSpeedFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE QVariantList serverTestHistoryFromUi(const QString& serverId, int limit = 100) const;
-    Q_INVOKABLE void testAllServerLatencies(const QString& profileId);
-    Q_INVOKABLE void testAllServerTunnels(const QString& profileId);
+    void testAllServerLatencies(const QString& profileId);
+    void testAllServerTunnels(const QString& profileId);
     Q_INVOKABLE QVariantList getProfileServers(const QString& profileId) const;
-    Q_INVOKABLE QVariantMap getServerDetails(const QString& profileId, const QString& serverId) const;
+    QVariantMap getServerDetails(const QString& profileId, const QString& serverId) const;
 
     Q_INVOKABLE void addServerFromUi(const QString& profileId, const QString& protocol, const QString& name, const QString& address, int port, const QString& settingsJson);
     Q_INVOKABLE void updateServerFromUi(const QString& profileId, const QString& serverId, const QVariantMap& serverData);
-    Q_INVOKABLE void importServersFromUi(const QString& profileId, const QVariantList& servers);
+    void importServersFromUi(const QString& profileId, const QVariantList& servers);
     Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE QVariantMap serverDeletionImpactFromUi(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE void removeDuplicateServersFromUi(const QString& profileId);
     Q_INVOKABLE void removeTestedInvalidServersFromUi(const QString& profileId);
     Q_INVOKABLE void toggleServerEnabledFromUi(const QString& profileId, const QString& serverId, bool enabled);
-    Q_INVOKABLE void pinServerFromUi(const QString& profileId, const QString& serverId, bool pinned);
-    Q_INVOKABLE void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
+    void pinServerFromUi(const QString& profileId, const QString& serverId, bool pinned);
+    void toggleServerPinnedFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void duplicateServerFromUi(const QString& profileId, const QString& serverId);
-    Q_INVOKABLE void moveServerFromUi(const QString& profileId, const QString& serverId, const QString& direction);
-    Q_INVOKABLE void moveServerToProfileFromUi(const QString& sourceProfileId, const QString& serverId, const QString& targetProfileId);
-    Q_INVOKABLE void assignServerToInstanceFromUi(const QString& profileId, const QString& serverId, const QString& instanceId);
+    void moveServerFromUi(const QString& profileId, const QString& serverId, const QString& direction);
+    void moveServerToProfileFromUi(const QString& sourceProfileId, const QString& serverId, const QString& targetProfileId);
+    void assignServerToInstanceFromUi(const QString& profileId, const QString& serverId, const QString& instanceId);
     Q_INVOKABLE bool selectServerForInstanceFromUi(const QString& instanceId, const QString& serverId);
     Q_INVOKABLE void copyServerToClipboardFromUi(const QString& profileId, const QString& serverId);
-    Q_INVOKABLE QVariantMap getServerDetailsFromUi(const QString& profileId, const QString& serverId) const;
-    Q_INVOKABLE QVariantList getProfileServersFromUi(const QString& profileId) const;
-    Q_INVOKABLE void testServerFromUi(const QString& profileId, const QVariantMap& config, const QJSValue& callback);
+    QVariantMap getServerDetailsFromUi(const QString& profileId, const QString& serverId) const;
+    QVariantList getProfileServersFromUi(const QString& profileId) const;
+    void testServerFromUi(const QString& profileId, const QVariantMap& config, const QJSValue& callback);
     Q_INVOKABLE void testAllServerLatenciesFromUi(const QString& profileId);
     Q_INVOKABLE void testAllServerTunnelsFromUi(const QString& profileId);
 
     // Subscription management
-    Q_INVOKABLE void addSubscription(const QString& profileId);
-    Q_INVOKABLE void removeSubscription(const QString& profileId, const QString& subscriptionId);
-    Q_INVOKABLE void refreshSubscription(const QString& profileId, const QString& subscriptionId);
-    Q_INVOKABLE void refreshAllSubscriptions(const QString& profileId);
-    Q_INVOKABLE void toggleSubscriptionEnabled(const QString& profileId, const QString& subscriptionId, bool enabled);
+    void addSubscription(const QString& profileId);
+    void removeSubscription(const QString& profileId, const QString& subscriptionId);
+    void refreshSubscription(const QString& profileId, const QString& subscriptionId);
+    void refreshAllSubscriptions(const QString& profileId);
+    void toggleSubscriptionEnabled(const QString& profileId, const QString& subscriptionId, bool enabled);
     Q_INVOKABLE QVariantList getProfileSubscriptions(const QString& profileId) const;
 
     Q_INVOKABLE void addSubscriptionFromUi(const QString& profileId);
@@ -287,45 +287,45 @@ public:
     Q_INVOKABLE void updateSubscriptionFromUi(const QString& profileId, const QString& subscriptionId, const QString& name, const QString& url, int intervalMinutes);
     Q_INVOKABLE void removeSubscriptionFromUi(const QString& profileId, const QString& subscriptionId);
     Q_INVOKABLE void refreshSubscriptionFromUi(const QString& profileId, const QString& subscriptionId);
-    Q_INVOKABLE void refreshAllSubscriptionsFromUi(const QString& profileId);
-    Q_INVOKABLE void refreshProfileSubscriptionsFromUi(const QString& profileId);
-    Q_INVOKABLE void toggleSubscriptionEnabledFromUi(const QString& profileId, const QString& subscriptionId, bool enabled);
-    Q_INVOKABLE QVariantList getProfileSubscriptionsFromUi(const QString& profileId) const;
+    void refreshAllSubscriptionsFromUi(const QString& profileId);
+    void refreshProfileSubscriptionsFromUi(const QString& profileId);
+    void toggleSubscriptionEnabledFromUi(const QString& profileId, const QString& subscriptionId, bool enabled);
+    QVariantList getProfileSubscriptionsFromUi(const QString& profileId) const;
 
     // Chain builder
 
     Q_INVOKABLE bool saveChainFromUi(const QString& profileId, const QString& chainName, const QVariantList& hops, const QString& editingChainId);
-    Q_INVOKABLE QVariantList getProfileServersForChain(const QString& profileId) const;
+    QVariantList getProfileServersForChain(const QString& profileId) const;
 
     // Config editor
-    Q_INVOKABLE void editRawConfigFromUi(const QString& instanceId);
+    void editRawConfigFromUi(const QString& instanceId);
     Q_INVOKABLE void setConfigEditorTextFromUi(const QString& text);
     Q_INVOKABLE QString getConfigEditorTextFromUi() const;
     Q_INVOKABLE void importConfigEditorFromUi(const QUrl& fileUrl);
     Q_INVOKABLE void exportConfigEditorFromUi(const QUrl& fileUrl);
-    Q_INVOKABLE void copyConfigEditorToClipboardFromUi();
+    void copyConfigEditorToClipboardFromUi();
     Q_INVOKABLE void saveConfigEditorFromUi(bool restart);
     Q_INVOKABLE void discardConfigOverrideFromUi();
     Q_INVOKABLE void validateConfigEditorFromUi();
 
     // Profile routing/DNS
-    Q_INVOKABLE QVariantMap getProfileRoutingDns(const QString& profileId) const;
-    Q_INVOKABLE void saveProfileRoutingDns(const QString& profileId, const QVariantMap& config);
+    QVariantMap getProfileRoutingDns(const QString& profileId) const;
+    void saveProfileRoutingDns(const QString& profileId, const QVariantMap& config);
 
     // Backup/Restore
-    Q_INVOKABLE void backupData();
-    Q_INVOKABLE void restoreData();
+    void backupData();
+    void restoreData();
     Q_INVOKABLE bool restoreDataFromFile(const QString& filePath);
     Q_INVOKABLE void backupDataFromUi();
     Q_INVOKABLE void restoreDataFromUi();
 
     // Core management
-    Q_INVOKABLE void installCore(int coreType); // 0=Xray, 1=SingBox
-    Q_INVOKABLE QVariantMap getCoreStatus() const;
+    void installCore(int coreType); // 0=Xray, 1=SingBox
+    QVariantMap getCoreStatus() const;
     Q_INVOKABLE void installCoreFromUi(int coreType); // 0=Xray, 1=SingBox
     Q_INVOKABLE QVariantMap getCoreStatusFromUi() const;
-    Q_INVOKABLE bool saveTorCoreSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson);
-    Q_INVOKABLE bool saveTorRuntimeOptionsFromUi(const QString& optionsJson);
+    bool saveTorCoreSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson);
+    bool saveTorRuntimeOptionsFromUi(const QString& optionsJson);
     Q_INVOKABLE void setTorTransportPathFromUi(const QString& transport, const QUrl& fileUrl);
     Q_INVOKABLE void saveTorTransportSelectionFromUi(const QStringList& transports);
     Q_INVOKABLE void setCustomCorePathFromUi(int coreType, const QUrl& fileUrl);
@@ -333,37 +333,37 @@ public:
     Q_INVOKABLE void importTorBundleFromUi(const QUrl& folderUrl);
 
     // Logs
-    Q_INVOKABLE QString getInstanceLogs(const QUuid& instanceId, int maxLines = 1000) const;
-    Q_INVOKABLE QString getAccessLogs(const QUuid& instanceId, int maxLines = 1000) const;
-    Q_INVOKABLE QString getAppLogs(int maxLines = 1000) const;
+    QString getInstanceLogs(const QUuid& instanceId, int maxLines = 1000) const;
+    QString getAccessLogs(const QUuid& instanceId, int maxLines = 1000) const;
+    QString getAppLogs(int maxLines = 1000) const;
     Q_INVOKABLE QString getInstanceLogsFromUi(const QString& instanceId, int maxLines = 1000) const;
-    Q_INVOKABLE QString getAccessLogsFromUi(const QString& instanceId, int maxLines = 1000) const;
+    QString getAccessLogsFromUi(const QString& instanceId, int maxLines = 1000) const;
     Q_INVOKABLE QString getAppLogsFromUi(int maxLines = 1000) const;
     Q_INVOKABLE void clearLogsFromUi(const QString& instanceId, const QString& tab);
     Q_INVOKABLE void exportLogsFromUi(const QString& instanceId, const QString& tab, const QUrl& fileUrl);
 
     // Settings
-    Q_INVOKABLE QVariantMap getSettings() const;
-    Q_INVOKABLE void setSetting(const QString& key, const QVariant& value);
-    Q_INVOKABLE QVariantMap getSettingsFromUi() const;
-    Q_INVOKABLE void setSettingFromUi(const QString& key, const QVariant& value);
+    QVariantMap getSettings() const;
+    void setSetting(const QString& key, const QVariant& value);
+    QVariantMap getSettingsFromUi() const;
+    void setSettingFromUi(const QString& key, const QVariant& value);
     Q_INVOKABLE void setAppearancePreferenceFromUi(const QString& key, const QVariant& value);
-    Q_INVOKABLE void applyThemeFromUi();
-    Q_INVOKABLE void exportThemeTokensFromUi(const QUrl& fileUrl, const QString& json);
-    Q_INVOKABLE void importThemeFromUi(const QUrl& fileUrl);
+    void applyThemeFromUi();
+    void exportThemeTokensFromUi(const QUrl& fileUrl, const QString& json);
+    void importThemeFromUi(const QUrl& fileUrl);
 
     // Traffic/Statistics
-    Q_INVOKABLE QVariantList getTrafficData() const;
-    Q_INVOKABLE void refreshTrafficData();
-    Q_INVOKABLE QVariantList getTrafficDataFromUi() const;
-    Q_INVOKABLE void refreshTrafficDataFromUi();
+    QVariantList getTrafficData() const;
+    void refreshTrafficData();
+    QVariantList getTrafficDataFromUi() const;
+    void refreshTrafficDataFromUi();
 
     // Utility
     Q_INVOKABLE QString getVersion() const;
-    Q_INVOKABLE void openExternalUrl(const QString& url);
-    Q_INVOKABLE QString getVersionFromUi() const;
-    Q_INVOKABLE void openExternalUrlFromUi(const QString& url);
-    Q_INVOKABLE QVariantMap parseShareLink(const QString& link) const;
+    void openExternalUrl(const QString& url);
+    QString getVersionFromUi() const;
+    void openExternalUrlFromUi(const QString& url);
+    QVariantMap parseShareLink(const QString& link) const;
 
     // Instance selection
     Q_INVOKABLE void selectInstanceFromUi(const QString& instanceId);
