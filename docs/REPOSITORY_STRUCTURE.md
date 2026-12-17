@@ -40,6 +40,8 @@ CoreDeck/
 │   ├── UI_SPECIFICATION.md
 │   └── REPOSITORY_STRUCTURE.md
 ├── .github/workflows/
+│   ├── ci-linux.yml
+│   ├── ci-windows.yml
 │   ├── portable-linux.yml
 │   └── portable-windows.yml
 ├── AGENTS.md
@@ -87,6 +89,7 @@ CoreDeck-Portable/
 ├── plugins/                 # Qt platform and SQL plugins
 ├── cores/                   # Empty unless an external core is supplied
 ├── data/
+│   ├── coredeck.db
 │   ├── instances/
 │   ├── backups/
 │   └── settings/
@@ -95,11 +98,7 @@ CoreDeck-Portable/
 └── README-PORTABLE.txt
 ```
 
-The Linux workflow publishes a portable .tar.gz; the Windows workflow
-publishes a portable .zip. Both workflows build, run CTest, verify the
-portable layout and launch the packaged QML application in a smoke test before
-uploading artifacts. A workflow definition alone is not evidence that a run
-passed; check the Actions result for the commit being evaluated.
+All four workflow definitions are retained for future use and are manual-only (`workflow_dispatch`); push and pull-request triggers are disabled. The CI workflows contain Linux/Windows build and test jobs. The Portable workflows contain package creation and portable layout/startup checks. Do not dispatch them or run tests unless the maintainer explicitly requests it. A workflow definition alone is not evidence that a run passed.
 
 ## Git hygiene
 
