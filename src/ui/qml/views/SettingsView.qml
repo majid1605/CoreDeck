@@ -18,10 +18,10 @@ ColumnLayout {
                 ["startMinimized", "Start hidden in the tray", "0", "b"],
                 ["confirmExit", "Confirm before exit", "1", "b"],
                 ["language", qsTr("Language"), "en", "c", [
-                    { name: "en", label: qsTr("English") },
-                    { name: "fa", label: qsTr("Persian") },
-                    { name: "ru", label: qsTr("Russian") },
-                    { name: "zh_CN", label: qsTr("Chinese") }
+                    { name: "en", label: "English" },
+                    { name: "fa", label: "فارسی" },
+                    { name: "ru", label: "Русский" },
+                    { name: "zh_CN", label: "中文" }
                 ]],
             ]
         },
@@ -55,6 +55,11 @@ ColumnLayout {
                 ["toolbarVisible", "Show toolbar", "1", "b"],
                 ["toolbarStyle", "Toolbar style", "0", "c", ["iconOnly", "textOnly", "iconAndText"]]
             ]
+        },
+        {
+            id: "data",
+            title: qsTr("Data & Backup"),
+            items: []
         }
     ]
 
@@ -79,9 +84,13 @@ ColumnLayout {
                 } else if (i[3] === "c") {
                     const options = optionsFor(i)
                     const firstOption = options.length ? options[0] : ""
-                    const defaultValue = firstOption && typeof firstOption === "object" ? firstOption.name : firstOption
+                    const defaultValue = firstOption && typeof firstOption === "object" ? (firstOption.id || firstOption.name) : firstOption
                     d[i[0]] = fileReader.value(i[0], defaultValue)
                     if (i[0] === "language" && d[i[0]] === "system") d[i[0]] = "en"
+                    if (i[0] === "themePreset") {
+                        const match = Theme.presets.find(preset => preset.id === d[i[0]] || preset.name === d[i[0]])
+                        d[i[0]] = match ? match.id : "dark-blue"
+                    }
                 } else {
                     d[i[0]] = fileReader.value(i[0], i[2])
                     if (i[0] === "language" && d[i[0]] === "system") d[i[0]] = "en"
@@ -94,19 +103,19 @@ ColumnLayout {
     }
 
     function resetDefaults() {
-        const defaults = {}
-        for (const cat of categories) {
-            for (const item of cat.items) {
-                if (item[3] === "c") {
-                    const options = optionsFor(item)
-                    const firstOption = options.length ? options[0] : ""
-                    defaults[item[0]] = firstOption && typeof firstOption === "object" ? firstOption.name : firstOption
-                } else {
-                    defaults[item[0]] = item[2]
-                }
+        const category = categories.find(cat => cat.id === activeCategory)
+        if (!category) return
+        const defaults = Object.assign({}, draft)
+        for (const item of category.items) {
+            if (item[3] === "c") {
+                const options = optionsFor(item)
+                const firstOption = options.length ? options[0] : ""
+                defaults[item[0]] = firstOption && typeof firstOption === "object" ? (firstOption.id || firstOption.name) : firstOption
+            } else {
+                defaults[item[0]] = item[2]
             }
         }
-        defaults.followSystem = "0"
+        if (category.id === "ui") defaults.followSystem = "0"
         draft = defaults
         validationError = ""
     }
@@ -141,7 +150,7 @@ ColumnLayout {
         if (categoryId === "ui") {
             if (!["iconOnly", "textOnly", "iconAndText"].includes(String(draft.toolbarStyle)))
                 return "Select a valid toolbar style."
-            if (!Theme.presets.some(preset => preset.name === draft.themePreset) && draft.followSystem !== "1")
+            if (!Theme.presets.some(preset => preset.id === draft.themePreset) && draft.followSystem !== "1")
                 return "Select a valid theme preset."
         }
         return ""
@@ -241,18 +250,26 @@ ColumnLayout {
                             const opts = view.optionsFor(modelData)
                             if (opts.length === 0) return
                             if (typeof opts[0] === "object") {
-                                return opts.findIndex(x => x.name === val)
+                                return opts.findIndex(x => (x.id || x.name) === val || x.name === val)
                             }
                             return opts.indexOf(val)
                         }
                         onActivated: {
                             const opts = view.optionsFor(modelData)
                             if (opts.length === 0 || currentIndex < 0 || currentIndex >= opts.length) return
-                            if (typeof opts[currentIndex] === "object") {
-                                view.draft[modelData[0]] = opts[currentIndex].name
-                            } else {
-                                view.draft[modelData[0]] = opts[currentIndex]
+                            const selected = typeof opts[currentIndex] === "object"
+                                ? (opts[currentIndex].id || opts[currentIndex].name) : opts[currentIndex]
+                            if (modelData[0] === "language") {
+                                if (!languageManager.setLanguage(String(selected))) {
+                                    view.validationError = "Could not load the selected language."
+                                    view.draft.language = languageManager.language || "en"
+                                    return
+                                }
+                                fileReader.setValue("language", selected)
+                                view.validationError = ""
+                                App.revision++
                             }
+                            view.draft[modelData[0]] = selected
                         }
                         contentItem: Text { text: parent.displayText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                         background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
@@ -276,24 +293,33 @@ ColumnLayout {
         font.pixelSize: 12
     }
 
-    Label {
+    Card {
+        visible: view.activeCategory === "data"
         Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        color: Theme.textMuted
-        text: "Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together."
-        font.pixelSize: 11
+        title: "Backup & Restore"
+        helpText: "Back up the database together with its companion files folder. Keep both parts in the same location when moving a backup."
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Theme.textMuted
+            text: "Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together."
+        }
+        Flow {
+            width: parent.width
+            spacing: 8
+            ActionButton { width: 115; text: "Backup Data"; onClicked: coreDeck.backupDataFromUi() }
+            ActionButton { width: 115; text: "Restore Data"; onClicked: coreDeck.restoreDataFromUi() }
+        }
     }
 
-    // Each category saves only its own settings; unrelated drafts remain untouched.
+    // Keep actions relevant to the selected category only.
     Flow {
         width: parent.width
         spacing: 8
-        ActionButton { width: 155; text: "Fetch IP details with API"; onClicked: App.checkWithApi(App.getActiveInstance().id) }
-        ActionButton { width: 115; text: "Backup Data"; onClicked: coreDeck.backupDataFromUi() }
-        ActionButton { width: 115; text: "Restore Data"; onClicked: coreDeck.restoreDataFromUi() }
-        ActionButton { width: 120; text: "Reset defaults"; onClicked: resetDialog.open() }
-        ActionButton { width: 90; text: "Cancel"; onClicked: view.load() }
-        ActionButton { width: 170; text: qsTr("Save section") + " · " + (view.categories.find(c => c.id === view.activeCategory)?.title || ""); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
+        ActionButton { visible: view.activeCategory === "api"; width: 155; text: "Fetch IP details with API"; onClicked: App.checkWithApi(App.getActiveInstance().id) }
+        ActionButton { visible: view.activeCategory !== "data"; width: 120; text: "Reset category"; onClicked: resetDialog.open() }
+        ActionButton { visible: view.activeCategory !== "data"; width: 90; text: "Cancel"; onClicked: view.load() }
+        ActionButton { visible: view.activeCategory !== "data"; width: 170; text: qsTr("Save section") + " · " + (view.categories.find(c => c.id === view.activeCategory)?.title || ""); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
     }
 
     Dialog {

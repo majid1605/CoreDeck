@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import CoreDeck
 
 ColumnLayout {
@@ -18,6 +19,8 @@ ColumnLayout {
     property string bridgeSourceTransport: "obfs4"
     property string bridgeSourceCategory: "Tested & Active"
     property string bridgeSourceIpVersion: "IPv4"
+    property string colorTargetInstanceId: ""
+    function saveInstanceColor(id, color) { const target = App.getInstanceById(id); if (!target || !id) return; let options = {}; try { options = JSON.parse(target.options || "{}") } catch (e) { options = {} }; options.dashboardColor = color.toString().toUpperCase(); if (coreDeck.saveOptionsFromUi(id, JSON.stringify(options))) App.revision++ }
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -69,6 +72,12 @@ ColumnLayout {
         rules = on ? rest.concat([App.routingPresets[name]]) : rest
     }
 
+    ColorDialog {
+        id: instanceColorDialog
+        title: "Instance dashboard card color"
+        onAccepted: view.saveInstanceColor(view.colorTargetInstanceId, selectedColor)
+    }
+
     Card {
         title: "Instances"
         helpText: "Choose an instance to configure. The selected instance's settings remain pending until you confirm them."
@@ -87,12 +96,25 @@ ColumnLayout {
                     const s = App.globalSearchText.toLowerCase()
                     return !s || i.name.toLowerCase().includes(s) || i.core.toLowerCase().includes(s) || String(i.socksPort).includes(s)
                 })
-                delegate: ActionButton {
+                delegate: RowLayout {
                     required property var modelData
-                    width: Math.min(230, parent.width)
-                    text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
-                    variant: modelData.id === view.inst.id ? "primary" : "secondary"
-                    onClicked: App.selectInstance(modelData.id)
+                    spacing: 4
+                    ActionButton {
+                        Layout.preferredWidth: Math.min(205, view.width - 80)
+                        text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
+                        variant: modelData.id === view.inst.id ? "primary" : "secondary"
+                        onClicked: App.selectInstance(modelData.id)
+                    }
+                    ActionButton {
+                        Layout.preferredWidth: 42
+                        text: "●"
+                        tooltip: "Choose this instance dashboard card color"
+                        onClicked: {
+                            view.colorTargetInstanceId = modelData.id
+                            instanceColorDialog.selectedColor = modelData.dashboardColor || "#3B82F6"
+                            instanceColorDialog.open()
+                        }
+                    }
                 }
             }
         }

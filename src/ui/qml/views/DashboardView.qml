@@ -116,6 +116,9 @@ ColumnLayout {
                 Layout.minimumWidth: 270
                 Layout.preferredWidth: 300
                 Layout.maximumWidth: 340
+                readonly property color dashboardColor: card.modelData.dashboardColor.length > 0 ? Qt.color(card.modelData.dashboardColor) : Theme.border
+                surfaceColor: card.modelData.dashboardColor.length > 0 ? Qt.tint(Theme.bgSurface, Qt.rgba(dashboardColor.r, dashboardColor.g, dashboardColor.b, 0.22)) : Theme.bgSurface
+                borderColor: card.modelData.dashboardColor.length > 0 ? dashboardColor : Theme.border
                 RowLayout {
                     Text { text: (card.modelData.running ? "● " : "○ ") + card.modelData.name; color: card.modelData.running ? Theme.success : Theme.textMain; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true; elide: Text.ElideRight }
                     CoreBadge { coreName: card.modelData.core }

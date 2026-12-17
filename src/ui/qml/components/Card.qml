@@ -8,6 +8,8 @@ Rectangle {
     default property alias content: body.data
     property string title: ""
     property string helpText: ""
+    property color surfaceColor: Theme.bgSurface
+    property color borderColor: Theme.border
     function helpFor(section) {
         const descriptions = ({
             "Instance controls": "Starts, stops, restarts or removes the selected instance.",
@@ -41,8 +43,8 @@ Rectangle {
     }
     Layout.fillWidth: true
     implicitHeight: body.implicitHeight + 32
-    color: Theme.bgSurface
-    border.color: Theme.border
+    color: surfaceColor
+    border.color: borderColor
     radius: 10
     ColumnLayout {
         id: body
