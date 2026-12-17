@@ -133,6 +133,8 @@ void ApplicationControllerImportTests::pinsAndReordersServersWithinTheirProfile(
             QStringLiteral("second.example.net"), 443, QStringLiteral("{}"));
         auto servers = controller.getProfileServers(profileId);
         QCOMPARE(servers.size(), 2);
+        const QVariantMap allByProfile = controller.getAllProfileServersFromUi();
+        QCOMPARE(allByProfile.value(profileId).toList().size(), 2);
         const QString firstId = servers.at(0).toMap().value(QStringLiteral("id")).toString();
         const QString secondId = servers.at(1).toMap().value(QStringLiteral("id")).toString();
         QVERIFY(!firstId.isEmpty());
