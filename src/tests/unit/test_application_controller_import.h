@@ -15,6 +15,7 @@ private slots:
     void editsAndDeletesInstancesWithoutLeavingStaleRegistryEntries();
     void savesChangedProfileAndSelectedServerAtomically();
     void createsNamedProfilesAtomicallyWithUniqueNames();
+    void removingProfileDetachesStoppedInstancesAndClearsAutoStart();
     void managesCustomCorePathsWithoutAliasingExecutables();
     void restoresValidatedDatabaseSnapshotAndReopensRepositories();
     void rejectsServerAssignmentsOutsideTheSelectedProfile();
