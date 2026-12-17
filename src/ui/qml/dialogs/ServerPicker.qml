@@ -17,7 +17,7 @@ Popup {
     property string selectedId: ""
     property bool allowChains: true
     signal picked(string serverId)
-    readonly property var cols: [["Name", 0, 200], ["Type", 1, 90], ["IP / Host", 2, 190], ["Port", 3, 60], ["TCP", 4, 70], ["Real", 5, 70], ["Speed", 6, 80]]
+    readonly property var cols: [["Name", 0, 200], ["Type / Transport", 1, 130], ["IP / Host", 2, 170], ["Port", 3, 60], ["TCP", 4, 70], ["Real", 5, 70], ["Speed", 6, 80]]
     contentItem: ColumnLayout {
         LayoutMirroring.enabled: dlg.rtl
         LayoutMirroring.childrenInherit: true
@@ -49,8 +49,8 @@ Popup {
                 Row {
                     anchors.fill: parent; anchors.leftMargin: 10; spacing: 8
                     Text { width: 200; height: 32; verticalAlignment: Text.AlignVCenter; text: row.modelData.name; color: Theme.textMain; elide: Text.ElideRight; font.bold: true }
-                    Text { width: 90; height: 32; verticalAlignment: Text.AlignVCenter; text: row.modelData.proto; color: Theme.textMuted }
-                    Text { width: 190; height: 32; verticalAlignment: Text.AlignVCenter; text: row.modelData.hops.length ? row.modelData.hops.length + " hops" : row.modelData.host; color: Theme.textMuted; elide: Text.ElideRight }
+                    Text { width: 130; height: 32; verticalAlignment: Text.AlignVCenter; text: row.modelData.proto + (row.modelData.net ? " · " + row.modelData.net : ""); color: Theme.textMuted; elide: Text.ElideRight }
+                    Text { width: 170; height: 32; verticalAlignment: Text.AlignVCenter; text: row.modelData.hops.length ? row.modelData.hops.length + " hops" : row.modelData.host; color: Theme.textMuted; elide: Text.ElideRight }
                     Text { width: 60; height: 32; verticalAlignment: Text.AlignVCenter; text: row.modelData.hops.length ? "" : row.modelData.port; color: Theme.textMuted }
                     Text { width: 70; height: 32; verticalAlignment: Text.AlignVCenter; text: App.ms(row.modelData.tcp); color: App.pingColor(row.modelData.tcp) }
                     Text { width: 70; height: 32; verticalAlignment: Text.AlignVCenter; text: App.ms(row.modelData.real); color: App.pingColor(row.modelData.real) }
