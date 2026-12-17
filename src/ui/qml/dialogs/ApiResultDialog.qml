@@ -5,6 +5,7 @@ import CoreDeck
 
 Popup {
     id: dlg
+    property bool rtl: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(parent ? parent.width - 40 : 760, 760)
@@ -16,6 +17,8 @@ Popup {
     readonly property var rows: App.apiResult.rows
     Connections { target: App; function onApiResultReady() { dlg.open() } }
     contentItem: ColumnLayout {
+        LayoutMirroring.enabled: dlg.rtl
+        LayoutMirroring.childrenInherit: true
         spacing: 8
         Text { text: App.apiResult.title; color: Theme.textMain; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true; elide: Text.ElideRight }
         Text { text: dlg.rows.length + " fields found automatically; security-related ones are on top."; color: Theme.textMuted }
