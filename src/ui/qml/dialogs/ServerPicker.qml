@@ -34,7 +34,7 @@ Popup {
             clip: true
             spacing: 2
             ScrollBar.vertical: ScrollBar {}
-            model: dlg.visible ? dlg.servers.filter(s => (dlg.allowChains || !s.hops.length) && (s.name + s.host + s.proto).toLowerCase().indexOf(q.text.toLowerCase()) >= 0) : []
+            model: dlg.visible ? dlg.servers.filter(s => s.enabled && (dlg.allowChains || !s.hops.length) && (s.name + s.host + s.proto).toLowerCase().indexOf(q.text.toLowerCase()) >= 0) : []
             delegate: Rectangle {
                 id: row
                 required property var modelData
