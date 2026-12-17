@@ -11,6 +11,7 @@ namespace coredeck {
 struct UiPreferences final {
     int themeMode{0};
     bool toolbarVisible{true};
+    bool followSystem{false};
     int toolbarStyle{0};
     QString activeProfileId;
     QString focusedInstanceId;
