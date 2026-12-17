@@ -374,7 +374,6 @@ public:
     Q_INVOKABLE QString getVersionFromUi() const;
     Q_INVOKABLE void openExternalUrlFromUi(const QString& url);
     Q_INVOKABLE QVariantMap parseShareLink(const QString& link) const;
-    Q_INVOKABLE void scanQRCodeFromUi(const QVariant& callback);
 
     // Instance selection
     Q_INVOKABLE void selectInstanceFromUi(const QString& instanceId);
