@@ -13,6 +13,7 @@ private slots:
     void reportsCurrentProcessResidentMemory();
     void createsInstancesWithAutomaticPortsAndReturnsTheirId();
     void editsAndDeletesInstancesWithoutLeavingStaleRegistryEntries();
+    void managesCustomCorePathsWithoutAliasingExecutables();
     void rejectsServerAssignmentsOutsideTheSelectedProfile();
     void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances();
     void rejectsOutboundWithNonSelectableDialerDependency();
