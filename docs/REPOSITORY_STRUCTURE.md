@@ -12,6 +12,7 @@ CoreDeck/
 ├── CMakePresets.json
 ├── src/
 │   ├── application/
+│   │   ├── profile_defaults.cpp/.h
 │   │   └── ui_preferences.cpp/.h
 │   ├── core/
 │   ├── domain/
@@ -22,6 +23,11 @@ CoreDeck/
 │   │   ├── application_controller_preferences.cpp
 │   │   ├── application_controller_profiles.cpp
 │   │   ├── application_controller_models.cpp
+│   │   ├── application_controller_cores.cpp
+│   │   ├── application_controller_logs.cpp
+│   │   ├── application_controller_settings.cpp
+│   │   ├── application_controller_traffic.cpp
+│   │   ├── application_controller_ui.cpp
 │   │   └── qml/
 │   │       ├── Main.qml
 │   │       ├── components/
