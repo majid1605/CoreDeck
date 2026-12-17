@@ -201,7 +201,7 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     }
 
     // Validate and reserve ports
-    const bool automaticPorts = socksPort <= 0 && httpPort <= 0;
+    const bool automaticPorts = socksPort == 0 && httpPort == 0;
     if (!automaticPorts && (socksPort <= 0 || httpPort <= 0 || socksPort > 45535
         || httpPort > 65535 || socksPort == httpPort)) {
         emit operationCompleted(false, QStringLiteral("Proxy ports must be distinct; SOCKS must be between 1 and 45535 and HTTP between 1 and 65535"));

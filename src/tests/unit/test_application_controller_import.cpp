@@ -84,6 +84,13 @@ void ApplicationControllerImportTests::createsInstancesWithAutomaticPortsAndRetu
         QCOMPARE(controller.instances().size(), countBeforeDuplicate);
         QVERIFY(!operationSpy.isEmpty());
         QVERIFY(!operationSpy.last().at(0).toBool());
+
+        const QString invalidNegativeId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Negative ports"), QStringLiteral("xray"),
+            -1, -1, QString(), QString(), 1, false);
+        QVERIFY(invalidNegativeId.isEmpty());
+        QCOMPARE(controller.instances().size(), countBeforeDuplicate);
+        QVERIFY(!operationSpy.last().at(0).toBool());
 }
 
 void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActiveProfile() {
