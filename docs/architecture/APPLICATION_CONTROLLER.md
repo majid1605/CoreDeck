@@ -11,7 +11,7 @@
 | `application_controller_view_state.cpp` | Focused-Instance, selected-Profile, status, and config-editor view properties |
 | `application_controller_preferences.cpp` | Load/save and validation of UI preferences through `UiPreferences` |
 | `application_controller_profiles.cpp` | Named Profile creation and Server deletion dependency analysis |
-| `application_controller_models.cpp` | Batched Profile, Server, and Subscription view-model assembly |
+| `application_controller_models.cpp` | Batched Instance, Profile, Server, and Subscription view-model assembly and map conversion |
 | `application_controller_cores.cpp` | Core Manager paths, managed release versions, installation status, and local executable selection |
 | `application_controller_logs.cpp` | Log reading, clearing, and export |
 | `application_controller_settings.cpp` | General settings and theme-token import/export |
@@ -33,7 +33,7 @@
 
 - Profile list construction uses one aggregate statistics query rather than one server/subscription query per Profile.
 - Subscription view models use one grouped per-Profile Server-count query; they no longer reload the entire Server list once per Subscription, and each feed reports its own Server count.
-- Instance view-model assembly preloads Profile names and per-Profile Server maps once, instead of re-querying Profiles and Servers for each Instance.
+- Instance view-model assembly preloads Profile names and per-Profile Server maps once, instead of re-querying Profiles and Servers for each Instance. All map conversion and collection assembly now live in the dedicated models unit.
 - Server list loading reads all three persisted test result types through one grouped join, rather than issuing multiple correlated lookups per Server.
 - Backup/restore entry points and read-only view-state properties are isolated from the main controller unit; the infrastructure service validates companion manifests before replacing user files.
 - Instance/Profile/Server CRUD and backup UI adapters are compiled as dedicated controller translation units, with corresponding regression-test sources registered but not executed.
