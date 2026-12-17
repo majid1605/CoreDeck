@@ -416,7 +416,7 @@ private:
     QVariantList prepareProfilesModel() const;
     QVariantList prepareServersModel() const;
     QVariantList prepareSubscriptionsModel() const;
-    QVariantMap prepareInstanceMap(const Instance& instance) const;
+    QVariantMap prepareInstanceMap(const Instance& instance, const QString& profileName, const QVariantMap& selectedServer) const;
     QVariantMap prepareProfileMap(const Profile& profile, const QVariantMap& statistics, const QList<Instance>& instances) const;
     QVariantMap prepareServerMap(const Server& server) const;
     QVariantMap prepareSubscriptionMap(const Subscription& subscription, int serverCount) const;
