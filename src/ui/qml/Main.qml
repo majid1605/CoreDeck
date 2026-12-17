@@ -129,6 +129,11 @@ ApplicationWindow {
         function onFullScreenRequested() {
             window.visibility = window.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
         }
+    }
+
+    // restoreRequested belongs to the C++ controller, not the App singleton.
+    Connections {
+        target: coreDeck
         function onRestoreRequested() { restoreDialog.open() }
     }
 

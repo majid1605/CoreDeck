@@ -56,6 +56,10 @@ ColumnLayout {
     property var draft: ({})
     property string validationError: ""
 
+    function optionsFor(item) {
+        return item && Array.isArray(item[4]) ? item[4] : []
+    }
+
     function load() {
         const d = {}
         for (const cat of categories) {
@@ -67,7 +71,8 @@ ColumnLayout {
                     const styleIndex = Math.max(0, Math.min(2, Number(coreDeck.toolbarStyle) || 0))
                     d[i[0]] = styles[styleIndex]
                 } else if (i[3] === "c") {
-                    const firstOption = i[4][0]
+                    const options = optionsFor(i)
+                    const firstOption = options.length ? options[0] : ""
                     const defaultValue = firstOption && typeof firstOption === "object" ? firstOption.name : firstOption
                     d[i[0]] = fileReader.value(i[0], defaultValue)
                 } else {
@@ -85,7 +90,8 @@ ColumnLayout {
         for (const cat of categories) {
             for (const item of cat.items) {
                 if (item[3] === "c") {
-                    const firstOption = item[4][0]
+                    const options = optionsFor(item)
+                    const firstOption = options.length ? options[0] : ""
                     defaults[item[0]] = firstOption && typeof firstOption === "object" ? firstOption.name : firstOption
                 } else {
                     defaults[item[0]] = item[2]
@@ -208,18 +214,20 @@ ColumnLayout {
                         visible: modelData[3] === "c"
                         enabled: modelData[0] !== "themePreset" || view.draft.followSystem !== "1"
                         Layout.preferredWidth: 300
-                        model: Array.isArray(modelData[4]) ? modelData[4] : modelData[4].map(x => x.name)
-                        textRole: Array.isArray(modelData[4]) && typeof modelData[4][0] === "object" ? "name" : undefined
+                        model: view.optionsFor(modelData)
+                        textRole: { const opts = view.optionsFor(modelData); return opts.length > 0 && typeof opts[0] === "object" ? "name" : "" }
                         currentIndex: {
                             const val = view.draft[modelData[0]]
-                            const opts = Array.isArray(modelData[4]) ? modelData[4] : modelData[4].map(x => x.name)
+                            const opts = view.optionsFor(modelData)
+                            if (opts.length === 0) return
                             if (typeof opts[0] === "object") {
                                 return opts.findIndex(x => x.name === val)
                             }
                             return opts.indexOf(val)
                         }
                         onActivated: {
-                            const opts = Array.isArray(modelData[4]) ? modelData[4] : modelData[4].map(x => x.name)
+                            const opts = view.optionsFor(modelData)
+                            if (opts.length === 0 || currentIndex < 0 || currentIndex >= opts.length) return
                             if (typeof opts[currentIndex] === "object") {
                                 view.draft[modelData[0]] = opts[currentIndex].name
                             } else {
