@@ -166,6 +166,14 @@ ColumnLayout {
         }
     }
 
+    Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: Theme.textMuted
+        text: "Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together."
+        font.pixelSize: 11
+    }
+
     // Action buttons
     RowLayout {
         ActionButton { text: "Fetch IP details with API"; onClicked: App.checkWithApi(App.getActiveInstance().id) }
