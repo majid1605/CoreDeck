@@ -96,7 +96,7 @@ ColumnLayout {
     GridLayout {
         id: grid
         Layout.fillWidth: true
-        columns: Math.max(1, Math.floor(view.width / 320))
+        columns: Math.max(1, Math.floor((grid.width + columnSpacing) / 312))
         columnSpacing: 12
         rowSpacing: 12
         Repeater {
@@ -112,7 +112,10 @@ ColumnLayout {
                 readonly property var srv: prof ? prof.servers.find(s => s.id === modelData.activeServerId) : undefined
                 readonly property var spd: App.speeds[modelData.id] || ({ up: 0, down: 0 })
                 Layout.alignment: Qt.AlignTop
-                Layout.preferredWidth: 100
+                Layout.fillWidth: true
+                Layout.minimumWidth: 270
+                Layout.preferredWidth: 300
+                Layout.maximumWidth: 340
                 RowLayout {
                     Text { text: (card.modelData.running ? "● " : "○ ") + card.modelData.name; color: card.modelData.running ? Theme.success : Theme.textMain; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true; elide: Text.ElideRight }
                     CoreBadge { coreName: card.modelData.core }
@@ -134,5 +137,17 @@ ColumnLayout {
                 }
             }
         }
+    Card {
+        visible: view.all.length === 0
+        Layout.fillWidth: true
+        title: "No instances yet"
+        Text {
+            text: "Create an independent Instance to start routing traffic. You can assign a Profile and server now or configure them later."
+            color: Theme.textMuted
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
+        ActionButton { text: "+ Create first Instance"; variant: "primary"; onClicked: App.newInstanceRequested() }
+    }
     }
 }
