@@ -390,6 +390,30 @@ void ApplicationControllerImportTests::createsProfileAndSubscriptionThroughOneCp
             qunsetenv("COREDECK_PORTABLE_DATA_DIR");
     }
 
+void ApplicationControllerImportTests::loadsAndPersistsFollowSystemPreference() {
+        QTemporaryDir isolatedData;
+        QVERIFY(isolatedData.isValid());
+        const bool hadDataOverride = qEnvironmentVariableIsSet("COREDECK_PORTABLE_DATA_DIR");
+        const QByteArray previousDataOverride = qgetenv("COREDECK_PORTABLE_DATA_DIR");
+        qputenv("COREDECK_PORTABLE_DATA_DIR", isolatedData.path().toUtf8());
+        {
+            coredeck::ApplicationController controller;
+            QVERIFY(!controller.followSystem());
+            controller.setAppearancePreferenceFromUi(QStringLiteral("followSystem"), true);
+            QVERIFY(controller.followSystem());
+        }
+        {
+            coredeck::ApplicationController restored;
+            QVERIFY(restored.followSystem());
+            restored.setAppearancePreferenceFromUi(QStringLiteral("followSystem"), false);
+            QVERIFY(!restored.followSystem());
+        }
+        if (hadDataOverride)
+            qputenv("COREDECK_PORTABLE_DATA_DIR", previousDataOverride);
+        else
+            qunsetenv("COREDECK_PORTABLE_DATA_DIR");
+    }
+
 void ApplicationControllerImportTests::removingProfileDetachesStoppedInstancesAndClearsAutoStart() {
         coredeck::ApplicationController controller;
         const QString profileId = controller.createProfileFromUi(QStringLiteral("Temporary Profile"));
