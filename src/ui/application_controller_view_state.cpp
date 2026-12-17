@@ -174,7 +174,8 @@ QVariantMap ApplicationController::appSettings() const {
     map["density"] = settings_->value("appearance/density", "comfortable").toString();
     map["cornerRadius"] = settings_->value("appearance/cornerRadius", 12).toInt();
     map["codeFont"] = settings_->value("appearance/codeFont", "JetBrains Mono").toString();
-    map["followSystem"] = settings_->value("appearance/followSystem", false).toBool();
+    map["followSystem"] = settings_->value("followSystem",
+        settings_->value("appearance/followSystem", false)).toBool();
     map["accentColor"] = settings_->value("appearance/accentColor", settings_->value("appearance/accent", "blue")).toString();
     map["themePreset"] = settings_->value("appearance/themePreset", "graphite").toString();
     map["customTokensJson"] = settings_->value("appearance/customTokensJson", "{}").toString();
