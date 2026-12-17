@@ -1351,3 +1351,29 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Added an explicit **Use Best** action. It is never automatic: the user chooses the ranking mode and confirms by clicking. It only acts when the active Instance belongs to the currently displayed Profile and only considers enabled servers.
 - The selected Server is applied through the existing App.selectServer path; no hidden failover or direct-route fallback is introduced.
 - Repository regression coverage verifies latest status fields after reopen. CI verification is pending.
+
+
+## 2026-12-17 — Runtime, Profile, Settings and Portable Follow-up
+
+### Implemented
+- Fixed the Instance creation flow so application-wide DNS/routing defaults no longer overwrite valid Profile-level defaults after creation. Added persisted Profile DNS/routing APIs with JSON validation.
+- Added profile-wide bulk server loading and reused one server snapshot when preparing Dashboard models, resolving Instance dependencies, and checking Instance deletion dependencies. This removes repeated per-Profile server queries from those paths.
+- Added persisted server pin state and pinned-order reordering, with profile ownership checks. Kept legacy Favorites semantics separate from the new pin action so subscription-owned servers remain attached when merely pinned.
+- Added drag/drop ordering for pinned servers, including the complete pinned set across Profile tabs.
+- Expanded Xray and sing-box release asset selection to match the host architecture (x86_64, ARM64, 32-bit x86 and Linux ARMv7 where upstream publishes assets); SHA-256 digest verification remains mandatory.
+- Fixed bridge scanner timeout classification and latency sorting.
+- Fixed Dashboard card sizing/responsive columns and added a full-width empty state.
+- Added persistent previous-version restore to the JSON editor; importing JSON now refreshes the editor immediately.
+- Added Settings validation, reset-to-defaults, corrected combo defaults, persisted toolbar/follow-system preferences through the controller, and versioned/migrated both UI preferences and FileReader settings.
+- Added a portable QML deployment fallback for QtQuick.Controls and QtQuick.Templates and strengthened the portable layout fixture.
+- Added tests for Profile server bulk loading, pin ownership/order, settings migrations, architecture-specific release selection, and unknown nested JSON preservation.
+
+### Constraints
+- All work was committed directly to `master`; no additional branch was created.
+- No CI workflows were added or enabled.
+- Tests were added/updated but were not executed, per instruction.
+- No build artifacts or core binaries were committed.
+
+### Remaining verification
+- Build and runtime verification are intentionally pending because tests/builds were not to be run.
+- Visual QA of the revised Dashboard, Settings, JSON editor, pin drag/drop and portable package remains pending.
