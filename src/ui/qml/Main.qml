@@ -248,21 +248,6 @@ ApplicationWindow {
                 Sidebar { anchors.fill: parent; collapsed: App.sidebarCollapsed }
             }
 
-            // Toggle sidebar button (shown when collapsed)
-            Rectangle {
-                width: 44
-                height: 44
-                visible: App.sidebarCollapsed
-                color: "transparent"
-                border.color: Theme.border
-                radius: 6
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: sidebarContainer.right
-                anchors.leftMargin: 4
-                MouseArea { anchors.fill: parent; onClicked: App.sidebarCollapsed = false }
-                Text { anchors.centerIn: parent; text: "☰"; color: Theme.textMain; font.pixelSize: 18 }
-            }
-
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true

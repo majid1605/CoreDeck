@@ -112,7 +112,15 @@ Rectangle {
             x: root.collapsed ? 6 : 10
             width: Math.max(0, sidebarScroll.availableWidth - (root.collapsed ? 12 : 20))
             spacing: 3
-    
+
+            ActionButton {
+                Layout.fillWidth: true
+                text: root.collapsed ? "☰" : "‹  " + qsTr("Collapse sidebar")
+                variant: "secondary"
+                tooltip: root.collapsed ? qsTr("Expand sidebar") : qsTr("Collapse sidebar")
+                onClicked: App.sidebarCollapsed = !App.sidebarCollapsed
+            }
+
             Section { text: qsTr("WORKSPACE") }
             Nav { key: "dashboard"; label: qsTr("Dashboard") }
             Nav { key: "workspace"; label: qsTr("Workspace"); badge: App.instancesData.length + " / " + App.getProfileKeys().length }
