@@ -375,8 +375,6 @@ public:
     Q_INVOKABLE void openExternalUrlFromUi(const QString& url);
     Q_INVOKABLE QVariantMap parseShareLink(const QString& link) const;
     Q_INVOKABLE void scanQRCodeFromUi(const QVariant& callback);
-    Q_INVOKABLE void pickImageFromUi(const QVariant& callback);
-    Q_INVOKABLE QVariantMap generateOutboundJson(const QString& typeId, const QVariantMap& formData, const QVariantList& chainHops) const;
 
     // Instance selection
     Q_INVOKABLE void selectInstanceFromUi(const QString& instanceId);
@@ -489,7 +487,6 @@ private:
     void saveSettings();
     void emitUiDataChanged();
     void updateFocusedInstanceProperties();
-    QVariantMap parseServerSettings(const QString& protocol, const QVariantMap& formData) const;
 
     // Members
     std::unique_ptr<DatabaseConnection> db_;
