@@ -443,19 +443,6 @@ void ApplicationController::selectProfileForInstanceFromUi(const QString& instan
 // ========================================================================
 
 
-void ApplicationController::editProfileFromUi(const QString& profileId) {
-    Q_UNUSED(profileId);
-    // Handled by QML dialog
-}
-
-void ApplicationController::removeProfileFromUi(const QString& profileId) {
-    removeProfile(profileId);
-}
-
-void ApplicationController::deleteProfileFromUi(const QString& profileId) {
-    removeProfile(profileId);
-}
-
 void ApplicationController::exportProfileFromUi(const QString& profileId, const QUrl& fileUrl) {
     const QUuid id(profileId);
     const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : QString();
@@ -479,10 +466,6 @@ void ApplicationController::exportProfileFromUi(const QString& profileId, const 
         return;
     }
     emit operationCompleted(true, QStringLiteral("Profile exported"));
-}
-
-void ApplicationController::duplicateProfileFromUi(const QString& profileId) {
-    duplicateProfile(profileId);
 }
 
 void ApplicationController::renameProfileFromUi(const QString& profileId, const QString& newName) {
@@ -1043,11 +1026,6 @@ void ApplicationController::updateSubscriptionFromUi(const QString& profileId, c
     refreshSubscription(profileId, subscriptionId);
 }
 
-void ApplicationController::editSubscriptionFromUi(const QString& profileId, const QString& subscriptionId) {
-    Q_UNUSED(profileId);
-    Q_UNUSED(subscriptionId);
-}
-
 void ApplicationController::removeSubscriptionFromUi(const QString& profileId, const QString& subscriptionId) {
     removeSubscription(profileId, subscriptionId);
 }
@@ -1075,10 +1053,6 @@ QVariantList ApplicationController::getProfileSubscriptionsFromUi(const QString&
 // ========================================================================
 // Chain builder
 // ========================================================================
-
-void ApplicationController::buildChainFromUi(const QString& profileId) {
-    buildChain(profileId);
-}
 
 bool ApplicationController::saveChainFromUi(const QString& profileId, const QString& chainName,
                                              const QVariantList& hops, const QString& editingChainId) {
@@ -1188,10 +1162,6 @@ void ApplicationController::editRawConfigFromUi(const QString& instanceId) {
     }
 
     openConfigEditorFromUi(instanceId, "raw");
-}
-
-void ApplicationController::editDnsRoutingFromUi(const QString& instanceId) {
-    editDnsRouting(QUuid(instanceId));
 }
 
 void ApplicationController::setConfigEditorTextFromUi(const QString& text) {
