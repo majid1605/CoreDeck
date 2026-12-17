@@ -16,6 +16,7 @@
 #include <QMap>
 #include <QSharedPointer>
 #include <QDir>
+#include <QFileInfo>
 #include <QProcess>
 #include <QTemporaryFile>
 
