@@ -49,9 +49,7 @@ Item {
             DragHandler { id: pinDrag; enabled: row.modelData.pinned; target: null }
             Drag.active: pinDrag.active
             Drag.keys: ["coredeck-pinned-server"]
-            Drag.source: row
             Drag.supportedActions: Qt.MoveAction
-            Drag.proposedAction: Qt.MoveAction
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12
