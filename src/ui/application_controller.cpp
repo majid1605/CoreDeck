@@ -700,8 +700,14 @@ void ApplicationController::addInstance() {
 }
 
 QString ApplicationController::createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
-    if (coreType.compare(QStringLiteral("tor"), Qt::CaseInsensitive) == 0) {
+    const QString normalizedCore = coreType.trimmed().toLower();
+    if (normalizedCore == QStringLiteral("tor")) {
         emit operationCompleted(false, QStringLiteral("Tor is a standalone service. Open the Tor page to configure it."));
+        return {};
+    }
+    if (normalizedCore != QStringLiteral("xray") && normalizedCore != QStringLiteral("singbox")
+        && normalizedCore != QStringLiteral("external")) {
+        emit operationCompleted(false, QStringLiteral("Unsupported Instance core type."));
         return {};
     }
     // Create a new Instance with all settings in one atomic operation
@@ -718,8 +724,8 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     }
     instance.name = instanceName;
     
-    instance.coreType = coreType == QStringLiteral("xray") ? CoreType::Xray
-        : (coreType == QStringLiteral("external") ? CoreType::External : CoreType::SingBox);
+    instance.coreType = normalizedCore == QStringLiteral("xray") ? CoreType::Xray
+        : (normalizedCore == QStringLiteral("external") ? CoreType::External : CoreType::SingBox);
 
     const QUuid requestedProfileId = profileId.isEmpty() ? QUuid() : QUuid(profileId);
     if (!profileId.isEmpty() && requestedProfileId.isNull()) {
@@ -755,8 +761,8 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
         const auto profileServers = profileRepository_->servers(requestedProfileId);
         const auto selectedServer = std::find_if(profileServers.cbegin(), profileServers.cend(),
             [&](const Server& item) { return item.id == serverUuid; });
-        if (selectedServer == profileServers.cend()) {
-            emit operationCompleted(false, QStringLiteral("Selected Server does not belong to the assigned Profile"));
+        if (selectedServer == profileServers.cend() || !selectedServer->enabled) {
+            emit operationCompleted(false, QStringLiteral("Selected Server is missing, disabled, or does not belong to the assigned Profile"));
             return {};
         }
         const auto resolution = resolveChainServers(profileServers, *selectedServer);
