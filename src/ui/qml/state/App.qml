@@ -287,7 +287,8 @@ QtObject {
     }
     function updateInstanceSettings(id, core, socks, http, autoStart) {
         const i = getInstanceById(id)
-        coreDeck.saveInstanceSettingsFromUi(id, i.name, i.profileId, core === "Xray" ? "xray" : "singbox", socks, http, i.logLevel, autoStart, i.running)
+        coreDeck.saveInstanceSettingsAndServerFromUi(id, i.name, i.profileId,
+            core === "Xray" ? "xray" : "singbox", socks, http, i.logLevel, autoStart, i.serverId, i.running)
     }
     function changeInstanceProfile(profileId) { coreDeck.selectProfileForInstanceFromUi(getActiveInstance().id, profileId) }
 
