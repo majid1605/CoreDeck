@@ -329,6 +329,18 @@ QVariantList ApplicationController::getProfileServers(const QString& profileId) 
     return result;
 }
 
+QVariantMap ApplicationController::getAllProfileServersFromUi() const {
+    QVariantMap result;
+    const auto servers = profileRepository_->allServers();
+    for (const Server& server : servers) {
+        const QString profileId = server.profileId.toString(QUuid::WithoutBraces);
+        QVariantList rows = result.value(profileId).toList();
+        rows.append(prepareServerMap(server));
+        result.insert(profileId, rows);
+    }
+    return result;
+}
+
 QVariantMap ApplicationController::getServerDetails(const QString& profileId, const QString& serverId) const {
     QUuid profileUuid(profileId);
     auto servers = profileRepository_->servers(profileUuid);

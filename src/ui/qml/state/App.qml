@@ -74,8 +74,8 @@ QtObject {
     }
 
     // Server lists are loaded only when a screen actually reads them.
-    function loadServers(id) {
-        return coreDeck.getProfileServers(id).map(s => {
+    function mapServerRows(rows) {
+        return rows.map(s => {
             let settings = {}
             try { settings = JSON.parse(s.settingsJson || "{}") } catch (e) {}
             const upstreamId = String(settings.coreDeckInstanceId || "")
@@ -99,9 +99,14 @@ QtObject {
             }
         })
     }
+    function loadServers(id) {
+        return mapServerRows(coreDeck.getProfileServers(id))
+    }
+
     readonly property var profilesData: {
         revision
         const out = {}
+        let allServersByProfile = null
         for (const p of coreDeck.profiles) {
             const hasSubscription = !!p.firstSubscriptionId
             const entry = { name: p.name, count: Number(p.serverCount || 0),
@@ -111,7 +116,14 @@ QtObject {
                 autoUpdateHours: hasSubscription ? Number(p.firstSubscriptionInterval || 0) / 60 : 0,
                 lastUpdated: hasSubscription ? (String(p.firstSubscriptionLastRefresh || "") || "Never updated") : "No subscription link" }
             let cache = null
-            Object.defineProperty(entry, "servers", { get: () => cache || (cache = app.loadServers(p.id)) })
+            Object.defineProperty(entry, "servers", { get: () => {
+                if (cache === null) {
+                    if (allServersByProfile === null)
+                        allServersByProfile = coreDeck.getAllProfileServersFromUi()
+                    cache = app.mapServerRows(allServersByProfile[p.id] || [])
+                }
+                return cache
+            } })
             out[p.id] = entry
         }
         return out

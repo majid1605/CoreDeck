@@ -252,6 +252,7 @@ public:
     void testAllServerLatencies(const QString& profileId);
     void testAllServerTunnels(const QString& profileId);
     Q_INVOKABLE QVariantList getProfileServers(const QString& profileId) const;
+    Q_INVOKABLE QVariantMap getAllProfileServersFromUi() const;
     QVariantMap getServerDetails(const QString& profileId, const QString& serverId) const;
 
     Q_INVOKABLE void addServerFromUi(const QString& profileId, const QString& protocol, const QString& name, const QString& address, int port, const QString& settingsJson);
