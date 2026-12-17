@@ -313,6 +313,26 @@ void ApplicationControllerImportTests::restoresValidatedDatabaseSnapshotAndReope
         QVERIFY(instanceRestored);
     }
 
+void ApplicationControllerImportTests::removingProfileDetachesStoppedInstancesAndClearsAutoStart() {
+        coredeck::ApplicationController controller;
+        const QString profileId = controller.createProfileFromUi(QStringLiteral("Temporary Profile"));
+        QVERIFY(!profileId.isEmpty());
+        const QString instanceId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Detached Instance"), QStringLiteral("xray"), 0, 0,
+            profileId, QString(), 1, true);
+        QVERIFY(!instanceId.isEmpty());
+
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        controller.removeProfile(profileId);
+        QVERIFY(!operationSpy.isEmpty());
+        QVERIFY(operationSpy.last().at(0).toBool());
+
+        const QVariantMap details = controller.getInstanceDetailsFromUi(instanceId);
+        QVERIFY(details.value(QStringLiteral("profileId")).toString().isEmpty());
+        QVERIFY(details.value(QStringLiteral("serverId")).toString().isEmpty());
+        QVERIFY(!details.value(QStringLiteral("autoStart")).toBool());
+    }
+
 void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelectedProfile() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
