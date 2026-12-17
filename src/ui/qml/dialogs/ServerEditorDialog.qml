@@ -5,6 +5,7 @@ import CoreDeck
 
 Popup {
     id: dlg
+    property bool rtl: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: 520
@@ -80,6 +81,8 @@ Popup {
         TextField { id: link; visible: dlg.isNew; Layout.fillWidth: true; placeholderText: "Or paste a share link and press Apply" }
         Text { visible: !dlg.isNew; text: "TCP: " + (dlg.data_.tcp || "—") + "    Real: " + (dlg.data_.real || "—") + "    Speed: " + (dlg.data_.speed || "—"); color: Theme.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
         ScrollView {
+        LayoutMirroring.enabled: dlg.rtl
+        LayoutMirroring.childrenInherit: true
             id: scroll
             Layout.fillWidth: true
             Layout.fillHeight: true
