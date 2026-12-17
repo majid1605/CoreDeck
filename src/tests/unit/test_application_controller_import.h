@@ -14,6 +14,7 @@ private slots:
     void createsInstancesWithAutomaticPortsAndReturnsTheirId();
     void editsAndDeletesInstancesWithoutLeavingStaleRegistryEntries();
     void savesChangedProfileAndSelectedServerAtomically();
+    void createsNamedProfilesAtomicallyWithUniqueNames();
     void managesCustomCorePathsWithoutAliasingExecutables();
     void rejectsServerAssignmentsOutsideTheSelectedProfile();
     void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances();
