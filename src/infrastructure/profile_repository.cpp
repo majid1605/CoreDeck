@@ -169,10 +169,11 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
 
 // A favorite is moved out of its subscription, so a refresh never replaces or removes it.
 bool ProfileRepository::setFavorite(const QUuid& serverId,bool favorite){
+    if(serverId.isNull()){lastError_=QStringLiteral("Server ID is invalid.");return false;}
     QSqlQuery query(database_);
     query.prepare(favorite
-        ? QStringLiteral("UPDATE servers SET is_pinned=1,subscription_id=NULL WHERE id=:id")
-        : QStringLiteral("UPDATE servers SET is_pinned=0 WHERE id=:id"));
+        ? QStringLiteral("UPDATE servers SET is_pinned=1,pinned_order=(SELECT COALESCE(MAX(pinned_order),-1)+1 FROM servers WHERE is_pinned=1 AND profile_id=(SELECT profile_id FROM servers WHERE id=:id)),subscription_id=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=:id")
+        : QStringLiteral("UPDATE servers SET is_pinned=0,pinned_order=0,updated_at=CURRENT_TIMESTAMP WHERE id=:id"));
     query.bindValue(QStringLiteral(":id"),serverId.toString(QUuid::WithoutBraces));
     if(!query.exec()){lastError_=query.lastError().text();return false;}
     if(query.numRowsAffected()==0){lastError_=QStringLiteral("Server was not found.");return false;}
