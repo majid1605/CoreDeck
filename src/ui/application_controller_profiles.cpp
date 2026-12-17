@@ -137,15 +137,23 @@ void ApplicationController::removeProfile(const QString& profileId) {
         detached.chainServerIds.clear();
         detached.autoStart = false;
         if (!saveManagedInstance(detached)) {
-            for (const auto& restore : detachedInstances) saveManagedInstance(restore);
+            for (const auto& restore : detachedInstances) {
+                if (saveManagedInstance(restore) && instanceRegistry_)
+                    instanceRegistry_->update(restore);
+            }
             emit operationCompleted(false, QStringLiteral("Failed to detach Instances from the Profile"));
             return;
         }
+        if (instanceRegistry_)
+            instanceRegistry_->update(detached);
         detachedInstances.append(original);
     }
 
     if (!profileRepository_->removeProfile(profileUuid)) {
-        for (const auto& restore : detachedInstances) saveManagedInstance(restore);
+        for (const auto& restore : detachedInstances) {
+            if (saveManagedInstance(restore) && instanceRegistry_)
+                instanceRegistry_->update(restore);
+        }
         emit operationCompleted(false, QStringLiteral("Failed to remove Profile"));
         return;
     }
