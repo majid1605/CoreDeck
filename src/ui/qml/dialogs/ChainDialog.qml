@@ -5,6 +5,7 @@ import CoreDeck
 
 Popup {
     id: dlg
+    property bool rtl: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(parent ? parent.width - 40 : 760, 760)
@@ -66,6 +67,8 @@ Popup {
     }
 
     ColumnLayout {
+        LayoutMirroring.enabled: dlg.rtl
+        LayoutMirroring.childrenInherit: true
         anchors.fill: parent
         spacing: 10
         Text { text: editingId ? "Edit Chain" : "New Chain"; color: Theme.textMain; font.bold: true; font.pixelSize: 16 }
