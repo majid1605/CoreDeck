@@ -47,6 +47,13 @@ private slots:
                      QStringLiteral("https://ipinfo.io/json?token={key}"));
             QCOMPARE(reader.value(QStringLiteral("toolbarStyle"), QString()),
                      QStringLiteral("iconAndText"));
+            migrated.setValue(QStringLiteral("deck/settingsVersion"), 9);
+            migrated.sync();
+        }
+        {
+            FileReader futureReader;
+            QSettings futureSettings;
+            QCOMPARE(futureSettings.value(QStringLiteral("deck/settingsVersion")).toInt(), 9);
         }
 
         QSettings::setDefaultFormat(oldFormat);
