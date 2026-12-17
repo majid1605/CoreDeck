@@ -50,8 +50,8 @@ std::optional<PortPair> PortAllocator::findAvailable(
     return std::nullopt;
 }
 
-bool PortAllocator::reserveSpecific(const PortPair& ports, const QList<Instance>& instances,
-                                    const QUuid& ignoredInstanceId) const {
+bool PortAllocator::canReserveSpecific(const PortPair& ports, const QList<Instance>& instances,
+                                         const QUuid& ignoredInstanceId) const {
     if (ports.socks == 0 || ports.socks > 45535 || ports.http == 0
         || ports.socks == ports.http || ports.api == ports.http
         || ports.api != static_cast<quint16>(ports.socks + 20000))
@@ -69,6 +69,10 @@ bool PortAllocator::reserveSpecific(const PortPair& ports, const QList<Instance>
         if (instance.socksPort > 0 && instance.socksPort <= 45535)
             occupied.insert(static_cast<quint16>(instance.socksPort + 20000));
     }
+
+    // Existing reservations owned by the Instance being edited are not conflicts.
+    // Remove them from the snapshot before checking, including ports that remain
+    // unchanged while only the other proxy port is being edited.
     if (ignored) {
         occupied.remove(ignored->socksPort);
         occupied.remove(ignored->httpPort);
@@ -82,14 +86,21 @@ bool PortAllocator::reserveSpecific(const PortPair& ports, const QList<Instance>
         QTcpServer server;
         return server.listen(QHostAddress::LocalHost, port);
     };
-    if (!probe(ports.socks) || !probe(ports.http) || !probe(ports.api))
+    return probe(ports.socks) && probe(ports.http) && probe(ports.api);
+}
+
+bool PortAllocator::reserveSpecific(const PortPair& ports, const QList<Instance>& instances,
+                                    const QUuid& ignoredInstanceId) const {
+    if (!canReserveSpecific(ports, instances, ignoredInstanceId))
         return false;
 
-    if (ignored) {
-        usedPorts_.remove(ignored->socksPort);
-        usedPorts_.remove(ignored->httpPort);
-        if (ignored->socksPort > 0 && ignored->socksPort <= 45535)
-            usedPorts_.remove(static_cast<quint16>(ignored->socksPort + 20000));
+    for (const auto& instance : instances) {
+        if (instance.id != ignoredInstanceId) continue;
+        usedPorts_.remove(instance.socksPort);
+        usedPorts_.remove(instance.httpPort);
+        if (instance.socksPort > 0 && instance.socksPort <= 45535)
+            usedPorts_.remove(static_cast<quint16>(instance.socksPort + 20000));
+        break;
     }
     usedPorts_.insert(ports.socks);
     usedPorts_.insert(ports.http);

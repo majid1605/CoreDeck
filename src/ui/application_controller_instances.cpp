@@ -417,6 +417,38 @@ void ApplicationController::duplicateInstance(const QUuid& instanceId) {
 }
 
 
+bool ApplicationController::validateInstancePortsFromUi(const QString& instanceId, int socksPort, int httpPort) {
+    const QUuid id(instanceId);
+    const auto instance = findManagedInstance(id);
+    if (id.isNull() || !instance.has_value()) {
+        emit operationCompleted(false, QStringLiteral("Instance not found."));
+        return false;
+    }
+    if (socksPort < 1 || socksPort > 45535 || httpPort < 1 || httpPort > 65535
+        || socksPort == httpPort || socksPort + 20000 == httpPort) {
+        emit operationCompleted(false, QStringLiteral("Choose distinct valid SOCKS and HTTP ports. SOCKS must be 1–45535; HTTP must be 1–65535."));
+        return false;
+    }
+
+    const bool portsChanged = socksPort != instance->socksPort || httpPort != instance->httpPort;
+    if (!portsChanged) return true;
+
+    const Instance* runtime = instanceRegistry_->find(id);
+    if (runtime && runtime->state != InstanceState::Stopped && runtime->state != InstanceState::Failed) {
+        emit operationCompleted(false, QStringLiteral("Stop this Instance before changing its proxy ports."));
+        return false;
+    }
+
+    PortAllocator allocator;
+    const PortPair requested{static_cast<quint16>(socksPort), static_cast<quint16>(httpPort),
+        static_cast<quint16>(socksPort + 20000)};
+    if (!allocator.canReserveSpecific(requested, allManagedInstances(), id)) {
+        emit operationCompleted(false, QStringLiteral("A requested port is already assigned to another CoreDeck Instance/service or is occupied by another application on this device. Choose unused ports."));
+        return false;
+    }
+    return true;
+}
+
 bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, const QString& serverId, bool restartAfterSave) {
     const QString normalizedCore = coreType.trimmed().toLower();
     if (normalizedCore == QStringLiteral("tor")) {

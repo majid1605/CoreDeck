@@ -36,11 +36,25 @@ RowLayout {
     }
     function apply() {
         const i = App.getActiveInstance()
+        if (!i.id) return
+        App.confirmRequested("Confirm Instance changes",
+            "Apply the pending settings to " + i.name + "?\nSOCKS: " + socks.text
+                + "   HTTP: " + http.text + "\nCore: " + coreName,
+            () => applyConfirmed())
+    }
+    function applyConfirmed() {
+        const i = App.getActiveInstance()
+        if (!i.id) return
+        const requestedSocks = Number(socks.text)
+        const requestedHttp = Number(http.text)
+        // Validate port ownership and OS-level bind availability before persisting
+        // routing, DNS, options, or other Instance settings.
+        if (!coreDeck.validateInstancePortsFromUi(i.id, requestedSocks, requestedHttp)) return
         const selectedCore = coreName === "Xray" ? "xray" : "singbox"
         if (!coreDeck.saveRoutingFromUi(i.id, JSON.stringify(rules), dns.text)) return
         if (!coreDeck.saveOptionsFromUi(i.id, JSON.stringify(opt))) return
         if (!coreDeck.saveInstanceSettingsAndServerFromUi(i.id, name.text.trim(), profileId,
-                selectedCore, Number(socks.text), Number(http.text), level.currentIndex,
+                selectedCore, requestedSocks, requestedHttp, level.currentIndex,
                 auto_.checked, serverId, i.running))
             return
         App.revision++
@@ -271,7 +285,7 @@ RowLayout {
             ActionButton { text: "Edit Config File"; onClicked: App.activeView = "config" }
             Item { Layout.fillWidth: true }
             ActionButton { text: "Cancel"; onClicked: view.load() }
-            ActionButton { text: "Apply"; variant: "primary"; onClicked: view.apply() }
+            ActionButton { text: "Confirm changes"; variant: "primary"; onClicked: view.apply() }
         }
     }
 }

@@ -192,6 +192,7 @@ public:
     Q_INVOKABLE void stopAllInstancesFromUi();
     Q_INVOKABLE QVariantMap getInstanceDetailsFromUi(const QString& instanceId) const;
     Q_INVOKABLE void openConfigEditorFromUi(const QString& instanceId, const QString& mode);
+    Q_INVOKABLE bool validateInstancePortsFromUi(const QString& instanceId, int socksPort, int httpPort);
     Q_INVOKABLE bool saveInstanceSettingsAndServerFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, const QString& serverId, bool restartAfterSave);
 
     // Profile management

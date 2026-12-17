@@ -51,6 +51,25 @@ private slots:
         QVERIFY(!allocator.reserveSpecific(invalid, {}, QUuid()));
     }
 
+    void allowsChangingOnePortWithoutConflictingWithOwnReservation() {
+        PortAllocator allocator;
+        const auto initial = allocator.findAvailable({}, 24000);
+        QVERIFY(initial.has_value());
+
+        Instance own;
+        own.id = QUuid::createUuid();
+        own.socksPort = initial->socks;
+        own.httpPort = initial->http;
+
+        const PortPair changed{initial->socks, static_cast<quint16>(initial->http + 2), initial->api};
+        QVERIFY(allocator.canReserveSpecific(changed, {own}, own.id));
+        QVERIFY(allocator.reserveSpecific(changed, {own}, own.id));
+
+        PortAllocator::release(changed.socks);
+        PortAllocator::release(changed.http);
+        PortAllocator::release(changed.api);
+    }
+
     void returnsNullWhenNoCandidateCanBeRepresented() {
         PortAllocator allocator;
         QVERIFY(!allocator.findAvailable({}, 65535).has_value());
