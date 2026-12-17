@@ -42,6 +42,7 @@
 - Profile CRUD and Server CRUD are grouped into separate controller units.
 - Profile creation, case-insensitive unique-name allocation, optional initial Subscription persistence (one SQLite transaction), and default manual-workspace target resolution are handled in C++.
 - QML-facing API adapters, log workflows, settings/theme tokens, and traffic refresh are separated into dedicated translation units.
+- The QML meta-object surface was reduced to methods actually called by the shipped QML; legacy service methods remain public C++ methods for internal callers and tests, but are no longer unnecessarily exposed as QML invokables.
 - QML remains responsible for presentation, user confirmation, and layout; persistence and cross-record integrity rules belong in C++.
 
 ## Follow-up extraction boundaries
