@@ -312,8 +312,8 @@ public:
     Q_INVOKABLE void validateConfigEditorFromUi();
 
     // Profile routing/DNS
-    QVariantMap getProfileRoutingDns(const QString& profileId) const;
-    void saveProfileRoutingDns(const QString& profileId, const QVariantMap& config);
+    Q_INVOKABLE QVariantMap getProfileRoutingDns(const QString& profileId) const;
+    Q_INVOKABLE void saveProfileRoutingDns(const QString& profileId, const QVariantMap& config);
 
     // Backup/Restore
     void backupData();

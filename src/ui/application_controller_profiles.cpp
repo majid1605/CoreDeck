@@ -161,6 +161,64 @@ QVariantMap ApplicationController::serverDeletionImpactFromUi(const QString& pro
 
 
 
+// Profile-scoped DNS and routing defaults are persisted with the Profile so
+// newly-created Instances can inherit them without QML-side JSON mutation.
+QVariantMap ApplicationController::getProfileRoutingDns(const QString& profileId) const {
+    const QUuid id(profileId);
+    if (id.isNull()) return {};
+    const auto profiles = profileRepository_->profiles();
+    const auto profile = std::find_if(profiles.cbegin(), profiles.cend(),
+        [&](const Profile& item) { return item.id == id; });
+    if (profile == profiles.cend()) return {};
+    return {
+        {QStringLiteral("dnsJson"), profile->dnsJson},
+        {QStringLiteral("routingRulesJson"), profile->routingRulesJson}
+    };
+}
+
+void ApplicationController::saveProfileRoutingDns(const QString& profileId, const QVariantMap& config) {
+    const QUuid id(profileId);
+    if (id.isNull()) {
+        emit operationCompleted(false, QStringLiteral("A valid Profile is required to save DNS and routing defaults."));
+        return;
+    }
+    const auto profiles = profileRepository_->profiles();
+    auto profile = std::find_if(profiles.begin(), profiles.end(),
+        [&](const Profile& item) { return item.id == id; });
+    if (profile == profiles.end()) {
+        emit operationCompleted(false, QStringLiteral("Profile not found."));
+        return;
+    }
+
+    const QString dnsJson = config.value(QStringLiteral("dnsJson")).toString().trimmed();
+    const QString routingJson = config.value(QStringLiteral("routingRulesJson")).toString().trimmed();
+    if (!dnsJson.isEmpty()) {
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(dnsJson.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+            emit operationCompleted(false, QStringLiteral("Profile DNS defaults must be a valid JSON object."));
+            return;
+        }
+    }
+    if (!routingJson.isEmpty()) {
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(routingJson.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || (!document.isArray() && !document.isObject())) {
+            emit operationCompleted(false, QStringLiteral("Profile routing defaults must be a valid JSON array or object."));
+            return;
+        }
+    }
+
+    profile->dnsJson = dnsJson;
+    profile->routingRulesJson = routingJson;
+    if (!profileRepository_->saveProfile(*profile)) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Profile DNS and routing defaults saved"));
+    emitUiDataChanged();
+}
+
 // Profile Management
 
 void ApplicationController::addProfile() {
