@@ -277,6 +277,23 @@ else()
     message(WARNING "Could not find Qt plugins directory. Tried: ${_qt_plugins_candidate0}, ${_qt_plugins_candidate1}, and ${_qt_plugins_candidate2}")
     set(COREDECK_QT_PLUGINS_DIR "${_qt_plugins_candidate0}")
 endif()
+# Resolve the Qt QML import root at configure time. Some Linux Qt
+# packages do not deploy QtQuick.Controls through the generated app script
+# when the module plugin is linked statically, so FinalizePortable.cmake
+# needs a reliable source location for its missing-module fallback.
+find_path(COREDECK_QT_QML_DIR
+    NAMES QtQuick/Controls/qmldir
+    HINTS
+        "${Qt6_DIR}/../../qt6/qml"
+        "${Qt6_DIR}/../../../lib/qt6/qml"
+        "${Qt6_DIR}/../../../qml"
+        "${Qt6_DIR}/../../../../qml"
+        "${Qt6_DIR}/../../../../lib/qt6/qml"
+)
+if(NOT COREDECK_QT_QML_DIR)
+    message(WARNING "Could not locate the Qt QML import directory; portable finalization will rely on Qt's deployment script.")
+endif()
+
 configure_file(
     "${PROJECT_SOURCE_DIR}/cmake/FinalizePortable.cmake.in"
     "${CMAKE_CURRENT_BINARY_DIR}/FinalizePortable.cmake"

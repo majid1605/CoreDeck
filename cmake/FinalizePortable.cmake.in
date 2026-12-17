@@ -54,15 +54,50 @@ set(_qml_roots
     "${_portable_root}/lib/@CMAKE_LIBRARY_ARCHITECTURE@/qt6/qml"
 )
 set(_qml_root "")
+# Prefer the QML root that already contains QtQuick/QtQml modules. The
+# Controls module may be the one missing from an otherwise valid deployment.
 foreach(_candidate IN LISTS _qml_roots)
-    if(EXISTS "${_candidate}/QtQuick/Controls/qmldir"
-       AND EXISTS "${_candidate}/QtQuick/Controls/${_controls_plugin_name}")
+    if(EXISTS "${_candidate}/QtQuick/qmldir" OR EXISTS "${_candidate}/QtQml/qmldir")
         set(_qml_root "${_candidate}")
         break()
     endif()
 endforeach()
 if(NOT _qml_root)
-    message(FATAL_ERROR "QtQuick.Controls QML module was not deployed in the portable tree.")
+    foreach(_candidate IN LISTS _qml_roots)
+        if(IS_DIRECTORY "${_candidate}")
+            set(_qml_root "${_candidate}")
+            break()
+        endif()
+    endforeach()
+endif()
+if(NOT _qml_root)
+    set(_qml_root "${_portable_root}/qml")
+    file(MAKE_DIRECTORY "${_qml_root}")
+endif()
+
+set(_qt_qml_source [==[@COREDECK_QT_QML_DIR@]==])
+foreach(_module Controls Templates)
+    if(_module STREQUAL "Controls")
+        set(_module_plugin "${_controls_plugin_name}")
+    elseif(WIN32)
+        set(_module_plugin "qtquicktemplates2plugin.dll")
+        if(CMAKE_INSTALL_CONFIG_NAME MATCHES "^[Dd]ebug$")
+            set(_module_plugin "qtquicktemplates2plugind.dll")
+        endif()
+    else()
+        set(_module_plugin "libqtquicktemplates2plugin.so")
+    endif()
+    if((NOT EXISTS "${_qml_root}/QtQuick/${_module}/qmldir"
+        OR NOT EXISTS "${_qml_root}/QtQuick/${_module}/${_module_plugin}")
+       AND EXISTS "${_qt_qml_source}/QtQuick/${_module}/qmldir")
+        file(MAKE_DIRECTORY "${_qml_root}/QtQuick")
+        file(COPY "${_qt_qml_source}/QtQuick/${_module}" DESTINATION "${_qml_root}/QtQuick")
+    endif()
+endforeach()
+
+if(NOT EXISTS "${_qml_root}/QtQuick/Controls/qmldir"
+   OR NOT EXISTS "${_qml_root}/QtQuick/Controls/${_controls_plugin_name}")
+    message(FATAL_ERROR "QtQuick.Controls QML module/plugin is missing from the portable tree and the Qt installation source.")
 endif()
 
 # Ensure the SQLite driver is present in the detected plugin directory.
