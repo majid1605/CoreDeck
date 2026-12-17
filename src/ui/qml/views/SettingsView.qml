@@ -46,6 +46,7 @@ ColumnLayout {
             title: "Appearance",
             items: [
                 ["themePreset", "Theme preset", "dark-blue", "c", Theme.presets],
+                ["followSystem", "Follow system light/dark appearance", "0", "b"],
                 ["toolbarVisible", "Show toolbar", "1", "b"],
                 ["toolbarStyle", "Toolbar style", "0", "c", ["iconOnly", "textOnly", "iconAndText"]]
             ]
@@ -76,7 +77,11 @@ ColumnLayout {
             }
         }
         // Apply theme preset if changed
-        if (draft.themePreset) {
+        if (draft.followSystem === "1") {
+            Theme.dark = !coreDeck.systemPrefersLight
+            fileReader.setValue("themePreset", "")
+            fileReader.setDarkTheme(Theme.dark)
+        } else if (draft.themePreset) {
             Theme.applyPreset(draft.themePreset)
             fileReader.setDarkTheme(Theme.dark)
         }
