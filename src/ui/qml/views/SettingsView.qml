@@ -67,6 +67,7 @@ ColumnLayout {
                 }
             }
         }
+        d.followSystem = coreDeck.followSystem ? "1" : "0"
         draft = d
     }
 
@@ -76,6 +77,7 @@ ColumnLayout {
                 fileReader.setValue(i[0], view.draft[i[0]])
             }
         }
+        coreDeck.setAppearancePreferenceFromUi("followSystem", draft.followSystem === "1")
         // Apply theme preset if changed
         if (draft.followSystem === "1") {
             Theme.dark = !coreDeck.systemPrefersLight
