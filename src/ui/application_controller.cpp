@@ -762,11 +762,29 @@ void ApplicationController::stopAllInstances() {
 }
 
 QVariantMap ApplicationController::getInstanceDetails(const QUuid& instanceId) const {
-    auto instanceOpt = findManagedInstance(instanceId);
-    if (!instanceOpt.has_value()) {
+    const auto instanceOpt = findManagedInstance(instanceId);
+    if (!instanceOpt.has_value())
         return {};
+
+    const Instance& instance = instanceOpt.value();
+    QString profileName;
+    if (!instance.profileId.isNull()) {
+        const auto profiles = profileRepository_->profiles();
+        const auto profile = std::find_if(profiles.cbegin(), profiles.cend(),
+            [&](const Profile& item) { return item.id == instance.profileId; });
+        if (profile != profiles.cend())
+            profileName = profile->name;
     }
-    return prepareInstanceMap(instanceOpt.value());
+
+    QVariantMap selectedServer;
+    if (!instance.serverId.isNull()) {
+        const auto servers = profileRepository_->servers(instance.profileId);
+        const auto server = std::find_if(servers.cbegin(), servers.cend(),
+            [&](const Server& item) { return item.id == instance.serverId; });
+        if (server != servers.cend())
+            selectedServer = prepareServerMap(*server);
+    }
+    return prepareInstanceMap(instance, profileName, selectedServer);
 }
 
 // Server Management
