@@ -70,7 +70,7 @@ CoreDeck/
 | src/tests/fixtures/ | Process fixtures, config generators, and portable verification scripts |
 | cmake/ | Portable deployment helpers |
 | docs/UI_SPECIFICATION.md | Current QML UI behavior and visual specification |
-| docs/architecture/ | Architecture, product, dependency, and roadmap documentation |
+| docs/architecture/ | Architecture, product, dependency, ApplicationController boundaries, and roadmap documentation |
 
 ## Build behavior
 
