@@ -39,8 +39,10 @@ RowLayout {
         const selectedCore = coreName === "Xray" ? "xray" : "singbox"
         if (!coreDeck.saveRoutingFromUi(i.id, JSON.stringify(rules), dns.text)) return
         if (!coreDeck.saveOptionsFromUi(i.id, JSON.stringify(opt))) return
-        coreDeck.saveInstanceSettingsFromUi(i.id, name.text.trim(), profileId, selectedCore, Number(socks.text), Number(http.text), level.currentIndex, auto_.checked, i.running)
-        if (serverId) coreDeck.selectServerForInstanceFromUi(i.id, serverId)
+        if (!coreDeck.saveInstanceSettingsAndServerFromUi(i.id, name.text.trim(), profileId,
+                selectedCore, Number(socks.text), Number(http.text), level.currentIndex,
+                auto_.checked, serverId, i.running))
+            return
         App.revision++
     }
     readonly property string instanceId: inst.id
