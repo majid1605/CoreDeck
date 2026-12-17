@@ -16,6 +16,7 @@ private slots:
     void savesChangedProfileAndSelectedServerAtomically();
     void createsNamedProfilesAtomicallyWithUniqueNames();
     void managesCustomCorePathsWithoutAliasingExecutables();
+    void restoresValidatedDatabaseSnapshotAndReopensRepositories();
     void rejectsServerAssignmentsOutsideTheSelectedProfile();
     void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances();
     void rejectsOutboundWithNonSelectableDialerDependency();
