@@ -1,12 +1,11 @@
 #include "infrastructure/database_backup_service.h"
 
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QDir>
-#include <QUuid>
 #include <QSqlError>
 #include <QSqlQuery>
-#include <QVariant>
+#include <QUuid>
 
 namespace coredeck {
 namespace {
@@ -56,38 +55,45 @@ bool DatabaseBackupService::createSnapshot(const QSqlDatabase& database,
 
 bool DatabaseBackupService::verifySnapshot(const QString& path, QString* error)
 {
-    if (!QFileInfo::exists(path) || QFileInfo(path).size() == 0) {
+    const QFileInfo info(path);
+    if (!info.exists() || !info.isFile() || info.size() == 0) {
         setError(error, QStringLiteral("Backup file does not exist or is empty."));
         return false;
     }
 
     const QString connectionName = QStringLiteral("coredeck-backup-verify-")
         + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    bool valid = false;
+    QString failure;
     {
         QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
-        database.setDatabaseName(path);
+        database.setDatabaseName(info.absoluteFilePath());
         database.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
         if (!database.open()) {
-            setError(error, QStringLiteral("Cannot open backup database: %1").arg(database.lastError().text()));
-            database = QSqlDatabase();
-            QSqlDatabase::removeDatabase(connectionName);
-            return false;
-        }
-
-        QSqlQuery integrity(database);
-        if (!integrity.exec(QStringLiteral("PRAGMA integrity_check")) || !integrity.next()
-            || integrity.value(0).toString().compare(QStringLiteral("ok"), Qt::CaseInsensitive) != 0) {
-            setError(error, QStringLiteral("Backup database integrity check failed: %1")
-                .arg(integrity.lastError().text()));
+            failure = QStringLiteral("Cannot open backup database: %1").arg(database.lastError().text());
+        } else {
+            {
+                QSqlQuery integrity(database);
+                if (!integrity.exec(QStringLiteral("PRAGMA integrity_check")) || !integrity.next()) {
+                    failure = QStringLiteral("Backup database integrity check failed: %1")
+                        .arg(integrity.lastError().text());
+                } else if (integrity.value(0).toString().compare(QStringLiteral("ok"), Qt::CaseInsensitive) != 0) {
+                    failure = QStringLiteral("Backup database integrity check failed: %1")
+                        .arg(integrity.value(0).toString());
+                } else {
+                    valid = true;
+                }
+            }
             database.close();
-            database = QSqlDatabase();
-            QSqlDatabase::removeDatabase(connectionName);
-            return false;
         }
-        database.close();
         database = QSqlDatabase();
     }
     QSqlDatabase::removeDatabase(connectionName);
+
+    if (!valid) {
+        setError(error, failure.isEmpty() ? QStringLiteral("Backup database is invalid.") : failure);
+        return false;
+    }
     if (error)
         error->clear();
     return true;
