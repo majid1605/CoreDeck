@@ -181,7 +181,6 @@ public:
     // Instance management (UI variants)
     Q_INVOKABLE void addInstanceFromUi();
     Q_INVOKABLE QString createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
-    Q_INVOKABLE void editInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void removeInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void duplicateInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void startInstanceFromUi(const QString& instanceId);
@@ -202,7 +201,6 @@ public:
     Q_INVOKABLE void renameProfile(const QString& profileId, const QString& newName);
     Q_INVOKABLE QVariantMap getProfileDetails(const QString& profileId) const;
 
-    Q_INVOKABLE void addProfileFromUi();
     Q_INVOKABLE QString createProfileFromUi(const QString& name);
     Q_INVOKABLE void editProfileFromUi(const QString& profileId);
     Q_INVOKABLE void removeProfileFromUi(const QString& profileId);
