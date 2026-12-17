@@ -266,7 +266,7 @@ ColumnLayout {
                         currentIndex: {
                             const val = view.draft[modelData[0]]
                             const opts = view.optionsFor(modelData)
-                            if (opts.length === 0) return
+                            if (opts.length === 0) return -1
                             if (typeof opts[0] === "object") {
                                 return opts.findIndex(x => (x.id || x.name) === val || x.name === val)
                             }
