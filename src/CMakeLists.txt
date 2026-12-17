@@ -253,6 +253,7 @@ qt_generate_deploy_qml_app_script(
     TARGET coredeck
     OUTPUT_SCRIPT coredeck_qml_deploy_script
     NO_UNSUPPORTED_PLATFORM_ERROR
+    DEPLOY_USER_QML_MODULES_ON_UNSUPPORTED_PLATFORM
 )
 install(SCRIPT "${coredeck_qml_deploy_script}")
 
