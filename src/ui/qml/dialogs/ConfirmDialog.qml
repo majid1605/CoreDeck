@@ -5,6 +5,7 @@ import CoreDeck
 
 Popup {
     id: dlg
+    property bool rtl: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: 400
@@ -28,6 +29,8 @@ Popup {
     }
 
     ColumnLayout {
+        LayoutMirroring.enabled: dlg.rtl
+        LayoutMirroring.childrenInherit: true
         width: parent.width
         spacing: 12
 
