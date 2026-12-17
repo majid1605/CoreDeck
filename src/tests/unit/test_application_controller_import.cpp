@@ -343,7 +343,7 @@ void ApplicationControllerImportTests::resolvesManualProfileTargetsInCppWithoutD
         qputenv("COREDECK_PORTABLE_DATA_DIR", isolatedData.path().toUtf8());
         {
             coredeck::ApplicationController controller;
-            const QString firstTarget = controller.manualProfileTargetFromUi();
+            const QString firstTarget = controller.manualProfileTargetFromUi(QString());
             QVERIFY(!firstTarget.isEmpty());
             QCOMPARE(controller.profiles().size(), 1);
             QCOMPARE(controller.getProfileName(firstTarget), QStringLiteral("My Servers"));
