@@ -101,6 +101,12 @@ void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActive
         const QString profileId = profiles.last().toMap().value(QStringLiteral("id")).toString();
         QVERIFY(!profileId.isEmpty());
         controller.setActiveProfileId(profileId);
+        const QString dnsJson = QStringLiteral(R"({"servers":["9.9.9.9"]})");
+        const QString routingJson = QStringLiteral(R"({"rules":[{"type":"field","domain":["domain:example.org"],"outboundTag":"direct"}],"domainStrategy":"IPIfNonMatch"})");
+        controller.saveProfileRoutingDns(profileId, {
+            {QStringLiteral("dnsJson"), dnsJson},
+            {QStringLiteral("routingRulesJson"), routingJson}
+        });
 
         controller.addInstanceFromUi();
         controller.addInstanceFromUi();
@@ -108,8 +114,13 @@ void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActive
         int assignedCount = 0;
         for (const QVariant& value : controller.instances()) {
             const QVariantMap instance = value.toMap();
-            if (instance.value(QStringLiteral("profileId")).toString() == profileId)
-                ++assignedCount;
+            if (instance.value(QStringLiteral("profileId")).toString() != profileId)
+                continue;
+            ++assignedCount;
+            QCOMPARE(instance.value(QStringLiteral("dns")).toString(), dnsJson);
+            QCOMPARE(instance.value(QStringLiteral("routingRules")).toString(),
+                     QStringLiteral(R"([{"type":"field","domain":["domain:example.org"],"outboundTag":"direct"}])"));
+            QVERIFY(instance.value(QStringLiteral("options")).toString().contains(QStringLiteral("IPIfNonMatch")));
         }
         QCOMPARE(assignedCount, 2);
     }
