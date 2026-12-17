@@ -146,7 +146,14 @@ void ApplicationControllerImportTests::managesCustomCorePathsWithoutAliasingExec
         QVERIFY(executable.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
 #endif
 
+        const bool hadEnvironmentOverride = qEnvironmentVariableIsSet("COREDECK_XRAY_PATH");
+        const QByteArray previousEnvironmentOverride = qgetenv("COREDECK_XRAY_PATH");
+        qputenv("COREDECK_XRAY_PATH", executablePath.toUtf8());
         coredeck::ApplicationController controller;
+        QCOMPARE(controller.getCoreStatus().value(QStringLiteral("xrayPath")).toString(),
+                 QFileInfo(executablePath).canonicalFilePath());
+        qunsetenv("COREDECK_XRAY_PATH");
+
         QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
         const QUrl selected = QUrl::fromLocalFile(executablePath);
         controller.setCustomCorePathFromUi(0, selected);
@@ -162,6 +169,10 @@ void ApplicationControllerImportTests::managesCustomCorePathsWithoutAliasingExec
         QVERIFY(operationSpy.last().at(0).toBool());
         QVERIFY(controller.getCoreStatus().value(QStringLiteral("xrayPath")).toString()
                 != QFileInfo(executablePath).canonicalFilePath());
+        if (hadEnvironmentOverride)
+            qputenv("COREDECK_XRAY_PATH", previousEnvironmentOverride);
+        else
+            qunsetenv("COREDECK_XRAY_PATH");
     }
 
 void ApplicationControllerImportTests::savesChangedProfileAndSelectedServerAtomically() {
