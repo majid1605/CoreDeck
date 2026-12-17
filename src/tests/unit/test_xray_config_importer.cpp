@@ -1,5 +1,8 @@
 #include "core/xray_config_importer.h"
 #include <QtTest>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <algorithm>
 
 using namespace coredeck;
