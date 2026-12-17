@@ -196,6 +196,27 @@ void ApplicationControllerImportTests::savesChangedProfileAndSelectedServerAtomi
         QVERIFY(after.value(QStringLiteral("autoStart")).toBool());
     }
 
+void ApplicationControllerImportTests::createsNamedProfilesAtomicallyWithUniqueNames() {
+        coredeck::ApplicationController controller;
+        const QString firstId = controller.createProfileFromUi(QStringLiteral("Work"));
+        const QString secondId = controller.createProfileFromUi(QStringLiteral("Work"));
+        QVERIFY(!firstId.isEmpty());
+        QVERIFY(!secondId.isEmpty());
+        QVERIFY(firstId != secondId);
+
+        const QVariantList profiles = controller.profiles();
+        QString firstName, secondName;
+        for (const QVariant& value : profiles) {
+            const QVariantMap profile = value.toMap();
+            if (profile.value(QStringLiteral("id")).toString() == firstId)
+                firstName = profile.value(QStringLiteral("name")).toString();
+            if (profile.value(QStringLiteral("id")).toString() == secondId)
+                secondName = profile.value(QStringLiteral("name")).toString();
+        }
+        QCOMPARE(firstName, QStringLiteral("Work"));
+        QCOMPARE(secondName, QStringLiteral("Work 2"));
+    }
+
 void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelectedProfile() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
