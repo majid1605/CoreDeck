@@ -132,8 +132,8 @@ The registry is descriptive metadata, not a substitute for runtime validation. C
 - [x] Batch per-Server test result retrieval into one grouped SQLite join instead of multiple correlated lookups per row.
 - [x] Validate backup companion manifests strictly before restoring files; reject unknown, duplicate, non-string, missing, symlink, or wrong-type entries.
 - [x] Add regression coverage for malformed backup manifests, profile detachment, atomic Instance settings, and custom core path metadata; tests are authored but not executed.
-- [x] Persist manual light/dark mode toggles independently from saved theme presets, add a native system-appearance preference, and apply RTL mirroring from the application root.
+- [x] Persist manual light/dark mode toggles independently from saved theme presets, add a native system-appearance preference, and apply RTL mirroring from the application root and modal content layouts.
 - [x] Let portable Linux users override the default XWayland Qt backend with an explicit Wayland selection.
 - [ ] Complete remaining ApplicationController lifecycle/service extraction and reduce the public QML invokable surface without breaking compatibility.
-- [ ] Finish full RTL review of dialogs, menus, tables, and nested popups; validate visually on both light and dark presets.
+- [ ] Finish visual RTL review of menus, tables, and nested popup placement; validate visually on both light and dark presets.
 - [ ] Verify portable deployment on Arch/Hyprland and Windows when explicitly requested; do not run build/test/CI jobs without maintainer approval.
