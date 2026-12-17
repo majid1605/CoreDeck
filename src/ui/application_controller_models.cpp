@@ -1,5 +1,6 @@
 #include "ui/application_controller.h"
 
+#include <algorithm>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
