@@ -1813,26 +1813,6 @@ QVariantMap ApplicationController::parseShareLink(const QString& link) const {
     return map;
 }
 
-void ApplicationController::scanQRCodeFromUi(const QVariant& callback) {
-    Q_UNUSED(callback);
-    // TODO: Implement QR code scanning
-    emit operationCompleted(false, "QR code scanning not implemented yet");
-}
-
-void ApplicationController::pickImageFromUi(const QVariant& callback) {
-    Q_UNUSED(callback);
-    // TODO: Implement image picking
-    emit operationCompleted(false, "Image picking not implemented yet");
-}
-
-QVariantMap ApplicationController::generateOutboundJson(const QString& typeId, const QVariantMap& formData, const QVariantList& chainHops) const {
-    Q_UNUSED(typeId);
-    Q_UNUSED(formData);
-    Q_UNUSED(chainHops);
-    // TODO: Implement outbound JSON generation
-    return {{"error", "Not implemented"}};
-}
-
 // ========================================================================
 // Private helpers
 // ========================================================================
@@ -1842,12 +1822,6 @@ void ApplicationController::updateFocusedInstanceProperties() {
     emitUiDataChanged();
 }
 
-QVariantMap ApplicationController::parseServerSettings(const QString& protocol, const QVariantMap& formData) const {
-    Q_UNUSED(protocol);
-    Q_UNUSED(formData);
-    // TODO: Implement protocol-specific settings parsing
-    return {};
-}
 
 
 } // namespace coredeck
