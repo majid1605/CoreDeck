@@ -824,11 +824,6 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     return instance.id.toString(QUuid::WithoutBraces);
 }
 
-void ApplicationController::editInstance(const QUuid& instanceId) {
-    // This will be handled by QML dialog - just emit signal for now
-    // The actual editing happens via setSetting or dedicated methods
-    Q_UNUSED(instanceId);
-}
 
 void ApplicationController::removeInstance(const QUuid& instanceId) {
     // Tor has a dedicated lifecycle and must never be deleted as a user Instance.
@@ -1093,10 +1088,6 @@ void ApplicationController::addProfile() {
     }
 }
 
-void ApplicationController::editProfile(const QString& profileId) {
-    // Handled by QML dialog
-    Q_UNUSED(profileId);
-}
 
 void ApplicationController::removeProfile(const QString& profileId) {
     const QUuid profileUuid(profileId);
@@ -1302,11 +1293,6 @@ void ApplicationController::addServer(const QString& profileId, const QString& p
     }
 }
 
-void ApplicationController::editServer(const QString& profileId, const QString& serverId) {
-    // Handled by QML dialog
-    Q_UNUSED(profileId);
-    Q_UNUSED(serverId);
-}
 
 void ApplicationController::removeServer(const QString& profileId, const QString& serverId) {
     const QVariantMap impact = serverDeletionImpactFromUi(profileId, serverId);
@@ -2089,10 +2075,6 @@ void ApplicationController::addSubscription(const QString& profileId) {
     }
 }
 
-void ApplicationController::editSubscription(const QString& profileId, const QString& subscriptionId) {
-    Q_UNUSED(profileId);
-    Q_UNUSED(subscriptionId);
-}
 
 void ApplicationController::removeSubscription(const QString& profileId, const QString& subscriptionId) {
     QUuid subUuid(subscriptionId);
@@ -2246,23 +2228,8 @@ QVariantList ApplicationController::getProfileSubscriptions(const QString& profi
 
 // Chain Builder
 
-void ApplicationController::buildChain(const QString& profileId) {
-    // This opens the chain builder dialog in QML
-    Q_UNUSED(profileId);
-    emit operationCompleted(true, "Chain builder opened");
-}
 
-void ApplicationController::editRawConfig(const QUuid& instanceId) {
-    // This opens the raw config editor in QML
-    Q_UNUSED(instanceId);
-    emit operationCompleted(true, "Raw config editor opened");
-}
 
-void ApplicationController::editDnsRouting(const QUuid& instanceId) {
-    // This opens the DNS/Routing editor in QML
-    Q_UNUSED(instanceId);
-    emit operationCompleted(true, "DNS/Routing editor opened");
-}
 
 // Backup/Restore
 
