@@ -16,7 +16,7 @@ struct UiPreferences final {
     QString activeProfileId;
     QString focusedInstanceId;
 
-    static UiPreferences load(const QSettings& settings);
+    static UiPreferences load(QSettings& settings);
     void save(QSettings& settings) const;
 };
 

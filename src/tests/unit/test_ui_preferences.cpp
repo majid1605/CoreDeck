@@ -33,6 +33,28 @@ private slots:
         QVERIFY(UiPreferences::load(settings).followSystem);
     }
 
+    void migratesLegacyKeysAndRecordsSchemaVersion()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QSettings settings(directory.filePath(QStringLiteral("legacy-preferences.ini")), QSettings::IniFormat);
+        settings.setValue(QStringLiteral("themeMode"), 2);
+        settings.setValue(QStringLiteral("toolbarVisible"), false);
+        settings.setValue(QStringLiteral("toolbarStyle"), 3);
+        settings.setValue(QStringLiteral("appearance/followSystem"), true);
+
+        const UiPreferences migrated = UiPreferences::load(settings);
+        QCOMPARE(migrated.themeMode, 2);
+        QVERIFY(!migrated.toolbarVisible);
+        QCOMPARE(migrated.toolbarStyle, 3);
+        QVERIFY(migrated.followSystem);
+        QCOMPARE(settings.value(QStringLiteral("ui/settingsVersion")).toInt(), 2);
+        QVERIFY(settings.contains(QStringLiteral("ui/themeMode")));
+        QVERIFY(settings.contains(QStringLiteral("ui/toolbarVisible")));
+        QVERIFY(settings.contains(QStringLiteral("ui/toolbarStyle")));
+        QVERIFY(settings.contains(QStringLiteral("followSystem")));
+    }
+
     void persistsAllUiPreferences()
     {
         QTemporaryDir directory;
