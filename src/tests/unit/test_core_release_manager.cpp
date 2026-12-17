@@ -33,6 +33,16 @@ private slots:
         QCOMPARE(asset.sha256,QByteArray("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
         QCOMPARE(asset.size,1024);QVERIFY(asset.downloadUrl.isValid());
     }
+    void selectsArchitectureSpecificReleaseArchives(){
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::Xray,QStringLiteral("v1"),false,QStringLiteral("aarch64")),QStringLiteral("Xray-linux-arm64-v8a.zip"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::Xray,QStringLiteral("v1"),true,QStringLiteral("arm64")),QStringLiteral("Xray-windows-arm64-v8a.zip"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.9"),false,QStringLiteral("aarch64")),QStringLiteral("sing-box-1.14.9-linux-arm64.tar.gz"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.9"),true,QStringLiteral("arm64")),QStringLiteral("sing-box-1.14.9-windows-arm64.zip"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::Xray,QStringLiteral("v1"),false,QStringLiteral("armv7l")),QStringLiteral("Xray-linux-arm32-v7a.zip"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.9"),false,QStringLiteral("i686")),QStringLiteral("sing-box-1.14.9-linux-386.tar.gz"));
+        QVERIFY(CoreReleaseManager::expectedArchiveName(CoreType::Xray,QStringLiteral("v1"),true,QStringLiteral("armv7")).isEmpty());
+    }
+
     void rejectsUntrustedReleaseDownloadHosts() {
         QString tag, error;
         CoreReleaseAssetInfo asset;

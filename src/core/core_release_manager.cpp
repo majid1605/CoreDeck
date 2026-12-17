@@ -155,13 +155,40 @@ QByteArray downloadReleaseArchive(QNetworkAccessManager& manager, QUrl url,
 }
 
 }
-QString CoreReleaseManager::expectedArchiveName(CoreType type,const QString& tag,bool windows){
-    if(type==CoreType::Xray)return windows?QStringLiteral("Xray-windows-64.zip"):QStringLiteral("Xray-linux-64.zip");
+QString CoreReleaseManager::expectedArchiveName(CoreType type,const QString& tag,bool windows,const QString& architecture){
+    const QString arch = architecture.trimmed().toLower();
+    const bool x64 = arch == QStringLiteral("x86_64") || arch == QStringLiteral("amd64") || arch == QStringLiteral("x64");
+    const bool arm64 = arch == QStringLiteral("aarch64") || arch == QStringLiteral("arm64");
+    const bool x86 = arch == QStringLiteral("i386") || arch == QStringLiteral("i686") || arch == QStringLiteral("x86");
+    const bool armv7 = arch == QStringLiteral("armv7") || arch == QStringLiteral("armv7l") || arch == QStringLiteral("armv8l");
+    if(type==CoreType::Xray){
+        if(windows){
+            if(x64)return QStringLiteral("Xray-windows-64.zip");
+            if(arm64)return QStringLiteral("Xray-windows-arm64-v8a.zip");
+            if(x86)return QStringLiteral("Xray-windows-32.zip");
+            return {};
+        }
+        if(x64)return QStringLiteral("Xray-linux-64.zip");
+        if(arm64)return QStringLiteral("Xray-linux-arm64-v8a.zip");
+        if(x86)return QStringLiteral("Xray-linux-32.zip");
+        if(armv7)return QStringLiteral("Xray-linux-arm32-v7a.zip");
+        return {};
+    }
     if(type!=CoreType::SingBox)return {};
     const QString version=tag.startsWith('v')?tag.mid(1):tag;
-    return windows?QStringLiteral("sing-box-%1-windows-amd64.zip").arg(version):QStringLiteral("sing-box-%1-linux-amd64.tar.gz").arg(version);
+    if(windows){
+        if(x64)return QStringLiteral("sing-box-%1-windows-amd64.zip").arg(version);
+        if(arm64)return QStringLiteral("sing-box-%1-windows-arm64.zip").arg(version);
+        if(x86)return QStringLiteral("sing-box-%1-windows-386.zip").arg(version);
+        return {};
+    }
+    if(x64)return QStringLiteral("sing-box-%1-linux-amd64.tar.gz").arg(version);
+    if(arm64)return QStringLiteral("sing-box-%1-linux-arm64.tar.gz").arg(version);
+    if(x86)return QStringLiteral("sing-box-%1-linux-386.tar.gz").arg(version);
+    if(armv7)return QStringLiteral("sing-box-%1-linux-armv7.tar.gz").arg(version);
+    return {};
 }
-bool CoreReleaseManager::selectReleaseAsset(const QByteArray& metadata,CoreType type,bool windows,QString* tag,CoreReleaseAssetInfo* selected,QString* error){
+bool CoreReleaseManager::selectReleaseAsset(const QByteArray& metadata,CoreType type,bool windows,QString* tag,CoreReleaseAssetInfo* selected,QString* error,const QString& architecture){
     if(!selected||!tag){if(error)*error=QStringLiteral("Release asset output parameters are required.");return false;}
     *selected=CoreReleaseAssetInfo{};tag->clear();
     QJsonParseError parseError;const auto release=QJsonDocument::fromJson(metadata,&parseError);
@@ -172,7 +199,7 @@ bool CoreReleaseManager::selectReleaseAsset(const QByteArray& metadata,CoreType 
     }
     *tag=root.value(QStringLiteral("tag_name")).toString();
     if(tag->isEmpty()){if(error)*error=QStringLiteral("Release tag is missing.");return false;}
-    const QString wanted=expectedArchiveName(type,*tag,windows);
+    const QString wanted=expectedArchiveName(type,*tag,windows,architecture);
     for(const auto& item:root.value(QStringLiteral("assets")).toArray()){
         const auto asset=item.toObject();if(asset.value(QStringLiteral("name")).toString()!=wanted)continue;
         selected->name=wanted;selected->downloadUrl=QUrl(asset.value(QStringLiteral("browser_download_url")).toString());
@@ -185,7 +212,7 @@ bool CoreReleaseManager::selectReleaseAsset(const QByteArray& metadata,CoreType 
         return (ch>='0'&&ch<='9')||(ch>='a'&&ch<='f')||(ch>='A'&&ch<='F');
     });
     if(!selected->downloadUrl.isValid()||selected->downloadUrl.isEmpty()||!isTrustedReleaseHost(selected->downloadUrl,false)||!validDigest){
-        if(error)*error=QStringLiteral("No compatible HTTPS x86_64 release archive with a valid published SHA-256 digest was found (%1).").arg(wanted);return false;
+        if(error)*error=QStringLiteral("No compatible HTTPS release archive for architecture %1 with a valid published SHA-256 digest was found (%2).").arg(architecture, wanted);return false;
     }
     if(selected->size<=0||selected->size>250ll*1024*1024){if(error)*error=QStringLiteral("Release archive size is outside the permitted 1–250 MiB range.");return false;}
     return true;
@@ -201,7 +228,7 @@ bool CoreReleaseManager::installLatest(CoreType type,const QString& destinationD
 #else
     constexpr bool windows=false;
 #endif
-    if(!selectReleaseAsset(metadata,type,windows,&tag,&selected,error))return false;
+    if(!selectReleaseAsset(metadata,type,windows,&tag,&selected,error,QSysInfo::currentCpuArchitecture()))return false;
     qDebug() << "Downloading" << coreTypeName(type) << tag << "...";
     QString downloadError;
     const QByteArray archive = downloadReleaseArchive(manager, selected.downloadUrl, selected.size, &downloadError);

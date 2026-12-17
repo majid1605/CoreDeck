@@ -12,9 +12,11 @@ struct CoreReleaseAssetInfo {
 };
 class CoreReleaseManager final {
 public:
-    [[nodiscard]] static QString expectedArchiveName(CoreType type,const QString& tag,bool windows);
+    [[nodiscard]] static QString expectedArchiveName(CoreType type,const QString& tag,bool windows,
+        const QString& architecture = QStringLiteral("x86_64"));
     [[nodiscard]] static bool selectReleaseAsset(const QByteArray& metadata,CoreType type,bool windows,
-        QString* tag,CoreReleaseAssetInfo* asset,QString* error);
+        QString* tag,CoreReleaseAssetInfo* asset,QString* error,
+        const QString& architecture = QStringLiteral("x86_64"));
     [[nodiscard]] static bool installLatest(CoreType type,
         const QString& destinationDirectory,QString* installedVersion,QString* error);
     [[nodiscard]] static bool installTorExpertBundle(const QString& destinationDirectory,
