@@ -167,7 +167,7 @@ if [ -x "$HERE/cores/sing-box" ]; then
     export COREDECK_SINGBOX_PATH="$HERE/cores/sing-box"
 fi
 # XWayland is the portable default; honor an explicit platform choice (for example, wayland).
-export QT_QPA_PLATFORM="\${QT_QPA_PLATFORM:-xcb}"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
 exec "$HERE/bin/coredeck" "$@"
 ]=])
     file(CHMOD "${_portable_root}/CoreDeck"
