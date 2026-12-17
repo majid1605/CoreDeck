@@ -22,7 +22,7 @@ Popup {
     onOpened: {
         newInstNameField.text = "";
         newInstPortField.text = "";
-        newInstProfCombo.currentIndex = App.getProfileKeys().length > 0 ? 0 : -1;
+        newInstProfCombo.currentIndex = newInstProfCombo.profileOptions.length > 0 ? 0 : -1;
         newInstServerCombo.currentValue = "";
     }
 
@@ -75,12 +75,13 @@ Popup {
             ComboBox {
                 id: newInstProfCombo
                 Layout.fillWidth: true
-                model: App.getProfileKeys()
-                textRole: ""
-                delegate: ItemDelegate { required property string modelData; width: newInstProfCombo.width; text: App.profilesData[modelData] ? App.profilesData[modelData].name : modelData }
-                displayText: App.profilesData[currentText] ? App.profilesData[currentText].name : currentText
+                property var profileOptions: App.getProfileKeys().map(id => ({ id: id, name: App.profilesData[id] ? App.profilesData[id].name : id }))
+                readonly property string selectedProfileId: currentIndex >= 0 && currentIndex < profileOptions.length ? profileOptions[currentIndex].id : ""
+                model: profileOptions
+                textRole: "name"
+                delegate: ItemDelegate { required property var modelData; width: newInstProfCombo.width; text: modelData.name }
                 onActivated: newInstServerCombo.currentValue = ""
-                contentItem: Text { text: parent.displayText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
+                contentItem: Text { text: newInstProfCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                 background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
             }
         }
@@ -89,13 +90,13 @@ Popup {
             ActionButton {
                                 id: newInstServerCombo
                 property string currentValue: ""
-                property var picked: App.profilesData[newInstProfCombo.currentText] ? App.profilesData[newInstProfCombo.currentText].servers.find(s => s.id === currentValue) : null
+                property var picked: App.profilesData[newInstProfCombo.selectedProfileId] ? App.profilesData[newInstProfCombo.selectedProfileId].servers.find(s => s.id === currentValue) : null
                 Layout.fillWidth: true
                 text: picked ? App.serverSummary(picked) : "Choose a server…"
                 onClicked: newInstPicker.open()
                 ServerPicker {
                     id: newInstPicker
-                    servers: App.profilesData[newInstProfCombo.currentText] ? App.profilesData[newInstProfCombo.currentText].servers : []
+                    servers: App.profilesData[newInstProfCombo.selectedProfileId] ? App.profilesData[newInstProfCombo.selectedProfileId].servers : []
                     selectedId: newInstServerCombo.currentValue
                     onPicked: id => newInstServerCombo.currentValue = id
                 }
@@ -116,7 +117,7 @@ Popup {
                         return
                     }
                     const created = App.createInstance(newInstNameField.text.trim(), newInstCoreCombo.currentText,
-                        requestedPort, newInstProfCombo.currentText || App.getProfileKeys()[0] || "",
+                        requestedPort, newInstProfCombo.selectedProfileId,
                         newInstServerCombo.currentValue || "")
                     if (created) newInstancePopup.close()
                 }
