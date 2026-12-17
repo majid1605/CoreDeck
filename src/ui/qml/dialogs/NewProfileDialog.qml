@@ -5,6 +5,7 @@ import CoreDeck
 
 Popup {
     id: dlg
+    property bool rtl: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: 440
@@ -15,6 +16,8 @@ Popup {
     onOpened: { nameField.text = ""; urlField.text = "" }
 
     ColumnLayout {
+        LayoutMirroring.enabled: dlg.rtl
+        LayoutMirroring.childrenInherit: true
         width: parent.width
         spacing: 12
         Label { text: "New Profile"; font.bold: true; font.pixelSize: 15 }
