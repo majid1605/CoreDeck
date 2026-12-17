@@ -22,6 +22,7 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QTemporaryFile>
+#include <QtGlobal>
 #include <algorithm>
 
 void ApplicationControllerImportTests::initTestCase() {
