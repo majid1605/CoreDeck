@@ -662,6 +662,35 @@ private slots:
         QVERIFY(repository.servers(profile.id).isEmpty());
     }
 
+    void returnsProfileCountsInOneConsistentSummary(){
+        QTemporaryDir directory; QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("profile-statistics.sqlite")));
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+
+        Profile profile; profile.name = QStringLiteral("Statistics profile");
+        QVERIFY(repository.saveProfile(profile));
+        Subscription subscription; subscription.profileId = profile.id;
+        subscription.name = QStringLiteral("Feed");
+        subscription.url = QStringLiteral("https://feed.example.net/list");
+        QVERIFY(repository.saveSubscription(subscription));
+
+        Server manual; manual.profileId = profile.id; manual.name = QStringLiteral("Manual");
+        manual.protocol = QStringLiteral("vless"); manual.address = QStringLiteral("manual.example.net");
+        manual.port = 443; QVERIFY(repository.saveServer(manual));
+        Server imported; imported.profileId = profile.id; imported.subscriptionId = subscription.id;
+        imported.name = QStringLiteral("Imported"); imported.protocol = QStringLiteral("trojan");
+        imported.address = QStringLiteral("imported.example.net"); imported.port = 443;
+        QVERIFY(repository.saveServer(imported));
+
+        const auto statistics = repository.profileStatistics();
+        QVERIFY(statistics.contains(profile.id.toString(QUuid::WithoutBraces)));
+        const QVariantMap counts = statistics.value(profile.id.toString(QUuid::WithoutBraces));
+        QCOMPARE(counts.value(QStringLiteral("serverCount")).toInt(), 2);
+        QCOMPARE(counts.value(QStringLiteral("subscriptionCount")).toInt(), 1);
+        QCOMPARE(counts.value(QStringLiteral("manualServersCount")).toInt(), 1);
+        QCOMPARE(counts.value(QStringLiteral("subscriptionServersCount")).toInt(), 1);
+    }
+
     void removingSubscriptionRemovesOwnedServers(){
         QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("subscriptions.sqlite")));QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Subscription profile");QVERIFY(repository.saveProfile(profile));
