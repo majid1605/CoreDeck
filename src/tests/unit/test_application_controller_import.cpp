@@ -443,7 +443,7 @@ void ApplicationControllerImportTests::resolvesManualProfileTargetsInCppWithoutD
             QVERIFY(!firstTarget.isEmpty());
             QCOMPARE(controller.profiles().size(), 1);
             QCOMPARE(controller.getProfileName(firstTarget), QStringLiteral("My Servers"));
-            QCOMPARE(controller.manualProfileTargetFromUi(), firstTarget);
+            QCOMPARE(controller.manualProfileTargetFromUi(QString()), firstTarget);
             QCOMPARE(controller.profiles().size(), 1);
 
             const QString explicitProfile = controller.createProfileFromUi(QStringLiteral("Explicit workspace"));
