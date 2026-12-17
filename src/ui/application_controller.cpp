@@ -38,7 +38,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
-#include <QPalette>
 #include <QClipboard>
 #include <QColor>
 #include <QElapsedTimer>
