@@ -129,6 +129,36 @@ void ApplicationControllerImportTests::editsAndDeletesInstancesWithoutLeavingSta
         QVERIFY(controller.getInstanceDetailsFromUi(secondId).isEmpty());
     }
 
+void ApplicationControllerImportTests::managesCustomCorePathsWithoutAliasingExecutables() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString executablePath = directory.filePath(QStringLiteral("custom-core"));
+        QFile executable(executablePath);
+        QVERIFY(executable.open(QIODevice::WriteOnly));
+        QCOMPARE(executable.write("#!/bin/sh\\nexit 0\\n"), qint64(17));
+        executable.close();
+#ifndef Q_OS_WIN
+        QVERIFY(executable.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+#endif
+
+        coredeck::ApplicationController controller;
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        const QUrl selected = QUrl::fromLocalFile(executablePath);
+        controller.setCustomCorePathFromUi(0, selected);
+        QVERIFY(operationSpy.last().at(0).toBool());
+        QCOMPARE(controller.getCoreStatus().value(QStringLiteral("xrayPath")).toString(),
+                 QFileInfo(executablePath).canonicalFilePath());
+
+        controller.setCustomCorePathFromUi(1, selected);
+        QVERIFY(!operationSpy.last().at(0).toBool());
+        QVERIFY(operationSpy.last().at(1).toString().contains(QStringLiteral("same executable")));
+
+        controller.clearCustomCorePathFromUi(0);
+        QVERIFY(operationSpy.last().at(0).toBool());
+        QVERIFY(controller.getCoreStatus().value(QStringLiteral("xrayPath")).toString()
+                != QFileInfo(executablePath).canonicalFilePath());
+    }
+
 void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelectedProfile() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
