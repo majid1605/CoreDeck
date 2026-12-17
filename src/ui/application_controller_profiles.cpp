@@ -96,4 +96,206 @@ QVariantMap ApplicationController::serverDeletionImpactFromUi(const QString& pro
 }
 
 
+
+// Profile Management
+
+void ApplicationController::addProfile() {
+    Profile profile;
+    profile.id = QUuid::createUuid();
+    profile.name = generateUniqueProfileName("Profile");
+
+    if (profileRepository_->saveProfile(profile)) {
+        if (activeProfileId_.isEmpty()) {
+            setActiveProfileId(profile.id.toString(QUuid::WithoutBraces));
+        }
+        emit operationCompleted(true, "Profile created");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to create profile");
+    }
+}
+
+
+void ApplicationController::removeProfile(const QString& profileId) {
+    const QUuid profileUuid(profileId);
+    if (profileUuid.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Invalid Profile identifier"));
+        return;
+    }
+    const auto profiles = profileRepository_->profiles();
+    const auto profileIt = std::find_if(profiles.cbegin(), profiles.cend(),
+        [&](const Profile& profile) { return profile.id == profileUuid; });
+    if (profileIt == profiles.cend()) {
+        emit operationCompleted(false, QStringLiteral("Profile not found"));
+        return;
+    }
+
+    QList<Instance> affectedInstances;
+    for (const auto& instance : instanceRepository_->all()) {
+        if (instance.profileId != profileUuid) continue;
+        const Instance* registered = instanceRegistry_->find(instance.id);
+        if (registered && registered->state != InstanceState::Stopped && registered->state != InstanceState::Failed) {
+            emit operationCompleted(false, QStringLiteral("Stop all Instances using this Profile before removing it"));
+            return;
+        }
+        affectedInstances.append(instance);
+    }
+
+    QList<Instance> detachedInstances;
+    for (const auto& original : affectedInstances) {
+        Instance detached = original;
+        detached.profileId = QUuid();
+        detached.serverId = QUuid();
+        detached.chainServerIds.clear();
+        detached.autoStart = false;
+        if (!saveManagedInstance(detached)) {
+            for (const auto& restore : detachedInstances) saveManagedInstance(restore);
+            emit operationCompleted(false, QStringLiteral("Failed to detach Instances from the Profile"));
+            return;
+        }
+        detachedInstances.append(original);
+    }
+
+    if (!profileRepository_->removeProfile(profileUuid)) {
+        for (const auto& restore : detachedInstances) saveManagedInstance(restore);
+        emit operationCompleted(false, QStringLiteral("Failed to remove Profile"));
+        return;
+    }
+    if (activeProfileId_ == profileId) {
+        const auto remainingProfiles = profileRepository_->profiles();
+        setActiveProfileId(remainingProfiles.isEmpty() ? QString()
+            : remainingProfiles.first().id.toString(QUuid::WithoutBraces));
+    }
+    emit operationCompleted(true, QStringLiteral("Profile removed; linked Instances were kept unassigned"));
+    emitUiDataChanged();
+}
+void ApplicationController::duplicateProfile(const QString& profileId) {
+    const QUuid profileUuid(profileId);
+    const auto profiles = profileRepository_->profiles();
+    const auto profileIt = std::find_if(profiles.cbegin(), profiles.cend(),
+        [&](const Profile& profile) { return profile.id == profileUuid; });
+    if (profileIt == profiles.cend()) {
+        emit operationCompleted(false, QStringLiteral("Profile not found"));
+        return;
+    }
+
+    Profile newProfile = *profileIt;
+    newProfile.id = QUuid::createUuid();
+    newProfile.name = generateUniqueProfileName(profileIt->name + QStringLiteral(" (copy)"));
+    if (!profileRepository_->saveProfile(newProfile)) {
+        emit operationCompleted(false, QStringLiteral("Failed to create duplicate Profile"));
+        return;
+    }
+
+    const auto rollback = [this, &newProfile]() { profileRepository_->removeProfile(newProfile.id); };
+    QHash<QUuid, QUuid> subscriptionIds;
+    for (const auto& subscription : profileRepository_->subscriptions(profileUuid)) {
+        Subscription copy = subscription;
+        copy.id = QUuid::createUuid();
+        copy.profileId = newProfile.id;
+        if (!profileRepository_->saveSubscription(copy)) {
+            rollback();
+            emit operationCompleted(false, QStringLiteral("Failed to duplicate Profile subscriptions"));
+            return;
+        }
+        subscriptionIds.insert(subscription.id, copy.id);
+    }
+
+    const auto servers = profileRepository_->servers(profileUuid);
+    QHash<QUuid, QUuid> serverIds;
+    for (const auto& server : servers) serverIds.insert(server.id, QUuid::createUuid());
+    for (const auto& server : servers) {
+        Server copy = server;
+        copy.id = serverIds.value(server.id);
+        copy.profileId = newProfile.id;
+        if (!copy.subscriptionId.isNull()) {
+            if (subscriptionIds.contains(copy.subscriptionId)) copy.subscriptionId = subscriptionIds.value(copy.subscriptionId);
+            else copy.subscriptionId = QUuid();
+        }
+        if (!copy.settingsJson.trimmed().isEmpty()) {
+            QJsonParseError parseError;
+            const QJsonDocument settingsDocument = QJsonDocument::fromJson(copy.settingsJson.toUtf8(), &parseError);
+            if (parseError.error != QJsonParseError::NoError || !settingsDocument.isObject()) {
+                rollback();
+                emit operationCompleted(false, QStringLiteral("Cannot duplicate Profile: a server has invalid settings JSON"));
+                return;
+            }
+            QJsonObject settings = settingsDocument.object();
+            const auto remapArray = [&](const QString& key) {
+                if (!settings.contains(key)) return true;
+                if (!settings.value(key).isArray()) return false;
+                QJsonArray remapped;
+                for (const auto& value : settings.value(key).toArray()) {
+                    const QUuid oldId(value.toString());
+                    if (oldId.isNull() || !serverIds.contains(oldId)) return false;
+                    remapped.append(serverIds.value(oldId).toString(QUuid::WithoutBraces));
+                }
+                settings.insert(key, remapped);
+                return true;
+            };
+            if (!remapArray(QStringLiteral("serverIds"))
+                || !remapArray(QStringLiteral("chainServerIds"))
+                || !remapArray(QStringLiteral("dialerServerIds"))) {
+                rollback();
+                emit operationCompleted(false, QStringLiteral("Cannot duplicate Profile: a Chain references a missing server"));
+                return;
+            }
+            for (const QString& key : {QStringLiteral("dialerServerId"), QStringLiteral("chainServerId")}) {
+                if (!settings.value(key).isString()) continue;
+                const QUuid oldId(settings.value(key).toString());
+                if (!oldId.isNull() && !serverIds.contains(oldId)) {
+                    rollback();
+                    emit operationCompleted(false, QStringLiteral("Cannot duplicate Profile: a dialer references a missing server"));
+                    return;
+                }
+                if (!oldId.isNull()) settings.insert(key, serverIds.value(oldId).toString(QUuid::WithoutBraces));
+            }
+            copy.settingsJson = QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+        }
+        if (!profileRepository_->saveServer(copy)) {
+            rollback();
+            emit operationCompleted(false, QStringLiteral("Failed to duplicate Profile servers"));
+            return;
+        }
+    }
+
+    emit operationCompleted(true, QStringLiteral("Profile duplicated with its servers and Chain references"));
+    emitUiDataChanged();
+}
+void ApplicationController::renameProfile(const QString& profileId, const QString& newName) {
+    QUuid profileUuid(profileId);
+    auto profiles = profileRepository_->profiles();
+    Profile profile;
+    for (const auto& p : profiles) {
+        if (p.id == profileUuid) {
+            profile = p;
+            break;
+        }
+    }
+    if (profile.id.isNull()) {
+        emit operationCompleted(false, "Profile not found");
+        return;
+    }
+
+    profile.name = newName;
+
+    if (profileRepository_->saveProfile(profile)) {
+        emit operationCompleted(true, "Profile renamed");
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, "Failed to rename profile");
+    }
+}
+
+QVariantMap ApplicationController::getProfileDetails(const QString& profileId) const {
+    QUuid profileUuid(profileId);
+    auto profiles = profileRepository_->profiles();
+    for (const auto& p : profiles) {
+        if (p.id == profileUuid) {
+            return prepareProfileMap(p);
+        }
+    }
+    return {};
+}
+
 } // namespace coredeck
