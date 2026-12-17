@@ -133,14 +133,13 @@ ColumnLayout {
         return ""
     }
 
-    function save() {
+    function saveCategory(categoryId) {
         validationError = validateDraft()
         if (validationError.length > 0) return false
-        for (const cat of categories) {
-            for (const i of cat.items) {
-                fileReader.setValue(i[0], view.draft[i[0]])
-            }
-        }
+        const category = categories.find(cat => cat.id === categoryId)
+        if (!category) return false
+        for (const item of category.items)
+            fileReader.setValue(item[0], view.draft[item[0]])
         coreDeck.setAppearancePreferencesFromUi({
             followSystem: draft.followSystem === "1",
             toolbarVisible: draft.toolbarVisible === "1",
@@ -156,7 +155,6 @@ ColumnLayout {
             fileReader.setValue("themeAccent", Theme.accent)
             fileReader.setDarkTheme(Theme.dark)
         }
-        load()
         App.revision++
         return true
     }
@@ -264,7 +262,7 @@ ColumnLayout {
         font.pixelSize: 11
     }
 
-    // Action buttons
+    // Each category saves only its own settings; unrelated drafts remain untouched.
     RowLayout {
         ActionButton { text: "Fetch IP details with API"; onClicked: App.checkWithApi(App.getActiveInstance().id) }
         ActionButton { text: "Backup Data"; onClicked: coreDeck.backupDataFromUi() }
@@ -272,7 +270,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
         ActionButton { text: "Reset defaults"; onClicked: resetDialog.open() }
         ActionButton { text: "Cancel"; onClicked: view.load() }
-        ActionButton { text: "Apply"; variant: "primary"; onClicked: view.save() }
+        ActionButton { text: "Save " + (view.categories.find(c => c.id === view.activeCategory)?.title || "section"); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
     }
 
     Dialog {

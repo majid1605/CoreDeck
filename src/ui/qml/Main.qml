@@ -9,8 +9,8 @@ ApplicationWindow {
     id: window
     width: 1240
     height: 800
-    minimumWidth: 960
-    minimumHeight: 620
+    minimumWidth: 720
+    minimumHeight: 540
     visible: true
     title: "CoreDeck v" + coreDeck.getVersion() + " — Multi-Instance Proxy Manager"
     color: Theme.bgCanvas
@@ -170,7 +170,8 @@ ApplicationWindow {
                 // Global search
                 TextField {
                     id: globalSearch
-                    Layout.preferredWidth: 220
+                    Layout.preferredWidth: App.compactLayout ? 130 : 220
+                    visible: !App.compactLayout
                     placeholderText: "Search... (Ctrl+F)"
                     background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
                     color: Theme.textMain
@@ -205,10 +206,10 @@ ApplicationWindow {
                 }
 
                 // Tray
-                ActionButton { text: "▼ Tray"; onClicked: window.toTray() }
+                ActionButton { visible: !App.compactLayout; text: "▼ Tray"; onClicked: window.toTray() }
 
                 // Fullscreen
-                ActionButton { text: "⛶"; onClicked: App.fullScreenRequested() }
+                ActionButton { visible: !App.compactLayout; text: "⛶"; onClicked: App.fullScreenRequested() }
             }
         }
 
@@ -258,9 +259,9 @@ ApplicationWindow {
 
                     ColumnLayout {
                         id: pages
-                        width: scroll.availableWidth - 32
-                        x: 16
-                        y: 16
+                        width: Math.max(0, scroll.availableWidth - (App.compactLayout ? 16 : 32))
+                        x: App.compactLayout ? 8 : 16
+                        y: App.compactLayout ? 8 : 16
                         spacing: 16
 
                         DashboardView { Layout.fillWidth: true }

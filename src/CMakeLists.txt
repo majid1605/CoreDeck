@@ -158,6 +158,7 @@ set_source_files_properties(ui/qml/views/ConfigEditorView.qml PROPERTIES QT_RESO
 set_source_files_properties(ui/qml/dialogs/ChainDialog.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/dialogs/ChainDialog.qml)
 set_source_files_properties(ui/qml/tray.png PROPERTIES QT_RESOURCE_ALIAS ui/qml/tray.png)
 set_source_files_properties(ui/qml/components/Card.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/components/Card.qml)
+set_source_files_properties(ui/qml/components/HelpHint.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/components/HelpHint.qml)
 set_source_files_properties(ui/qml/dialogs/ServerEditorDialog.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/dialogs/ServerEditorDialog.qml)
 set_source_files_properties(ui/qml/components/Stat.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/components/Stat.qml)
 set_source_files_properties(ui/qml/components/Spark.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/components/Spark.qml)
@@ -183,6 +184,7 @@ qt_add_qml_module(coredeck
         ui/qml/components/Stat.qml
         ui/qml/dialogs/ServerEditorDialog.qml
         ui/qml/components/Card.qml
+        ui/qml/components/HelpHint.qml
         ui/qml/dialogs/ChainDialog.qml
         ui/qml/views/ConfigEditorView.qml
         ui/qml/components/ActionButton.qml

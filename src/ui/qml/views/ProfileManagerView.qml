@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import CoreDeck
 
-RowLayout {
+ColumnLayout {
     id: view
     visible: App.activeView === "profiles"
     spacing: 14
@@ -66,28 +66,29 @@ RowLayout {
     readonly property var subs: { App.revision; return visible && pid ? coreDeck.getProfileSubscriptions(pid) : [] }
     function users(id) { return App.instancesData.filter(i => i.profileId === id).length }
 
-    ColumnLayout {
-        Layout.alignment: Qt.AlignTop
-        Layout.preferredWidth: 230
-        Layout.maximumWidth: 230
-        spacing: 8
-        ActionButton { text: "+ Create Profile"; variant: "primary"; Layout.fillWidth: true; onClicked: App.newProfileRequested() }
-        Repeater {
-            model: view.keys
-            delegate: Rectangle {
-                required property string modelData
-                readonly property var p: App.profilesData[modelData]
-                Layout.fillWidth: true
-                implicitHeight: 66
-                radius: 10
-                color: modelData === view.pid ? Theme.bgHover : Theme.bgSurface
-                border.color: modelData === view.pid ? Theme.primary : Theme.border
-                Column {
-                    anchors.fill: parent; anchors.margins: 12; spacing: 6
-                    Text { text: p ? p.name : ""; color: Theme.textMain; font.bold: true; width: parent.width; elide: Text.ElideRight }
-                    Text { text: p ? p.count + " servers · " + view.users(modelData) + " instances" : ""; color: Theme.textMuted; font.pixelSize: 12 }
+    Card {
+        title: "Profiles"
+        helpText: "Select a profile to manage its servers, subscriptions, favorites and proxy chains."
+        Layout.fillWidth: true
+        Flow {
+            width: parent.width
+            spacing: 8
+            ActionButton {
+                text: "+ Create Profile"
+                variant: "primary"
+                width: Math.min(210, parent.width)
+                onClicked: App.newProfileRequested()
+            }
+            Repeater {
+                model: view.keys
+                delegate: ActionButton {
+                    required property string modelData
+                    readonly property var profile: App.profilesData[modelData]
+                    width: Math.min(240, parent.width)
+                    text: (profile ? profile.name : "Profile") + " · " + (profile ? profile.count : 0) + " servers · " + view.users(modelData) + " instances"
+                    variant: modelData === view.pid ? "primary" : "secondary"
+                    onClicked: { App.openProfileId = modelData; App.selectedProfileManageId = modelData }
                 }
-                MouseArea { anchors.fill: parent; onClicked: { App.openProfileId = modelData; App.selectedProfileManageId = modelData } }
             }
         }
     }
@@ -95,6 +96,7 @@ RowLayout {
     Dialog {
         id: networkDefaultsDialog
         title: "Profile Network Defaults"
+        // These DNS and routing defaults are inherited by new instances that use this profile.
         modal: true
         width: Math.min(760, view.width - 40)
         height: Math.min(640, view.height - 40)
@@ -165,6 +167,7 @@ RowLayout {
         Card {
             visible: view.tab === 2
             title: "Subscriptions"
+        // Manage subscription sources and refresh intervals for this profile.
             Repeater {
                 model: view.subs
                 delegate: RowLayout {

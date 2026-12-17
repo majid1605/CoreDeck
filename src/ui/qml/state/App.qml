@@ -27,6 +27,7 @@ QtObject {
     property string selectedProfileManageId: ""
     property string targetProfileId: ""
     property bool sidebarCollapsed: false
+    property bool compactLayout: false
     property int revision: 0
     property int logTick: 0
     property int statsTick: 0
@@ -37,7 +38,8 @@ QtObject {
 
     // Responsive: collapse sidebar on narrow windows
     function checkResponsive(width) {
-        sidebarCollapsed = width < 900
+        sidebarCollapsed = width < 1080
+        compactLayout = width < 760
     }
 
 

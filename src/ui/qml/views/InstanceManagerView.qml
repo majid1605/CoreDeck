@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import CoreDeck
 
-RowLayout {
+ColumnLayout {
     id: view
     visible: App.activeView === "instances"
     spacing: 16
@@ -23,7 +23,7 @@ RowLayout {
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
     readonly property var server: servers.find(s => s.id === serverId)
 
-    // Settings remain a draft until Apply/Cancel; same-Profile server picks save immediately.
+    // Settings remain a draft until the user confirms or cancels.
     function load() {
         const i = App.getActiveInstance()
         if (!i.id) return
@@ -69,22 +69,31 @@ RowLayout {
         rules = on ? rest.concat([App.routingPresets[name]]) : rest
     }
 
-    ColumnLayout {
-        Layout.alignment: Qt.AlignTop
-        Layout.preferredWidth: 240
-        Layout.maximumWidth: 240
-        ActionButton { text: "+ Add Instance"; variant: "primary"; Layout.fillWidth: true; onClicked: App.newInstanceRequested() }
-        Repeater {
-            model: App.instancesData.filter(i => {
-                const s = App.globalSearchText.toLowerCase()
-                return !s || i.name.toLowerCase().includes(s) || i.core.toLowerCase().includes(s) || String(i.socksPort).includes(s)
-            })
-            delegate: ActionButton {
-                required property var modelData
-                Layout.fillWidth: true
-                text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
-                variant: modelData.id === view.inst.id ? "primary" : "secondary"
-                onClicked: App.selectInstance(modelData.id)
+    Card {
+        title: "Instances"
+        helpText: "Choose an instance to configure. The selected instance's settings remain pending until you confirm them."
+        Layout.fillWidth: true
+        Flow {
+            width: parent.width
+            spacing: 8
+            ActionButton {
+                text: "+ Add Instance"
+                variant: "primary"
+                width: Math.min(210, parent.width)
+                onClicked: App.newInstanceRequested()
+            }
+            Repeater {
+                model: App.instancesData.filter(i => {
+                    const s = App.globalSearchText.toLowerCase()
+                    return !s || i.name.toLowerCase().includes(s) || i.core.toLowerCase().includes(s) || String(i.socksPort).includes(s)
+                })
+                delegate: ActionButton {
+                    required property var modelData
+                    width: Math.min(230, parent.width)
+                    text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
+                    variant: modelData.id === view.inst.id ? "primary" : "secondary"
+                    onClicked: App.selectInstance(modelData.id)
+                }
             }
         }
     }
@@ -103,10 +112,13 @@ RowLayout {
                 ActionButton { text: "Delete"; variant: "danger"; onClicked: App.deleteInstance(view.inst.id) }
             }
         }
-        RowLayout {
-            spacing: 12
+        GridLayout {
+            columns: view.width < 860 ? 1 : 2
+            columnSpacing: 12
+            rowSpacing: 12
             Card {
                 title: "Instance Settings"
+                helpText: "Set the instance name, assigned profile, proxy core and diagnostic log level."
                 Layout.alignment: Qt.AlignTop
                 Label { text: "Name" } TextField { id: name; Layout.fillWidth: true }
                 Label { text: "Profile" }
@@ -130,6 +142,7 @@ RowLayout {
             }
             Card {
                 title: "Ports & Startup"
+                helpText: "Configure local SOCKS and HTTP listener ports and whether this instance starts with CoreDeck."
                 Layout.alignment: Qt.AlignTop
                 Label { text: "SOCKS port" } TextField { id: socks; Layout.fillWidth: true }
                 Label { text: "HTTP port" } TextField { id: http; Layout.fillWidth: true }
@@ -139,6 +152,7 @@ RowLayout {
         Card {
             id: connCard
             title: "Connection"
+            helpText: "Select the outbound server or chain and inspect its connectivity and speed test results."
                         readonly property var s: view.server
             readonly property var chainHops: s && s.hops.length ? s.hops.map(h => view.servers.find(x => x.id === h)).filter(x => x) : []
             Text { text: view.server ? view.server.name + "   " + view.server.proto : "No server selected"; color: Theme.textMain; font.bold: true; font.pixelSize: 15 }
@@ -186,6 +200,7 @@ RowLayout {
         Card {
             id: exitCard
             title: "Exit IP (what websites see after this instance)"
+            helpText: "Check the public IPv4/IPv6 address and geolocation visible to websites through this instance."
             readonly property var e: App.exitInfo[view.inst.id] || ({})
             Text { visible: !!exitCard.e.error; text: exitCard.e.error || ""; color: Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true }
             GridLayout {
@@ -209,6 +224,7 @@ RowLayout {
         }
         Card {
             title: "Routing (this instance only)"
+            helpText: "Create routing rules that apply only to this instance; rules can send traffic direct, through the proxy, or block it."
                         Switch { text: "LAN / private addresses direct"; checked: view.has("lan"); onToggled: view.preset("lan", checked) }
             Switch { text: ".ir domains direct"; checked: view.has("iran"); onToggled: view.preset("iran", checked) }
             Switch { text: "Block ads (Xray only, needs geosite.dat)"; checked: view.has("ads"); onToggled: view.preset("ads", checked) }
@@ -247,6 +263,7 @@ RowLayout {
         }
         Card {
             title: "DNS (hosts and servers)"
+            helpText: "Edit DNS servers and host overrides used by this instance."
                         RowLayout {
                 ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
                 ActionButton { text: "Preset: simple"; onClicked: dns.text = JSON.stringify({ servers: ["1.1.1.1", "8.8.8.8"] }, null, 2) }
@@ -255,6 +272,7 @@ RowLayout {
         }
         Card {
             title: "Inbound, mux and system"
+            helpText: "Configure inbound listener behavior, authentication, UDP, sniffing, multiplexing and system proxy integration."
                         Label { text: "Listen address (0.0.0.0 shares with the LAN)" }
             TextField { Layout.fillWidth: true; text: view.o("listen", "127.0.0.1"); onTextEdited: view.put("listen", text) }
             RowLayout {
