@@ -11,6 +11,11 @@
 | `application_controller_profiles.cpp` | Named Profile creation and Server deletion dependency analysis |
 | `application_controller_models.cpp` | Batched Profile, Server, and Subscription view-model assembly |
 | `application_controller_cores.cpp` | Core Manager paths, managed release versions, installation status, and local executable selection |
+| `application_controller_logs.cpp` | Log reading, clearing, and export |
+| `application_controller_settings.cpp` | General settings and theme-token import/export |
+| `application_controller_traffic.cpp` | Traffic model assembly and refresh coordination |
+| `application_controller_ui.cpp` | QML-facing API adapters and view actions |
+| `application/profile_defaults.cpp` | Shared Profile defaults applied to an Instance |
 
 ## Layer responsibilities
 
@@ -26,6 +31,7 @@
 - Instance edits persist Profile and selected Server together, validate their ownership, update the runtime registry, and only restart a running Instance when runtime-relevant fields changed.
 - Server deletion dependencies are calculated and enforced in C++, not duplicated in QML.
 - Profile creation and case-insensitive unique-name allocation are handled in C++.
+- QML-facing API adapters, log workflows, settings/theme tokens, and traffic refresh are separated into dedicated translation units.
 - QML remains responsible for presentation, user confirmation, and layout; persistence and cross-record integrity rules belong in C++.
 
 ## Follow-up extraction boundaries
