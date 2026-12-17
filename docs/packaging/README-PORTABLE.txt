@@ -10,7 +10,7 @@ modules (including QtQuick.Controls) are stored under qml/. Platform plugins
 are stored under plugins/. User data is stored in data/ beside the launcher.
 
 Portable data:
-  data/coredeck.sqlite
+  data/coredeck.db
   data/settings/                 (portable application preferences)
   data/instances/<instance-id>/  (config.json, overrides, and core.log)
   data/backups/
@@ -22,7 +22,7 @@ Build from source:
   ctest --test-dir build --output-on-failure
 
 The default COREDECK_BUILD_PORTABLE=ON assembles build/dist/CoreDeck-Portable/.
-Set -DCOREDECK_BUILD_PORTABLE=OFF to skip portable staging.
+Set -DCOREDECK_BUILD_PORTABLE=OFF to skip portable staging. GitHub Actions definitions are manual-only; tests are not run automatically.
 
 Xray and sing-box are NOT downloaded or bundled during configure, build, or CI.
 Place a compatible core in the portable cores/ directory, add it to PATH, or
