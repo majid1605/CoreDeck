@@ -446,9 +446,6 @@ QStringList ApplicationController::supportedServerProtocolsFromUi() const
     return protocols;
 }
 
-QVariantList ApplicationController::instances() const {
-    return prepareInstancesModel();
-}
 
 QVariantMap ApplicationController::torService() const {
     QVariantMap map;
@@ -583,9 +580,6 @@ bool ApplicationController::saveTorServiceSettingsFromUi(int socksPort, int http
     return true;
 }
 
-QVariantList ApplicationController::profiles() const {
-    return prepareProfilesModel();
-}
 
 QVariantList ApplicationController::servers() const {
     return prepareServersModel();
@@ -761,31 +755,6 @@ void ApplicationController::stopAllInstances() {
     emit operationCompleted(true, "Stopping all instances");
 }
 
-QVariantMap ApplicationController::getInstanceDetails(const QUuid& instanceId) const {
-    const auto instanceOpt = findManagedInstance(instanceId);
-    if (!instanceOpt.has_value())
-        return {};
-
-    const Instance& instance = instanceOpt.value();
-    QString profileName;
-    if (!instance.profileId.isNull()) {
-        const auto profiles = profileRepository_->profiles();
-        const auto profile = std::find_if(profiles.cbegin(), profiles.cend(),
-            [&](const Profile& item) { return item.id == instance.profileId; });
-        if (profile != profiles.cend())
-            profileName = profile->name;
-    }
-
-    QVariantMap selectedServer;
-    if (!instance.serverId.isNull()) {
-        const auto servers = profileRepository_->servers(instance.profileId);
-        const auto server = std::find_if(servers.cbegin(), servers.cend(),
-            [&](const Server& item) { return item.id == instance.serverId; });
-        if (server != servers.cend())
-            selectedServer = prepareServerMap(*server);
-    }
-    return prepareInstanceMap(instance, profileName, selectedServer);
-}
 
 // Server Management
 
@@ -1473,26 +1442,7 @@ void ApplicationController::processNextTunnelTest() {
     });
 }
 
-QVariantList ApplicationController::getProfileServers(const QString& profileId) const {
-    QUuid profileUuid(profileId);
-    auto servers = profileRepository_->servers(profileUuid);
-    QVariantList result;
-    for (const auto& server : servers) {
-        result.append(prepareServerMap(server));
-    }
-    return result;
-}
 
-QVariantMap ApplicationController::getServerDetails(const QString& profileId, const QString& serverId) const {
-    QUuid profileUuid(profileId);
-    auto servers = profileRepository_->servers(profileUuid);
-    for (const auto& server : servers) {
-        if (server.id.toString(QUuid::WithoutBraces) == serverId) {
-            return prepareServerMap(server);
-        }
-    }
-    return {};
-}
 
 // Subscription Management
 
