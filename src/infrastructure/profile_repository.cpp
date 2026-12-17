@@ -180,7 +180,12 @@ QHash<QString, QVariantMap> ProfileRepository::profileStatistics() const {
         "(SELECT COUNT(*) FROM servers s WHERE s.profile_id=p.id),"
         "(SELECT COUNT(*) FROM subscriptions sub WHERE sub.profile_id=p.id),"
         "(SELECT COUNT(*) FROM servers s WHERE s.profile_id=p.id AND s.subscription_id IS NULL),"
-        "(SELECT COUNT(*) FROM servers s WHERE s.profile_id=p.id AND s.subscription_id IS NOT NULL) "
+        "(SELECT COUNT(*) FROM servers s WHERE s.profile_id=p.id AND s.subscription_id IS NOT NULL),"
+        "(SELECT id FROM subscriptions sub WHERE sub.profile_id=p.id ORDER BY name COLLATE NOCASE LIMIT 1),"
+        "(SELECT name FROM subscriptions sub WHERE sub.profile_id=p.id ORDER BY name COLLATE NOCASE LIMIT 1),"
+        "(SELECT url FROM subscriptions sub WHERE sub.profile_id=p.id ORDER BY name COLLATE NOCASE LIMIT 1),"
+        "(SELECT update_interval_minutes FROM subscriptions sub WHERE sub.profile_id=p.id ORDER BY name COLLATE NOCASE LIMIT 1),"
+        "(SELECT last_updated_utc FROM subscriptions sub WHERE sub.profile_id=p.id ORDER BY name COLLATE NOCASE LIMIT 1) "
         "FROM profiles p");
     if (!query.exec(sql)) {
         lastError_ = query.lastError().text();
@@ -193,6 +198,11 @@ QHash<QString, QVariantMap> ProfileRepository::profileStatistics() const {
         counts.insert(QStringLiteral("subscriptionCount"), query.value(2).toInt());
         counts.insert(QStringLiteral("manualServersCount"), query.value(3).toInt());
         counts.insert(QStringLiteral("subscriptionServersCount"), query.value(4).toInt());
+        counts.insert(QStringLiteral("firstSubscriptionId"), query.value(5).toString());
+        counts.insert(QStringLiteral("firstSubscriptionName"), query.value(6).toString());
+        counts.insert(QStringLiteral("firstSubscriptionUrl"), query.value(7).toString());
+        counts.insert(QStringLiteral("firstSubscriptionInterval"), query.value(8).toInt());
+        counts.insert(QStringLiteral("firstSubscriptionLastRefresh"), query.value(9).toString());
         result.insert(query.value(0).toString(), counts);
     }
     lastError_.clear();
