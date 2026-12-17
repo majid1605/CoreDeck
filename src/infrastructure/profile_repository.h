@@ -22,6 +22,7 @@ public:
     [[nodiscard]] QList<Subscription> subscriptions(const QUuid& profileId) const;
     [[nodiscard]] QHash<QString, QVariantMap> profileStatistics() const;
     bool saveProfile(const Profile& profile);
+    bool saveProfileAndSubscriptionAtomically(const Profile& profile, const Subscription& subscription);
     bool duplicateProfile(const QUuid& sourceId,const QString& newName,Profile* duplicatedProfile = nullptr);
     bool removeProfile(const QUuid& profileId);
     bool saveServer(const Server& server);
