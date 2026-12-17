@@ -140,6 +140,7 @@ ColumnLayout {
     Card {
         visible: view.all.length === 0
         Layout.fillWidth: true
+        Layout.columnSpan: grid.columns
         title: "No instances yet"
         Text {
             text: "Create an independent Instance to start routing traffic. You can assign a Profile and server now or configure them later."
