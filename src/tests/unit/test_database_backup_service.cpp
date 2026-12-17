@@ -111,6 +111,37 @@ private slots:
         QVERIFY(!QFileInfo::exists(QDir(instanceDirectory).filePath(QStringLiteral("new-file"))));
     }
 
+    void rejectsUnknownOrTraversalCompanionEntriesWithoutTouchingCurrentData()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString dataDirectory = directory.filePath(QStringLiteral("data"));
+        const QString currentFilePath = QDir(dataDirectory).filePath(QStringLiteral("instances/current/config.json"));
+        QVERIFY(QDir().mkpath(QFileInfo(currentFilePath).absolutePath()));
+        QFile currentFile(currentFilePath);
+        QVERIFY(currentFile.open(QIODevice::WriteOnly));
+        QCOMPARE(currentFile.write(QByteArrayLiteral("keep-current")), qint64(13));
+        currentFile.close();
+
+        const QString backupPath = directory.filePath(QStringLiteral("untrusted.sqlite"));
+        const QString companionPath = backupPath + QStringLiteral(".files");
+        QVERIFY(QDir().mkpath(companionPath));
+        QFile manifest(QDir(companionPath).filePath(QStringLiteral("manifest.json")));
+        QVERIFY(manifest.open(QIODevice::WriteOnly));
+        const QByteArray manifestBytes = QByteArrayLiteral(
+            "{\"format\":\"CoreDeckBackupCompanions\",\"version\":1,"
+            "\"files\":[\"../../outside\"]}");
+        QCOMPARE(manifest.write(manifestBytes), qint64(manifestBytes.size()));
+        manifest.close();
+
+        QString error;
+        QVERIFY(!DatabaseBackupService::restoreCompanionFiles(
+            backupPath, dataDirectory, directory.filePath(QStringLiteral("settings.ini")), &error));
+        QVERIFY(error.contains(QStringLiteral("unknown or duplicate")));
+        QVERIFY(currentFile.open(QIODevice::ReadOnly));
+        QCOMPARE(currentFile.readAll(), QByteArrayLiteral("keep-current"));
+    }
+
     void acceptsLegacyDatabaseOnlyBackup()
     {
         QTemporaryDir directory;
