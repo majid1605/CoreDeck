@@ -28,6 +28,7 @@ CoreDeck/
 │   │   ├── application_controller_settings.cpp
 │   │   ├── application_controller_traffic.cpp
 │   │   ├── application_controller_ui.cpp
+│   │   ├── application_controller_instances.cpp
 │   │   └── qml/
 │   │       ├── Main.qml
 │   │       ├── components/
