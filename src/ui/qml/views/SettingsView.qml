@@ -141,6 +141,7 @@ ColumnLayout {
                     }
                     ComboBox {
                         visible: modelData[3] === "c"
+                        enabled: modelData[0] !== "themePreset" || view.draft.followSystem !== "1"
                         Layout.preferredWidth: 300
                         model: Array.isArray(modelData[4]) ? modelData[4] : modelData[4].map(x => x.name)
                         textRole: Array.isArray(modelData[4]) && typeof modelData[4][0] === "object" ? "name" : undefined
