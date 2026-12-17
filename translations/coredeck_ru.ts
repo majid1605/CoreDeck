@@ -272,5 +272,17 @@
       <source>Inbound, mux and system</source>
       <translation>Входящие подключения, mux и система</translation>
     </message>
+    <message>
+      <source>Instance controls</source>
+      <translation>Управление экземпляром</translation>
+    </message>
+    <message>
+      <source>Profile actions</source>
+      <translation>Действия с профилем</translation>
+    </message>
+    <message>
+      <source>Settings</source>
+      <translation>Настройки</translation>
+    </message>
   </context>
 </TS>

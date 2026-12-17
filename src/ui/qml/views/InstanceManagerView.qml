@@ -105,6 +105,8 @@ ColumnLayout {
         spacing: 12
 
         Card {
+            title: "Instance controls"
+            helpText: "Start, stop, restart or remove the currently selected instance."
             Flow {
                 width: parent.width
                 spacing: 8

@@ -272,5 +272,17 @@
       <source>Inbound, mux and system</source>
       <translation>ورودی، مالتی‌پلکس و سیستم</translation>
     </message>
+    <message>
+      <source>Instance controls</source>
+      <translation>کنترل‌های اینستنس</translation>
+    </message>
+    <message>
+      <source>Profile actions</source>
+      <translation>عملیات پروفایل</translation>
+    </message>
+    <message>
+      <source>Settings</source>
+      <translation>تنظیمات</translation>
+    </message>
   </context>
 </TS>

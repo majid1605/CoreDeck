@@ -10,6 +10,8 @@ Rectangle {
     property string helpText: ""
     function helpFor(section) {
         const descriptions = ({
+            "Instance controls": "Starts, stops, restarts or removes the selected instance.",
+            "Profile actions": "Renames, selects, configures or deletes the current profile.",
             "Connection status": "Shows whether Tor is connected and its current bootstrap state.",
             "Tor network configuration": "Controls Tor network behavior, bridges and connection options.",
             "Tor service settings": "Configures the separate Tor service and its local proxy listeners.",

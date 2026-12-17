@@ -200,6 +200,8 @@ ColumnLayout {
 
     // Settings content
     Card {
+        title: "Settings"
+        helpText: "Edit the options in the selected category. Save this section to apply only these settings."
         Layout.fillWidth: true
         ColumnLayout {
             spacing: 12

@@ -143,6 +143,8 @@ ColumnLayout {
         visible: !!view.prof
         spacing: 10
         Card {
+            title: "Profile actions"
+            helpText: "Rename this profile, choose it for the active instance, configure inherited network defaults or delete it."
             Flow {
                 width: parent.width
                 spacing: 8

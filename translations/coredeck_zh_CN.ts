@@ -272,5 +272,17 @@
       <source>Inbound, mux and system</source>
       <translation>入站、复用与系统</translation>
     </message>
+    <message>
+      <source>Instance controls</source>
+      <translation>实例控制</translation>
+    </message>
+    <message>
+      <source>Profile actions</source>
+      <translation>配置组操作</translation>
+    </message>
+    <message>
+      <source>Settings</source>
+      <translation>设置</translation>
+    </message>
   </context>
 </TS>
