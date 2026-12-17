@@ -99,6 +99,7 @@ qt_add_executable(test_application_controller_import
     ../ui/application_controller_logs.cpp
     ../ui/application_controller_settings.cpp
     ../ui/application_controller_traffic.cpp
+    ../ui/application_controller_ui.cpp
     ../ui/application_controller.h
     ../core/core_release_manager.cpp
 )
