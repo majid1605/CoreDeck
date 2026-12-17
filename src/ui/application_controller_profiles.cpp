@@ -100,19 +100,7 @@ QVariantMap ApplicationController::serverDeletionImpactFromUi(const QString& pro
 // Profile Management
 
 void ApplicationController::addProfile() {
-    Profile profile;
-    profile.id = QUuid::createUuid();
-    profile.name = generateUniqueProfileName("Profile");
-
-    if (profileRepository_->saveProfile(profile)) {
-        if (activeProfileId_.isEmpty()) {
-            setActiveProfileId(profile.id.toString(QUuid::WithoutBraces));
-        }
-        emit operationCompleted(true, "Profile created");
-        emitUiDataChanged();
-    } else {
-        emit operationCompleted(false, "Failed to create profile");
-    }
+    createProfileFromUi(QStringLiteral("Profile"));
 }
 
 
