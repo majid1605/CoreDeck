@@ -57,7 +57,7 @@ set(_qml_root "")
 # Prefer the QML root that already contains QtQuick/QtQml modules. The
 # Controls module may be the one missing from an otherwise valid deployment.
 foreach(_candidate IN LISTS _qml_roots)
-    if(EXISTS "${_candidate}/QtQuick/qmldir" OR EXISTS "${_candidate}/QtQml/qmldir")
+    if(EXISTS "${_candidate}/QtQuick/qmldir")
         set(_qml_root "${_candidate}")
         break()
     endif()
