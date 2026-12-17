@@ -100,12 +100,13 @@ QtObject {
         revision
         const out = {}
         for (const p of coreDeck.profiles) {
-            const subs = coreDeck.getProfileSubscriptions(p.id)
-            const sub = subs.length > 0 ? subs[0] : null
-            const entry = { name: p.name, count: coreDeck.serverCountFromUi(p.id),
-                subId: sub ? sub.id : "", subName: sub ? sub.name : "", subUrl: sub ? sub.url : "",
-                autoUpdateHours: sub ? sub.refreshInterval / 60 : 0,
-                lastUpdated: sub ? (String(sub.lastRefresh || "") || "Never updated") : "No subscription link" }
+            const hasSubscription = !!p.firstSubscriptionId
+            const entry = { name: p.name, count: Number(p.serverCount || 0),
+                subId: hasSubscription ? p.firstSubscriptionId : "",
+                subName: hasSubscription ? p.firstSubscriptionName : "",
+                subUrl: hasSubscription ? p.firstSubscriptionUrl : "",
+                autoUpdateHours: hasSubscription ? Number(p.firstSubscriptionInterval || 0) / 60 : 0,
+                lastUpdated: hasSubscription ? (String(p.firstSubscriptionLastRefresh || "") || "Never updated") : "No subscription link" }
             let cache = null
             Object.defineProperty(entry, "servers", { get: () => cache || (cache = app.loadServers(p.id)) })
             out[p.id] = entry
