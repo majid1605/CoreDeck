@@ -20,7 +20,7 @@ ColumnLayout {
     property string bridgeSourceCategory: "Tested & Active"
     property string bridgeSourceIpVersion: "IPv4"
     property string colorTargetInstanceId: ""
-    function saveInstanceColor(id, color) { const target = App.getInstanceById(id); if (!target || !id) return; let options = {}; try { options = JSON.parse(target.options || "{}") } catch (e) { options = {} }; options.dashboardColor = color.toString().toUpperCase(); if (coreDeck.saveOptionsFromUi(id, JSON.stringify(options))) App.revision++ }
+    function saveInstanceColor(id, color) { if (!id) return; fileReader.setValue("instanceColor." + id, color.toString().toUpperCase()); App.revision++ }
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []

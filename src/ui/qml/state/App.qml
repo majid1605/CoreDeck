@@ -55,9 +55,9 @@ QtObject {
         }
     }
 
-    function instanceCardColor(raw) {
+    function instanceCardColor(instanceId) {
         try {
-            const value = JSON.parse(raw || "{}").dashboardColor || ""
+            const value = fileReader.value("instanceColor." + instanceId, "") || ""
             return /^#[0-9a-fA-F]{6}$/.test(String(value)) ? String(value) : ""
         } catch (e) { return "" }
     }
@@ -70,7 +70,7 @@ QtObject {
         return coreDeck.instances.filter(i => i.core !== "tor").map(i => ({ id: i.id, name: i.name, core: coreName(i.core), socksPort: i.socksPort, httpPort: i.httpPort,
             running: i.running, profileId: i.profileId, activeServerId: i.serverId, autoStart: i.autoStart, lastActiveServer: true,
             logLevel: i.logLevel, routingRules: i.routingRules || "[]", options: i.options || "{}", dns: i.dns || "{}", cpuPct: i.state, memMb: "—", up: Number(i.uploadTotal), down: Number(i.downloadTotal),
-            totalUpGb: gb(i.uploadTotal), totalDownGb: gb(i.downloadTotal), dashboardColor: instanceCardColor(i.options) }))
+            totalUpGb: gb(i.uploadTotal), totalDownGb: gb(i.downloadTotal), dashboardColor: instanceCardColor(i.id) }))
     }
     readonly property var torServiceData: {
         revision; statsTick
