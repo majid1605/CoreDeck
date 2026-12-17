@@ -317,9 +317,14 @@ void ApplicationControllerImportTests::removingProfileDetachesStoppedInstancesAn
         coredeck::ApplicationController controller;
         const QString profileId = controller.createProfileFromUi(QStringLiteral("Temporary Profile"));
         QVERIFY(!profileId.isEmpty());
+        controller.addServerFromUi(profileId, QStringLiteral("vless"), QStringLiteral("Detachment server"),
+            QStringLiteral("detach.example.net"), 443, QStringLiteral("{}"));
+        const QVariantList profileServers = controller.getProfileServersFromUi(profileId);
+        QCOMPARE(profileServers.size(), 1);
+        const QString serverId = profileServers.first().toMap().value(QStringLiteral("id")).toString();
         const QString instanceId = controller.createInstanceWithSettingsFromUi(
             QStringLiteral("Detached Instance"), QStringLiteral("xray"), 0, 0,
-            profileId, QString(), 1, true);
+            profileId, serverId, 1, true);
         QVERIFY(!instanceId.isEmpty());
 
         QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
