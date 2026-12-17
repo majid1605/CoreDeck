@@ -191,6 +191,16 @@ void ApplicationControllerImportTests::savesChangedProfileAndSelectedServerAtomi
         const QString serverId = servers.first().toMap().value(QStringLiteral("id")).toString();
         QVERIFY(!serverId.isEmpty());
 
+        const QString createdWithServer = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Created with selected Server"), QStringLiteral("xray"), 0, 0,
+            profileId, serverId, 1, true);
+        QVERIFY(!createdWithServer.isEmpty());
+        const QVariantMap createdDetails = controller.getInstanceDetailsFromUi(createdWithServer);
+        QCOMPARE(createdDetails.value(QStringLiteral("profileId")).toString(), profileId);
+        QCOMPARE(createdDetails.value(QStringLiteral("serverId")).toString(), serverId);
+        QVERIFY(createdDetails.value(QStringLiteral("autoStart")).toBool());
+        controller.removeInstanceFromUi(createdWithServer);
+
         const QString instanceId = controller.createInstanceWithSettingsFromUi(
             QStringLiteral("Profile edit"), QStringLiteral("xray"), 0, 0,
             QString(), QString(), 1, false);
