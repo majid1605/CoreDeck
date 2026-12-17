@@ -46,6 +46,7 @@ ApplicationWindow {
     function applyThemePreset(presetId) {
         Theme.applyPreset(presetId)
         fileReader.setValue("themePreset", presetId)
+        fileReader.setValue("themeAccent", Theme.accent)
         fileReader.setValue("followSystem", "0")
         fileReader.setDarkTheme(Theme.dark)
     }
@@ -53,6 +54,7 @@ ApplicationWindow {
     Component.onCompleted: {
         const savedPreset = String(fileReader.value("themePreset", ""))
         const presetExists = Theme.presets.some(preset => preset.id === savedPreset)
+        Theme.accent = String(fileReader.value("themeAccent", "blue"))
         if (fileReader.value("followSystem", "0") === "1") {
             Theme.dark = !coreDeck.systemPrefersLight
             fileReader.setDarkTheme(Theme.dark)
@@ -190,6 +192,7 @@ ApplicationWindow {
                         Theme.dark = !Theme.dark
                         // A manually toggled mode must take precedence over a previously selected preset.
                         fileReader.setValue("themePreset", "")
+                        fileReader.setValue("themeAccent", Theme.accent)
                         fileReader.setValue("followSystem", "0")
                         fileReader.setDarkTheme(Theme.dark)
                     }
