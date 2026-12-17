@@ -98,6 +98,7 @@ qt_add_executable(coredeck
     ui/filereader.h
     ui/application_controller.cpp
     ui/application_controller_preferences.cpp
+    ui/application_controller_profiles.cpp
     ui/application_controller.h
     ui/json_syntax_highlighter.cpp
     ui/json_syntax_highlighter.h
