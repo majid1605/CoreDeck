@@ -93,6 +93,7 @@ void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActive
         QVERIFY(!profiles.isEmpty());
         const QString profileId = profiles.last().toMap().value(QStringLiteral("id")).toString();
         QVERIFY(!profileId.isEmpty());
+        controller.setActiveProfileId(profileId);
 
         controller.addInstanceFromUi();
         controller.addInstanceFromUi();
