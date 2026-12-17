@@ -1,0 +1,33 @@
+# ApplicationController boundaries
+
+`ApplicationController` remains the Qt/QML-facing facade and owns runtime coordination. Its implementation is being separated by responsibility so QML-facing APIs stay stable while persistence, presentation assembly, and management workflows move into focused units.
+
+## Current source split
+
+| File | Responsibility |
+|---|---|
+| `application_controller.cpp` | Runtime orchestration, instance lifecycle, configuration workflows, and shared facade behavior |
+| `application_controller_preferences.cpp` | Load/save and validation of UI preferences through `UiPreferences` |
+| `application_controller_profiles.cpp` | Named Profile creation and Server deletion dependency analysis |
+| `application_controller_models.cpp` | Batched Profile, Server, and Subscription view-model assembly |
+| `application_controller_cores.cpp` | Core Manager paths, managed release versions, installation status, and local executable selection |
+
+## Layer responsibilities
+
+- `src/domain/` owns data types and invariants.
+- `src/application/` owns application use-case helpers such as Instance registry, port allocation, and UI preference value objects.
+- `src/infrastructure/` owns SQLite repositories, consistent online snapshots, and companion-file backup/restore.
+- `src/runtime/` owns process supervision and runtime probes.
+- `src/ui/` adapts those services to Qt properties, invokable actions, and QML presentation.
+
+## Current improvements
+
+- Profile list construction uses one aggregate statistics query rather than one server/subscription query per Profile.
+- Instance edits persist Profile and selected Server together, validate their ownership, update the runtime registry, and only restart a running Instance when runtime-relevant fields changed.
+- Server deletion dependencies are calculated and enforced in C++, not duplicated in QML.
+- Profile creation and case-insensitive unique-name allocation are handled in C++.
+- QML remains responsible for presentation, user confirmation, and layout; persistence and cross-record integrity rules belong in C++.
+
+## Follow-up extraction boundaries
+
+The remaining large runtime/controller implementation should be moved incrementally into focused application services (Instance lifecycle, profile persistence, logs, and backup orchestration). Keep the existing QML API stable during those extractions, preserve transaction boundaries, and add regression tests before moving each responsibility. Do not mix UI refactoring with changes to runtime semantics.
