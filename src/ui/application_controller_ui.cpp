@@ -114,11 +114,6 @@ QString ApplicationController::createInstanceWithSettingsFromUi(const QString& n
     return createInstanceWithSettings(name, coreType, socksPort, httpPort, profileId, serverId, logLevel, autoStart);
 }
 
-void ApplicationController::editInstanceFromUi(const QString& instanceId) {
-    Q_UNUSED(instanceId);
-    // Handled by QML dialog
-}
-
 void ApplicationController::removeInstanceFromUi(const QString& instanceId) {
     removeInstance(QUuid(instanceId));
 }
@@ -446,10 +441,6 @@ void ApplicationController::selectProfileForInstanceFromUi(const QString& instan
 // ========================================================================
 // Profile management
 // ========================================================================
-
-void ApplicationController::addProfileFromUi() {
-    addProfile();
-}
 
 
 void ApplicationController::editProfileFromUi(const QString& profileId) {
