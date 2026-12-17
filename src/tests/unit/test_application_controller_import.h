@@ -17,6 +17,7 @@ private slots:
     void createsNamedProfilesAtomicallyWithUniqueNames();
     void resolvesManualProfileTargetsInCppWithoutDuplicatingDefaults();
     void createsProfileAndSubscriptionThroughOneCppUseCase();
+    void loadsAndPersistsFollowSystemPreference();
     void removingProfileDetachesStoppedInstancesAndClearsAutoStart();
     void managesCustomCorePathsWithoutAliasingExecutables();
     void restoresValidatedDatabaseSnapshotAndReopensRepositories();
