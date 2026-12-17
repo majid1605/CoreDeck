@@ -177,7 +177,12 @@ ApplicationWindow {
                 ActionButton {
                     text: Theme.dark ? "🌙" : "☀"
                     tooltip: "Theme (click for presets)"
-                    onClicked: { Theme.dark = !Theme.dark; fileReader.setDarkTheme(Theme.dark) }
+                    onClicked: {
+                        Theme.dark = !Theme.dark
+                        // A manually toggled mode must take precedence over a previously selected preset.
+                        fileReader.setValue("themePreset", "")
+                        fileReader.setDarkTheme(Theme.dark)
+                    }
                     onPressAndHold: themeMenu.open()
                 }
 
