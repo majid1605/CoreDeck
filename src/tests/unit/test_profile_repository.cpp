@@ -689,6 +689,11 @@ private slots:
         QCOMPARE(counts.value(QStringLiteral("subscriptionCount")).toInt(), 1);
         QCOMPARE(counts.value(QStringLiteral("manualServersCount")).toInt(), 1);
         QCOMPARE(counts.value(QStringLiteral("subscriptionServersCount")).toInt(), 1);
+        QCOMPARE(counts.value(QStringLiteral("firstSubscriptionId")).toString(),
+                 subscription.id.toString(QUuid::WithoutBraces));
+        QCOMPARE(counts.value(QStringLiteral("firstSubscriptionName")).toString(), QStringLiteral("Feed"));
+        QCOMPARE(counts.value(QStringLiteral("firstSubscriptionUrl")).toString(),
+                 QStringLiteral("https://feed.example.net/list"));
     }
 
     void removingSubscriptionRemovesOwnedServers(){
