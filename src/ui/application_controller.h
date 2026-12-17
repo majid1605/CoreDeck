@@ -351,6 +351,7 @@ public:
     QVariantMap getSettingsFromUi() const;
     void setSettingFromUi(const QString& key, const QVariant& value);
     Q_INVOKABLE void setAppearancePreferenceFromUi(const QString& key, const QVariant& value);
+    Q_INVOKABLE void setAppearancePreferencesFromUi(const QVariantMap& values);
     void applyThemeFromUi();
     void exportThemeTokensFromUi(const QUrl& fileUrl, const QString& json);
     void importThemeFromUi(const QUrl& fileUrl);

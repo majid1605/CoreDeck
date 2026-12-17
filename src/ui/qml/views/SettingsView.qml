@@ -129,9 +129,11 @@ ColumnLayout {
                 fileReader.setValue(i[0], view.draft[i[0]])
             }
         }
-        coreDeck.setAppearancePreferenceFromUi("followSystem", draft.followSystem === "1")
-        coreDeck.setAppearancePreferenceFromUi("toolbarVisible", draft.toolbarVisible === "1")
-        coreDeck.setAppearancePreferenceFromUi("toolbarStyle", draft.toolbarStyle)
+        coreDeck.setAppearancePreferencesFromUi({
+            followSystem: draft.followSystem === "1",
+            toolbarVisible: draft.toolbarVisible === "1",
+            toolbarStyle: draft.toolbarStyle
+        })
         // Apply theme preset if changed
         if (draft.followSystem === "1") {
             Theme.dark = !coreDeck.systemPrefersLight
