@@ -21,6 +21,7 @@ CoreDeck/
 │   ├── ui/
 │   │   ├── application_controller.cpp/.h
 │   │   ├── application_controller_backup.cpp
+│   │   ├── application_controller_view_state.cpp
 │   │   ├── application_controller_preferences.cpp
 │   │   ├── application_controller_profiles.cpp
 │   │   ├── application_controller_models.cpp
