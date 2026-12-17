@@ -92,10 +92,15 @@ private:
             if (!(apiUrl.startsWith(QStringLiteral("https://")) || apiUrl.startsWith(QStringLiteral("http://")))
                 || apiUrl.contains(QLatin1Char(' ')))
                 settings.setValue(QStringLiteral("deck/apiUrl"), QStringLiteral("https://ipinfo.io/json?token={key}"));
-            const QString toolbarStyle = settings.value(QStringLiteral("deck/toolbarStyle"), QStringLiteral("iconAndText")).toString();
+            QString toolbarStyle = settings.value(QStringLiteral("deck/toolbarStyle"), QStringLiteral("iconOnly")).toString();
+            if (toolbarStyle == QStringLiteral("0")) toolbarStyle = QStringLiteral("iconOnly");
+            else if (toolbarStyle == QStringLiteral("1")) toolbarStyle = QStringLiteral("textOnly");
+            else if (toolbarStyle == QStringLiteral("2") || toolbarStyle == QStringLiteral("3"))
+                toolbarStyle = QStringLiteral("iconAndText");
             if (toolbarStyle != QStringLiteral("iconOnly") && toolbarStyle != QStringLiteral("textOnly")
                 && toolbarStyle != QStringLiteral("iconAndText"))
-                settings.setValue(QStringLiteral("deck/toolbarStyle"), QStringLiteral("iconAndText"));
+                toolbarStyle = QStringLiteral("iconOnly");
+            settings.setValue(QStringLiteral("deck/toolbarStyle"), toolbarStyle);
         }
         if (version < currentVersion)
             settings.setValue(QStringLiteral("deck/settingsVersion"), currentVersion);

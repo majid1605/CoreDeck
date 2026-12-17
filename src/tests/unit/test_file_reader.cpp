@@ -46,7 +46,7 @@ private slots:
             QCOMPARE(reader.value(QStringLiteral("apiUrl"), QString()),
                      QStringLiteral("https://ipinfo.io/json?token={key}"));
             QCOMPARE(reader.value(QStringLiteral("toolbarStyle"), QString()),
-                     QStringLiteral("iconAndText"));
+                     QStringLiteral("iconOnly"));
             migrated.setValue(QStringLiteral("deck/settingsVersion"), 9);
             migrated.sync();
         }
