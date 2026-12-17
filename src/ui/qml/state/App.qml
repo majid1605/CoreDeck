@@ -312,17 +312,12 @@ QtObject {
     }
     function testAllLatency() { coreDeck.testAllServerLatenciesFromUi(activeProfileKey()) }
     function deleteServer(profId, id) {
-        const servers = profilesData[profId].servers
-        const users = instancesData.filter(i => i.activeServerId === id).map(i => i.name)
-        const chains = servers.filter(s => s.hops.indexOf(id) >= 0).map(s => s.name)
-        if (users.length || chains.length) {
-            let why = "This server cannot be deleted yet."
-            if (users.length) why += "\nSelected by instances: " + users.join(", ") + ". Choose another server for them first."
-            if (chains.length) why += "\nHop of chains: " + chains.join(", ") + ". Edit or delete those chains first."
-            infoRequested("Delete Server", why)
+        const impact = coreDeck.serverDeletionImpactFromUi(profId, id)
+        if (!impact.allowed) {
+            infoRequested("Delete Server", impact.message || "This server cannot be deleted yet.")
             return
         }
-        confirmRequested("Delete Server", "Delete " + servers.find(s => s.id === id).name + "?", () => coreDeck.removeServerFromUi(profId, id))
+        confirmRequested("Delete Server", "Delete " + (impact.serverName || "this server") + "?", () => coreDeck.removeServerFromUi(profId, id))
     }
     function saveChain(profId, name, hopIds, editingId) { return coreDeck.saveChainFromUi(profId, name, hopIds, editingId) }
 
