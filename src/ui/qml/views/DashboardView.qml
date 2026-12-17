@@ -96,7 +96,7 @@ ColumnLayout {
     GridLayout {
         id: grid
         Layout.fillWidth: true
-        columns: Math.max(1, Math.floor((grid.width + columnSpacing) / 312))
+        columns: Math.max(1, Math.min(4, Math.floor((grid.width + columnSpacing) / 312)))
         columnSpacing: 12
         rowSpacing: 12
         Repeater {
