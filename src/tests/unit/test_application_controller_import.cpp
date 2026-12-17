@@ -95,10 +95,7 @@ void ApplicationControllerImportTests::createsInstancesWithAutomaticPortsAndRetu
 
 void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActiveProfile() {
         coredeck::ApplicationController controller;
-        controller.addProfile();
-        const auto profiles = controller.profiles();
-        QVERIFY(!profiles.isEmpty());
-        const QString profileId = profiles.last().toMap().value(QStringLiteral("id")).toString();
+        const QString profileId = controller.createProfileFromUi(QStringLiteral("Shared profile"));
         QVERIFY(!profileId.isEmpty());
         controller.setActiveProfileId(profileId);
         const QString dnsJson = QStringLiteral(R"({"servers":["9.9.9.9"]})");
@@ -127,10 +124,7 @@ void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActive
 
 void ApplicationControllerImportTests::pinsAndReordersServersWithinTheirProfile() {
         coredeck::ApplicationController controller;
-        controller.addProfile();
-        const auto profiles = controller.profiles();
-        QVERIFY(!profiles.isEmpty());
-        const QString profileId = profiles.last().toMap().value(QStringLiteral("id")).toString();
+        const QString profileId = controller.createProfileFromUi(QStringLiteral("Pin test profile"));
         QVERIFY(!profileId.isEmpty());
 
         controller.addServerFromUi(profileId, QStringLiteral("vless"), QStringLiteral("First"),
