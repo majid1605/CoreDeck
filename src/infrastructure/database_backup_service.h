@@ -13,6 +13,10 @@ public:
                                const QString& destination,
                                QString* error = nullptr);
     static bool verifySnapshot(const QString& path, QString* error = nullptr);
+    static bool createCompanionFiles(const QString& databaseBackupPath, const QString& dataDirectory,
+                                     const QString& settingsFilePath, QString* error = nullptr);
+    static bool restoreCompanionFiles(const QString& databaseBackupPath, const QString& dataDirectory,
+                                      const QString& settingsFilePath, QString* error = nullptr);
 };
 
 } // namespace coredeck
