@@ -128,7 +128,7 @@ The registry is descriptive metadata, not a substitute for runtime validation. C
 ## M7 — General stability and maintainability
 - [x] Keep Linux/Windows CI and Portable workflow definitions available for future manual dispatch; automatic push/pull-request triggers remain disabled.
 - [x] Split Instance, Profile, Server, backup UI, view-state properties, settings, preferences, model, logs, traffic, and Core Manager controller responsibilities into dedicated translation units.
-- [x] Remove unused placeholder/no-op QML facade methods, move default Profile target resolution and Profile/initial Subscription creation into C++, and consolidate duplicate Instance settings persistence behind one atomic API.
+- [x] Remove unused placeholder/no-op QML facade methods and legacy invokable exposure while retaining C++ APIs; move default Profile target resolution and Profile/initial Subscription creation into C++, and consolidate duplicate Instance settings persistence behind one atomic API.
 - [x] Batch per-Server test results, per-Subscription Server counts, and Instance Profile/Server view data instead of repeated full-list reads.
 - [x] Validate backup companion manifests strictly before restoring files; reject unknown, duplicate, non-string, missing, symlink, or wrong-type entries.
 - [x] Add regression coverage for malformed backup manifests, default Profile target resolution, Profile detachment, atomic Profile/Subscription creation, atomic Instance settings, Follow System persistence, and custom core path metadata; tests are authored but not executed.
