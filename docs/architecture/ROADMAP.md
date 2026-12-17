@@ -95,12 +95,15 @@ The product roadmap is organized around independent runtime engines, protocol/tr
 - [x] Verify generated Xray protocol/transport JSON against pinned real Xray binaries on Linux and Windows (Xray 26.11.9; VLESS TLS/REALITY+Vision/XHTTP/WebSocket, VMess gRPC, Trojan, Shadowsocks, SOCKS and HTTP).
 - [x] Verify sing-box config generation against pinned sing-box 1.13.0 and 1.14.9 releases on Linux and Windows; expose remaining version-specific capability limits in the editor as a follow-up.
 - [x] Persist Tor bridge candidates, tested results, scan history and opaque future options; scanner supports transport/status filtering, multi-select, bounded async probes and cancellation. Connected status is gated by a successful SOCKS request to check.torproject.org with IsTor=true. Live bridge/bootstrap acceptance on the user's network remains a manual runtime check.
-- [x] Preserve Profile DNS and routing JSON (including unknown fields) in version-1 Profile archives; preserve complete per-Server settings and remap Profile-owned Chain/Dial-through IDs on import. Xray raw outbound round-trip is retained.\n- [x] Add full Xray/sing-box JSON import/export in the Instance Config Editor. Imported source text is preserved verbatim (including unknown future fields); selected-Core structural validation runs on import and save. This is a raw Instance config workflow, not an outbound-to-Profile-Server converter.\n- [x] Accept valid sing-box configs with optional inbounds/route sections and any existing route.final outbound/endpoint tag; reject malformed structures and dangling final tags.
+- [x] Preserve Profile DNS and routing JSON (including unknown fields) in version-1 Profile archives; preserve complete per-Server settings and remap Profile-owned Chain/Dial-through IDs on import. Xray raw outbound round-trip is retained.
+- [x] Add full Xray/sing-box JSON import/export in the Instance Config Editor. Imported source text is preserved verbatim (including unknown future fields); selected-Core structural validation runs on import and save. This is a raw Instance config workflow, not an outbound-to-Profile-Server converter.
+- [x] Accept valid sing-box configs with optional inbounds/route sections and any existing route.final outbound/endpoint tag; reject malformed structures and dangling final tags.
 - [ ] Add cross-core chain smoke tests with real Xray and sing-box binaries (bidirectional Xray → sing-box and sing-box → Xray SOCKS traffic test added; not executed by GitHub automation).
 
 ### Phase 2 — Expand sing-box protocol coverage
 - [x] Hysteria2, TUIC, AnyTLS, NaiveProxy, Shadowsocks and ShadowTLS config-builder coverage exists in the current codebase.
-- [x] Validate each generated Instance configuration with the exact selected Xray/sing-box executable before starting its listener; report the selected binary's validation output for version-specific rejection.\n- [ ] Expose per-protocol unsupported-version reasons in the server editor before save.
+- [x] Validate each generated Instance configuration with the exact selected Xray/sing-box executable before starting its listener; report the selected binary's validation output for version-specific rejection.
+- [ ] Expose per-protocol unsupported-version reasons in the server editor before save.
 - [ ] Complete protocol-specific share-link import/export fixtures and round-trip tests.
 - [ ] Add a capability-aware server editor so unsupported combinations are not offered.
 
