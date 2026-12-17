@@ -84,12 +84,12 @@ QVariantList ApplicationController::prepareInstancesModel() const {
 
     QHash<QUuid, QString> profileNames;
     QHash<QUuid, QVariantMap> serversById;
-    for (const Profile& profile : profiles) {
+    for (const Profile& profile : profiles)
         profileNames.insert(profile.id, profile.name);
-        const auto servers = profileRepository_->servers(profile.id);
-        for (const Server& server : servers)
-            serversById.insert(server.id, prepareServerMap(server));
-    }
+    // One joined query replaces a per-Profile server/test-summary query.
+    const auto allServers = profileRepository_->allServers();
+    for (const Server& server : allServers)
+        serversById.insert(server.id, prepareServerMap(server));
 
     for (const auto& instance : instances) {
         if (instance.coreType == CoreType::Tor) continue;

@@ -19,6 +19,7 @@ public:
     [[nodiscard]] int schemaVersion() const;
     [[nodiscard]] QList<Profile> profiles() const;
     [[nodiscard]] QList<Server> servers(const QUuid& profileId) const;
+    [[nodiscard]] QList<Server> allServers() const;
     [[nodiscard]] QList<Subscription> subscriptions(const QUuid& profileId) const;
     [[nodiscard]] QHash<QString, QVariantMap> profileStatistics() const;
     [[nodiscard]] QHash<QString, int> subscriptionServerCounts(const QUuid& profileId) const;

@@ -228,6 +228,53 @@ QList<ServerTestHistory> ProfileRepository::serverTestHistory(const QUuid& serve
     lastError_.clear();return result;
 }
 
+QList<Server> ProfileRepository::allServers() const {
+    QList<Server> result;
+    if (!database_.isOpen()) { lastError_ = QStringLiteral("An open database is required."); return result; }
+    QSqlQuery query(database_);
+    query.prepare(QStringLiteral(
+        "SELECT s.id,s.profile_id,s.subscription_id,s.name,s.protocol,s.address,s.port,"
+        "s.settings_json,s.enabled,s.sort_order,s.is_pinned,s.pinned_order,"
+        "COALESCE(t.tcp_result,'—'),COALESCE(t.tcp_metric,-1),"
+        "COALESCE(t.real_result,'—'),COALESCE(t.real_metric,-1),"
+        "COALESCE(t.speed_result,'—'),COALESCE(t.speed_metric,-1),"
+        "COALESCE(t.last_tested_at,''),COALESCE(t.tcp_status,''),"
+        "COALESCE(t.real_status,''),COALESCE(t.speed_status,'') "
+        "FROM servers s LEFT JOIN ("
+        " SELECT server_id,"
+        " MAX(CASE WHEN mode='tcp' THEN result END) AS tcp_result,"
+        " MAX(CASE WHEN mode='tcp' THEN metric END) AS tcp_metric,"
+        " MAX(CASE WHEN mode='tcp' THEN status END) AS tcp_status,"
+        " MAX(CASE WHEN mode='real' THEN result END) AS real_result,"
+        " MAX(CASE WHEN mode='real' THEN metric END) AS real_metric,"
+        " MAX(CASE WHEN mode='real' THEN status END) AS real_status,"
+        " MAX(CASE WHEN mode='speed' THEN result END) AS speed_result,"
+        " MAX(CASE WHEN mode='speed' THEN metric END) AS speed_metric,"
+        " MAX(CASE WHEN mode='speed' THEN status END) AS speed_status,"
+        " MAX(tested_at_utc) AS last_tested_at"
+        " FROM server_test_results GROUP BY server_id"
+        ") t ON t.server_id=s.id "
+        "ORDER BY s.profile_id,s.is_pinned DESC,s.pinned_order,s.sort_order,s.name COLLATE NOCASE"));
+    if (!query.exec()) { lastError_ = query.lastError().text(); return result; }
+    while (query.next()) {
+        Server server;
+        server.id=QUuid(query.value(0).toString()); server.profileId=QUuid(query.value(1).toString());
+        server.subscriptionId=QUuid(query.value(2).toString()); server.name=query.value(3).toString();
+        server.protocol=query.value(4).toString(); server.address=query.value(5).toString();
+        server.port=static_cast<quint16>(query.value(6).toUInt()); server.settingsJson=query.value(7).toString();
+        server.enabled=query.value(8).toBool(); server.sortOrder=query.value(9).toInt();
+        server.pinned=query.value(10).toBool(); server.pinnedOrder=query.value(11).toInt();
+        server.tcpTestResult=query.value(12).toString(); server.tcpLatencyMs=query.value(13).toLongLong();
+        server.realTestResult=query.value(14).toString(); server.realLatencyMs=query.value(15).toLongLong();
+        server.speedTestResult=query.value(16).toString(); server.downloadSpeedMbps=query.value(17).toDouble();
+        server.lastTestedAtUtc=query.value(18).toString(); server.tcpTestStatus=query.value(19).toString();
+        server.realTestStatus=query.value(20).toString(); server.speedTestStatus=query.value(21).toString();
+        result.append(server);
+    }
+    lastError_.clear();
+    return result;
+}
+
 QList<Subscription> ProfileRepository::subscriptions(const QUuid& profileId)const{
     QList<Subscription> result;QSqlQuery q(database_);q.prepare(QStringLiteral("SELECT id,profile_id,name,url,enabled,update_interval_minutes,last_updated_utc FROM subscriptions WHERE profile_id=:profile ORDER BY name COLLATE NOCASE"));
     q.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));if(!q.exec()){lastError_=q.lastError().text();return result;}

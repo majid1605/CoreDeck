@@ -474,6 +474,16 @@ private slots:
         QVERIFY(saved!=entries.cend());QCOMPARE(saved->protocol,QStringLiteral("chain"));QCOMPARE(QJsonDocument::fromJson(saved->settingsJson.toUtf8()).object().value(QStringLiteral("serverIds")).toArray().size(),2);
     }
 
+    void loadsServersAcrossProfilesInOneCollection(){
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("all-servers.sqlite")));QVERIFY(repository.isOpen());
+        Profile first;first.name=QStringLiteral("First profile");QVERIFY(repository.saveProfile(first));
+        Profile second;second.name=QStringLiteral("Second profile");QVERIFY(repository.saveProfile(second));
+        Server a;a.profileId=first.id;a.name=QStringLiteral("A");a.protocol=QStringLiteral("vless");a.address=QStringLiteral("a.example.net");a.port=443;QVERIFY(repository.saveServer(a));
+        Server b;b.profileId=second.id;b.name=QStringLiteral("B");b.protocol=QStringLiteral("trojan");b.address=QStringLiteral("b.example.net");b.port=443;QVERIFY(repository.saveServer(b));
+        const auto all=repository.allServers();QCOMPARE(all.size(),2);
+        QCOMPARE(all.at(0).profileId,first.id);QCOMPARE(all.at(1).profileId,second.id);
+    }
+
     void persistsPinnedServersAndTheirOrder(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("pinned.sqlite"));
         QUuid profileId,firstId,secondId;
