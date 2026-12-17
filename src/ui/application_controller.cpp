@@ -6482,11 +6482,30 @@ void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fi
 #ifndef Q_OS_WIN
     if (!binary.isExecutable()) { emit operationCompleted(false, QStringLiteral("Selected file is not executable")); return; }
 #endif
-    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath")
-        : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/torPath");
-    settings_->setValue(key, binary.absoluteFilePath());
+    const QString canonicalPath = binary.canonicalFilePath();
+    if (canonicalPath.isEmpty()) { emit operationCompleted(false, QStringLiteral("Cannot resolve the selected core file path")); return; }
+    const QString otherCoreKey = coreType == 0 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/xrayPath");
+    const QString otherPath = QFileInfo(settings_->value(otherCoreKey).toString()).canonicalFilePath();
+    if (!otherPath.isEmpty() && otherPath == canonicalPath) {
+        emit operationCompleted(false, QStringLiteral("Xray and sing-box cannot use the same executable file"));
+        return;
+    }
+    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    settings_->setValue(key, canonicalPath);
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Core binary path saved"));
+    emitUiDataChanged();
+}
+
+void ApplicationController::clearCustomCorePathFromUi(int coreType) {
+    if (coreType < 0 || coreType > 1) {
+        emit operationCompleted(false, QStringLiteral("Only Xray and sing-box support a custom executable path."));
+        return;
+    }
+    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    settings_->remove(key);
+    settings_->sync();
+    emit operationCompleted(true, QStringLiteral("Custom core path cleared; CoreDeck will use its managed path."));
     emitUiDataChanged();
 }
 
