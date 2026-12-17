@@ -1,5 +1,6 @@
 #include "ui/application_controller.h"
 #include "application/instance_actions.h"
+#include "application/profile_defaults.h"
 #include "application/ui_preferences.h"
 #include "application/instance_registry.h"
 #include "application/port_allocator.h"
