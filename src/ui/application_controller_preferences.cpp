@@ -57,7 +57,6 @@ void ApplicationController::setAppearancePreferenceFromUi(const QString& key, co
         return;
     }
     saveSettings();
-    emit operationCompleted(true, QStringLiteral("Appearance preference saved"));
     emitUiDataChanged();
 }
 
