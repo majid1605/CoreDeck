@@ -192,6 +192,8 @@ void ApplicationControllerImportTests::managesCustomCorePathsWithoutAliasingExec
         QVERIFY(operationSpy.last().at(0).toBool());
         QVERIFY(controller.getCoreStatus().value(QStringLiteral("xrayPath")).toString()
                 != QFileInfo(executablePath).canonicalFilePath());
+        QVERIFY(controller.getCoreStatus().value(QStringLiteral("xrayVersion")).toString()
+                != QStringLiteral("Custom"));
         if (hadEnvironmentOverride)
             qputenv("COREDECK_XRAY_PATH", previousEnvironmentOverride);
         else
