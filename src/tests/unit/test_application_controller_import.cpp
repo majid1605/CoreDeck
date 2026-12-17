@@ -132,6 +132,14 @@ void ApplicationControllerImportTests::editsAndDeletesInstancesWithoutLeavingSta
         QVERIFY(!operationSpy.last().at(0).toBool());
         QCOMPARE(controller.getInstanceDetailsFromUi(firstId).value(QStringLiteral("name")).toString(),
                  QStringLiteral("CRUD first"));
+        bool foundFirstInRegistry = false;
+        for (const QVariant& value : controller.instances()) {
+            const QVariantMap current = value.toMap();
+            if (current.value(QStringLiteral("id")).toString() != firstId) continue;
+            foundFirstInRegistry = true;
+            QCOMPARE(current.value(QStringLiteral("name")).toString(), QStringLiteral("CRUD first"));
+        }
+        QVERIFY(foundFirstInRegistry);
 
         controller.saveInstanceSettingsAndServerFromUi(firstId, QStringLiteral("CRUD renamed"),
             QString(), QStringLiteral("singbox"),
