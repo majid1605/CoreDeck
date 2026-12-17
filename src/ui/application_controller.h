@@ -242,6 +242,8 @@ public:
     Q_INVOKABLE QString testProgressFromUi() const;
     int serverCountFromUi(const QString& profileId) const;
     Q_INVOKABLE void setFavoriteFromUi(const QString& profileId, const QString& serverId, bool favorite);
+    Q_INVOKABLE void setServerPinnedFromUi(const QString& profileId, const QString& serverId, bool pinned);
+    Q_INVOKABLE void reorderPinnedServersFromUi(const QString& profileId, const QStringList& orderedServerIds);
     Q_INVOKABLE void testServerLatency(const QString& profileId, const QString& serverId);
     void testServerTunnel(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void testServerTunnelFromUi(const QString& profileId, const QString& serverId);

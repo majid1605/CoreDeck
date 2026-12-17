@@ -93,7 +93,7 @@ QtObject {
                 tcpStatus: s.tcpTestStatus, realStatus: s.realTestStatus, speedStatus: s.speedTestStatus,
                 lastTested: s.lastTestedLabel,
                 net: s.protocol === "chain" ? s.serverIds.length + " hops" : s.transportSecurity,
-                hops: s.serverIds, favorite: s.pinned,
+                hops: s.serverIds, pinned: s.pinned, favorite: s.pinned,
                 subId: String(s.subscriptionId || "").replace(/^[{0-]*}?$/, ""),
                 result: s.lastResult, ping: s.latency, enabled: s.enabled, status: s.testStatus
             }

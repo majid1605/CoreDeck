@@ -3043,9 +3043,52 @@ int ApplicationController::serverCountFromUi(const QString& profileId) const {
 }
 
 void ApplicationController::setFavoriteFromUi(const QString& profileId, const QString& serverId, bool favorite) {
-    Q_UNUSED(profileId);
-    if (!profileRepository_->setFavorite(QUuid(serverId), favorite))
+    setServerPinnedFromUi(profileId, serverId, favorite);
+}
+
+void ApplicationController::setServerPinnedFromUi(const QString& profileId, const QString& serverId, bool pinned) {
+    const QUuid profileUuid(profileId);
+    const QUuid serverUuid(serverId);
+    if (profileUuid.isNull() || serverUuid.isNull()) {
+        emit operationCompleted(false, QStringLiteral("A valid Profile and Server are required to change pin state."));
+        return;
+    }
+    const auto servers = profileRepository_->servers(profileUuid);
+    const auto server = std::find_if(servers.cbegin(), servers.cend(),
+        [&](const Server& item) { return item.id == serverUuid; });
+    if (server == servers.cend()) {
+        emit operationCompleted(false, QStringLiteral("The Server does not belong to the selected Profile."));
+        return;
+    }
+    if (!profileRepository_->setServerPinned(serverUuid, pinned)) {
         emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
+    emit operationCompleted(true, pinned ? QStringLiteral("Server pinned") : QStringLiteral("Server unpinned"));
+    emitUiDataChanged();
+}
+
+void ApplicationController::reorderPinnedServersFromUi(const QString& profileId, const QStringList& orderedServerIds) {
+    const QUuid profileUuid(profileId);
+    if (profileUuid.isNull()) {
+        emit operationCompleted(false, QStringLiteral("A valid Profile is required to reorder pinned Servers."));
+        return;
+    }
+    QList<QUuid> orderedIds;
+    orderedIds.reserve(orderedServerIds.size());
+    for (const QString& value : orderedServerIds) {
+        const QUuid id(value);
+        if (id.isNull()) {
+            emit operationCompleted(false, QStringLiteral("Pinned order contains an invalid Server ID."));
+            return;
+        }
+        orderedIds.append(id);
+    }
+    if (!profileRepository_->reorderPinnedServers(profileUuid, orderedIds)) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Pinned Server order saved"));
     emitUiDataChanged();
 }
 

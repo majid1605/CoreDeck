@@ -35,6 +35,25 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: mouse => { if (mouse.button === Qt.RightButton) row.openMenu(); else App.selectServer(control.profileKey, row.modelData.id) }
             }
+            DragHandler { id: pinDrag; enabled: row.modelData.pinned; target: null }
+            Drag.active: pinDrag.active
+            Drag.keys: ["coredeck-pinned-server"]
+            Drag.source: row
+            DropArea {
+                anchors.fill: parent
+                keys: ["coredeck-pinned-server"]
+                onDropped: function(drop) {
+                    const source = drop.source && drop.source.modelData
+                    if (!source || !source.pinned || !row.modelData.pinned || source.id === row.modelData.id) return
+                    const ids = control.serversList.filter(s => s.pinned).map(s => s.id)
+                    const from = ids.indexOf(source.id)
+                    const to = ids.indexOf(row.modelData.id)
+                    if (from < 0 || to < 0) return
+                    ids.splice(to, 0, ids.splice(from, 1)[0])
+                    coreDeck.reorderPinnedServersFromUi(control.profileKey, ids)
+                    App.revision++
+                }
+            }
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12
@@ -45,7 +64,7 @@ Item {
                 Text { text: row.modelData.hops.length ? row.modelData.net : row.modelData.addr; color: Theme.textMuted; Layout.preferredWidth: 190; elide: Text.ElideRight }
                 Text { text: row.modelData.ping >= 0 ? row.modelData.ping + " ms" : (row.modelData.status === "Not tested" ? "—" : "Failed"); color: row.modelData.ping >= 0 ? App.pingColor(row.modelData.ping) : Theme.textDim; Layout.preferredWidth: 60 }
                 ActionButton { text: "Ping"; enabled: row.modelData.hops.length === 0; onClicked: App.testServer(control.profileKey, row.modelData.id, "tcp") }
-                ActionButton { text: row.modelData.favorite ? "★" : "☆"; onClicked: coreDeck.setFavoriteFromUi(control.profileKey, row.modelData.id, !row.modelData.favorite) }
+                ActionButton { text: row.modelData.pinned ? "★" : "☆"; tooltip: row.modelData.pinned ? "Unpin server" : "Pin server"; onClicked: coreDeck.setServerPinnedFromUi(control.profileKey, row.modelData.id, !row.modelData.pinned) }
                 ActionButton { text: "⋮"; onClicked: row.openMenu() }
             }
         }
@@ -62,6 +81,7 @@ Item {
         MenuItem { text: "Last Result"; onTriggered: App.infoRequested(control.current.name, control.current.result) }
         MenuItem { text: "Test History…"; onTriggered: { historyPopup.serverName = control.current.name; historyPopup.serverId = control.current.id; historyPopup.historyRows = coreDeck.serverTestHistoryFromUi(control.current.id, 100); historyPopup.open() } }
         MenuSeparator {}
+        MenuItem { text: control.current.pinned ? "Unpin" : "Pin"; onTriggered: coreDeck.setServerPinnedFromUi(control.profileKey, control.current.id, !control.current.pinned) }
         MenuItem { text: "Duplicate"; onTriggered: coreDeck.duplicateServerFromUi(control.profileKey, control.current.id) }
         MenuItem { text: "Copy"; onTriggered: coreDeck.copyServerToClipboardFromUi(control.profileKey, control.current.id) }
         MenuItem { text: control.current.enabled ? "Disable" : "Enable"; onTriggered: coreDeck.toggleServerEnabledFromUi(control.profileKey, control.current.id, !control.current.enabled) }

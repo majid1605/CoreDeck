@@ -503,6 +503,25 @@ private slots:
         QCOMPARE(repository.servers(profile.id).first().pinnedOrder,0);
     }
 
+    void rejectsPartialPinnedReorder(){
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-partial.sqlite")));QVERIFY(repository.isOpen());
+        Profile profile;profile.name=QStringLiteral("Pinned");QVERIFY(repository.saveProfile(profile));
+        Server first;first.profileId=profile.id;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;QVERIFY(repository.saveServer(first));
+        Server second;second.profileId=profile.id;second.name=QStringLiteral("Second");second.protocol=QStringLiteral("vless");second.address=QStringLiteral("second.example.net");second.port=443;QVERIFY(repository.saveServer(second));
+        QVERIFY(repository.setServerPinned(first.id,true));QVERIFY(repository.setServerPinned(second.id,true));
+        QVERIFY(!repository.reorderPinnedServers(profile.id,{first.id}));
+        const auto servers=repository.servers(profile.id);QVERIFY(servers.at(0).pinned);QVERIFY(servers.at(1).pinned);
+    }
+
+    void pinningSubscriptionServerPreservesSubscriptionOwnership(){
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-subscription-owner.sqlite")));QVERIFY(repository.isOpen());
+        Profile profile;profile.name=QStringLiteral("Subscription");QVERIFY(repository.saveProfile(profile));
+        Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Feed");subscription.url=QStringLiteral("https://feed.example.net/list");QVERIFY(repository.saveSubscription(subscription));
+        Server server;server.profileId=profile.id;server.subscriptionId=subscription.id;server.name=QStringLiteral("Feed node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;QVERIFY(repository.saveServer(server));
+        QVERIFY(repository.setFavorite(server.id,true));
+        const auto servers=repository.servers(profile.id);QCOMPARE(servers.size(),1);QVERIFY(servers.first().pinned);QCOMPARE(servers.first().subscriptionId,subscription.id);
+    }
+
     void subscriptionRefreshPreservesPinForStableServerIds(){
         QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-subscription.sqlite")));QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Subscription profile");QVERIFY(repository.saveProfile(profile));

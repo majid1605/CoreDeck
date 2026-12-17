@@ -169,10 +169,9 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
 
 // A favorite is moved out of its subscription, so a refresh never replaces or removes it.
 bool ProfileRepository::setFavorite(const QUuid& serverId,bool favorite){
-    QSqlQuery q(database_);
-    q.prepare(favorite?QStringLiteral("UPDATE servers SET is_pinned=1,subscription_id=NULL WHERE id=:id"):QStringLiteral("UPDATE servers SET is_pinned=0 WHERE id=:id"));
-    q.bindValue(QStringLiteral(":id"),serverId.toString(QUuid::WithoutBraces));
-    if(!q.exec()){lastError_=q.lastError().text();return false;}return q.numRowsAffected()>0;
+    // Favorites are represented by the persisted pin state. Pinning must not
+    // detach a subscription-owned server from its subscription.
+    return setServerPinned(serverId, favorite);
 }
 bool ProfileRepository::saveServerTestResult(const QUuid& serverId,const QString& mode,bool success,const QString& result,double metric){
     const QString normalizedMode=mode.trimmed().toLower();
@@ -730,12 +729,22 @@ bool ProfileRepository::setServerPinned(const QUuid& id,bool pinned){
 bool ProfileRepository::reorderPinnedServers(const QUuid& profileId,const QList<QUuid>& orderedServerIds){
     if(profileId.isNull()){lastError_=QStringLiteral("Profile ID is invalid.");return false;}
     if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
+    QSet<QUuid> pinnedIds;
+    QSqlQuery current(database_);
+    current.prepare(QStringLiteral("SELECT id FROM servers WHERE profile_id=:profile AND is_pinned=1"));
+    current.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
+    if(!current.exec()){lastError_=current.lastError().text();database_.rollback();return false;}
+    while(current.next()) pinnedIds.insert(QUuid(current.value(0).toString()));
+    if(orderedServerIds.size()!=pinnedIds.size()){
+        lastError_=QStringLiteral("Pinned reorder must include every pinned Server in the selected Profile exactly once.");
+        database_.rollback();return false;
+    }
     QSet<QUuid> uniqueIds;
     QSqlQuery update(database_);
     update.prepare(QStringLiteral("UPDATE servers SET pinned_order=:order,updated_at=CURRENT_TIMESTAMP WHERE id=:id AND profile_id=:profile AND is_pinned=1"));
     for(qsizetype index=0;index<orderedServerIds.size();++index){
         const QUuid id=orderedServerIds.at(index);
-        if(id.isNull()||uniqueIds.contains(id)){lastError_=QStringLiteral("Pinned server order contains an invalid or duplicate ID.");database_.rollback();return false;}
+        if(id.isNull()||uniqueIds.contains(id)||!pinnedIds.contains(id)){lastError_=QStringLiteral("Pinned order must contain only unique pinned Server IDs from the selected Profile.");database_.rollback();return false;}
         uniqueIds.insert(id);
         update.bindValue(QStringLiteral(":order"),static_cast<int>(index));
         update.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
