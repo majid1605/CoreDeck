@@ -163,6 +163,8 @@ void ApplicationControllerImportTests::managesCustomCorePathsWithoutAliasingExec
         QVERIFY(operationSpy.last().at(0).toBool());
         QCOMPARE(controller.getCoreStatus().value(QStringLiteral("xrayPath")).toString(),
                  QFileInfo(executablePath).canonicalFilePath());
+        QCOMPARE(controller.getCoreStatus().value(QStringLiteral("xrayVersion")).toString(),
+                 QStringLiteral("Custom"));
 
         controller.setCustomCorePathFromUi(1, selected);
         QVERIFY(!operationSpy.last().at(0).toBool());
