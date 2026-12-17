@@ -1,5 +1,6 @@
 #include "ui/application_controller.h"
 #include "application/instance_actions.h"
+#include "application/ui_preferences.h"
 #include "application/instance_registry.h"
 #include "application/port_allocator.h"
 #include "application/instance_dependency_graph.h"
@@ -672,11 +673,12 @@ void ApplicationController::setToolbarStyle(int style) {
 }
 
 void ApplicationController::loadSettings() {
-    themeMode_ = settings_->value("ui/themeMode", 0).toInt();
-    toolbarVisible_ = settings_->value("ui/toolbarVisible", true).toBool();
-    toolbarStyle_ = settings_->value("ui/toolbarStyle", 0).toInt();
-    activeProfileId_ = settings_->value("activeProfileId", "").toString();
-    focusedInstanceId_ = settings_->value("focusedInstanceId", "").toString();
+    const UiPreferences preferences = UiPreferences::load(*settings_);
+    themeMode_ = preferences.themeMode;
+    toolbarVisible_ = preferences.toolbarVisible;
+    toolbarStyle_ = preferences.toolbarStyle;
+    activeProfileId_ = preferences.activeProfileId;
+    focusedInstanceId_ = preferences.focusedInstanceId;
 
     const auto availableProfiles = profileRepository_->profiles();
     const bool activeProfileExists = std::any_of(availableProfiles.cbegin(), availableProfiles.cend(),
@@ -692,12 +694,13 @@ void ApplicationController::loadSettings() {
 }
 
 void ApplicationController::saveSettings() {
-    settings_->setValue("ui/themeMode", themeMode_);
-    settings_->setValue("ui/toolbarVisible", toolbarVisible_);
-    settings_->setValue("ui/toolbarStyle", toolbarStyle_);
-    settings_->setValue("activeProfileId", activeProfileId_);
-    settings_->setValue("focusedInstanceId", focusedInstanceId_);
-    settings_->sync();
+    UiPreferences preferences;
+    preferences.themeMode = themeMode_;
+    preferences.toolbarVisible = toolbarVisible_;
+    preferences.toolbarStyle = toolbarStyle_;
+    preferences.activeProfileId = activeProfileId_;
+    preferences.focusedInstanceId = focusedInstanceId_;
+    preferences.save(*settings_);
 }
 
 void ApplicationController::emitUiDataChanged() {
