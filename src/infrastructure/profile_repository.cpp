@@ -169,6 +169,36 @@ QList<Subscription> ProfileRepository::subscriptions(const QUuid& profileId)cons
     q.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));if(!q.exec()){lastError_=q.lastError().text();return result;}
     while(q.next()){Subscription x;x.id=QUuid(q.value(0).toString());x.profileId=QUuid(q.value(1).toString());x.name=q.value(2).toString();x.url=q.value(3).toString();x.enabled=q.value(4).toBool();x.updateIntervalMinutes=q.value(5).toInt();x.lastUpdatedUtc=q.value(6).toString();result.append(x);}return result;
 }
+QHash<QString, QVariantMap> ProfileRepository::profileStatistics() const {
+    QHash<QString, QVariantMap> result;
+    if (!database_.isOpen())
+        return result;
+
+    QSqlQuery query(database_);
+    const QString sql = QStringLiteral(
+        "SELECT p.id,"
+        "(SELECT COUNT(*) FROM servers s WHERE s.profile_id=p.id),"
+        "(SELECT COUNT(*) FROM subscriptions sub WHERE sub.profile_id=p.id),"
+        "(SELECT COUNT(*) FROM servers s WHERE s.profile_id=p.id AND s.subscription_id IS NULL),"
+        "(SELECT COUNT(*) FROM servers s WHERE s.profile_id=p.id AND s.subscription_id IS NOT NULL) "
+        "FROM profiles p");
+    if (!query.exec(sql)) {
+        lastError_ = query.lastError().text();
+        return result;
+    }
+
+    while (query.next()) {
+        QVariantMap counts;
+        counts.insert(QStringLiteral("serverCount"), query.value(1).toInt());
+        counts.insert(QStringLiteral("subscriptionCount"), query.value(2).toInt());
+        counts.insert(QStringLiteral("manualServersCount"), query.value(3).toInt());
+        counts.insert(QStringLiteral("subscriptionServersCount"), query.value(4).toInt());
+        result.insert(query.value(0).toString(), counts);
+    }
+    lastError_.clear();
+    return result;
+}
+
 bool ProfileRepository::saveProfile(const Profile& x){
     if(!database_.isOpen()||x.id.isNull()||x.name.trimmed().isEmpty()){lastError_=QStringLiteral("Profile requires a valid ID and non-empty name.");return false;}
     QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO profiles(id,name,dns_json,routing_rules_json) VALUES(:id,:name,:dns,:routing) ON CONFLICT(id) DO UPDATE SET name=excluded.name,dns_json=excluded.dns_json,routing_rules_json=excluded.routing_rules_json,updated_at=CURRENT_TIMESTAMP"));
