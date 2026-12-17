@@ -112,9 +112,9 @@ void ApplicationController::addInstanceFromUi() {
 
 QString ApplicationController::createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
     qInfo().noquote() << QStringLiteral("[InstanceCreate] request name='%1' core='%2' socks=%3 http=%4 profile=%5 serverSelected=%6")
-        .arg(name.trimmed(), coreType, QString::number(socksPort), QString::number(httpPort),
-             profileId.isEmpty() ? QStringLiteral("<none>") : profileId,
-             serverId.isEmpty() ? QStringLiteral("no") : QStringLiteral("yes"));
+        .arg(name.trimmed()).arg(coreType).arg(socksPort).arg(httpPort)
+        .arg(profileId.isEmpty() ? QStringLiteral("<none>") : profileId)
+        .arg(serverId.isEmpty() ? QStringLiteral("no") : QStringLiteral("yes"));
 
     bool receivedResult = false;
     bool operationSucceeded = false;
