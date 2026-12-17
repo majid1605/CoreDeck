@@ -16,6 +16,12 @@ Portable data:
   data/backups/
   licenses/
 
+Backup files contain a consistent SQLite snapshot plus a companion
+<backup-name>.sqlite.files/ directory with application preferences, Instance
+configuration/log directories, Tor service data, and application logs. Keep the
+SQLite file and its companion directory together when moving a backup. Older
+SQLite-only backups remain restorable.
+
 Build from source:
   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
   cmake --build build --parallel
