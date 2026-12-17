@@ -336,7 +336,7 @@ QtObject {
         selectedProfileManageId = id
         openProfileId = id
     }
-    function manualTarget(id) { return id || getActiveInstance().profileId || getProfileKeys()[0] || createProfile("My Servers") }
+    function manualTarget(id) { return coreDeck.manualProfileTargetFromUi(id || "") }
     function importText(text, profId) {
         const source = String(text || "").trim()
         if (!source) { infoRequested("Import", "Nothing to import."); return }
