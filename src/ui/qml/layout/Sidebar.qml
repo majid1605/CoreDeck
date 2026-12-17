@@ -7,7 +7,9 @@ Rectangle {
     id: root
     property bool collapsed: false
     property bool torExpanded: true
+    property bool workspaceExpanded: true
     function isTorRoute(key) { return ["tor", "tor-scanner", "tor-settings", "tor-transports", "tor-logs"].indexOf(key) >= 0 }
+    function isWorkspaceRoute(key) { return key === "instances" || key === "profiles" }
     color: Theme.bgSurface
 
     component Section: Text {
@@ -23,11 +25,12 @@ Rectangle {
     component SubNav: Rectangle {
         property string key
         property string label
+        property string group: "tor"
         Layout.fillWidth: true
         Layout.leftMargin: 18
         implicitHeight: 29
         radius: 6
-        visible: !root.collapsed && root.torExpanded
+        visible: !root.collapsed && (group === "workspace" ? root.workspaceExpanded : root.torExpanded)
         color: App.activeView === key ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
         Text {
             anchors.left: parent.left
@@ -48,14 +51,14 @@ Rectangle {
         Layout.fillWidth: true
         implicitHeight: 34
         radius: 7
-        color: (App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView))) ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
+        color: (App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView)) || (key === "workspace" && root.isWorkspaceRoute(App.activeView))) ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
         Text {
             visible: !root.collapsed
             x: 12
             anchors.verticalCenter: parent.verticalCenter
             text: label
-            color: (App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView))) ? Theme.textMain : Theme.textMuted
-            font.bold: App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView))
+            color: (App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView)) || (key === "workspace" && root.isWorkspaceRoute(App.activeView))) ? Theme.textMain : Theme.textMuted
+            font.bold: App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView)) || (key === "workspace" && root.isWorkspaceRoute(App.activeView))
         }
         Text {
             visible: !root.collapsed
@@ -72,9 +75,8 @@ Rectangle {
             text: {
                 switch (key) {
                     case "dashboard": return "🏠"
-                    case "instances": return "📦"
+                    case "workspace": return "▦"
                     case "tor": return "🧅"
-                    case "profiles": return "👤"
                     case "cores": return "⚙"
                     case "logs": return "📜"
                     case "traffic": return "📊"
@@ -91,7 +93,11 @@ Rectangle {
             id: hover
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: { if (key === "tor") root.torExpanded = true; App.activeView = key }
+            onClicked: {
+                if (key === "tor") { root.torExpanded = !root.torExpanded; App.activeView = "tor" }
+                else if (key === "workspace") { root.workspaceExpanded = !root.workspaceExpanded; App.activeView = "instances" }
+                else App.activeView = key
+            }
         }
     }
 
@@ -109,14 +115,15 @@ Rectangle {
     
             Section { text: qsTr("WORKSPACE") }
             Nav { key: "dashboard"; label: qsTr("Dashboard") }
-            Nav { key: "instances"; label: qsTr("Instances"); badge: App.instancesData.length }
+            Nav { key: "workspace"; label: qsTr("Workspace"); badge: App.instancesData.length + " / " + App.getProfileKeys().length }
+            SubNav { key: "instances"; label: qsTr("Instances"); group: "workspace" }
+            SubNav { key: "profiles"; label: qsTr("Profiles"); group: "workspace" }
             Nav { key: "tor"; label: qsTr("Tor Service"); badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
             SubNav { key: "tor"; label: qsTr("Overview") }
             SubNav { key: "tor-scanner"; label: qsTr("Bridge Scanner") }
             SubNav { key: "tor-settings"; label: qsTr("Service Settings") }
             SubNav { key: "tor-transports"; label: qsTr("Core & Transports") }
             SubNav { key: "tor-logs"; label: qsTr("Tor Logs") }
-            Nav { key: "profiles"; label: qsTr("Profiles"); badge: App.getProfileKeys().length }
             Nav { key: "cores"; label: qsTr("Cores") }
     
             Section { text: qsTr("MONITOR") }
@@ -124,28 +131,8 @@ Rectangle {
             Nav { key: "traffic"; label: qsTr("Traffic Monitor") }
             Nav { key: "statistics"; label: qsTr("Statistics") }
     
-            Section { text: qsTr("QUICK STATUS") }
-            Repeater {
-                model: App.instancesData
-                delegate: Item {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    implicitHeight: 24
-                    visible: !root.collapsed
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { App.selectInstance(modelData.id); App.activeView = "instances" } }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        Text { text: modelData.running ? "●" : "○"; color: modelData.running ? Theme.success : Theme.textDim }
-                        Text { text: modelData.name; color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Text { text: ":" + modelData.socksPort; color: Theme.textDim; font.family: "monospace" }
-                    }
-                }
-            }
-    
-            Item { Layout.fillHeight: true }
-    
+            Item { implicitHeight: 8 }
+
             Nav { key: "config"; label: qsTr("Config Editor") }
             Nav { key: "settings"; label: qsTr("Settings") }
             Nav { key: "help"; label: qsTr("Help") }
