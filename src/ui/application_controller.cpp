@@ -4508,48 +4508,6 @@ bool ApplicationController::performRestore(const QString& filePath, QString* err
         return false;
     }
 
-    // Drop every object holding the old SQLite connection before atomically
-    // swapping files. The safety snapshot above remains available on disk.
-    coreProcessManager_.reset();
-    instanceRegistry_.reset();
-    instanceConfigDirectories_.clear();
-    profileRepository_.reset();
-    instanceRepository_.reset();
-    torServiceRepository_.reset();
-    db_.reset();
-
-    if (!QFile::rename(dbPath, rollbackPath)) {
-        QFile::remove(stagingPath);
-        if (error) *error = QStringLiteral("Cannot move the current database out of the way.");
-        return false;
-    }
-    if (!QFile::rename(stagingPath, dbPath)) {
-        const bool restoredOriginalFile = QFile::rename(rollbackPath, dbPath);
-        QFile::remove(stagingPath);
-        if (restoredOriginalFile) {
-            db_ = std::make_unique<DatabaseConnection>(dbPath);
-            if (db_->isOpen()) {
-                const QSqlDatabase sharedDatabase = db_->database();
-                instanceRepository_ = std::make_unique<InstanceRepository>(sharedDatabase);
-                profileRepository_ = std::make_unique<ProfileRepository>(sharedDatabase);
-                torServiceRepository_ = std::make_unique<TorServiceRepository>(sharedDatabase);
-                if (instanceRepository_->isOpen() && profileRepository_->isOpen() && torServiceRepository_->isOpen()) {
-                    instanceRegistry_ = std::make_unique<InstanceRegistry>();
-                    for (const Instance& instance : instanceRepository_->all()) {
-                        if (instance.coreType != CoreType::Tor)
-                            instanceRegistry_->add(instance);
-                    }
-                    if (const auto tor = torServiceRepository_->load())
-                        instanceRegistry_->add(torRuntimeAdapter(*tor));
-                    coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
-                }
-            }
-        }
-        if (error) *error = QStringLiteral("Cannot install the selected backup file; original database rollback %1.")
-            .arg(restoredOriginalFile ? QStringLiteral("succeeded") : QStringLiteral("failed"));
-        return false;
-    }
-
     const auto reopenDatabase = [this](QString* reopenError) {
         db_ = std::make_unique<DatabaseConnection>(
             QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("coredeck.db")));
@@ -4579,6 +4537,35 @@ bool ApplicationController::performRestore(const QString& filePath, QString* err
         coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
         return true;
     };
+
+    // Drop every object holding the old SQLite connection before atomically
+    // swapping files. The safety snapshot above remains available on disk.
+    coreProcessManager_.reset();
+    instanceRegistry_.reset();
+    instanceConfigDirectories_.clear();
+    profileRepository_.reset();
+    instanceRepository_.reset();
+    torServiceRepository_.reset();
+    db_.reset();
+
+    if (!QFile::rename(dbPath, rollbackPath)) {
+        QFile::remove(stagingPath);
+        QString reopenError;
+        const bool reopened = reopenDatabase(&reopenError);
+        if (error) *error = QStringLiteral("Cannot move the current database out of the way.%1")
+            .arg(reopened ? QString() : QStringLiteral(" Reopening the original database also failed: ") + reopenError);
+        return false;
+    }
+    if (!QFile::rename(stagingPath, dbPath)) {
+        const bool restoredOriginalFile = QFile::rename(rollbackPath, dbPath);
+        QFile::remove(stagingPath);
+        QString reopenError;
+        const bool reopenedOriginal = restoredOriginalFile && reopenDatabase(&reopenError);
+        if (error) *error = QStringLiteral("Cannot install the selected backup file; original database rollback %1%2.")
+            .arg(reopenedOriginal ? QStringLiteral("succeeded") : QStringLiteral("failed"),
+                 reopenError.isEmpty() ? QString() : QStringLiteral(": ") + reopenError);
+        return false;
+    }
 
     QString reopenError;
     if (!reopenDatabase(&reopenError)) {
