@@ -233,7 +233,7 @@ ColumnLayout {
                         enabled: modelData[0] !== "themePreset" || view.draft.followSystem !== "1"
                         Layout.preferredWidth: 300
                         model: view.optionsFor(modelData)
-                        textRole: { const opts = view.optionsFor(modelData); return opts.length > 0 && typeof opts[0] === "object" ? "label" : "" }
+                        textRole: { const opts = view.optionsFor(modelData); return opts.length > 0 && typeof opts[0] === "object" ? (opts[0].label ? "label" : "name") : "" }
                         currentIndex: {
                             const val = view.draft[modelData[0]]
                             const opts = view.optionsFor(modelData)
@@ -255,7 +255,7 @@ ColumnLayout {
                         contentItem: Text { text: parent.displayText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                         background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
                         delegate: ItemDelegate {
-                            required property string modelData
+                            required property var modelData
                             width: parent.width
                             text: typeof modelData === "object" ? (modelData.label || modelData.name) : modelData
                         }

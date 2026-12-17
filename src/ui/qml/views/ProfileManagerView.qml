@@ -177,19 +177,23 @@ ColumnLayout {
         // Manage subscription sources and refresh intervals for this profile.
             Repeater {
                 model: view.subs
-                delegate: RowLayout {
+                delegate: Flow {
                     id: sub
                     required property var modelData
-                    TextField { id: sname; Layout.preferredWidth: 130; text: sub.modelData.name }
-                    TextField { id: surl; Layout.fillWidth: true; text: sub.modelData.url }
-                    ComboBox { id: hours; Layout.preferredWidth: 90; model: [1, 6, 12, 24]; displayText: currentValue + "h"; currentIndex: Math.max(0, model.indexOf(sub.modelData.refreshInterval / 60)) }
-                    ActionButton { text: "Apply"; onClicked: { coreDeck.updateSubscriptionFromUi(view.pid, sub.modelData.id, sname.text, surl.text, hours.currentValue * 60); App.revision++ } }
-                    ActionButton { text: "↻"; variant: "primary"; onClicked: coreDeck.refreshSubscriptionFromUi(view.pid, sub.modelData.id) }
-                    ActionButton { text: "✕"; variant: "danger"; onClicked: App.confirmRequested("Subscription", "Remove this subscription?", () => coreDeck.removeSubscriptionFromUi(view.pid, sub.modelData.id)) }
+                    width: parent.width
+                    spacing: 8
+                    TextField { id: sname; width: 130; text: sub.modelData.name }
+                    TextField { id: surl; width: Math.max(110, parent.width - 420); text: sub.modelData.url }
+                    ComboBox { id: hours; width: 80; model: [1, 6, 12, 24]; displayText: currentValue + "h"; currentIndex: Math.max(0, model.indexOf(sub.modelData.refreshInterval / 60)) }
+                    ActionButton { width: 80; text: "Apply"; onClicked: { coreDeck.updateSubscriptionFromUi(view.pid, sub.modelData.id, sname.text, surl.text, hours.currentValue * 60); App.revision++ } }
+                    ActionButton { width: 45; text: "↻"; variant: "primary"; onClicked: coreDeck.refreshSubscriptionFromUi(view.pid, sub.modelData.id) }
+                    ActionButton { width: 45; text: "✕"; variant: "danger"; onClicked: App.confirmRequested("Subscription", "Remove this subscription?", () => coreDeck.removeSubscriptionFromUi(view.pid, sub.modelData.id)) }
                 }
             }
-            RowLayout {
-                TextField { id: newUrl; Layout.fillWidth: true; placeholderText: "New subscription URL" }
+            Flow {
+                width: parent.width
+                spacing: 8
+                TextField { id: newUrl; width: Math.min(300, parent.width); placeholderText: "New subscription URL" }
                 ActionButton { text: "+ Add Subscription"; onClicked: if (newUrl.text.trim()) { coreDeck.addSubscriptionFromUi(view.pid, "Subscription " + (view.subs.length + 1), newUrl.text.trim(), 360); newUrl.text = ""; App.revision++ } }
             }
         }
