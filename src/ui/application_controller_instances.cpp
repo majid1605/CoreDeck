@@ -288,20 +288,25 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
         return;
     }
     QStringList dependentNames;
-    for (const Profile& profile : profileRepository_->profiles()) {
-        for (const Server& server : profileRepository_->servers(profile.id)) {
-            QJsonParseError parseError;
-            const QJsonDocument settings = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
-            if (parseError.error == QJsonParseError::NoError && settings.isObject()
-                && QUuid(settings.object().value(QStringLiteral("coreDeckInstanceId")).toString()) == instanceId)
-                dependentNames.append(QStringLiteral("%1 (Profile: %2)").arg(server.name, profile.name));
-        }
+    const auto allServers = profileRepository_->allServers();
+    QHash<QUuid, QString> profileNames;
+    for (const Profile& profile : profileRepository_->profiles())
+        profileNames.insert(profile.id, profile.name);
+    QHash<QUuid, QList<Server>> serversByProfile;
+    for (const Server& server : allServers) {
+        serversByProfile[server.profileId].append(server);
+        QJsonParseError parseError;
+        const QJsonDocument settings = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
+        if (parseError.error == QJsonParseError::NoError && settings.isObject()
+            && QUuid(settings.object().value(QStringLiteral("coreDeckInstanceId")).toString()) == instanceId)
+            dependentNames.append(QStringLiteral("%1 (Profile: %2)")
+                .arg(server.name, profileNames.value(server.profileId)));
     }
     for (const Instance& candidate : instanceRepository_->all()) {
         if (candidate.id == instanceId || candidate.profileId.isNull() || candidate.serverId.isNull())
             continue;
         const auto dependencies = collectServerInstanceDependencies(
-            profileRepository_->servers(candidate.profileId), candidate);
+            serversByProfile.value(candidate.profileId), candidate);
         if (dependencies.instanceIds.contains(instanceId) && !dependentNames.contains(candidate.name))
             dependentNames.append(candidate.name);
     }
