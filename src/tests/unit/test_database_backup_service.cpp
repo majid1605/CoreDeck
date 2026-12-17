@@ -2,6 +2,7 @@
 #include "infrastructure/database_connection.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QDir>
 #include <QSqlQuery>
 #include <QTemporaryDir>
