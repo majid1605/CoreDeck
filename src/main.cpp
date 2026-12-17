@@ -46,6 +46,10 @@ int main(int argc, char* argv[]) {
 
     engine.rootContext()->setContextProperty("fileReader", &fileReader);
     engine.rootContext()->setContextProperty("languageManager", &languageManager);
+    // QML qsTr() bindings are not guaranteed to refresh just because a
+    // translator was installed. Re-evaluate them whenever the language changes.
+    QObject::connect(&languageManager, &LanguageManager::languageChanged,
+                     &engine, &QQmlApplicationEngine::retranslate);
     const QUrl url(QStringLiteral("qrc:/CoreDeck/ui/qml/Main.qml"));
     qInfo() << "Loading QML from:" << url;
     engine.load(url);
