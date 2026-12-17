@@ -81,6 +81,7 @@ ColumnLayout {
             fileReader.setDarkTheme(Theme.dark)
         }
         load()
+        App.revision++
     }
 
     onVisibleChanged: if (visible) load()
