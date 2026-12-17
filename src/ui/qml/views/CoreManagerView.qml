@@ -77,6 +77,7 @@ ColumnLayout {
                 ActionButton { text: "Install / Update"; variant: "primary"; onClicked: coreDeck.installCoreFromUi(modelData.type) }
                 ActionButton { text: "Manual download"; onClicked: Qt.openUrlExternally(modelData.releaseUrl) }
                 ActionButton { text: "Choose"; onClicked: { view.pick = modelData.type; binaryPicker.open() } }
+                ActionButton { text: "Use managed"; onClicked: coreDeck.clearCustomCorePathFromUi(modelData.type) }
             }
         }
     }
