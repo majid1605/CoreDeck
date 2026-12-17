@@ -95,9 +95,21 @@ foreach(_module Controls Templates)
     endif()
 endforeach()
 
+if(WIN32)
+    set(_templates_plugin_name "qtquicktemplates2plugin.dll")
+    if(CMAKE_INSTALL_CONFIG_NAME MATCHES "^[Dd]ebug$")
+        set(_templates_plugin_name "qtquicktemplates2plugind.dll")
+    endif()
+else()
+    set(_templates_plugin_name "libqtquicktemplates2plugin.so")
+endif()
 if(NOT EXISTS "${_qml_root}/QtQuick/Controls/qmldir"
    OR NOT EXISTS "${_qml_root}/QtQuick/Controls/${_controls_plugin_name}")
     message(FATAL_ERROR "QtQuick.Controls QML module/plugin is missing from the portable tree and the Qt installation source.")
+endif()
+if(NOT EXISTS "${_qml_root}/QtQuick/Templates/qmldir"
+   OR NOT EXISTS "${_qml_root}/QtQuick/Templates/${_templates_plugin_name}")
+    message(FATAL_ERROR "QtQuick.Templates QML module/plugin is missing from the portable tree and the Qt installation source.")
 endif()
 
 # Ensure the SQLite driver is present in the detected plugin directory.
