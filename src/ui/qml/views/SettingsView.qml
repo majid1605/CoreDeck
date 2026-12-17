@@ -81,8 +81,10 @@ ColumnLayout {
                     const firstOption = options.length ? options[0] : ""
                     const defaultValue = firstOption && typeof firstOption === "object" ? firstOption.name : firstOption
                     d[i[0]] = fileReader.value(i[0], defaultValue)
+                    if (i[0] === "language" && d[i[0]] === "system") d[i[0]] = "en"
                 } else {
                     d[i[0]] = fileReader.value(i[0], i[2])
+                    if (i[0] === "language" && d[i[0]] === "system") d[i[0]] = "en"
                 }
             }
         }
@@ -109,38 +111,44 @@ ColumnLayout {
         validationError = ""
     }
 
-    function validateDraft() {
-        const parallel = Number(draft.tcpParallel)
-        if (!Number.isInteger(parallel) || parallel < 1 || parallel > 256)
-            return "Parallel TCP tests must be an integer between 1 and 256."
-        const timeout = Number(draft.tcpTimeoutMs)
-        if (!Number.isInteger(timeout) || timeout < 250 || timeout > 60000)
-            return "TCP test timeout must be between 250 and 60000 milliseconds."
-        const ipInterval = Number(draft.ipCheckMinutes)
-        if (!Number.isInteger(ipInterval) || ipInterval < 1 || ipInterval > 1440)
-            return "Exit IP check interval must be between 1 and 1440 minutes."
-        const dns = String(draft.defaultDns || "").split(",").map(value => value.trim())
-        if (dns.length === 0 || dns.some(value => value.length === 0))
-            return "DNS for new instances must contain comma-separated, non-empty server entries."
-        const apiUrl = String(draft.apiUrl || "").trim()
-        if (!(apiUrl.startsWith("https://") || apiUrl.startsWith("http://")) || apiUrl.indexOf(" ") >= 0)
-            return "IP API URL must be a valid HTTP or HTTPS URL."
-        if (String(draft.apiKey || "").trim().length > 0
-            && apiUrl.indexOf("{key}") < 0
-            && String(draft.apiHeader || "").trim().length === 0)
-            return "Provide {key} in the API URL or configure an API key header."
-        if (String(draft.apiHeader || "").indexOf("\n") >= 0
-            || String(draft.apiHeader || "").indexOf("\r") >= 0)
-            return "API key header must be a single line."
-        if (!["iconOnly", "textOnly", "iconAndText"].includes(String(draft.toolbarStyle)))
-            return "Select a valid toolbar style."
-        if (!Theme.presets.some(preset => preset.name === draft.themePreset) && draft.followSystem !== "1")
-            return "Select a valid theme preset."
+    function validateDraft(categoryId) {
+        if (categoryId === "network") {
+            const parallel = Number(draft.tcpParallel)
+            if (!Number.isInteger(parallel) || parallel < 1 || parallel > 256)
+                return "Parallel TCP tests must be an integer between 1 and 256."
+            const timeout = Number(draft.tcpTimeoutMs)
+            if (!Number.isInteger(timeout) || timeout < 250 || timeout > 60000)
+                return "TCP test timeout must be between 250 and 60000 milliseconds."
+            const ipInterval = Number(draft.ipCheckMinutes)
+            if (!Number.isInteger(ipInterval) || ipInterval < 1 || ipInterval > 1440)
+                return "Exit IP check interval must be between 1 and 1440 minutes."
+            const dns = String(draft.defaultDns || "").split(",").map(value => value.trim())
+            if (dns.length === 0 || dns.some(value => value.length === 0))
+                return "DNS for new instances must contain comma-separated, non-empty server entries."
+        }
+        if (categoryId === "api") {
+            const apiUrl = String(draft.apiUrl || "").trim()
+            if (!(apiUrl.startsWith("https://") || apiUrl.startsWith("http://")) || apiUrl.indexOf(" ") >= 0)
+                return "IP API URL must be a valid HTTP or HTTPS URL."
+            if (String(draft.apiKey || "").trim().length > 0
+                && apiUrl.indexOf("{key}") < 0
+                && String(draft.apiHeader || "").trim().length === 0)
+                return "Provide {key} in the API URL or configure an API key header."
+            if (String(draft.apiHeader || "").indexOf("\n") >= 0
+                || String(draft.apiHeader || "").indexOf("\r") >= 0)
+                return "API key header must be a single line."
+        }
+        if (categoryId === "ui") {
+            if (!["iconOnly", "textOnly", "iconAndText"].includes(String(draft.toolbarStyle)))
+                return "Select a valid toolbar style."
+            if (!Theme.presets.some(preset => preset.name === draft.themePreset) && draft.followSystem !== "1")
+                return "Select a valid theme preset."
+        }
         return ""
     }
 
     function saveCategory(categoryId) {
-        validationError = validateDraft()
+        validationError = validateDraft(categoryId)
         if (validationError.length > 0) return false
         const category = categories.find(cat => cat.id === categoryId)
         if (!category) return false

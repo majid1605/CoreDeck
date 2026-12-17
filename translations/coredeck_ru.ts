@@ -174,4 +174,103 @@
       <translation>Подписки</translation>
     </message>
   </context>
+  <context>
+    <name>Card</name>
+    <message>
+      <source>Connection status</source>
+      <translation>Состояние подключения</translation>
+    </message>
+    <message>
+      <source>Tor network configuration</source>
+      <translation>Конфигурация сети Tor</translation>
+    </message>
+    <message>
+      <source>Tor service settings</source>
+      <translation>Настройки службы Tor</translation>
+    </message>
+    <message>
+      <source>Tor service</source>
+      <translation>Служба Tor</translation>
+    </message>
+    <message>
+      <source>Bridge sources and scanner</source>
+      <translation>Источники мостов и сканер</translation>
+    </message>
+    <message>
+      <source>Bridge Scanner</source>
+      <translation>Сканер мостов</translation>
+    </message>
+    <message>
+      <source>Tunnel cores</source>
+      <translation>Ядра туннелей</translation>
+    </message>
+    <message>
+      <source>Tor runtime and pluggable transports</source>
+      <translation>Среда Tor и подключаемые транспорты</translation>
+    </message>
+    <message>
+      <source>Download, last 60 seconds</source>
+      <translation>Загрузка за последние 60 секунд</translation>
+    </message>
+    <message>
+      <source>Per instance</source>
+      <translation>По экземплярам</translation>
+    </message>
+    <message>
+      <source>Concepts</source>
+      <translation>Понятия</translation>
+    </message>
+    <message>
+      <source>Keyboard Shortcuts</source>
+      <translation>Горячие клавиши</translation>
+    </message>
+    <message>
+      <source>Mouse Actions</source>
+      <translation>Действия мышью</translation>
+    </message>
+    <message>
+      <source>Troubleshooting</source>
+      <translation>Устранение неполадок</translation>
+    </message>
+    <message>
+      <source>Subscriptions</source>
+      <translation>Подписки</translation>
+    </message>
+    <message>
+      <source>Profiles</source>
+      <translation>Профили</translation>
+    </message>
+    <message>
+      <source>Instances</source>
+      <translation>Экземпляры</translation>
+    </message>
+    <message>
+      <source>Instance Settings</source>
+      <translation>Настройки экземпляра</translation>
+    </message>
+    <message>
+      <source>Ports &amp; Startup</source>
+      <translation>Порты и запуск</translation>
+    </message>
+    <message>
+      <source>Connection</source>
+      <translation>Подключение</translation>
+    </message>
+    <message>
+      <source>Exit IP (what websites see after this instance)</source>
+      <translation>Внешний IP (видимый сайтам)</translation>
+    </message>
+    <message>
+      <source>Routing (this instance only)</source>
+      <translation>Маршрутизация (только этот экземпляр)</translation>
+    </message>
+    <message>
+      <source>DNS (hosts and servers)</source>
+      <translation>DNS (узлы и серверы)</translation>
+    </message>
+    <message>
+      <source>Inbound, mux and system</source>
+      <translation>Входящие подключения, mux и система</translation>
+    </message>
+  </context>
 </TS>

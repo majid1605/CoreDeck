@@ -174,4 +174,103 @@
       <translation>اشتراک‌ها</translation>
     </message>
   </context>
+  <context>
+    <name>Card</name>
+    <message>
+      <source>Connection status</source>
+      <translation>وضعیت اتصال</translation>
+    </message>
+    <message>
+      <source>Tor network configuration</source>
+      <translation>پیکربندی شبکهٔ Tor</translation>
+    </message>
+    <message>
+      <source>Tor service settings</source>
+      <translation>تنظیمات سرویس Tor</translation>
+    </message>
+    <message>
+      <source>Tor service</source>
+      <translation>سرویس Tor</translation>
+    </message>
+    <message>
+      <source>Bridge sources and scanner</source>
+      <translation>منابع پل و اسکنر</translation>
+    </message>
+    <message>
+      <source>Bridge Scanner</source>
+      <translation>اسکنر پل</translation>
+    </message>
+    <message>
+      <source>Tunnel cores</source>
+      <translation>هسته‌های تونل</translation>
+    </message>
+    <message>
+      <source>Tor runtime and pluggable transports</source>
+      <translation>زمان‌اجرای Tor و انتقال‌های افزونه</translation>
+    </message>
+    <message>
+      <source>Download, last 60 seconds</source>
+      <translation>بارگیری، ۶۰ ثانیهٔ اخیر</translation>
+    </message>
+    <message>
+      <source>Per instance</source>
+      <translation>به تفکیک اینستنس</translation>
+    </message>
+    <message>
+      <source>Concepts</source>
+      <translation>مفاهیم</translation>
+    </message>
+    <message>
+      <source>Keyboard Shortcuts</source>
+      <translation>میانبرهای صفحه‌کلید</translation>
+    </message>
+    <message>
+      <source>Mouse Actions</source>
+      <translation>عملیات ماوس</translation>
+    </message>
+    <message>
+      <source>Troubleshooting</source>
+      <translation>عیب‌یابی</translation>
+    </message>
+    <message>
+      <source>Subscriptions</source>
+      <translation>اشتراک‌ها</translation>
+    </message>
+    <message>
+      <source>Profiles</source>
+      <translation>پروفایل‌ها</translation>
+    </message>
+    <message>
+      <source>Instances</source>
+      <translation>اینستنس‌ها</translation>
+    </message>
+    <message>
+      <source>Instance Settings</source>
+      <translation>تنظیمات اینستنس</translation>
+    </message>
+    <message>
+      <source>Ports &amp; Startup</source>
+      <translation>درگاه‌ها و راه‌اندازی</translation>
+    </message>
+    <message>
+      <source>Connection</source>
+      <translation>اتصال</translation>
+    </message>
+    <message>
+      <source>Exit IP (what websites see after this instance)</source>
+      <translation>آی‌پی خروجی (آنچه وب‌سایت‌ها می‌بینند)</translation>
+    </message>
+    <message>
+      <source>Routing (this instance only)</source>
+      <translation>مسیریابی (فقط این اینستنس)</translation>
+    </message>
+    <message>
+      <source>DNS (hosts and servers)</source>
+      <translation>DNS (میزبان‌ها و سرورها)</translation>
+    </message>
+    <message>
+      <source>Inbound, mux and system</source>
+      <translation>ورودی، مالتی‌پلکس و سیستم</translation>
+    </message>
+  </context>
 </TS>

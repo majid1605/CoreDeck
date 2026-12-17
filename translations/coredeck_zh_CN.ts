@@ -174,4 +174,103 @@
       <translation>订阅</translation>
     </message>
   </context>
+  <context>
+    <name>Card</name>
+    <message>
+      <source>Connection status</source>
+      <translation>连接状态</translation>
+    </message>
+    <message>
+      <source>Tor network configuration</source>
+      <translation>Tor 网络配置</translation>
+    </message>
+    <message>
+      <source>Tor service settings</source>
+      <translation>Tor 服务设置</translation>
+    </message>
+    <message>
+      <source>Tor service</source>
+      <translation>Tor 服务</translation>
+    </message>
+    <message>
+      <source>Bridge sources and scanner</source>
+      <translation>网桥来源与扫描器</translation>
+    </message>
+    <message>
+      <source>Bridge Scanner</source>
+      <translation>网桥扫描器</translation>
+    </message>
+    <message>
+      <source>Tunnel cores</source>
+      <translation>隧道核心</translation>
+    </message>
+    <message>
+      <source>Tor runtime and pluggable transports</source>
+      <translation>Tor 运行环境与可插拔传输</translation>
+    </message>
+    <message>
+      <source>Download, last 60 seconds</source>
+      <translation>最近 60 秒下载量</translation>
+    </message>
+    <message>
+      <source>Per instance</source>
+      <translation>按实例</translation>
+    </message>
+    <message>
+      <source>Concepts</source>
+      <translation>概念</translation>
+    </message>
+    <message>
+      <source>Keyboard Shortcuts</source>
+      <translation>键盘快捷键</translation>
+    </message>
+    <message>
+      <source>Mouse Actions</source>
+      <translation>鼠标操作</translation>
+    </message>
+    <message>
+      <source>Troubleshooting</source>
+      <translation>故障排除</translation>
+    </message>
+    <message>
+      <source>Subscriptions</source>
+      <translation>订阅</translation>
+    </message>
+    <message>
+      <source>Profiles</source>
+      <translation>配置组</translation>
+    </message>
+    <message>
+      <source>Instances</source>
+      <translation>实例</translation>
+    </message>
+    <message>
+      <source>Instance Settings</source>
+      <translation>实例设置</translation>
+    </message>
+    <message>
+      <source>Ports &amp; Startup</source>
+      <translation>端口与启动</translation>
+    </message>
+    <message>
+      <source>Connection</source>
+      <translation>连接</translation>
+    </message>
+    <message>
+      <source>Exit IP (what websites see after this instance)</source>
+      <translation>出口 IP（网站看到的地址）</translation>
+    </message>
+    <message>
+      <source>Routing (this instance only)</source>
+      <translation>路由（仅此实例）</translation>
+    </message>
+    <message>
+      <source>DNS (hosts and servers)</source>
+      <translation>DNS（主机与服务器）</translation>
+    </message>
+    <message>
+      <source>Inbound, mux and system</source>
+      <translation>入站、复用与系统</translation>
+    </message>
+  </context>
 </TS>
