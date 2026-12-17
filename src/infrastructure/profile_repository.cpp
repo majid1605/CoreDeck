@@ -417,6 +417,34 @@ bool ProfileRepository::removeProfile(const QUuid& id){
     QSqlQuery q(database_);q.prepare(QStringLiteral("DELETE FROM profiles WHERE id=:id"));q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));
     if(!q.exec()){lastError_=q.lastError().text();return false;}if(q.numRowsAffected()==0){lastError_=QStringLiteral("Profile was not found.");return false;}return true;
 }
+bool ProfileRepository::saveProfileAndSubscriptionAtomically(const Profile& profile,
+                                                                       const Subscription& subscription) {
+    if (!database_.isOpen() || profile.id.isNull() || subscription.id.isNull()
+        || subscription.profileId != profile.id) {
+        lastError_ = QStringLiteral("A valid Profile and its matching initial Subscription are required.");
+        return false;
+    }
+    if (!database_.transaction()) {
+        lastError_ = database_.lastError().text();
+        return false;
+    }
+    struct TransactionRollback {
+        QSqlDatabase& database;
+        bool committed{false};
+        ~TransactionRollback() { if (!committed) database.rollback(); }
+    } transaction{database_};
+
+    if (!saveProfile(profile) || !saveSubscription(subscription))
+        return false;
+    if (!database_.commit()) {
+        lastError_ = database_.lastError().text();
+        return false;
+    }
+    transaction.committed = true;
+    lastError_.clear();
+    return true;
+}
+
 bool ProfileRepository::saveServer(const Server& x){
     if(!database_.isOpen()||x.id.isNull()||x.profileId.isNull()||x.name.trimmed().isEmpty()||x.protocol.trimmed().isEmpty()||x.address.trimmed().isEmpty()||x.port==0){lastError_=QStringLiteral("Server requires a Profile, name, protocol, address, and valid port.");return false;}
     if (!x.subscriptionId.isNull()) {
