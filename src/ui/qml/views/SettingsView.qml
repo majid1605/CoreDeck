@@ -87,14 +87,14 @@ ColumnLayout {
         if (dns.length === 0 || dns.some(value => value.length === 0))
             return "DNS for new instances must contain comma-separated, non-empty server entries."
         const apiUrl = String(draft.apiUrl || "").trim()
-        if (!/^https?:\\/\\/[^\\s]+$/i.test(apiUrl))
+        if (!(apiUrl.startsWith("https://") || apiUrl.startsWith("http://")) || apiUrl.indexOf(" ") >= 0)
             return "IP API URL must be a valid HTTP or HTTPS URL."
         if (String(draft.apiKey || "").trim().length > 0
             && apiUrl.indexOf("{key}") < 0
             && String(draft.apiHeader || "").trim().length === 0)
             return "Provide {key} in the API URL or configure an API key header."
-        if (String(draft.apiHeader || "").indexOf("\\n") >= 0
-            || String(draft.apiHeader || "").indexOf("\\r") >= 0)
+        if (String(draft.apiHeader || "").indexOf("\n") >= 0
+            || String(draft.apiHeader || "").indexOf("\r") >= 0)
             return "API key header must be a single line."
         if (!["system", "en", "fa", "zh", "ru", "tr"].includes(String(draft.language)))
             return "Select a supported language."
