@@ -52,6 +52,19 @@ Item {
             Drag.source: row
             Drag.supportedActions: Qt.MoveAction
             Drag.proposedAction: Qt.MoveAction
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 8
+                spacing: 8
+                Text { text: row.modelData.name; color: Theme.textMain; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: row.modelData.proto; color: Theme.textMain; Layout.preferredWidth: 90 }
+                Text { text: row.modelData.hops.length ? row.modelData.net : row.modelData.addr; color: Theme.textMuted; Layout.preferredWidth: 190; elide: Text.ElideRight }
+                Text { text: row.modelData.ping >= 0 ? row.modelData.ping + " ms" : (row.modelData.status === "Not tested" ? "—" : "Failed"); color: row.modelData.ping >= 0 ? App.pingColor(row.modelData.ping) : Theme.textDim; Layout.preferredWidth: 60 }
+                ActionButton { text: "Ping"; enabled: row.modelData.hops.length === 0; onClicked: App.testServer(control.profileKey, row.modelData.id, "tcp") }
+                ActionButton { text: row.modelData.pinned ? "★" : "☆"; tooltip: row.modelData.pinned ? "Unpin server" : "Pin server"; onClicked: coreDeck.setServerPinnedFromUi(control.profileKey, row.modelData.id, !row.modelData.pinned) }
+                ActionButton { text: "⋮"; onClicked: row.openMenu() }
+            }
             DropArea {
                 anchors.fill: parent
                 keys: ["coredeck-pinned-server"]
@@ -69,19 +82,6 @@ Item {
                     coreDeck.reorderPinnedServersFromUi(control.profileKey, ids)
                     App.revision++
                 }
-            }
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 8
-                spacing: 8
-                Text { text: row.modelData.name; color: Theme.textMain; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
-                Text { text: row.modelData.proto; color: Theme.textMain; Layout.preferredWidth: 90 }
-                Text { text: row.modelData.hops.length ? row.modelData.net : row.modelData.addr; color: Theme.textMuted; Layout.preferredWidth: 190; elide: Text.ElideRight }
-                Text { text: row.modelData.ping >= 0 ? row.modelData.ping + " ms" : (row.modelData.status === "Not tested" ? "—" : "Failed"); color: row.modelData.ping >= 0 ? App.pingColor(row.modelData.ping) : Theme.textDim; Layout.preferredWidth: 60 }
-                ActionButton { text: "Ping"; enabled: row.modelData.hops.length === 0; onClicked: App.testServer(control.profileKey, row.modelData.id, "tcp") }
-                ActionButton { text: row.modelData.pinned ? "★" : "☆"; tooltip: row.modelData.pinned ? "Unpin server" : "Pin server"; onClicked: coreDeck.setServerPinnedFromUi(control.profileKey, row.modelData.id, !row.modelData.pinned) }
-                ActionButton { text: "⋮"; onClicked: row.openMenu() }
             }
         }
     }
