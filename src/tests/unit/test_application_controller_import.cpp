@@ -378,7 +378,7 @@ void ApplicationControllerImportTests::createsProfileAndSubscriptionThroughOneCp
             QCOMPARE(subscriptions.size(), 1);
             QCOMPARE(subscriptions.first().toMap().value(QStringLiteral("name")).toString(),
                      QStringLiteral("Workspace with feed"));
-            QCOMPARE(subscriptions.first().toMap().value(QStringLiteral("updateIntervalMinutes")).toInt(), 720);
+            QCOMPARE(subscriptions.first().toMap().value(QStringLiteral("refreshInterval")).toInt(), 720);
 
             QVERIFY(controller.createProfileWithSubscriptionFromUi(
                 QStringLiteral("Invalid feed"), QStringLiteral("file:///etc/passwd"), 720).isEmpty());
