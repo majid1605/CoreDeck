@@ -160,6 +160,8 @@ QString CoreReleaseManager::expectedArchiveName(CoreType type,const QString& tag
     const bool x64 = arch == QStringLiteral("x86_64") || arch == QStringLiteral("amd64") || arch == QStringLiteral("x64");
     const bool arm64 = arch == QStringLiteral("aarch64") || arch == QStringLiteral("arm64");
     const bool x86 = arch == QStringLiteral("i386") || arch == QStringLiteral("i686") || arch == QStringLiteral("x86");
+    const bool armv5 = arch == QStringLiteral("armv5") || arch == QStringLiteral("armv5l");
+    const bool armv6 = arch == QStringLiteral("armv6") || arch == QStringLiteral("armv6l");
     const bool armv7 = arch == QStringLiteral("armv7") || arch == QStringLiteral("armv7l") || arch == QStringLiteral("armv8l");
     if(type==CoreType::Xray){
         if(windows){
@@ -185,7 +187,8 @@ QString CoreReleaseManager::expectedArchiveName(CoreType type,const QString& tag
     if(x64)return QStringLiteral("sing-box-%1-linux-amd64.tar.gz").arg(version);
     if(arm64)return QStringLiteral("sing-box-%1-linux-arm64.tar.gz").arg(version);
     if(x86)return QStringLiteral("sing-box-%1-linux-386.tar.gz").arg(version);
-    if(armv7)return QStringLiteral("sing-box-%1-linux-armv7.tar.gz").arg(version);
+    if(armv5)return QStringLiteral("sing-box-%1-linux-armv5.tar.gz").arg(version);
+    if(armv6)return QStringLiteral("sing-box-%1-linux-armv6.tar.gz").arg(version);
     return {};
 }
 bool CoreReleaseManager::selectReleaseAsset(const QByteArray& metadata,CoreType type,bool windows,QString* tag,CoreReleaseAssetInfo* selected,QString* error,const QString& architecture){

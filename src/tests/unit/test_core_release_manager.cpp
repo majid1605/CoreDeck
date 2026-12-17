@@ -40,6 +40,9 @@ private slots:
         QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.9"),true,QStringLiteral("arm64")),QStringLiteral("sing-box-1.14.9-windows-arm64.zip"));
         QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::Xray,QStringLiteral("v1"),false,QStringLiteral("armv7l")),QStringLiteral("Xray-linux-arm32-v7a.zip"));
         QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.9"),false,QStringLiteral("i686")),QStringLiteral("sing-box-1.14.9-linux-386.tar.gz"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.9"),false,QStringLiteral("armv5l")),QStringLiteral("sing-box-1.14.9-linux-armv5.tar.gz"));
+        QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.9"),false,QStringLiteral("armv6l")),QStringLiteral("sing-box-1.14.9-linux-armv6.tar.gz"));
+        QVERIFY(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.9"),false,QStringLiteral("armv7l")).isEmpty());
         QVERIFY(CoreReleaseManager::expectedArchiveName(CoreType::Xray,QStringLiteral("v1"),true,QStringLiteral("armv7")).isEmpty());
         const auto armMetadata = metadata(QStringLiteral("v26.11.9"),QStringLiteral("Xray-linux-arm64-v8a.zip"));
         QString tag,error;CoreReleaseAssetInfo asset;
