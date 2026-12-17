@@ -172,6 +172,8 @@ QString CoreReleaseManager::expectedArchiveName(CoreType type,const QString& tag
         }
         if(x64)return QStringLiteral("Xray-linux-64.zip");
         if(arm64)return QStringLiteral("Xray-linux-arm64-v8a.zip");
+        if(armv5)return QStringLiteral("Xray-linux-arm32-v5.zip");
+        if(armv6)return QStringLiteral("Xray-linux-arm32-v6.zip");
         if(x86)return QStringLiteral("Xray-linux-32.zip");
         if(armv7)return QStringLiteral("Xray-linux-arm32-v7a.zip");
         return {};
