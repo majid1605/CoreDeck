@@ -204,6 +204,7 @@ public:
     Q_INVOKABLE QVariantMap getProfileDetails(const QString& profileId) const;
 
     Q_INVOKABLE void addProfileFromUi();
+    Q_INVOKABLE QString createProfileFromUi(const QString& name);
     Q_INVOKABLE void editProfileFromUi(const QString& profileId);
     Q_INVOKABLE void removeProfileFromUi(const QString& profileId);
     Q_INVOKABLE void deleteProfileFromUi(const QString& profileId);
