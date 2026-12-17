@@ -5178,6 +5178,22 @@ void ApplicationController::addProfileFromUi() {
     addProfile();
 }
 
+QString ApplicationController::createProfileFromUi(const QString& name) {
+    Profile profile;
+    profile.id = QUuid::createUuid();
+    const QString requestedName = name.trimmed().isEmpty() ? QStringLiteral("Profile") : name.trimmed();
+    profile.name = generateUniqueProfileName(requestedName);
+    if (!profileRepository_->saveProfile(profile)) {
+        emit operationCompleted(false, QStringLiteral("Failed to create Profile: %1").arg(profileRepository_->lastError()));
+        return {};
+    }
+    if (activeProfileId_.isEmpty())
+        setActiveProfileId(profile.id.toString(QUuid::WithoutBraces));
+    emit operationCompleted(true, QStringLiteral("Profile created"));
+    emitUiDataChanged();
+    return profile.id.toString(QUuid::WithoutBraces);
+}
+
 void ApplicationController::editProfileFromUi(const QString& profileId) {
     Q_UNUSED(profileId);
     // Handled by QML dialog
