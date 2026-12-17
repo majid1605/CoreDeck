@@ -157,6 +157,24 @@ void ApplicationControllerImportTests::managesCustomCorePathsWithoutAliasingExec
                  QFileInfo(executablePath).canonicalFilePath());
         qunsetenv("COREDECK_XRAY_PATH");
 
+        const QString singBoxExecutablePath = directory.filePath(QStringLiteral("custom-sing-box"));
+        QFile singBoxExecutable(singBoxExecutablePath);
+        QVERIFY(singBoxExecutable.open(QIODevice::WriteOnly));
+        QVERIFY(singBoxExecutable.write("#!/bin/sh\\nexit 0\\n") > 0);
+        singBoxExecutable.close();
+#ifndef Q_OS_WIN
+        QVERIFY(singBoxExecutable.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+#endif
+        const bool hadSingBoxOverride = qEnvironmentVariableIsSet("COREDECK_SINGBOX_PATH");
+        const QByteArray previousSingBoxOverride = qgetenv("COREDECK_SINGBOX_PATH");
+        qputenv("COREDECK_SINGBOX_PATH", singBoxExecutablePath.toUtf8());
+        QCOMPARE(controller.getCoreStatus().value(QStringLiteral("singBoxPath")).toString(),
+                 QFileInfo(singBoxExecutablePath).canonicalFilePath());
+        if (hadSingBoxOverride)
+            qputenv("COREDECK_SINGBOX_PATH", previousSingBoxOverride);
+        else
+            qunsetenv("COREDECK_SINGBOX_PATH");
+
         QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
         const QUrl selected = QUrl::fromLocalFile(executablePath);
         controller.setCustomCorePathFromUi(0, selected);
