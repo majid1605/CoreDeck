@@ -103,19 +103,21 @@ void ApplicationControllerImportTests::editsAndDeletesInstancesWithoutLeavingSta
         QVERIFY(!secondBefore.isEmpty());
 
         QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
-        controller.saveInstanceSettingsFromUi(firstId,
+        controller.saveInstanceSettingsAndServerFromUi(firstId,
             secondBefore.value(QStringLiteral("name")).toString(), QString(),
             QStringLiteral("xray"), firstBefore.value(QStringLiteral("socksPort")).toInt(),
-            firstBefore.value(QStringLiteral("httpPort")).toInt(), 1, false, false);
+            firstBefore.value(QStringLiteral("httpPort")).toInt(), 1, false,
+            firstBefore.value(QStringLiteral("serverId")).toString(), false);
         QVERIFY(!operationSpy.isEmpty());
         QVERIFY(!operationSpy.last().at(0).toBool());
         QCOMPARE(controller.getInstanceDetailsFromUi(firstId).value(QStringLiteral("name")).toString(),
                  QStringLiteral("CRUD first"));
 
-        controller.saveInstanceSettingsFromUi(firstId, QStringLiteral("CRUD renamed"),
+        controller.saveInstanceSettingsAndServerFromUi(firstId, QStringLiteral("CRUD renamed"),
             QString(), QStringLiteral("singbox"),
             firstBefore.value(QStringLiteral("socksPort")).toInt(),
-            firstBefore.value(QStringLiteral("httpPort")).toInt(), 2, false, false);
+            firstBefore.value(QStringLiteral("httpPort")).toInt(), 2, false,
+            firstBefore.value(QStringLiteral("serverId")).toString(), false);
         QVERIFY(operationSpy.last().at(0).toBool());
         const QVariantMap edited = controller.getInstanceDetailsFromUi(firstId);
         QCOMPARE(edited.value(QStringLiteral("name")).toString(), QStringLiteral("CRUD renamed"));
@@ -379,9 +381,10 @@ void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelecte
         // A syntactically valid but nonexistent Profile must never be persisted.
         const QString missingProfileId = QUuid::createUuid().toString(QUuid::WithoutBraces);
         QSignalSpy settingsSpy(&controller, &coredeck::ApplicationController::operationCompleted);
-        controller.saveInstanceSettingsFromUi(valid, QStringLiteral("Valid server assignment"),
+        controller.saveInstanceSettingsAndServerFromUi(valid, QStringLiteral("Valid server assignment"),
             missingProfileId, QStringLiteral("xray"), details.value(QStringLiteral("socksPort")).toInt(),
-            details.value(QStringLiteral("httpPort")).toInt(), 1, false, false);
+            details.value(QStringLiteral("httpPort")).toInt(), 1, false,
+            details.value(QStringLiteral("serverId")).toString(), false);
         QVERIFY(!settingsSpy.isEmpty());
         QVERIFY(!settingsSpy.last().at(0).toBool());
         QCOMPARE(controller.getInstanceDetailsFromUi(valid).value(QStringLiteral("profileId")).toString(),
