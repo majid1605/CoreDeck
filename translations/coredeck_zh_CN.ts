@@ -284,5 +284,149 @@
       <source>Settings</source>
       <translation>设置</translation>
     </message>
+    <message>
+      <source>Choose an instance to configure. The selected instance's settings remain pending until you confirm them.</source>
+      <translation>选择要配置的实例。设置将在确认后才会应用。</translation>
+    </message>
+    <message>
+      <source>Set the instance name, assigned profile, proxy core and diagnostic log level.</source>
+      <translation>设置实例名称、配置组、代理核心和日志级别。</translation>
+    </message>
+    <message>
+      <source>Configure local SOCKS and HTTP listener ports and whether this instance starts with CoreDeck.</source>
+      <translation>配置本地 SOCKS/HTTP 监听端口以及实例是否随 CoreDeck 启动。</translation>
+    </message>
+    <message>
+      <source>Select the outbound server or chain and inspect its connectivity and speed test results.</source>
+      <translation>选择出口服务器或链，并查看连接与速度测试结果。</translation>
+    </message>
+    <message>
+      <source>Check the public IPv4/IPv6 address and geolocation visible to websites through this instance.</source>
+      <translation>查看网站通过此实例看到的公网 IPv4/IPv6 地址和地理位置。</translation>
+    </message>
+    <message>
+      <source>Create routing rules that apply only to this instance; rules can send traffic direct, through the proxy, or block it.</source>
+      <translation>为此实例创建专属路由规则，可选择直连、代理或阻止流量。</translation>
+    </message>
+    <message>
+      <source>Edit DNS servers and host overrides used by this instance.</source>
+      <translation>编辑此实例使用的 DNS 服务器和主机覆盖项。</translation>
+    </message>
+    <message>
+      <source>Configure inbound listener behavior, authentication, UDP, sniffing, multiplexing and system proxy integration.</source>
+      <translation>配置入站监听、身份验证、UDP、流量嗅探、多路复用和系统代理。</translation>
+    </message>
+    <message>
+      <source>Select a profile to manage its servers, subscriptions, favorites and proxy chains.</source>
+      <translation>选择配置组以管理服务器、订阅、收藏和代理链。</translation>
+    </message>
+    <message>
+      <source>Manage subscription URLs and refresh intervals belonging to this profile.</source>
+      <translation>管理此配置组的订阅地址和刷新间隔。</translation>
+    </message>
+    <message>
+      <source>Rename this profile, choose it for the active instance, configure inherited network defaults or delete it.</source>
+      <translation>重命名配置组，将其分配给当前实例，设置继承的网络默认值或删除配置组。</translation>
+    </message>
+    <message>
+      <source>Start, stop, restart or remove the currently selected instance.</source>
+      <translation>启动、停止、重启或删除当前选中的实例。</translation>
+    </message>
+    <message>
+      <source>Edit the options in the selected category. Save this section to apply only these settings.</source>
+      <translation>编辑所选类别的选项。保存此部分仅应用这些设置。</translation>
+    </message>
+    <message>
+      <source>Shows whether Tor is connected and its current bootstrap state.</source>
+      <translation>显示 Tor 是否已连接及当前引导状态。</translation>
+    </message>
+    <message>
+      <source>Controls Tor network behavior, bridges and connection options.</source>
+      <translation>控制 Tor 网络行为、网桥和连接选项。</translation>
+    </message>
+    <message>
+      <source>Configures the separate Tor service and its local proxy listeners.</source>
+      <translation>配置独立的 Tor 服务及其本地代理监听端口。</translation>
+    </message>
+    <message>
+      <source>Displays and controls the independent Tor service.</source>
+      <translation>显示并控制独立的 Tor 服务。</translation>
+    </message>
+    <message>
+      <source>Selects bridge providers and tests bridge candidates before use.</source>
+      <translation>选择网桥来源并在使用前测试候选网桥。</translation>
+    </message>
+    <message>
+      <source>Finds and checks Tor bridges that may help establish a connection.</source>
+      <translation>查找并检查可能帮助建立连接的 Tor 网桥。</translation>
+    </message>
+    <message>
+      <source>Manages Xray and sing-box executables used by proxy instances.</source>
+      <translation>管理代理实例使用的 Xray 和 sing-box 可执行文件。</translation>
+    </message>
+    <message>
+      <source>Manages Tor runtime files and transport executables such as obfs4 and Snowflake.</source>
+      <translation>管理 Tor 运行文件及 obfs4、Snowflake 等传输程序。</translation>
+    </message>
+    <message>
+      <source>Shows recent download throughput over the last minute.</source>
+      <translation>显示最近一分钟的下载吞吐量。</translation>
+    </message>
+    <message>
+      <source>Breaks traffic totals and live throughput down by individual instance.</source>
+      <translation>按实例显示流量总量和实时吞吐量。</translation>
+    </message>
+    <message>
+      <source>Explains profiles, instances, servers, chains and how they relate.</source>
+      <translation>介绍配置组、实例、服务器、代理链及其关系。</translation>
+    </message>
+    <message>
+      <source>Lists keyboard shortcuts for common CoreDeck actions.</source>
+      <translation>列出 CoreDeck 常用操作的键盘快捷键。</translation>
+    </message>
+    <message>
+      <source>Explains context menus and mouse interactions in the interface.</source>
+      <translation>介绍界面中的上下文菜单和鼠标操作。</translation>
+    </message>
+    <message>
+      <source>Provides checks for common startup, core and connection problems.</source>
+      <translation>提供启动、核心和连接常见问题的排查方法。</translation>
+    </message>
+    <message>
+      <source>Manages subscription URLs and refresh intervals belonging to this profile.</source>
+      <translation>管理此配置组的订阅地址和刷新间隔。</translation>
+    </message>
+    <message>
+      <source>Choose an instance to configure. Pending settings are applied only after confirmation.</source>
+      <translation>选择要配置的实例。待处理设置仅在确认后应用。</translation>
+    </message>
+    <message>
+      <source>Sets the instance name, assigned profile, proxy core and diagnostic log level.</source>
+      <translation>设置实例名称、分配的配置组、代理核心和日志级别。</translation>
+    </message>
+    <message>
+      <source>Configures local SOCKS and HTTP listener ports and automatic startup.</source>
+      <translation>配置本地 SOCKS/HTTP 监听端口和自动启动。</translation>
+    </message>
+    <message>
+      <source>Selects the outbound server or chain and displays connection test results.</source>
+      <translation>选择出口服务器或链并显示连接测试结果。</translation>
+    </message>
+    <message>
+      <source>Shows the public IP address and location visible to websites through this instance.</source>
+      <translation>显示网站通过此实例看到的公网 IP 和位置。</translation>
+    </message>
+    <message>
+      <source>Defines rules that send traffic direct, through the proxy, or block it.</source>
+      <translation>定义流量直连、代理或阻止规则。</translation>
+    </message>
+    <message>
+      <source>Configures DNS servers and host overrides for this instance.</source>
+      <translation>配置此实例的 DNS 服务器和主机覆盖项。</translation>
+    </message>
+    <message>
+      <source>Configures inbound listeners, authentication, UDP, sniffing, multiplexing and system proxy integration.</source>
+      <translation>配置入站监听、身份验证、UDP、嗅探、多路复用和系统代理集成。</translation>
+    </message>
   </context>
 </TS>

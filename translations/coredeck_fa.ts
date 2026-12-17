@@ -284,5 +284,149 @@
       <source>Settings</source>
       <translation>تنظیمات</translation>
     </message>
+    <message>
+      <source>Choose an instance to configure. The selected instance's settings remain pending until you confirm them.</source>
+      <translation>یک اینستنس را برای پیکربندی انتخاب کنید. تنظیمات تا زمان تأیید شما ذخیره نمی‌شوند.</translation>
+    </message>
+    <message>
+      <source>Set the instance name, assigned profile, proxy core and diagnostic log level.</source>
+      <translation>نام اینستنس، پروفایل، هستهٔ پراکسی و سطح گزارش‌گیری را تعیین کنید.</translation>
+    </message>
+    <message>
+      <source>Configure local SOCKS and HTTP listener ports and whether this instance starts with CoreDeck.</source>
+      <translation>درگاه‌های محلی SOCKS و HTTP و اجرای خودکار اینستنس را تنظیم کنید.</translation>
+    </message>
+    <message>
+      <source>Select the outbound server or chain and inspect its connectivity and speed test results.</source>
+      <translation>سرور یا زنجیرهٔ خروجی را انتخاب و نتایج اتصال و سرعت را بررسی کنید.</translation>
+    </message>
+    <message>
+      <source>Check the public IPv4/IPv6 address and geolocation visible to websites through this instance.</source>
+      <translation>نشانی عمومی IPv4/IPv6 و موقعیت جغرافیایی قابل مشاهده برای وب‌سایت‌ها را بررسی کنید.</translation>
+    </message>
+    <message>
+      <source>Create routing rules that apply only to this instance; rules can send traffic direct, through the proxy, or block it.</source>
+      <translation>قوانین مسیریابی مختص این اینستنس بسازید؛ ترافیک را مستقیم، از پراکسی یا مسدود کنید.</translation>
+    </message>
+    <message>
+      <source>Edit DNS servers and host overrides used by this instance.</source>
+      <translation>سرورهای DNS و نگاشت میزبان‌های این اینستنس را ویرایش کنید.</translation>
+    </message>
+    <message>
+      <source>Configure inbound listener behavior, authentication, UDP, sniffing, multiplexing and system proxy integration.</source>
+      <translation>رفتار ورودی، احراز هویت، UDP، تشخیص ترافیک، مالتی‌پلکس و پراکسی سیستم را تنظیم کنید.</translation>
+    </message>
+    <message>
+      <source>Select a profile to manage its servers, subscriptions, favorites and proxy chains.</source>
+      <translation>پروفایل را برای مدیریت سرورها، اشتراک‌ها، موارد دلخواه و زنجیره‌های پراکسی انتخاب کنید.</translation>
+    </message>
+    <message>
+      <source>Manage subscription URLs and refresh intervals belonging to this profile.</source>
+      <translation>نشانی اشتراک‌ها و فاصلهٔ زمانی به‌روزرسانی این پروفایل را مدیریت کنید.</translation>
+    </message>
+    <message>
+      <source>Rename this profile, choose it for the active instance, configure inherited network defaults or delete it.</source>
+      <translation>نام پروفایل را تغییر دهید، آن را به اینستنس فعال اختصاص دهید، پیش‌فرض‌های شبکه را تنظیم یا حذف کنید.</translation>
+    </message>
+    <message>
+      <source>Start, stop, restart or remove the currently selected instance.</source>
+      <translation>اینستنس انتخاب‌شده را اجرا، متوقف، راه‌اندازی مجدد یا حذف کنید.</translation>
+    </message>
+    <message>
+      <source>Edit the options in the selected category. Save this section to apply only these settings.</source>
+      <translation>گزینه‌های دستهٔ انتخاب‌شده را ویرایش کنید. با ذخیرهٔ این بخش فقط همین تنظیمات اعمال می‌شوند.</translation>
+    </message>
+    <message>
+      <source>Shows whether Tor is connected and its current bootstrap state.</source>
+      <translation>وضعیت اتصال Tor و مرحلهٔ برقراری اتصال را نشان می‌دهد.</translation>
+    </message>
+    <message>
+      <source>Controls Tor network behavior, bridges and connection options.</source>
+      <translation>رفتار شبکهٔ Tor، پل‌ها و گزینه‌های اتصال را کنترل می‌کند.</translation>
+    </message>
+    <message>
+      <source>Configures the separate Tor service and its local proxy listeners.</source>
+      <translation>سرویس مستقل Tor و درگاه‌های پراکسی محلی آن را پیکربندی می‌کند.</translation>
+    </message>
+    <message>
+      <source>Displays and controls the independent Tor service.</source>
+      <translation>سرویس مستقل Tor را نمایش داده و کنترل می‌کند.</translation>
+    </message>
+    <message>
+      <source>Selects bridge providers and tests bridge candidates before use.</source>
+      <translation>منابع پل را انتخاب کرده و پل‌ها را پیش از استفاده آزمایش می‌کند.</translation>
+    </message>
+    <message>
+      <source>Finds and checks Tor bridges that may help establish a connection.</source>
+      <translation>پل‌های Tor را پیدا و بررسی می‌کند تا به برقراری اتصال کمک کند.</translation>
+    </message>
+    <message>
+      <source>Manages Xray and sing-box executables used by proxy instances.</source>
+      <translation>فایل‌های اجرایی Xray و sing-box مورد استفادهٔ اینستنس‌ها را مدیریت می‌کند.</translation>
+    </message>
+    <message>
+      <source>Manages Tor runtime files and transport executables such as obfs4 and Snowflake.</source>
+      <translation>فایل‌های اجرایی Tor و انتقال‌هایی مانند obfs4 و Snowflake را مدیریت می‌کند.</translation>
+    </message>
+    <message>
+      <source>Shows recent download throughput over the last minute.</source>
+      <translation>سرعت دریافت در ۶۰ ثانیهٔ اخیر را نشان می‌دهد.</translation>
+    </message>
+    <message>
+      <source>Breaks traffic totals and live throughput down by individual instance.</source>
+      <translation>حجم کل و سرعت لحظه‌ای ترافیک را برای هر اینستنس جداگانه نمایش می‌دهد.</translation>
+    </message>
+    <message>
+      <source>Explains profiles, instances, servers, chains and how they relate.</source>
+      <translation>پروفایل‌ها، اینستنس‌ها، سرورها، زنجیره‌ها و ارتباط آن‌ها را توضیح می‌دهد.</translation>
+    </message>
+    <message>
+      <source>Lists keyboard shortcuts for common CoreDeck actions.</source>
+      <translation>میانبرهای صفحه‌کلید برای عملیات رایج CoreDeck را فهرست می‌کند.</translation>
+    </message>
+    <message>
+      <source>Explains context menus and mouse interactions in the interface.</source>
+      <translation>منوهای زمینه‌ای و تعامل با ماوس در رابط را توضیح می‌دهد.</translation>
+    </message>
+    <message>
+      <source>Provides checks for common startup, core and connection problems.</source>
+      <translation>راهکارهای بررسی مشکلات رایج راه‌اندازی، هسته و اتصال را ارائه می‌دهد.</translation>
+    </message>
+    <message>
+      <source>Manages subscription URLs and refresh intervals belonging to this profile.</source>
+      <translation>نشانی اشتراک‌ها و فاصلهٔ زمانی به‌روزرسانی این پروفایل را مدیریت کنید.</translation>
+    </message>
+    <message>
+      <source>Choose an instance to configure. Pending settings are applied only after confirmation.</source>
+      <translation>اینستنس موردنظر را انتخاب کنید. تنظیمات معلق فقط پس از تأیید اعمال می‌شوند.</translation>
+    </message>
+    <message>
+      <source>Sets the instance name, assigned profile, proxy core and diagnostic log level.</source>
+      <translation>نام اینستنس، پروفایل اختصاص‌یافته، هستهٔ پراکسی و سطح گزارش‌گیری را تعیین می‌کند.</translation>
+    </message>
+    <message>
+      <source>Configures local SOCKS and HTTP listener ports and automatic startup.</source>
+      <translation>درگاه‌های محلی SOCKS و HTTP و راه‌اندازی خودکار را تنظیم می‌کند.</translation>
+    </message>
+    <message>
+      <source>Selects the outbound server or chain and displays connection test results.</source>
+      <translation>سرور یا زنجیرهٔ خروجی را انتخاب و نتایج آزمایش اتصال را نمایش می‌دهد.</translation>
+    </message>
+    <message>
+      <source>Shows the public IP address and location visible to websites through this instance.</source>
+      <translation>آی‌پی عمومی و موقعیتی را نشان می‌دهد که وب‌سایت‌ها از طریق این اینستنس می‌بینند.</translation>
+    </message>
+    <message>
+      <source>Defines rules that send traffic direct, through the proxy, or block it.</source>
+      <translation>قوانینی برای ارسال مستقیم ترافیک، عبور از پراکسی یا مسدودسازی تعریف می‌کند.</translation>
+    </message>
+    <message>
+      <source>Configures DNS servers and host overrides for this instance.</source>
+      <translation>سرورهای DNS و نگاشت میزبان‌های این اینستنس را پیکربندی می‌کند.</translation>
+    </message>
+    <message>
+      <source>Configures inbound listeners, authentication, UDP, sniffing, multiplexing and system proxy integration.</source>
+      <translation>درگاه‌های ورودی، احراز هویت، UDP، تشخیص ترافیک، مالتی‌پلکس و اتصال به پراکسی سیستم را تنظیم می‌کند.</translation>
+    </message>
   </context>
 </TS>

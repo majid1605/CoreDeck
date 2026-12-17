@@ -53,7 +53,7 @@ Rectangle {
             Layout.fillWidth: true
             visible: title !== "" || helpText !== ""
             Text { text: qsTr(title); visible: title !== ""; color: Theme.textMain; font.bold: true; font.pixelSize: 14; Layout.fillWidth: true; wrapMode: Text.Wrap }
-            HelpHint { visible: title !== "" || helpText.length > 0; description: helpText.length > 0 ? helpText : root.helpFor(title) }
+            HelpHint { visible: title !== "" || helpText.length > 0; description: qsTr(helpText.length > 0 ? helpText : root.helpFor(title)) }
         }
     }
 }

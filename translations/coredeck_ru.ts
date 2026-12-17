@@ -284,5 +284,149 @@
       <source>Settings</source>
       <translation>Настройки</translation>
     </message>
+    <message>
+      <source>Choose an instance to configure. The selected instance's settings remain pending until you confirm them.</source>
+      <translation>Выберите экземпляр для настройки. Изменения вступят в силу только после подтверждения.</translation>
+    </message>
+    <message>
+      <source>Set the instance name, assigned profile, proxy core and diagnostic log level.</source>
+      <translation>Задайте имя экземпляра, профиль, прокси-ядро и уровень журналирования.</translation>
+    </message>
+    <message>
+      <source>Configure local SOCKS and HTTP listener ports and whether this instance starts with CoreDeck.</source>
+      <translation>Настройте локальные порты SOCKS и HTTP и автозапуск экземпляра.</translation>
+    </message>
+    <message>
+      <source>Select the outbound server or chain and inspect its connectivity and speed test results.</source>
+      <translation>Выберите выходной сервер или цепочку и просмотрите результаты проверки соединения и скорости.</translation>
+    </message>
+    <message>
+      <source>Check the public IPv4/IPv6 address and geolocation visible to websites through this instance.</source>
+      <translation>Проверьте публичные IPv4/IPv6-адреса и геолокацию, видимые сайтам через этот экземпляр.</translation>
+    </message>
+    <message>
+      <source>Create routing rules that apply only to this instance; rules can send traffic direct, through the proxy, or block it.</source>
+      <translation>Создавайте правила маршрутизации только для этого экземпляра: напрямую, через прокси или блокировка.</translation>
+    </message>
+    <message>
+      <source>Edit DNS servers and host overrides used by this instance.</source>
+      <translation>Измените DNS-серверы и переопределения хостов для этого экземпляра.</translation>
+    </message>
+    <message>
+      <source>Configure inbound listener behavior, authentication, UDP, sniffing, multiplexing and system proxy integration.</source>
+      <translation>Настройте входящие подключения, аутентификацию, UDP, sniffing, мультиплексирование и системный прокси.</translation>
+    </message>
+    <message>
+      <source>Select a profile to manage its servers, subscriptions, favorites and proxy chains.</source>
+      <translation>Выберите профиль для управления серверами, подписками, избранным и цепочками прокси.</translation>
+    </message>
+    <message>
+      <source>Manage subscription URLs and refresh intervals belonging to this profile.</source>
+      <translation>Управляйте URL подписок и интервалами обновления этого профиля.</translation>
+    </message>
+    <message>
+      <source>Rename this profile, choose it for the active instance, configure inherited network defaults or delete it.</source>
+      <translation>Переименуйте профиль, назначьте его активному экземпляру, настройте сетевые значения по умолчанию или удалите его.</translation>
+    </message>
+    <message>
+      <source>Start, stop, restart or remove the currently selected instance.</source>
+      <translation>Запустите, остановите, перезапустите или удалите выбранный экземпляр.</translation>
+    </message>
+    <message>
+      <source>Edit the options in the selected category. Save this section to apply only these settings.</source>
+      <translation>Измените параметры выбранной категории. Сохранение применит только эти настройки.</translation>
+    </message>
+    <message>
+      <source>Shows whether Tor is connected and its current bootstrap state.</source>
+      <translation>Показывает подключение Tor и текущий этап соединения.</translation>
+    </message>
+    <message>
+      <source>Controls Tor network behavior, bridges and connection options.</source>
+      <translation>Управляет сетью Tor, мостами и параметрами подключения.</translation>
+    </message>
+    <message>
+      <source>Configures the separate Tor service and its local proxy listeners.</source>
+      <translation>Настраивает отдельную службу Tor и её локальные прокси-порты.</translation>
+    </message>
+    <message>
+      <source>Displays and controls the independent Tor service.</source>
+      <translation>Отображает и управляет отдельной службой Tor.</translation>
+    </message>
+    <message>
+      <source>Selects bridge providers and tests bridge candidates before use.</source>
+      <translation>Выбирает источники мостов и проверяет кандидатов перед использованием.</translation>
+    </message>
+    <message>
+      <source>Finds and checks Tor bridges that may help establish a connection.</source>
+      <translation>Находит и проверяет мосты Tor, помогающие установить соединение.</translation>
+    </message>
+    <message>
+      <source>Manages Xray and sing-box executables used by proxy instances.</source>
+      <translation>Управляет исполняемыми файлами Xray и sing-box для прокси-экземпляров.</translation>
+    </message>
+    <message>
+      <source>Manages Tor runtime files and transport executables such as obfs4 and Snowflake.</source>
+      <translation>Управляет файлами Tor и транспортами, например obfs4 и Snowflake.</translation>
+    </message>
+    <message>
+      <source>Shows recent download throughput over the last minute.</source>
+      <translation>Показывает скорость загрузки за последнюю минуту.</translation>
+    </message>
+    <message>
+      <source>Breaks traffic totals and live throughput down by individual instance.</source>
+      <translation>Показывает общий объём и текущую скорость трафика по каждому экземпляру.</translation>
+    </message>
+    <message>
+      <source>Explains profiles, instances, servers, chains and how they relate.</source>
+      <translation>Объясняет профили, экземпляры, серверы, цепочки и связи между ними.</translation>
+    </message>
+    <message>
+      <source>Lists keyboard shortcuts for common CoreDeck actions.</source>
+      <translation>Содержит сочетания клавиш для основных действий CoreDeck.</translation>
+    </message>
+    <message>
+      <source>Explains context menus and mouse interactions in the interface.</source>
+      <translation>Объясняет контекстные меню и действия мышью в интерфейсе.</translation>
+    </message>
+    <message>
+      <source>Provides checks for common startup, core and connection problems.</source>
+      <translation>Предлагает способы диагностики проблем запуска, ядер и подключения.</translation>
+    </message>
+    <message>
+      <source>Manages subscription URLs and refresh intervals belonging to this profile.</source>
+      <translation>Управляйте URL подписок и интервалами обновления этого профиля.</translation>
+    </message>
+    <message>
+      <source>Choose an instance to configure. Pending settings are applied only after confirmation.</source>
+      <translation>Выберите экземпляр для настройки. Ожидающие изменения применяются после подтверждения.</translation>
+    </message>
+    <message>
+      <source>Sets the instance name, assigned profile, proxy core and diagnostic log level.</source>
+      <translation>Задаёт имя экземпляра, профиль, прокси-ядро и уровень журналирования.</translation>
+    </message>
+    <message>
+      <source>Configures local SOCKS and HTTP listener ports and automatic startup.</source>
+      <translation>Настраивает локальные порты SOCKS и HTTP и автоматический запуск.</translation>
+    </message>
+    <message>
+      <source>Selects the outbound server or chain and displays connection test results.</source>
+      <translation>Выбирает выходной сервер или цепочку и показывает результаты проверки соединения.</translation>
+    </message>
+    <message>
+      <source>Shows the public IP address and location visible to websites through this instance.</source>
+      <translation>Показывает публичный IP и местоположение, видимые сайтам через этот экземпляр.</translation>
+    </message>
+    <message>
+      <source>Defines rules that send traffic direct, through the proxy, or block it.</source>
+      <translation>Задаёт правила прямой отправки трафика, через прокси или блокировки.</translation>
+    </message>
+    <message>
+      <source>Configures DNS servers and host overrides for this instance.</source>
+      <translation>Настраивает DNS-серверы и переопределения хостов для экземпляра.</translation>
+    </message>
+    <message>
+      <source>Configures inbound listeners, authentication, UDP, sniffing, multiplexing and system proxy integration.</source>
+      <translation>Настраивает входящие порты, аутентификацию, UDP, sniffing, мультиплексирование и системный прокси.</translation>
+    </message>
   </context>
 </TS>
