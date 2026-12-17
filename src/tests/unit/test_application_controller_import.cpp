@@ -336,19 +336,30 @@ void ApplicationControllerImportTests::restoresValidatedDatabaseSnapshotAndReope
     }
 
 void ApplicationControllerImportTests::resolvesManualProfileTargetsInCppWithoutDuplicatingDefaults() {
-        coredeck::ApplicationController controller;
-        const QString firstTarget = controller.manualProfileTargetFromUi();
-        QVERIFY(!firstTarget.isEmpty());
-        QCOMPARE(controller.profiles().size(), 1);
-        QCOMPARE(controller.getProfileName(firstTarget), QStringLiteral("My Servers"));
-        QCOMPARE(controller.manualProfileTargetFromUi(), firstTarget);
-        QCOMPARE(controller.profiles().size(), 1);
+        QTemporaryDir isolatedData;
+        QVERIFY(isolatedData.isValid());
+        const bool hadDataOverride = qEnvironmentVariableIsSet("COREDECK_PORTABLE_DATA_DIR");
+        const QByteArray previousDataOverride = qgetenv("COREDECK_PORTABLE_DATA_DIR");
+        qputenv("COREDECK_PORTABLE_DATA_DIR", isolatedData.path().toUtf8());
+        {
+            coredeck::ApplicationController controller;
+            const QString firstTarget = controller.manualProfileTargetFromUi();
+            QVERIFY(!firstTarget.isEmpty());
+            QCOMPARE(controller.profiles().size(), 1);
+            QCOMPARE(controller.getProfileName(firstTarget), QStringLiteral("My Servers"));
+            QCOMPARE(controller.manualProfileTargetFromUi(), firstTarget);
+            QCOMPARE(controller.profiles().size(), 1);
 
-        const QString explicitProfile = controller.createProfileFromUi(QStringLiteral("Explicit workspace"));
-        QVERIFY(!explicitProfile.isEmpty());
-        QCOMPARE(controller.manualProfileTargetFromUi(explicitProfile), explicitProfile);
-        QVERIFY(controller.manualProfileTargetFromUi(QStringLiteral("not-a-profile-id")).isEmpty());
-        QCOMPARE(controller.profiles().size(), 2);
+            const QString explicitProfile = controller.createProfileFromUi(QStringLiteral("Explicit workspace"));
+            QVERIFY(!explicitProfile.isEmpty());
+            QCOMPARE(controller.manualProfileTargetFromUi(explicitProfile), explicitProfile);
+            QVERIFY(controller.manualProfileTargetFromUi(QStringLiteral("not-a-profile-id")).isEmpty());
+            QCOMPARE(controller.profiles().size(), 2);
+        }
+        if (hadDataOverride)
+            qputenv("COREDECK_PORTABLE_DATA_DIR", previousDataOverride);
+        else
+            qunsetenv("COREDECK_PORTABLE_DATA_DIR");
     }
 
 void ApplicationControllerImportTests::removingProfileDetachesStoppedInstancesAndClearsAutoStart() {
