@@ -5,6 +5,7 @@ import CoreDeck
 
 Popup {
     id: dlg
+    property bool rtl: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(parent ? parent.width - 40 : 900, 900)
@@ -18,6 +19,8 @@ Popup {
     signal picked(string serverId)
     readonly property var cols: [["Name", 0, 200], ["Type", 1, 90], ["IP / Host", 2, 190], ["Port", 3, 60], ["TCP", 4, 70], ["Real", 5, 70], ["Speed", 6, 80]]
     contentItem: ColumnLayout {
+        LayoutMirroring.enabled: dlg.rtl
+        LayoutMirroring.childrenInherit: true
         spacing: 8
         Text { text: "Choose a server"; color: Theme.textMain; font.bold: true; font.pixelSize: 15 }
         TextField { id: q; Layout.fillWidth: true; placeholderText: "Search name, IP, type…" }
