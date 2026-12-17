@@ -137,7 +137,7 @@ void ApplicationControllerImportTests::pinsAndReordersServersWithinTheirProfile(
             QStringLiteral("first.example.net"), 443, QStringLiteral("{}"));
         controller.addServerFromUi(profileId, QStringLiteral("trojan"), QStringLiteral("Second"),
             QStringLiteral("second.example.net"), 443, QStringLiteral("{}"));
-        auto servers = controller.getProfileServersFromUi(profileId);
+        auto servers = controller.getProfileServers(profileId);
         QCOMPARE(servers.size(), 2);
         const QString firstId = servers.at(0).toMap().value(QStringLiteral("id")).toString();
         const QString secondId = servers.at(1).toMap().value(QStringLiteral("id")).toString();
@@ -148,7 +148,7 @@ void ApplicationControllerImportTests::pinsAndReordersServersWithinTheirProfile(
         controller.setServerPinnedFromUi(profileId, secondId, true);
         controller.reorderPinnedServersFromUi(profileId, {secondId, firstId});
 
-        servers = controller.getProfileServersFromUi(profileId);
+        servers = controller.getProfileServers(profileId);
         QCOMPARE(servers.size(), 2);
         QCOMPARE(servers.at(0).toMap().value(QStringLiteral("id")).toString(), secondId);
         QCOMPARE(servers.at(1).toMap().value(QStringLiteral("id")).toString(), firstId);
@@ -296,7 +296,7 @@ void ApplicationControllerImportTests::savesChangedProfileAndSelectedServerAtomi
 
         controller.addServerFromUi(profileId, QStringLiteral("vless"), QStringLiteral("Assigned server"),
             QStringLiteral("assigned.example.net"), 443, QStringLiteral("{}"));
-        const auto servers = controller.getProfileServersFromUi(profileId);
+        const auto servers = controller.getProfileServers(profileId);
         QCOMPARE(servers.size(), 1);
         const QString serverId = servers.first().toMap().value(QStringLiteral("id")).toString();
         QVERIFY(!serverId.isEmpty());
@@ -506,7 +506,7 @@ void ApplicationControllerImportTests::removingProfileDetachesStoppedInstancesAn
         QVERIFY(!profileId.isEmpty());
         controller.addServerFromUi(profileId, QStringLiteral("vless"), QStringLiteral("Detachment server"),
             QStringLiteral("detach.example.net"), 443, QStringLiteral("{}"));
-        const QVariantList profileServers = controller.getProfileServersFromUi(profileId);
+        const QVariantList profileServers = controller.getProfileServers(profileId);
         QCOMPARE(profileServers.size(), 1);
         const QString serverId = profileServers.first().toMap().value(QStringLiteral("id")).toString();
         const QString instanceId = controller.createInstanceWithSettingsFromUi(
@@ -558,7 +558,7 @@ void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelecte
         QVERIFY(!importSpy.isEmpty());
         QVERIFY2(importSpy.last().at(0).toBool(), qPrintable(importSpy.last().at(1).toString()));
 
-        const auto sourceServers = controller.getProfileServersFromUi(sourceProfileId);
+        const auto sourceServers = controller.getProfileServers(sourceProfileId);
         QVERIFY(!sourceServers.isEmpty());
         const QString serverId = sourceServers.first().toMap()
             .value(QStringLiteral("id")).toString();
@@ -759,7 +759,7 @@ void ApplicationControllerImportTests::rejectsOutboundWithNonSelectableDialerDep
         controller.importXrayConfig(profileId, QString::fromUtf8(json));
         QCOMPARE(operationSpy.count(), 1);
         QVERIFY(!operationSpy.takeFirst().at(0).toBool());
-        QVERIFY(controller.getProfileServersFromUi(profileId).isEmpty());
+        QVERIFY(controller.getProfileServers(profileId).isEmpty());
     }
 
 void ApplicationControllerImportTests::importsXrayConfigWithChainDependencies() {
@@ -889,7 +889,7 @@ void ApplicationControllerImportTests::importsXrayConfigWithChainDependencies() 
         QVERIFY(profileNetworkSettingsPersisted);
 
         // Verify servers were created
-        const auto servers = controller.getProfileServersFromUi(profileId);
+        const auto servers = controller.getProfileServers(profileId);
         QCOMPARE(servers.size(), 3); // 2 servers + 1 chain
 
         // Find the chain server
@@ -1134,7 +1134,7 @@ void ApplicationControllerImportTests::importsXrayConfigWithoutDependencies() {
         QVERIFY(!message.contains("created")); // No chains should be created
 
         // Verify servers were created (no chain)
-        const auto servers = controller.getProfileServersFromUi(profileId);
+        const auto servers = controller.getProfileServers(profileId);
         QCOMPARE(servers.size(), 2);
 
         for (const auto& serverVar : servers) {
@@ -1230,7 +1230,7 @@ void ApplicationControllerImportTests::importsXrayConfigWithMultipleChains() {
         QVERIFY(message.contains("created 2 chain(s)"));
 
         // Verify servers: 5 regular + 2 chains = 7 total
-        const auto servers = controller.getProfileServersFromUi(profileId);
+        const auto servers = controller.getProfileServers(profileId);
         QCOMPARE(servers.size(), 7);
 
         int chainCount = 0;
@@ -1312,7 +1312,7 @@ void ApplicationControllerImportTests::importsBothShadowsocksDialerSettingsShape
         QVERIFY2(importSpy.last().at(0).toBool(),
                  qPrintable(importSpy.last().at(1).toString()));
 
-        const auto serverValues = controller.getProfileServersFromUi(profileId);
+        const auto serverValues = controller.getProfileServers(profileId);
         QCOMPARE(serverValues.size(), 5);
 
         QList<coredeck::Server> importedServers;
