@@ -108,7 +108,7 @@ ColumnLayout {
             }
             ActionButton {
                 text: "Manual download"
-                onClicked: Qt.openUrlExternally("https://dist.torproject.org/torbrowser/16.0.4/")
+                onClicked: Qt.openUrlExternally("https://www.torproject.org/download/tor/")
             }
             ActionButton {
                 text: "Import bundle"
