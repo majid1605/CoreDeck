@@ -1,0 +1,269 @@
+#include "ui/application_controller.h"
+
+#include "core/core_release_manager.h"
+#include "infrastructure/storage_paths.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QStandardPaths>
+
+namespace coredeck {
+
+QString ApplicationController::getManagedCorePath(int coreType) const {
+    const QString customKey = coreType == 0 ? QStringLiteral("cores/xrayPath")
+        : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/torPath");
+    const QString customPath = settings_->value(customKey).toString().trimmed();
+    if (!customPath.isEmpty() && QFileInfo::exists(customPath)) return customPath;
+    if (coreType == 2) {
+        QString torPath = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/tor"));
+#ifdef Q_OS_WIN
+        torPath += QStringLiteral(".exe");
+#endif
+        return torPath;
+    }
+    const QDir appDirectory(QCoreApplication::applicationDirPath());
+    const QString buildCores = appDirectory.absoluteFilePath(QStringLiteral("../cores"));
+    const QString presetBuildCores = appDirectory.absoluteFilePath(QStringLiteral("../../cores"));
+    const QString portableCores = appDirectory.absoluteFilePath(QStringLiteral("cores"));
+    QString path;
+    if (QFileInfo(buildCores).isDir()) path = buildCores;
+    else if (QFileInfo(presetBuildCores).isDir()) path = presetBuildCores;
+    else if (QFileInfo(portableCores).isDir()) path = portableCores;
+    else path = StoragePaths::dataDirectory() + QStringLiteral("/cores");
+    if (coreType == 0) path += "/xray";
+    else if (coreType == 1) path += "/sing-box";
+    else path += "/tor/tor";
+#ifdef Q_OS_WIN
+    path += ".exe";
+#endif
+    return path;
+}
+
+bool ApplicationController::isCoreInstalled(int coreType) const {
+    const QFileInfo binary(getManagedCorePath(coreType));
+    if (!binary.exists() || !binary.isFile()) return false;
+#ifdef Q_OS_WIN
+    return binary.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0;
+#else
+    return binary.isExecutable();
+#endif
+}
+
+
+void ApplicationController::installCore(int coreType) {
+    const QString destinationDir = coreType == 2
+        ? QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor"))
+        : QFileInfo(getManagedCorePath(coreType)).absolutePath();
+    if (!QDir().mkpath(destinationDir)) {
+        emit operationCompleted(false, QStringLiteral("Cannot create the managed core directory."));
+        return;
+    }
+    QString installedVersion;
+    QString error;
+    bool success = false;
+    if (coreType == 2)
+        success = CoreReleaseManager::installTorExpertBundle(destinationDir, &installedVersion, &error);
+    else if (coreType == 0 || coreType == 1)
+        success = CoreReleaseManager::installLatest(static_cast<CoreType>(coreType), destinationDir, &installedVersion, &error);
+    else
+        error = QStringLiteral("Unsupported core type.");
+    if (success) {
+        if (coreType == 0)
+            settings_->setValue(QStringLiteral("cores/xrayInstalledVersion"), installedVersion);
+        else if (coreType == 1)
+            settings_->setValue(QStringLiteral("cores/singBoxInstalledVersion"), installedVersion);
+        if (coreType == 2) {
+            settings_->setValue(QStringLiteral("cores/torInstalledVersion"), installedVersion);
+            settings_->setValue(QStringLiteral("cores/torVersion"), installedVersion);
+            // The managed Tor bundle owns its transports; do not retain paths
+            // from an older manually configured installation.
+            for (const QString& key : {
+                     QStringLiteral("lyrebird"), QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                     QStringLiteral("webtunnel"), QStringLiteral("meek_lite"),
+                     QStringLiteral("conjure"), QStringLiteral("dnstt")}) {
+                settings_->remove(QStringLiteral("cores/torTransportPaths/") + key);
+                settings_->remove(QStringLiteral("cores/torTransportVersions/") + key);
+            }
+            settings_->remove(QStringLiteral("cores/torPath"));
+#ifdef Q_OS_WIN
+            const QString transportSuffix = QStringLiteral(".exe");
+#else
+            const QString transportSuffix;
+#endif
+            const QString transportDirectory = QDir(destinationDir).filePath(QStringLiteral("pluggable_transports"));
+            auto readTransportVersion = [&](const QString& executableName) {
+                const QString executable = QDir(transportDirectory).filePath(executableName + transportSuffix);
+                if (!QFileInfo(executable).isFile()) return QString();
+                QProcess probe;
+                probe.setProgram(executable);
+                probe.setArguments({QStringLiteral("--version")});
+                probe.setWorkingDirectory(destinationDir);
+                QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+#ifndef Q_OS_WIN
+                QStringList loaderPaths{destinationDir};
+                const QString oldLoaderPath = environment.value(QStringLiteral("LD_LIBRARY_PATH"));
+                if (!oldLoaderPath.isEmpty()) loaderPaths.append(oldLoaderPath.split(QLatin1Char(':'), Qt::SkipEmptyParts));
+                environment.insert(QStringLiteral("LD_LIBRARY_PATH"), loaderPaths.join(QLatin1Char(':')));
+#endif
+                probe.setProcessEnvironment(environment);
+                probe.start();
+                if (!probe.waitForStarted(1500)) return QString();
+                if (!probe.waitForFinished(2000)) {
+                    probe.kill();
+                    probe.waitForFinished(500);
+                    return QString();
+                }
+                QString output = QString::fromUtf8(probe.readAllStandardOutput()).trimmed();
+                if (output.isEmpty()) output = QString::fromUtf8(probe.readAllStandardError()).trimmed();
+                return output.section(QLatin1Char('\n'), 0, 0).trimmed();
+            };
+            settings_->setValue(QStringLiteral("cores/torTransportVersions/lyrebird"), readTransportVersion(QStringLiteral("lyrebird")));
+            settings_->setValue(QStringLiteral("cores/torTransportVersions/conjure"), readTransportVersion(QStringLiteral("conjure-client")));
+            settings_->setValue(QStringLiteral("cores/torTransportVersions/dnstt"), readTransportVersion(QStringLiteral("dnstt-client")));
+            settings_->sync();
+        }
+        settings_->sync();
+        emit operationCompleted(true, QStringLiteral("Core/dependencies installed: %1").arg(installedVersion));
+        emitUiDataChanged();
+    } else {
+        emit operationCompleted(false, QStringLiteral("Core installation failed: ") + error);
+    }
+}
+
+QVariantMap ApplicationController::getCoreStatus() const {
+    QVariantMap status;
+    QString xrayPath = StoragePaths::dataDirectory() + "/cores/xray";
+    QString singBoxPath = StoragePaths::dataDirectory() + "/cores/sing-box";
+
+#ifdef Q_OS_WIN
+    xrayPath += ".exe";
+    singBoxPath += ".exe";
+#endif
+
+    xrayPath = getManagedCorePath(0);
+    singBoxPath = getManagedCorePath(1);
+    const QString torPath = getManagedCorePath(2);
+    status["xrayInstalled"] = isCoreInstalled(0);
+    status["singBoxInstalled"] = isCoreInstalled(1);
+    status["torInstalled"] = isCoreInstalled(2);
+    status["xrayPath"] = xrayPath;
+    status["singBoxPath"] = singBoxPath;
+    status["torPath"] = torPath;
+    status["xrayVersion"] = settings_->value(QStringLiteral("cores/xrayInstalledVersion"), QStringLiteral("Unknown")).toString();
+    status["singBoxVersion"] = settings_->value(QStringLiteral("cores/singBoxInstalledVersion"), QStringLiteral("Unknown")).toString();
+    status["torVersion"] = settings_->value(QStringLiteral("cores/torVersion"),
+        settings_->value(QStringLiteral("cores/torInstalledVersion"), QStringLiteral("Unknown"))).toString();
+    status["lyrebirdVersion"] = settings_->value(QStringLiteral("cores/torTransportVersions/lyrebird"), QString()).toString();
+    status["conjureVersion"] = settings_->value(QStringLiteral("cores/torTransportVersions/conjure"), QString()).toString();
+    status["dnsttVersion"] = settings_->value(QStringLiteral("cores/torTransportVersions/dnstt"), QString()).toString();
+    QVariantMap torTransports;
+    const QString configuredTorPath = getManagedCorePath(2);
+    const QDir torBundleDirectory = QFileInfo(configuredTorPath).absoluteDir();
+    const QDir transportDir = torBundleDirectory.filePath(QStringLiteral("pluggable_transports"));
+    const QDir managedTransportDir(QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/transports")));
+    auto resolveTransport = [&](const QString& key, const QStringList& candidates) {
+        QString found = settings_->value(QStringLiteral("cores/torTransportPaths/") + key).toString().trimmed();
+        if (!found.isEmpty() && (!QFileInfo(found).isFile()
+#ifndef Q_OS_WIN
+            || !QFileInfo(found).isExecutable()
+#endif
+            )) found.clear();
+        for (const QString& candidate : candidates) {
+            if (!found.isEmpty()) break;
+#ifdef Q_OS_WIN
+            const QString executable = candidate + QStringLiteral(".exe");
+#else
+            const QString executable = candidate;
+#endif
+            const QStringList paths{transportDir.filePath(executable), managedTransportDir.filePath(executable)};
+            for (const QString& path : paths) {
+                if (QFileInfo(path).isFile() && QFileInfo(path).isExecutable()) { found = path; break; }
+            }
+        }
+        return found;
+    };
+    QString lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/lyrebird")).toString().trimmed();
+    if (!lyrebirdPath.isEmpty() && (!QFileInfo(lyrebirdPath).isFile()
+#ifndef Q_OS_WIN
+        || !QFileInfo(lyrebirdPath).isExecutable()
+#endif
+        )) lyrebirdPath.clear();
+    if (lyrebirdPath.isEmpty()) {
+        for (const QString& legacy : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                                      QStringLiteral("webtunnel"), QStringLiteral("meek_lite")}) {
+            lyrebirdPath = settings_->value(QStringLiteral("cores/torTransportPaths/") + legacy).toString().trimmed();
+            if (!lyrebirdPath.isEmpty()) break;
+        }
+    }
+    if (lyrebirdPath.isEmpty()) {
+#ifdef Q_OS_WIN
+        const QString lyrebirdName = QStringLiteral("lyrebird.exe");
+#else
+        const QString lyrebirdName = QStringLiteral("lyrebird");
+#endif
+        for (const QString& path : {transportDir.filePath(lyrebirdName), managedTransportDir.filePath(lyrebirdName)}) {
+            if (QFileInfo(path).isFile() && QFileInfo(path).isExecutable()) { lyrebirdPath = path; break; }
+        }
+    }
+    torTransports.insert(QStringLiteral("lyrebird"), lyrebirdPath);
+    for (const QString& protocol : {QStringLiteral("obfs4"), QStringLiteral("snowflake"),
+                                    QStringLiteral("webtunnel"), QStringLiteral("meek_lite")})
+        torTransports.insert(protocol, lyrebirdPath);
+    torTransports.insert(QStringLiteral("conjure"), resolveTransport(QStringLiteral("conjure"), {QStringLiteral("conjure-client")}));
+    torTransports.insert(QStringLiteral("dnstt"), resolveTransport(QStringLiteral("dnstt"), {QStringLiteral("dnstt-client")}));
+    status["torTransports"] = torTransports;
+    status["torEnabledTransports"] = settings_->value(QStringLiteral("cores/torEnabledTransports"),
+        QStringList{QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"),
+                    QStringLiteral("meek_lite"), QStringLiteral("conjure"), QStringLiteral("dnstt")}).toStringList();
+    return status;
+}
+
+
+void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fileUrl) {
+    if (coreType < 0 || coreType > 2) { emit operationCompleted(false, QStringLiteral("Unsupported core type")); return; }
+    if (coreType == 2) {
+        emit operationCompleted(false, QStringLiteral("Tor must be imported as a complete Expert Bundle from Core Manager; selecting only its executable is disabled."));
+        return;
+    }
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
+    const QFileInfo binary(path);
+    if (!binary.exists() || !binary.isFile()) { emit operationCompleted(false, QStringLiteral("Selected core binary does not exist")); return; }
+#ifndef Q_OS_WIN
+    if (!binary.isExecutable()) { emit operationCompleted(false, QStringLiteral("Selected file is not executable")); return; }
+#endif
+    const QString canonicalPath = binary.canonicalFilePath();
+    if (canonicalPath.isEmpty()) { emit operationCompleted(false, QStringLiteral("Cannot resolve the selected core file path")); return; }
+    const QString otherCoreKey = coreType == 0 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/xrayPath");
+    const QString otherPath = QFileInfo(settings_->value(otherCoreKey).toString()).canonicalFilePath();
+    if (!otherPath.isEmpty() && otherPath == canonicalPath) {
+        emit operationCompleted(false, QStringLiteral("Xray and sing-box cannot use the same executable file"));
+        return;
+    }
+    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    settings_->setValue(key, canonicalPath);
+    settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayInstalledVersion")
+                                    : QStringLiteral("cores/singBoxInstalledVersion"));
+    settings_->sync();
+    emit operationCompleted(true, QStringLiteral("Core binary path saved"));
+    emitUiDataChanged();
+}
+
+void ApplicationController::clearCustomCorePathFromUi(int coreType) {
+    if (coreType < 0 || coreType > 1) {
+        emit operationCompleted(false, QStringLiteral("Only Xray and sing-box support a custom executable path."));
+        return;
+    }
+    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    settings_->remove(key);
+    settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayInstalledVersion")
+                                    : QStringLiteral("cores/singBoxInstalledVersion"));
+    settings_->sync();
+    emit operationCompleted(true, QStringLiteral("Custom core path cleared; CoreDeck will use its managed path."));
+    emitUiDataChanged();
+}
+
+
+} // namespace coredeck
