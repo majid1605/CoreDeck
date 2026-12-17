@@ -34,11 +34,40 @@ QVariantList ApplicationController::prepareSubscriptionsModel() const {
 
     QUuid profileUuid(activeProfileId_);
     auto subs = profileRepository_->subscriptions(profileUuid);
+    const auto serverCounts = profileRepository_->subscriptionServerCounts(profileUuid);
     for (const auto& sub : subs) {
-        result.append(prepareSubscriptionMap(sub));
+        result.append(prepareSubscriptionMap(sub,
+            serverCounts.value(sub.id.toString(QUuid::WithoutBraces), 0)));
     }
     return result;
 }
 
+
+
+QVariantList ApplicationController::getProfileSubscriptions(const QString& profileId) const {
+    QUuid profileUuid(profileId);
+    auto subs = profileRepository_->subscriptions(profileUuid);
+    const auto serverCounts = profileRepository_->subscriptionServerCounts(profileUuid);
+    QVariantList result;
+    for (const auto& sub : subs) {
+        result.append(prepareSubscriptionMap(sub,
+            serverCounts.value(sub.id.toString(QUuid::WithoutBraces), 0)));
+    }
+    return result;
+}
+
+QVariantMap ApplicationController::prepareSubscriptionMap(const Subscription& sub, int serverCount) const {
+    QVariantMap map;
+    map["id"] = sub.id.toString(QUuid::WithoutBraces);
+    map["profileId"] = sub.profileId.toString(QUuid::WithoutBraces);
+    map["name"] = sub.name;
+    map["url"] = sub.url;
+    map["enabled"] = sub.enabled;
+    map["lastRefresh"] = sub.lastUpdatedUtc;
+    map["refreshInterval"] = sub.updateIntervalMinutes;
+    map["serverCount"] = qMax(0, serverCount);
+    map["inFlight"] = false;
+    return map;
+}
 
 } // namespace coredeck
