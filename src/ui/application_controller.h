@@ -200,6 +200,7 @@ public:
     Q_INVOKABLE QVariantMap getProfileDetails(const QString& profileId) const;
 
     Q_INVOKABLE QString createProfileFromUi(const QString& name);
+    Q_INVOKABLE QString createProfileWithSubscriptionFromUi(const QString& name, const QString& subscriptionUrl, int intervalMinutes);
     Q_INVOKABLE QString manualProfileTargetFromUi(const QString& requestedProfileId);
     Q_INVOKABLE void exportProfileFromUi(const QString& profileId, const QUrl& fileUrl);
     Q_INVOKABLE void renameProfileFromUi(const QString& profileId, const QString& newName);
