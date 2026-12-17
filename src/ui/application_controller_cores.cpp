@@ -4,6 +4,7 @@
 #include "infrastructure/storage_paths.h"
 
 #include <QCoreApplication>
+#include <QByteArray>
 #include <QDir>
 #include <QFileInfo>
 #include <QProcess>
