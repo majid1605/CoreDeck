@@ -5083,7 +5083,7 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
         }
         emit operationCompleted(true, QStringLiteral("Instance settings saved"));
         emitUiDataChanged();
-        if (restartAfterSave) restartInstance(id);
+        if (restartAfterSave && runtimeActive && runtimeSettingsChanged) restartInstance(id);
         return true;
     } else {
         if (portsChanged) {
