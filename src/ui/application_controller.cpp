@@ -1637,15 +1637,6 @@ void ApplicationController::toggleSubscriptionEnabled(const QString& profileId, 
     }
 }
 
-QVariantList ApplicationController::getProfileSubscriptions(const QString& profileId) const {
-    QUuid profileUuid(profileId);
-    auto subs = profileRepository_->subscriptions(profileUuid);
-    QVariantList result;
-    for (const auto& sub : subs) {
-        result.append(prepareSubscriptionMap(sub));
-    }
-    return result;
-}
 
 // Chain Builder
 
@@ -2176,22 +2167,6 @@ QVariantMap ApplicationController::prepareServerMap(const Server& server) const 
     map["lastResult"] = lastResult;
     map["lastTestResult"] = lastResult;
     map["downloadMbps"] = server.downloadSpeedMbps > 0.0 ? server.downloadSpeedMbps : QVariant();
-    return map;
-}
-
-QVariantMap ApplicationController::prepareSubscriptionMap(const Subscription& sub) const {
-    QVariantMap map;
-    map["id"] = sub.id.toString(QUuid::WithoutBraces);
-    map["profileId"] = sub.profileId.toString(QUuid::WithoutBraces);
-    map["name"] = sub.name;
-    map["url"] = sub.url;
-    map["enabled"] = sub.enabled;
-    map["lastRefresh"] = sub.lastUpdatedUtc;
-    map["refreshInterval"] = sub.updateIntervalMinutes;
-    // Get server count from repository
-    QUuid profileUuid(sub.profileId);
-    map["serverCount"] = profileRepository_->servers(profileUuid).size();
-    map["inFlight"] = false;
     return map;
 }
 
