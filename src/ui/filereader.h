@@ -10,7 +10,7 @@ class FileReader : public QObject
 {
     Q_OBJECT
 public:
-    using QObject::QObject;
+    explicit FileReader(QObject* parent = nullptr) : QObject(parent) { migrateSettings(); }
     Q_INVOKABLE QString value(const QString &key, const QString &fallback) const { return QSettings().value("deck/" + key, fallback).toString(); }
     Q_INVOKABLE void setValue(const QString &key, const QString &v) { QSettings().setValue("deck/" + key, v); }
     Q_INVOKABLE bool write(const QUrl &url, const QString &text) const
@@ -51,5 +51,52 @@ public:
         if (!f.open(QIODevice::ReadOnly) || f.size() > 2 * 1024 * 1024)
             return {};
         return QString::fromUtf8(f.readAll());
+    }
+
+private:
+    void migrateSettings()
+    {
+        constexpr int currentVersion = 2;
+        QSettings settings;
+        int version = settings.value(QStringLiteral("deck/settingsVersion"), 0).toInt();
+        if (version < 1) {
+            const QStringList legacyKeys = {
+                QStringLiteral("defaultDns"), QStringLiteral("lanDirect"), QStringLiteral("irDirect"),
+                QStringLiteral("tcpParallel"), QStringLiteral("tcpTimeoutMs"), QStringLiteral("ipCheckMinutes"),
+                QStringLiteral("apiUrl"), QStringLiteral("apiKey"), QStringLiteral("apiHeader"),
+                QStringLiteral("toolbarVisible"), QStringLiteral("toolbarStyle")
+            };
+            for (const QString& key : legacyKeys) {
+                const QString currentKey = QStringLiteral("deck/") + key;
+                if (!settings.contains(currentKey) && settings.contains(key))
+                    settings.setValue(currentKey, settings.value(key));
+            }
+            version = 1;
+        }
+        if (version < 2) {
+            const auto normalizeInt = [&settings](const QString& key, int fallback, int minimum, int maximum) {
+                bool ok = false;
+                const int value = settings.value(QStringLiteral("deck/") + key).toInt(&ok);
+                if (!ok || value < minimum || value > maximum)
+                    settings.setValue(QStringLiteral("deck/") + key, fallback);
+            };
+            normalizeInt(QStringLiteral("tcpParallel"), 64, 1, 256);
+            normalizeInt(QStringLiteral("tcpTimeoutMs"), 3000, 250, 60000);
+            normalizeInt(QStringLiteral("ipCheckMinutes"), 5, 1, 1440);
+
+            const QString dns = settings.value(QStringLiteral("deck/defaultDns")).toString().trimmed();
+            if (dns.isEmpty())
+                settings.setValue(QStringLiteral("deck/defaultDns"), QStringLiteral("1.1.1.1, 8.8.8.8"));
+            const QString apiUrl = settings.value(QStringLiteral("deck/apiUrl")).toString().trimmed();
+            if (!(apiUrl.startsWith(QStringLiteral("https://")) || apiUrl.startsWith(QStringLiteral("http://")))
+                || apiUrl.contains(QLatin1Char(' ')))
+                settings.setValue(QStringLiteral("deck/apiUrl"), QStringLiteral("https://ipinfo.io/json?token={key}"));
+            const QString toolbarStyle = settings.value(QStringLiteral("deck/toolbarStyle"), QStringLiteral("iconAndText")).toString();
+            if (toolbarStyle != QStringLiteral("iconOnly") && toolbarStyle != QStringLiteral("textOnly")
+                && toolbarStyle != QStringLiteral("iconAndText"))
+                settings.setValue(QStringLiteral("deck/toolbarStyle"), QStringLiteral("iconAndText"));
+        }
+        settings.setValue(QStringLiteral("deck/settingsVersion"), currentVersion);
+        settings.sync();
     }
 };
