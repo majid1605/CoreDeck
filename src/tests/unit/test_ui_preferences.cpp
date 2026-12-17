@@ -19,6 +19,7 @@ private slots:
         const UiPreferences defaults = UiPreferences::load(settings);
         QCOMPARE(defaults.themeMode, 0);
         QVERIFY(defaults.toolbarVisible);
+        QVERIFY(!defaults.followSystem);
         QCOMPARE(defaults.toolbarStyle, 0);
         QVERIFY(defaults.activeProfileId.isEmpty());
         QVERIFY(defaults.focusedInstanceId.isEmpty());
@@ -28,6 +29,8 @@ private slots:
         const UiPreferences clamped = UiPreferences::load(settings);
         QCOMPARE(clamped.themeMode, 2);
         QCOMPARE(clamped.toolbarStyle, 0);
+        settings.setValue(QStringLiteral("appearance/followSystem"), true);
+        QVERIFY(UiPreferences::load(settings).followSystem);
     }
 
     void persistsAllUiPreferences()
@@ -40,6 +43,7 @@ private slots:
             UiPreferences preferences;
             preferences.themeMode = 2;
             preferences.toolbarVisible = false;
+            preferences.followSystem = true;
             preferences.toolbarStyle = 3;
             preferences.activeProfileId = QStringLiteral("profile-id");
             preferences.focusedInstanceId = QStringLiteral("instance-id");
@@ -50,6 +54,7 @@ private slots:
             const UiPreferences restored = UiPreferences::load(settings);
             QCOMPARE(restored.themeMode, 2);
             QVERIFY(!restored.toolbarVisible);
+            QVERIFY(restored.followSystem);
             QCOMPARE(restored.toolbarStyle, 3);
             QCOMPARE(restored.activeProfileId, QStringLiteral("profile-id"));
             QCOMPARE(restored.focusedInstanceId, QStringLiteral("instance-id"));
