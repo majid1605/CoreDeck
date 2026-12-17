@@ -3739,13 +3739,16 @@ void ApplicationController::stopInstanceCore(const QUuid& instanceId) {
 }
 
 QString ApplicationController::generateUniqueProfileName(const QString& baseName) const {
-    QString name = baseName;
+    const QString normalizedBase = baseName.trimmed().isEmpty() ? QStringLiteral("Profile") : baseName.trimmed();
+    QString name = normalizedBase;
     int suffix = 1;
-    auto profiles = profileRepository_->profiles();
+    const auto profiles = profileRepository_->profiles();
 
     while (std::any_of(profiles.cbegin(), profiles.cend(),
-                       [&name](const Profile& p) { return p.name == name; })) {
-        name = QString("%1 %2").arg(baseName).arg(++suffix);
+                       [&name](const Profile& profile) {
+                           return profile.name.compare(name, Qt::CaseInsensitive) == 0;
+                       })) {
+        name = QString("%1 %2").arg(normalizedBase).arg(++suffix);
     }
     return name;
 }
