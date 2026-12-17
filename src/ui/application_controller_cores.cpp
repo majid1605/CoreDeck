@@ -17,6 +17,16 @@ QString ApplicationController::getManagedCorePath(int coreType) const {
         : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/torPath");
     const QString customPath = settings_->value(customKey).toString().trimmed();
     if (!customPath.isEmpty() && QFileInfo::exists(customPath)) return customPath;
+    if (coreType == 0 || coreType == 1) {
+        const QByteArray environmentKey = coreType == 0 ? QByteArrayLiteral("COREDECK_XRAY_PATH")
+                                                         : QByteArrayLiteral("COREDECK_SINGBOX_PATH");
+        const QString environmentPath = qEnvironmentVariable(environmentKey.constData()).trimmed();
+        if (!environmentPath.isEmpty() && QFileInfo::exists(environmentPath)) {
+            const QFileInfo environmentInfo(environmentPath);
+            const QString canonical = environmentInfo.canonicalFilePath();
+            return canonical.isEmpty() ? environmentInfo.absoluteFilePath() : canonical;
+        }
+    }
     if (coreType == 2) {
         QString torPath = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor/tor"));
 #ifdef Q_OS_WIN
