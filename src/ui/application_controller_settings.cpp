@@ -41,17 +41,6 @@ void ApplicationController::setSettingFromUi(const QString& key, const QVariant&
     setSetting(key, value);
 }
 
-void ApplicationController::setAppearancePreferenceFromUi(const QString& key, const QVariant& value) {
-    if (key == QStringLiteral("followSystem")) {
-        followSystem_ = value.toBool();
-        settings_->setValue(QStringLiteral("followSystem"), followSystem_);
-        settings_->remove(QStringLiteral("appearance/followSystem"));
-    } else {
-        settings_->setValue(QStringLiteral("appearance/") + key, value);
-    }
-    settings_->sync();
-    emitUiDataChanged();
-}
 
 void ApplicationController::applyThemeFromUi() {
     settings_->sync();

@@ -1253,19 +1253,6 @@ void ApplicationController::validateConfigEditorFromUi() {
 // Profile routing/DNS
 // ========================================================================
 
-QVariantMap ApplicationController::getProfileRoutingDns(const QString& profileId) const {
-    QUuid profileUuid(profileId);
-    auto profiles = profileRepository_->profiles();
-    for (const auto& profile : profiles) {
-        if (profile.id == profileUuid) {
-            QVariantMap map;
-            map["dnsJson"] = profile.dnsJson;
-            map["routingRulesJson"] = profile.routingRulesJson;
-            return map;
-        }
-    }
-    return {};
-}
 
 // ========================================================================
 // Backup/Restore
