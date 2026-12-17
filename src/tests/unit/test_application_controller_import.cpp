@@ -335,6 +335,22 @@ void ApplicationControllerImportTests::restoresValidatedDatabaseSnapshotAndReope
         QVERIFY(instanceRestored);
     }
 
+void ApplicationControllerImportTests::resolvesManualProfileTargetsInCppWithoutDuplicatingDefaults() {
+        coredeck::ApplicationController controller;
+        const QString firstTarget = controller.manualProfileTargetFromUi();
+        QVERIFY(!firstTarget.isEmpty());
+        QCOMPARE(controller.profiles().size(), 1);
+        QCOMPARE(controller.getProfileName(firstTarget), QStringLiteral("My Servers"));
+        QCOMPARE(controller.manualProfileTargetFromUi(), firstTarget);
+        QCOMPARE(controller.profiles().size(), 1);
+
+        const QString explicitProfile = controller.createProfileFromUi(QStringLiteral("Explicit workspace"));
+        QVERIFY(!explicitProfile.isEmpty());
+        QCOMPARE(controller.manualProfileTargetFromUi(explicitProfile), explicitProfile);
+        QVERIFY(controller.manualProfileTargetFromUi(QStringLiteral("not-a-profile-id")).isEmpty());
+        QCOMPARE(controller.profiles().size(), 2);
+    }
+
 void ApplicationControllerImportTests::removingProfileDetachesStoppedInstancesAndClearsAutoStart() {
         coredeck::ApplicationController controller;
         const QString profileId = controller.createProfileFromUi(QStringLiteral("Temporary Profile"));
