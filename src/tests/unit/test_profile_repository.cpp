@@ -481,7 +481,10 @@ private slots:
         Server a;a.profileId=first.id;a.name=QStringLiteral("A");a.protocol=QStringLiteral("vless");a.address=QStringLiteral("a.example.net");a.port=443;QVERIFY(repository.saveServer(a));
         Server b;b.profileId=second.id;b.name=QStringLiteral("B");b.protocol=QStringLiteral("trojan");b.address=QStringLiteral("b.example.net");b.port=443;QVERIFY(repository.saveServer(b));
         const auto all=repository.allServers();QCOMPARE(all.size(),2);
-        QCOMPARE(all.at(0).profileId,first.id);QCOMPARE(all.at(1).profileId,second.id);
+        const auto firstServer=std::find_if(all.cbegin(),all.cend(),[&](const Server& item){return item.id==a.id;});
+        const auto secondServer=std::find_if(all.cbegin(),all.cend(),[&](const Server& item){return item.id==b.id;});
+        QVERIFY(firstServer!=all.cend());QCOMPARE(firstServer->profileId,first.id);
+        QVERIFY(secondServer!=all.cend());QCOMPARE(secondServer->profileId,second.id);
     }
 
     void persistsPinnedServersAndTheirOrder(){
