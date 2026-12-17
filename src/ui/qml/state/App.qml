@@ -288,44 +288,58 @@ QtObject {
     function toggleAllInstances(run) { if (run) coreDeck.startAllInstancesFromUi(); else coreDeck.stopAllInstancesFromUi() }
     function deleteInstance(id) { confirmRequested("Delete Instance", "Delete " + getInstanceById(id).name + "?", () => coreDeck.removeInstanceFromUi(id)) }
     function createInstance(name, core, port, profileId, serverId) {
-        // Tor is a standalone service, never an Instance or an Instance core.
+        // Keep backend invocation isolated: a QML exception must never hide a
+        // successful database insert or leave the dialog silently open.
         const coreType = core === "Xray" ? "xray" : "singbox"
         const requestedPort = Number(port) > 0 ? Number(port) : 0
-        const id = coreDeck.createInstanceWithSettingsFromUi(name, coreType, requestedPort,
-            requestedPort > 0 ? requestedPort + 1 : 0, profileId, serverId, LogLevel.Info, false)
-        if (!id) return false
-        revision++
-        selectInstance(id)
-
-        // The C++ creation use case has already applied the selected Profile's
-        // DNS/routing defaults. Apply application-wide defaults only for the
-        // portions the Profile does not define; never overwrite explicit
-        // Profile-owned network configuration after creation.
-        const profile = profileId ? App.profilesData[profileId] : null
-        let profileHasDns = false
-        let profileHasRouting = false
-        if (profile) {
-            try {
-                const parsed = JSON.parse(profile.dnsJson || "")
-                profileHasDns = !!parsed && typeof parsed === "object" && !Array.isArray(parsed)
-            } catch (e) {}
-            try {
-                const parsed = JSON.parse(profile.routingRulesJson || "")
-                profileHasRouting = Array.isArray(parsed) || (!!parsed && typeof parsed === "object")
-            } catch (e) {}
+        let id = ""
+        try {
+            id = coreDeck.createInstanceWithSettingsFromUi(name, coreType, requestedPort,
+                requestedPort > 0 ? requestedPort + 1 : 0, profileId || "", serverId || "",
+                LogLevel.Info, false)
+        } catch (error) {
+            console.error("[InstanceCreate] QML-to-C++ invocation failed:", error)
+            infoRequested("Instance creation failed", String(error))
+            return false
         }
-        if (!profileHasDns || !profileHasRouting) {
-            const details = coreDeck.getInstanceDetailsFromUi(id)
-            let dns = {}
-            let rules = []
-            try { dns = JSON.parse(details.dns || "{}") } catch (e) {}
-            try { rules = JSON.parse(details.routingRules || "[]") } catch (e) {}
-            if (!profileHasDns)
-                dns = { servers: fileReader.value("defaultDns", "1.1.1.1, 8.8.8.8").split(",").map(s => s.trim()).filter(s => s) }
-            if (!profileHasRouting)
-                rules = routingRules([["lan", "lanDirect", "1"], ["iran", "irDirect", "0"]]
-                    .filter(x => fileReader.value(x[1], x[2]) === "1").map(x => x[0]))
-            coreDeck.saveRoutingFromUi(id, JSON.stringify(rules), JSON.stringify(dns))
+        if (!id || String(id).length === 0) return false
+
+        revision++
+        selectInstance(String(id))
+
+        // C++ applies Profile defaults. Fill only sections not defined by the
+        // Profile with application defaults; this is post-create best effort.
+        try {
+            const profile = profileId ? App.profilesData[profileId] : null
+            let profileHasDns = false
+            let profileHasRouting = false
+            if (profile) {
+                try {
+                    const parsed = JSON.parse(profile.dnsJson || "")
+                    profileHasDns = !!parsed && typeof parsed === "object" && !Array.isArray(parsed)
+                } catch (e) {}
+                try {
+                    const parsed = JSON.parse(profile.routingRulesJson || "")
+                    profileHasRouting = Array.isArray(parsed) || (!!parsed && typeof parsed === "object")
+                } catch (e) {}
+            }
+            if (!profileHasDns || !profileHasRouting) {
+                const details = coreDeck.getInstanceDetailsFromUi(String(id))
+                let dns = {}
+                let rules = []
+                try { dns = JSON.parse(details.dns || "{}") } catch (e) {}
+                try { rules = JSON.parse(details.routingRules || "[]") } catch (e) {}
+                if (!profileHasDns)
+                    dns = { servers: fileReader.value("defaultDns", "1.1.1.1, 8.8.8.8").split(",").map(s => s.trim()).filter(s => s) }
+                if (!profileHasRouting)
+                    rules = routingRules([["lan", "lanDirect", "1"], ["iran", "irDirect", "0"]]
+                        .filter(x => fileReader.value(x[1], x[2]) === "1").map(x => x[0]))
+                if (!coreDeck.saveRoutingFromUi(String(id), JSON.stringify(rules), JSON.stringify(dns)))
+                    console.warn("[InstanceCreate] Instance created, but application defaults could not be applied.")
+            }
+        } catch (error) {
+            console.error("[InstanceCreate] post-create defaults failed:", error)
+            infoRequested("Instance created with a warning", "The Instance was created, but application-wide DNS/routing defaults could not be applied: " + String(error))
         }
         return true
     }

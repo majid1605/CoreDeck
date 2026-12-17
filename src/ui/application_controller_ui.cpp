@@ -111,7 +111,39 @@ void ApplicationController::addInstanceFromUi() {
 }
 
 QString ApplicationController::createInstanceWithSettingsFromUi(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
-    return createInstanceWithSettings(name, coreType, socksPort, httpPort, profileId, serverId, logLevel, autoStart);
+    qInfo().noquote() << QStringLiteral("[InstanceCreate] request name='%1' core='%2' socks=%3 http=%4 profile=%5 serverSelected=%6")
+        .arg(name.trimmed(), coreType, QString::number(socksPort), QString::number(httpPort),
+             profileId.isEmpty() ? QStringLiteral("<none>") : profileId,
+             serverId.isEmpty() ? QStringLiteral("no") : QStringLiteral("yes"));
+
+    bool receivedResult = false;
+    bool operationSucceeded = false;
+    QString operationMessage;
+    const QMetaObject::Connection resultConnection = connect(
+        this, &ApplicationController::operationCompleted, this,
+        [&receivedResult, &operationSucceeded, &operationMessage](bool success, const QString& message) {
+            receivedResult = true;
+            operationSucceeded = success;
+            operationMessage = message;
+        }, Qt::DirectConnection);
+
+    const QString id = createInstanceWithSettings(name, coreType, socksPort, httpPort,
+                                                    profileId, serverId, logLevel, autoStart);
+    disconnect(resultConnection);
+
+    if (id.isEmpty()) {
+        if (!receivedResult) {
+            operationMessage = QStringLiteral("Instance creation failed before the backend returned a result.");
+            emit operationCompleted(false, operationMessage);
+        }
+        qWarning().noquote() << QStringLiteral("[InstanceCreate] FAILED: %1")
+            .arg(operationMessage.isEmpty() ? QStringLiteral("No backend result") : operationMessage);
+        return {};
+    }
+
+    qInfo().noquote() << QStringLiteral("[InstanceCreate] created id=%1 successSignal=%2 message='%3'")
+        .arg(id, operationSucceeded ? QStringLiteral("yes") : QStringLiteral("no"), operationMessage);
+    return id;
 }
 
 void ApplicationController::removeInstanceFromUi(const QString& instanceId) {

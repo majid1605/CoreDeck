@@ -6,6 +6,7 @@ import CoreDeck
 Popup {
     id: newInstancePopup
     property bool rtl: false
+    property bool creating: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: 420
@@ -21,6 +22,7 @@ Popup {
     }
 
     onOpened: {
+        creating = false
         newInstNameField.text = "";
         newInstPortField.text = "";
         newInstProfCombo.profileOptions = App.getProfileKeys().map(id => ({ id: id, name: App.profilesData[id] ? App.profilesData[id].name : id }));
@@ -112,19 +114,35 @@ Popup {
             Item { Layout.fillWidth: true }
             ActionButton { text: "Cancel"; variant: "secondary"; onClicked: newInstancePopup.close() }
             ActionButton {
-                text: "Create Instance"
+                text: creating ? "Creating…" : "Create Instance"
                 variant: "primary"
+                enabled: !creating
                 onClicked: {
+                    if (creating) return
+                    creating = true
                     const rawPort = newInstPortField.text.trim()
                     const requestedPort = rawPort.length ? Number(rawPort) : 0
                     if (rawPort.length && (!Number.isInteger(requestedPort) || requestedPort < 1 || requestedPort > 45535)) {
+                        creating = false
                         App.infoRequested("Create Instance", "Enter a valid SOCKS port between 1 and 45535, or leave it empty for automatic allocation.")
                         return
                     }
-                    const created = App.createInstance(newInstNameField.text.trim(), newInstCoreCombo.currentText,
-                        requestedPort, newInstProfCombo.selectedProfileId,
-                        newInstServerCombo.currentValue || "")
-                    if (created) newInstancePopup.close()
+                    if (!newInstNameField.text.trim().length) {
+                        creating = false
+                        App.infoRequested("Create Instance", "Enter an Instance name.")
+                        return
+                    }
+                    try {
+                        const created = App.createInstance(newInstNameField.text.trim(), newInstCoreCombo.currentText,
+                            requestedPort, newInstProfCombo.selectedProfileId,
+                            newInstServerCombo.currentValue || "")
+                        if (created) newInstancePopup.close()
+                        else creating = false
+                    } catch (error) {
+                        creating = false
+                        console.error("[InstanceCreate] dialog handler failed:", error)
+                        App.infoRequested("Instance creation failed", String(error))
+                    }
                 }
             }
         }
