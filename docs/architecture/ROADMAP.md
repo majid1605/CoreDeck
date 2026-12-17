@@ -1,12 +1,12 @@
 # Roadmap
 
-> Repository policy: GitHub Actions workflows are intentionally disabled. Tests should be authored and maintained, but must not be executed by GitHub automation. Local build/test execution is performed only when explicitly requested by the maintainer.
+> Repository policy: GitHub Actions workflow definitions are retained for future use and are manual-only (`workflow_dispatch`). Push and pull-request triggers are intentionally disabled. Do not dispatch workflows or execute tests unless the maintainer explicitly requests it.
 
 ## M0 — Clean foundation
 - [x] C++20 / Qt6 / CMake project structure.
 - [x] Instance domain type and registry.
 - [x] Unit-test suite and CTest registration.
-- [x] Linux and Windows build/test workflow definitions were previously present; GitHub Actions automation has been removed by maintainer request.
+- [x] Linux and Windows build/test workflow definitions are retained as manual-only workflows; automatic triggers are disabled.
 
 ## M1 — Persistent Instance management
 - [x] SQLite persistence and uniqueness/port constraints.
@@ -57,15 +57,15 @@
 - [x] Validated restore workflow with schema checks and a pre-restore safety copy.
 - [x] Bounded crash recovery: unexpected non-zero exits trigger up to three automatic restarts with 1s/3s/8s backoff; clean stops are not restarted.
 - [x] Per-Instance rotating text logs (5 MiB active file plus three retained rotations).
-- [x] Linux portable tar.gz packaging scripts/configuration are present; GitHub workflow automation has been removed.
+- [x] Linux portable tar.gz packaging scripts/configuration are present; GitHub workflow definitions are retained as manual-only; automatic triggers are disabled.
 - [x] Windows portable ZIP packaging scripts/configuration are present; GitHub workflow automation has been removed.
-- [x] Portable directory layout and QML startup smoke test definitions exist; do not execute them in GitHub automation.
+- [x] Portable directory layout and QML startup smoke test definitions exist; workflow definitions are manual-only; do not dispatch them unless explicitly requested.
 - [x] Restart-persistence regression tests for Instance, last-active preference, Profile, Server and Subscription records.
 - [x] First-run portable data-root isolation test proving separate installations do not share SQLite state.
 - [x] Complete backup bundle of SQLite + per-Instance generated/override JSON + logs + application settings, with manifest validation and pre-restore file/database safety copies.
 - [x] Versioned schema migration registry for Instance (v1) and Profile/Subscription (v2) storage.
 - [x] Transactional Instance and Profile/Subscription schema upgrades with automatic rollback on failure and regression tests for partial-upgrade failures.
-- [x] Linux and Windows portable build, unit-test, deployment verification and packaging definitions exist; GitHub automation is disabled and no successful run is implied.
+- [x] Linux and Windows portable build, unit-test, deployment verification and packaging definitions exist; automatic workflow triggers are disabled; no workflow run is implied.
 - [ ] Long-running end-to-end tests, crash/restart soak testing and performance profiling.
 
 ## M6 — UI polish and core operations
