@@ -6,8 +6,10 @@ Launch:
   Windows: double-click CoreDeck.cmd
 
 The application binary and Qt runtime are stored under bin/. Imported QML
-modules (including QtQuick.Controls) are stored under qml/. Platform plugins
-are stored under plugins/. User data is stored in data/ beside the launcher. Linux defaults to XWayland (`xcb`); set `QT_QPA_PLATFORM=wayland` before launching to request the Wayland backend when its Qt plugin is available.
+modules (including QtQuick.Controls) and platform plugins are deployed at the
+paths recorded in bin/qt.conf (commonly qml/ and plugins/). Keep those runtime
+directories together with bin/; do not move them separately. User data is
+stored in data/ beside the launcher. Linux defaults to XWayland (`xcb`); set `QT_QPA_PLATFORM=wayland` before launching to request the Wayland backend when its Qt plugin is available.
 
 Portable data:
   data/coredeck.db
