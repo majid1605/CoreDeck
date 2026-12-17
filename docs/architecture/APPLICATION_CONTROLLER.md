@@ -10,7 +10,7 @@
 | `application_controller_backup.cpp` | Backup/restore UI actions and user-facing operation results |
 | `application_controller_view_state.cpp` | Focused-Instance, selected-Profile, status, and config-editor view properties |
 | `application_controller_preferences.cpp` | Load/save and validation of UI preferences through `UiPreferences` |
-| `application_controller_profiles.cpp` | Named Profile creation and Server deletion dependency analysis |
+| `application_controller_profiles.cpp` | Profile CRUD, atomic Profile/Subscription creation, default workspace selection, and Server deletion dependency analysis |
 | `application_controller_models.cpp` | Batched Instance, Profile, Server, and Subscription view-model assembly and map conversion |
 | `application_controller_cores.cpp` | Core Manager paths, managed release versions, installation status, and local executable selection |
 | `application_controller_logs.cpp` | Log reading, clearing, and export |
@@ -46,4 +46,4 @@
 
 ## Follow-up extraction boundaries
 
-The remaining large runtime/controller implementation should be moved incrementally into focused application services (Instance lifecycle, profile persistence, logs, and backup orchestration). Keep the existing QML API stable during those extractions, preserve transaction boundaries, and add regression tests before moving each responsibility. Do not mix UI refactoring with changes to runtime semantics.
+The remaining large runtime/controller implementation should be moved incrementally into focused application services (Instance lifecycle coordination, subscription refresh orchestration, and runtime event handling). Keep the existing QML API stable during those extractions, preserve transaction boundaries, and add regression tests before moving each responsibility. Do not mix UI refactoring with changes to runtime semantics.
