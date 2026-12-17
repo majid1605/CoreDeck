@@ -61,7 +61,9 @@ ColumnLayout {
         for (const cat of categories) {
             for (const i of cat.items) {
                 if (i[3] === "c") {
-                    d[i[0]] = fileReader.value(i[0], i[4][0]) // combo box default is first option
+                    const firstOption = i[4][0]
+                    const defaultValue = firstOption && typeof firstOption === "object" ? firstOption.name : firstOption
+                    d[i[0]] = fileReader.value(i[0], defaultValue)
                 } else {
                     d[i[0]] = fileReader.value(i[0], i[2])
                 }
