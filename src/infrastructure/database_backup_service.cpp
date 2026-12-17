@@ -1,6 +1,13 @@
 #include "infrastructure/database_backup_service.h"
 
 #include <QDir>
+#include <QDirIterator>
+#include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+#include <QSet>
 #include <QFile>
 #include <QFileInfo>
 #include <QSqlError>
@@ -95,6 +102,243 @@ bool DatabaseBackupService::verifySnapshot(const QString& path, QString* error)
         setError(error, failure.isEmpty() ? QStringLiteral("Backup database is invalid.") : failure);
         return false;
     }
+    if (error)
+        error->clear();
+    return true;
+}
+
+namespace {
+bool copyDirectoryTree(const QString& sourcePath, const QString& destinationPath, QString* error)
+{
+    const QDir source(sourcePath);
+    if (!source.exists())
+        return true;
+    if (!QDir().mkpath(destinationPath)) {
+        setError(error, QStringLiteral("Cannot create companion directory: %1").arg(destinationPath));
+        return false;
+    }
+
+    QDirIterator iterator(sourcePath, QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    while (iterator.hasNext()) {
+        const QString sourceFile = iterator.next();
+        const QFileInfo sourceInfo(sourceFile);
+        if (sourceInfo.isSymLink())
+            continue;
+        const QString relative = source.relativeFilePath(sourceFile);
+        const QString destinationFile = QDir(destinationPath).filePath(relative);
+        if (!QDir().mkpath(QFileInfo(destinationFile).absolutePath())) {
+            setError(error, QStringLiteral("Cannot create companion file directory."));
+            return false;
+        }
+        if (!QFile::copy(sourceFile, destinationFile)) {
+            setError(error, QStringLiteral("Cannot copy companion file: %1").arg(relative));
+            return false;
+        }
+    }
+    return true;
+}
+
+bool writeAtomically(const QString& path, const QByteArray& data, QString* error)
+{
+    if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
+        setError(error, QStringLiteral("Cannot create settings directory."));
+        return false;
+    }
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
+        setError(error, QStringLiteral("Cannot write restored settings: %1").arg(file.errorString()));
+        return false;
+    }
+    return true;
+}
+}
+
+bool DatabaseBackupService::createCompanionFiles(const QString& databaseBackupPath,
+                                                  const QString& dataDirectory,
+                                                  const QString& settingsFilePath,
+                                                  QString* error)
+{
+    const QString companionPath = databaseBackupPath + QStringLiteral(".files");
+    if (QDir(companionPath).exists() && !QDir(companionPath).removeRecursively()) {
+        setError(error, QStringLiteral("Cannot replace existing backup companion directory."));
+        return false;
+    }
+    if (!QDir().mkpath(companionPath)) {
+        setError(error, QStringLiteral("Cannot create backup companion directory."));
+        return false;
+    }
+
+    QJsonArray files;
+    for (const QString& directoryName : {QStringLiteral("instances"), QStringLiteral("tor"), QStringLiteral("logs")}) {
+        const QString source = QDir(dataDirectory).filePath(directoryName);
+        if (!QDir(source).exists())
+            continue;
+        if (!copyDirectoryTree(source, QDir(companionPath).filePath(directoryName), error)) {
+            QDir(companionPath).removeRecursively();
+            return false;
+        }
+        files.append(directoryName);
+    }
+
+    if (QFileInfo::exists(settingsFilePath)) {
+        const QString settingsDestination = QDir(companionPath).filePath(QStringLiteral("settings.ini"));
+        if (!QFile::copy(settingsFilePath, settingsDestination)) {
+            setError(error, QStringLiteral("Cannot include application settings in the backup."));
+            QDir(companionPath).removeRecursively();
+            return false;
+        }
+        files.append(QStringLiteral("settings.ini"));
+    }
+
+    QJsonObject manifest;
+    manifest.insert(QStringLiteral("format"), QStringLiteral("CoreDeckBackupCompanions"));
+    manifest.insert(QStringLiteral("version"), 1);
+    manifest.insert(QStringLiteral("createdAt"), QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+    manifest.insert(QStringLiteral("files"), files);
+    QSaveFile manifestFile(QDir(companionPath).filePath(QStringLiteral("manifest.json")));
+    const QByteArray manifestBytes = QJsonDocument(manifest).toJson(QJsonDocument::Indented);
+    if (!manifestFile.open(QIODevice::WriteOnly)
+        || manifestFile.write(manifestBytes) != manifestBytes.size() || !manifestFile.commit()) {
+        setError(error, QStringLiteral("Cannot write backup companion manifest."));
+        QDir(companionPath).removeRecursively();
+        return false;
+    }
+    if (error)
+        error->clear();
+    return true;
+}
+
+bool DatabaseBackupService::restoreCompanionFiles(const QString& databaseBackupPath,
+                                                   const QString& dataDirectory,
+                                                   const QString& settingsFilePath,
+                                                   QString* error)
+{
+    const QString companionPath = databaseBackupPath + QStringLiteral(".files");
+    if (!QDir(companionPath).exists()) {
+        if (error)
+            error->clear();
+        return true; // Backward compatibility with database-only backups.
+    }
+
+    QFile manifestFile(QDir(companionPath).filePath(QStringLiteral("manifest.json")));
+    if (!manifestFile.open(QIODevice::ReadOnly)) {
+        setError(error, QStringLiteral("Backup companion manifest is missing."));
+        return false;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument manifestDocument = QJsonDocument::fromJson(manifestFile.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !manifestDocument.isObject()) {
+        setError(error, QStringLiteral("Backup companion manifest is invalid JSON."));
+        return false;
+    }
+    const QJsonObject manifest = manifestDocument.object();
+    if (manifest.value(QStringLiteral("format")).toString() != QStringLiteral("CoreDeckBackupCompanions")
+        || manifest.value(QStringLiteral("version")).toInt() != 1) {
+        setError(error, QStringLiteral("Unsupported backup companion format or version."));
+        return false;
+    }
+
+    QSet<QString> included;
+    for (const QJsonValue& value : manifest.value(QStringLiteral("files")).toArray()) {
+        const QString name = value.toString();
+        if (name == QStringLiteral("instances") || name == QStringLiteral("tor")
+            || name == QStringLiteral("logs") || name == QStringLiteral("settings.ini"))
+            included.insert(name);
+    }
+
+    const QString stagingRoot = QDir(dataDirectory).filePath(
+        QStringLiteral(".coredeck-restore-") + QUuid::createUuid().toString(QUuid::WithoutBraces));
+    const QString previousRoot = QDir(stagingRoot).filePath(QStringLiteral("previous"));
+    if (!QDir().mkpath(stagingRoot)) {
+        setError(error, QStringLiteral("Cannot create restore staging directory."));
+        return false;
+    }
+
+    for (const QString& name : {QStringLiteral("instances"), QStringLiteral("tor"), QStringLiteral("logs")}) {
+        if (included.contains(name)
+            && !copyDirectoryTree(QDir(companionPath).filePath(name), QDir(stagingRoot).filePath(name), error)) {
+            QDir(stagingRoot).removeRecursively();
+            return false;
+        }
+    }
+    if (included.contains(QStringLiteral("settings.ini"))
+        && !QFile::copy(QDir(companionPath).filePath(QStringLiteral("settings.ini")),
+                        QDir(stagingRoot).filePath(QStringLiteral("settings.ini")))) {
+        setError(error, QStringLiteral("Cannot stage application settings from the backup."));
+        QDir(stagingRoot).removeRecursively();
+        return false;
+    }
+
+    QStringList changedDirectories;
+    const auto rollbackDirectories = [&] {
+        for (auto it = changedDirectories.crbegin(); it != changedDirectories.crend(); ++it) {
+            const QString target = QDir(dataDirectory).filePath(*it);
+            const QString previous = QDir(previousRoot).filePath(*it);
+            if (QDir(target).exists())
+                QDir(target).removeRecursively();
+            if (QDir(previous).exists()) {
+                QDir().mkpath(QFileInfo(target).absolutePath());
+                QDir().rename(previous, target);
+            }
+        }
+    };
+
+    for (const QString& name : {QStringLiteral("instances"), QStringLiteral("tor"), QStringLiteral("logs")}) {
+        const QString target = QDir(dataDirectory).filePath(name);
+        const QString previous = QDir(previousRoot).filePath(name);
+        if (QDir(target).exists()) {
+            if (!QDir().mkpath(QFileInfo(previous).absolutePath()) || !QDir().rename(target, previous)) {
+                rollbackDirectories();
+                QDir(stagingRoot).removeRecursively();
+                setError(error, QStringLiteral("Cannot stage current %1 data for replacement.").arg(name));
+                return false;
+            }
+        }
+        if (included.contains(name)) {
+            const QString staged = QDir(stagingRoot).filePath(name);
+            if (!QDir().rename(staged, target)) {
+                if (QDir(previous).exists())
+                    QDir().rename(previous, target);
+                rollbackDirectories();
+                QDir(stagingRoot).removeRecursively();
+                setError(error, QStringLiteral("Cannot install restored %1 data.").arg(name));
+                return false;
+            }
+        }
+        changedDirectories.append(name);
+    }
+
+    bool settingsReplaced = false;
+    const QString previousSettings = QDir(previousRoot).filePath(QStringLiteral("settings.ini"));
+    if (included.contains(QStringLiteral("settings.ini"))) {
+        const bool hadSettings = QFileInfo::exists(settingsFilePath);
+        if (hadSettings) {
+            QDir().mkpath(QFileInfo(previousSettings).absolutePath());
+            if (!QFile::copy(settingsFilePath, previousSettings)) {
+                rollbackDirectories();
+                QDir(stagingRoot).removeRecursively();
+                setError(error, QStringLiteral("Cannot preserve current application settings before restore."));
+                return false;
+            }
+        }
+        QFile restoredSettings(QDir(stagingRoot).filePath(QStringLiteral("settings.ini")));
+        if (!restoredSettings.open(QIODevice::ReadOnly)
+            || !writeAtomically(settingsFilePath, restoredSettings.readAll(), error)) {
+            if (hadSettings) {
+                QFile::remove(settingsFilePath);
+                QFile::copy(previousSettings, settingsFilePath);
+            } else {
+                QFile::remove(settingsFilePath);
+            }
+            rollbackDirectories();
+            QDir(stagingRoot).removeRecursively();
+            return false;
+        }
+        settingsReplaced = true;
+    }
+
+    Q_UNUSED(settingsReplaced);
+    QDir(stagingRoot).removeRecursively();
     if (error)
         error->clear();
     return true;
