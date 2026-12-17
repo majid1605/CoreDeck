@@ -1,10 +1,12 @@
 # Roadmap
 
+> Repository policy: GitHub Actions workflows are intentionally disabled. Tests should be authored and maintained, but must not be executed by GitHub automation. Local build/test execution is performed only when explicitly requested by the maintainer.
+
 ## M0 — Clean foundation
 - [x] C++20 / Qt6 / CMake project structure.
 - [x] Instance domain type and registry.
 - [x] Unit-test suite and CTest registration.
-- [x] Linux and Windows GitHub Actions build/test workflows (successful runs are tracked separately).
+- [x] Linux and Windows build/test workflow definitions were previously present; GitHub Actions automation has been removed by maintainer request.
 
 ## M1 — Persistent Instance management
 - [x] SQLite persistence and uniqueness/port constraints.
@@ -22,7 +24,7 @@
 - [x] Start/Stop and Start All/Stop All UI controls.
 - [x] Process state persistence and error reporting.
 - [x] Persistent per-Instance log viewer.
-- [ ] Real Xray configuration smoke test in CI using a separately provisioned test binary.
+- [ ] Real-core configuration smoke test (test implementation only; do not execute in GitHub automation).
 
 ## M3 — Profiles, servers, and subscriptions
 - [x] Independent Profile and Server persistence.
@@ -42,7 +44,7 @@
 - [x] sing-box adapter and runtime launch path for supported single-server protocols.
 - [x] sing-box config generation for Hysteria2, TUIC, AnyTLS and NaiveProxy, with validation by the selected binary before launch.
 - [x] Modern userspace sing-box WireGuard Endpoint routing and ordered multi-hop sing-box chains using outbound detours.
-- [x] Cross-Core Chain smoke validation added for both Xray → sing-box and sing-box → Xray; the real traffic assertion is covered by the pinned-core integration test. CI verification is pending the current run.
+- [x] Cross-Core integration test definitions exist; execution/verification is intentionally not performed by GitHub automation.
 - [ ] External core adapters.
 - [x] Xray and sing-box executable selection, version validation, and persisted custom paths in Core Manager.
 
@@ -55,15 +57,15 @@
 - [x] Validated restore workflow with schema checks and a pre-restore safety copy.
 - [x] Bounded crash recovery: unexpected non-zero exits trigger up to three automatic restarts with 1s/3s/8s backoff; clean stops are not restarted.
 - [x] Per-Instance rotating text logs (5 MiB active file plus three retained rotations).
-- [x] Add Linux portable tar.gz packaging workflow (artifact verification pending).
-- [x] Add Windows portable ZIP packaging workflow (artifact verification pending).
-- [x] Portable directory layout and QML startup smoke tests in Linux and Windows CI.
+- [x] Linux portable tar.gz packaging scripts/configuration are present; GitHub workflow automation has been removed.
+- [x] Windows portable ZIP packaging scripts/configuration are present; GitHub workflow automation has been removed.
+- [x] Portable directory layout and QML startup smoke test definitions exist; do not execute them in GitHub automation.
 - [x] Restart-persistence regression tests for Instance, last-active preference, Profile, Server and Subscription records.
 - [x] First-run portable data-root isolation test proving separate installations do not share SQLite state.
 - [x] Complete backup bundle of SQLite + per-Instance generated/override JSON + logs + application settings, with manifest validation and pre-restore file/database safety copies.
 - [x] Versioned schema migration registry for Instance (v1) and Profile/Subscription (v2) storage.
 - [x] Transactional Instance and Profile/Subscription schema upgrades with automatic rollback on failure and regression tests for partial-upgrade failures.
-- [x] Linux and Windows portable build, unit-test, deployment verification and artifact packaging workflows (each commit still requires a successful run).
+- [x] Linux and Windows portable build, unit-test, deployment verification and packaging definitions exist; GitHub automation is disabled and no successful run is implied.
 - [ ] Long-running end-to-end tests, crash/restart soak testing and performance profiling.
 
 ## M6 — UI polish and core operations
@@ -94,7 +96,7 @@ The product roadmap is organized around independent runtime engines, protocol/tr
 - [x] Verify sing-box config generation against pinned sing-box 1.13.0 and 1.14.9 releases on Linux and Windows; expose remaining version-specific capability limits in the editor as a follow-up.
 - [x] Persist Tor bridge candidates, tested results, scan history and opaque future options; scanner supports transport/status filtering, multi-select, bounded async probes and cancellation. Connected status is gated by a successful SOCKS request to check.torproject.org with IsTor=true. Live bridge/bootstrap acceptance on the user's network remains a manual runtime check.
 - [x] Preserve Profile DNS and routing JSON (including unknown fields) in version-1 Profile archives; preserve complete per-Server settings and remap Profile-owned Chain/Dial-through IDs on import. Xray raw outbound round-trip is retained.\n- [x] Add full Xray/sing-box JSON import/export in the Instance Config Editor. Imported source text is preserved verbatim (including unknown future fields); selected-Core structural validation runs on import and save. This is a raw Instance config workflow, not an outbound-to-Profile-Server converter.\n- [x] Accept valid sing-box configs with optional inbounds/route sections and any existing route.final outbound/endpoint tag; reject malformed structures and dangling final tags.
-- [ ] Add cross-core chain smoke tests with real Xray and sing-box binaries (bidirectional Xray → sing-box and sing-box → Xray SOCKS traffic test added; awaiting CI verification).
+- [ ] Add cross-core chain smoke tests with real Xray and sing-box binaries (bidirectional Xray → sing-box and sing-box → Xray SOCKS traffic test added; not executed by GitHub automation).
 
 ### Phase 2 — Expand sing-box protocol coverage
 - [x] Hysteria2, TUIC, AnyTLS, NaiveProxy, Shadowsocks and ShadowTLS config-builder coverage exists in the current codebase.
