@@ -100,6 +100,10 @@ QString ApplicationController::currentAccent() const {
     return settings_->value("appearance/accent", "blue").toString();
 }
 
+bool ApplicationController::followSystem() const {
+    return followSystem_;
+}
+
 bool ApplicationController::systemPrefersLight() const {
     const QPalette systemPalette = QGuiApplication::palette();
     return systemPalette.color(QPalette::Window).lightness() >= 128;
