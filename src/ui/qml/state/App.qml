@@ -284,8 +284,37 @@ QtObject {
         if (!id) return false
         revision++
         selectInstance(id)
-        coreDeck.saveRoutingFromUi(id, JSON.stringify(routingRules([["lan", "lanDirect", "1"], ["iran", "irDirect", "0"]].filter(x => fileReader.value(x[1], x[2]) === "1").map(x => x[0]))),
-            JSON.stringify({ servers: fileReader.value("defaultDns", "1.1.1.1, 8.8.8.8").split(",").map(s => s.trim()).filter(s => s) }))
+
+        // The C++ creation use case has already applied the selected Profile's
+        // DNS/routing defaults. Apply application-wide defaults only for the
+        // portions the Profile does not define; never overwrite explicit
+        // Profile-owned network configuration after creation.
+        const profile = profileId ? App.profilesData[profileId] : null
+        let profileHasDns = false
+        let profileHasRouting = false
+        if (profile) {
+            try {
+                const parsed = JSON.parse(profile.dnsJson || "")
+                profileHasDns = !!parsed && typeof parsed === "object" && !Array.isArray(parsed)
+            } catch (e) {}
+            try {
+                const parsed = JSON.parse(profile.routingRulesJson || "")
+                profileHasRouting = Array.isArray(parsed) || (!!parsed && typeof parsed === "object")
+            } catch (e) {}
+        }
+        if (!profileHasDns || !profileHasRouting) {
+            const details = coreDeck.getInstanceDetailsFromUi(id)
+            let dns = {}
+            let rules = []
+            try { dns = JSON.parse(details.dns || "{}") } catch (e) {}
+            try { rules = JSON.parse(details.routingRules || "[]") } catch (e) {}
+            if (!profileHasDns)
+                dns = { servers: fileReader.value("defaultDns", "1.1.1.1, 8.8.8.8").split(",").map(s => s.trim()).filter(s => s) }
+            if (!profileHasRouting)
+                rules = routingRules([["lan", "lanDirect", "1"], ["iran", "irDirect", "0"]]
+                    .filter(x => fileReader.value(x[1], x[2]) === "1").map(x => x[0]))
+            coreDeck.saveRoutingFromUi(id, JSON.stringify(rules), JSON.stringify(dns))
+        }
         return true
     }
     function updateInstanceSettings(id, core, socks, http, autoStart) {
