@@ -519,32 +519,61 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
         instance.logLevel = static_cast<LogLevel>(logLevel);
     instance.autoStart = autoStart;
 
-    if (saveManagedInstance(instance)) {
-        if (const Instance* registered = instanceRegistry_->find(id)) {
-            instance.state = registered->state;
-            instanceRegistry_->update(instance);
-        } else {
-            instanceRegistry_->add(instance);
-        }
-        emit operationCompleted(true, QStringLiteral("Instance settings saved"));
-        emitUiDataChanged();
-        if (restartAfterSave && runtimeActive && runtimeSettingsChanged) restartInstance(id);
-        return true;
-    } else {
+    const Instance previousInstance = *instanceOpt;
+    const Instance* registeredBefore = instanceRegistry_->find(id);
+    const bool hadRegistryEntry = registeredBefore != nullptr;
+    Instance previousRegistryInstance;
+    if (hadRegistryEntry) previousRegistryInstance = *registeredBefore;
+    if (hadRegistryEntry) instance.state = previousRegistryInstance.state;
+
+    QString registryError;
+    const bool registryUpdated = hadRegistryEntry
+        ? instanceRegistry_->update(instance, &registryError)
+        : instanceRegistry_->add(instance, &registryError);
+    if (!registryUpdated) {
         if (portsChanged) {
             PortAllocator::release(requestedSocks);
             PortAllocator::release(requestedHttp);
             PortAllocator::release(static_cast<quint16>(requestedSocks + 20000));
             PortAllocator allocator;
-            const PortPair previous{instanceOpt->socksPort, instanceOpt->httpPort,
-                static_cast<quint16>(instanceOpt->socksPort + 20000)};
+            const PortPair previous{previousInstance.socksPort, previousInstance.httpPort,
+                static_cast<quint16>(previousInstance.socksPort + 20000)};
             const bool restored = allocator.reserveSpecific(previous, allManagedInstances(), id);
             Q_UNUSED(restored);
         }
-        emit operationCompleted(false, QStringLiteral("Failed to save Instance settings: %1")
-            .arg(instanceRepository_ ? instanceRepository_->lastError() : QStringLiteral("repository unavailable")));
+        emit operationCompleted(false, QStringLiteral("Unable to update Instance registry: %1").arg(registryError));
         return false;
     }
+
+    if (saveManagedInstance(instance)) {
+        emit operationCompleted(true, QStringLiteral("Instance settings saved"));
+        emitUiDataChanged();
+        if (restartAfterSave && runtimeActive && runtimeSettingsChanged) restartInstance(id);
+        return true;
+    }
+
+    // Keep the in-memory registry and reserved ports consistent with the
+    // persisted record when the database rejects the settings update.
+    if (hadRegistryEntry) {
+        QString rollbackError;
+        instanceRegistry_->update(previousRegistryInstance, &rollbackError);
+    } else {
+        QString rollbackError;
+        instanceRegistry_->remove(id, &rollbackError);
+    }
+    if (portsChanged) {
+        PortAllocator::release(requestedSocks);
+        PortAllocator::release(requestedHttp);
+        PortAllocator::release(static_cast<quint16>(requestedSocks + 20000));
+        PortAllocator allocator;
+        const PortPair previous{previousInstance.socksPort, previousInstance.httpPort,
+            static_cast<quint16>(previousInstance.socksPort + 20000)};
+        const bool restored = allocator.reserveSpecific(previous, allManagedInstances(), id);
+        Q_UNUSED(restored);
+    }
+    emit operationCompleted(false, QStringLiteral("Failed to save Instance settings: %1")
+        .arg(instanceRepository_ ? instanceRepository_->lastError() : QStringLiteral("repository unavailable")));
+    return false;
 }
 
 
