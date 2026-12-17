@@ -74,6 +74,23 @@ ColumnLayout {
         validationError = ""
     }
 
+    function resetDefaults() {
+        const defaults = {}
+        for (const cat of categories) {
+            for (const item of cat.items) {
+                if (item[3] === "c") {
+                    const firstOption = item[4][0]
+                    defaults[item[0]] = firstOption && typeof firstOption === "object" ? firstOption.name : firstOption
+                } else {
+                    defaults[item[0]] = item[2]
+                }
+            }
+        }
+        defaults.followSystem = "0"
+        draft = defaults
+        validationError = ""
+    }
+
     function validateDraft() {
         const parallel = Number(draft.tcpParallel)
         if (!Number.isInteger(parallel) || parallel < 1 || parallel > 256)
@@ -235,7 +252,21 @@ ColumnLayout {
         ActionButton { text: "Backup Data"; onClicked: coreDeck.backupDataFromUi() }
         ActionButton { text: "Restore Data"; onClicked: coreDeck.restoreDataFromUi() }
         Item { Layout.fillWidth: true }
+        ActionButton { text: "Reset defaults"; onClicked: resetDialog.open() }
         ActionButton { text: "Cancel"; onClicked: view.load() }
         ActionButton { text: "Apply"; variant: "primary"; onClicked: view.save() }
+    }
+
+    Dialog {
+        id: resetDialog
+        title: "Reset settings to defaults?"
+        modal: true
+        standardButtons: Dialog.Yes | Dialog.No
+        Label {
+            text: "This resets the settings shown here. Existing Profiles, Instances, Servers and Core files are not changed."
+            wrapMode: Text.Wrap
+            width: 360
+        }
+        onAccepted: view.resetDefaults()
     }
 }
