@@ -97,8 +97,8 @@ ApplicationWindow {
             }
         }
     }
-    InfoDialog { id: message }
-    ConfirmDialog { id: confirmDialog }
+    InfoDialog { id: message; rtl: window.rtlUi }
+    ConfirmDialog { id: confirmDialog; rtl: window.rtlUi }
 
     Shortcut { sequence: "Ctrl+N"; onActivated: App.newInstanceRequested() }
     Shortcut { sequence: "Ctrl+V"; onActivated: App.importFromClipboard() }
@@ -274,10 +274,10 @@ ApplicationWindow {
         AppStatusBar { Layout.fillWidth: true }
     }
 
-    NewInstanceDialog { id: newInstanceDialog }
-    ServerEditorDialog { id: serverEditor }
-    NewProfileDialog { id: newProfileDialog }
-    AboutDialog { id: aboutDialog }
-    ChainDialog { id: chainDialog }
-    ApiResultDialog { id: apiResultDialog }
+    NewInstanceDialog { id: newInstanceDialog; rtl: window.rtlUi }
+    ServerEditorDialog { id: serverEditor; rtl: window.rtlUi }
+    NewProfileDialog { id: newProfileDialog; rtl: window.rtlUi }
+    AboutDialog { id: aboutDialog; rtl: window.rtlUi }
+    ChainDialog { id: chainDialog; rtl: window.rtlUi }
+    ApiResultDialog { id: apiResultDialog; rtl: window.rtlUi }
 }
