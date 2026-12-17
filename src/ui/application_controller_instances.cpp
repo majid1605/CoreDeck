@@ -93,6 +93,15 @@ void ApplicationController::addInstance() {
     // Profiles are workspaces, not exclusive Instance slots. Multiple
     // independent Instances may share the active Profile.
     instance.profileId = activeProfileId_.isEmpty() ? QUuid() : QUuid(activeProfileId_);
+    if (!instance.profileId.isNull()) {
+        const auto profiles = profileRepository_->profiles();
+        const auto profile = std::find_if(profiles.cbegin(), profiles.cend(),
+            [&](const Profile& item) { return item.id == instance.profileId; });
+        if (profile != profiles.cend())
+            applyProfileNetworkDefaults(instance, *profile);
+        else
+            instance.profileId = QUuid();
+    }
     PortAllocator allocator;
     const auto ports = allocator.findAvailable(allManagedInstances());
     if (!ports.has_value()) {
