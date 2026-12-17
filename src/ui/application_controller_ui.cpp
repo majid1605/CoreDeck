@@ -1267,31 +1267,6 @@ QVariantMap ApplicationController::getProfileRoutingDns(const QString& profileId
     return {};
 }
 
-void ApplicationController::saveProfileRoutingDns(const QString& profileId, const QVariantMap& config) {
-    QUuid profileUuid(profileId);
-    auto profiles = profileRepository_->profiles();
-    Profile* foundProfile = nullptr;
-    for (auto& profile : profiles) {
-        if (profile.id == profileUuid) {
-            foundProfile = &profile;
-            break;
-        }
-    }
-    if (!foundProfile) {
-        emit operationCompleted(false, "Profile not found");
-        return;
-    }
-    
-    if (config.contains("dnsJson")) foundProfile->dnsJson = config["dnsJson"].toString();
-    if (config.contains("routingRulesJson")) foundProfile->routingRulesJson = config["routingRulesJson"].toString();
-    
-    if (profileRepository_->saveProfile(*foundProfile)) {
-        emit operationCompleted(true, "Routing/DNS saved");
-    } else {
-        emit operationCompleted(false, "Failed to save routing/DNS");
-    }
-}
-
 // ========================================================================
 // Backup/Restore
 // ========================================================================

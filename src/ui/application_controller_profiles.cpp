@@ -182,7 +182,7 @@ bool ApplicationController::saveProfileRoutingDns(const QString& profileId, cons
         emit operationCompleted(false, QStringLiteral("A valid Profile is required to save DNS and routing defaults."));
         return false;
     }
-    const auto profiles = profileRepository_->profiles();
+    auto profiles = profileRepository_->profiles();
     auto profile = std::find_if(profiles.begin(), profiles.end(),
         [&](const Profile& item) { return item.id == id; });
     if (profile == profiles.end()) {
@@ -411,7 +411,9 @@ QVariantMap ApplicationController::getProfileDetails(const QString& profileId) c
     auto profiles = profileRepository_->profiles();
     for (const auto& p : profiles) {
         if (p.id == profileUuid) {
-            return prepareProfileMap(p);
+            const QString key = p.id.toString(QUuid::WithoutBraces);
+            return prepareProfileMap(p, profileRepository_->profileStatistics().value(key),
+                                     instanceRepository_->all());
         }
     }
     return {};
