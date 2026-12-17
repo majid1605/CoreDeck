@@ -38,7 +38,7 @@
 - Instance creation, update, and deletion are grouped in a dedicated unit. Edits persist Profile and selected Server together, validate their ownership, update the runtime registry, and only restart a running Instance when runtime-relevant fields changed.
 - Server deletion dependencies are calculated and enforced in C++, not duplicated in QML.
 - Profile CRUD and Server CRUD are grouped into separate controller units.
-- Profile creation, case-insensitive unique-name allocation, and default manual-workspace target resolution are handled in C++.
+- Profile creation, case-insensitive unique-name allocation, optional initial Subscription persistence (one SQLite transaction), and default manual-workspace target resolution are handled in C++.
 - QML-facing API adapters, log workflows, settings/theme tokens, and traffic refresh are separated into dedicated translation units.
 - QML remains responsible for presentation, user confirmation, and layout; persistence and cross-record integrity rules belong in C++.
 
