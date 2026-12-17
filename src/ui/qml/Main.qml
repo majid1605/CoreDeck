@@ -34,6 +34,7 @@ ApplicationWindow {
     property string importTarget: ""
     property bool quitting: false
     readonly property bool rtlUi: {
+        App.revision
         const selected = String(fileReader.value("language", "system")).toLowerCase()
         const language = selected === "system" ? String(Qt.locale().name).slice(0, 2).toLowerCase() : selected
         return ["fa", "ar", "he", "ur"].indexOf(language) >= 0
