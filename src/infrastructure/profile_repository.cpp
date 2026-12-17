@@ -735,6 +735,7 @@ bool ProfileRepository::reorderPinnedServers(const QUuid& profileId,const QList<
     current.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
     if(!current.exec()){lastError_=current.lastError().text();database_.rollback();return false;}
     while(current.next()) pinnedIds.insert(QUuid(current.value(0).toString()));
+    current.finish();
     if(orderedServerIds.size()!=pinnedIds.size()){
         lastError_=QStringLiteral("Pinned reorder must include every pinned Server in the selected Profile exactly once.");
         database_.rollback();return false;
