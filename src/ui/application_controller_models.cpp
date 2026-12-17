@@ -1,5 +1,10 @@
 #include "ui/application_controller.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QVariant>
+
 namespace coredeck {
 
 QVariantList ApplicationController::prepareProfilesModel() const {
@@ -161,6 +166,120 @@ QVariantMap ApplicationController::prepareInstanceMap(const Instance& instance,
     map["cpuPct"] = cpuPct > 0 ? QString::number(cpuPct, 'f', 1) + "%" : QStringLiteral("—");
     map["memMb"] = memBytes > 0 ? QString::number(memBytes / (1024 * 1024)) + " MB" : QStringLiteral("—");
 
+    return map;
+}
+
+
+QVariantMap ApplicationController::prepareProfileMap(const Profile& profile,
+                                                              const QVariantMap& statistics,
+                                                              const QList<Instance>& instances) const {
+    QVariantMap map;
+    map["id"] = profile.id.toString(QUuid::WithoutBraces);
+    map["name"] = profile.name;
+    map["isActive"] = (profile.id.toString(QUuid::WithoutBraces) == activeProfileId_);
+    map["dnsJson"] = profile.dnsJson;
+    map["routingRulesJson"] = profile.routingRulesJson;
+    map["serverCount"] = statistics.value(QStringLiteral("serverCount"), 0);
+    map["subscriptionCount"] = statistics.value(QStringLiteral("subscriptionCount"), 0);
+    map["manualServersCount"] = statistics.value(QStringLiteral("manualServersCount"), 0);
+    map["subscriptionServersCount"] = statistics.value(QStringLiteral("subscriptionServersCount"), 0);
+    map["firstSubscriptionId"] = statistics.value(QStringLiteral("firstSubscriptionId"));
+    map["firstSubscriptionName"] = statistics.value(QStringLiteral("firstSubscriptionName"));
+    map["firstSubscriptionUrl"] = statistics.value(QStringLiteral("firstSubscriptionUrl"));
+    map["firstSubscriptionInterval"] = statistics.value(QStringLiteral("firstSubscriptionInterval"), 0);
+    map["firstSubscriptionLastRefresh"] = statistics.value(QStringLiteral("firstSubscriptionLastRefresh"));
+    map["selectionStrategy"] = QStringLiteral("Manual");
+    for (const Instance& instance : instances) {
+        if (instance.profileId != profile.id)
+            continue;
+        const Instance* runtime = instanceRegistry_->find(instance.id);
+        map["usedByInstanceName"] = instance.name;
+        map["usedByCore"] = coreTypeName(instance.coreType);
+        map["instanceRunning"] = runtime && runtime->state == InstanceState::Running;
+        break;
+    }
+    return map;
+}
+
+QVariantMap ApplicationController::prepareServerMap(const Server& server) const {
+    QVariantMap map;
+    map["id"] = server.id.toString(QUuid::WithoutBraces);
+    map["profileId"] = server.profileId.toString(QUuid::WithoutBraces);
+    map["subscriptionId"] = server.subscriptionId.toString(QUuid::WithoutBraces);
+    map["name"] = server.name;
+    map["protocol"] = server.protocol;
+    map["type"] = server.protocol.toUpper();
+    map["address"] = server.address;
+    map["port"] = server.port;
+    map["endpoint"] = server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("Proxy chain") : QStringLiteral("%1:%2").arg(server.address).arg(server.port);
+    map["settingsJson"] = server.settingsJson;
+    map["enabled"] = server.enabled;
+    map["pinned"] = server.pinned;
+    map["sortOrder"] = server.sortOrder;
+    const qint64 tcpLatency = tcpLatencyMs_.value(server.id, server.tcpLatencyMs);
+    const qint64 realLatency = realLatencyMs_.value(server.id, server.realLatencyMs);
+    map["latency"] = tcpLatency;
+    map["realLatency"] = realLatency;
+    map["ping"] = tcpLatency >= 0 ? QStringLiteral("%1 ms").arg(tcpLatency) : QStringLiteral("—");
+    map["tcpResult"] = server.tcpTestResult;
+    map["realResult"] = server.realTestResult;
+    map["speedResult"] = server.speedTestResult;
+    map["lastTestedLabel"] = server.lastTestedAtUtc;
+    map["tcpTestStatus"] = server.tcpTestStatus;
+    map["realTestStatus"] = server.realTestStatus;
+    map["speedTestStatus"] = server.speedTestStatus;
+    map["downloadSpeedMbps"] = server.downloadSpeedMbps;
+
+    const QJsonDocument settingsDoc = QJsonDocument::fromJson(server.settingsJson.toUtf8());
+    const QJsonObject settings = settingsDoc.isObject() ? settingsDoc.object() : QJsonObject{};
+    const QString transport = settings.value("net").toString(
+        settings.value("transport").toString(settings.value("type").toString(QStringLiteral("tcp"))));
+    const QString security = settings.value("securityType").toString(
+        settings.value("tls").toString(settings.value("security").toString()));
+    map["transportDetails"] = transport;
+    map["transportSecurity"] = security.isEmpty() ? transport : transport + QStringLiteral(" · ") + security;
+    map["security"] = security;
+    map["uuid"] = settings.value("uuid").toString(settings.value("id").toString());
+    map["alterId"] = settings.value("alterId").toInt(settings.value("aid").toInt());
+    map["network"] = settings.value("network").toString();
+    map["path"] = settings.value("path").toString(settings.value("wsPath").toString());
+    map["host"] = settings.value("host").toString(settings.value("wsHost").toString());
+    map["tls"] = settings.value("tls").toString();
+    map["sni"] = settings.value("sni").toString();
+    map["fingerprint"] = settings.value("fingerprint").toString();
+    map["alpn"] = settings.value("alpn").toString();
+    map["flow"] = settings.value("flow").toString();
+    map["publicKey"] = settings.value("publicKey").toString(settings.value("pbk").toString());
+    map["shortId"] = settings.value("shortId").toString(settings.value("sid").toString());
+    map["spiderX"] = settings.value("spiderX").toString(settings.value("spx").toString());
+
+    QVariantList hopIds;
+    const QJsonArray storedIds = settings.value(QStringLiteral("serverIds")).toArray();
+    for (const QJsonValue& value : storedIds) {
+        if (value.isString()) hopIds.append(value.toString());
+    }
+    map["serverIds"] = hopIds;
+    map["chain"] = server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
+        ? QStringLiteral("%1 hops").arg(hopIds.size()) : QStringLiteral("—");
+
+    QString testStatus = QStringLiteral("Not tested");
+    QString lastResult = QStringLiteral("No test result");
+    if (!server.speedTestResult.isEmpty() && server.speedTestResult != QStringLiteral("—")) {
+        testStatus = server.downloadSpeedMbps > 0.0 ? QStringLiteral("Speed OK") : QStringLiteral("Speed failed");
+        lastResult = server.speedTestResult;
+    } else if (!server.realTestResult.isEmpty() && server.realTestResult != QStringLiteral("—")) {
+        testStatus = realLatency >= 0 ? QStringLiteral("Real OK") : QStringLiteral("Real failed");
+        lastResult = server.realTestResult;
+    } else if (!server.tcpTestResult.isEmpty() && server.tcpTestResult != QStringLiteral("—")) {
+        testStatus = tcpLatency >= 0 ? QStringLiteral("TCP OK") : QStringLiteral("TCP failed");
+        lastResult = server.tcpTestResult;
+    }
+    map["testStatus"] = testStatus;
+    map["testStatusPassed"] = testStatus.endsWith(QStringLiteral("OK"));
+    map["lastResult"] = lastResult;
+    map["lastTestResult"] = lastResult;
+    map["downloadMbps"] = server.downloadSpeedMbps > 0.0 ? server.downloadSpeedMbps : QVariant();
     return map;
 }
 
