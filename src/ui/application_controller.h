@@ -419,7 +419,7 @@ private:
     QVariantMap prepareInstanceMap(const Instance& instance) const;
     QVariantMap prepareProfileMap(const Profile& profile, const QVariantMap& statistics, const QList<Instance>& instances) const;
     QVariantMap prepareServerMap(const Server& server) const;
-    QVariantMap prepareSubscriptionMap(const Subscription& subscription) const;
+    QVariantMap prepareSubscriptionMap(const Subscription& subscription, int serverCount) const;
 
     // Instance operations
     bool validateInstanceConfig(const Instance& instance, QString* error) const;
