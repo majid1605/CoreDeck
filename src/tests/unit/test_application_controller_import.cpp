@@ -104,6 +104,9 @@ void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActive
             {QStringLiteral("dnsJson"), dnsJson},
             {QStringLiteral("routingRulesJson"), routingJson}
         });
+        const QVariantMap savedDefaults = controller.getProfileRoutingDns(profileId);
+        QCOMPARE(savedDefaults.value(QStringLiteral("dnsJson")).toString(), dnsJson);
+        QCOMPARE(savedDefaults.value(QStringLiteral("routingRulesJson")).toString(), routingJson);
 
         controller.addInstanceFromUi();
         controller.addInstanceFromUi();
