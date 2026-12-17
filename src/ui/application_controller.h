@@ -64,6 +64,7 @@ class ApplicationController final : public QObject {
     Q_PROPERTY(QString focusedInstanceName READ focusedInstanceName NOTIFY uiDataChanged)
     Q_PROPERTY(QString focusedInstanceId READ focusedInstanceId NOTIFY uiDataChanged)
     Q_PROPERTY(bool systemPrefersLight READ systemPrefersLight NOTIFY uiDataChanged)
+    Q_PROPERTY(bool followSystem READ followSystem NOTIFY uiDataChanged)
     Q_PROPERTY(QString focusedInstanceCore READ focusedInstanceCore NOTIFY uiDataChanged)
     Q_PROPERTY(int focusedInstanceSocksPort READ focusedInstanceSocksPort NOTIFY uiDataChanged)
     Q_PROPERTY(int focusedInstanceHttpPort READ focusedInstanceHttpPort NOTIFY uiDataChanged)
@@ -127,6 +128,7 @@ public:
     QString focusedInstanceName() const;
     QString focusedInstanceId() const;
     bool systemPrefersLight() const;
+    bool followSystem() const;
     QString focusedInstanceCore() const;
     int focusedInstanceSocksPort() const;
     int focusedInstanceHttpPort() const;
@@ -493,6 +495,7 @@ private:
     QString focusedInstanceId_;
     int themeMode_{0};
     bool toolbarVisible_{true};
+    bool followSystem_{false};
     int toolbarStyle_{0}; // Qt::ToolButtonFollowStyle
 
     // Runtime state
