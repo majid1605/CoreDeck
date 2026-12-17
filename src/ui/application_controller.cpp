@@ -2310,7 +2310,7 @@ void ApplicationController::backupData() {
     QString dir = getBackupDirectory();
     QDir().mkpath(dir);
 
-    QString fileName = QString("coredeck-backup-%1.sqlite").arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"));
+    QString fileName = QString("coredeck-backup-%1.sqlite").arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss-zzz"));
     QString filePath = QDir(dir).filePath(fileName);
 
     QString error;
@@ -4518,9 +4518,29 @@ bool ApplicationController::performRestore(const QString& filePath, QString* err
         return false;
     }
     if (!QFile::rename(stagingPath, dbPath)) {
-        QFile::rename(rollbackPath, dbPath);
+        const bool restoredOriginalFile = QFile::rename(rollbackPath, dbPath);
         QFile::remove(stagingPath);
-        if (error) *error = QStringLiteral("Cannot install the selected backup file.");
+        if (restoredOriginalFile) {
+            db_ = std::make_unique<DatabaseConnection>(dbPath);
+            if (db_->isOpen()) {
+                const QSqlDatabase sharedDatabase = db_->database();
+                instanceRepository_ = std::make_unique<InstanceRepository>(sharedDatabase);
+                profileRepository_ = std::make_unique<ProfileRepository>(sharedDatabase);
+                torServiceRepository_ = std::make_unique<TorServiceRepository>(sharedDatabase);
+                if (instanceRepository_->isOpen() && profileRepository_->isOpen() && torServiceRepository_->isOpen()) {
+                    instanceRegistry_ = std::make_unique<InstanceRegistry>();
+                    for (const Instance& instance : instanceRepository_->all()) {
+                        if (instance.coreType != CoreType::Tor)
+                            instanceRegistry_->add(instance);
+                    }
+                    if (const auto tor = torServiceRepository_->load())
+                        instanceRegistry_->add(torRuntimeAdapter(*tor));
+                    coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
+                }
+            }
+        }
+        if (error) *error = QStringLiteral("Cannot install the selected backup file; original database rollback %1.")
+            .arg(restoredOriginalFile ? QStringLiteral("succeeded") : QStringLiteral("failed"));
         return false;
     }
 
