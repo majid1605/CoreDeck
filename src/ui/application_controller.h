@@ -167,7 +167,6 @@ public:
     Q_INVOKABLE QStringList supportedServerProtocolsFromUi() const;
     Q_INVOKABLE void addInstance();
     Q_INVOKABLE QString createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart);
-    Q_INVOKABLE void editInstance(const QUuid& instanceId);
     Q_INVOKABLE void removeInstance(const QUuid& instanceId);
     Q_INVOKABLE void duplicateInstance(const QUuid& instanceId);
     Q_INVOKABLE void startInstance(const QUuid& instanceId);
@@ -195,7 +194,6 @@ public:
 
     // Profile management
     Q_INVOKABLE void addProfile();
-    Q_INVOKABLE void editProfile(const QString& profileId);
     Q_INVOKABLE void removeProfile(const QString& profileId);
     Q_INVOKABLE void duplicateProfile(const QString& profileId);
     Q_INVOKABLE void renameProfile(const QString& profileId, const QString& newName);
@@ -213,7 +211,6 @@ public:
 
     // Server management
     Q_INVOKABLE void addServer(const QString& profileId, const QString& protocol = "vless");
-    Q_INVOKABLE void editServer(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void removeServer(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void importServers(const QString& profileId, const QString& shareLinks);
     Q_INVOKABLE void importXrayConfig(const QString& profileId, const QString& jsonText);
@@ -279,7 +276,6 @@ public:
 
     // Subscription management
     Q_INVOKABLE void addSubscription(const QString& profileId);
-    Q_INVOKABLE void editSubscription(const QString& profileId, const QString& subscriptionId);
     Q_INVOKABLE void removeSubscription(const QString& profileId, const QString& subscriptionId);
     Q_INVOKABLE void refreshSubscription(const QString& profileId, const QString& subscriptionId);
     Q_INVOKABLE void refreshAllSubscriptions(const QString& profileId);
@@ -298,15 +294,12 @@ public:
     Q_INVOKABLE QVariantList getProfileSubscriptionsFromUi(const QString& profileId) const;
 
     // Chain builder
-    Q_INVOKABLE void buildChain(const QString& profileId);
-    Q_INVOKABLE void editDnsRouting(const QUuid& instanceId);
 
     Q_INVOKABLE void buildChainFromUi(const QString& profileId);
     Q_INVOKABLE bool saveChainFromUi(const QString& profileId, const QString& chainName, const QVariantList& hops, const QString& editingChainId);
     Q_INVOKABLE QVariantList getProfileServersForChain(const QString& profileId) const;
 
     // Config editor
-    Q_INVOKABLE void editRawConfig(const QUuid& instanceId);
     Q_INVOKABLE void editRawConfigFromUi(const QString& instanceId);
     Q_INVOKABLE void editDnsRoutingFromUi(const QString& instanceId);
     Q_INVOKABLE void setConfigEditorTextFromUi(const QString& text);
