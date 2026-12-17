@@ -121,3 +121,16 @@ The product roadmap is organized around independent runtime engines, protocol/tr
 
 ### Registry policy
 The registry is descriptive metadata, not a substitute for runtime validation. Core version/build tags can remove or change features; before launch, CoreDeck must validate generated configuration with the selected executable. Unknown external cores must not be presented as supporting a feature until capabilities are explicitly discovered or configured.
+
+## M7 — General stability and maintainability
+- [x] Keep Linux/Windows CI and Portable workflow definitions available for future manual dispatch; automatic push/pull-request triggers remain disabled.
+- [x] Split Instance, Profile, Server, backup UI, settings, preferences, model, logs, traffic, and Core Manager controller responsibilities into dedicated translation units.
+- [x] Remove unused placeholder/no-op QML facade methods and consolidate duplicate Instance settings persistence behind one atomic API.
+- [x] Batch per-Server test result retrieval into one grouped SQLite join instead of multiple correlated lookups per row.
+- [x] Validate backup companion manifests strictly before restoring files; reject unknown, duplicate, non-string, missing, symlink, or wrong-type entries.
+- [x] Add regression coverage for malformed backup manifests, profile detachment, atomic Instance settings, and custom core path metadata; tests are authored but not executed.
+- [x] Persist manual light/dark mode toggles independently from saved theme presets and apply RTL mirroring from the application root.
+- [x] Let portable Linux users override the default XWayland Qt backend with an explicit Wayland selection.
+- [ ] Complete remaining ApplicationController lifecycle/service extraction and reduce the public QML invokable surface without breaking compatibility.
+- [ ] Finish full RTL review of dialogs, menus, tables, and nested popups; validate visually on both light and dark presets.
+- [ ] Verify portable deployment on Arch/Hyprland and Windows when explicitly requested; do not run build/test/CI jobs without maintainer approval.
