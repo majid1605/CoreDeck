@@ -24,6 +24,36 @@ QString ApplicationController::createProfileFromUi(const QString& name) {
     return profile.id.toString(QUuid::WithoutBraces);
 }
 
+QString ApplicationController::createProfileWithSubscriptionFromUi(const QString& name,
+                                                                                 const QString& subscriptionUrl,
+                                                                                 int intervalMinutes) {
+    if (subscriptionUrl.trimmed().isEmpty())
+        return createProfileFromUi(name);
+
+    Profile profile;
+    profile.id = QUuid::createUuid();
+    const QString requestedName = name.trimmed().isEmpty() ? QStringLiteral("Profile") : name.trimmed();
+    profile.name = generateUniqueProfileName(requestedName);
+
+    Subscription subscription;
+    subscription.id = QUuid::createUuid();
+    subscription.profileId = profile.id;
+    subscription.name = requestedName;
+    subscription.url = subscriptionUrl.trimmed();
+    subscription.updateIntervalMinutes = intervalMinutes;
+
+    if (!profileRepository_->saveProfileAndSubscriptionAtomically(profile, subscription)) {
+        emit operationCompleted(false,
+            QStringLiteral("Failed to create Profile and Subscription: %1").arg(profileRepository_->lastError()));
+        return {};
+    }
+    if (activeProfileId_.isEmpty())
+        setActiveProfileId(profile.id.toString(QUuid::WithoutBraces));
+    emit operationCompleted(true, QStringLiteral("Profile and Subscription created"));
+    emitUiDataChanged();
+    return profile.id.toString(QUuid::WithoutBraces);
+}
+
 QString ApplicationController::manualProfileTargetFromUi(const QString& requestedProfileId) {
     const auto availableProfiles = profileRepository_->profiles();
     if (!profileRepository_->lastError().isEmpty()) {
