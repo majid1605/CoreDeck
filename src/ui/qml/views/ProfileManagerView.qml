@@ -66,31 +66,10 @@ ColumnLayout {
     readonly property var subs: { App.revision; return visible && pid ? coreDeck.getProfileSubscriptions(pid) : [] }
     function users(id) { return App.instancesData.filter(i => i.profileId === id).length }
 
-    Card {
-        title: qsTr("Profiles")
-        helpText: "Select a profile to manage its servers, subscriptions, favorites and proxy chains."
+    RowLayout {
         Layout.fillWidth: true
-        Flow {
-            width: parent.width
-            spacing: 8
-            ActionButton {
-                text: "+ Create Profile"
-                variant: "primary"
-                width: Math.min(210, parent.width)
-                onClicked: App.newProfileRequested()
-            }
-            Repeater {
-                model: view.keys
-                delegate: ActionButton {
-                    required property string modelData
-                    readonly property var profile: App.profilesData[modelData]
-                    width: Math.min(240, parent.width)
-                    text: (profile ? profile.name : "Profile") + " · " + (profile ? profile.count : 0) + " servers · " + view.users(modelData) + " instances"
-                    variant: modelData === view.pid ? "primary" : "secondary"
-                    onClicked: { App.openProfileId = modelData; App.selectedProfileManageId = modelData }
-                }
-            }
-        }
+        Text { text: qsTr("Profiles"); color: Theme.textMain; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
+        ActionButton { text: "+ Create Profile"; variant: "primary"; onClicked: App.newProfileRequested() }
     }
 
     Dialog {

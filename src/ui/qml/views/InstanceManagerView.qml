@@ -19,8 +19,6 @@ ColumnLayout {
     property string bridgeSourceTransport: "obfs4"
     property string bridgeSourceCategory: "Tested & Active"
     property string bridgeSourceIpVersion: "IPv4"
-    property string colorTargetInstanceId: ""
-    function saveInstanceColor(id, color) { if (!id) return; fileReader.setValue("instanceColor." + id, color.toString().toUpperCase()); App.revision++ }
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -72,54 +70,10 @@ ColumnLayout {
         rules = on ? rest.concat([App.routingPresets[name]]) : rest
     }
 
-    ColorDialog {
-        id: instanceColorDialog
-        title: "Instance dashboard card color"
-        onAccepted: view.saveInstanceColor(view.colorTargetInstanceId, selectedColor)
-    }
-
-    Card {
-        title: "Instances"
-        helpText: "Choose an instance to configure. The selected instance's settings remain pending until you confirm them."
+    RowLayout {
         Layout.fillWidth: true
-        Flow {
-            width: parent.width
-            spacing: 8
-            ActionButton {
-                text: "+ Add Instance"
-                variant: "primary"
-                width: Math.min(210, parent.width)
-                onClicked: App.newInstanceRequested()
-            }
-            Repeater {
-                model: App.instancesData.filter(i => {
-                    const s = App.globalSearchText.toLowerCase()
-                    return !s || i.name.toLowerCase().includes(s) || i.core.toLowerCase().includes(s) || String(i.socksPort).includes(s)
-                })
-                delegate: RowLayout {
-                    required property var modelData
-                    spacing: 4
-                    ActionButton {
-                        Layout.preferredWidth: Math.min(205, view.width - 80)
-                        text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
-                        variant: modelData.id === view.inst.id ? "primary" : "secondary"
-                        customColor: modelData.dashboardColor.length > 0 ? modelData.dashboardColor : "transparent"
-                        onClicked: App.selectInstance(modelData.id)
-                    }
-                    ActionButton {
-                        Layout.preferredWidth: 42
-                        text: "●"
-                        customColor: modelData.dashboardColor.length > 0 ? modelData.dashboardColor : "transparent"
-                        tooltip: "Choose this instance dashboard card color"
-                        onClicked: {
-                            view.colorTargetInstanceId = modelData.id
-                            instanceColorDialog.selectedColor = modelData.dashboardColor || "#3B82F6"
-                            instanceColorDialog.open()
-                        }
-                    }
-                }
-            }
-        }
+        Text { text: qsTr("Instances"); color: Theme.textMain; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
+        ActionButton { text: "+ Add Instance"; variant: "primary"; onClicked: App.newInstanceRequested() }
     }
 
     ColumnLayout {

@@ -59,8 +59,10 @@ Navigation groups and entries:
 
 ### Workspace
 - Dashboard
-- Instances (with instance count)
-- Profiles (with profile count)
+- Workspace contains the Instance and Profile collections in the primary sidebar.
+- Instances are listed beneath Workspace; selecting one focuses its Instance workspace. Each row has an independent color picker.
+- Profiles are listed beneath Workspace; selecting one opens that Profile's server workspace.
+- The Instance and Profile collections replace any secondary in-page navigation rail; their management pages contain details only.
 - Cores
 
 ### Monitor
@@ -69,7 +71,7 @@ Navigation groups and entries:
 - Statistics
 
 ### Quick Status
-- One compact status row per Instance, showing running/stopped state, Instance name, and SOCKS port.
+- Instance rows show running/stopped state, Instance name, SOCKS port, and a per-Instance color control.
 
 ### Bottom actions
 - Config Editor
@@ -183,7 +185,7 @@ These components communicate the selected core, operational state, and Profile-o
 - Apply/Cancel and generated/manual configuration navigation.
 
 ### Profiles
-- Left column: Profile list and Create Profile action. Each Profile item shows its name, server count, and number of assigned Instances.
+- Profile selection is owned by the primary sidebar; the Profile page does not render a second Profile navigation column. The page header retains the Create Profile action.
 - Main column: rename, use in active Instance, and delete actions.
 - Profile content tabs: Favorites, Manual, and Subscriptions.
 - Manual server actions: Add Server, From Clipboard, From File, and Chain.
