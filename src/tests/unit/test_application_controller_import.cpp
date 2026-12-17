@@ -22,6 +22,7 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QTemporaryFile>
+#include <algorithm>
 
 void ApplicationControllerImportTests::initTestCase() {
         // Set up a temporary data directory for testing
@@ -268,13 +269,15 @@ void ApplicationControllerImportTests::restoresValidatedDatabaseSnapshotAndReope
         QVERIFY(!operationSpy.isEmpty());
         QVERIFY(operationSpy.last().at(0).toBool());
 
-        const bool profileRestored = std::any_of(controller.profiles().cbegin(), controller.profiles().cend(),
+        const QVariantList restoredProfiles = controller.profiles();
+        const bool profileRestored = std::any_of(restoredProfiles.cbegin(), restoredProfiles.cend(),
             [&](const QVariant& value) {
                 return value.toMap().value(QStringLiteral("id")).toString()
                     == profileId.toString(QUuid::WithoutBraces);
             });
         QVERIFY(profileRestored);
-        const bool instanceRestored = std::any_of(controller.instances().cbegin(), controller.instances().cend(),
+        const QVariantList restoredInstances = controller.instances();
+        const bool instanceRestored = std::any_of(restoredInstances.cbegin(), restoredInstances.cend(),
             [&](const QVariant& value) {
                 return value.toMap().value(QStringLiteral("id")).toString()
                     == instanceId.toString(QUuid::WithoutBraces);
