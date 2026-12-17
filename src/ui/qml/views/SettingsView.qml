@@ -68,7 +68,10 @@ ColumnLayout {
     property string validationError: ""
 
     function optionsFor(item) {
-        return item && Array.isArray(item[4]) ? item[4] : []
+        if (!item || item.length < 5 || item[4] === undefined || item[4] === null)
+            return []
+        const value = item[4]
+        return Array.isArray(value) ? value : []
     }
 
     function load() {
@@ -131,9 +134,14 @@ ColumnLayout {
             const ipInterval = Number(draft.ipCheckMinutes)
             if (!Number.isInteger(ipInterval) || ipInterval < 1 || ipInterval > 1440)
                 return "Exit IP check interval must be between 1 and 1440 minutes."
-            const dns = String(draft.defaultDns || "").split(",").map(value => value.trim())
-            if (dns.length === 0 || dns.some(value => value.length === 0))
+            const dnsText = String(draft.defaultDns === undefined || draft.defaultDns === null ? "" : draft.defaultDns)
+            const dnsParts = dnsText.split(",")
+            if (dnsParts.length === 0)
                 return "DNS for new instances must contain comma-separated, non-empty server entries."
+            for (let i = 0; i < dnsParts.length; ++i) {
+                if (dnsParts[i].trim().length === 0)
+                    return "DNS for new instances must contain comma-separated, non-empty server entries."
+            }
         }
         if (categoryId === "api") {
             const apiUrl = String(draft.apiUrl || "").trim()
@@ -180,9 +188,16 @@ ColumnLayout {
         if (categoryId === "ui" && draft.followSystem === "1") {
             Theme.dark = !coreDeck.systemPrefersLight
             fileReader.setValue("themePreset", "")
+            fileReader.setValue("themeAccent", Theme.accent)
             fileReader.setDarkTheme(Theme.dark)
         } else if (categoryId === "ui" && draft.themePreset) {
-            Theme.applyPreset(draft.themePreset)
+            const selectedPreset = Theme.presets.find(preset => preset.id === String(draft.themePreset))
+            if (!selectedPreset) {
+                validationError = "Select a valid theme preset."
+                return false
+            }
+            Theme.applyPreset(selectedPreset.id)
+            fileReader.setValue("themePreset", selectedPreset.id)
             fileReader.setValue("themeAccent", Theme.accent)
             fileReader.setDarkTheme(Theme.dark)
         }

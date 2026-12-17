@@ -174,14 +174,8 @@ ApplicationWindow {
             height: 40
             visible: coreDeck.toolbarVisible
             color: Theme.bgMenuBar
-
-            // Bottom border
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 1
-                color: Theme.border
-            }
+            border.width: 1
+            border.color: Theme.border
 
             RowLayout {
                 anchors.fill: parent

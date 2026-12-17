@@ -95,59 +95,67 @@ Rectangle {
         }
     }
 
-    ColumnLayout {
+    ScrollView {
+        id: sidebarScroll
         anchors.fill: parent
-        anchors.margins: root.collapsed ? 6 : 10
-        spacing: 3
+        clip: true
+        contentWidth: availableWidth
+        ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
-        Section { text: qsTr("WORKSPACE") }
-        Nav { key: "dashboard"; label: qsTr("Dashboard") }
-        Nav { key: "instances"; label: qsTr("Instances"); badge: App.instancesData.length }
-        Nav { key: "tor"; label: qsTr("Tor Service"); badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
-        SubNav { key: "tor"; label: qsTr("Overview") }
-        SubNav { key: "tor-scanner"; label: qsTr("Bridge Scanner") }
-        SubNav { key: "tor-settings"; label: qsTr("Service Settings") }
-        SubNav { key: "tor-transports"; label: qsTr("Core & Transports") }
-        SubNav { key: "tor-logs"; label: qsTr("Tor Logs") }
-        Nav { key: "profiles"; label: qsTr("Profiles"); badge: App.getProfileKeys().length }
-        Nav { key: "cores"; label: qsTr("Cores") }
-
-        Section { text: qsTr("MONITOR") }
-        Nav { key: "logs"; label: qsTr("Logs") }
-        Nav { key: "traffic"; label: qsTr("Traffic Monitor") }
-        Nav { key: "statistics"; label: qsTr("Statistics") }
-
-        Section { text: qsTr("QUICK STATUS") }
-        Repeater {
-            model: App.instancesData
-            delegate: Item {
-                required property var modelData
-                Layout.fillWidth: true
-                implicitHeight: 24
-                visible: !root.collapsed
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { App.selectInstance(modelData.id); App.activeView = "instances" } }
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    Text { text: modelData.running ? "●" : "○"; color: modelData.running ? Theme.success : Theme.textDim }
-                    Text { text: modelData.name; color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
-                    Text { text: ":" + modelData.socksPort; color: Theme.textDim; font.family: "monospace" }
+        ColumnLayout {
+                width: sidebarScroll.availableWidth
+            anchors.margins: root.collapsed ? 6 : 10
+            spacing: 3
+    
+            Section { text: qsTr("WORKSPACE") }
+            Nav { key: "dashboard"; label: qsTr("Dashboard") }
+            Nav { key: "instances"; label: qsTr("Instances"); badge: App.instancesData.length }
+            Nav { key: "tor"; label: qsTr("Tor Service"); badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
+            SubNav { key: "tor"; label: qsTr("Overview") }
+            SubNav { key: "tor-scanner"; label: qsTr("Bridge Scanner") }
+            SubNav { key: "tor-settings"; label: qsTr("Service Settings") }
+            SubNav { key: "tor-transports"; label: qsTr("Core & Transports") }
+            SubNav { key: "tor-logs"; label: qsTr("Tor Logs") }
+            Nav { key: "profiles"; label: qsTr("Profiles"); badge: App.getProfileKeys().length }
+            Nav { key: "cores"; label: qsTr("Cores") }
+    
+            Section { text: qsTr("MONITOR") }
+            Nav { key: "logs"; label: qsTr("Logs") }
+            Nav { key: "traffic"; label: qsTr("Traffic Monitor") }
+            Nav { key: "statistics"; label: qsTr("Statistics") }
+    
+            Section { text: qsTr("QUICK STATUS") }
+            Repeater {
+                model: App.instancesData
+                delegate: Item {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 24
+                    visible: !root.collapsed
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { App.selectInstance(modelData.id); App.activeView = "instances" } }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        Text { text: modelData.running ? "●" : "○"; color: modelData.running ? Theme.success : Theme.textDim }
+                        Text { text: modelData.name; color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Text { text: ":" + modelData.socksPort; color: Theme.textDim; font.family: "monospace" }
+                    }
                 }
             }
-        }
-
-        Item { Layout.fillHeight: true }
-
-        Nav { key: "config"; label: qsTr("Config Editor") }
-        Nav { key: "settings"; label: qsTr("Settings") }
-        Nav { key: "help"; label: qsTr("Help") }
-        ActionButton {
-            visible: !root.collapsed
-            text: qsTr("⏻ Exit")
-            variant: "danger"
-            Layout.fillWidth: true
-            onClicked: { if (fileReader.value("confirmExit", "1") === "1") App.confirmRequested("Exit", "Stop CoreDeck and quit?", () => Qt.quit()); else Qt.quit() }
+    
+            Item { Layout.fillHeight: true }
+    
+            Nav { key: "config"; label: qsTr("Config Editor") }
+            Nav { key: "settings"; label: qsTr("Settings") }
+            Nav { key: "help"; label: qsTr("Help") }
+            ActionButton {
+                visible: !root.collapsed
+                text: qsTr("⏻ Exit")
+                variant: "danger"
+                Layout.fillWidth: true
+                onClicked: { if (fileReader.value("confirmExit", "1") === "1") App.confirmRequested("Exit", "Stop CoreDeck and quit?", () => Qt.quit()); else Qt.quit() }
+            }
         }
     }
 }
