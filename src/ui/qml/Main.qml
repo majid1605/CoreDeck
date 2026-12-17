@@ -88,7 +88,7 @@ ApplicationWindow {
             Platform.MenuItem { text: qsTr("Show"); onTriggered: window.restore() }
             Platform.MenuItem { text: qsTr("Start All"); onTriggered: App.toggleAllInstances(true) }
             Platform.MenuItem { text: qsTr("Stop All"); onTriggered: App.toggleAllInstances(false) }
-            Platform.MenuItem { text: qsTr("Exit"); onTriggered: { window.quitting = true; Qt.quit() } }
+            Platform.MenuItem { text: qsTr("Exit"); onTriggered: { if (configEditorView.dirty) { window.restore(); configEditorView.requestExit() } else { window.quitting = true; Qt.quit() } } }
         }
     }
 
