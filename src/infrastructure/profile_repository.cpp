@@ -778,6 +778,7 @@ bool ProfileRepository::setServerPinned(const QUuid& id,bool pinned){
     if(!query.exec()){lastError_=query.lastError().text();database_.rollback();return false;}
     if(query.numRowsAffected()==0){lastError_=QStringLiteral("Server was not found.");database_.rollback();return false;}
     if(!database_.commit()){lastError_=database_.lastError().text();database_.rollback();return false;}
+    lastError_.clear();
     return true;
 }
 bool ProfileRepository::reorderPinnedServers(const QUuid& profileId,const QList<QUuid>& orderedServerIds){
