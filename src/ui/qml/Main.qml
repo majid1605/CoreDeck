@@ -35,6 +35,7 @@ ApplicationWindow {
 
     property string importTarget: ""
     property bool quitting: false
+    readonly property int toolbarMode: Number(coreDeck.toolbarStyle)
     readonly property bool rtlUi: {
         App.revision
         const selected = String(languageManager.language || "en").toLowerCase()
@@ -59,6 +60,14 @@ ApplicationWindow {
         if (!quitting && tray.available && fileReader.value("closeToTray", "1") === "1") {
             close.accepted = false
             window.hide()
+            return
+        }
+        if (!quitting && fileReader.value("confirmExit", "1") === "1") {
+            close.accepted = false
+            App.confirmRequested("Exit CoreDeck", "Are you sure you want to exit CoreDeck?", () => {
+                window.quitting = true
+                Qt.quit()
+            })
         }
     }
     Component.onCompleted: {
@@ -88,7 +97,12 @@ ApplicationWindow {
             Platform.MenuItem { text: qsTr("Show"); onTriggered: window.restore() }
             Platform.MenuItem { text: qsTr("Start All"); onTriggered: App.toggleAllInstances(true) }
             Platform.MenuItem { text: qsTr("Stop All"); onTriggered: App.toggleAllInstances(false) }
-            Platform.MenuItem { text: qsTr("Exit"); onTriggered: { if (configEditorView.dirty) { window.restore(); configEditorView.requestExit() } else { window.quitting = true; Qt.quit() } } }
+            Platform.MenuItem { text: qsTr("Exit"); onTriggered: {
+                if (configEditorView.dirty) { window.restore(); configEditorView.requestExit() }
+                else if (fileReader.value("confirmExit", "1") === "1")
+                    App.confirmRequested("Exit CoreDeck", "Are you sure you want to exit CoreDeck?", () => { window.quitting = true; Qt.quit() })
+                else { window.quitting = true; Qt.quit() }
+            } }
         }
     }
 
@@ -158,6 +172,7 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             height: 40
+            visible: coreDeck.toolbarVisible
             color: Theme.bgMenuBar
 
             // Bottom border
@@ -203,7 +218,7 @@ ApplicationWindow {
                     MenuItem { text: "Light Purple"; onTriggered: window.applyThemePreset("light-purple") }
                 }
                 ActionButton {
-                    text: Theme.dark ? "🌙" : "☀"
+                    text: window.toolbarMode === 1 ? "Theme" : (window.toolbarMode === 2 ? (Theme.dark ? "🌙 Theme" : "☀ Theme") : (Theme.dark ? "🌙" : "☀"))
                     tooltip: qsTr("Theme (click for presets)")
                     onClicked: {
                         Theme.dark = !Theme.dark
@@ -217,10 +232,10 @@ ApplicationWindow {
                 }
 
                 // Tray
-                ActionButton { visible: !App.compactLayout; text: "▼ Tray"; onClicked: window.toTray() }
+                ActionButton { visible: !App.compactLayout; text: window.toolbarMode === 1 ? "Tray" : (window.toolbarMode === 2 ? "▼ Tray" : "▼"); onClicked: window.toTray() }
 
                 // Fullscreen
-                ActionButton { visible: !App.compactLayout; text: "⛶"; onClicked: App.fullScreenRequested() }
+                ActionButton { visible: !App.compactLayout; text: window.toolbarMode === 1 ? "Fullscreen" : (window.toolbarMode === 2 ? "⛶ Fullscreen" : "⛶"); onClicked: App.fullScreenRequested() }
             }
         }
 
