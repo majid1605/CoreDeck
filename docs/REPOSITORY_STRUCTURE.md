@@ -20,6 +20,7 @@ CoreDeck/
 │   ├── runtime/
 │   ├── ui/
 │   │   ├── application_controller.cpp/.h
+│   │   ├── application_controller_backup.cpp
 │   │   ├── application_controller_preferences.cpp
 │   │   ├── application_controller_profiles.cpp
 │   │   ├── application_controller_models.cpp
@@ -71,7 +72,7 @@ CoreDeck/
 | src/infrastructure/ | SQLite persistence, repositories, storage paths, consistent database snapshots, and backup companion files |
 | src/core/ | Xray/sing-box adapters, configuration builders, parsers, and validation |
 | src/runtime/ | Core processes, latency probes, and rotating logs |
-| src/ui/ | C++ ApplicationController facade, split preferences/Profile/model units, and QML integration |
+| src/ui/ | C++ ApplicationController facade split into lifecycle, Instance/Profile/Server, backup, preferences, model, and QML adapter units |
 | src/ui/qml/ | All presentation: theme, state adapter, navigation, views, dialogs, components |
 | src/tests/unit/ | Unit tests |
 | src/tests/integration/ | Live-core integration tests; skipped unless the matching core executable is configured |
