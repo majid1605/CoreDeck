@@ -329,9 +329,8 @@ QtObject {
         return id
     }
     function createNewProfile(name, url) {
-        const id = createProfile(name)
+        const id = coreDeck.createProfileWithSubscriptionFromUi(name, url, 720)
         if (!id) return
-        if (url.trim()) coreDeck.addSubscriptionFromUi(id, name.trim() || "Subscription", url.trim(), 720)
         revision++
         selectedProfileManageId = id
         openProfileId = id
