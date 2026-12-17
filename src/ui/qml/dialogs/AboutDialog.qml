@@ -5,6 +5,7 @@ import CoreDeck
 
 Popup {
     id: aboutPopup
+    property bool rtl: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: 380
@@ -19,6 +20,8 @@ Popup {
     }
 
     ColumnLayout {
+        LayoutMirroring.enabled: aboutPopup.rtl
+        LayoutMirroring.childrenInherit: true
         width: parent.width
         spacing: 10
         Text { text: "About CoreDeck"; font.pixelSize: 15; font.bold: true; color: Theme.primary }
