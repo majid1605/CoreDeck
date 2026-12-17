@@ -134,6 +134,6 @@ The registry is descriptive metadata, not a substitute for runtime validation. C
 - [x] Add regression coverage for malformed backup manifests, default Profile target resolution, Profile detachment, atomic Profile/Subscription creation, atomic Instance settings, Follow System persistence, and custom core path metadata; tests are authored but not executed.
 - [x] Persist manual light/dark mode toggles independently from saved theme presets, add a native system-appearance preference, and apply RTL mirroring from the application root and modal content layouts.
 - [x] Let portable Linux users override the default XWayland Qt backend with an explicit Wayland selection.
-- [ ] Complete remaining ApplicationController lifecycle/service extraction and reduce the public QML invokable surface without breaking compatibility.
+- [ ] Complete remaining ApplicationController lifecycle/service extraction; the unused legacy invokables have been removed from the QML meta-object while their public C++ methods remain available.
 - [ ] Finish visual RTL review of menus, tables, and nested popup placement; validate visually on both light and dark presets.
 - [ ] Verify portable deployment on Arch/Hyprland and Windows when explicitly requested; do not run build/test/CI jobs without maintainer approval.
