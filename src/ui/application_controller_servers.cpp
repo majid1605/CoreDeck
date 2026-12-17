@@ -173,7 +173,8 @@ void ApplicationController::removeServer(const QString& profileId, const QString
         } else if (instance.chainServerIds.removeAll(serverUuid) > 0) {
             changed = true;
         }
-        if (changed) saveManagedInstance(instance);
+        if (changed && saveManagedInstance(instance) && instanceRegistry_)
+            instanceRegistry_->update(instance);
     }
 
     emit operationCompleted(true, QStringLiteral("Server removed"));
