@@ -63,6 +63,8 @@
 #include <QTcpServer>
 #include <QHostAddress>
 #include <QSettings>
+#include <QSqlError>
+#include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>

@@ -18,7 +18,6 @@ private slots:
         const QString oldOrganization = QCoreApplication::organizationName();
         const QString oldApplication = QCoreApplication::applicationName();
         const QSettings::Format oldFormat = QSettings::defaultFormat();
-        const QString oldUserPath = QSettings::path(QSettings::IniFormat, QSettings::UserScope);
 
         QCoreApplication::setOrganizationName(QStringLiteral("CoreDeckFileReaderTests"));
         QCoreApplication::setApplicationName(QStringLiteral("Migration"));
@@ -57,7 +56,6 @@ private slots:
         }
 
         QSettings::setDefaultFormat(oldFormat);
-        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, oldUserPath);
         QCoreApplication::setOrganizationName(oldOrganization);
         QCoreApplication::setApplicationName(oldApplication);
     }
