@@ -150,6 +150,7 @@ if(WIN32)
 setlocal
 set "COREDECK_PORTABLE_DATA_DIR=%~dp0data"
 if exist "%~dp0cores\xray.exe" set "COREDECK_XRAY_PATH=%~dp0cores\xray.exe"
+if exist "%~dp0cores\sing-box.exe" set "COREDECK_SINGBOX_PATH=%~dp0cores\sing-box.exe"
 "%~dp0bin\coredeck.exe" %*
 exit /b %errorlevel%
 ]=])
@@ -161,6 +162,9 @@ HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 export COREDECK_PORTABLE_DATA_DIR="$HERE/data"
 if [ -x "$HERE/cores/xray" ]; then
     export COREDECK_XRAY_PATH="$HERE/cores/xray"
+fi
+if [ -x "$HERE/cores/sing-box" ]; then
+    export COREDECK_SINGBOX_PATH="$HERE/cores/sing-box"
 fi
 # Portable bundles intentionally use XWayland for consistent plugin deployment.
 export QT_QPA_PLATFORM=xcb
