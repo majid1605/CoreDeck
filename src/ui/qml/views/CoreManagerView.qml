@@ -62,8 +62,10 @@ ColumnLayout {
         Repeater {
             model: [
                 { name: "Xray", type: 0, ok: view.status.xrayInstalled, path: view.status.xrayPath,
+                  version: view.status.xrayVersion || "Unknown",
                   releaseUrl: "https://github.com/XTLS/Xray-core/releases/latest" },
                 { name: "sing-box", type: 1, ok: view.status.singBoxInstalled, path: view.status.singBoxPath,
+                  version: view.status.singBoxVersion || "Unknown",
                   releaseUrl: "https://github.com/SagerNet/sing-box/releases/latest" }
             ]
             delegate: RowLayout {
@@ -73,6 +75,12 @@ ColumnLayout {
                     Layout.fillWidth: true; elide: Text.ElideMiddle
                     text: modelData.ok ? modelData.path : "Not installed"
                     color: modelData.ok ? Theme.success : Theme.warning
+                }
+                Label {
+                    text: modelData.ok ? modelData.version : "—"
+                    color: Theme.textMuted
+                    font.family: "monospace"
+                    Layout.preferredWidth: 90
                 }
                 ActionButton { text: "Install / Update"; variant: "primary"; onClicked: coreDeck.installCoreFromUi(modelData.type) }
                 ActionButton { text: "Manual download"; onClicked: Qt.openUrlExternally(modelData.releaseUrl) }
