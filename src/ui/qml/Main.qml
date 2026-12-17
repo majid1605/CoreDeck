@@ -14,6 +14,8 @@ ApplicationWindow {
     visible: true
     title: "CoreDeck v" + coreDeck.getVersion() + " — Multi-Instance Proxy Manager"
     color: Theme.bgCanvas
+    LayoutMirroring.enabled: rtlUi
+    LayoutMirroring.childrenInherit: true
 
     onWidthChanged: App.checkResponsive(width)
 
