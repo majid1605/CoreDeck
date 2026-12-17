@@ -4361,7 +4361,16 @@ bool ApplicationController::performBackup(const QString& filePath, QString* erro
         if (error) *error = QStringLiteral("The application database is not available.");
         return false;
     }
-    return DatabaseBackupService::createSnapshot(db_->database(), filePath, error);
+    settings_->sync();
+    if (!DatabaseBackupService::createSnapshot(db_->database(), filePath, error))
+        return false;
+    if (!DatabaseBackupService::createCompanionFiles(filePath, StoragePaths::dataDirectory(),
+                                                      settings_->fileName(), error)) {
+        QFile::remove(filePath);
+        QDir(filePath + QStringLiteral(".files")).removeRecursively();
+        return false;
+    }
+    return true;
 }
 
 bool ApplicationController::performRestore(const QString& filePath, QString* error) {
@@ -4540,6 +4549,34 @@ bool ApplicationController::performRestore(const QString& filePath, QString* err
         }
         return false;
     }
+
+    QString companionRestoreError;
+    if (!DatabaseBackupService::restoreCompanionFiles(filePath, StoragePaths::dataDirectory(),
+                                                       settings_->fileName(), &companionRestoreError)) {
+        coreProcessManager_.reset();
+        instanceRegistry_.reset();
+        profileRepository_.reset();
+        instanceRepository_.reset();
+        torServiceRepository_.reset();
+        db_.reset();
+        QFile::remove(dbPath);
+        const bool rolledBack = QFile::rename(rollbackPath, dbPath);
+        QString rollbackError;
+        const bool reopenedOriginal = rolledBack && reopenDatabase(&rollbackError);
+        QString companionRollbackError;
+        const bool restoredCompanions = DatabaseBackupService::restoreCompanionFiles(
+            safetyPath, StoragePaths::dataDirectory(), settings_->fileName(), &companionRollbackError);
+        settings_->sync();
+        if (error) {
+            *error = QStringLiteral("Backup companion restore failed: %1. Database rollback %2; companion rollback %3%4")
+                .arg(companionRestoreError,
+                     reopenedOriginal ? QStringLiteral("succeeded") : QStringLiteral("failed"),
+                     restoredCompanions ? QStringLiteral("succeeded") : QStringLiteral("failed"),
+                     rollbackError.isEmpty() ? QString() : QStringLiteral(": ") + rollbackError);
+        }
+        return false;
+    }
+    settings_->sync();
 
     QFile::remove(rollbackPath);
     activeProfileId_.clear();
