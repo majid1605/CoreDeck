@@ -531,8 +531,17 @@ private slots:
         Profile profile;profile.name=QStringLiteral("Subscription");QVERIFY(repository.saveProfile(profile));
         Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Feed");subscription.url=QStringLiteral("https://feed.example.net/list");QVERIFY(repository.saveSubscription(subscription));
         Server server;server.profileId=profile.id;server.subscriptionId=subscription.id;server.name=QStringLiteral("Feed node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;QVERIFY(repository.saveServer(server));
-        QVERIFY(repository.setFavorite(server.id,true));
+        QVERIFY(repository.setServerPinned(server.id,true));
         const auto servers=repository.servers(profile.id);QCOMPARE(servers.size(),1);QVERIFY(servers.first().pinned);QCOMPARE(servers.first().subscriptionId,subscription.id);
+    }
+
+    void legacyFavoriteDetachesSubscriptionServer(){
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("legacy-favorite.sqlite")));QVERIFY(repository.isOpen());
+        Profile profile;profile.name=QStringLiteral("Subscription");QVERIFY(repository.saveProfile(profile));
+        Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Feed");subscription.url=QStringLiteral("https://feed.example.net/list");QVERIFY(repository.saveSubscription(subscription));
+        Server server;server.profileId=profile.id;server.subscriptionId=subscription.id;server.name=QStringLiteral("Feed node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;QVERIFY(repository.saveServer(server));
+        QVERIFY(repository.setFavorite(server.id,true));
+        const auto servers=repository.servers(profile.id);QCOMPARE(servers.size(),1);QVERIFY(servers.first().pinned);QVERIFY(servers.first().subscriptionId.isNull());
     }
 
     void subscriptionRefreshPreservesPinForStableServerIds(){
