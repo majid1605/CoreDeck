@@ -60,7 +60,12 @@ ColumnLayout {
         const d = {}
         for (const cat of categories) {
             for (const i of cat.items) {
-                if (i[3] === "c") {
+                if (i[0] === "toolbarVisible") {
+                    d[i[0]] = coreDeck.toolbarVisible ? "1" : "0"
+                } else if (i[0] === "toolbarStyle") {
+                    const styles = ["iconOnly", "textOnly", "iconAndText"]
+                    d[i[0]] = styles[coreDeck.toolbarStyle] || styles[0]
+                } else if (i[3] === "c") {
                     const firstOption = i[4][0]
                     const defaultValue = firstOption && typeof firstOption === "object" ? firstOption.name : firstOption
                     d[i[0]] = fileReader.value(i[0], defaultValue)
