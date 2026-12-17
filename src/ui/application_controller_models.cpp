@@ -330,14 +330,15 @@ QVariantList ApplicationController::getProfileServers(const QString& profileId) 
 }
 
 QVariantMap ApplicationController::getAllProfileServersFromUi() const {
-    QVariantMap result;
+    QHash<QString, QVariantList> grouped;
     const auto servers = profileRepository_->allServers();
     for (const Server& server : servers) {
         const QString profileId = server.profileId.toString(QUuid::WithoutBraces);
-        QVariantList rows = result.value(profileId).toList();
-        rows.append(prepareServerMap(server));
-        result.insert(profileId, rows);
+        grouped[profileId].append(prepareServerMap(server));
     }
+    QVariantMap result;
+    for (auto it = grouped.cbegin(); it != grouped.cend(); ++it)
+        result.insert(it.key(), it.value());
     return result;
 }
 
