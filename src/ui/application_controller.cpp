@@ -950,6 +950,12 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
         else ++it;
     }
         QDir(StoragePaths::instanceDirectory(instanceId)).removeRecursively();
+        const QString removedId = instanceId.toString(QUuid::WithoutBraces);
+        if (focusedInstanceId_ == removedId) {
+            focusedInstanceId_.clear();
+            settings_->remove(QStringLiteral("focusedInstanceId"));
+            settings_->sync();
+        }
         PortAllocator::release(socksPort);
         PortAllocator::release(httpPort);
         if (socksPort <= 45535) PortAllocator::release(static_cast<quint16>(socksPort + 20000));
@@ -5043,6 +5049,12 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
     instance.autoStart = autoStart;
 
     if (saveManagedInstance(instance)) {
+        if (const Instance* registered = instanceRegistry_->find(id)) {
+            instance.state = registered->state;
+            instanceRegistry_->update(instance);
+        } else {
+            instanceRegistry_->add(instance);
+        }
         emit operationCompleted(true, QStringLiteral("Instance settings saved"));
         emitUiDataChanged();
         if (restartAfterSave) restartInstance(id);
@@ -5057,7 +5069,8 @@ void ApplicationController::saveInstanceSettingsFromUi(const QString& instanceId
             const bool restored = allocator.reserveSpecific(previous, allManagedInstances(), id);
             Q_UNUSED(restored);
         }
-        emit operationCompleted(false, QStringLiteral("Failed to save instance settings"));
+        emit operationCompleted(false, QStringLiteral("Failed to save Instance settings: %1")
+            .arg(instanceRepository_ ? instanceRepository_->lastError() : QStringLiteral("repository unavailable")));
     }
 }
 void ApplicationController::selectInstanceFromUi(const QString& instanceId) {
