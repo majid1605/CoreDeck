@@ -202,10 +202,14 @@ void ApplicationControllerImportTests::savesChangedProfileAndSelectedServerAtomi
         const QVariantMap blocked = controller.serverDeletionImpactFromUi(profileId, serverId);
         QVERIFY(!blocked.value(QStringLiteral("allowed")).toBool());
         QVERIFY(blocked.value(QStringLiteral("message")).toString().contains(QStringLiteral("Profile edit")));
+        controller.removeServerFromUi(profileId, serverId);
+        QVERIFY(!operationSpy.last().at(0).toBool());
 
         controller.removeInstanceFromUi(instanceId);
         const QVariantMap allowed = controller.serverDeletionImpactFromUi(profileId, serverId);
         QVERIFY(allowed.value(QStringLiteral("allowed")).toBool());
+        controller.removeServerFromUi(profileId, serverId);
+        QVERIFY(operationSpy.last().at(0).toBool());
     }
 
 void ApplicationControllerImportTests::createsNamedProfilesAtomicallyWithUniqueNames() {
