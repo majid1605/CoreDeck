@@ -200,11 +200,7 @@ public:
     Q_INVOKABLE QVariantMap getProfileDetails(const QString& profileId) const;
 
     Q_INVOKABLE QString createProfileFromUi(const QString& name);
-    Q_INVOKABLE void editProfileFromUi(const QString& profileId);
-    Q_INVOKABLE void removeProfileFromUi(const QString& profileId);
-    Q_INVOKABLE void deleteProfileFromUi(const QString& profileId);
     Q_INVOKABLE void exportProfileFromUi(const QString& profileId, const QUrl& fileUrl);
-    Q_INVOKABLE void duplicateProfileFromUi(const QString& profileId);
     Q_INVOKABLE void renameProfileFromUi(const QString& profileId, const QString& newName);
     Q_INVOKABLE QVariantMap getProfileDetailsFromUi(const QString& profileId) const;
     Q_INVOKABLE QString getProfileName(const QString& profileId) const;
@@ -285,7 +281,6 @@ public:
     Q_INVOKABLE void addSubscriptionFromUi(const QString& profileId);
     Q_INVOKABLE void addSubscriptionFromUi(const QString& profileId, const QString& name, const QString& url, int intervalMinutes);
     Q_INVOKABLE void updateSubscriptionFromUi(const QString& profileId, const QString& subscriptionId, const QString& name, const QString& url, int intervalMinutes);
-    Q_INVOKABLE void editSubscriptionFromUi(const QString& profileId, const QString& subscriptionId);
     Q_INVOKABLE void removeSubscriptionFromUi(const QString& profileId, const QString& subscriptionId);
     Q_INVOKABLE void refreshSubscriptionFromUi(const QString& profileId, const QString& subscriptionId);
     Q_INVOKABLE void refreshAllSubscriptionsFromUi(const QString& profileId);
@@ -295,13 +290,11 @@ public:
 
     // Chain builder
 
-    Q_INVOKABLE void buildChainFromUi(const QString& profileId);
     Q_INVOKABLE bool saveChainFromUi(const QString& profileId, const QString& chainName, const QVariantList& hops, const QString& editingChainId);
     Q_INVOKABLE QVariantList getProfileServersForChain(const QString& profileId) const;
 
     // Config editor
     Q_INVOKABLE void editRawConfigFromUi(const QString& instanceId);
-    Q_INVOKABLE void editDnsRoutingFromUi(const QString& instanceId);
     Q_INVOKABLE void setConfigEditorTextFromUi(const QString& text);
     Q_INVOKABLE QString getConfigEditorTextFromUi() const;
     Q_INVOKABLE void importConfigEditorFromUi(const QUrl& fileUrl);
