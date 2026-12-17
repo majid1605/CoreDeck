@@ -330,10 +330,11 @@ QtObject {
     }
     function createNewProfile(name, url) {
         const id = coreDeck.createProfileWithSubscriptionFromUi(name, url, 720)
-        if (!id) return
+        if (!id) return ""
         revision++
         selectedProfileManageId = id
         openProfileId = id
+        return id
     }
     function manualTarget(id) { return coreDeck.manualProfileTargetFromUi(id || "") }
     function importText(text, profId) {
