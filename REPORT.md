@@ -1377,3 +1377,14 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 ### Remaining verification
 - Build and runtime verification are intentionally pending because tests/builds were not to be run.
 - Visual QA of the revised Dashboard, Settings, JSON editor, pin drag/drop and portable package remains pending.
+
+
+### Additional follow-up
+- Added Profile Manager controls for editing Profile-level DNS and routing JSON, with atomic validation and a clear-to-inherit-application-defaults action.
+- Added a persistent one-step previous-version restore for the JSON editor and fixed the import flow so imported text is immediately visible.
+- Implemented the previously declared appearance-preference API and batched toolbar/follow-system changes into one settings write.
+- Added schema-version migration and normalization for FileReader settings, plus migration coverage; UI preference migration now also records its schema version.
+- Added Settings validation and a confirmed reset-to-defaults workflow; corrected combo-box default handling and removed the unsupported language selector.
+- Expanded upstream-verified ARM support: Xray Linux ARMv5/v6/v7 and ARM64, sing-box Linux ARMv5/v6 and ARM64. sing-box ARMv7 is intentionally not selected because the current upstream release does not publish that asset.
+- Added round-trip coverage for unknown nested JSON fields, arrays and null values.
+- Tests remain authored only; no build or test command was run.
