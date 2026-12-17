@@ -90,13 +90,9 @@ void ApplicationController::addInstance() {
         instanceName = QStringLiteral("Instance %1").arg(++instanceSuffix);
     instance.name = instanceName;
     instance.coreType = CoreType::Xray;
+    // Profiles are workspaces, not exclusive Instance slots. Multiple
+    // independent Instances may share the active Profile.
     instance.profileId = activeProfileId_.isEmpty() ? QUuid() : QUuid(activeProfileId_);
-    if (!instance.profileId.isNull()) {
-        const auto existing = instanceRepository_->all();
-        const bool profileAlreadyAssigned = std::any_of(existing.cbegin(), existing.cend(),
-            [&](const Instance& current) { return current.profileId == instance.profileId; });
-        if (profileAlreadyAssigned) instance.profileId = QUuid();
-    }
     PortAllocator allocator;
     const auto ports = allocator.findAvailable(allManagedInstances());
     if (!ports.has_value()) {
@@ -361,6 +357,7 @@ void ApplicationController::duplicateInstance(const QUuid& instanceId) {
         return;
     }
     auto instance = instanceOpt.value();
+    instance.state = InstanceState::Stopped;
     instance.profileId = QUuid();
     instance.serverId = QUuid();
     instance.chainServerIds.clear();
