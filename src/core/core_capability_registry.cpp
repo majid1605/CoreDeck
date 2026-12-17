@@ -1,0 +1,166 @@
+#include "core/core_capability_registry.h"
+
+#include <algorithm>
+
+namespace coredeck {
+namespace {
+
+CoreCapability xray()
+{
+    return {
+        CoreType::Xray,
+        QStringLiteral("xray"),
+        QStringLiteral("Xray"),
+        {QStringLiteral("vless"), QStringLiteral("vmess"), QStringLiteral("trojan"),
+         QStringLiteral("shadowsocks"), QStringLiteral("socks"), QStringLiteral("http")},
+        {QStringLiteral("tcp"), QStringLiteral("ws"), QStringLiteral("grpc"),
+         QStringLiteral("xhttp"), QStringLiteral("httpupgrade"), QStringLiteral("kcp"),
+         QStringLiteral("quic")},
+        {QStringLiteral("none"), QStringLiteral("tls"), QStringLiteral("reality")},
+        {QStringLiteral("vision"), QStringLiteral("dns"), QStringLiteral("routing"),
+         QStringLiteral("proxy-chain"), QStringLiteral("stats-service")},
+        false,
+        true
+    };
+}
+
+CoreCapability singBox()
+{
+    return {
+        CoreType::SingBox,
+        QStringLiteral("sing-box"),
+        QStringLiteral("sing-box"),
+        {QStringLiteral("vless"), QStringLiteral("vmess"), QStringLiteral("trojan"),
+         QStringLiteral("shadowsocks"), QStringLiteral("socks"), QStringLiteral("http"),
+         QStringLiteral("hysteria2"), QStringLiteral("tuic"), QStringLiteral("anytls"),
+         QStringLiteral("shadowtls"), QStringLiteral("naive"), QStringLiteral("wireguard"),
+         QStringLiteral("ssh")},
+        {QStringLiteral("tcp"), QStringLiteral("ws"), QStringLiteral("grpc"),
+         QStringLiteral("httpupgrade")},
+        {QStringLiteral("none"), QStringLiteral("tls"), QStringLiteral("reality")},
+        {QStringLiteral("dns"), QStringLiteral("routing"), QStringLiteral("proxy-chain"),
+         QStringLiteral("tun"), QStringLiteral("wireguard-endpoint"), QStringLiteral("clash-api")},
+        false,
+        true
+    };
+}
+
+CoreCapability tor()
+{
+    return {
+        CoreType::Tor,
+        QStringLiteral("tor"),
+        QStringLiteral("Tor"),
+        {QStringLiteral("tor")},
+        {QStringLiteral("obfs4"), QStringLiteral("snowflake"), QStringLiteral("webtunnel"), QStringLiteral("meek_lite"),
+         QStringLiteral("conjure"), QStringLiteral("dnstt")},
+        {},
+        {QStringLiteral("bridge-management"), QStringLiteral("bridge-scanning"),
+         QStringLiteral("control-port"), QStringLiteral("new-identity"), QStringLiteral("socks5")},
+        true,
+        true
+    };
+}
+
+CoreCapability external()
+{
+    return {
+        CoreType::External,
+        QStringLiteral("external"),
+        QStringLiteral("External core"),
+        {},
+        {},
+        {},
+        {},
+        false,
+        false
+    };
+}
+
+bool contains(const QStringList& values, const QString& value)
+{
+    return std::any_of(values.cbegin(), values.cend(), [&value](const QString& candidate) {
+        return candidate.compare(value, Qt::CaseInsensitive) == 0;
+    });
+}
+
+} // namespace
+
+QVector<CoreCapability> CoreCapabilityRegistry::all()
+{
+    return {xray(), singBox(), tor(), external()};
+}
+
+CoreCapability CoreCapabilityRegistry::forCore(CoreType type)
+{
+    switch (type) {
+    case CoreType::Xray: return xray();
+    case CoreType::SingBox: return singBox();
+    case CoreType::Tor: return tor();
+    case CoreType::External: return external();
+    }
+    return external();
+}
+
+QString CoreCapabilityRegistry::normalizeProtocol(const QString& protocol)
+{
+    const QString value = protocol.trimmed().toLower();
+    if (value == QStringLiteral("ss")) return QStringLiteral("shadowsocks");
+    if (value == QStringLiteral("hy2") || value == QStringLiteral("hysteria"))
+        return QStringLiteral("hysteria2");
+    if (value == QStringLiteral("socks5") || value == QStringLiteral("socks5h"))
+        return QStringLiteral("socks");
+    if (value == QStringLiteral("naive+https") || value == QStringLiteral("naive+quic"))
+        return QStringLiteral("naive");
+    return value;
+}
+
+QString CoreCapabilityRegistry::normalizeTransport(const QString& transport)
+{
+    const QString value = transport.trimmed().toLower();
+    if (value == QStringLiteral("websocket")) return QStringLiteral("ws");
+    if (value == QStringLiteral("http/2") || value == QStringLiteral("h2"))
+        return QStringLiteral("http");
+    if (value == QStringLiteral("xhttp") || value == QStringLiteral("splithttp"))
+        return QStringLiteral("xhttp");
+    return value;
+}
+
+bool CoreCapabilityRegistry::supportsProtocol(CoreType core, const QString& protocol)
+{
+    const auto capability = forCore(core);
+    return capability.capabilitiesKnown &&
+        contains(capability.protocols, normalizeProtocol(protocol));
+}
+
+bool CoreCapabilityRegistry::supportsTransport(CoreType core, const QString& transport)
+{
+    const auto capability = forCore(core);
+    return capability.capabilitiesKnown &&
+        contains(capability.transports, normalizeTransport(transport));
+}
+
+bool CoreCapabilityRegistry::supportsSecurityMode(CoreType core, const QString& mode)
+{
+    const auto capability = forCore(core);
+    return capability.capabilitiesKnown && contains(capability.securityModes, mode.trimmed());
+}
+
+bool CoreCapabilityRegistry::supportsFeature(CoreType core, const QString& feature)
+{
+    const auto capability = forCore(core);
+    return capability.capabilitiesKnown && contains(capability.features, feature.trimmed());
+}
+
+QList<CoreType> CoreCapabilityRegistry::coresForProtocol(const QString& protocol)
+{
+    QList<CoreType> result;
+    for (const auto& capability : all()) {
+        if (capability.capabilitiesKnown &&
+            contains(capability.protocols, normalizeProtocol(protocol)))
+            result.append(capability.type);
+    }
+    return result;
+}
+
+} // namespace coredeck
