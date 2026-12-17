@@ -73,7 +73,7 @@ ColumnLayout {
         title: "Import Core configuration"
         fileMode: FileDialog.OpenFile
         nameFilters: ["JSON files (*.json)", "All files (*)"]
-        onAccepted: coreDeck.importConfigEditorFromUi(selectedFile)
+        onAccepted: { coreDeck.importConfigEditorFromUi(selectedFile); area.text = coreDeck.getConfigEditorTextFromUi(); view.push() }
     }
     FileDialog {
         id: exportDialog
