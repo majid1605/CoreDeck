@@ -18,9 +18,10 @@ QtObject {
     }
     
     // Computed accent colors
-    readonly property color primary: accents[accent].primary
-    readonly property color primaryHover: accents[accent].hover
-    readonly property color primaryGlow: accents[accent].glow
+    readonly property var activeAccent: accents[accent] || accents.blue
+    readonly property color primary: activeAccent.primary
+    readonly property color primaryHover: activeAccent.hover
+    readonly property color primaryGlow: activeAccent.glow
     
     // Semantic colors (adapt to dark/light)
     readonly property color bgCanvas: dark ? "#0f1115" : "#f4f6fa"
