@@ -1,0 +1,119 @@
+name: CI Linux
+
+on:
+  # Kept as a reusable workflow; run only when explicitly dispatched.
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      CC: gcc
+      CXX: g++
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb \
+            cmake ninja-build tor \
+            qt6-base-dev qt6-declarative-dev libqt6sql6-sqlite \
+            libsqlite3-dev patchelf \
+            libxcb-xinerama0 libxcb-cursor0 libxkbcommon-x11-0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xkb1 \
+            libxcb-shm0 libxcb-sync1 libxcb-util1 libx11-xcb1 \
+            libgl1 libxrender1 libxi6 libsm6
+
+      - name: Configure (Release)
+        run: |
+          cmake -S . -B build/release -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=ON \
+            -DCOREDECK_BUILD_PORTABLE=ON
+
+      - name: Build (Release)
+        run: cmake --build build/release --parallel
+
+      - name: Download pinned Xray core for generated-chain validation
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/xray"
+          curl -fsSL "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip" -o "$RUNNER_TEMP/xray/xray.zip"
+          echo "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  $RUNNER_TEMP/xray/xray.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/xray/xray.zip" -d "$RUNNER_TEMP/xray"
+          chmod +x "$RUNNER_TEMP/xray/xray"
+          echo "COREDECK_XRAY_EXECUTABLE=$RUNNER_TEMP/xray/xray" >> "$GITHUB_ENV"
+
+      - name: Download pinned sing-box releases for config compatibility validation
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/sing-box/1.14.9" "$RUNNER_TEMP/sing-box/1.13.0"
+          curl -fsSL "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-linux-amd64.tar.gz" -o "$RUNNER_TEMP/sing-box/1.14.9/core.tar.gz"
+          echo "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33  $RUNNER_TEMP/sing-box/1.14.9/core.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/sing-box/1.14.9/core.tar.gz" -C "$RUNNER_TEMP/sing-box/1.14.9"
+          curl -fsSL "https://github.com/SagerNet/sing-box/releases/download/v1.13.0/sing-box-1.13.0-linux-amd64.tar.gz" -o "$RUNNER_TEMP/sing-box/1.13.0/core.tar.gz"
+          echo "86db0f9df3f822ca2adccde2f7c1c9e21d64e646a77bf258274fde3be399025b  $RUNNER_TEMP/sing-box/1.13.0/core.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/sing-box/1.13.0/core.tar.gz" -C "$RUNNER_TEMP/sing-box/1.13.0"
+          latest="$(find "$RUNNER_TEMP/sing-box/1.14.9" -type f -name sing-box -perm /111 | head -n1)"
+          compatibility="$(find "$RUNNER_TEMP/sing-box/1.13.0" -type f -name sing-box -perm /111 | head -n1)"
+          test -n "$latest" && test -n "$compatibility"
+          echo "COREDECK_SINGBOX_EXECUTABLE=$latest" >> "$GITHUB_ENV"
+          echo "COREDECK_SINGBOX_COMPAT_EXECUTABLE=$compatibility" >> "$GITHUB_ENV"
+
+      - name: Test (Release)
+        run: COREDECK_TOR_EXECUTABLE="$(command -v tor)" xvfb-run -a ctest --test-dir build/release --output-on-failure
+
+      - name: Configure (Debug)
+        run: |
+          cmake -S . -B build/debug -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DCOREDECK_BUILD_PORTABLE=ON
+
+      - name: Build (Debug)
+        run: cmake --build build/debug --parallel
+
+      - name: Test (Debug)
+        run: COREDECK_TOR_EXECUTABLE="$(command -v tor)" xvfb-run -a ctest --test-dir build/debug --output-on-failure
+
+      - name: Verify portable layout
+        run: |
+          ls -la build/release/dist/CoreDeck-Portable/
+          test -f build/release/dist/CoreDeck-Portable/CoreDeck
+          test -f build/release/dist/CoreDeck-Portable/bin/coredeck
+          test -f build/release/dist/CoreDeck-Portable/bin/qt.conf
+          PORTABLE=build/release/dist/CoreDeck-Portable
+          PLUGIN_REL=$(sed -n 's/^Plugins=//p' "$PORTABLE/bin/qt.conf")
+          QML_REL=$(sed -n 's/^QmlImports=//p' "$PORTABLE/bin/qt.conf")
+          test -n "$PLUGIN_REL"
+          test -n "$QML_REL"
+          test -d "$PORTABLE/$QML_REL"
+          test -f "$PORTABLE/$PLUGIN_REL/platforms/libqxcb.so"
+          test -f "$PORTABLE/$PLUGIN_REL/sqldrivers/libqsqlite.so"
+          test -f "$PORTABLE/$QML_REL/QtQuick/Controls/libqtquickcontrols2plugin.so"
+          test -d "$PORTABLE/cores"
+          test -d build/release/dist/CoreDeck-Portable/data
+          test -d build/release/dist/CoreDeck-Portable/licenses
+          test -f build/release/dist/CoreDeck-Portable/licenses/CoreDeck-LICENSE.txt
+
+      - name: Upload portable artifact (Release)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Portable-Linux
+          path: build/release/dist/CoreDeck-Portable/
+          retention-days: 7
