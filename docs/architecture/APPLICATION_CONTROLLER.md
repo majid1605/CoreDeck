@@ -14,7 +14,8 @@
 | `application_controller_logs.cpp` | Log reading, clearing, and export |
 | `application_controller_settings.cpp` | General settings and theme-token import/export |
 | `application_controller_traffic.cpp` | Traffic model assembly and refresh coordination |
-| `application_controller_ui.cpp` | QML-facing API adapters and view actions |
+| `application_controller_ui.cpp` | Remaining QML-facing API adapters and view actions |
+| `application_controller_instances.cpp` | Instance create/update/delete and atomic Profile/Server assignment workflows |
 | `application/profile_defaults.cpp` | Shared Profile defaults applied to an Instance |
 
 ## Layer responsibilities
@@ -28,7 +29,7 @@
 ## Current improvements
 
 - Profile list construction uses one aggregate statistics query rather than one server/subscription query per Profile.
-- Instance edits persist Profile and selected Server together, validate their ownership, update the runtime registry, and only restart a running Instance when runtime-relevant fields changed.
+- Instance creation, update, and deletion are grouped in a dedicated unit. Edits persist Profile and selected Server together, validate their ownership, update the runtime registry, and only restart a running Instance when runtime-relevant fields changed.
 - Server deletion dependencies are calculated and enforced in C++, not duplicated in QML.
 - Profile creation and case-insensitive unique-name allocation are handled in C++.
 - QML-facing API adapters, log workflows, settings/theme tokens, and traffic refresh are separated into dedicated translation units.
