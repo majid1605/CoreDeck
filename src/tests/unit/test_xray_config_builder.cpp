@@ -105,7 +105,7 @@ void XrayConfigBuilderTests::buildsImportedNativeOutboundsAndRemapsDialerProxy()
 
         Server exit; exit.name = QStringLiteral("Imported VLESS Reality"); exit.protocol = QStringLiteral("vless");
         exit.address = QStringLiteral("edge.example.net"); exit.port = 8444;
-        exit.settingsJson = QStringLiteral(R"({"vnext":[{"address":"edge.example.net","port":8444,"users":[{"id":"11111111-1111-4111-8111-111111111111","encryption":"none","flow":"xtls-rprx-vision"}]}],"streamSettings":{"network":"grpc","security":"reality","realitySettings":{"serverName":"cover.example.net","fingerprint":"chrome","publicKey":"public-key","shortId":"0123456789abcdef"},"grpcSettings":{"serviceName":"edge"},"sockopt":{"dialerProxy":"local-hop"}},"_xrayRawOutbound":"{\"tag\":\"imported-exit\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"edge.example.net\",\"port\":8444,\"users\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"flow\":\"xtls-rprx-vision\"}]}]},\"streamSettings\":{\"network\":\"grpc\",\"security\":\"reality\",\"realitySettings\":{\"serverName\":\"cover.example.net\",\"fingerprint\":\"chrome\",\"publicKey\":\"public-key\",\"shortId\":\"0123456789abcdef\"},\"grpcSettings\":{\"serviceName\":\"edge\"},\"sockopt\":{\"dialerProxy\":\"local-hop\"}}}"})");
+        exit.settingsJson = QStringLiteral(R"({"vnext":[{"address":"edge.example.net","port":8444,"users":[{"id":"11111111-1111-4111-8111-111111111111","encryption":"none","flow":"xtls-rprx-vision"}]}],"streamSettings":{"network":"grpc","security":"reality","realitySettings":{"serverName":"cover.example.net","fingerprint":"chrome","publicKey":"public-key","shortId":"0123456789abcdef"},"grpcSettings":{"serviceName":"edge"},"sockopt":{"dialerProxy":"local-hop"}},"_xrayRawOutbound":"{\"tag\":\"imported-exit\",\"protocol\":\"vless\",\"settings\":{\"vnext\":[{\"address\":\"edge.example.net\",\"port\":8444,\"users\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"flow\":\"xtls-rprx-vision\"}]}]},\"streamSettings\":{\"network\":\"grpc\",\"security\":\"reality\",\"realitySettings\":{\"serverName\":\"cover.example.net\",\"fingerprint\":\"chrome\",\"publicKey\":\"public-key\",\"shortId\":\"0123456789abcdef\"},\"grpcSettings\":{\"serviceName\":\"edge\"},\"sockopt\":{\"dialerProxy\":\"local-hop\"},\"futureField\":{\"nullable\":null,\"values\":[1,null,{\"nested\":\"preserve\"}]}}}"})");
 
         const auto result = XrayConfigBuilder().build(instance, QList<Server>{entry, exit});
         QVERIFY2(result.ok, qPrintable(result.error));
@@ -123,6 +123,12 @@ void XrayConfigBuilderTests::buildsImportedNativeOutboundsAndRemapsDialerProxy()
             .value(QStringLiteral("publicKey")).toString(), QStringLiteral("public-key"));
         QCOMPARE(proxy.value(QStringLiteral("streamSettings")).toObject().value(QStringLiteral("sockopt")).toObject()
             .value(QStringLiteral("dialerProxy")).toString(), QStringLiteral("chain-0"));
+        const QJsonObject futureField = proxy.value(QStringLiteral("futureField")).toObject();
+        QVERIFY(futureField.value(QStringLiteral("nullable")).isNull());
+        const QJsonArray futureValues = futureField.value(QStringLiteral("values")).toArray();
+        QCOMPARE(futureValues.size(), 3);
+        QVERIFY(futureValues.at(1).isNull());
+        QCOMPARE(futureValues.at(2).toObject().value(QStringLiteral("nested")).toString(), QStringLiteral("preserve"));
         const auto firstHop = outbounds.at(1).toObject();
         QCOMPARE(firstHop.value(QStringLiteral("protocol")).toString(), QStringLiteral("socks"));
         QCOMPARE(firstHop.value(QStringLiteral("settings")).toObject().value(QStringLiteral("servers")).toArray().first().toObject()
