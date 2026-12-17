@@ -43,6 +43,7 @@ bool DatabaseBackupService::createSnapshot(const QSqlDatabase& database,
         QFile::remove(targetInfo.absoluteFilePath());
         return false;
     }
+    snapshot.finish();
 
     if (!verifySnapshot(targetInfo.absoluteFilePath(), error)) {
         QFile::remove(targetInfo.absoluteFilePath());
