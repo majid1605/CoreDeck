@@ -39,7 +39,7 @@ ColumnLayout {
             return transportOk && (bridgeStatusFilter === "All" || status === bridgeStatusFilter)
         })
         rows.sort((a,b) => bridgeSort === "Latency"
-            ? (a.reachable === b.reachable ? Number(a.latencyMs ?? 999999) - Number(b.latencyMs ?? 999999) : (a.reachable ? -1 : 1))
+            ? (a.reachable === b.reachable ? Number(a.latencyMs === undefined || a.latencyMs === null ? 999999 : a.latencyMs) - Number(b.latencyMs === undefined || b.latencyMs === null ? 999999 : b.latencyMs) : (a.reachable ? -1 : 1))
             : Number(b.testedAt || 0) - Number(a.testedAt || 0))
         return rows
     }
