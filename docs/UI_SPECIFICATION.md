@@ -118,7 +118,7 @@ All shared semantic colors are defined in `theme/Theme.qml`. Dark mode is the de
 2. Both themes must remain readable. Main text, muted text, dim text, borders, hover states, and selected states must be checked in both modes.
 3. Cards and controls should be visually distinct from the page background without introducing arbitrary bright surfaces in dark mode.
 4. Status colors must communicate state consistently: success for healthy/running, warning for caution/progress, danger for errors/destructive actions.
-5. The theme switch must apply at runtime without restarting the application and must persist the selection.
+5. The theme switch must apply at runtime without restarting the application and must persist the selection. Manual presets/toggles disable follow-system mode; when follow-system is enabled, startup uses the native Qt system palette.
 6. If a new semantic color is needed, add it to `Theme.qml` and document it here.
 
 ## 5. Typography, spacing, shape, and controls
@@ -259,3 +259,10 @@ These are issues to fix, not features to copy:
 - [ ] Relevant automated tests pass.
 - [ ] The portable application launches and the affected screen is checked at minimum and normal window sizes.
 - [ ] This document is updated if the visible UI or tokens changed.
+
+## 8. Localization and RTL
+
+- The Settings language preference accepts System, English, Persian, Chinese, Russian, and Turkish. RTL layout direction is enabled for Persian, Arabic, Hebrew, and Urdu selections (and for a matching system locale when System is selected).
+- RTL mirroring is applied at the application-window root with child inheritance so shared page layouts follow the selected direction. Nested dialogs, context menus, tables, and popup placement still require visual review on a real GUI session.
+- Text translation is not yet complete; enabling RTL changes layout direction and does not imply that every visible string has been localized.
+- The Appearance category exposes a Follow system light/dark option. A manually selected preset or toolbar toggle turns this option off so a saved manual choice remains stable across restarts.
