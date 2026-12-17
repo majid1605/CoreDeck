@@ -328,13 +328,9 @@ QtObject {
 
     // Profiles
     function createProfile(name) {
-        const before = coreDeck.profiles.map(p => p.id)
-        coreDeck.addProfileFromUi()
-        const added = coreDeck.profiles.find(p => before.indexOf(p.id) < 0)
-        if (!added) return ""
-        if (name.trim()) coreDeck.renameProfileFromUi(added.id, name.trim())
-        revision++
-        return added.id
+        const id = coreDeck.createProfileFromUi(name)
+        if (id) revision++
+        return id
     }
     function createNewProfile(name, url) {
         const id = createProfile(name)
