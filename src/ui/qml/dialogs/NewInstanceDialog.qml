@@ -1,0 +1,132 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CoreDeck
+
+Popup {
+    id: newInstancePopup
+    property bool rtl: false
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: 420
+    modal: true
+    focus: true
+    padding: 18
+
+    background: Rectangle {
+        color: Theme.bgSurface
+        border.color: Theme.border
+        border.width: 1
+        radius: 10
+    }
+
+    onOpened: {
+        newInstNameField.text = "";
+        newInstPortField.text = "";
+        newInstProfCombo.profileOptions = App.getProfileKeys().map(id => ({ id: id, name: App.profilesData[id] ? App.profilesData[id].name : id }));
+        newInstProfCombo.currentIndex = newInstProfCombo.profileOptions.length > 0 ? 0 : -1;
+        newInstServerCombo.currentValue = "";
+    }
+
+    ColumnLayout {
+        LayoutMirroring.enabled: newInstancePopup.rtl
+        LayoutMirroring.childrenInherit: true
+        width: parent.width
+        spacing: 14
+
+        Text { text: "Create New Independent Instance"; font.pixelSize: 15; font.bold: true; color: Theme.textMain }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 6
+            Text { text: "Instance Name"; font.pixelSize: 12; color: Theme.textMuted }
+            TextField {
+                id: newInstNameField
+                Layout.fillWidth: true
+                placeholderText: "e.g., Gaming or Browser-Work"
+                color: Theme.textMain
+                placeholderTextColor: Theme.textDim
+                background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 6
+            Text { text: "Proxy Core Engine"; font.pixelSize: 12; color: Theme.textMuted }
+            ComboBox {
+                id: newInstCoreCombo
+                Layout.fillWidth: true
+                model: ["Xray", "sing-box"]
+                contentItem: Text { text: newInstCoreCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
+                background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 6
+            Text { text: "Local SOCKS5 Port (leave empty for automatic allocation)"; font.pixelSize: 12; color: Theme.textMuted }
+            TextField {
+                id: newInstPortField
+                Layout.fillWidth: true
+                text: "10820"
+                color: Theme.textMain
+                background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+            }
+        }
+
+        ColumnLayout {
+                        Layout.fillWidth: true; spacing: 6
+            Text { text: "Assigned Profile Workspace"; font.pixelSize: 12; color: Theme.textMuted }
+            ComboBox {
+                id: newInstProfCombo
+                Layout.fillWidth: true
+                property var profileOptions: App.getProfileKeys().map(id => ({ id: id, name: App.profilesData[id] ? App.profilesData[id].name : id }))
+                readonly property string selectedProfileId: currentIndex >= 0 && currentIndex < profileOptions.length ? profileOptions[currentIndex].id : ""
+                model: profileOptions
+                textRole: "name"
+                delegate: ItemDelegate { required property var modelData; width: newInstProfCombo.width; text: modelData.name }
+                onActivated: newInstServerCombo.currentValue = ""
+                contentItem: Text { text: newInstProfCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
+                background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+            }
+        }
+
+            Label { text: "Server (from the selected profile)"; color: Theme.textMuted }
+            ActionButton {
+                                id: newInstServerCombo
+                property string currentValue: ""
+                property var picked: App.profilesData[newInstProfCombo.selectedProfileId] ? App.profilesData[newInstProfCombo.selectedProfileId].servers.find(s => s.id === currentValue) : null
+                Layout.fillWidth: true
+                text: picked ? App.serverSummary(picked) : "Choose a server…"
+                onClicked: newInstPicker.open()
+                ServerPicker {
+                    rtl: newInstancePopup.rtl
+                    id: newInstPicker
+                    servers: App.profilesData[newInstProfCombo.selectedProfileId] ? App.profilesData[newInstProfCombo.selectedProfileId].servers : []
+                    selectedId: newInstServerCombo.currentValue
+                    onPicked: id => newInstServerCombo.currentValue = id
+                }
+            }
+
+        RowLayout {
+            Layout.fillWidth: true; Layout.topMargin: 6
+            Item { Layout.fillWidth: true }
+            ActionButton { text: "Cancel"; variant: "secondary"; onClicked: newInstancePopup.close() }
+            ActionButton {
+                text: "Create Instance"
+                variant: "primary"
+                onClicked: {
+                    const rawPort = newInstPortField.text.trim()
+                    const requestedPort = rawPort.length ? Number(rawPort) : 0
+                    if (rawPort.length && (!Number.isInteger(requestedPort) || requestedPort < 1 || requestedPort > 45535)) {
+                        App.infoRequested("Create Instance", "Enter a valid SOCKS port between 1 and 45535, or leave it empty for automatic allocation.")
+                        return
+                    }
+                    const created = App.createInstance(newInstNameField.text.trim(), newInstCoreCombo.currentText,
+                        requestedPort, newInstProfCombo.selectedProfileId,
+                        newInstServerCombo.currentValue || "")
+                    if (created) newInstancePopup.close()
+                }
+            }
+        }
+    }
+}
