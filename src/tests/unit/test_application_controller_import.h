@@ -12,6 +12,7 @@ private slots:
     void cleanupTestCase();
     void reportsCurrentProcessResidentMemory();
     void createsInstancesWithAutomaticPortsAndReturnsTheirId();
+    void allowsMultipleQuickInstancesToShareActiveProfile();
     void editsAndDeletesInstancesWithoutLeavingStaleRegistryEntries();
     void savesChangedProfileAndSelectedServerAtomically();
     void createsNamedProfilesAtomicallyWithUniqueNames();

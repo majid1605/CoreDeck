@@ -86,6 +86,26 @@ void ApplicationControllerImportTests::createsInstancesWithAutomaticPortsAndRetu
         QVERIFY(!operationSpy.last().at(0).toBool());
 }
 
+void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActiveProfile() {
+        coredeck::ApplicationController controller;
+        controller.addProfile();
+        const auto profiles = controller.profiles();
+        QVERIFY(!profiles.isEmpty());
+        const QString profileId = profiles.last().toMap().value(QStringLiteral("id")).toString();
+        QVERIFY(!profileId.isEmpty());
+
+        controller.addInstanceFromUi();
+        controller.addInstanceFromUi();
+
+        int assignedCount = 0;
+        for (const QVariant& value : controller.instances()) {
+            const QVariantMap instance = value.toMap();
+            if (instance.value(QStringLiteral("profileId")).toString() == profileId)
+                ++assignedCount;
+        }
+        QCOMPARE(assignedCount, 2);
+    }
+
 void ApplicationControllerImportTests::editsAndDeletesInstancesWithoutLeavingStaleRegistryEntries() {
         coredeck::ApplicationController controller;
         const QString firstId = controller.createInstanceWithSettingsFromUi(
