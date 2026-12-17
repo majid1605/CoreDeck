@@ -120,7 +120,8 @@ private slots:
         QVERIFY(QDir().mkpath(QFileInfo(currentFilePath).absolutePath()));
         QFile currentFile(currentFilePath);
         QVERIFY(currentFile.open(QIODevice::WriteOnly));
-        QCOMPARE(currentFile.write(QByteArrayLiteral("keep-current")), qint64(13));
+        const QByteArray currentContents = QByteArrayLiteral("keep-current");
+        QCOMPARE(currentFile.write(currentContents), qint64(currentContents.size()));
         currentFile.close();
 
         const QString backupPath = directory.filePath(QStringLiteral("untrusted.sqlite"));
