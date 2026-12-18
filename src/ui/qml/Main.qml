@@ -127,16 +127,46 @@ ApplicationWindow {
     InfoDialog { id: message; rtl: window.rtlUi }
     ConfirmDialog { id: confirmDialog; rtl: window.rtlUi }
 
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutNewInstance", "Ctrl+N") : "Ctrl+N"; onActivated: App.newInstanceRequested() }
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutImportClipboard", "Ctrl+V") : "Ctrl+V"; onActivated: App.importFromClipboard() }
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutPingAll", "F5") : "F5"; onActivated: App.testAllLatency() }
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutFullscreen", "F11") : "F11"; onActivated: App.fullScreenRequested() }
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutSettings", "Ctrl+S") : "Ctrl+S"; onActivated: App.activeView = "settings" }
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutSearch", "Ctrl+F") : "Ctrl+F"; onActivated: { App.activeView = "dashboard"; Qt.callLater(() => globalSearch.forceActiveFocus()) } }
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutNewProfile", "Ctrl+Shift+N") : "Ctrl+Shift+N"; onActivated: App.newProfileRequested() }
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutStopAll", "Ctrl+Shift+S") : "Ctrl+Shift+S"; onActivated: App.toggleAllInstances(false) }
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutRefreshSubscriptions", "Ctrl+Shift+R") : "Ctrl+Shift+R"; onActivated: App.refreshAllSubscriptionsFromUi(App.manualTarget(App.targetProfileId)) }
-    Shortcut { sequence: App.revision >= 0 ? fileReader.value("shortcutCloseDialogs", "Escape") : "Escape"; onActivated: { if (newInstanceDialog.visible) newInstanceDialog.close(); if (serverEditor.visible) serverEditor.close(); if (newProfileDialog.visible) newProfileDialog.close(); if (chainDialog.visible) chainDialog.close(); if (aboutDialog.visible) aboutDialog.close(); if (apiResultDialog.visible) apiResultDialog.close() } }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutNewInstance", "Ctrl+N") : "Ctrl+N"
+        onActivated: App.newInstanceRequested()
+    }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutImportClipboard", "Ctrl+V") : "Ctrl+V"
+        onActivated: App.importFromClipboard()
+    }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutPingAll", "F5") : "F5"
+        onActivated: App.testAllLatency()
+    }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutFullscreen", "F11") : "F11"
+        onActivated: App.fullScreenRequested()
+    }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutSettings", "Ctrl+S") : "Ctrl+S"
+        onActivated: App.activeView = "settings"
+    }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutSearch", "Ctrl+F") : "Ctrl+F"
+        onActivated: { App.activeView = "dashboard"; Qt.callLater(() => globalSearch.forceActiveFocus()) }
+    }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutNewProfile", "Ctrl+Shift+N") : "Ctrl+Shift+N"
+        onActivated: App.newProfileRequested()
+    }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutStopAll", "Ctrl+Shift+S") : "Ctrl+Shift+S"
+        onActivated: App.toggleAllInstances(false)
+    }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutRefreshSubscriptions", "Ctrl+Shift+R") : "Ctrl+Shift+R"
+        onActivated: App.refreshAllSubscriptionsFromUi(App.manualTarget(App.targetProfileId))
+    }
+    Shortcut {
+        sequence: App.revision >= 0 ? fileReader.value("shortcutCloseDialogs", "Escape") : "Escape"
+        onActivated: { if (newInstanceDialog.visible) newInstanceDialog.close(); if (serverEditor.visible) serverEditor.close(); if (newProfileDialog.visible) newProfileDialog.close(); if (chainDialog.visible) chainDialog.close(); if (aboutDialog.visible) aboutDialog.close(); if (apiResultDialog.visible) apiResultDialog.close() }
+    }
 
     Connections {
         target: App
