@@ -66,7 +66,10 @@ ColumnLayout {
                   releaseUrl: "https://github.com/XTLS/Xray-core/releases/latest" },
                 { name: "sing-box", type: 1, ok: view.status.singBoxInstalled, path: view.status.singBoxPath,
                   version: view.status.singBoxVersion || "Unknown",
-                  releaseUrl: "https://github.com/SagerNet/sing-box/releases/latest" }
+                  releaseUrl: "https://github.com/SagerNet/sing-box/releases/latest" },
+                { name: "Concord", type: 3, ok: view.status.concordInstalled, path: view.status.concordPath,
+                  version: "Manual install",
+                  releaseUrl: "https://github.com/concord-net/concord/releases/latest" }
             ]
             delegate: RowLayout {
                 required property var modelData
@@ -82,8 +85,8 @@ ColumnLayout {
                     font.family: "monospace"
                     Layout.preferredWidth: 90
                 }
-                ActionButton { text: "Install / Update"; variant: "primary"; onClicked: coreDeck.installCoreFromUi(modelData.type) }
-                ActionButton { text: "Manual download"; onClicked: Qt.openUrlExternally(modelData.releaseUrl) }
+                ActionButton { visible: modelData.type !== 3; text: "Install / Update"; variant: "primary"; onClicked: coreDeck.installCoreFromUi(modelData.type) }
+                ActionButton { visible: modelData.type === 3; text: "Official releases"; onClicked: Qt.openUrlExternally(modelData.releaseUrl) }
                 ActionButton { text: "Choose"; onClicked: { view.pick = modelData.type; binaryPicker.open() } }
                 ActionButton { text: "Use managed"; onClicked: coreDeck.clearCustomCorePathFromUi(modelData.type) }
             }
