@@ -270,7 +270,7 @@ ColumnLayout {
     Text { text: qsTr("Settings"); color: Theme.textMain; font.pixelSize: 22; font.bold: true }
 
     // Category tabs
-    Flow {
+    ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Repeater {
@@ -443,7 +443,7 @@ ColumnLayout {
             color: Theme.textMuted
             text: qsTr("Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together.")
         }
-        Flow {
+        ColumnLayout {
             width: parent.width
             spacing: 8
             ActionButton { width: 115; text: qsTr("Backup Data"); onClicked: coreDeck.backupDataFromUi() }
@@ -452,7 +452,7 @@ ColumnLayout {
     }
 
     // Keep actions relevant to the selected category only.
-    Flow {
+    ColumnLayout {
         width: parent.width
         spacing: 8
         ActionButton { visible: view.activeCategory === "api"; width: 155; text: qsTr("Fetch IP details with API"); onClicked: App.checkWithApi(App.getActiveInstance().id) }
