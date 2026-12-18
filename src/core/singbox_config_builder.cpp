@@ -29,6 +29,10 @@ QJsonObject tlsSettings(const QJsonObject& s,const QString& host) {
 }
 bool applySingBoxTlsFragment(QJsonObject* outbound, const QJsonObject& options, QString* error) {
     if (!outbound || !options.value(QStringLiteral("fragmentEnabled")).toBool(false)) return true;
+    const QString outboundType = outbound->value(QStringLiteral("type")).toString();
+    // sing-box documents that QUIC supports ECH only; TLS fragmentation is TCP-only.
+    if (outboundType == QStringLiteral("hysteria2") || outboundType == QStringLiteral("tuic"))
+        return true;
     QJsonObject tls = outbound->value(QStringLiteral("tls")).toObject();
     if (tls.isEmpty()) return true;
     const QString mode = options.value(QStringLiteral("fragmentMode")).toString(QStringLiteral("record")).trimmed();
