@@ -39,6 +39,54 @@
       <source>Select backup file to restore</source>
       <translation>选择要恢复的备份文件</translation>
     </message>
+    <message>
+      <source>Dark Blue</source>
+      <translation>深蓝色</translation>
+    </message>
+    <message>
+      <source>Dark Green</source>
+      <translation>深绿色</translation>
+    </message>
+    <message>
+      <source>Dark Purple</source>
+      <translation>深紫色</translation>
+    </message>
+    <message>
+      <source>Dark Orange</source>
+      <translation>深橙色</translation>
+    </message>
+    <message>
+      <source>Dark Red</source>
+      <translation>深红色</translation>
+    </message>
+    <message>
+      <source>Dark Teal</source>
+      <translation>深青色</translation>
+    </message>
+    <message>
+      <source>Light Blue</source>
+      <translation>浅蓝色</translation>
+    </message>
+    <message>
+      <source>Light Green</source>
+      <translation>浅绿色</translation>
+    </message>
+    <message>
+      <source>Light Purple</source>
+      <translation>浅紫色</translation>
+    </message>
+    <message>
+      <source>Light Orange</source>
+      <translation>浅橙色</translation>
+    </message>
+    <message>
+      <source>Light Red</source>
+      <translation>浅红色</translation>
+    </message>
+    <message>
+      <source>Light Teal</source>
+      <translation>浅青色</translation>
+    </message>
   </context>
   <context>
     <name>Sidebar</name>
@@ -220,6 +268,18 @@
     <message>
       <source>Select a valid theme preset.</source>
       <translation>请选择有效的主题预设。</translation>
+    </message>
+    <message>
+      <source>Custom appearance</source>
+      <translation>自定义外观</translation>
+    </message>
+    <message>
+      <source>Preview follows the system appearance</source>
+      <translation>预览将跟随系统外观</translation>
+    </message>
+    <message>
+      <source>Save this section to apply the selected appearance</source>
+      <translation>保存此部分以应用所选外观。</translation>
     </message>
   </context>
   <context>
