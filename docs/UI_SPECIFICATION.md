@@ -60,19 +60,15 @@ Navigation groups and entries:
 ### Workspace
 - Dashboard
 - Workspace contains the Instance and Profile collections in the primary sidebar.
-- Instances and Profiles are navigation entries only; their collections are selected from horizontal selectors at the top of their respective pages.
+- Instances and Profiles are navigation entries in the primary sidebar; each page provides its own horizontal selector at the top.
 - The Instances page selector includes a per-Instance color picker; selecting an Instance focuses its settings without adding another vertical navigation rail.
 - The Profiles page selector opens that Profile's server workspace.
-- The Instance and Profile collections replace any secondary in-page navigation rail; their management pages contain details only.
 - Cores
 
 ### Monitor
 - Logs
 - Traffic Monitor
 - Statistics
-
-### Quick Status
-- Instance rows show running/stopped state, Instance name, SOCKS port, and a per-Instance color control.
 
 ### Bottom actions
 - Config Editor

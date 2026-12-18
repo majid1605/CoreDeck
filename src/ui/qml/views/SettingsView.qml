@@ -91,8 +91,14 @@ ColumnLayout {
                     const defaultValue = firstOption && typeof firstOption === "object" ? (firstOption.id || firstOption.name) : firstOption
                     d[i[0]] = fileReader.value(i[0], defaultValue)
                     if (i[0] === "themePreset") {
-                        const match = Theme.presets.find(preset => preset.id === d[i[0]] || preset.name === d[i[0]])
-                        d[i[0]] = match ? match.id : "dark-blue"
+                        const storedPreset = String(d[i[0]] || "")
+                        const match = Theme.presets.find(preset => preset.id === storedPreset || preset.name === storedPreset)
+                        // A blank preset means the toolbar theme toggle selected a custom
+                        // dark/light mode. Reflect the live theme instead of silently
+                        // resetting it to Dark Blue when Settings is opened or saved.
+                        const livePreset = Theme.presets.find(preset =>
+                            preset.dark === Theme.dark && preset.accent === Theme.accent)
+                        d[i[0]] = match ? match.id : (livePreset ? livePreset.id : "")
                     }
                 } else {
                     d[i[0]] = fileReader.value(i[0], i[2])
