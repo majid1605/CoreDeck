@@ -11,10 +11,13 @@ private slots:
     void listsIndependentRuntimeFamilies()
     {
         const auto capabilities = CoreCapabilityRegistry::all();
-        QCOMPARE(capabilities.size(), 4);
+        QCOMPARE(capabilities.size(), 5);
         QCOMPARE(CoreCapabilityRegistry::forCore(CoreType::Xray).id, QStringLiteral("xray"));
         QCOMPARE(CoreCapabilityRegistry::forCore(CoreType::SingBox).id, QStringLiteral("sing-box"));
         QVERIFY(CoreCapabilityRegistry::forCore(CoreType::Tor).runtimeService);
+        QCOMPARE(CoreCapabilityRegistry::forCore(CoreType::Concord).id, QStringLiteral("concord"));
+        QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::Concord, QStringLiteral("clash-yaml")));
+        QVERIFY(CoreCapabilityRegistry::supportsProtocol(CoreType::Concord, QStringLiteral("vless")));
         QVERIFY(!CoreCapabilityRegistry::forCore(CoreType::External).capabilitiesKnown);
     }
 
