@@ -141,7 +141,7 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
         return {};
     }
     if (normalizedCore != QStringLiteral("xray") && normalizedCore != QStringLiteral("singbox")
-        && normalizedCore != QStringLiteral("external")) {
+        && normalizedCore != QStringLiteral("external") && normalizedCore != QStringLiteral("concord")) {
         emit operationCompleted(false, QStringLiteral("Unsupported Instance core type."));
         return {};
     }
@@ -160,6 +160,7 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     instance.name = instanceName;
     
     instance.coreType = normalizedCore == QStringLiteral("xray") ? CoreType::Xray
+        : normalizedCore == QStringLiteral("concord") ? CoreType::Concord
         : (normalizedCore == QStringLiteral("external") ? CoreType::External : CoreType::SingBox);
 
     const QUuid requestedProfileId = profileId.isEmpty() ? QUuid() : QUuid(profileId);
@@ -183,6 +184,10 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
     // Profile. Reject stale, malformed, or cross-Profile IDs instead of
     // silently creating an Instance with no route (or a route from another
     // workspace).
+    if (instance.coreType == CoreType::Concord && !serverId.trimmed().isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Concord uses an imported Clash YAML profile; choose servers inside that profile, not in CoreDeck's server picker."));
+        return {};
+    }
     if (!serverId.trimmed().isEmpty()) {
         const QUuid serverUuid(serverId);
         if (serverUuid.isNull()) {
@@ -456,7 +461,7 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
         return false;
     }
     if (!normalizedCore.isEmpty() && normalizedCore != QStringLiteral("xray")
-        && normalizedCore != QStringLiteral("singbox")) {
+        && normalizedCore != QStringLiteral("singbox") && normalizedCore != QStringLiteral("concord")) {
         emit operationCompleted(false, QStringLiteral("Unsupported Instance core type."));
         return false;
     }
@@ -501,6 +506,10 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
         emit operationCompleted(false, QStringLiteral("Invalid Server identifier"));
         return false;
     }
+    if (normalizedCore == QStringLiteral("concord") && !requestedServerId.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Concord routes servers from its imported Clash YAML profile."));
+        return false;
+    }
     if (!requestedServerId.isNull()) {
         if (requestedProfileId.isNull()) {
             emit operationCompleted(false, QStringLiteral("A Profile must be selected when assigning a Server"));
@@ -528,7 +537,8 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
     const Instance* registered = instanceRegistry_->find(id);
     const bool runtimeActive = registered && (registered->state == InstanceState::Starting
         || registered->state == InstanceState::Running || registered->state == InstanceState::Stopping);
-    const CoreType requestedCore = normalizedCore == QStringLiteral("xray") ? CoreType::Xray : CoreType::SingBox;
+    const CoreType requestedCore = normalizedCore == QStringLiteral("xray") ? CoreType::Xray
+        : normalizedCore == QStringLiteral("concord") ? CoreType::Concord : CoreType::SingBox;
     const bool runtimeSettingsChanged = portsChanged || requestedProfileId != instance.profileId
         || serverChanged || (!coreType.isEmpty() && requestedCore != instance.coreType)
         || logLevel != static_cast<int>(instance.logLevel);
@@ -617,6 +627,50 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
     emit operationCompleted(false, QStringLiteral("Failed to save Instance settings: %1")
         .arg(instanceRepository_ ? instanceRepository_->lastError() : QStringLiteral("repository unavailable")));
     return false;
+}
+
+
+bool ApplicationController::importConcordProfileFromUi(const QString& instanceId, const QUrl& fileUrl) {
+    const QUuid id(instanceId);
+    auto instance = findManagedInstance(id);
+    if (!instance || instance->coreType != CoreType::Concord) {
+        emit operationCompleted(false, QStringLiteral("Select a Concord Instance before importing a Clash profile."));
+        return false;
+    }
+    const Instance* registered = instanceRegistry_->find(id);
+    if (registered && (registered->state == InstanceState::Starting
+        || registered->state == InstanceState::Running || registered->state == InstanceState::Stopping)) {
+        emit operationCompleted(false, QStringLiteral("Stop the Concord Instance before replacing its Clash profile."));
+        return false;
+    }
+    const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        emit operationCompleted(false, QStringLiteral("Cannot read the selected Clash YAML file: %1").arg(file.errorString()));
+        return false;
+    }
+    if (file.size() <= 0 || file.size() > 10 * 1024 * 1024) {
+        emit operationCompleted(false, QStringLiteral("Clash YAML must be between 1 byte and 10 MiB."));
+        return false;
+    }
+    const QByteArray bytes = file.readAll();
+    const QString yaml = QString::fromUtf8(bytes);
+    if (yaml.trimmed().isEmpty() || yaml.contains(QChar::ReplacementCharacter)) {
+        emit operationCompleted(false, QStringLiteral("The selected file is empty or is not valid UTF-8 YAML text."));
+        return false;
+    }
+    instance->rawConfig = yaml;
+    instance->profileId = {};
+    instance->serverId = {};
+    instance->chainServerIds.clear();
+    if (!saveManagedInstance(*instance)) {
+        emit operationCompleted(false, QStringLiteral("Could not save the imported Clash profile: %1")
+            .arg(instanceRepository_ ? instanceRepository_->lastError() : QStringLiteral("storage unavailable")));
+        return false;
+    }
+    emit operationCompleted(true, QStringLiteral("Clash YAML imported. Concord will validate it before starting."));
+    emitUiDataChanged();
+    return true;
 }
 
 
