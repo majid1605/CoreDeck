@@ -5,7 +5,7 @@ QtObject {
     // Base theme mode
     property bool dark: true
     // Accent color (can be customized)
-    property string accent: "blue" // blue, green, purple, orange, red, teal
+    property string accent: "purple" // blue, green, purple, orange, red, teal
     
     // Accent color palette
     readonly property var accents: {
@@ -24,16 +24,16 @@ QtObject {
     readonly property color primaryGlow: activeAccent.glow
     
     // Semantic colors (adapt to dark/light)
-    readonly property color bgCanvas: dark ? "#0f1115" : "#f4f6fa"
-    readonly property color bgSurface: dark ? "#161920" : "#ffffff"
-    readonly property color bgElevated: dark ? "#1e222b" : "#eef1f6"
-    readonly property color bgHover: dark ? "#252a35" : "#e2e8f2"
-    readonly property color bgMenuBar: dark ? "#0b0d10" : "#e9edf4"
+    readonly property color bgCanvas: dark ? "#0b0e18" : "#f4f6fa"
+    readonly property color bgSurface: dark ? "#171c2c" : "#ffffff"
+    readonly property color bgElevated: dark ? "#20283e" : "#eef1f6"
+    readonly property color bgHover: dark ? "#2a3150" : "#e2e8f2"
+    readonly property color bgMenuBar: dark ? "#111522" : "#e9edf4"
     readonly property color bgConsole: dark ? "#090a0d" : "#ffffff"
-    readonly property color border: dark ? "#2a303c" : "#d3d9e4"
-    readonly property color textMain: dark ? "#f1f5f9" : "#161b26"
-    readonly property color textMuted: dark ? "#94a3b8" : "#4b5568"
-    readonly property color textDim: dark ? "#64748b" : "#8a93a5"
+    readonly property color border: dark ? "#30394f" : "#d3d9e4"
+    readonly property color textMain: dark ? "#f4f5ff" : "#161b26"
+    readonly property color textMuted: dark ? "#a7aec5" : "#4b5568"
+    readonly property color textDim: dark ? "#737d9b" : "#8a93a5"
     readonly property color success: "#10b981"
     readonly property color warning: "#f59e0b"
     readonly property color danger: "#ef4444"
