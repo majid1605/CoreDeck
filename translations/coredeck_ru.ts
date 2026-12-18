@@ -197,6 +197,30 @@
       <source>This resets the settings shown here. Existing Profiles, Instances, Servers and Core files are not changed.</source>
       <translation>Будут сброшены только настройки этой категории. Профили, экземпляры, серверы и файлы ядер не изменятся.</translation>
     </message>
+    <message>
+      <source>Theme preset</source>
+      <translation>Цветовая тема</translation>
+    </message>
+    <message>
+      <source>Follow system light/dark appearance</source>
+      <translation>Следовать системной светлой/тёмной теме</translation>
+    </message>
+    <message>
+      <source>Show toolbar</source>
+      <translation>Показывать панель инструментов</translation>
+    </message>
+    <message>
+      <source>Toolbar style</source>
+      <translation>Стиль панели инструментов</translation>
+    </message>
+    <message>
+      <source>Could not load the selected language.</source>
+      <translation>Не удалось загрузить выбранный язык.</translation>
+    </message>
+    <message>
+      <source>Select a valid theme preset.</source>
+      <translation>Выберите допустимую цветовую тему.</translation>
+    </message>
   </context>
   <context>
     <name>Card</name>
@@ -451,6 +475,267 @@
     <message>
       <source>Configures inbound listeners, authentication, UDP, sniffing, multiplexing and system proxy integration.</source>
       <translation>Настраивает входящие порты, аутентификацию, UDP, sniffing, мультиплексирование и системный прокси.</translation>
+    </message>
+  </context>
+  <context>
+    <name>DashboardView</name>
+    <message>
+      <source>Search instances, profiles...</source>
+      <translation>Поиск экземпляров и профилей...</translation>
+    </message>
+    <message>
+      <source>New Instance</source>
+      <translation>Новый экземпляр</translation>
+    </message>
+    <message>
+      <source>New Profile</source>
+      <translation>Новый профиль</translation>
+    </message>
+    <message>
+      <source>Start All</source>
+      <translation>Запустить все</translation>
+    </message>
+    <message>
+      <source>Stop All</source>
+      <translation>Остановить все</translation>
+    </message>
+    <message>
+      <source>Traffic Monitor</source>
+      <translation>Монитор трафика</translation>
+    </message>
+    <message>
+      <source>Logs</source>
+      <translation>Журналы</translation>
+    </message>
+    <message>
+      <source>Not configured</source>
+      <translation>Не настроено</translation>
+    </message>
+    <message>
+      <source>Stopped</source>
+      <translation>Остановлен</translation>
+    </message>
+    <message>
+      <source>Connected · Always On</source>
+      <translation>Подключено · Всегда включено</translation>
+    </message>
+    <message>
+      <source>Connecting · </source>
+      <translation>Подключение · </translation>
+    </message>
+    <message>
+      <source>Disconnected</source>
+      <translation>Отключено</translation>
+    </message>
+    <message>
+      <source>No server selected</source>
+      <translation>Сервер не выбран</translation>
+    </message>
+    <message>
+      <source>Configure Tor service</source>
+      <translation>Настроить службу Tor</translation>
+    </message>
+    <message>
+      <source>Choose color</source>
+      <translation>Выбрать цвет</translation>
+    </message>
+    <message>
+      <source>Instance settings</source>
+      <translation>Настройки экземпляра</translation>
+    </message>
+    <message>
+      <source>Restart</source>
+      <translation>Перезапустить</translation>
+    </message>
+    <message>
+      <source>Connection</source>
+      <translation>Подключение</translation>
+    </message>
+    <message>
+      <source>Change Server</source>
+      <translation>Сменить сервер</translation>
+    </message>
+    <message>
+      <source>Edit</source>
+      <translation>Изменить</translation>
+    </message>
+    <message>
+      <source>Test</source>
+      <translation>Проверить</translation>
+    </message>
+    <message>
+      <source>Instance Settings</source>
+      <translation>Настройки экземпляра</translation>
+    </message>
+    <message>
+      <source>Core:</source>
+      <translation>Ядро:</translation>
+    </message>
+    <message>
+      <source>SOCKS:</source>
+      <translation>SOCKS:</translation>
+    </message>
+    <message>
+      <source>HTTP:</source>
+      <translation>HTTP:</translation>
+    </message>
+    <message>
+      <source>Profile:</source>
+      <translation>Профиль:</translation>
+    </message>
+    <message>
+      <source>Not assigned</source>
+      <translation>Не назначен</translation>
+    </message>
+    <message>
+      <source>Open Instance Settings</source>
+      <translation>Открыть настройки экземпляра</translation>
+    </message>
+    <message>
+      <source>Config Editor</source>
+      <translation>Редактор конфигурации</translation>
+    </message>
+    <message>
+      <source>Statistics</source>
+      <translation>Статистика</translation>
+    </message>
+    <message>
+      <source>Total Traffic</source>
+      <translation>Весь трафик</translation>
+    </message>
+    <message>
+      <source>Upload</source>
+      <translation>Отправлено</translation>
+    </message>
+    <message>
+      <source>Download</source>
+      <translation>Получено</translation>
+    </message>
+    <message>
+      <source>Quick Actions</source>
+      <translation>Быстрые действия</translation>
+    </message>
+    <message>
+      <source>Restart Active</source>
+      <translation>Перезапустить активный</translation>
+    </message>
+    <message>
+      <source>Clear Logs</source>
+      <translation>Очистить журналы</translation>
+    </message>
+    <message>
+      <source>Export Logs</source>
+      <translation>Экспорт журналов</translation>
+    </message>
+    <message>
+      <source>Start</source>
+      <translation>Запустить</translation>
+    </message>
+    <message>
+      <source>Stop</source>
+      <translation>Остановить</translation>
+    </message>
+    <message>
+      <source>Always On</source>
+      <translation>Всегда включено</translation>
+    </message>
+    <message>
+      <source>Global</source>
+      <translation>Глобальный</translation>
+    </message>
+    <message>
+      <source>Default Profile</source>
+      <translation>Профиль по умолчанию</translation>
+    </message>
+    <message>
+      <source>United States 01</source>
+      <translation>США 01</translation>
+    </message>
+  </context>
+  <context>
+    <name>Sidebar</name>
+    <message>
+      <source>Profile</source>
+      <translation>Профиль</translation>
+    </message>
+    <message>
+      <source>Instance</source>
+      <translation>Экземпляр</translation>
+    </message>
+    <message>
+      <source>Connection</source>
+      <translation>Подключение</translation>
+    </message>
+    <message>
+      <source>About</source>
+      <translation>О программе</translation>
+    </message>
+    <message>
+      <source>Connected</source>
+      <translation>Подключено</translation>
+    </message>
+    <message>
+      <source>Disconnected</source>
+      <translation>Отключено</translation>
+    </message>
+    <message>
+      <source>Expand sidebar</source>
+      <translation>Развернуть боковую панель</translation>
+    </message>
+    <message>
+      <source>Collapse sidebar</source>
+      <translation>Свернуть боковую панель</translation>
+    </message>
+  </context>
+  <context>
+    <name>Theme</name>
+    <message>
+      <source>Dark Blue</source>
+      <translation>Тёмно-синяя</translation>
+    </message>
+    <message>
+      <source>Dark Green</source>
+      <translation>Тёмно-зелёная</translation>
+    </message>
+    <message>
+      <source>Dark Purple</source>
+      <translation>Тёмно-фиолетовая</translation>
+    </message>
+    <message>
+      <source>Dark Orange</source>
+      <translation>Тёмно-оранжевая</translation>
+    </message>
+    <message>
+      <source>Dark Red</source>
+      <translation>Тёмно-красная</translation>
+    </message>
+    <message>
+      <source>Dark Teal</source>
+      <translation>Тёмная бирюзовая</translation>
+    </message>
+    <message>
+      <source>Light Blue</source>
+      <translation>Светло-синяя</translation>
+    </message>
+    <message>
+      <source>Light Green</source>
+      <translation>Светло-зелёная</translation>
+    </message>
+    <message>
+      <source>Light Purple</source>
+      <translation>Светло-фиолетовая</translation>
+    </message>
+    <message>
+      <source>Light Orange</source>
+      <translation>Светло-оранжевая</translation>
+    </message>
+    <message>
+      <source>Light Red</source>
+      <translation>Светло-красная</translation>
+    </message>
+    <message>
+      <source>Light Teal</source>
+      <translation>Светло-бирюзовая</translation>
     </message>
   </context>
 </TS>
