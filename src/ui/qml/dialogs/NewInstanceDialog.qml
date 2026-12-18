@@ -57,7 +57,7 @@ Popup {
             ComboBox {
                 id: newInstCoreCombo
                 Layout.fillWidth: true
-                model: ["Xray", "sing-box"]
+                model: ["Xray", "sing-box", "Concord"]
                 contentItem: Text { text: newInstCoreCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                 background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
             }
@@ -86,7 +86,7 @@ Popup {
                 model: profileOptions
                 textRole: "name"
                 delegate: ItemDelegate { required property var modelData; width: newInstProfCombo.width; text: modelData.name }
-                onActivated: newInstServerCombo.currentValue = ""
+                onActivated: { newInstServerCombo.currentValue = ""; if (currentText === "Concord") newInstProfCombo.currentIndex = -1 }
                 contentItem: Text { text: newInstProfCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                 background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
             }
@@ -98,7 +98,8 @@ Popup {
                 property string currentValue: ""
                 property var picked: App.profilesData[newInstProfCombo.selectedProfileId] ? App.profilesData[newInstProfCombo.selectedProfileId].servers.find(s => s.id === currentValue) : null
                 Layout.fillWidth: true
-                text: picked ? App.serverSummary(picked) : "Choose a server…"
+                enabled: newInstCoreCombo.currentText !== "Concord"
+                text: newInstCoreCombo.currentText === "Concord" ? qsTr("Import a Clash YAML profile after creating this Instance") : (picked ? App.serverSummary(picked) : "Choose a server…")
                 onClicked: newInstPicker.open()
                 ServerPicker {
                     rtl: newInstancePopup.rtl
