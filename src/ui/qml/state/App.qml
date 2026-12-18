@@ -313,7 +313,7 @@ QtObject {
     }
     function restartInstance(id) {
         const instance = getInstanceById(id)
-        if (instance.core === "Tor") {
+        if (String(instance.core).toLowerCase() === "tor") {
             if (instance.running) { stopTorService(); Qt.callLater(startTorService) }
             else if (instance.enabled) startTorService()
             return
