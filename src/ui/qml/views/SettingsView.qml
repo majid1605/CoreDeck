@@ -403,6 +403,8 @@ ColumnLayout {
                         placeholderTextColor: Theme.textDim
                     }
                     Item {
+                        id: choiceControl
+                        property string settingKey: modelData[0]
                         visible: modelData[3] === "c"
                         enabled: modelData[0] !== "themePreset" || view.draft.followSystem !== "1"
                         Layout.preferredWidth: 300
@@ -459,19 +461,13 @@ ColumnLayout {
                                         : String(modelData)
                                     highlighted: (typeof modelData === "object"
                                         ? (modelData.id || modelData.name) : String(modelData))
-                                        === String(view.draft[modelDataKey] || "")
-                                    property string modelDataKey: view.categories.find(c => c.id === view.activeCategory)
-                                        .items.find(item => item[3] === "c" && view.optionsFor(item).some(option =>
-                                            (typeof option === "object" ? (option.id || option.name) : String(option)) ===
-                                            (typeof modelData === "object" ? (modelData.id || modelData.name) : String(modelData))))[0]
+                                        === String(view.draft[choiceControl.settingKey] || "")
                                     onClicked: {
-                                        const item = view.categories.find(c => c.id === view.activeCategory)
-                                            .items.find(entry => entry[0] === modelDataKey)
                                         const selected = typeof modelData === "object"
                                             ? (modelData.id || modelData.name) : String(modelData)
-                                        view.setDraftValue(modelDataKey, selected)
+                                        view.setDraftValue(choiceControl.settingKey, selected)
                                         if (view.activeCategory === "ui") {
-                                            if (modelDataKey === "themePreset") {
+                                            if (choiceControl.settingKey === "themePreset") {
                                                 const preset = Theme.presets.find(entry => entry.id === selected)
                                                 if (preset) view.setDraftValue("themeAccent", preset.accent)
                                             }
