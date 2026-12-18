@@ -62,6 +62,28 @@ CoreCapability tor()
     };
 }
 
+CoreCapability concord()
+{
+    return {
+        CoreType::Concord,
+        QStringLiteral("concord"),
+        QStringLiteral("Concord"),
+        {QStringLiteral("shadowsocks"), QStringLiteral("shadowsocksr"), QStringLiteral("vmess"),
+         QStringLiteral("vless"), QStringLiteral("trojan"), QStringLiteral("anytls"),
+         QStringLiteral("snell"), QStringLiteral("hysteria"), QStringLiteral("hysteria2"),
+         QStringLiteral("tuic"), QStringLiteral("shadowquic"), QStringLiteral("mieru"),
+         QStringLiteral("wireguard"), QStringLiteral("openvpn"), QStringLiteral("tailscale"),
+         QStringLiteral("naive"), QStringLiteral("ssh"), QStringLiteral("socks"), QStringLiteral("http")},
+        {QStringLiteral("ws"), QStringLiteral("grpc"), QStringLiteral("httpupgrade"),
+         QStringLiteral("xhttp"), QStringLiteral("http/2"), QStringLiteral("shadowtls")},
+        {QStringLiteral("tls"), QStringLiteral("reality")},
+        {QStringLiteral("clash-yaml"), QStringLiteral("rules"), QStringLiteral("proxy-groups"),
+         QStringLiteral("providers"), QStringLiteral("tun"), QStringLiteral("json-rpc")},
+        false,
+        true
+    };
+}
+
 CoreCapability external()
 {
     return {
@@ -88,7 +110,7 @@ bool contains(const QStringList& values, const QString& value)
 
 QVector<CoreCapability> CoreCapabilityRegistry::all()
 {
-    return {xray(), singBox(), tor(), external()};
+    return {xray(), singBox(), concord(), tor(), external()};
 }
 
 CoreCapability CoreCapabilityRegistry::forCore(CoreType type)
@@ -96,7 +118,7 @@ CoreCapability CoreCapabilityRegistry::forCore(CoreType type)
     switch (type) {
     case CoreType::Xray: return xray();
     case CoreType::SingBox: return singBox();
-    case CoreType::Tor: return tor();
+    case CoreType::Tor: return tor();\n    case CoreType::Concord: return concord();
     case CoreType::External: return external();
     }
     return external();
