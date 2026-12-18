@@ -125,7 +125,15 @@ ColumnLayout {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                 }
-                Text { visible: card.modelData.core === "Tor"; text: (App.exitInfo[card.modelData.id] && App.exitInfo[card.modelData.id].v4) ? "Exit IP: " + App.exitInfo[card.modelData.id].v4 + " · " + (App.exitInfo[card.modelData.id].country || App.exitInfo[card.modelData.id].code || "Unknown country") : "Exit IP: not checked"; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text {
+                    visible: card.modelData.core === "Tor"
+                    text: (App.torServiceData.id && App.exitInfo[App.torServiceData.id] && App.exitInfo[App.torServiceData.id].v4)
+                        ? "Exit IP: " + App.exitInfo[App.torServiceData.id].v4 + " · " + (App.exitInfo[App.torServiceData.id].country || App.exitInfo[App.torServiceData.id].code || "Unknown country")
+                        : "Exit IP: not checked"
+                    color: Theme.textMuted
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
                 ActionButton { visible: card.modelData.core === "Tor"; text: "Check exit"; enabled: card.modelData.running && card.modelData.torBootstrapped && App.torServiceData.id.length > 0; onClicked: App.checkExit(App.torServiceData.id) }
                 Text { text: "↓ " + card.spd.down.toFixed(2) + " MB/s   ↑ " + card.spd.up.toFixed(2) + " MB/s"; color: Theme.textMain; font.family: "monospace" }
                 RowLayout {
