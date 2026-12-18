@@ -13,10 +13,15 @@ Rectangle {
     function contrastingText(c) { const luminance = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; return luminance > 0.58 ? "#111827" : "#ffffff" }
     signal clicked()
     signal pressAndHold()
-    readonly property bool hasTextLabel: /[A-Za-z0-9\u00C0-\uFFFF]/.test(text)
+    readonly property bool hasTextLabel: !iconOnly && /[A-Za-z0-9\\u00C0-\\uFFFF]/.test(text)
     readonly property int standardTextButtonHeight: 32
+    TextMetrics {
+        id: minimumLabelMetrics
+        font: btnLabel.font
+        text: "00000000000000000000"
+    }
     implicitWidth: hasTextLabel
-        ? Math.ceil(btnLabel.implicitWidth) + 4
+        ? Math.max(Math.ceil(btnLabel.implicitWidth), Math.ceil(minimumLabelMetrics.width)) + 4
         : btnLabel.implicitWidth + 24
     Layout.maximumWidth: hasTextLabel ? implicitWidth : 16777215
     implicitHeight: hasTextLabel ? standardTextButtonHeight : 30
