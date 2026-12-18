@@ -81,7 +81,7 @@ ColumnLayout {
     }
 
     // Dashboard toolbar
-    RowLayout {
+    ColumnLayout {
         Layout.fillWidth: true
         spacing: 10
         TextField {
@@ -245,7 +245,7 @@ ColumnLayout {
                         elide: Text.ElideRight
                     }
                     Item { Layout.fillHeight: true }
-                    RowLayout {
+                    ColumnLayout {
                         Layout.fillWidth: true
                         Layout.leftMargin: 34
                         spacing: 8
@@ -311,7 +311,7 @@ ColumnLayout {
                 enabled: model.length > 0
                 onActivated: if (view.activeProfile && currentIndex >= 0) App.selectServer(view.active.profileId, model[currentIndex].id)
             }
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton {
@@ -352,7 +352,7 @@ ColumnLayout {
                 Text { text: qsTr("Profile:"); color: Theme.textMuted }
                 Text { text: view.activeProfile ? view.activeProfile.name : qsTr("Not assigned"); color: Theme.textMain; elide: Text.ElideRight }
             }
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
                 ActionButton {
                     Layout.fillWidth: true
