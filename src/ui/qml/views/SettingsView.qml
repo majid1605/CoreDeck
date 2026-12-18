@@ -182,6 +182,8 @@ ColumnLayout {
                 "shortcutSettings", "shortcutSearch", "shortcutNewProfile", "shortcutStopAll",
                 "shortcutRefreshSubscriptions", "shortcutCloseDialogs"].map(key => String(draft[key] || "").trim().toLowerCase())
             if (values.some(value => value.length === 0)) return "Every shortcut must have a key sequence."
+            const validSequence = /^(?:(?:ctrl|alt|shift|meta)\\+)*(?:[a-z0-9]|f(?:[1-9]|1[0-2])|escape|space|tab|backspace|delete|insert|home|end|pageup|pagedown|left|right|up|down)$/i
+            if (values.some(value => !validSequence.test(value))) return "Use standard key sequences such as Ctrl+N, Ctrl+Shift+N, F5 or Escape."
             if (new Set(values).size !== values.length) return "Each shortcut must use a unique key sequence."
         }
         if (categoryId === "api") {
