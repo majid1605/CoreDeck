@@ -6,151 +6,106 @@ import CoreDeck
 Rectangle {
     id: root
     property bool collapsed: false
-    property bool torExpanded: true
-    property bool workspaceExpanded: true
-    function isTorRoute(key) { return ["tor", "tor-scanner", "tor-settings", "tor-transports", "tor-logs"].indexOf(key) >= 0 }
-    function isWorkspaceRoute(key) { return key === "instances" || key === "profiles" }
     color: Theme.bgSurface
+    border.width: 1
+    border.color: Theme.border
 
-    component Section: Text {
-        visible: !root.collapsed
-        color: Theme.textDim
-        font.pixelSize: 11
-        font.bold: true
-        font.letterSpacing: 1
-        Layout.leftMargin: 8
-        Layout.topMargin: 10
+    function navigate(key) {
+        if (key === "about") App.aboutRequested()
+        else App.activeView = key
     }
+    function selected(key) { return App.activeView === key || (key === "profiles" && App.activeView === "config") }
 
-    component SubNav: Rectangle {
-        property string key
-        property string label
-        property string group: "tor"
-        Layout.fillWidth: true
-        Layout.leftMargin: 18
-        implicitHeight: 29
-        radius: 6
-        visible: !root.collapsed && (group === "workspace" ? root.workspaceExpanded : root.torExpanded)
-        color: App.activeView === key ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
-        Text {
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            text: label
-            color: App.activeView === key ? Theme.textMain : Theme.textMuted
-            font.pixelSize: 12
-            font.bold: App.activeView === key
-        }
-        MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; onClicked: App.activeView = key }
-    }
-
-    component Nav: Rectangle {
-        property string key
-        property string label
-        property string badge: ""
-        Layout.fillWidth: true
-        implicitHeight: 34
-        radius: 7
-        color: (App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView)) || (key === "workspace" && root.isWorkspaceRoute(App.activeView))) ? Theme.bgHover : (hover.containsMouse ? Theme.bgElevated : "transparent")
-        Text {
-            visible: !root.collapsed
-            x: 12
-            anchors.verticalCenter: parent.verticalCenter
-            text: label
-            color: (App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView)) || (key === "workspace" && root.isWorkspaceRoute(App.activeView))) ? Theme.textMain : Theme.textMuted
-            font.bold: App.activeView === key || (key === "tor" && root.isTorRoute(App.activeView)) || (key === "workspace" && root.isWorkspaceRoute(App.activeView))
-        }
-        Text {
-            visible: !root.collapsed
-            anchors.right: parent.right
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            text: badge
-            color: Theme.textDim
-        }
-        // Icon for collapsed mode
-        Text {
-            visible: root.collapsed
-            anchors.centerIn: parent
-            text: {
-                switch (key) {
-                    case "dashboard": return "🏠"
-                    case "workspace": return "▦"
-                    case "tor": return "🧅"
-                    case "cores": return "⚙"
-                    case "logs": return "📜"
-                    case "traffic": return "📊"
-                    case "statistics": return "📈"
-                    case "config": return "📝"
-                    case "settings": return "🔧"
-                    case "help": return "❓"
-                    default: return "•"
-                }
-            }
-            font.pixelSize: 18
-        }
-        MouseArea {
-            id: hover
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: {
-                if (key === "tor") { root.torExpanded = true; App.activeView = "tor" }
-                else if (key === "workspace") { root.workspaceExpanded = !root.workspaceExpanded; App.activeView = "instances" }
-                else App.activeView = key
-            }
-        }
-    }
-
-    ScrollView {
-        id: sidebarScroll
+    ColumnLayout {
         anchors.fill: parent
-        clip: true
-        contentWidth: availableWidth
-        ScrollBar.vertical.policy: ScrollBar.AsNeeded
+        anchors.leftMargin: root.collapsed ? 7 : 16
+        anchors.rightMargin: root.collapsed ? 7 : 16
+        anchors.topMargin: 17
+        anchors.bottomMargin: 14
+        spacing: 10
 
-        ColumnLayout {
-            x: root.collapsed ? 6 : 10
-            width: Math.max(0, sidebarScroll.availableWidth - (root.collapsed ? 12 : 20))
-            spacing: 3
-
-            ActionButton {
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 15
+            spacing: 10
+            Text { text: "◆"; color: Theme.primary; font.pixelSize: 30; font.bold: true }
+            Text {
+                visible: !root.collapsed
+                text: "CoreDeck"
+                color: Theme.textMain
+                font.pixelSize: 22
+                font.bold: true
                 Layout.fillWidth: true
-                text: root.collapsed ? "☰" : "‹  " + qsTr("Collapse sidebar")
-                variant: "secondary"
-                tooltip: root.collapsed ? qsTr("Expand sidebar") : qsTr("Collapse sidebar")
-                onClicked: App.sidebarCollapsed = !App.sidebarCollapsed
             }
-
-            Section { text: qsTr("WORKSPACE") }
-            Nav { key: "dashboard"; label: qsTr("Dashboard") }
-            Nav { key: "workspace"; label: qsTr("Workspace"); badge: App.instancesData.length + " / " + App.getProfileKeys().length }
-            SubNav { key: "instances"; label: qsTr("Instances"); group: "workspace" }
-            SubNav { key: "profiles"; label: qsTr("Profiles"); group: "workspace" }
-            Nav { key: "tor"; label: qsTr("Tor Service"); badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
-            SubNav { key: "tor"; label: qsTr("Overview") }
-            SubNav { key: "tor-scanner"; label: qsTr("Bridge Scanner") }
-            SubNav { key: "tor-settings"; label: qsTr("Service Settings") }
-            SubNav { key: "tor-transports"; label: qsTr("Core & Transports") }
-            SubNav { key: "tor-logs"; label: qsTr("Tor Logs") }
-            Nav { key: "cores"; label: qsTr("Cores") }
-    
-            Section { text: qsTr("MONITOR") }
-            Nav { key: "logs"; label: qsTr("Logs") }
-            Nav { key: "traffic"; label: qsTr("Traffic Monitor") }
-            Nav { key: "statistics"; label: qsTr("Statistics") }
-    
-            Item { implicitHeight: 8 }
-
-            Nav { key: "config"; label: qsTr("Config Editor") }
-            Nav { key: "settings"; label: qsTr("Settings") }
-            Nav { key: "help"; label: qsTr("Help") }
             ActionButton {
                 visible: !root.collapsed
-                text: qsTr("⏻ Exit")
-                variant: "danger"
-                Layout.fillWidth: true
-                onClicked: { if (fileReader.value("confirmExit", "1") === "1") App.confirmRequested("Exit", "Stop CoreDeck and quit?", () => Qt.quit()); else Qt.quit() }
+                text: "‹"
+                implicitWidth: 28
+                tooltip: qsTr("Collapse sidebar")
+                onClicked: App.sidebarCollapsed = true
             }
+        }
+
+        component NavItem: Rectangle {
+            property string route: ""
+            property string caption: ""
+            property string glyph: ""
+            Layout.fillWidth: true
+            implicitHeight: 48
+            radius: 10
+            color: root.selected(route) ? Qt.tint(Theme.primary, Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.35))
+                                        : (navMouse.containsMouse ? Theme.bgHover : "transparent")
+            border.width: root.selected(route) ? 1 : 0
+            border.color: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 13
+                anchors.rightMargin: 10
+                spacing: 13
+                Text { text: glyph; color: root.selected(route) ? Theme.textMain : Theme.textMuted; font.pixelSize: 21; Layout.preferredWidth: 22; horizontalAlignment: Text.AlignHCenter }
+                Text { visible: !root.collapsed; text: caption; color: root.selected(route) ? Theme.textMain : Theme.textMuted; font.pixelSize: 14; font.weight: root.selected(route) ? Font.DemiBold : Font.Normal; Layout.fillWidth: true }
+            }
+            MouseArea { id: navMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.navigate(route) }
+        }
+
+        NavItem { route: "dashboard"; caption: qsTr("Dashboard"); glyph: "⌂" }
+        NavItem { route: "profiles"; caption: qsTr("Profile"); glyph: "♙" }
+        NavItem { route: "instances"; caption: qsTr("Instance"); glyph: "▣" }
+        NavItem { route: "config"; caption: qsTr("Connection"); glyph: "⌁" }
+        NavItem { route: "settings"; caption: qsTr("Settings"); glyph: "⚙" }
+        NavItem { route: "logs"; caption: qsTr("Logs"); glyph: "▤" }
+        NavItem { route: "about"; caption: qsTr("About"); glyph: "ⓘ" }
+
+        Item { Layout.fillHeight: true; Layout.minimumHeight: 12 }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.collapsed ? 74 : 205
+            radius: 12
+            color: Theme.bgElevated
+            border.color: Theme.border
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: root.collapsed ? 7 : 14
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Rectangle { width: 12; height: 12; radius: 6; color: App.liveTrafficColor }
+                    Text { visible: !root.collapsed; text: App.instancesData.some(item => item.running) || App.torServiceData.running ? qsTr("Connected") : qsTr("Disconnected"); color: App.liveTrafficColor; font.pixelSize: 13; font.bold: true; Layout.fillWidth: true }
+                }
+                Text { visible: !root.collapsed; text: "↑ " + App.liveUpMbps.toFixed(2) + " MB/s"; color: Theme.textMuted; font.pixelSize: 12 }
+                Text { visible: !root.collapsed; text: "↓ " + App.liveDownMbps.toFixed(2) + " MB/s"; color: Theme.textMuted; font.pixelSize: 12 }
+                Spark { visible: !root.collapsed; Layout.fillWidth: true; Layout.fillHeight: true; points: App.downHistory; line: Theme.primary }
+            }
+        }
+
+        ActionButton {
+            Layout.fillWidth: true
+            visible: root.collapsed
+            text: "›"
+            tooltip: qsTr("Expand sidebar")
+            onClicked: App.sidebarCollapsed = false
         }
     }
 }
