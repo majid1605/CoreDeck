@@ -30,7 +30,7 @@ QString ApplicationController::focusedInstanceCore() const {
     if (focusedInstanceId_.isEmpty()) return {};
     const auto instanceOpt = findManagedInstance(QUuid(focusedInstanceId_));
     if (!instanceOpt.has_value()) return {};
-    return instanceOpt->coreType == CoreType::Xray ? QStringLiteral("xray") : QStringLiteral("singbox");
+    return instanceOpt->coreType == CoreType::Xray ? QStringLiteral("xray") : (instanceOpt->coreType == CoreType::Concord ? QStringLiteral("concord") : QStringLiteral("singbox"));
 }
 
 int ApplicationController::focusedInstanceSocksPort() const {
