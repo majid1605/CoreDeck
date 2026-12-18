@@ -18,9 +18,9 @@ ColumnLayout {
                                   String((App.profilesData[item.profileId] || {}).name || "").toLowerCase().includes(query))
     }
     readonly property int running: all.filter(item => item.running).length
-    readonly property int gap: width < 720 ? 10 : 14
-    readonly property int columns: Math.max(1, Math.min(5, Math.floor((width + gap) / (220 + gap))))
-    readonly property int cardWidth: Math.floor((width - gap * (columns - 1)) / columns)
+    readonly property int gap: 12
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor((width + gap) / (270 + gap))))
+    readonly property int cardWidth: Math.min(342, Math.floor((width - gap * (columns - 1)) / columns))
     readonly property var active: App.getActiveInstance()
     readonly property var activeProfile: App.profilesData[active.profileId] || null
     readonly property var activeServer: App.getActiveServer()
@@ -138,7 +138,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: view.cardWidth
                 Layout.minimumWidth: 0
-                Layout.preferredHeight: 136
+                Layout.preferredHeight: 252
                 radius: 13
                 color: Qt.tint(Theme.bgSurface, Qt.rgba(accent.r, accent.g, accent.b, tor ? 0.30 : 0.10))
                 border.width: 1
