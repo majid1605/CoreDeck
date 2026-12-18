@@ -70,10 +70,51 @@ ColumnLayout {
         rules = on ? rest.concat([App.routingPresets[name]]) : rest
     }
 
+    ColorDialog {
+        id: instanceColorDialog
+        title: qsTr("Instance color")
+        property string targetInstanceId: ""
+        onAccepted: {
+            if (!targetInstanceId) return
+            fileReader.setValue("instanceColor." + targetInstanceId, selectedColor.toString().toUpperCase())
+            App.revision++
+        }
+    }
+
     RowLayout {
         Layout.fillWidth: true
         Text { text: qsTr("Instances"); color: Theme.textMain; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
         ActionButton { text: "+ Add Instance"; variant: "primary"; onClicked: App.newInstanceRequested() }
+    }
+
+    Flow {
+        Layout.fillWidth: true
+        spacing: 6
+        Repeater {
+            model: App.instancesData
+            delegate: RowLayout {
+                required property var modelData
+                spacing: 3
+                ActionButton {
+                    text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
+                    variant: App.activeInstanceId === modelData.id ? "primary" : "secondary"
+                    customColor: App.activeInstanceId === modelData.id && modelData.dashboardColor.length > 0 ? modelData.dashboardColor : "transparent"
+                    tooltip: qsTr("Select instance")
+                    onClicked: App.selectInstance(modelData.id)
+                }
+                ActionButton {
+                    text: "●"
+                    width: 28
+                    customColor: modelData.dashboardColor.length > 0 ? modelData.dashboardColor : "transparent"
+                    tooltip: qsTr("Choose instance color")
+                    onClicked: {
+                        instanceColorDialog.targetInstanceId = modelData.id
+                        instanceColorDialog.selectedColor = modelData.dashboardColor || "#3B82F6"
+                        instanceColorDialog.open()
+                    }
+                }
+            }
+        }
     }
 
     ColumnLayout {

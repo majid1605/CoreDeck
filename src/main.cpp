@@ -36,7 +36,7 @@ int main(int argc, char* argv[]) {
     coredeck::ApplicationController controller;
     FileReader fileReader;
     LanguageManager languageManager;
-    languageManager.setLanguage(fileReader.value(QStringLiteral("language"), QStringLiteral("en")).toString());
+    languageManager.setLanguage(fileReader.value(QStringLiteral("language"), QStringLiteral("system")).toString());
     qInfo() << "ApplicationController created";
 
     QQmlApplicationEngine engine;

@@ -17,7 +17,8 @@ ColumnLayout {
                 ["closeToTray", "Close button keeps CoreDeck in the tray", "1", "b"],
                 ["startMinimized", "Start hidden in the tray", "0", "b"],
                 ["confirmExit", "Confirm before exit", "1", "b"],
-                ["language", qsTr("Language"), "en", "c", [
+                ["language", qsTr("Language"), "system", "c", [
+                    { name: "system", label: qsTr("System language") },
                     { name: "en", label: "English" },
                     { name: "fa", label: "فارسی" },
                     { name: "ru", label: "Русский" },
@@ -89,14 +90,12 @@ ColumnLayout {
                     const firstOption = options.length ? options[0] : ""
                     const defaultValue = firstOption && typeof firstOption === "object" ? (firstOption.id || firstOption.name) : firstOption
                     d[i[0]] = fileReader.value(i[0], defaultValue)
-                    if (i[0] === "language" && d[i[0]] === "system") d[i[0]] = "en"
                     if (i[0] === "themePreset") {
                         const match = Theme.presets.find(preset => preset.id === d[i[0]] || preset.name === d[i[0]])
                         d[i[0]] = match ? match.id : "dark-blue"
                     }
                 } else {
                     d[i[0]] = fileReader.value(i[0], i[2])
-                    if (i[0] === "language" && d[i[0]] === "system") d[i[0]] = "en"
                 }
             }
         }

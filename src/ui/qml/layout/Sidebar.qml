@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import CoreDeck
 
 Rectangle {
@@ -9,12 +8,6 @@ Rectangle {
     property bool collapsed: false
     property bool torExpanded: true
     property bool workspaceExpanded: true
-    property string colorTargetInstanceId: ""
-    function saveInstanceColor(id, color) {
-        if (!id || !color) return
-        fileReader.setValue("instanceColor." + id, color.toString().toUpperCase())
-        App.revision++
-    }
     function isTorRoute(key) { return ["tor", "tor-scanner", "tor-settings", "tor-transports", "tor-logs"].indexOf(key) >= 0 }
     function isWorkspaceRoute(key) { return key === "instances" || key === "profiles" }
     color: Theme.bgSurface
@@ -108,12 +101,6 @@ Rectangle {
         }
     }
 
-    ColorDialog {
-        id: instanceColorDialog
-        title: qsTr("Instance dashboard card color")
-        onAccepted: root.saveInstanceColor(root.colorTargetInstanceId, selectedColor)
-    }
-
     ScrollView {
         id: sidebarScroll
         anchors.fill: parent
@@ -138,91 +125,7 @@ Rectangle {
             Nav { key: "dashboard"; label: qsTr("Dashboard") }
             Nav { key: "workspace"; label: qsTr("Workspace"); badge: App.instancesData.length + " / " + App.getProfileKeys().length }
             SubNav { key: "instances"; label: qsTr("Instances"); group: "workspace" }
-            Repeater {
-                model: App.instancesData
-                delegate: Rectangle {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 30
-                    implicitHeight: 30
-                    radius: 5
-                    visible: !root.collapsed && root.workspaceExpanded
-                    color: App.activeInstanceId === modelData.id && App.activeView === "instances" ? Theme.bgHover : (instanceHover.containsMouse ? Theme.bgElevated : "transparent")
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 9
-                        anchors.right: colorButton.left
-                        anchors.rightMargin: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
-                        color: Theme.textMain
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
-                    MouseArea {
-                        id: instanceHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: {
-                            App.selectInstance(modelData.id)
-                            if (modelData.profileId) App.openProfileId = modelData.profileId
-                            App.activeView = "instances"
-                        }
-                    }
-                    ActionButton {
-                        id: colorButton
-                        z: 2
-                        width: 25
-                        height: 24
-                        anchors.right: parent.right
-                        anchors.rightMargin: 3
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "●"
-                        customColor: modelData.dashboardColor.length > 0 ? modelData.dashboardColor : "transparent"
-                        tooltip: qsTr("Choose instance color")
-                        onClicked: {
-                            root.colorTargetInstanceId = modelData.id
-                            instanceColorDialog.selectedColor = modelData.dashboardColor || "#3B82F6"
-                            instanceColorDialog.open()
-                        }
-                    }
-                }
-            }
             SubNav { key: "profiles"; label: qsTr("Profiles"); group: "workspace" }
-            Repeater {
-                model: App.getProfileKeys()
-                delegate: Rectangle {
-                    required property string modelData
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 30
-                    implicitHeight: 29
-                    radius: 5
-                    visible: !root.collapsed && root.workspaceExpanded
-                    color: App.activeView === "profiles" && App.openProfileId === modelData ? Theme.bgHover : (profileHover.containsMouse ? Theme.bgElevated : "transparent")
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 9
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: (App.profilesData[modelData] ? App.profilesData[modelData].name : qsTr("Profile")) +
-                              "  ·  " + (App.profilesData[modelData] ? App.profilesData[modelData].count : 0)
-                        color: Theme.textMain
-                        font.pixelSize: 11
-                        elide: Text.ElideRight
-                    }
-                    MouseArea {
-                        id: profileHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: {
-                            App.openProfileId = modelData
-                            App.selectedProfileManageId = modelData
-                            App.activeView = "profiles"
-                        }
-                    }
-                }
-            }
             Nav { key: "tor"; label: qsTr("Tor Service"); badge: App.torServiceData.running ? "●" : (App.torServiceData.enabled ? "○" : "") }
             SubNav { key: "tor"; label: qsTr("Overview") }
             SubNav { key: "tor-scanner"; label: qsTr("Bridge Scanner") }

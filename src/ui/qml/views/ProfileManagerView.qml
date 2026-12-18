@@ -72,6 +72,26 @@ ColumnLayout {
         ActionButton { text: "+ Create Profile"; variant: "primary"; onClicked: App.newProfileRequested() }
     }
 
+    Flow {
+        Layout.fillWidth: true
+        spacing: 6
+        Repeater {
+            model: view.keys
+            delegate: ActionButton {
+                required property string modelData
+                text: (App.profilesData[modelData] ? App.profilesData[modelData].name : qsTr("Profile"))
+                      + "  ·  " + (App.profilesData[modelData] ? App.profilesData[modelData].count : 0)
+                variant: view.pid === modelData ? "primary" : "secondary"
+                tooltip: qsTr("Select profile")
+                onClicked: {
+                    App.openProfileId = modelData
+                    App.selectedProfileManageId = modelData
+                    App.revision++
+                }
+            }
+        }
+    }
+
     Dialog {
         id: networkDefaultsDialog
         title: "Profile Network Defaults"

@@ -60,8 +60,9 @@ Navigation groups and entries:
 ### Workspace
 - Dashboard
 - Workspace contains the Instance and Profile collections in the primary sidebar.
-- Instances are listed beneath Workspace; selecting one focuses its Instance workspace. Each row has an independent color picker.
-- Profiles are listed beneath Workspace; selecting one opens that Profile's server workspace.
+- Instances and Profiles are navigation entries only; their collections are selected from horizontal selectors at the top of their respective pages.
+- The Instances page selector includes a per-Instance color picker; selecting an Instance focuses its settings without adding another vertical navigation rail.
+- The Profiles page selector opens that Profile's server workspace.
 - The Instance and Profile collections replace any secondary in-page navigation rail; their management pages contain details only.
 - Cores
 
@@ -175,7 +176,7 @@ These components communicate the selected core, operational state, and Profile-o
 - Each Instance card shows its name/state, Core, selected server/protocol, endpoint, latency/test state, local SOCKS/HTTP ports, Profile, current traffic, auto-start state, and Start/Stop/Restart/settings actions.
 
 ### Instances
-- Instance selector/list and selected Instance details.
+- A horizontal Instance selector at the top of the page, including each Instance's independent color control, followed by selected Instance details.
 - Start/Stop/Restart/Delete controls.
 - Instance settings including name, Core, log level, local ports, and startup behavior.
 - Selected Profile/server summary and server picker/edit/test actions.
