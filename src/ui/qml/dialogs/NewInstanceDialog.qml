@@ -63,6 +63,8 @@ Popup {
                     if (currentText === "Concord") {
                         newInstProfCombo.currentIndex = -1
                         newInstServerCombo.currentValue = ""
+                    } else if (newInstProfCombo.currentIndex < 0 && newInstProfCombo.profileOptions.length > 0) {
+                        newInstProfCombo.currentIndex = 0
                     }
                 }
                 contentItem: Text { text: newInstCoreCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
