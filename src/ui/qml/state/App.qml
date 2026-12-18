@@ -75,7 +75,7 @@ QtObject {
     readonly property var torServiceData: {
         revision; statsTick
         const t = coreDeck.torService
-        return { id: String(t.id || ""), name: "Tor", core: "Tor", enabled: !!t.enabled,
+        return { id: String(t.id || ""), name: "Tor", core: "tor", enabled: !!t.enabled,
             socksPort: Number(t.socksPort || 0), httpPort: Number(t.httpPort || 0),
             running: !!t.running, state: t.state || "Stopped", autoStart: !!t.autoStart,
             torBootstrapPercent: Number(t.bootstrapPercent || 0), torBootstrapped: !!t.bootstrapped,
@@ -300,7 +300,7 @@ QtObject {
     function stopTorService() { coreDeck.stopTorServiceFromUi() }
     function toggleInstance(id) {
         const instance = getInstanceById(id)
-        if (instance.core === "Tor") {
+        if (String(instance.core).toLowerCase() === "tor") {
             if (!instance.enabled) {
                 const createdId = coreDeck.createTorServiceFromUi()
                 if (createdId) { revision++; Qt.callLater(startTorService) }
@@ -330,7 +330,7 @@ QtObject {
     }
     function deleteInstance(id) {
         const instance = getInstanceById(id)
-        if (instance.core === "Tor") return
+        if (String(instance.core).toLowerCase() === "tor") return
         confirmRequested("Delete Instance", "Delete " + instance.name + "?", () => coreDeck.removeInstanceFromUi(id))
     }
     function createInstance(name, core, port, profileId, serverId) {
