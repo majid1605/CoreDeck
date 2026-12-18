@@ -50,8 +50,9 @@ private slots:
         QVERIFY(!common.contains(CoreType::Tor));
 
         const auto hy2 = CoreCapabilityRegistry::coresForProtocol(QStringLiteral("hysteria2"));
-        QCOMPARE(hy2.size(), 1);
-        QCOMPARE(hy2.first(), CoreType::SingBox);
+        QCOMPARE(hy2.size(), 2);
+        QVERIFY(hy2.contains(CoreType::SingBox));
+        QVERIFY(hy2.contains(CoreType::Concord));
     }
 
     void exposesCoreSpecificFeatures()
