@@ -151,7 +151,7 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    ColumnLayout {
         Layout.fillWidth: true
         Label {
             text: {
