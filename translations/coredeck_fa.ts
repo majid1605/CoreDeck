@@ -39,6 +39,54 @@
       <source>Select backup file to restore</source>
       <translation>انتخاب فایل پشتیبان برای بازیابی</translation>
     </message>
+    <message>
+      <source>Dark Blue</source>
+      <translation>آبی تیره</translation>
+    </message>
+    <message>
+      <source>Dark Green</source>
+      <translation>سبز تیره</translation>
+    </message>
+    <message>
+      <source>Dark Purple</source>
+      <translation>بنفش تیره</translation>
+    </message>
+    <message>
+      <source>Dark Orange</source>
+      <translation>نارنجی تیره</translation>
+    </message>
+    <message>
+      <source>Dark Red</source>
+      <translation>قرمز تیره</translation>
+    </message>
+    <message>
+      <source>Dark Teal</source>
+      <translation>سبزآبی تیره</translation>
+    </message>
+    <message>
+      <source>Light Blue</source>
+      <translation>آبی روشن</translation>
+    </message>
+    <message>
+      <source>Light Green</source>
+      <translation>سبز روشن</translation>
+    </message>
+    <message>
+      <source>Light Purple</source>
+      <translation>بنفش روشن</translation>
+    </message>
+    <message>
+      <source>Light Orange</source>
+      <translation>نارنجی روشن</translation>
+    </message>
+    <message>
+      <source>Light Red</source>
+      <translation>قرمز روشن</translation>
+    </message>
+    <message>
+      <source>Light Teal</source>
+      <translation>سبزآبی روشن</translation>
+    </message>
   </context>
   <context>
     <name>Sidebar</name>
@@ -220,6 +268,18 @@
     <message>
       <source>Select a valid theme preset.</source>
       <translation>یک قالب معتبر انتخاب کنید.</translation>
+    </message>
+    <message>
+      <source>Custom appearance</source>
+      <translation>ظاهر سفارشی</translation>
+    </message>
+    <message>
+      <source>Preview follows the system appearance</source>
+      <translation>پیش‌نمایش از ظاهر سیستم پیروی می‌کند</translation>
+    </message>
+    <message>
+      <source>Save this section to apply the selected appearance</source>
+      <translation>برای اعمال ظاهر انتخاب‌شده این بخش را ذخیره کنید.</translation>
     </message>
   </context>
   <context>
