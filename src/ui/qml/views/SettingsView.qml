@@ -85,6 +85,42 @@ ColumnLayout {
     property var draft: ({})
     property string validationError: ""
 
+    function setDraftValue(key, value) {
+        const next = Object.assign({}, draft)
+        next[key] = String(value)
+        draft = next
+    }
+
+    function applyAppearanceDraft() {
+        const selectedPreset = Theme.presets.find(preset =>
+            preset.id === String(draft.themePreset || "") || preset.name === String(draft.themePreset || ""))
+        const accent = String(draft.themeAccent || "purple")
+        if (!Theme.accents[accent]) {
+            validationError = qsTr("Select a valid accent color.")
+            return false
+        }
+
+        const followSystem = draft.followSystem === "1"
+        if (followSystem) {
+            Theme.dark = !coreDeck.systemPrefersLight
+            fileReader.setValue("themePreset", "")
+        } else if (selectedPreset) {
+            Theme.dark = selectedPreset.dark
+            fileReader.setValue("themePreset", selectedPreset.id)
+        }
+
+        Theme.accent = accent
+        fileReader.setValue("themeAccent", accent)
+        fileReader.setDarkTheme(Theme.dark)
+        coreDeck.setAppearancePreferencesFromUi({
+            followSystem: followSystem,
+            toolbarVisible: draft.toolbarVisible === "1",
+            toolbarStyle: draft.toolbarStyle
+        })
+        App.revision++
+        return true
+    }
+
     function optionsFor(item) {
         if (!item || item.length < 5 || item[4] === undefined || item[4] === null)
             return []
@@ -223,32 +259,8 @@ ColumnLayout {
         for (const item of category.items)
             fileReader.setValue(item[0], view.draft[item[0]])
         if (categoryId === "general") fileReader.setValue("language", String(view.draft.language || "system"))
-        if (categoryId === "ui") {
-            coreDeck.setAppearancePreferencesFromUi({
-                followSystem: draft.followSystem === "1",
-                toolbarVisible: draft.toolbarVisible === "1",
-                toolbarStyle: draft.toolbarStyle
-            })
-        }
-        // Apply theme preset if changed
-        if (categoryId === "ui" && draft.followSystem === "1") {
-            Theme.dark = !coreDeck.systemPrefersLight
-            fileReader.setValue("themePreset", "")
-            Theme.accent = String(draft.themeAccent || "purple")
-            fileReader.setValue("themeAccent", Theme.accent)
-            fileReader.setDarkTheme(Theme.dark)
-        } else if (categoryId === "ui") {
-            const selectedPreset = Theme.presets.find(preset => preset.id === String(draft.themePreset) || preset.name === String(draft.themePreset))
-            if (!selectedPreset) {
-                validationError = "Select a valid theme preset."
-                return false
-            }
-            Theme.applyPreset(selectedPreset.id)
-            Theme.accent = String(draft.themeAccent || selectedPreset.accent)
-            fileReader.setValue("themePreset", selectedPreset.id)
-            fileReader.setValue("themeAccent", Theme.accent)
-            fileReader.setDarkTheme(Theme.dark)
-        }
+        if (categoryId === "ui" && !applyAppearanceDraft())
+            return false
         App.revision++
         return true
     }
@@ -288,7 +300,7 @@ ColumnLayout {
             ]
             textRole: "label"
             currentIndex: Math.max(0, model.findIndex(option => option.value === view.draft.language))
-            onActivated: if (currentIndex >= 0) view.draft.language = model[currentIndex].value
+            onActivated: if (currentIndex >= 0) view.setDraftValue("language", model[currentIndex].value)
             contentItem: Text { text: parent.displayText; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
             background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
         }
@@ -328,7 +340,7 @@ ColumnLayout {
                     font.bold: true
                 }
                 Text {
-                    text: view.draft.followSystem === "1" ? qsTr("Preview follows the system appearance") : qsTr("Save this section to apply the selected appearance")
+                    text: view.draft.followSystem === "1" ? qsTr("Following the system appearance") : qsTr("Appearance changes are applied immediately")
                     color: Theme.textMuted
                     font.pixelSize: 11
                 }
@@ -363,13 +375,13 @@ ColumnLayout {
                     Switch {
                         visible: modelData[3] === "b"
                         checked: view.draft[modelData[0]] === "1"
-                        onToggled: view.draft[modelData[0]] = checked ? "1" : "0"
+                        onToggled: view.setDraftValue(modelData[0], checked ? "1" : "0"); if (view.activeCategory === "ui") view.applyAppearanceDraft()
                     }
                     TextField {
                         visible: modelData[3] === "t"
                         Layout.preferredWidth: 300
                         text: view.draft[modelData[0]] || ""
-                        onTextEdited: view.draft[modelData[0]] = text
+                        onTextEdited: view.setDraftValue(modelData[0], text)
                         background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
                         color: Theme.textMain
                         placeholderTextColor: Theme.textDim
@@ -396,7 +408,7 @@ ColumnLayout {
                                 ? (opts[currentIndex].id || opts[currentIndex].name) : opts[currentIndex]
                             // Keep every selection in the category draft. Language changes
                             // are applied only by Save section, so Cancel really cancels.
-                            view.draft[modelData[0]] = selected
+                            view.setDraftValue(modelData[0], selected); if (view.activeCategory === "ui") view.applyAppearanceDraft()
                         }
                         contentItem: Text { text: parent.displayText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                         background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
