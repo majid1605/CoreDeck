@@ -21,4 +21,6 @@ private slots:
     void rejectsMalformedPerInstanceDnsAndRouting();
     void rejectsMissingProtocolCredentials();
     void buildsVmessAndRejectsIncompleteReality();
+    void appliesPerInstanceFinalMaskFragmentation();
+    void rejectsInvalidFinalMaskFragmentationSettings();
 };
