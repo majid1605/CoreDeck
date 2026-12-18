@@ -18,7 +18,7 @@ private slots:
         QTemporaryDir directory; QVERIFY(directory.isValid());
         const QString path = directory.filePath(QStringLiteral("concord-instance.sqlite"));
         const QUuid id = QUuid::createUuid();
-        const QString yaml = QStringLiteral("mixed-port: 10808\\nproxies: []\\nproxy-groups: []\\nrules: []\\n");
+        const QString yaml = QStringLiteral("mixed-port: 10808\nproxies: []\nproxy-groups: []\nrules: []\n");
         {
             InstanceRepository repository(path);
             QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
