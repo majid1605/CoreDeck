@@ -172,7 +172,7 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             height: 40
-            visible: coreDeck.toolbarVisible
+            visible: coreDeck.toolbarVisible && App.activeView !== "dashboard"
             color: Theme.bgMenuBar
             border.width: 1
             border.color: Theme.border
@@ -242,8 +242,8 @@ ApplicationWindow {
             Item {
                 id: sidebarContainer
                 Layout.fillHeight: true
-                Layout.preferredWidth: App.sidebarCollapsed ? 56 : 220
-                Layout.minimumWidth: App.sidebarCollapsed ? 56 : 220
+                Layout.preferredWidth: App.sidebarCollapsed ? 56 : 238
+                Layout.minimumWidth: App.sidebarCollapsed ? 56 : 238
                 visible: !App.sidebarCollapsed || App.sidebarCollapsed
                 Sidebar { anchors.fill: parent; collapsed: App.sidebarCollapsed }
             }
@@ -285,7 +285,7 @@ ApplicationWindow {
             }
         }
 
-        AppStatusBar { Layout.fillWidth: true }
+        AppStatusBar { Layout.fillWidth: true; visible: App.activeView !== "dashboard" }
     }
 
     NewInstanceDialog { id: newInstanceDialog; rtl: window.rtlUi }
