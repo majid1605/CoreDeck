@@ -23,6 +23,14 @@ private slots:
                               QStringLiteral("/tmp/clash.yaml")}));
     }
 
+    void isolatesConcordValidationHomeWhenProvided() {
+        QCOMPARE(coredeck::coreValidationArguments(coredeck::CoreType::Concord,
+                     QStringLiteral("/tmp/clash.yaml"), QStringLiteral("/tmp/concord-home")),
+                 QStringList({QStringLiteral("-d"), QStringLiteral("/tmp/concord-home"),
+                              QStringLiteral("-t"), QStringLiteral("-c"),
+                              QStringLiteral("/tmp/clash.yaml")}));
+    }
+
     void rejectsUnconfiguredExternalCore() {
         QVERIFY(coredeck::coreValidationArguments(coredeck::CoreType::External, QStringLiteral("/tmp/external.json")).isEmpty());
     }
