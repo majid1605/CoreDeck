@@ -44,7 +44,7 @@ ColumnLayout {
             id: "ui",
             title: qsTr("Appearance"),
             items: [
-                ["themePreset", "Theme preset", "dark-blue", "c", Theme.presets],
+                ["themePreset", "Theme preset", "dark-purple", "c", Theme.presets],
                 ["followSystem", "Follow system light/dark appearance", "0", "b"],
                 ["toolbarVisible", "Show toolbar", "1", "b"],
                 ["toolbarStyle", "Toolbar style", "0", "c", ["iconOnly", "textOnly", "iconAndText"]]
@@ -82,7 +82,7 @@ ColumnLayout {
                     const options = optionsFor(i)
                     const firstOption = options.length ? options[0] : ""
                     const defaultValue = firstOption && typeof firstOption === "object" ? (firstOption.id || firstOption.name) : firstOption
-                    d[i[0]] = fileReader.value(i[0], defaultValue)
+                    d[i[0]] = fileReader.value(i[0], i[0] === "themePreset" ? "dark-purple" : defaultValue)
                     if (i[0] === "themePreset") {
                         const storedPreset = String(d[i[0]] || "")
                         const match = Theme.presets.find(preset => preset.id === storedPreset || preset.name === storedPreset)
@@ -192,7 +192,7 @@ ColumnLayout {
             fileReader.setValue("themeAccent", Theme.accent)
             fileReader.setDarkTheme(Theme.dark)
         } else if (categoryId === "ui" && draft.themePreset) {
-            const selectedPreset = Theme.presets.find(preset => preset.id === String(draft.themePreset))
+            const selectedPreset = Theme.presets.find(preset => preset.id === String(draft.themePreset) || preset.name === String(draft.themePreset))
             if (!selectedPreset) {
                 validationError = "Select a valid theme preset."
                 return false
