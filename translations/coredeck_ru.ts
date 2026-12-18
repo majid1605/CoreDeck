@@ -281,6 +281,58 @@
       <source>Save this section to apply the selected appearance</source>
       <translation>Сохраните раздел, чтобы применить выбранное оформление.</translation>
     </message>
+    <message>
+      <source>Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together.</source>
+      <translation>Резервная копия включает базу данных и сопутствующую папку .sqlite.files с настройками, файлами экземпляров, журналами и данными Tor. Храните их вместе.</translation>
+    </message>
+    <message>
+      <source>Backup Data</source>
+      <translation>Создать резервную копию</translation>
+    </message>
+    <message>
+      <source>Restore Data</source>
+      <translation>Восстановить данные</translation>
+    </message>
+    <message>
+      <source>Fetch IP details with API</source>
+      <translation>Получить сведения об IP через API</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>Отмена</translation>
+    </message>
+    <message>
+      <source>Parallel TCP tests must be an integer between 1 and 256.</source>
+      <translation>Количество параллельных TCP-тестов должно быть целым числом от 1 до 256.</translation>
+    </message>
+    <message>
+      <source>TCP test timeout must be between 250 and 60000 milliseconds.</source>
+      <translation>Тайм-аут TCP-теста должен составлять от 250 до 60000 мс.</translation>
+    </message>
+    <message>
+      <source>Exit IP check interval must be between 1 and 1440 minutes.</source>
+      <translation>Интервал проверки внешнего IP должен быть от 1 до 1440 минут.</translation>
+    </message>
+    <message>
+      <source>DNS for new instances must contain comma-separated, non-empty server entries.</source>
+      <translation>DNS для новых экземпляров должен содержать непустые адреса серверов, разделённые запятыми.</translation>
+    </message>
+    <message>
+      <source>IP API URL must be a valid HTTP or HTTPS URL.</source>
+      <translation>URL IP API должен быть корректным адресом HTTP или HTTPS.</translation>
+    </message>
+    <message>
+      <source>Provide {key} in the API URL or configure an API key header.</source>
+      <translation>Укажите {key} в URL API или настройте заголовок ключа API.</translation>
+    </message>
+    <message>
+      <source>API key header must be a single line.</source>
+      <translation>Заголовок ключа API должен содержать одну строку.</translation>
+    </message>
+    <message>
+      <source>Select a valid toolbar style.</source>
+      <translation>Выберите допустимый стиль панели инструментов.</translation>
+    </message>
   </context>
   <context>
     <name>Card</name>
