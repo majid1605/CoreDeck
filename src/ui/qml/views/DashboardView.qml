@@ -10,6 +10,13 @@ ColumnLayout {
     spacing: 12
 
     readonly property var all: [App.dashboardTorData].concat(App.instancesData)
+    readonly property var filteredCards: {
+        const query = String(App.globalSearchText || "").trim().toLowerCase()
+        if (!query) return all
+        return all.filter(item => String(item.name || "").toLowerCase().includes(query) ||
+                                  String(item.core || "").toLowerCase().includes(query) ||
+                                  String((App.profilesData[item.profileId] || {}).name || "").toLowerCase().includes(query))
+    }
     readonly property int running: all.filter(item => item.running).length
     readonly property int gap: width < 720 ? 10 : 14
     readonly property int columns: Math.max(1, Math.min(4, Math.floor((width + gap) / (300 + gap))))
@@ -119,7 +126,7 @@ ColumnLayout {
         rowSpacing: view.gap
 
         Repeater {
-            model: view.all
+            model: view.filteredCards
             delegate: Rectangle {
                 id: tile
                 required property var modelData
