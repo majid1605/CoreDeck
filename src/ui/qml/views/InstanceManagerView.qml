@@ -316,10 +316,11 @@ ColumnLayout {
             }
         }
         Card {
-            title: "Traffic Obfuscation / Anti-DPI"
-            helpText: "Fragment TLS handshakes or early TCP writes to alter traffic framing. DPI is a network inspection technique, not a core toggle. Settings apply only to this instance."
+            visible: view.coreName === "Xray" || view.coreName === "sing-box"
+            title: qsTr("Traffic Obfuscation / Anti-DPI")
+            helpText: qsTr("Fragment TLS handshakes or early TCP writes to alter traffic framing. DPI is a network inspection technique, not a core toggle. Settings apply only to this instance.")
             Switch {
-                text: "Enable traffic fragmentation"
+                text: qsTr("Enable traffic fragmentation")
                 checked: view.o("fragmentEnabled", false)
                 onToggled: view.put("fragmentEnabled", checked)
             }
@@ -328,13 +329,13 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 color: Theme.textMuted
                 text: view.coreName === "Xray"
-                    ? "Xray uses FinalMask TCP fragmentation. Requires an Xray build with FinalMask support."
-                    : "sing-box uses TLS fragmentation (1.12+). It affects TLS-enabled outbound connections only."
+                    ? qsTr("Xray uses FinalMask TCP fragmentation. Requires an Xray build with FinalMask support.")
+                    : qsTr("sing-box uses TLS fragmentation (1.12+). It affects TLS-enabled outbound connections only.")
             }
             RowLayout {
                 visible: view.o("fragmentEnabled", false) && view.coreName === "Xray"
                 Layout.fillWidth: true
-                Label { text: "Packets"; color: Theme.textMuted }
+                Label { text: qsTr("Packets"); color: Theme.textMuted }
                 ComboBox {
                     Layout.fillWidth: true
                     model: ["tlshello", "1-3"]
@@ -346,21 +347,21 @@ ColumnLayout {
                 visible: view.o("fragmentEnabled", false) && view.coreName === "Xray"
                 Layout.fillWidth: true
                 columns: view.width < 720 ? 1 : 2
-                Label { text: "Fragment lengths (bytes)"; color: Theme.textMuted }
+                Label { text: qsTr("Fragment lengths (bytes)"); color: Theme.textMuted }
                 TextField {
                     Layout.fillWidth: true
                     text: view.o("fragmentLengths", "3-5,6-8,10-20")
                     placeholderText: "3-5,6-8,10-20"
                     onTextEdited: view.put("fragmentLengths", text)
                 }
-                Label { text: "Delays (ms)"; color: Theme.textMuted }
+                Label { text: qsTr("Delays (ms)"); color: Theme.textMuted }
                 TextField {
                     Layout.fillWidth: true
                     text: view.o("fragmentDelays", "10-20")
                     placeholderText: "10-20"
                     onTextEdited: view.put("fragmentDelays", text)
                 }
-                Label { text: "Maximum splits"; color: Theme.textMuted }
+                Label { text: qsTr("Maximum splits"); color: Theme.textMuted }
                 TextField {
                     Layout.fillWidth: true
                     text: view.o("fragmentMaxSplit", "3-6")
@@ -371,7 +372,7 @@ ColumnLayout {
             RowLayout {
                 visible: view.o("fragmentEnabled", false) && view.coreName === "sing-box"
                 Layout.fillWidth: true
-                Label { text: "TLS fragment mode"; color: Theme.textMuted }
+                Label { text: qsTr("TLS fragment mode"); color: Theme.textMuted }
                 ComboBox {
                     Layout.fillWidth: true
                     model: ["record", "segment", "disorder"]
@@ -382,7 +383,7 @@ ColumnLayout {
             RowLayout {
                 visible: view.o("fragmentEnabled", false) && view.coreName === "sing-box" && view.o("fragmentMode", "record") === "segment"
                 Layout.fillWidth: true
-                Label { text: "Fallback delay"; color: Theme.textMuted }
+                Label { text: qsTr("Fallback delay"); color: Theme.textMuted }
                 TextField {
                     Layout.fillWidth: true
                     text: view.o("fragmentFallbackDelay", "500ms")
@@ -394,18 +395,7 @@ ColumnLayout {
                 visible: view.o("fragmentEnabled", false)
                 Layout.fillWidth: true
                 ActionButton {
-                    text: "Conservative preset"
-                    onClicked: {
-                        view.put("fragmentPackets", "tlshello")
-                        view.put("fragmentLengths", "3-5,6-8,10-20")
-                        view.put("fragmentDelays", "10-20")
-                        view.put("fragmentMaxSplit", "3-6")
-                        view.put("fragmentMode", "record")
-                        view.put("fragmentFallbackDelay", "500ms")
-                    }
-                }
-                ActionButton {
-                    text: "Reset parameters"
+                    text: qsTr("Conservative preset")
                     onClicked: {
                         view.put("fragmentPackets", "tlshello")
                         view.put("fragmentLengths", "3-5,6-8,10-20")
