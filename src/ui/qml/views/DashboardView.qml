@@ -302,8 +302,16 @@ ColumnLayout {
                 currentIndex: Math.max(0, App.instancesData.findIndex(item => item.id === App.activeInstanceId))
                 onActivated: if (currentIndex >= 0 && currentIndex < model.length) App.selectInstance(model[currentIndex].id)
             }
+            Label {
+                visible: view.active.core === "Concord"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.textMuted
+                text: qsTr("Concord uses its imported Clash YAML profile for server selection and routing.")
+            }
             ComboBox {
                 id: serverPicker
+                visible: view.active.core !== "Concord"
                 Layout.fillWidth: true
                 model: view.activeProfile ? view.activeProfile.servers : []
                 textRole: "name"
@@ -315,21 +323,31 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton {
+                    visible: view.active.core !== "Concord"
                     Layout.fillWidth: true
                     text: "⇄  " + qsTr("Change Server")
                     variant: "primary"
                     onClicked: App.activeView = "profiles"
                 }
                 ActionButton {
+                    visible: view.active.core !== "Concord"
                     Layout.fillWidth: true
                     text: "✎  " + qsTr("Edit")
                     onClicked: App.activeView = "config"
                 }
                 ActionButton {
+                    visible: view.active.core !== "Concord"
                     Layout.fillWidth: true
                     text: "ϟ  " + qsTr("Test")
                     enabled: serverPicker.enabled && serverPicker.currentIndex >= 0
                     onClicked: App.testServer(view.active.profileId, serverPicker.model[serverPicker.currentIndex].id, "real")
+                }
+                ActionButton {
+                    visible: view.active.core === "Concord"
+                    Layout.fillWidth: true
+                    text: qsTr("Manage Clash profile")
+                    variant: "primary"
+                    onClicked: App.activeView = "instances"
                 }
             }
         }
