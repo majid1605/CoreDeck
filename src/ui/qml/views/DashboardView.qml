@@ -398,7 +398,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: 145
             title: "ϟ   " + qsTr("Quick Actions")
-            Flow {
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 7
                 ActionButton { text: "↻  " + qsTr("Restart Active"); onClicked: App.restartInstance(view.active.id) }
