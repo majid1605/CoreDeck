@@ -208,7 +208,7 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    ColumnLayout {
         Layout.fillWidth: true
         ColumnLayout {
             Layout.fillWidth: true
@@ -288,7 +288,7 @@ ColumnLayout {
             Label { text: "Automatic startup"; color: Theme.textMuted }
             Label { text: view.service.autoStart ? "Enabled" : "Disabled"; color: Theme.textMain }
         }
-        RowLayout {
+        ColumnLayout {
             ActionButton { text: "Bridge Scanner"; onClicked: App.activeView = "tor-scanner" }
             ActionButton { text: "Service Settings"; onClicked: App.activeView = "tor-settings" }
             ActionButton { text: "Core & Transports"; onClicked: App.activeView = "tor-transports" }
@@ -311,7 +311,7 @@ ColumnLayout {
         }
         Switch { id: autoStartInput; text: "Start Tor automatically with CoreDeck" }
         Switch { id: strictNodesInput; text: "Strict exit-node selection" }
-        RowLayout {
+        ColumnLayout {
             ActionButton { text: "Save Tor settings"; variant: "primary"; onClicked: view.save() }
             Label { text: "Stop Tor before changing proxy ports."; color: Theme.textMuted }
             ActionButton { text: "Manage Tor core & transports"; onClicked: App.activeView = "tor-transports" }
@@ -340,11 +340,11 @@ ColumnLayout {
             ComboBox { Layout.fillWidth: true; model: ["Tested & Active", "Fresh (72h)", "Full Archive"]; currentIndex: model.indexOf(view.category); onActivated: view.category = currentText }
             ComboBox { Layout.preferredWidth: 90; model: ["IPv4", "IPv6"]; currentIndex: model.indexOf(view.ipVersion); onActivated: view.ipVersion = currentText }
         }
-        RowLayout {
+        ColumnLayout {
             ActionButton { text: "Fetch & scan bridges"; variant: "primary"; onClicked: { view.scanStatus = "Fetching bridge candidates…"; coreDeck.fetchTorBridgeSource(view.transport, view.category, view.ipVersion) } }
             ActionButton { text: "Cancel fetch"; onClicked: coreDeck.cancelTorBridgeSourceFetch() }
         }
-        RowLayout {
+        ColumnLayout {
             ActionButton { text: "Official bridge guide"; onClicked: Qt.openUrlExternally("https://support.torproject.org/little-t-tor/circumvention/using-bridges/") }
             ActionButton { text: "Manage Tor core & transports"; onClicked: App.activeView = "tor-transports" }
         }
@@ -379,7 +379,7 @@ ColumnLayout {
                 Layout.preferredHeight: 125
                 TextArea { id: bridgeInput; font.family: "monospace"; wrapMode: TextEdit.NoWrap; placeholderText: "One Bridge line per row"; selectByMouse: true }
             }
-            RowLayout {
+            ColumnLayout {
                 ActionButton { text: "Re-scan selected"; variant: "primary"; onClicked: view.scanFilteredBridges() }
                 ActionButton { text: "Cancel scan"; onClicked: coreDeck.cancelTorBridgeScan() }
                 ActionButton { text: "Copy"; onClicked: coreDeck.setClipboardTextFromUi(bridgeInput.text) }
@@ -391,7 +391,7 @@ ColumnLayout {
         ColumnLayout {
             visible: view.resultsPanelExpanded
             Layout.fillWidth: true
-        RowLayout {
+        ColumnLayout {
             Label { text: "Results: " + view.filteredBridgeResults().length; color: Theme.textMuted }
             ComboBox { model: ["All", "Untested", "Working", "Failed", "Timeout"]; currentIndex: model.indexOf(view.bridgeStatusFilter); onActivated: view.bridgeStatusFilter = currentText }
             ComboBox { model: ["Latency", "Newest"]; currentIndex: model.indexOf(view.bridgeSort); onActivated: view.bridgeSort = currentText }
@@ -476,7 +476,7 @@ ColumnLayout {
                 }
             }
         }
-        RowLayout {
+        ColumnLayout {
             ActionButton {
                 text: "Use Smart Connect order"
                 enabled: view.bridgeResults.length > 0
