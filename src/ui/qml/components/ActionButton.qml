@@ -6,6 +6,7 @@ import CoreDeck
 Rectangle {
     id: control
     property string text: ""
+    property bool iconOnly: false
     property string variant: "secondary"
     property string tooltip: ""
     property color customColor: "transparent"
