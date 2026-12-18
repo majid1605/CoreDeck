@@ -110,8 +110,21 @@ ColumnLayout {
                 Text { visible: card.modelData.core !== "Tor"; text: "Server: " + (card.srv ? card.srv.name + "  " + card.srv.proto : "none"); color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { visible: card.modelData.core !== "Tor"; text: card.srv ? card.srv.addr : "—"; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { visible: card.modelData.core !== "Tor"; text: "Ping: " + (card.srv && card.srv.ping >= 0 ? card.srv.ping + " ms" : "—") + "   Test: " + (card.srv ? card.srv.status : "—"); color: Theme.textMuted }
-                Text { visible: card.modelData.core === "Tor"; text: card.modelData.torBootstrapped ? "Tor connected · Bootstrap 100%" : "Tor bootstrap · " + card.modelData.torBootstrapPercent + "%"; color: card.modelData.torBootstrapped ? Theme.success : Theme.warning }
-                Text { text: "SOCKS " + card.modelData.socksPort + (card.modelData.core === "Tor" ? " · Tor" : " · HTTP " + card.modelData.httpPort + " · " + (card.prof ? card.prof.name : "no profile")); color: Theme.textDim; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text {
+                    visible: card.modelData.core === "Tor"
+                    text: !card.modelData.enabled ? "Not configured" :
+                        (!card.modelData.running ? "Stopped" :
+                        (card.modelData.torBootstrapped ? "Connected · Bootstrap 100%" : "Tor bootstrap · " + card.modelData.torBootstrapPercent + "%"))
+                    color: !card.modelData.enabled ? Theme.textMuted : (card.modelData.torBootstrapped ? Theme.success : Theme.warning)
+                }
+                Text {
+                    text: card.modelData.core === "Tor"
+                        ? ("SOCKS " + (card.modelData.enabled ? card.modelData.socksPort : "—") + " · Tor")
+                        : ("SOCKS " + card.modelData.socksPort + " · HTTP " + card.modelData.httpPort + " · " + (card.prof ? card.prof.name : "no profile"))
+                    color: Theme.textDim
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
                 Text { visible: card.modelData.core === "Tor"; text: (App.exitInfo[card.modelData.id] && App.exitInfo[card.modelData.id].v4) ? "Exit IP: " + App.exitInfo[card.modelData.id].v4 + " · " + (App.exitInfo[card.modelData.id].country || App.exitInfo[card.modelData.id].code || "Unknown country") : "Exit IP: not checked"; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
                 ActionButton { visible: card.modelData.core === "Tor"; text: "Check exit"; enabled: card.modelData.running && card.modelData.torBootstrapped && App.torServiceData.id.length > 0; onClicked: App.checkExit(App.torServiceData.id) }
                 Text { text: "↓ " + card.spd.down.toFixed(2) + " MB/s   ↑ " + card.spd.up.toFixed(2) + " MB/s"; color: Theme.textMain; font.family: "monospace" }
