@@ -197,6 +197,30 @@
       <source>This resets the settings shown here. Existing Profiles, Instances, Servers and Core files are not changed.</source>
       <translation>فقط تنظیمات همین دسته بازنشانی می‌شوند. پروفایل‌ها، اینستنس‌ها، سرورها و فایل‌های هسته تغییر نمی‌کنند.</translation>
     </message>
+    <message>
+      <source>Theme preset</source>
+      <translation>قالب رنگ</translation>
+    </message>
+    <message>
+      <source>Follow system light/dark appearance</source>
+      <translation>پیروی از حالت روشن/تیرهٔ سیستم</translation>
+    </message>
+    <message>
+      <source>Show toolbar</source>
+      <translation>نمایش نوار ابزار</translation>
+    </message>
+    <message>
+      <source>Toolbar style</source>
+      <translation>سبک نوار ابزار</translation>
+    </message>
+    <message>
+      <source>Could not load the selected language.</source>
+      <translation>بارگذاری زبان انتخاب‌شده ممکن نشد.</translation>
+    </message>
+    <message>
+      <source>Select a valid theme preset.</source>
+      <translation>یک قالب معتبر انتخاب کنید.</translation>
+    </message>
   </context>
   <context>
     <name>Card</name>
@@ -451,6 +475,267 @@
     <message>
       <source>Configures inbound listeners, authentication, UDP, sniffing, multiplexing and system proxy integration.</source>
       <translation>درگاه‌های ورودی، احراز هویت، UDP، تشخیص ترافیک، مالتی‌پلکس و اتصال به پراکسی سیستم را تنظیم می‌کند.</translation>
+    </message>
+  </context>
+  <context>
+    <name>DashboardView</name>
+    <message>
+      <source>Search instances, profiles...</source>
+      <translation>جست‌وجوی اینستنس‌ها و پروفایل‌ها...</translation>
+    </message>
+    <message>
+      <source>New Instance</source>
+      <translation>اینستنس جدید</translation>
+    </message>
+    <message>
+      <source>New Profile</source>
+      <translation>پروفایل جدید</translation>
+    </message>
+    <message>
+      <source>Start All</source>
+      <translation>شروع همه</translation>
+    </message>
+    <message>
+      <source>Stop All</source>
+      <translation>توقف همه</translation>
+    </message>
+    <message>
+      <source>Traffic Monitor</source>
+      <translation>پایش ترافیک</translation>
+    </message>
+    <message>
+      <source>Logs</source>
+      <translation>گزارش‌ها</translation>
+    </message>
+    <message>
+      <source>Not configured</source>
+      <translation>پیکربندی نشده</translation>
+    </message>
+    <message>
+      <source>Stopped</source>
+      <translation>متوقف</translation>
+    </message>
+    <message>
+      <source>Connected · Always On</source>
+      <translation>متصل · همیشه روشن</translation>
+    </message>
+    <message>
+      <source>Connecting · </source>
+      <translation>در حال اتصال · </translation>
+    </message>
+    <message>
+      <source>Disconnected</source>
+      <translation>قطع</translation>
+    </message>
+    <message>
+      <source>No server selected</source>
+      <translation>سروری انتخاب نشده</translation>
+    </message>
+    <message>
+      <source>Configure Tor service</source>
+      <translation>پیکربندی سرویس Tor</translation>
+    </message>
+    <message>
+      <source>Choose color</source>
+      <translation>انتخاب رنگ</translation>
+    </message>
+    <message>
+      <source>Instance settings</source>
+      <translation>تنظیمات اینستنس</translation>
+    </message>
+    <message>
+      <source>Restart</source>
+      <translation>راه‌اندازی مجدد</translation>
+    </message>
+    <message>
+      <source>Connection</source>
+      <translation>اتصال</translation>
+    </message>
+    <message>
+      <source>Change Server</source>
+      <translation>تغییر سرور</translation>
+    </message>
+    <message>
+      <source>Edit</source>
+      <translation>ویرایش</translation>
+    </message>
+    <message>
+      <source>Test</source>
+      <translation>آزمایش</translation>
+    </message>
+    <message>
+      <source>Instance Settings</source>
+      <translation>تنظیمات اینستنس</translation>
+    </message>
+    <message>
+      <source>Core:</source>
+      <translation>هسته:</translation>
+    </message>
+    <message>
+      <source>SOCKS:</source>
+      <translation>SOCKS:</translation>
+    </message>
+    <message>
+      <source>HTTP:</source>
+      <translation>HTTP:</translation>
+    </message>
+    <message>
+      <source>Profile:</source>
+      <translation>پروفایل:</translation>
+    </message>
+    <message>
+      <source>Not assigned</source>
+      <translation>تخصیص داده نشده</translation>
+    </message>
+    <message>
+      <source>Open Instance Settings</source>
+      <translation>بازکردن تنظیمات اینستنس</translation>
+    </message>
+    <message>
+      <source>Config Editor</source>
+      <translation>ویرایشگر پیکربندی</translation>
+    </message>
+    <message>
+      <source>Statistics</source>
+      <translation>آمار</translation>
+    </message>
+    <message>
+      <source>Total Traffic</source>
+      <translation>کل ترافیک</translation>
+    </message>
+    <message>
+      <source>Upload</source>
+      <translation>ارسال</translation>
+    </message>
+    <message>
+      <source>Download</source>
+      <translation>دریافت</translation>
+    </message>
+    <message>
+      <source>Quick Actions</source>
+      <translation>عملیات سریع</translation>
+    </message>
+    <message>
+      <source>Restart Active</source>
+      <translation>راه‌اندازی مجدد فعال</translation>
+    </message>
+    <message>
+      <source>Clear Logs</source>
+      <translation>پاک‌کردن گزارش‌ها</translation>
+    </message>
+    <message>
+      <source>Export Logs</source>
+      <translation>خروجی گزارش‌ها</translation>
+    </message>
+    <message>
+      <source>Start</source>
+      <translation>شروع</translation>
+    </message>
+    <message>
+      <source>Stop</source>
+      <translation>توقف</translation>
+    </message>
+    <message>
+      <source>Always On</source>
+      <translation>همیشه روشن</translation>
+    </message>
+    <message>
+      <source>Global</source>
+      <translation>سراسری</translation>
+    </message>
+    <message>
+      <source>Default Profile</source>
+      <translation>پروفایل پیش‌فرض</translation>
+    </message>
+    <message>
+      <source>United States 01</source>
+      <translation>ایالات متحده ۰۱</translation>
+    </message>
+  </context>
+  <context>
+    <name>Sidebar</name>
+    <message>
+      <source>Profile</source>
+      <translation>پروفایل</translation>
+    </message>
+    <message>
+      <source>Instance</source>
+      <translation>اینستنس</translation>
+    </message>
+    <message>
+      <source>Connection</source>
+      <translation>اتصال</translation>
+    </message>
+    <message>
+      <source>About</source>
+      <translation>درباره</translation>
+    </message>
+    <message>
+      <source>Connected</source>
+      <translation>متصل</translation>
+    </message>
+    <message>
+      <source>Disconnected</source>
+      <translation>قطع</translation>
+    </message>
+    <message>
+      <source>Expand sidebar</source>
+      <translation>بازکردن نوار کناری</translation>
+    </message>
+    <message>
+      <source>Collapse sidebar</source>
+      <translation>جمع‌کردن نوار کناری</translation>
+    </message>
+  </context>
+  <context>
+    <name>Theme</name>
+    <message>
+      <source>Dark Blue</source>
+      <translation>آبی تیره</translation>
+    </message>
+    <message>
+      <source>Dark Green</source>
+      <translation>سبز تیره</translation>
+    </message>
+    <message>
+      <source>Dark Purple</source>
+      <translation>بنفش تیره</translation>
+    </message>
+    <message>
+      <source>Dark Orange</source>
+      <translation>نارنجی تیره</translation>
+    </message>
+    <message>
+      <source>Dark Red</source>
+      <translation>قرمز تیره</translation>
+    </message>
+    <message>
+      <source>Dark Teal</source>
+      <translation>سبزآبی تیره</translation>
+    </message>
+    <message>
+      <source>Light Blue</source>
+      <translation>آبی روشن</translation>
+    </message>
+    <message>
+      <source>Light Green</source>
+      <translation>سبز روشن</translation>
+    </message>
+    <message>
+      <source>Light Purple</source>
+      <translation>بنفش روشن</translation>
+    </message>
+    <message>
+      <source>Light Orange</source>
+      <translation>نارنجی روشن</translation>
+    </message>
+    <message>
+      <source>Light Red</source>
+      <translation>قرمز روشن</translation>
+    </message>
+    <message>
+      <source>Light Teal</source>
+      <translation>سبزآبی روشن</translation>
     </message>
   </context>
 </TS>
