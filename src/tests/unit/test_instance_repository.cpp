@@ -14,6 +14,28 @@ private slots:
     void createsDatabaseAndPersistsInstance(){QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("coredeck.sqlite"));QUuid id,profileId,serverId;QList<QUuid> chainIds;bool autoStart=false;{
         InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));Instance x;x.name=QStringLiteral("Default");x.socksPort=12080;x.httpPort=12081;x.profileId=profileId=QUuid::createUuid();x.serverId=serverId=QUuid::createUuid();chainIds={QUuid::createUuid(),QUuid::createUuid()};x.chainServerIds=chainIds;x.autoStart=autoStart=true;id=x.id;QVERIFY2(r.save(x),qPrintable(r.lastError()));QCOMPARE(r.all().size(),1);const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->name,QStringLiteral("Default"));QCOMPARE(loaded->coreType,CoreType::Xray);QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);}
         {InstanceRepository r(path);QVERIFY2(r.isOpen(),qPrintable(r.lastError()));const auto loaded=r.find(id);QVERIFY(loaded.has_value());QCOMPARE(loaded->socksPort,quint16(12080));QCOMPARE(loaded->httpPort,quint16(12081));QCOMPARE(loaded->profileId,profileId);QCOMPARE(loaded->serverId,serverId);QCOMPARE(loaded->chainServerIds,chainIds);QCOMPARE(loaded->autoStart,autoStart);QCOMPARE(loaded->dnsJson,QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})"));QCOMPARE(loaded->routingRulesJson,QStringLiteral("[]"));}}
+    void persistsConcordCoreTypeAndClashYaml() {
+        QTemporaryDir directory; QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("concord-instance.sqlite"));
+        const QUuid id = QUuid::createUuid();
+        const QString yaml = QStringLiteral("mixed-port: 10808\\nproxies: []\\nproxy-groups: []\\nrules: []\\n");
+        {
+            InstanceRepository repository(path);
+            QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+            Instance instance; instance.id = id; instance.name = QStringLiteral("Concord profile");
+            instance.coreType = CoreType::Concord; instance.rawConfig = yaml;
+            QVERIFY2(repository.save(instance), qPrintable(repository.lastError()));
+        }
+        {
+            InstanceRepository repository(path);
+            QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+            const auto restored = repository.find(id);
+            QVERIFY(restored.has_value());
+            QCOMPARE(restored->coreType, CoreType::Concord);
+            QCOMPARE(restored->rawConfig, yaml);
+        }
+    }
+
     void rejectsTorInGenericInstanceRepository() {
         QTemporaryDir directory; QVERIFY(directory.isValid());
         InstanceRepository repository(directory.filePath(QStringLiteral("generic-instance.sqlite")));
