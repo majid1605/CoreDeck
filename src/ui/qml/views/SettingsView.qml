@@ -128,6 +128,21 @@ ColumnLayout {
         return Array.isArray(value) ? value : []
     }
 
+    function selectedOptionText(item) {
+        if (!item || item.length < 5) return ""
+        const options = optionsFor(item)
+        const selected = String(draft[item[0]] === undefined ? "" : draft[item[0]])
+        for (const option of options) {
+            if (option && typeof option === "object") {
+                if (String(option.id || option.name || "") === selected)
+                    return String(option.label || option.name || option.id || "")
+            } else if (String(option) === selected) {
+                return String(option)
+            }
+        }
+        return selected
+    }
+
     function load() {
         const d = {}
         for (const cat of categories) {
@@ -411,7 +426,14 @@ ColumnLayout {
                             // are applied only by Save section, so Cancel really cancels.
                             view.setDraftValue(modelData[0], selected); if (view.activeCategory === "ui") { if (modelData[0] === "themePreset") { const preset = Theme.presets.find(item => item.id === selected); if (preset) view.setDraftValue("themeAccent", preset.accent) } view.applyAppearanceDraft() }
                         }
-                        contentItem: Text { text: parent.displayText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
+                        contentItem: Text {
+                            text: view.selectedOptionText(modelData)
+                            font.pixelSize: 12
+                            color: enabled ? Theme.textMain : Theme.textMuted
+                            verticalAlignment: Text.AlignVCenter
+                            leftPadding: 10
+                            elide: Text.ElideRight
+                        }
                         background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
                         delegate: ItemDelegate {
                             required property var modelData
@@ -444,22 +466,24 @@ ColumnLayout {
             color: Theme.textMuted
             text: qsTr("Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together.")
         }
-        Flow {
-            width: parent.width
+        RowLayout {
+            Layout.fillWidth: true
             spacing: 8
-            ActionButton { width: 115; text: qsTr("Backup Data"); onClicked: coreDeck.backupDataFromUi() }
-            ActionButton { width: 115; text: qsTr("Restore Data"); onClicked: coreDeck.restoreDataFromUi() }
+            ActionButton { Layout.preferredWidth: 115; text: qsTr("Backup Data"); onClicked: coreDeck.backupDataFromUi() }
+            ActionButton { Layout.preferredWidth: 115; text: qsTr("Restore Data"); onClicked: coreDeck.restoreDataFromUi() }
+            Item { Layout.fillWidth: true }
         }
     }
 
     // Keep actions relevant to the selected category only.
-    Flow {
-        width: parent.width
+    RowLayout {
+        Layout.fillWidth: true
         spacing: 8
-        ActionButton { visible: view.activeCategory === "api"; width: 155; text: qsTr("Fetch IP details with API"); onClicked: App.checkWithApi(App.getActiveInstance().id) }
-        ActionButton { visible: view.activeCategory !== "data"; width: 120; text: qsTr("Reset category"); onClicked: resetDialog.open() }
-        ActionButton { visible: view.activeCategory !== "data" && view.activeCategory !== "ui"; width: 90; text: qsTr("Cancel"); onClicked: view.load() }
-        ActionButton { visible: view.activeCategory !== "data"; width: 170; text: qsTr("Save section") + " · " + (view.categories.find(c => c.id === view.activeCategory)?.title || ""); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
+        ActionButton { visible: view.activeCategory === "api"; Layout.preferredWidth: 155; text: qsTr("Fetch IP details with API"); onClicked: { const instance = App.getActiveInstance(); if (instance) App.checkWithApi(instance.id) } }
+        ActionButton { visible: view.activeCategory !== "data"; Layout.preferredWidth: 120; text: qsTr("Reset category"); onClicked: resetDialog.open() }
+        ActionButton { visible: view.activeCategory !== "data" && view.activeCategory !== "ui"; Layout.preferredWidth: 90; text: qsTr("Cancel"); onClicked: view.load() }
+        ActionButton { visible: view.activeCategory !== "data"; Layout.preferredWidth: 170; text: qsTr("Save section") + " · " + (view.categories.find(c => c.id === view.activeCategory)?.title || ""); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
+        Item { Layout.fillWidth: true }
     }
 
     Dialog {
