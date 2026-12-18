@@ -71,7 +71,7 @@ ColumnLayout {
         ActionButton { text: "Clear"; onClicked: view.clearSelected() }
         ActionButton { text: "Export"; onClicked: save.open() }
     }
-    Flow {
+    ColumnLayout {
         visible: App.activeView === "logs"
         Layout.fillWidth: true
         spacing: 6
