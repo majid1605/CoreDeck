@@ -659,7 +659,31 @@ bool ApplicationController::importConcordProfileFromUi(const QString& instanceId
         emit operationCompleted(false, QStringLiteral("The selected file is empty or is not valid UTF-8 YAML text."));
         return false;
     }
-    instance->rawConfig = yaml;
+    QString normalizedYaml = yaml;
+    // CoreDeck owns the local listener ports. Convert a Clash mixed-port profile
+    // into distinct SOCKS/HTTP listeners and bind the management API to the
+    // already-reserved per-Instance loopback API port.
+    normalizedYaml.remove(QRegularExpression(QStringLiteral("(?m)^mixed-port\\s*:[^\\r\\n]*(?:\\r?\\n|$)")));
+    QString injectedKeys;
+    const auto setRootScalar = [&normalizedYaml, &injectedKeys](const QString& key, const QString& value) {
+        const QRegularExpression expression(
+            QStringLiteral("(?m)^%1\\s*:[^\\r\\n]*$").arg(QRegularExpression::escape(key)));
+        if (expression.match(normalizedYaml).hasMatch())
+            normalizedYaml.replace(expression, key + QStringLiteral(": ") + value);
+        else
+            injectedKeys += key + QStringLiteral(": ") + value + QLatin1Char('\\n');
+    };
+    setRootScalar(QStringLiteral("port"), QString::number(instance->httpPort));
+    setRootScalar(QStringLiteral("socks-port"), QString::number(instance->socksPort));
+    setRootScalar(QStringLiteral("external-controller"),
+                  QStringLiteral("127.0.0.1:%1").arg(instance->socksPort + 20000));
+    setRootScalar(QStringLiteral("bind-address"), QStringLiteral("127.0.0.1"));
+    if (!injectedKeys.isEmpty()) {
+        const qsizetype documentStart = normalizedYaml.startsWith(QStringLiteral("---"))
+            ? normalizedYaml.indexOf(QLatin1Char('\\n')) + 1 : 0;
+        normalizedYaml.insert(documentStart < 0 ? 0 : documentStart, injectedKeys);
+    }
+    instance->rawConfig = normalizedYaml;
     instance->profileId = {};
     instance->serverId = {};
     instance->chainServerIds.clear();
