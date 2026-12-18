@@ -42,8 +42,11 @@ ColumnLayout {
         ActionButton { text: "+ New Instance"; onClicked: App.newInstanceRequested() }
         ActionButton { text: "▶ Start All"; variant: "primary"; onClicked: App.toggleAllInstances(true) }
     }
-    RowLayout {
-        spacing: 12
+    GridLayout {
+        Layout.fillWidth: true
+        columns: view.width < 1050 ? 2 : 4
+        columnSpacing: 12
+        rowSpacing: 12
         Stat { label: "Running instances"; value: view.running + " of " + view.all.length; note: (view.all.length - view.running) + " stopped" }
         Stat { label: "Download"; value: view.last(App.downHistory) + " MB/s"; series: App.downHistory }
         Stat { label: "Upload"; value: view.last(App.upHistory) + " MB/s"; series: App.upHistory; tint: Theme.success }

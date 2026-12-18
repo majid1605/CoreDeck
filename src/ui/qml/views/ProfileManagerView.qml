@@ -74,7 +74,6 @@ ColumnLayout {
 
     Flow {
         Layout.fillWidth: true
-        width: parent.width
         spacing: 6
         Repeater {
             model: view.keys
@@ -146,7 +145,7 @@ ColumnLayout {
             title: "Profile actions"
             helpText: "Rename this profile, choose it for the active instance, configure inherited network defaults or delete it."
             Flow {
-                width: parent.width
+                Layout.fillWidth: true
                 spacing: 8
                 TextField { id: rename; width: Math.min(220, parent.width); text: view.prof ? view.prof.name : "" }
                 ActionButton { width: 100; text: "Rename"; onClicked: { coreDeck.renameProfileFromUi(view.pid, rename.text.trim()); App.revision++ } }
@@ -156,7 +155,7 @@ ColumnLayout {
             }
         }
         Flow {
-            width: parent.width
+            Layout.fillWidth: true
             spacing: 8
             Repeater {
                 model: ["★ Favorites", "Manual", "Subscriptions"]
@@ -164,7 +163,7 @@ ColumnLayout {
             }
         }
         Flow {
-            width: parent.width
+            Layout.fillWidth: true
             spacing: 8
             visible: view.tab !== 2
             ActionButton { text: "+ Add Server"; onClicked: { App.targetProfileId = view.pid; App.favoriteNext = view.tab === 0; App.newServerRequested() } }
@@ -193,14 +192,14 @@ ColumnLayout {
                 }
             }
             Flow {
-                width: parent.width
+                Layout.fillWidth: true
                 spacing: 8
                 TextField { id: newUrl; width: Math.min(300, parent.width); placeholderText: "New subscription URL" }
                 ActionButton { text: "+ Add Subscription"; onClicked: if (newUrl.text.trim()) { coreDeck.addSubscriptionFromUi(view.pid, "Subscription " + (view.subs.length + 1), newUrl.text.trim(), 360); newUrl.text = ""; App.revision++ } }
             }
         }
         Flow {
-            width: parent.width
+            Layout.fillWidth: true
             spacing: 8
             TextField { id: filter; width: Math.min(230, parent.width); placeholderText: "Filter name, IP, protocol…" }
             ComboBox { width: 165; model: ["Manual", "Best overall", "Lowest TCP", "Highest speed"]; currentIndex: view.sortMode; onActivated: view.sortMode = currentIndex }
