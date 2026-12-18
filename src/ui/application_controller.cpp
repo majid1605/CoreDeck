@@ -1344,7 +1344,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         *requestState = true;
         QTimer::singleShot(450, this, [network, serverId, saveResult, cleanup, cleanupState, speedTest, configuredUrl]() {
             if (*cleanupState) return;
-            QNetworkRequest request(QUrl(configuredUrl));
+            QNetworkRequest request{QUrl(configuredUrl)};
             request.setTransferTimeout(speedTest ? 20000 : 12000);
             request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
             auto* timer = new QElapsedTimer;
