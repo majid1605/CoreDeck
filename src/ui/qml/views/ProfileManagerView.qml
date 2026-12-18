@@ -126,7 +126,7 @@ ColumnLayout {
                 placeholderText: "[]"
                 background: Rectangle { color: Theme.bgConsole; border.color: Theme.border; radius: 6 }
             }
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
                 ActionButton { text: "Use application defaults"; onClicked: { dnsDefaultsArea.text = ""; routingDefaultsArea.text = "" } }
