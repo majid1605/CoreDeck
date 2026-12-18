@@ -73,7 +73,7 @@ ApplicationWindow {
     Component.onCompleted: {
         const savedPreset = String(fileReader.value("themePreset", ""))
         const savedPresetEntry = Theme.presets.find(preset => preset.id === savedPreset || preset.name === savedPreset)
-        Theme.accent = String(fileReader.value("themeAccent", "blue"))
+        Theme.accent = String(fileReader.value("themeAccent", "purple"))
         if (coreDeck.followSystem) {
             Theme.dark = !coreDeck.systemPrefersLight
             fileReader.setDarkTheme(Theme.dark)
