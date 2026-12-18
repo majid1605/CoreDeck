@@ -139,7 +139,7 @@ ColumnLayout {
                 Layout.preferredWidth: view.cardWidth
                 Layout.minimumWidth: 270
                 Layout.maximumWidth: 342
-                Layout.preferredHeight: 252
+                Layout.preferredHeight: 126
                 radius: 13
                 color: Qt.tint(Theme.bgSurface, Qt.rgba(accent.r, accent.g, accent.b, tor ? 0.30 : 0.10))
                 border.width: 1
@@ -159,9 +159,9 @@ ColumnLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 20
                     anchors.rightMargin: 14
-                    anchors.topMargin: 13
-                    anchors.bottomMargin: 12
-                    spacing: 3
+                    anchors.topMargin: 5
+                    anchors.bottomMargin: 5
+                    spacing: 1
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -175,7 +175,7 @@ ColumnLayout {
                         Text {
                             text: view.cardIcon(tile.modelData, tile.index)
                             color: tile.accent
-                            font.pixelSize: 25
+                            font.pixelSize: 20
                             font.bold: true
                         }
                         Item { Layout.fillWidth: true }
@@ -218,7 +218,7 @@ ColumnLayout {
                     Text {
                         text: tile.modelData.name
                         color: Theme.textMain
-                        font.pixelSize: 17
+                        font.pixelSize: 15
                         font.weight: Font.DemiBold
                         Layout.leftMargin: 34
                         Layout.fillWidth: true
