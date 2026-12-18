@@ -301,8 +301,10 @@ QtObject {
     function toggleInstance(id) {
         const instance = getInstanceById(id)
         if (instance.core === "Tor") {
-            if (!instance.enabled) createTorService()
-            else if (instance.running) stopTorService()
+            if (!instance.enabled) {
+                const createdId = coreDeck.createTorServiceFromUi()
+                if (createdId) { revision++; Qt.callLater(startTorService) }
+            } else if (instance.running) stopTorService()
             else startTorService()
             return
         }
@@ -513,7 +515,7 @@ QtObject {
         onTriggered: {
             const next = {}
             let up = 0, down = 0
-            for (const inst of app.instancesData) {
+            for (const inst of app.instancesData.concat([app.dashboardTorData])) {
                 const old = app.speeds[inst.id]
                 const u = old ? Math.max(0, inst.up - old.upTotal) / 1048576 : 0
                 const d = old ? Math.max(0, inst.down - old.downTotal) / 1048576 : 0
