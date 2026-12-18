@@ -146,6 +146,10 @@
       <translation>Язык</translation>
     </message>
     <message>
+      <source>System language</source>
+      <translation>Язык системы</translation>
+    </message>
+    <message>
       <source>English</source>
       <translation>Английский</translation>
     </message>

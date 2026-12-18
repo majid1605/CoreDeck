@@ -146,6 +146,10 @@
       <translation>语言</translation>
     </message>
     <message>
+      <source>System language</source>
+      <translation>系统语言</translation>
+    </message>
+    <message>
       <source>English</source>
       <translation>英语</translation>
     </message>

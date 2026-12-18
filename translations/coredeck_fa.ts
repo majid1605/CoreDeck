@@ -146,6 +146,10 @@
       <translation>زبان</translation>
     </message>
     <message>
+      <source>System language</source>
+      <translation>زبان سیستم</translation>
+    </message>
+    <message>
       <source>English</source>
       <translation>انگلیسی</translation>
     </message>
