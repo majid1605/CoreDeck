@@ -172,7 +172,7 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             height: 40
-            visible: coreDeck.toolbarVisible && App.activeView !== "dashboard"
+            visible: coreDeck.toolbarVisible
             color: Theme.bgMenuBar
             border.width: 1
             border.color: Theme.border
