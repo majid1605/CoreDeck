@@ -1,0 +1,407 @@
+#include "core/singbox_config_builder.h"
+#include "core/singbox_adapter.h"
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QJsonParseError>
+#include <QRegularExpression>
+#include <QStringList>
+namespace coredeck {
+namespace {
+QString stringValue(const QJsonObject& o,const QString& k,const QString& fallback={}) {
+    const auto v=o.value(k); return v.isString()?v.toString():fallback;
+}
+QJsonObject tlsSettings(const QJsonObject& s,const QString& host) {
+    QJsonObject tls{{QStringLiteral("enabled"),true}};
+    const QString sni=stringValue(s,QStringLiteral("sni"),host);
+    if(!sni.isEmpty()) tls.insert(QStringLiteral("server_name"),sni);
+    tls.insert(QStringLiteral("insecure"),
+        s.value(QStringLiteral("allowInsecure")).toBool(false) || s.value(QStringLiteral("insecure")).toBool(false));
+    const QString fp=stringValue(s,QStringLiteral("fp"));
+    if(!fp.isEmpty()) tls.insert(QStringLiteral("utls"),QJsonObject{{QStringLiteral("enabled"),true},{QStringLiteral("fingerprint"),fp}});
+    const QString alpn=stringValue(s,QStringLiteral("alpn"));
+    if(!alpn.isEmpty()) {
+        QJsonArray protocols;
+        for(const QString& item:alpn.split(QLatin1Char(','),Qt::SkipEmptyParts))
+            protocols.append(item.trimmed());
+        tls.insert(QStringLiteral("alpn"),protocols);
+    }
+    return tls;
+}
+QJsonObject transportSettings(const QJsonObject& s) {
+    const QString transport=stringValue(s,QStringLiteral("transport"),
+        stringValue(s,QStringLiteral("net"),QStringLiteral("tcp"))).toLower();
+    QJsonObject result;
+    if(transport==QStringLiteral("ws")) {
+        QJsonObject headers;
+        const QJsonDocument parsed=QJsonDocument::fromJson(stringValue(s,QStringLiteral("wsHeaders"),QStringLiteral("{}")).toUtf8());
+        if(parsed.isObject()) headers=parsed.object();
+        const QString host=stringValue(s,QStringLiteral("host"),stringValue(s,QStringLiteral("wsHost")));
+        if(!host.isEmpty()) headers.insert(QStringLiteral("Host"),host);
+        result={{QStringLiteral("type"),QStringLiteral("ws")},
+                {QStringLiteral("path"),stringValue(s,QStringLiteral("path"),stringValue(s,QStringLiteral("wsPath"),QStringLiteral("/")))}};
+        if(!headers.isEmpty()) result.insert(QStringLiteral("headers"),headers);
+    } else if(transport==QStringLiteral("grpc")) {
+        result={{QStringLiteral("type"),QStringLiteral("grpc")},
+                {QStringLiteral("service_name"),stringValue(s,QStringLiteral("service_name"),stringValue(s,QStringLiteral("grpcService")))}};
+    } else if(transport==QStringLiteral("httpupgrade")) {
+        result={{QStringLiteral("type"),QStringLiteral("httpupgrade")},
+                {QStringLiteral("path"),stringValue(s,QStringLiteral("path"),stringValue(s,QStringLiteral("h2Path"),QStringLiteral("/")))},
+                {QStringLiteral("host"),stringValue(s,QStringLiteral("host"),stringValue(s,QStringLiteral("h2Host")))}};
+    }
+    return result;
+}
+QStringList csvValues(const QString& value) {
+    QStringList values;
+    for(const auto& item:value.split(QRegularExpression(QStringLiteral("[,;\\r\\n]+")),Qt::SkipEmptyParts)){
+        const QString trimmed=item.trimmed();if(!trimmed.isEmpty())values.append(trimmed);
+    }
+    return values;
+}
+bool parseHysteria2PortRanges(const QString& input,QJsonArray* ports,QString* error) {
+    if(!ports||!error)return false;
+    const QStringList ranges=input.split(QLatin1Char(','),Qt::SkipEmptyParts);
+    const QRegularExpression rangeExpression(QStringLiteral("^\\s*(\\d{1,5})\\s*[-:]\\s*(\\d{1,5})\\s*$"));
+    const QRegularExpression singleExpression(QStringLiteral("^\\s*(\\d{1,5})\\s*$"));
+    for(const QString& raw:ranges){
+        const QString value=raw.trimmed();
+        auto match=rangeExpression.match(value);
+        int first=0,last=0;
+        if(match.hasMatch()){
+            bool firstOk=false,lastOk=false;
+            first=match.captured(1).toInt(&firstOk);last=match.captured(2).toInt(&lastOk);
+            if(!firstOk||!lastOk){*error=QStringLiteral("Hysteria2 port ranges must use valid numeric ports.");return false;}
+        }else{
+            match=singleExpression.match(value);
+            if(!match.hasMatch()){*error=QStringLiteral("Hysteria2 port hopping must use ports like 20000-30000 or 20000:30000, separated by commas.");return false;}
+            bool ok=false;first=match.captured(1).toInt(&ok);if(!ok){*error=QStringLiteral("Hysteria2 port ranges must use valid numeric ports.");return false;}last=first;
+        }
+        if(first<1||last>65535||first>last){*error=QStringLiteral("Hysteria2 port ranges must be ordered between 1 and 65535.");return false;}
+        ports->append(QStringLiteral("%1:%2").arg(first).arg(last));
+    }
+    if(ports->isEmpty()){*error=QStringLiteral("Hysteria2 port hopping range is empty.");return false;}
+    return true;
+}
+QJsonArray stringArray(const QStringList& values) {
+    QJsonArray array;for(const auto& value:values)array.append(value);return array;
+}
+QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,QString* error) {
+    const QString privateKey=stringValue(settings,QStringLiteral("privateKey"));
+    const QString peerPublicKey=stringValue(settings,QStringLiteral("peerPublicKey"),stringValue(settings,QStringLiteral("publicKey")));
+    const QStringList addresses=csvValues(stringValue(settings,QStringLiteral("localAddress")));
+    const QStringList allowedIps=csvValues(stringValue(settings,QStringLiteral("allowedIPs"),QStringLiteral("0.0.0.0/0, ::/0")));
+    const auto decodeKey=[](const QString& key){return QByteArray::fromBase64(key.toLatin1(),QByteArray::AbortOnBase64DecodingErrors);};
+    if(decodeKey(privateKey).size()!=32||decodeKey(peerPublicKey).size()!=32){
+        *error=QStringLiteral("WireGuard private and peer public keys must be valid Base64-encoded 32-byte keys.");return {};
+    }
+    if(addresses.isEmpty()||allowedIps.isEmpty()){
+        *error=QStringLiteral("WireGuard requires local interface addresses and peer allowed IP ranges.");return {};
+    }
+    const QString psk=stringValue(settings,QStringLiteral("preSharedKey"),stringValue(settings,QStringLiteral("presharedKey")));
+    if(!psk.isEmpty()&&decodeKey(psk).size()!=32){
+        *error=QStringLiteral("WireGuard pre-shared key must be empty or a valid Base64-encoded 32-byte key.");return {};
+    }
+    bool keepaliveOk=false;const int keepalive=stringValue(settings,QStringLiteral("keepalive"),QStringLiteral("25")).toInt(&keepaliveOk);
+    if(!keepaliveOk||keepalive<0||keepalive>65535){*error=QStringLiteral("WireGuard keepalive must be between 0 and 65535 seconds.");return {};}
+    bool mtuOk=false;const int mtu=stringValue(settings,QStringLiteral("mtu"),QStringLiteral("1408")).toInt(&mtuOk);
+    if(!mtuOk||mtu<576||mtu>9000){*error=QStringLiteral("WireGuard MTU must be between 576 and 9000.");return {};}
+    QJsonObject peer{{QStringLiteral("address"),server.address},{QStringLiteral("port"),static_cast<int>(server.port)},
+        {QStringLiteral("public_key"),peerPublicKey},{QStringLiteral("allowed_ips"),stringArray(allowedIps)},
+        {QStringLiteral("persistent_keepalive_interval"),keepalive}};
+    if(!psk.isEmpty())peer.insert(QStringLiteral("pre_shared_key"),psk);
+    QJsonObject endpoint{{QStringLiteral("type"),QStringLiteral("wireguard")},{QStringLiteral("tag"),QStringLiteral("wg-endpoint")},
+        {QStringLiteral("system"),false},{QStringLiteral("mtu"),mtu},{QStringLiteral("address"),stringArray(addresses)},
+        {QStringLiteral("private_key"),privateKey},{QStringLiteral("peers"),QJsonArray{peer}}};
+    const QString reserved=stringValue(settings,QStringLiteral("reserved"));
+    if(!reserved.isEmpty()){
+        const QStringList bytes=csvValues(reserved);
+        if(bytes.size()!=3){*error=QStringLiteral("WireGuard reserved must contain exactly three comma-separated bytes.");return {};}
+        QJsonArray values;for(const auto& byte:bytes){bool ok=false;const int value=byte.toInt(&ok);if(!ok||value<0||value>255){*error=QStringLiteral("WireGuard reserved values must be between 0 and 255.");return {};}values.append(value);}
+        peer.insert(QStringLiteral("reserved"),values);endpoint.insert(QStringLiteral("peers"),QJsonArray{peer});
+    }
+    return endpoint;
+}
+QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* error,const QString& tag) {
+    const QString protocol=server.protocol.toLower();
+    QJsonObject out{{QStringLiteral("tag"),tag},
+                    {QStringLiteral("server"),server.address},
+                    {QStringLiteral("server_port"),static_cast<int>(server.port)}};
+    if(protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")) {
+        const QString transport=stringValue(s,QStringLiteral("transport"),stringValue(s,QStringLiteral("net"),QStringLiteral("tcp"))).toLower();
+        if(transport==QStringLiteral("xhttp")){*error=QStringLiteral("XHTTP transport is currently supported by Xray only.");return {};}
+    }
+    if(protocol==QStringLiteral("vless")) {
+        const QString uuid=stringValue(s,QStringLiteral("uuid"),stringValue(s,QStringLiteral("user")));
+        if(QUuid::fromString(uuid).isNull()){*error=QStringLiteral("VLESS requires a valid UUID.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("vless"));
+        out.insert(QStringLiteral("uuid"),uuid);
+        const QString flow=stringValue(s,QStringLiteral("flow"));
+        if(!flow.isEmpty())out.insert(QStringLiteral("flow"),flow);
+        const QString security=stringValue(s,QStringLiteral("securityType"),stringValue(s,QStringLiteral("security"),QStringLiteral("tls")));
+        if(security==QStringLiteral("tls")||security==QStringLiteral("reality")) {
+            out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+            if(security==QStringLiteral("reality")) {
+                QJsonObject reality=out.value(QStringLiteral("tls")).toObject();
+                reality.insert(QStringLiteral("reality"),QJsonObject{
+                    {QStringLiteral("enabled"),true},
+                    {QStringLiteral("public_key"),stringValue(s,QStringLiteral("publicKey"),stringValue(s,QStringLiteral("pbk")))},
+                    {QStringLiteral("short_id"),stringValue(s,QStringLiteral("shortId"),stringValue(s,QStringLiteral("sid")))}
+                });
+                out.insert(QStringLiteral("tls"),reality);
+            }
+        }
+        const QJsonObject transport=transportSettings(s);
+        if(!transport.isEmpty())out.insert(QStringLiteral("transport"),transport);
+    } else if(protocol==QStringLiteral("vmess")) {
+        const QString uuid=stringValue(s,QStringLiteral("uuid"),stringValue(s,QStringLiteral("id")));
+        if(QUuid::fromString(uuid).isNull()){*error=QStringLiteral("VMess requires a valid UUID.");return {};}
+        bool aidOk=false;
+        const int alterId=stringValue(s,QStringLiteral("alterId"),stringValue(s,QStringLiteral("aid"),QStringLiteral("0"))).toInt(&aidOk);
+        if(!aidOk||alterId<0){*error=QStringLiteral("VMess alterId must be a non-negative integer.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("vmess"));
+        out.insert(QStringLiteral("uuid"),uuid);
+        out.insert(QStringLiteral("alter_id"),alterId);
+        out.insert(QStringLiteral("security"),stringValue(s,QStringLiteral("security"),QStringLiteral("auto")));
+        const QString security=stringValue(s,QStringLiteral("securityType"),QStringLiteral("tls"));
+        if(security==QStringLiteral("tls")||security==QStringLiteral("reality"))
+            out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+        const QJsonObject transport=transportSettings(s);
+        if(!transport.isEmpty())out.insert(QStringLiteral("transport"),transport);
+    } else if(protocol==QStringLiteral("trojan")) {
+        const QString password=stringValue(s,QStringLiteral("password"),stringValue(s,QStringLiteral("user")));
+        if(password.isEmpty()){*error=QStringLiteral("Trojan requires a password.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("trojan"));
+        out.insert(QStringLiteral("password"),password);
+        out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+        const QJsonObject transport=transportSettings(s);
+        if(!transport.isEmpty())out.insert(QStringLiteral("transport"),transport);
+    } else if(protocol==QStringLiteral("shadowsocks")) {
+        const QString method=stringValue(s,QStringLiteral("method"));
+        const QString password=stringValue(s,QStringLiteral("password"));
+        if(method.isEmpty()||password.isEmpty()){*error=QStringLiteral("Shadowsocks requires a method and password.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("shadowsocks"));
+        out.insert(QStringLiteral("method"),method);
+        out.insert(QStringLiteral("password"),password);
+    } else if(protocol==QStringLiteral("socks")||protocol==QStringLiteral("http")) {
+        out.insert(QStringLiteral("type"),protocol);
+        const QString username=stringValue(s,QStringLiteral("username"),stringValue(s,QStringLiteral("user")));
+        const QString password=stringValue(s,QStringLiteral("password"));
+        if(!username.isEmpty())out.insert(QStringLiteral("username"),username);
+        if(!password.isEmpty())out.insert(QStringLiteral("password"),password);
+        if(protocol==QStringLiteral("http")&&stringValue(s,QStringLiteral("securityType"))==QStringLiteral("tls"))
+            out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+    } else if(protocol==QStringLiteral("shadowtls")) {
+        bool versionOk=false;
+        const int version=stringValue(s,QStringLiteral("version"),QStringLiteral("3")).toInt(&versionOk);
+        if(!versionOk||version<1||version>3){*error=QStringLiteral("ShadowTLS version must be 1, 2, or 3.");return {};}
+        if(version>1&&stringValue(s,QStringLiteral("password")).isEmpty()){
+            *error=QStringLiteral("ShadowTLS versions 2 and 3 require a password.");return {};
+        }
+        out.insert(QStringLiteral("type"),QStringLiteral("shadowtls"));
+        out.insert(QStringLiteral("version"),version);
+        if(version>1)out.insert(QStringLiteral("password"),stringValue(s,QStringLiteral("password")));
+        out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+    } else if(protocol==QStringLiteral("ssh")) {
+        const QString username=stringValue(s,QStringLiteral("username"),QStringLiteral("root"));
+        const QString password=stringValue(s,QStringLiteral("password"));
+        const QString privateKey=stringValue(s,QStringLiteral("privateKey"));
+        if(password.isEmpty()&&privateKey.isEmpty()){
+            *error=QStringLiteral("SSH requires a password or private key.");return {};
+        }
+        out.insert(QStringLiteral("type"),QStringLiteral("ssh"));
+        out.insert(QStringLiteral("user"),username);
+        if(!password.isEmpty())out.insert(QStringLiteral("password"),password);
+        if(!privateKey.isEmpty())out.insert(QStringLiteral("private_key"),privateKey);
+        const QString passphrase=stringValue(s,QStringLiteral("passphrase"));
+        if(!passphrase.isEmpty())out.insert(QStringLiteral("private_key_passphrase"),passphrase);
+    } else if(protocol==QStringLiteral("hysteria2")) {
+        const QString password=stringValue(s,QStringLiteral("password"));
+        if(password.isEmpty()){*error=QStringLiteral("Hysteria2 requires a password/authentication token.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("hysteria2"));
+        out.insert(QStringLiteral("password"),password);
+        out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+        const QString portHoppingRange=stringValue(s,QStringLiteral("portHoppingRange")).trimmed();
+        if(!portHoppingRange.isEmpty()){
+            QJsonArray serverPorts;
+            if(!parseHysteria2PortRanges(portHoppingRange,&serverPorts,error))return {};
+            out.remove(QStringLiteral("server_port"));
+            out.insert(QStringLiteral("server_ports"),serverPorts);
+            const QString hopInterval=stringValue(s,QStringLiteral("hopInterval"),QStringLiteral("30s")).trimmed();
+            const QRegularExpression durationExpression(QStringLiteral("^[1-9]\\d*(ms|s|m|h)$"));
+            if(!durationExpression.match(hopInterval).hasMatch()){
+                *error=QStringLiteral("Hysteria2 hop interval must be a positive duration such as 30s or 1m.");return {};
+            }
+            out.insert(QStringLiteral("hop_interval"),hopInterval);
+        }
+        const QString obfsType=stringValue(s,QStringLiteral("obfsType"));
+        if(!obfsType.isEmpty()) out.insert(QStringLiteral("obfs"),QJsonObject{{QStringLiteral("type"),obfsType},{QStringLiteral("password"),stringValue(s,QStringLiteral("obfsPassword"))}});
+        bool ok=false;const int up=stringValue(s,QStringLiteral("upMbps")).toInt(&ok);if(ok&&up>0)out.insert(QStringLiteral("up_mbps"),up);
+        const int down=stringValue(s,QStringLiteral("downMbps")).toInt(&ok);if(ok&&down>0)out.insert(QStringLiteral("down_mbps"),down);
+    } else if(protocol==QStringLiteral("tuic")) {
+        const QString uuid=stringValue(s,QStringLiteral("uuid"));
+        const QString password=stringValue(s,QStringLiteral("password"));
+        if(QUuid::fromString(uuid).isNull()||password.isEmpty()){*error=QStringLiteral("TUIC requires a valid UUID and password.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("tuic"));
+        out.insert(QStringLiteral("uuid"),uuid);out.insert(QStringLiteral("password"),password);
+        out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+        out.insert(QStringLiteral("congestion_control"),stringValue(s,QStringLiteral("congestionControl"),QStringLiteral("bbr")));
+        out.insert(QStringLiteral("udp_relay_mode"),stringValue(s,QStringLiteral("udpRelayMode"),QStringLiteral("native")));
+        out.insert(QStringLiteral("zero_rtt_handshake"),s.value(QStringLiteral("zeroRtt")).toBool(false));
+    } else if(protocol==QStringLiteral("anytls")) {
+        const QString password=stringValue(s,QStringLiteral("password"));
+        if(password.isEmpty()){*error=QStringLiteral("AnyTLS requires a password.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("anytls"));out.insert(QStringLiteral("password"),password);
+        out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+        out.insert(QStringLiteral("idle_session_check_interval"),stringValue(s,QStringLiteral("idleCheck"),QStringLiteral("30s")));
+        out.insert(QStringLiteral("idle_session_timeout"),stringValue(s,QStringLiteral("idleTimeout"),QStringLiteral("30s")));
+        bool ok=false;const int minIdle=stringValue(s,QStringLiteral("minIdle")).toInt(&ok);if(ok&&minIdle>=0)out.insert(QStringLiteral("min_idle_session"),minIdle);
+    } else if(protocol==QStringLiteral("naive")) {
+        const QString username=stringValue(s,QStringLiteral("username"));
+        const QString password=stringValue(s,QStringLiteral("password"));
+        if(username.isEmpty()||password.isEmpty()){*error=QStringLiteral("NaiveProxy requires a username and password.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("naive"));out.insert(QStringLiteral("username"),username);out.insert(QStringLiteral("password"),password);
+        out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
+        out.insert(QStringLiteral("quic"),s.value(QStringLiteral("quic")).toBool(false));
+        const QString headers=stringValue(s,QStringLiteral("extraHeaders"));
+        if(!headers.isEmpty()) {
+            QJsonObject extra;
+            const auto lines=headers.split(QLatin1Char('\n'),Qt::SkipEmptyParts);
+            for(const auto& line:lines){const int sep=line.indexOf(QLatin1Char(':'));if(sep>0)extra.insert(line.left(sep).trimmed(),line.mid(sep+1).trimmed());}
+            if(!extra.isEmpty())out.insert(QStringLiteral("extra_headers"),extra);
+        }
+    } else if(protocol==QStringLiteral("ssh")) {
+        const QString user=stringValue(s,QStringLiteral("user")),password=stringValue(s,QStringLiteral("password")),key=stringValue(s,QStringLiteral("privateKeyPath"));
+        if(user.isEmpty()||(password.isEmpty()&&key.isEmpty())){*error=QStringLiteral("SSH requires a user and a password or private key file.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("ssh"));out.insert(QStringLiteral("user"),user);
+        if(!password.isEmpty())out.insert(QStringLiteral("password"),password);
+        if(!key.isEmpty())out.insert(QStringLiteral("private_key_path"),key);
+    } else if(protocol==QStringLiteral("shadowtls")) {
+        // Shadowsocks carried by a ShadowTLS v3 outbound, added next to this one by build().
+        if(stringValue(s,QStringLiteral("password")).isEmpty()||stringValue(s,QStringLiteral("ssPassword")).isEmpty()){*error=QStringLiteral("ShadowTLS requires its password and the Shadowsocks password.");return {};}
+        out.insert(QStringLiteral("type"),QStringLiteral("shadowsocks"));
+        out.insert(QStringLiteral("method"),stringValue(s,QStringLiteral("ssMethod"),QStringLiteral("2022-blake3-aes-128-gcm")));
+        out.insert(QStringLiteral("password"),stringValue(s,QStringLiteral("ssPassword")));
+        out.insert(QStringLiteral("detour"),tag+QStringLiteral("-stls"));
+    } else if(protocol==QStringLiteral("wireguard")) {
+        *error=QStringLiteral("WireGuard uses sing-box's Endpoint API (not a normal outbound). Endpoint routing support is being added separately; this profile is saved but cannot be started yet.");
+        return {};
+    } else {
+        *error=QStringLiteral("Protocol '%1' is not yet available through the sing-box adapter.").arg(protocol);
+        return {};
+    }
+    return out;
+}
+}
+SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,const Server& server,const QString& apiSecret) const {
+    return build(instance,QList<Server>{server},apiSecret);
+}
+SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,const QList<Server>& chain,const QString& apiSecret) const {
+    if(!instance.hasValidIdentity())return {false,{},QStringLiteral("Instance identity is invalid.")};
+    if(instance.socksPort==0||instance.socksPort>45535||instance.httpPort==0||instance.socksPort==instance.httpPort)
+        return {false,{},QStringLiteral("Instance local SOCKS/HTTP ports are invalid.")};
+    if(chain.isEmpty())return {false,{},QStringLiteral("At least one server is required.")};
+    const bool isWireGuard=chain.size()==1&&chain.first().protocol.compare(QStringLiteral("wireguard"),Qt::CaseInsensitive)==0;
+    QJsonArray endpoints;
+    if(isWireGuard){
+        const auto& server=chain.first();
+        if(server.address.trimmed().isEmpty()||server.port==0)return {false,{},QStringLiteral("WireGuard peer endpoint address and port are required.")};
+        QJsonParseError parseError;const auto parsed=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!parsed.isObject())return {false,{},QStringLiteral("WireGuard settings must be valid JSON.")};
+        QString error;const auto endpoint=wireGuardEndpoint(server,parsed.object(),&error);
+        if(!error.isEmpty())return {false,{},error};
+        endpoints.append(endpoint);
+    }
+    QJsonArray outbounds;
+    for(qsizetype i=0;i<chain.size()&&!isWireGuard;++i){
+        const auto& server=chain.at(i);
+        if(server.address.trimmed().isEmpty()||server.port==0)
+            return {false,{},QStringLiteral("Chain node %1 has an invalid address or port.").arg(i+1)};
+        QJsonParseError parseError;const auto parsed=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!parsed.isObject())
+            return {false,{},QStringLiteral("Chain node %1 has invalid settings JSON.").arg(i+1)};
+        const QString tag=i==chain.size()-1?QStringLiteral("proxy"):QStringLiteral("chain-%1").arg(i);
+        QString error;QJsonObject outbound=proxyOutbound(server,parsed.object(),&error,tag);
+        if(!error.isEmpty())return {false,{},QStringLiteral("Chain node %1: %2").arg(i+1).arg(error)};
+        // The current node is the exit hop; it dials through the previous entry hop.
+        if(server.protocol.compare(QStringLiteral("shadowtls"),Qt::CaseInsensitive)==0){
+            QJsonObject tls{{QStringLiteral("enabled"),true},{QStringLiteral("server_name"),stringValue(parsed.object(),QStringLiteral("sni"),server.address)},
+                {QStringLiteral("utls"),QJsonObject{{QStringLiteral("enabled"),true},{QStringLiteral("fingerprint"),QStringLiteral("chrome")}}}};
+            QJsonObject stls{{QStringLiteral("type"),QStringLiteral("shadowtls")},{QStringLiteral("tag"),tag+QStringLiteral("-stls")},{QStringLiteral("server"),server.address},
+                {QStringLiteral("server_port"),static_cast<int>(server.port)},{QStringLiteral("version"),3},{QStringLiteral("password"),stringValue(parsed.object(),QStringLiteral("password"))},{QStringLiteral("tls"),tls}};
+            if(i>0)stls.insert(QStringLiteral("detour"),QStringLiteral("chain-%1").arg(i-1));
+            outbounds.append(stls);
+        }else if(i>0)outbound.insert(QStringLiteral("detour"),QStringLiteral("chain-%1").arg(i-1));
+        outbounds.append(outbound);
+    }
+    QJsonArray inbounds{
+        QJsonObject{{QStringLiteral("type"),QStringLiteral("socks")},{QStringLiteral("tag"),QStringLiteral("socks-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.socksPort}},
+        QJsonObject{{QStringLiteral("type"),QStringLiteral("http")},{QStringLiteral("tag"),QStringLiteral("http-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.httpPort}}
+    };
+    const QJsonObject options=QJsonDocument::fromJson(instance.optionsJson.toUtf8()).object();
+    const bool tun=options.value(QStringLiteral("tun")).toBool(false);
+    for(qsizetype i=0;i<inbounds.size();++i){
+        QJsonObject inbound=inbounds.at(i).toObject();
+        inbound.insert(QStringLiteral("listen"),options.value(QStringLiteral("listen")).toString(QStringLiteral("127.0.0.1")));
+        const QString user=options.value(QStringLiteral("user")).toString();
+        if(!user.isEmpty())inbound.insert(QStringLiteral("users"),QJsonArray{QJsonObject{{QStringLiteral("username"),user},{QStringLiteral("password"),options.value(QStringLiteral("pass")).toString()}}});
+        inbounds.replace(i,inbound);
+    }
+    if(tun)inbounds.append(QJsonObject{{QStringLiteral("type"),QStringLiteral("tun")},{QStringLiteral("tag"),QStringLiteral("tun-in")},
+        {QStringLiteral("address"),QJsonArray{QStringLiteral("172.19.0.1/30")}},{QStringLiteral("auto_route"),true},{QStringLiteral("strict_route"),true}});
+    outbounds.append(QJsonObject{{QStringLiteral("type"),QStringLiteral("direct")},{QStringLiteral("tag"),QStringLiteral("direct")}});
+    QJsonArray routeRules;
+    for (const auto& value : QJsonDocument::fromJson(instance.routingRulesJson.toUtf8()).array()) {
+        const QJsonObject rule = value.toObject();
+        QJsonArray exact, suffix, keyword, cidr;
+        for (const auto& d : rule.value(QStringLiteral("domain")).toArray()) {
+            const QString s = d.toString();
+            if (s.startsWith(QStringLiteral("geosite:"))) return {false, {}, QStringLiteral("geosite: rules are supported with Xray only.")};
+            if (s.startsWith(QStringLiteral("domain:"))) suffix.append(s.mid(7));
+            else if (s.startsWith(QStringLiteral("full:"))) exact.append(s.mid(5));
+            else keyword.append(s);
+        }
+        for (const auto& ip : rule.value(QStringLiteral("ip")).toArray()) {
+            if (ip.toString().startsWith(QStringLiteral("geoip:"))) return {false, {}, QStringLiteral("geoip: rules are supported with Xray only.")};
+            cidr.append(ip.toString());
+        }
+        QJsonObject out;
+        if (!exact.isEmpty()) out.insert(QStringLiteral("domain"), exact);
+        if (!suffix.isEmpty()) out.insert(QStringLiteral("domain_suffix"), suffix);
+        if (!keyword.isEmpty()) out.insert(QStringLiteral("domain_keyword"), keyword);
+        if (!cidr.isEmpty()) out.insert(QStringLiteral("ip_cidr"), cidr);
+        const QString port = rule.value(QStringLiteral("port")).toVariant().toString();
+        if (port.toInt() > 0) out.insert(QStringLiteral("port"), port.toInt());
+        const QString network = rule.value(QStringLiteral("network")).toString();
+        if (network == QStringLiteral("udp") || network == QStringLiteral("tcp")) out.insert(QStringLiteral("network"), network);
+        if (out.isEmpty()) continue;
+        const QString target = rule.value(QStringLiteral("outboundTag")).toString();
+        if (target == QStringLiteral("block")) out.insert(QStringLiteral("action"), QStringLiteral("reject"));
+        else out.insert(QStringLiteral("outbound"), target);
+        routeRules.append(out);
+    }
+    if (tun) {
+        routeRules.prepend(QJsonObject{{QStringLiteral("protocol"), QStringLiteral("dns")}, {QStringLiteral("action"), QStringLiteral("hijack-dns")}});
+        routeRules.prepend(QJsonObject{{QStringLiteral("action"), QStringLiteral("sniff")}});
+    }
+    QJsonObject config{
+        {QStringLiteral("log"),QJsonObject{{QStringLiteral("level"),instance.logLevel==LogLevel::Debug?QStringLiteral("debug"):instance.logLevel==LogLevel::Info?QStringLiteral("info"):instance.logLevel==LogLevel::Error?QStringLiteral("error"):QStringLiteral("warn")}}},
+        {QStringLiteral("inbounds"),inbounds},
+        {QStringLiteral("outbounds"),outbounds},
+        {QStringLiteral("route"),QJsonObject{{QStringLiteral("final"),isWireGuard?QStringLiteral("wg-endpoint"):QStringLiteral("proxy")},{QStringLiteral("auto_detect_interface"),true},{QStringLiteral("rules"),routeRules}}},
+        {QStringLiteral("experimental"),QJsonObject{{QStringLiteral("clash_api"),QJsonObject{
+            {QStringLiteral("external_controller"),QStringLiteral("127.0.0.1:%1").arg(static_cast<int>(instance.socksPort)+20000)},
+            {QStringLiteral("secret"),apiSecret}
+        }}}}
+    };
+    if(tun){
+        config.insert(QStringLiteral("dns"),QJsonObject{{QStringLiteral("servers"),QJsonArray{QJsonObject{{QStringLiteral("type"),QStringLiteral("local")},{QStringLiteral("tag"),QStringLiteral("local")}}}}});
+        QJsonObject route=config.value(QStringLiteral("route")).toObject();
+        route.insert(QStringLiteral("default_domain_resolver"),QStringLiteral("local"));
+        config.insert(QStringLiteral("route"),route);
+    }
+    if(isWireGuard)config.insert(QStringLiteral("endpoints"),endpoints);
+    const auto document=QJsonDocument(config);
+    const auto validation=SingBoxAdapter().validateConfig(document.toJson(QJsonDocument::Compact));
+    if(!validation.valid)return {false,{},validation.error};
+    return {true,document,{}};
+}
+} // namespace coredeck

@@ -1,0 +1,174 @@
+#include "infrastructure/database_backup_service.h"
+#include "infrastructure/database_connection.h"
+
+#include <QFile>
+#include <QFileInfo>
+#include <QDir>
+#include <QSqlQuery>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace coredeck;
+
+class DatabaseBackupServiceTests final : public QObject {
+    Q_OBJECT
+
+private slots:
+    void createsConsistentSnapshotFromOpenDatabase()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString sourcePath = directory.filePath(QStringLiteral("source.sqlite"));
+        const QString backupPath = directory.filePath(QStringLiteral("backup.sqlite"));
+
+        DatabaseConnection source(sourcePath);
+        QVERIFY2(source.isOpen(), qPrintable(source.lastError()));
+        QSqlQuery query(source.database());
+        QVERIFY(query.exec(QStringLiteral("CREATE TABLE sample(id INTEGER PRIMARY KEY, value TEXT NOT NULL)")));
+        QVERIFY(query.exec(QStringLiteral("INSERT INTO sample(value) VALUES('persisted')")));
+
+        QString error;
+        QVERIFY2(DatabaseBackupService::createSnapshot(source.database(), backupPath, &error),
+                 qPrintable(error));
+        QVERIFY2(DatabaseBackupService::verifySnapshot(backupPath, &error), qPrintable(error));
+
+        const QString connectionName = QStringLiteral("backup-test-reader");
+        {
+            QSqlDatabase backup = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+            backup.setDatabaseName(backupPath);
+            QVERIFY(backup.open());
+            QSqlQuery read(backup);
+            QVERIFY(read.exec(QStringLiteral("SELECT value FROM sample")));
+            QVERIFY(read.next());
+            QCOMPARE(read.value(0).toString(), QStringLiteral("persisted"));
+            backup.close();
+        }
+        QSqlDatabase::removeDatabase(connectionName);
+    }
+
+    void refusesToOverwriteExistingDestination()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        DatabaseConnection source(directory.filePath(QStringLiteral("source.sqlite")));
+        QVERIFY2(source.isOpen(), qPrintable(source.lastError()));
+        const QString destination = directory.filePath(QStringLiteral("existing.sqlite"));
+        QFile existing(destination);
+        QVERIFY(existing.open(QIODevice::WriteOnly));
+        existing.write("keep");
+        existing.close();
+
+        QString error;
+        QVERIFY(!DatabaseBackupService::createSnapshot(source.database(), destination, &error));
+        QVERIFY(error.contains(QStringLiteral("already exists")));
+        QVERIFY(existing.open(QIODevice::ReadOnly));
+        QCOMPARE(existing.readAll(), QByteArray("keep"));
+    }
+
+    void backsUpAndRestoresApplicationFilesAndSettings()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString dataDirectory = directory.filePath(QStringLiteral("data"));
+        const QString instanceDirectory = QDir(dataDirectory).filePath(QStringLiteral("instances/instance-1"));
+        const QString logDirectory = QDir(dataDirectory).filePath(QStringLiteral("logs"));
+        QVERIFY(QDir().mkpath(instanceDirectory));
+        QVERIFY(QDir().mkpath(logDirectory));
+
+        const auto writeText = [](const QString& path, const QByteArray& value) {
+            QFile file(path);
+            if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+                return false;
+            return file.write(value) == value.size();
+        };
+        const QString configPath = QDir(instanceDirectory).filePath(QStringLiteral("config.json"));
+        const QString logPath = QDir(logDirectory).filePath(QStringLiteral("app.log"));
+        const QString settingsPath = directory.filePath(QStringLiteral("settings.ini"));
+        const QString backupPath = directory.filePath(QStringLiteral("bundle.sqlite"));
+        QVERIFY(writeText(configPath, QByteArrayLiteral("{\"version\":1}")));
+        QVERIFY(writeText(logPath, QByteArrayLiteral("before backup")));
+        QVERIFY(writeText(settingsPath, QByteArrayLiteral("[ui]\ntheme=dark")));
+
+        QString error;
+        QVERIFY2(DatabaseBackupService::createCompanionFiles(backupPath, dataDirectory, settingsPath, &error),
+                 qPrintable(error));
+        QVERIFY(writeText(configPath, QByteArrayLiteral("{\"version\":2}")));
+        QVERIFY(writeText(logPath, QByteArrayLiteral("changed after backup")));
+        QVERIFY(writeText(settingsPath, QByteArrayLiteral("[ui]\ntheme=light")));
+        QVERIFY(writeText(QDir(instanceDirectory).filePath(QStringLiteral("new-file")), QByteArrayLiteral("remove me")));
+
+        QVERIFY2(DatabaseBackupService::restoreCompanionFiles(backupPath, dataDirectory, settingsPath, &error),
+                 qPrintable(error));
+        QFile config(configPath);
+        QVERIFY(config.open(QIODevice::ReadOnly));
+        QCOMPARE(config.readAll(), QByteArrayLiteral("{\"version\":1}"));
+        QFile log(logPath);
+        QVERIFY(log.open(QIODevice::ReadOnly));
+        QCOMPARE(log.readAll(), QByteArrayLiteral("before backup"));
+        QFile settings(settingsPath);
+        QVERIFY(settings.open(QIODevice::ReadOnly));
+        QCOMPARE(settings.readAll(), QByteArrayLiteral("[ui]\ntheme=dark"));
+        QVERIFY(!QFileInfo::exists(QDir(instanceDirectory).filePath(QStringLiteral("new-file"))));
+    }
+
+    void rejectsUnknownOrTraversalCompanionEntriesWithoutTouchingCurrentData()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString dataDirectory = directory.filePath(QStringLiteral("data"));
+        const QString currentFilePath = QDir(dataDirectory).filePath(QStringLiteral("instances/current/config.json"));
+        QVERIFY(QDir().mkpath(QFileInfo(currentFilePath).absolutePath()));
+        QFile currentFile(currentFilePath);
+        QVERIFY(currentFile.open(QIODevice::WriteOnly));
+        const QByteArray currentContents = QByteArrayLiteral("keep-current");
+        QCOMPARE(currentFile.write(currentContents), qint64(currentContents.size()));
+        currentFile.close();
+
+        const QString backupPath = directory.filePath(QStringLiteral("untrusted.sqlite"));
+        const QString companionPath = backupPath + QStringLiteral(".files");
+        QVERIFY(QDir().mkpath(companionPath));
+        QFile manifest(QDir(companionPath).filePath(QStringLiteral("manifest.json")));
+        QVERIFY(manifest.open(QIODevice::WriteOnly));
+        const QByteArray manifestBytes = QByteArrayLiteral(
+            "{\"format\":\"CoreDeckBackupCompanions\",\"version\":1,"
+            "\"files\":[\"../../outside\"]}");
+        QCOMPARE(manifest.write(manifestBytes), qint64(manifestBytes.size()));
+        manifest.close();
+
+        QString error;
+        QVERIFY(!DatabaseBackupService::restoreCompanionFiles(
+            backupPath, dataDirectory, directory.filePath(QStringLiteral("settings.ini")), &error));
+        QVERIFY(error.contains(QStringLiteral("unknown or duplicate")));
+        QVERIFY(currentFile.open(QIODevice::ReadOnly));
+        QCOMPARE(currentFile.readAll(), QByteArrayLiteral("keep-current"));
+    }
+
+    void acceptsLegacyDatabaseOnlyBackup()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QString error;
+        QVERIFY2(DatabaseBackupService::restoreCompanionFiles(
+                     directory.filePath(QStringLiteral("legacy.sqlite")),
+                     directory.path(), directory.filePath(QStringLiteral("settings.ini")), &error),
+                 qPrintable(error));
+    }
+
+    void rejectsCorruptSnapshot()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString corruptPath = directory.filePath(QStringLiteral("corrupt.sqlite"));
+        QFile corrupt(corruptPath);
+        QVERIFY(corrupt.open(QIODevice::WriteOnly));
+        corrupt.write("not a sqlite database");
+        corrupt.close();
+
+        QString error;
+        QVERIFY(!DatabaseBackupService::verifySnapshot(corruptPath, &error));
+        QVERIFY(!error.isEmpty());
+    }
+};
+
+QTEST_GUILESS_MAIN(DatabaseBackupServiceTests)
+#include "test_database_backup_service.moc"
