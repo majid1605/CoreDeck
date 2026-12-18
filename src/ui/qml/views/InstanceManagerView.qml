@@ -316,6 +316,109 @@ ColumnLayout {
             }
         }
         Card {
+            title: "Traffic Obfuscation / Anti-DPI"
+            helpText: "Fragment TLS handshakes or early TCP writes to alter traffic framing. DPI is a network inspection technique, not a core toggle. Settings apply only to this instance."
+            Switch {
+                text: "Enable traffic fragmentation"
+                checked: view.o("fragmentEnabled", false)
+                onToggled: view.put("fragmentEnabled", checked)
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.textMuted
+                text: view.coreName === "Xray"
+                    ? "Xray uses FinalMask TCP fragmentation. Requires an Xray build with FinalMask support."
+                    : "sing-box uses TLS fragmentation (1.12+). It affects TLS-enabled outbound connections only."
+            }
+            RowLayout {
+                visible: view.o("fragmentEnabled", false) && view.coreName === "Xray"
+                Layout.fillWidth: true
+                Label { text: "Packets"; color: Theme.textMuted }
+                ComboBox {
+                    Layout.fillWidth: true
+                    model: ["tlshello", "1-3"]
+                    currentIndex: model.indexOf(view.o("fragmentPackets", "tlshello"))
+                    onActivated: view.put("fragmentPackets", currentText)
+                }
+            }
+            GridLayout {
+                visible: view.o("fragmentEnabled", false) && view.coreName === "Xray"
+                Layout.fillWidth: true
+                columns: view.width < 720 ? 1 : 2
+                Label { text: "Fragment lengths (bytes)"; color: Theme.textMuted }
+                TextField {
+                    Layout.fillWidth: true
+                    text: view.o("fragmentLengths", "3-5,6-8,10-20")
+                    placeholderText: "3-5,6-8,10-20"
+                    onTextEdited: view.put("fragmentLengths", text)
+                }
+                Label { text: "Delays (ms)"; color: Theme.textMuted }
+                TextField {
+                    Layout.fillWidth: true
+                    text: view.o("fragmentDelays", "10-20")
+                    placeholderText: "10-20"
+                    onTextEdited: view.put("fragmentDelays", text)
+                }
+                Label { text: "Maximum splits"; color: Theme.textMuted }
+                TextField {
+                    Layout.fillWidth: true
+                    text: view.o("fragmentMaxSplit", "3-6")
+                    placeholderText: "3-6"
+                    onTextEdited: view.put("fragmentMaxSplit", text)
+                }
+            }
+            RowLayout {
+                visible: view.o("fragmentEnabled", false) && view.coreName === "sing-box"
+                Layout.fillWidth: true
+                Label { text: "TLS fragment mode"; color: Theme.textMuted }
+                ComboBox {
+                    Layout.fillWidth: true
+                    model: ["record", "segment", "disorder"]
+                    currentIndex: model.indexOf(view.o("fragmentMode", "record"))
+                    onActivated: view.put("fragmentMode", currentText)
+                }
+            }
+            RowLayout {
+                visible: view.o("fragmentEnabled", false) && view.coreName === "sing-box" && view.o("fragmentMode", "record") === "segment"
+                Layout.fillWidth: true
+                Label { text: "Fallback delay"; color: Theme.textMuted }
+                TextField {
+                    Layout.fillWidth: true
+                    text: view.o("fragmentFallbackDelay", "500ms")
+                    placeholderText: "500ms"
+                    onTextEdited: view.put("fragmentFallbackDelay", text)
+                }
+            }
+            RowLayout {
+                visible: view.o("fragmentEnabled", false)
+                Layout.fillWidth: true
+                ActionButton {
+                    text: "Conservative preset"
+                    onClicked: {
+                        view.put("fragmentPackets", "tlshello")
+                        view.put("fragmentLengths", "3-5,6-8,10-20")
+                        view.put("fragmentDelays", "10-20")
+                        view.put("fragmentMaxSplit", "3-6")
+                        view.put("fragmentMode", "record")
+                        view.put("fragmentFallbackDelay", "500ms")
+                    }
+                }
+                ActionButton {
+                    text: "Reset parameters"
+                    onClicked: {
+                        view.put("fragmentPackets", "tlshello")
+                        view.put("fragmentLengths", "3-5,6-8,10-20")
+                        view.put("fragmentDelays", "10-20")
+                        view.put("fragmentMaxSplit", "3-6")
+                        view.put("fragmentMode", "record")
+                        view.put("fragmentFallbackDelay", "500ms")
+                    }
+                }
+            }
+        }
+
+        Card {
             title: "Inbound, mux and system"
             helpText: "Configure inbound listener behavior, authentication, UDP, sniffing, multiplexing and system proxy integration."
                         Label { text: "Listen address (0.0.0.0 shares with the LAN)" }
