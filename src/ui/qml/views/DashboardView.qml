@@ -137,7 +137,8 @@ ColumnLayout {
                 readonly property color accent: view.cardColor(modelData, index)
                 Layout.fillWidth: true
                 Layout.preferredWidth: view.cardWidth
-                Layout.minimumWidth: 0
+                Layout.minimumWidth: 270
+                Layout.maximumWidth: 342
                 Layout.preferredHeight: 252
                 radius: 13
                 color: Qt.tint(Theme.bgSurface, Qt.rgba(accent.r, accent.g, accent.b, tor ? 0.30 : 0.10))
