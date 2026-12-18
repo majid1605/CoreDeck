@@ -2381,7 +2381,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     QStringList arguments;
     if (instance.coreType == CoreType::Concord) {
         executablePath = getManagedCorePath(3);
-        if (!QFileInfo(executablePath).isFile() || !QFileInfo(executablePath).isExecutable()) {
+        if (!isCoreInstalled(3)) {
             emit operationCompleted(false, QStringLiteral("Concord executable not found. Install the official Linux/Windows binary and select it in Core Manager."));
             return;
         }
