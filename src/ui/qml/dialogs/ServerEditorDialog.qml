@@ -138,7 +138,7 @@ Popup {
             }
         }
         Text { id: error; color: Theme.danger }
-        ColumnLayout {
+        RowLayout {
             ActionButton { visible: !dlg.isNew; text: "TCP Test"; onClicked: App.testServer(dlg.profileId, dlg.serverId, "tcp") }
             ActionButton { visible: !dlg.isNew; text: "Real Test"; onClicked: App.testServer(dlg.profileId, dlg.serverId, "real") }
             Item { Layout.fillWidth: true }
