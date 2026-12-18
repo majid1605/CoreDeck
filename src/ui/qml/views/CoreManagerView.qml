@@ -86,7 +86,7 @@ ColumnLayout {
                     Layout.preferredWidth: 90
                 }
                 ActionButton { visible: modelData.type !== 3; text: "Install / Update"; variant: "primary"; onClicked: coreDeck.installCoreFromUi(modelData.type) }
-                ActionButton { visible: modelData.type === 3; text: "Official releases"; onClicked: Qt.openUrlExternally(modelData.releaseUrl) }
+                ActionButton { text: modelData.type === 3 ? "Official releases" : "Manual download"; onClicked: Qt.openUrlExternally(modelData.releaseUrl) }
                 ActionButton { text: "Choose"; onClicked: { view.pick = modelData.type; binaryPicker.open() } }
                 ActionButton { text: "Use managed"; onClicked: coreDeck.clearCustomCorePathFromUi(modelData.type) }
             }
