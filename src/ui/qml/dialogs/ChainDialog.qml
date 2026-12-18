@@ -99,7 +99,7 @@ Popup {
                         implicitHeight: 54
                         radius: 8
                         color: Theme.bgElevated
-                        RowLayout {
+                        ColumnLayout {
                             anchors.fill: parent; anchors.margins: 10; spacing: 10
                             Text { text: (hop.index + 1) + (hop.index === dlg.hops.length - 1 ? "  exit" : "  hop"); color: Theme.textDim; Layout.preferredWidth: 60 }
                             ColumnLayout {
@@ -165,7 +165,7 @@ Popup {
             }
         }
         Text { id: status; color: Theme.danger; visible: text !== "" }
-        RowLayout {
+        ColumnLayout {
             ActionButton { text: "TCP Test (members)"; onClicked: dlg.test("tcp") }
             ActionButton { text: "Real Test"; onClicked: dlg.test("real") }
             ActionButton { text: "Speed Test"; onClicked: dlg.test("speed") }
