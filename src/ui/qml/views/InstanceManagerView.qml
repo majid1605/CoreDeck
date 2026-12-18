@@ -92,9 +92,9 @@ ColumnLayout {
         spacing: 6
         Repeater {
             model: App.instancesData
-            delegate: RowLayout {
+            delegate: ColumnLayout {
                 required property var modelData
-                spacing: 3
+                spacing: 6
                 ActionButton {
                     text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
                     variant: App.activeInstanceId === modelData.id ? "primary" : "secondary"
