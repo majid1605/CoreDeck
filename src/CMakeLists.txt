@@ -137,7 +137,6 @@ set_source_files_properties(ui/qml/components/ActionButton.qml PROPERTIES QT_RES
 set_source_files_properties(ui/qml/components/CoreBadge.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/components/CoreBadge.qml)
 set_source_files_properties(ui/qml/components/ServerTableCard.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/components/ServerTableCard.qml)
 set_source_files_properties(ui/qml/components/StatusDot.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/components/StatusDot.qml)
-set_source_files_properties(ui/qml/dialogs/AboutDialog.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/dialogs/AboutDialog.qml)
 set_source_files_properties(ui/qml/dialogs/InfoDialog.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/dialogs/InfoDialog.qml)
 set_source_files_properties(ui/qml/dialogs/NewInstanceDialog.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/dialogs/NewInstanceDialog.qml)
 set_source_files_properties(ui/qml/dialogs/NewProfileDialog.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/dialogs/NewProfileDialog.qml)
@@ -194,7 +193,6 @@ qt_add_qml_module(coredeck
         ui/qml/components/CoreBadge.qml
         ui/qml/components/ServerTableCard.qml
         ui/qml/components/StatusDot.qml
-        ui/qml/dialogs/AboutDialog.qml
         ui/qml/dialogs/ConfirmDialog.qml
         ui/qml/dialogs/InfoDialog.qml
         ui/qml/dialogs/NewInstanceDialog.qml
