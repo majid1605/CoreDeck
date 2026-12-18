@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QRegularExpression>
 
 namespace coredeck {
 namespace {
@@ -309,13 +310,13 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         }
         if(i==chain.size()-1)outbounds.prepend(outbound);else outbounds.append(outbound);
     }
+    const QJsonObject options=QJsonDocument::fromJson(instance.optionsJson.toUtf8()).object();
     QString fragmentError;
     if (!addXrayFragment(&outbounds, options, &fragmentError)) return {false, {}, fragmentError};
     outbounds.append(QJsonObject{{QStringLiteral("tag"),QStringLiteral("direct")},
         {QStringLiteral("protocol"),QStringLiteral("freedom")},{QStringLiteral("settings"),QJsonObject{}}});
     outbounds.append(QJsonObject{{QStringLiteral("tag"),QStringLiteral("block")},
         {QStringLiteral("protocol"),QStringLiteral("blackhole")},{QStringLiteral("settings"),QJsonObject{}}});
-    const QJsonObject options=QJsonDocument::fromJson(instance.optionsJson.toUtf8()).object();
     const QString listen=options.value(QStringLiteral("listen")).toString(QStringLiteral("127.0.0.1"));
     const QString user=options.value(QStringLiteral("user")).toString();
     const bool sniff=options.value(QStringLiteral("sniffing")).toBool(true);
