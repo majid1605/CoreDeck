@@ -171,14 +171,8 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
             visible: view.tab !== 2
-            ActionButton { text: "+ Add Server"; onClicked: { App.targetProfileId = view.pid; App.favoriteNext = view.tab === 0; App.newServerRequested() } }
-            ActionButton { text: "+ Chain"; onClicked: App.chainEditRequested(view.pid, "") }
-            ActionButton { visible: view.tab === 1; text: "⋯"; width: 38; tooltip: qsTr("Import options"); onClicked: importMenu.open() }
-            Menu {
-                id: importMenu
-                MenuItem { text: qsTr("From Clipboard"); onTriggered: App.clipboardRequested(view.pid) }
-                MenuItem { text: qsTr("From File"); onTriggered: App.fileRequested(view.pid) }
-            }
+            ActionButton { text: qsTr("Add Server"); variant: "primary"; onClicked: { App.targetProfileId = view.pid; App.favoriteNext = view.tab === 0; App.newServerRequested() } }
+            ActionButton { text: qsTr("Create Chain"); onClicked: App.chainEditRequested(view.pid, "") }
         }
         Card {
             visible: view.tab === 2
@@ -221,14 +215,18 @@ ColumnLayout {
                 }
             }
             Text { text: App.progress; color: Theme.warning }
-            ActionButton { width: 95; text: "Ping All"; variant: "success"; onClicked: coreDeck.testAllServerLatenciesFromUi(view.pid) }
-            ActionButton { width: 90; text: "Real All"; onClicked: coreDeck.testAllServerTunnelsFromUi(view.pid) }
-            ActionButton { width: 85; text: "■ Stop"; variant: "danger"; enabled: App.progress !== ""; onClicked: coreDeck.cancelTestsFromUi() }
-            ActionButton { text: "⋯"; width: 38; tooltip: qsTr("More server tools"); onClicked: serverToolsMenu.open() }
+            ActionButton { text: "⋯"; width: 38; tooltip: qsTr("More profile and server actions"); onClicked: profileToolsMenu.open() }
             Menu {
-                id: serverToolsMenu
-                MenuItem { text: qsTr("Remove Duplicates"); onTriggered: App.confirmRequested("Duplicates", "Remove duplicate servers?", () => coreDeck.removeDuplicateServersFromUi(view.pid)) }
-                MenuItem { text: qsTr("Remove Failed"); onTriggered: App.confirmRequested("Failed servers", "Remove only the servers whose test failed? Untested servers are kept.", () => coreDeck.removeTestedInvalidServersFromUi(view.pid)) }
+                id: profileToolsMenu
+                MenuItem { text: qsTr("Import from Clipboard"); enabled: view.tab === 1; onTriggered: App.clipboardRequested(view.pid) }
+                MenuItem { text: qsTr("Import from File"); enabled: view.tab === 1; onTriggered: App.fileRequested(view.pid) }
+                MenuSeparator {}
+                MenuItem { text: qsTr("Ping All"); enabled: view.tab !== 2 && App.progress === ""; onTriggered: coreDeck.testAllServerLatenciesFromUi(view.pid) }
+                MenuItem { text: qsTr("Real Test All"); enabled: view.tab !== 2 && App.progress === ""; onTriggered: coreDeck.testAllServerTunnelsFromUi(view.pid) }
+                MenuItem { text: qsTr("Stop Tests"); enabled: App.progress !== ""; onTriggered: coreDeck.cancelTestsFromUi() }
+                MenuSeparator {}
+                MenuItem { text: qsTr("Remove Duplicates"); enabled: view.tab !== 2; onTriggered: App.confirmRequested("Duplicates", "Remove duplicate servers?", () => coreDeck.removeDuplicateServersFromUi(view.pid)) }
+                MenuItem { text: qsTr("Remove Failed"); enabled: view.tab !== 2; onTriggered: App.confirmRequested("Failed servers", "Remove only the servers whose test failed? Untested servers are kept.", () => coreDeck.removeTestedInvalidServersFromUi(view.pid)) }
             }
         }
         ServerTableCard {

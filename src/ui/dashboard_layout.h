@@ -4,24 +4,26 @@
 
 namespace coredeck::dashboard {
 
-inline constexpr int cardHeight = 280;
-inline constexpr int minimumCardWidth = 300;
-inline constexpr int maximumCardWidth = 380;
-inline constexpr int gridSpacing = 12;
-inline constexpr int maximumColumns = 4;
+inline constexpr int cardHeight = 292;
+inline constexpr int minimumCardWidth = 240;
+inline constexpr int gridSpacing = 16;
+inline constexpr int compactGridSpacing = 12;
+
+inline int spacingForWidth(int width) noexcept {
+    return width < 600 ? compactGridSpacing : gridSpacing;
+}
 
 inline int columnsForWidth(int width) noexcept {
-    constexpr int horizontalMargins = 8;
-    const int usableWidth = qMax(1, width - horizontalMargins);
-    return qBound(1, (usableWidth + gridSpacing) / (minimumCardWidth + gridSpacing), maximumColumns);
+    const int safeWidth = qMax(1, width);
+    const int spacing = spacingForWidth(safeWidth);
+    return qMax(1, (safeWidth + spacing) / (minimumCardWidth + spacing));
 }
 
 inline int cardWidthForViewport(int viewportWidth, int columns) noexcept {
-    constexpr int horizontalMargins = 8;
     const int safeColumns = qMax(1, columns);
-    const int available = qMax(minimumCardWidth,
-        qMax(1, viewportWidth) - gridSpacing * (safeColumns - 1) - horizontalMargins);
-    return qBound(minimumCardWidth, available / safeColumns, maximumCardWidth);
+    const int spacing = spacingForWidth(viewportWidth);
+    const int available = qMax(1, viewportWidth) - spacing * (safeColumns - 1);
+    return qMax(1, available / safeColumns);
 }
 
 inline int rowForIndex(int index, int columns) noexcept {

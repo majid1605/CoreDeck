@@ -12,16 +12,80 @@ ColumnLayout {
     property string searchText: ""
     readonly property var all: App.instancesData.concat([App.dashboardTorData])
     readonly property int running: all.filter(i => i.running).length
-    function last(a) { return a.length ? a[a.length - 1].toFixed(2) : "0.00" }
-    function total(k) { return (all.reduce((s, i) => s + i[k], 0) / 1073741824).toFixed(2) }
+    readonly property int gridGap: grid.width < 600 ? 12 : 16
+    readonly property int gridColumns: Math.max(1, Math.floor((grid.width + gridGap) / (240 + gridGap)))
+    readonly property int cardWidth: Math.floor((grid.width - gridGap * (gridColumns - 1)) / gridColumns)
+
+    function last(a) { return a.length ? Number(a[a.length - 1]).toFixed(2) : "0.00" }
+    function total(k) { return (all.reduce((s, i) => s + Number(i[k] || 0), 0) / 1073741824).toFixed(2) }
     function matchesSearch(inst) {
         if (!searchText) return true
         const s = searchText.toLowerCase()
-        return inst.name.toLowerCase().includes(s) ||
-               inst.core.toLowerCase().includes(s) ||
-               (inst.profileName || "").toLowerCase().includes(s) ||
-               (inst.serverName || "").toLowerCase().includes(s)
+        return String(inst.name).toLowerCase().includes(s) ||
+               String(inst.core).toLowerCase().includes(s) ||
+               String(inst.profileName || "").toLowerCase().includes(s) ||
+               String(inst.serverName || "").toLowerCase().includes(s)
     }
+    function readIds(key) {
+        const raw = String(fileReader.value(key, "") || "")
+        return raw ? raw.split("|").filter(value => value.length > 0) : []
+    }
+    function writeIds(key, ids) {
+        fileReader.setValue(key, ids.join("|"))
+        App.revision++
+    }
+    function pinnedIds() { return readIds("dashboardPinnedInstanceIds") }
+    function orderedIds() { return readIds("dashboardInstanceOrder") }
+    function isPinned(id) { return pinnedIds().indexOf(String(id)) >= 0 }
+    function ordered(items) {
+        const pins = pinnedIds()
+        const ids = orderedIds()
+        const indexOf = id => {
+            const index = ids.indexOf(String(id))
+            if (index >= 0) return index
+            const sourceIndex = items.findIndex(item => String(item.id) === String(id))
+            return 1000000 + Math.max(0, sourceIndex)
+        }
+        return items.slice().sort((a, b) => {
+            const aTor = String(a.core).toLowerCase() === "tor"
+            const bTor = String(b.core).toLowerCase() === "tor"
+            if (aTor !== bTor) return aTor ? -1 : 1
+            if (aTor) return 0
+            const ap = pins.indexOf(String(a.id)) >= 0
+            const bp = pins.indexOf(String(b.id)) >= 0
+            if (ap !== bp) return ap ? -1 : 1
+            const order = indexOf(a.id) - indexOf(b.id)
+            return order || String(a.name).localeCompare(String(b.name))
+        })
+    }
+    function togglePin(id) {
+        const next = pinnedIds()
+        const index = next.indexOf(String(id))
+        if (index >= 0) next.splice(index, 1)
+        else next.push(String(id))
+        writeIds("dashboardPinnedInstanceIds", next)
+    }
+    function reorderCards(sourceId, targetId) {
+        if (!sourceId || !targetId || sourceId === targetId) return
+        const source = all.find(item => String(item.id) === String(sourceId))
+        const target = all.find(item => String(item.id) === String(targetId))
+        if (!source || !target || source.core === "Tor" || target.core === "Tor") return
+        if (isPinned(sourceId) !== isPinned(targetId)) return
+        const ids = ordered(all).filter(item => item.core !== "Tor").map(item => String(item.id))
+        const from = ids.indexOf(String(sourceId))
+        const to = ids.indexOf(String(targetId))
+        if (from < 0 || to < 0) return
+        ids.splice(to, 0, ids.splice(from, 1)[0])
+        writeIds("dashboardInstanceOrder", ids)
+    }
+    readonly property var visibleCards: {
+        const filtered = all.filter(i => {
+            const filterMatch = filter === "all" || i.running === (filter === "running")
+            return filterMatch && matchesSearch(i)
+        })
+        return ordered(filtered)
+    }
+
     ColorDialog {
         id: dashboardColorDialog
         title: qsTr("Instance color")
@@ -39,124 +103,249 @@ ColumnLayout {
     }
 
     RowLayout {
+        Layout.fillWidth: true
         ColumnLayout {
             Layout.fillWidth: true
-            Text { text: "Dashboard"; color: Theme.textMain; font.pixelSize: 22; font.bold: true }
-            Text { text: view.all.length + " instances · " + view.running + " running"; color: Theme.textMuted }
+            spacing: 2
+            Text { text: qsTr("Dashboard"); color: Theme.textMain; font.pixelSize: 22; font.bold: true }
+            Text { text: view.all.length + " " + qsTr("instances") + " · " + view.running + " " + qsTr("running"); color: Theme.textMuted }
         }
         TextField {
             id: dashboardSearch
             Layout.preferredWidth: 200
-            placeholderText: "Search instances (Ctrl+F)..."
+            Layout.minimumWidth: 120
+            placeholderText: qsTr("Search instances (Ctrl+F)...")
             text: view.searchText
             onTextEdited: view.searchText = text
             background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
             color: Theme.textMain
             placeholderTextColor: Theme.textDim
         }
-        ActionButton { text: "■ Stop All"; onClicked: App.toggleAllInstances(false) }
-        ActionButton { text: "+ New Instance"; onClicked: App.newInstanceRequested() }
-        ActionButton { text: "▶ Start All"; variant: "primary"; onClicked: App.toggleAllInstances(true) }
+        ActionButton { text: qsTr("Stop All"); onClicked: App.toggleAllInstances(false) }
+        ActionButton { text: qsTr("New Instance"); variant: "primary"; onClicked: App.newInstanceRequested() }
+        ActionButton { text: qsTr("Start All"); variant: "primary"; onClicked: App.toggleAllInstances(true) }
     }
     GridLayout {
         Layout.fillWidth: true
         columns: view.width < 1050 ? 2 : 4
         columnSpacing: 12
         rowSpacing: 12
-        Stat { label: "Running instances"; value: view.running + " of " + view.all.length; note: (view.all.length - view.running) + " stopped" }
-        Stat { label: "Download"; value: view.last(App.downHistory) + " MB/s"; series: App.downHistory }
-        Stat { label: "Upload"; value: view.last(App.upHistory) + " MB/s"; series: App.upHistory; tint: Theme.success }
-        Stat { label: "Transferred total"; value: (Number(view.total("down")) + Number(view.total("up"))).toFixed(2) + " GB"; note: "↓ " + view.total("down") + "  ↑ " + view.total("up") }
+        Stat { label: qsTr("Running instances"); value: view.running + " of " + view.all.length; note: (view.all.length - view.running) + " stopped" }
+        Stat { label: qsTr("Download"); value: view.last(App.downHistory) + " MB/s"; series: App.downHistory }
+        Stat { label: qsTr("Upload"); value: view.last(App.upHistory) + " MB/s"; series: App.upHistory; tint: Theme.success }
+        Stat { label: qsTr("Transferred total"); value: (Number(view.total("down")) + Number(view.total("up"))).toFixed(2) + " GB"; note: "↓ " + view.total("down") + "  ↑ " + view.total("up") }
     }
-    RowLayout {
+    Flow {
+        Layout.fillWidth: true
+        spacing: 6
         Repeater {
             model: ["all", "running", "stopped"]
-            delegate: ActionButton { required property string modelData; text: modelData; variant: view.filter === modelData ? "primary" : "secondary"; onClicked: view.filter = modelData }
+            delegate: ActionButton {
+                required property string modelData
+                text: qsTr(modelData)
+                variant: view.filter === modelData ? "primary" : "secondary"
+                onClicked: view.filter = modelData
+            }
         }
     }
+
     GridLayout {
         id: grid
         Layout.fillWidth: true
-        columns: Math.max(1, Math.min(4, Math.floor((grid.width + columnSpacing) / 270)))
-        columnSpacing: 12
-        rowSpacing: 12
+        columns: view.gridColumns
+        columnSpacing: view.gridGap
+        rowSpacing: view.gridGap
+
         Repeater {
-            model: view.visible ? view.all.filter(i => {
-                const filterMatch = view.filter === "all" || i.running === (view.filter === "running")
-                const searchMatch = view.matchesSearch(i)
-                return filterMatch && searchMatch
-            }) : []
+            model: view.visible ? view.visibleCards : []
             delegate: Card {
                 id: card
                 required property var modelData
                 readonly property var prof: App.profilesData[modelData.profileId]
                 readonly property var srv: prof ? prof.servers.find(s => s.id === modelData.activeServerId) : undefined
                 readonly property var spd: App.speeds[modelData.id] || ({ up: 0, down: 0 })
-                Layout.alignment: Qt.AlignTop
+                readonly property color dashboardColor: card.modelData.dashboardColor && card.modelData.dashboardColor.length > 0 ? Qt.color(card.modelData.dashboardColor) : Theme.border
+                readonly property bool torCard: String(card.modelData.core).toLowerCase() === "tor"
                 Layout.fillWidth: true
-                Layout.minimumWidth: 238
-                Layout.preferredWidth: 258
-                Layout.maximumWidth: 300
-                readonly property color dashboardColor: card.modelData.dashboardColor.length > 0 ? Qt.color(card.modelData.dashboardColor) : Theme.border
-                surfaceColor: card.modelData.dashboardColor.length > 0 ? Qt.tint(Theme.bgSurface, Qt.rgba(dashboardColor.r, dashboardColor.g, dashboardColor.b, 0.50)) : Theme.bgSurface
-                borderColor: card.modelData.dashboardColor.length > 0 ? dashboardColor : Theme.border
+                Layout.minimumWidth: view.cardWidth
+                Layout.preferredWidth: view.cardWidth
+                Layout.maximumWidth: view.cardWidth
+                Layout.minimumHeight: 292
+                Layout.preferredHeight: 292
+                Layout.maximumHeight: 292
+                surfaceColor: card.modelData.dashboardColor && card.modelData.dashboardColor.length > 0
+                    ? Qt.tint(Theme.bgSurface, Qt.rgba(dashboardColor.r, dashboardColor.g, dashboardColor.b, 0.13))
+                    : Theme.bgSurface
+                borderColor: card.modelData.dashboardColor && card.modelData.dashboardColor.length > 0
+                    ? Qt.tint(Theme.border, Qt.rgba(dashboardColor.r, dashboardColor.g, dashboardColor.b, 0.45))
+                    : Theme.border
+
+                DropArea {
+                    anchors.fill: parent
+                    keys: ["coredeck-instance-card"]
+                    onDropped: function(drop) {
+                        if (drop.source && drop.source.instanceId)
+                            view.reorderCards(drop.source.instanceId, card.modelData.id)
+                    }
+                }
+
                 RowLayout {
-                    Text { text: (card.modelData.running ? "● " : "○ ") + card.modelData.name; color: card.modelData.dashboardColor.length > 0 ? card.dashboardColor : (card.modelData.running ? Theme.success : Theme.textMain); font.bold: true; font.pixelSize: 15; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Layout.fillWidth: true
+                    spacing: 5
+                    Item {
+                        width: 20
+                        height: 26
+                        Text { anchors.centerIn: parent; text: "⠿"; color: Theme.textDim; font.pixelSize: 18 }
+                        id: dragHandleItem
+                        Drag.active: dragHandle.pressed
+                        Drag.dragType: Drag.Automatic
+                        property string instanceId: card.modelData.id
+                        Drag.keys: ["coredeck-instance-card"]
+                        Drag.hotSpot.x: width / 2
+                        Drag.hotSpot.y: height / 2
+                        MouseArea {
+                            id: dragHandle
+                            anchors.fill: parent
+                            cursorShape: Qt.SizeAllCursor
+                            onPressed: card.grabToImage(function(result) { dragHandleItem.Drag.imageSource = result.url })
+                        }
+                    }
+                    Text {
+                        text: (card.modelData.running ? "● " : "○ ") + card.modelData.name
+                        color: card.modelData.dashboardColor && card.modelData.dashboardColor.length > 0 ? card.dashboardColor : (card.modelData.running ? Theme.success : Theme.textMain)
+                        font.bold: true
+                        font.pixelSize: 14
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                    }
                     CoreBadge { coreName: card.modelData.core }
-                    ActionButton { text: "●"; width: 28; tooltip: qsTr("Choose card color"); onClicked: view.editCardColor(card.modelData) }
-                    ActionButton { text: "⚙"; visible: card.modelData.core !== "Tor"; onClicked: App.instanceSettingsRequested(card.modelData.id) }
-                    ActionButton { text: "⚙"; visible: card.modelData.core === "Tor"; tooltip: qsTr("Tor settings"); onClicked: App.activeView = "tor" }
+                    ActionButton {
+                        text: view.isPinned(card.modelData.id) ? "★" : "☆"
+                        width: 28
+                        tooltip: view.isPinned(card.modelData.id) ? qsTr("Unpin instance") : qsTr("Pin instance")
+                        enabled: !card.torCard
+                        onClicked: view.togglePin(card.modelData.id)
+                    }
+                    ActionButton {
+                        text: "⋯"
+                        width: 30
+                        tooltip: qsTr("More actions")
+                        onClicked: cardMenu.open()
+                    }
+                    Menu {
+                        id: cardMenu
+                        MenuItem { text: qsTr("Choose color"); onTriggered: view.editCardColor(card.modelData) }
+                        MenuItem {
+                            text: qsTr("Instance settings")
+                            visible: !card.torCard
+                            onTriggered: App.instanceSettingsRequested(card.modelData.id)
+                        }
+                        MenuItem {
+                            text: qsTr("Tor settings")
+                            visible: card.torCard
+                            onTriggered: App.activeView = "tor"
+                        }
+                        MenuItem {
+                            text: qsTr("Restart")
+                            visible: !card.torCard
+                            onTriggered: App.restartInstance(card.modelData.id)
+                        }
+                    }
                 }
-                Text { visible: card.modelData.core !== "Tor"; text: "Server: " + (card.srv ? card.srv.name + "  " + card.srv.proto : "none"); color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
-                Text { visible: card.modelData.core !== "Tor"; text: card.srv ? card.srv.addr : "—"; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
-                Text { visible: card.modelData.core !== "Tor"; text: "Ping: " + (card.srv && card.srv.ping >= 0 ? card.srv.ping + " ms" : "—") + "   Test: " + (card.srv ? card.srv.status : "—"); color: Theme.textMuted }
+
                 Text {
-                    visible: card.modelData.core === "Tor"
-                    text: !card.modelData.enabled ? "Not configured" :
-                        (!card.modelData.running ? "Stopped" :
-                        (card.modelData.torBootstrapped ? "Connected · Bootstrap 100%" : "Tor bootstrap · " + card.modelData.torBootstrapPercent + "%"))
+                    visible: !card.torCard
+                    text: qsTr("Server: ") + (card.srv ? card.srv.name + " · " + card.srv.proto : qsTr("none"))
+                    color: Theme.textMain
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                Text {
+                    visible: !card.torCard
+                    text: card.srv ? card.srv.addr : "—"
+                    color: Theme.textMuted
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                Text {
+                    visible: !card.torCard
+                    text: qsTr("Ping: ") + (card.srv && card.srv.ping >= 0 ? card.srv.ping + " ms" : "—") + " · " + (card.srv ? card.srv.status : "—")
+                    color: Theme.textMuted
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                Text {
+                    visible: card.torCard
+                    text: !card.modelData.enabled ? qsTr("Not configured") :
+                        (!card.modelData.running ? qsTr("Stopped") :
+                        (card.modelData.torBootstrapped ? qsTr("Connected · Bootstrap 100%") : qsTr("Tor bootstrap · ") + card.modelData.torBootstrapPercent + "%"))
                     color: !card.modelData.enabled ? Theme.textMuted : (card.modelData.torBootstrapped ? Theme.success : Theme.warning)
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
                 Text {
-                    text: card.modelData.core === "Tor"
+                    text: card.torCard
                         ? ("SOCKS " + (card.modelData.enabled ? card.modelData.socksPort : "—") + " · Tor")
-                        : ("SOCKS " + card.modelData.socksPort + " · HTTP " + card.modelData.httpPort + " · " + (card.prof ? card.prof.name : "no profile"))
+                        : ("SOCKS " + card.modelData.socksPort + " · HTTP " + card.modelData.httpPort + " · " + (card.prof ? card.prof.name : qsTr("no profile")))
                     color: Theme.textDim
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                 }
                 Text {
-                    visible: card.modelData.core === "Tor"
+                    visible: card.torCard
                     text: (App.torServiceData.id && App.exitInfo[App.torServiceData.id] && App.exitInfo[App.torServiceData.id].v4)
-                        ? "Exit IP: " + App.exitInfo[App.torServiceData.id].v4 + " · " + (App.exitInfo[App.torServiceData.id].country || App.exitInfo[App.torServiceData.id].code || "Unknown country")
-                        : "Exit IP: not checked"
+                        ? "Exit IP: " + App.exitInfo[App.torServiceData.id].v4 + " · " + (App.exitInfo[App.torServiceData.id].country || App.exitInfo[App.torServiceData.id].code || qsTr("Unknown country"))
+                        : qsTr("Exit IP: not checked")
                     color: Theme.textMuted
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                 }
-                ActionButton { visible: card.modelData.core === "Tor"; text: "Check exit"; enabled: card.modelData.running && card.modelData.torBootstrapped && App.torServiceData.id.length > 0; onClicked: App.checkExit(App.torServiceData.id) }
-                Text { text: "↓ " + card.spd.down.toFixed(2) + " MB/s   ↑ " + card.spd.up.toFixed(2) + " MB/s"; color: Theme.textMain; font.family: "monospace" }
+                Text {
+                    text: "↓ " + Number(card.spd.down).toFixed(2) + " MB/s   ↑ " + Number(card.spd.up).toFixed(2) + " MB/s"
+                    color: Theme.textMain
+                    font.family: "monospace"
+                    font.pixelSize: 11
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                Item { Layout.fillHeight: true; Layout.minimumHeight: 4 }
                 RowLayout {
-                    ActionButton { text: card.modelData.running ? "■ Stop" : "▶ Start"; onClicked: App.toggleInstance(card.modelData.id) }
-                    ActionButton { visible: card.modelData.core !== "Tor"; text: "↻"; onClicked: App.restartInstance(card.modelData.id) }
-                    Item { Layout.fillWidth: true }
-                    Text { visible: card.modelData.core !== "Tor"; text: "Auto start · " + (card.modelData.autoStart ? "On" : "Off"); color: Theme.textDim }
-                    Text { visible: card.modelData.core === "Tor"; text: card.modelData.enabled ? "Tor service" : "Always available · not configured"; color: Theme.textDim }
+                    Layout.fillWidth: true
+                    spacing: 6
+                    ActionButton {
+                        Layout.fillWidth: true
+                        text: card.modelData.running ? qsTr("Stop") : qsTr("Start")
+                        onClicked: App.toggleInstance(card.modelData.id)
+                    }
+                    ActionButton {
+                        visible: card.torCard
+                        Layout.fillWidth: true
+                        text: qsTr("Check exit")
+                        enabled: card.modelData.running && card.modelData.torBootstrapped && App.torServiceData.id.length > 0
+                        onClicked: App.checkExit(App.torServiceData.id)
+                    }
+                    Text {
+                        visible: !card.torCard
+                        text: card.modelData.autoStart ? qsTr("Auto start") : ""
+                        color: Theme.textDim
+                        font.pixelSize: 10
+                        verticalAlignment: Text.AlignVCenter
+                    }
                 }
             }
         }
-    Card {
-        visible: view.all.length === 0
-        Layout.fillWidth: true
-        Layout.columnSpan: grid.columns
-        title: "No instances yet"
-        Text {
-            text: "Create an independent Instance to start routing traffic. You can assign a Profile and server now or configure them later."
-            color: Theme.textMuted
-            wrapMode: Text.Wrap
+        Card {
+            visible: view.all.length === 0
             Layout.fillWidth: true
+            Layout.columnSpan: grid.columns
+            title: qsTr("No instances yet")
+            Text {
+                text: qsTr("Create an independent Instance to start routing traffic. You can assign a Profile and server now or configure them later.")
+                color: Theme.textMuted
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+            ActionButton { text: qsTr("Create first Instance"); variant: "primary"; onClicked: App.newInstanceRequested() }
         }
-        ActionButton { text: "+ Create first Instance"; variant: "primary"; onClicked: App.newInstanceRequested() }
-    }
     }
 }
