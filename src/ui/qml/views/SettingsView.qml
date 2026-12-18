@@ -235,7 +235,7 @@ ColumnLayout {
             Theme.accent = String(draft.themeAccent || "purple")
             fileReader.setValue("themeAccent", Theme.accent)
             fileReader.setDarkTheme(Theme.dark)
-        } else if (categoryId === "ui" && draft.themePreset) {
+        } else if (categoryId === "ui") {
             const selectedPreset = Theme.presets.find(preset => preset.id === String(draft.themePreset) || preset.name === String(draft.themePreset))
             if (!selectedPreset) {
                 validationError = "Select a valid theme preset."
