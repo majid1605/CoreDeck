@@ -247,11 +247,54 @@ ColumnLayout {
         }
     }
 
+    // Theme preview is driven by the same singleton used by every page and control.
+    Rectangle {
+        visible: view.activeCategory === "ui"
+        Layout.fillWidth: true
+        Layout.preferredHeight: 76
+        radius: 10
+        color: Theme.bgElevated
+        border.color: Theme.border
+        RowLayout {
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 12
+            Rectangle {
+                width: 42; height: 42; radius: 10
+                color: {
+                    const p = Theme.presets.find(x => x.id === String(view.draft.themePreset || ""))
+                    return p ? Theme.accents[p.accent].primary : Theme.primary
+                }
+                Text { anchors.centerIn: parent; text: "Aa"; color: "#ffffff"; font.bold: true; font.pixelSize: 17 }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 3
+                Text {
+                    text: {
+                        const p = Theme.presets.find(x => x.id === String(view.draft.themePreset || ""))
+                        return p ? p.name : qsTr("Custom appearance")
+                    }
+                    color: Theme.textMain
+                    font.bold: true
+                }
+                Text {
+                    text: view.draft.followSystem === "1" ? qsTr("Preview follows the system appearance") : qsTr("Save this section to apply the selected appearance")
+                    color: Theme.textMuted
+                    font.pixelSize: 11
+                }
+            }
+            Rectangle { width: 20; height: 20; radius: 10; color: Theme.bgCanvas; border.color: Theme.border }
+            Rectangle { width: 20; height: 20; radius: 6; color: Theme.bgSurface; border.color: Theme.border }
+            Rectangle { width: 20; height: 20; radius: 6; color: Theme.primary }
+        }
+    }
+
     // Settings content
     Card {
         visible: view.activeCategory !== "data"
-        title: "Settings"
-        helpText: "Edit the options in the selected category. Save this section to apply only these settings."
+        title: qsTr("Settings")
+        helpText: qsTr("Edit the options in the selected category. Save this section to apply only these settings.")
         Layout.fillWidth: true
         ColumnLayout {
             Layout.fillWidth: true
