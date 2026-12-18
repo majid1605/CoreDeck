@@ -16,19 +16,6 @@ Rectangle {
     }
     function selected(key) { return App.activeView === key || (key === "profiles" && App.activeView === "config") }
 
-    ActionButton {
-        visible: root.collapsed
-        z: 20
-        anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: 12
-        width: 40
-        height: 40
-        text: "›"
-        tooltip: qsTr("Expand sidebar")
-        onClicked: App.sidebarCollapsed = false
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.leftMargin: root.collapsed ? 7 : 16
@@ -36,6 +23,15 @@ Rectangle {
         anchors.topMargin: 17
         anchors.bottomMargin: 14
         spacing: 10
+
+        ActionButton {
+            visible: root.collapsed
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            text: "›"
+            tooltip: qsTr("Expand sidebar")
+            onClicked: App.sidebarCollapsed = false
+        }
 
         RowLayout {
             Layout.fillWidth: true
