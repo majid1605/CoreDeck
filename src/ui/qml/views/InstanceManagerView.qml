@@ -92,7 +92,7 @@ ColumnLayout {
         spacing: 6
         Repeater {
             model: App.instancesData
-            delegate: ColumnLayout {
+            delegate: RowLayout {
                 required property var modelData
                 spacing: 6
                 ActionButton {
@@ -126,7 +126,7 @@ ColumnLayout {
         Card {
             title: "Instance controls"
             helpText: "Start, stop, restart or remove the currently selected instance."
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 Text { text: view.inst.name + (view.inst.running ? "  •  Running" : "  •  Stopped"); color: view.inst.running ? Theme.success : Theme.textMain; font.bold: true; font.pixelSize: 16; width: Math.min(250, parent.width); verticalAlignment: Text.AlignVCenter }
@@ -201,7 +201,7 @@ ColumnLayout {
                 Text { color: Theme.textMuted; text: "Speed: " + (App.isBusy(view.serverId, "speed") ? "testing…" : (view.server && view.server.speed ? Number(view.server.speed).toFixed(1) + " Mbps" : "—")) }
                 BusyIndicator { visible: running; running: App.isBusy(view.serverId, "tcp") || App.isBusy(view.serverId, "real") || App.isBusy(view.serverId, "speed"); implicitHeight: 22; implicitWidth: 22 }
             }
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton { width: 130; text: "Change Server"; onClicked: picker.open() }
@@ -277,7 +277,7 @@ ColumnLayout {
                     }
                 }
             }
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton { text: "Preset: v2rayN rules"; onClicked: view.rules = App.v2rayRules.slice() }
@@ -299,7 +299,7 @@ ColumnLayout {
         Card {
             title: "DNS (hosts and servers)"
             helpText: "Edit DNS servers and host overrides used by this instance."
-                        ColumnLayout {
+                        RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
@@ -333,14 +333,14 @@ ColumnLayout {
                 Label { text: "Domain strategy" }
                 ComboBox { model: ["AsIs", "IPIfNonMatch", "IPOnDemand"]; currentIndex: model.indexOf(view.o("domainStrategy", "AsIs")); onActivated: view.put("domainStrategy", currentText) }
             }
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton { text: "Set as System Proxy"; onClicked: App.infoRequested("System proxy", fileReader.setSystemProxy(view.inst.socksPort, view.inst.httpPort)) }
                 ActionButton { text: "System Proxy Off"; onClicked: App.infoRequested("System proxy", fileReader.setSystemProxy(0)) }
             }
         }
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
             spacing: 8
             ActionButton { text: "Edit Config File"; onClicked: App.activeView = "config" }
