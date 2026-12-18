@@ -64,14 +64,14 @@ ColumnLayout {
         onAccepted: coreDeck.exportLogsFromUi(view.sourceId(), view.selectedSource === "app" ? "CoreDeck events" : "core", selectedFile)
     }
 
-    ColumnLayout {
+    RowLayout {
         Text { text: App.activeView === "tor-logs" ? "Tor · Service Logs" : "Logs"; color: Theme.textMain; font.pixelSize: 22; font.bold: true; Layout.fillWidth: true }
         Text { text: view.sourceLabel(); color: Theme.textMuted }
         ActionButton { text: view.paused ? "▶ Resume" : "❚❚ Pause"; onClicked: { view.paused = !view.paused; view.reload() } }
         ActionButton { text: "Clear"; onClicked: view.clearSelected() }
         ActionButton { text: "Export"; onClicked: save.open() }
     }
-    ColumnLayout {
+    Flow {
         visible: App.activeView === "logs"
         Layout.fillWidth: true
         spacing: 6
