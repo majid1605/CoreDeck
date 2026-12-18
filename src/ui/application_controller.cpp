@@ -1157,6 +1157,18 @@ QVariantList ApplicationController::serverTestHistoryFromUi(const QString& serve
 }
 
 void ApplicationController::runServerProbe(const QString& profileId, const QString& serverId, bool speedTest, std::function<void()> completion) {
+    const QSettings prefs;
+    const QString configuredUrl = prefs.value(speedTest ? QStringLiteral("deck/speedTestUrl")
+                                                        : QStringLiteral("deck/realTestUrl"),
+        speedTest ? QStringLiteral("https://speed.cloudflare.com/__down?bytes=5000000")
+                  : QStringLiteral("https://cp.cloudflare.com/generate_204")).toString().trimmed();
+    const QUrl configuredTarget(configuredUrl);
+    if (!configuredTarget.isValid() || configuredTarget.host().isEmpty()
+        || (configuredTarget.scheme() != QStringLiteral("http") && configuredTarget.scheme() != QStringLiteral("https"))) {
+        emit operationCompleted(false, QStringLiteral("Configured test URL must be a valid HTTP or HTTPS URL."));
+        if (completion) completion();
+        return;
+    }
     const QUuid profileUuid(profileId);
     const auto servers = profileRepository_->servers(profileUuid);
     const auto found = std::find_if(servers.cbegin(), servers.cend(),
@@ -1327,14 +1339,12 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
             [finalize](int, QProcess::ExitStatus) { finalize(); }, Qt::SingleShotConnection);
         coreProcessManager_->stop(testInstance.id, 1000);
     };
-    const auto beginConnectivityCheck = [this, network, testInstance, serverId, saveResult, cleanup, requestState, cleanupState, speedTest]() {
+    const auto beginConnectivityCheck = [this, network, testInstance, serverId, saveResult, cleanup, requestState, cleanupState, speedTest, configuredUrl]() {
         if (*requestState || *cleanupState) return;
         *requestState = true;
-        QTimer::singleShot(450, this, [network, serverId, saveResult, cleanup, cleanupState, speedTest]() {
+        QTimer::singleShot(450, this, [network, serverId, saveResult, cleanup, cleanupState, speedTest, configuredUrl]() {
             if (*cleanupState) return;
-            QNetworkRequest request(QUrl(speedTest
-                ? QStringLiteral("https://speed.cloudflare.com/__down?bytes=5000000")
-                : QStringLiteral("https://cp.cloudflare.com/generate_204")));
+            QNetworkRequest request(QUrl(configuredUrl));
             request.setTransferTimeout(speedTest ? 20000 : 12000);
             request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
             auto* timer = new QElapsedTimer;
@@ -2540,6 +2550,7 @@ void ApplicationController::processLatencyQueue() {
     const QSettings prefs;
     const int kParallel = qBound(1, prefs.value("deck/tcpParallel", 64).toInt(), 256);
     const int kTimeoutMs = qBound(500, prefs.value("deck/tcpTimeoutMs", 3000).toInt(), 15000);
+    const QString tcpTargetUrl = prefs.value("deck/tcpTestUrl").toString().trimmed();
     while (!latencyQueue_.isEmpty() && latencyActiveProbes_.size() < kParallel) {
         const auto [profileId, serverId] = latencyQueue_.dequeue();
         const QUuid uuid(serverId);
@@ -2571,6 +2582,29 @@ void ApplicationController::processLatencyQueue() {
             }
             server.address = QStringLiteral("127.0.0.1");
             server.port = upstream->socksPort;
+        }
+        if (!tcpTargetUrl.isEmpty()) {
+            const QUrl target(tcpTargetUrl);
+            if (!target.isValid() || target.host().isEmpty()
+                || (target.scheme() != QStringLiteral("http") && target.scheme() != QStringLiteral("https"))) {
+                profileRepository_->saveServerTestResult(uuid, QStringLiteral("tcp"), false,
+                    QStringLiteral("Configured TCP ping target URL is invalid."), -1.0);
+                tcpLatencyMs_[uuid] = -1;
+                ++latencyCompleted_;
+                emitUiDataChanged();
+                continue;
+            }
+            const int targetPort = target.port(target.scheme() == QStringLiteral("https") ? 443 : 80);
+            if (targetPort < 1 || targetPort > 65535) {
+                profileRepository_->saveServerTestResult(uuid, QStringLiteral("tcp"), false,
+                    QStringLiteral("Configured TCP ping target has an invalid port."), -1.0);
+                tcpLatencyMs_[uuid] = -1;
+                ++latencyCompleted_;
+                emitUiDataChanged();
+                continue;
+            }
+            server.address = target.host();
+            server.port = static_cast<quint16>(targetPort);
         }
         auto* probe = new LatencyProbe(this);
         latencyActiveProbes_.insert(probe);
