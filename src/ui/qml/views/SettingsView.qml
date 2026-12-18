@@ -375,7 +375,7 @@ ColumnLayout {
                     Switch {
                         visible: modelData[3] === "b"
                         checked: view.draft[modelData[0]] === "1"
-                        onToggled: view.setDraftValue(modelData[0], checked ? "1" : "0"); if (view.activeCategory === "ui") view.applyAppearanceDraft()
+                        onToggled: { view.setDraftValue(modelData[0], checked ? "1" : "0"); if (view.activeCategory === "ui") view.applyAppearanceDraft() }
                     }
                     TextField {
                         visible: modelData[3] === "t"
