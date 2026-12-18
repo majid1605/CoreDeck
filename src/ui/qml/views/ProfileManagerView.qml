@@ -149,9 +149,14 @@ ColumnLayout {
                 spacing: 8
                 TextField { id: rename; width: Math.min(220, parent.width); text: view.prof ? view.prof.name : "" }
                 ActionButton { width: 100; text: "Rename"; onClicked: { coreDeck.renameProfileFromUi(view.pid, rename.text.trim()); App.revision++ } }
-                ActionButton { width: 170; text: "Use in Active Instance"; onClicked: App.changeInstanceProfile(view.pid) }
-                ActionButton { width: 145; text: "Network Defaults"; onClicked: view.openNetworkDefaults() }
-                ActionButton { width: 90; text: "Delete"; variant: "danger"; onClicked: App.confirmRequested("Delete Profile", "Delete \"" + view.prof.name + "\"?", () => App.deleteProfile(view.pid)) }
+                ActionButton { text: "⋯"; width: 38; tooltip: qsTr("More profile actions"); onClicked: profileActionsMenu.open() }
+                Menu {
+                    id: profileActionsMenu
+                    MenuItem { text: qsTr("Use in Active Instance"); onTriggered: App.changeInstanceProfile(view.pid) }
+                    MenuItem { text: qsTr("Network Defaults"); onTriggered: view.openNetworkDefaults() }
+                    MenuSeparator {}
+                    MenuItem { text: qsTr("Delete Profile"); onTriggered: App.confirmRequested("Delete Profile", "Delete \"" + view.prof.name + "\"?", () => App.deleteProfile(view.pid)) }
+                }
             }
         }
         Flow {
@@ -167,9 +172,13 @@ ColumnLayout {
             spacing: 8
             visible: view.tab !== 2
             ActionButton { text: "+ Add Server"; onClicked: { App.targetProfileId = view.pid; App.favoriteNext = view.tab === 0; App.newServerRequested() } }
-            ActionButton { visible: view.tab === 1; text: "From Clipboard"; onClicked: App.clipboardRequested(view.pid) }
-            ActionButton { visible: view.tab === 1; text: "From File"; onClicked: App.fileRequested(view.pid) }
             ActionButton { text: "+ Chain"; onClicked: App.chainEditRequested(view.pid, "") }
+            ActionButton { visible: view.tab === 1; text: "⋯"; width: 38; tooltip: qsTr("Import options"); onClicked: importMenu.open() }
+            Menu {
+                id: importMenu
+                MenuItem { text: qsTr("From Clipboard"); onTriggered: App.clipboardRequested(view.pid) }
+                MenuItem { text: qsTr("From File"); onTriggered: App.fileRequested(view.pid) }
+            }
         }
         Card {
             visible: view.tab === 2
@@ -215,8 +224,12 @@ ColumnLayout {
             ActionButton { width: 95; text: "Ping All"; variant: "success"; onClicked: coreDeck.testAllServerLatenciesFromUi(view.pid) }
             ActionButton { width: 90; text: "Real All"; onClicked: coreDeck.testAllServerTunnelsFromUi(view.pid) }
             ActionButton { width: 85; text: "■ Stop"; variant: "danger"; enabled: App.progress !== ""; onClicked: coreDeck.cancelTestsFromUi() }
-            ActionButton { width: 100; text: "Duplicates"; onClicked: App.confirmRequested("Duplicates", "Remove duplicate servers?", () => coreDeck.removeDuplicateServersFromUi(view.pid)) }
-            ActionButton { width: 115; text: "Remove Failed"; onClicked: App.confirmRequested("Failed servers", "Remove only the servers whose test failed? Untested servers are kept.", () => coreDeck.removeTestedInvalidServersFromUi(view.pid)) }
+            ActionButton { text: "⋯"; width: 38; tooltip: qsTr("More server tools"); onClicked: serverToolsMenu.open() }
+            Menu {
+                id: serverToolsMenu
+                MenuItem { text: qsTr("Remove Duplicates"); onTriggered: App.confirmRequested("Duplicates", "Remove duplicate servers?", () => coreDeck.removeDuplicateServersFromUi(view.pid)) }
+                MenuItem { text: qsTr("Remove Failed"); onTriggered: App.confirmRequested("Failed servers", "Remove only the servers whose test failed? Untested servers are kept.", () => coreDeck.removeTestedInvalidServersFromUi(view.pid)) }
+            }
         }
         ServerTableCard {
             profileKey: view.pid
