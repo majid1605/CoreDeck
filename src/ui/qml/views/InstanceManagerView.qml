@@ -126,7 +126,7 @@ ColumnLayout {
         Card {
             title: "Instance controls"
             helpText: "Start, stop, restart or remove the currently selected instance."
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 Text { text: view.inst.name + (view.inst.running ? "  •  Running" : "  •  Stopped"); color: view.inst.running ? Theme.success : Theme.textMain; font.bold: true; font.pixelSize: 16; width: Math.min(250, parent.width); verticalAlignment: Text.AlignVCenter }
@@ -201,7 +201,7 @@ ColumnLayout {
                 Text { color: Theme.textMuted; text: "Speed: " + (App.isBusy(view.serverId, "speed") ? "testing…" : (view.server && view.server.speed ? Number(view.server.speed).toFixed(1) + " Mbps" : "—")) }
                 BusyIndicator { visible: running; running: App.isBusy(view.serverId, "tcp") || App.isBusy(view.serverId, "real") || App.isBusy(view.serverId, "speed"); implicitHeight: 22; implicitWidth: 22 }
             }
-            RowLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton { width: 130; text: "Change Server"; onClicked: picker.open() }
@@ -238,7 +238,7 @@ ColumnLayout {
                     Timer { id: clock; property string now: ""; interval: 15000; running: true; repeat: true; triggeredOnStart: true; onTriggered: now = exitCard.e.timezone ? coreDeck.timeInZone(exitCard.e.timezone) : "" } }
                 Text { text: "Provider"; color: Theme.textMuted } Text { text: exitCard.e.org || "—"; color: Theme.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
             }
-            RowLayout {
+            ColumnLayout {
                 BusyIndicator { visible: running; running: !!exitCard.e.busy; implicitHeight: 22; implicitWidth: 22 }
                 Text { color: Theme.textDim; text: exitCard.e.at ? "Checked " + Qt.formatTime(exitCard.e.at, "hh:mm:ss") : "Not checked yet" }
                 Item { Layout.fillWidth: true }
