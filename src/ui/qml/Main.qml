@@ -73,7 +73,6 @@ ApplicationWindow {
     Component.onCompleted: {
         const savedPreset = String(fileReader.value("themePreset", ""))
         const savedPresetEntry = Theme.presets.find(preset => preset.id === savedPreset || preset.name === savedPreset)
-        Theme.accent = String(fileReader.value("themeAccent", "purple"))
         if (coreDeck.followSystem) {
             Theme.dark = !coreDeck.systemPrefersLight
             fileReader.setDarkTheme(Theme.dark)
@@ -83,6 +82,8 @@ ApplicationWindow {
         } else {
             Theme.dark = fileReader.darkTheme()
         }
+        const savedAccent = String(fileReader.value("themeAccent", "purple"))
+        Theme.accent = Theme.accents[savedAccent] ? savedAccent : "purple"
         if (tray.available && fileReader.value("startMinimized", "0") === "1") Qt.callLater(window.hide)
         App.checkResponsive(width)
     }
@@ -165,7 +166,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: App.revision >= 0 ? fileReader.value("shortcutCloseDialogs", "Escape") : "Escape"
-        onActivated: { if (newInstanceDialog.visible) newInstanceDialog.close(); if (serverEditor.visible) serverEditor.close(); if (newProfileDialog.visible) newProfileDialog.close(); if (chainDialog.visible) chainDialog.close(); if (aboutDialog.visible) aboutDialog.close(); if (apiResultDialog.visible) apiResultDialog.close() }
+        onActivated: { if (newInstanceDialog.visible) newInstanceDialog.close(); if (serverEditor.visible) serverEditor.close(); if (newProfileDialog.visible) newProfileDialog.close(); if (chainDialog.visible) chainDialog.close(); if (apiResultDialog.visible) apiResultDialog.close() }
     }
 
     Connections {
@@ -179,7 +180,7 @@ ApplicationWindow {
         function onNewInstanceRequested() { newInstanceDialog.open() }
         function onNewServerRequested() { serverEditor.openNew(App.manualTarget(App.targetProfileId)); App.targetProfileId = "" }
         function onNewProfileRequested() { newProfileDialog.open() }
-        function onAboutRequested() { aboutDialog.open() }
+        function onAboutRequested() { App.activeView = "about" }
         function onInstanceSettingsRequested(instId) { App.selectInstance(instId); App.activeView = "instances" }
         function onFullScreenRequested() {
             window.visibility = window.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
@@ -202,7 +203,7 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             height: 40
-            visible: coreDeck.toolbarVisible || App.activeView === "dashboard"
+            visible: coreDeck.toolbarVisible
             color: Theme.bgMenuBar
             border.width: 1
             border.color: Theme.border
@@ -313,6 +314,7 @@ ApplicationWindow {
                         SettingsView { Layout.fillWidth: true }
                         StatisticsView { Layout.fillWidth: true }
                         HelpView { Layout.fillWidth: true }
+                        AboutView { Layout.fillWidth: true }
                         ConfigEditorView { id: configEditorView; Layout.fillWidth: true }
                     }
                 }
@@ -325,7 +327,6 @@ ApplicationWindow {
     NewInstanceDialog { id: newInstanceDialog; rtl: window.rtlUi }
     ServerEditorDialog { id: serverEditor; rtl: window.rtlUi }
     NewProfileDialog { id: newProfileDialog; rtl: window.rtlUi }
-    AboutDialog { id: aboutDialog; rtl: window.rtlUi }
     ChainDialog { id: chainDialog; rtl: window.rtlUi }
     ApiResultDialog { id: apiResultDialog; rtl: window.rtlUi }
 }
