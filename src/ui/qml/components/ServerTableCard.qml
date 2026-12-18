@@ -50,7 +50,7 @@ Item {
             Drag.active: pinDrag.active
             Drag.keys: ["coredeck-pinned-server"]
             Drag.supportedActions: Qt.MoveAction
-            ColumnLayout {
+            RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12
                 anchors.rightMargin: 8
