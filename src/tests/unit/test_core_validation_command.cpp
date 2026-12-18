@@ -17,6 +17,12 @@ private slots:
                               QStringLiteral("/tmp/sing-box.json")}));
     }
 
+    void buildsConcordClashYamlValidationArguments() {
+        QCOMPARE(coredeck::coreValidationArguments(coredeck::CoreType::Concord, QStringLiteral("/tmp/clash.yaml")),
+                 QStringList({QStringLiteral("-t"), QStringLiteral("-c"),
+                              QStringLiteral("/tmp/clash.yaml")}));
+    }
+
     void rejectsUnconfiguredExternalCore() {
         QVERIFY(coredeck::coreValidationArguments(coredeck::CoreType::External, QStringLiteral("/tmp/external.json")).isEmpty());
     }
