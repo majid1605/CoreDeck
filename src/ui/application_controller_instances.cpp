@@ -671,7 +671,7 @@ bool ApplicationController::importConcordProfileFromUi(const QString& instanceId
         if (expression.match(normalizedYaml).hasMatch())
             normalizedYaml.replace(expression, key + QStringLiteral(": ") + value);
         else
-            injectedKeys += key + QStringLiteral(": ") + value + QLatin1Char('\\n');
+            injectedKeys += key + QStringLiteral(": ") + value + QLatin1Char('\n');
     };
     setRootScalar(QStringLiteral("port"), QString::number(instance->httpPort));
     setRootScalar(QStringLiteral("socks-port"), QString::number(instance->socksPort));
@@ -680,7 +680,7 @@ bool ApplicationController::importConcordProfileFromUi(const QString& instanceId
     setRootScalar(QStringLiteral("bind-address"), QStringLiteral("127.0.0.1"));
     if (!injectedKeys.isEmpty()) {
         const qsizetype documentStart = normalizedYaml.startsWith(QStringLiteral("---"))
-            ? normalizedYaml.indexOf(QLatin1Char('\\n')) + 1 : 0;
+            ? normalizedYaml.indexOf(QLatin1Char('\n')) + 1 : 0;
         normalizedYaml.insert(documentStart < 0 ? 0 : documentStart, injectedKeys);
     }
     instance->rawConfig = normalizedYaml;
