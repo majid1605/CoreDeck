@@ -198,8 +198,8 @@ ColumnLayout {
         visible: !!view.prof
         spacing: 10
         Card {
-            title: "Profile actions"
-            helpText: "Rename this profile, choose it for the active instance, configure inherited network defaults or delete it."
+            title: qsTr("Profile actions")
+            helpText: qsTr("Rename this profile, choose it for the active instance, configure inherited network defaults or delete it.")
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -210,15 +210,32 @@ ColumnLayout {
                     placeholderText: qsTr("Profile name")
                     text: view.prof ? view.prof.name : ""
                 }
-                ActionButton { text: qsTr("Rename"); onClicked: { coreDeck.renameProfileFromUi(view.pid, rename.text.trim()); App.revision++ } }
-                ActionButton { text: "⋯"; implicitWidth: 38; tooltip: qsTr("More profile actions"); onClicked: profileActionsMenu.open() }
+                ActionButton {
+                    text: qsTr("Rename")
+                    onClicked: {
+                        coreDeck.renameProfileFromUi(view.pid, rename.text.trim())
+                        App.revision++
+                    }
+                }
+                ActionButton {
+                    text: "⋯"
+                    implicitWidth: 38
+                    tooltip: qsTr("More profile actions")
+                    onClicked: profileActionsMenu.open()
+                }
                 Menu {
                     id: profileActionsMenu
                     MenuItem { text: qsTr("Use in Active Instance"); onTriggered: App.changeInstanceProfile(view.pid) }
                     MenuItem { text: qsTr("Network Defaults"); onTriggered: view.openNetworkDefaults() }
                     MenuSeparator {}
-                    MenuItem { text: qsTr("Delete Profile"); onTriggered: App.confirmRequested("Delete Profile", "Delete \"" + view.prof.name + "\"?", () => App.deleteProfile(view.pid)) }
+                    MenuItem {
+                        text: qsTr("Delete Profile")
+                        onTriggered: App.confirmRequested("Delete Profile", "Delete \"" + view.prof.name + "\"?", () => App.deleteProfile(view.pid))
+                    }
                 }
+            }
+        }
+
         Card {
             title: qsTr("Server groups")
             helpText: qsTr("Choose which servers to view and add servers or proxy chains to this profile.")
@@ -244,67 +261,144 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
                     visible: view.tab !== 2
-                    ActionButton { Layout.fillWidth: true; text: qsTr("Add Server"); variant: "primary"; onClicked: { App.targetProfileId = view.pid; App.favoriteNext = view.tab === 0; App.newServerRequested() } }
-                    ActionButton { Layout.fillWidth: true; text: qsTr("Create Chain"); onClicked: App.chainEditRequested(view.pid, "") }
+                    ActionButton {
+                        Layout.fillWidth: true
+                        text: qsTr("Add Server")
+                        variant: "primary"
+                        onClicked: {
+                            App.targetProfileId = view.pid
+                            App.favoriteNext = view.tab === 0
+                            App.newServerRequested()
+                        }
+                    }
+                    ActionButton {
+                        Layout.fillWidth: true
+                        text: qsTr("Create Chain")
+                        onClicked: App.chainEditRequested(view.pid, "")
+                    }
                 }
             }
         }
+
         Card {
             visible: view.tab === 2
             title: qsTr("Subscriptions")
-            helpText: "Manage subscription URLs and refresh intervals belonging to this profile."
-        // Manage subscription sources and refresh intervals for this profile.
+            helpText: qsTr("Manage subscription URLs and refresh intervals belonging to this profile.")
             Repeater {
                 model: view.subs
-                delegate: RowLayout {
+                delegate: ColumnLayout {
                     id: sub
                     required property var modelData
                     Layout.fillWidth: true
-                    spacing: 8
-                    TextField { id: sname; Layout.preferredWidth: 150; Layout.minimumWidth: 90; text: sub.modelData.name }
-                    TextField { id: surl; Layout.fillWidth: true; Layout.minimumWidth: 150; text: sub.modelData.url }
-                    ComboBox { id: hours; Layout.preferredWidth: 82; model: [1, 6, 12, 24]; displayText: currentValue + "h"; currentIndex: Math.max(0, model.indexOf(sub.modelData.refreshInterval / 60)) }
-                    ActionButton { text: qsTr("Apply"); onClicked: { coreDeck.updateSubscriptionFromUi(view.pid, sub.modelData.id, sname.text, surl.text, hours.currentValue * 60); App.revision++ } }
-                    ActionButton { implicitWidth: 38; text: "↻"; variant: "primary"; tooltip: qsTr("Refresh"); onClicked: coreDeck.refreshSubscriptionFromUi(view.pid, sub.modelData.id) }
-                    ActionButton { implicitWidth: 38; text: "✕"; variant: "danger"; tooltip: qsTr("Remove"); onClicked: App.confirmRequested("Subscription", "Remove this subscription?", () => coreDeck.removeSubscriptionFromUi(view.pid, sub.modelData.id)) }
+                    spacing: 6
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        TextField { id: sname; Layout.preferredWidth: 150; Layout.minimumWidth: 90; text: sub.modelData.name }
+                        TextField { id: surl; Layout.fillWidth: true; Layout.minimumWidth: 120; text: sub.modelData.url }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        ComboBox {
+                            id: hours
+                            Layout.preferredWidth: 100
+                            model: [1, 6, 12, 24]
+                            displayText: currentValue + "h"
+                            currentIndex: Math.max(0, model.indexOf(sub.modelData.refreshInterval / 60))
+                        }
+                        ActionButton {
+                            text: qsTr("Apply")
+                            onClicked: {
+                                coreDeck.updateSubscriptionFromUi(view.pid, sub.modelData.id, sname.text, surl.text, hours.currentValue * 60)
+                                App.revision++
+                            }
+                        }
+                        ActionButton {
+                            implicitWidth: 42
+                            text: "↻"
+                            variant: "primary"
+                            tooltip: qsTr("Refresh")
+                            onClicked: coreDeck.refreshSubscriptionFromUi(view.pid, sub.modelData.id)
+                        }
+                        ActionButton {
+                            implicitWidth: 42
+                            text: "✕"
+                            variant: "danger"
+                            tooltip: qsTr("Remove")
+                            onClicked: App.confirmRequested("Subscription", "Remove this subscription?", () => coreDeck.removeSubscriptionFromUi(view.pid, sub.modelData.id))
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
                 }
             }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 TextField { id: newUrl; Layout.fillWidth: true; placeholderText: qsTr("New subscription URL") }
-                ActionButton { text: qsTr("+ Add Subscription"); onClicked: if (newUrl.text.trim()) { coreDeck.addSubscriptionFromUi(view.pid, "Subscription " + (view.subs.length + 1), newUrl.text.trim(), 360); newUrl.text = ""; App.revision++ } }
+                ActionButton {
+                    text: qsTr("+ Add Subscription")
+                    onClicked: if (newUrl.text.trim()) {
+                        coreDeck.addSubscriptionFromUi(view.pid, "Subscription " + (view.subs.length + 1), newUrl.text.trim(), 360)
+                        newUrl.text = ""
+                        App.revision++
+                    }
+                }
             }
         }
+
         Card {
             title: qsTr("Server tools")
             helpText: qsTr("Filter, sort, test and clean the servers in the selected group.")
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 8
-                TextField { id: filter; Layout.fillWidth: true; Layout.minimumWidth: 120; placeholderText: qsTr("Filter name, IP, protocol…") }
-                ComboBox { Layout.preferredWidth: 165; model: [qsTr("Manual"), qsTr("Best overall"), qsTr("Lowest TCP"), qsTr("Highest speed")]; currentIndex: view.sortMode; onActivated: view.sortMode = currentIndex }
-                ActionButton {
-                    text: qsTr("Use Best")
-                enabled: App.getActiveInstance().profileId === view.pid && view.ranked(view.lists[view.tab].filter(s => s.enabled && s.protocol !== "chain" || s.enabled && s.hops.length > 0)).length > 0
-                onClicked: {
-                    const candidates = view.ranked(view.lists[view.tab].filter(s => s.enabled))
-                    if (candidates.length > 0) App.selectServer(view.pid, candidates[0].id)
+                columns: width < 720 ? 1 : 4
+                columnSpacing: 8
+                rowSpacing: 8
+                TextField {
+                    id: filter
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 120
+                    placeholderText: qsTr("Filter name, IP, protocol…")
                 }
-            }
-                Text { text: App.progress; color: Theme.warning; visible: App.progress !== "" }
-                ActionButton { text: "⋯"; implicitWidth: 38; tooltip: qsTr("More profile and server actions"); onClicked: profileToolsMenu.open() }
-                Menu {
-                    id: profileToolsMenu
-                MenuItem { text: qsTr("Import from Clipboard"); enabled: view.tab === 1; onTriggered: App.clipboardRequested(view.pid) }
-                MenuItem { text: qsTr("Import from File"); enabled: view.tab === 1; onTriggered: App.fileRequested(view.pid) }
-                MenuSeparator {}
-                MenuItem { text: qsTr("Ping All"); enabled: view.tab !== 2 && App.progress === ""; onTriggered: coreDeck.testAllServerLatenciesFromUi(view.pid) }
-                MenuItem { text: qsTr("Real Test All"); enabled: view.tab !== 2 && App.progress === ""; onTriggered: coreDeck.testAllServerTunnelsFromUi(view.pid) }
-                MenuItem { text: qsTr("Stop Tests"); enabled: App.progress !== ""; onTriggered: coreDeck.cancelTestsFromUi() }
-                MenuSeparator {}
-                MenuItem { text: qsTr("Remove Duplicates"); enabled: view.tab !== 2; onTriggered: App.confirmRequested("Duplicates", "Remove duplicate servers?", () => coreDeck.removeDuplicateServersFromUi(view.pid)) }
-                MenuItem { text: qsTr("Remove Failed"); enabled: view.tab !== 2; onTriggered: App.confirmRequested("Failed servers", "Remove only the servers whose test failed? Untested servers are kept.", () => coreDeck.removeTestedInvalidServersFromUi(view.pid)) }
+                ComboBox {
+                    Layout.fillWidth: true
+                    model: [qsTr("Manual"), qsTr("Best overall"), qsTr("Lowest TCP"), qsTr("Highest speed")]
+                    currentIndex: view.sortMode
+                    onActivated: view.sortMode = currentIndex
+                }
+                ActionButton {
+                    Layout.fillWidth: true
+                    text: qsTr("Use Best")
+                    enabled: App.getActiveInstance().profileId === view.pid &&
+                             view.ranked(view.lists[view.tab].filter(s => s.enabled && (s.protocol !== "chain" || s.hops.length > 0))).length > 0
+                    onClicked: {
+                        const candidates = view.ranked(view.lists[view.tab].filter(s => s.enabled))
+                        if (candidates.length > 0)
+                            App.selectServer(view.pid, candidates[0].id)
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text { text: App.progress; color: Theme.warning; visible: App.progress !== ""; Layout.fillWidth: true; elide: Text.ElideRight }
+                    ActionButton {
+                        text: "⋯"
+                        implicitWidth: 38
+                        tooltip: qsTr("More profile and server actions")
+                        onClicked: profileToolsMenu.open()
+                    }
+                    Menu {
+                        id: profileToolsMenu
+                        MenuItem { text: qsTr("Import from Clipboard"); enabled: view.tab === 1; onTriggered: App.clipboardRequested(view.pid) }
+                        MenuItem { text: qsTr("Import from File"); enabled: view.tab === 1; onTriggered: App.fileRequested(view.pid) }
+                        MenuSeparator {}
+                        MenuItem { text: qsTr("Ping All"); enabled: view.tab !== 2 && App.progress === ""; onTriggered: coreDeck.testAllServerLatenciesFromUi(view.pid) }
+                        MenuItem { text: qsTr("Real Test All"); enabled: view.tab !== 2 && App.progress === ""; onTriggered: coreDeck.testAllServerTunnelsFromUi(view.pid) }
+                        MenuItem { text: qsTr("Stop Tests"); enabled: App.progress !== ""; onTriggered: coreDeck.cancelTestsFromUi() }
+                        MenuSeparator {}
+                        MenuItem { text: qsTr("Remove Duplicates"); enabled: view.tab !== 2; onTriggered: App.confirmRequested("Duplicates", "Remove duplicate servers?", () => coreDeck.removeDuplicateServersFromUi(view.pid)) }
+                        MenuItem { text: qsTr("Remove Failed"); enabled: view.tab !== 2; onTriggered: App.confirmRequested("Failed servers", "Remove only the servers whose test failed? Untested servers are kept.", () => coreDeck.removeTestedInvalidServersFromUi(view.pid)) }
+                    }
                 }
             }
         }
