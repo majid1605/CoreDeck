@@ -93,7 +93,7 @@ ColumnLayout {
     Card {
         Layout.fillWidth: true
         title: "Tor runtime and pluggable transports"
-        RowLayout {
+        ColumnLayout {
             CoreBadge { coreName: "Tor"; Layout.preferredWidth: 90 }
             Label {
                 Layout.fillWidth: true; elide: Text.ElideMiddle
