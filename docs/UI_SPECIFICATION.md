@@ -261,7 +261,7 @@ These are issues to fix, not features to copy:
 
 ## 8. Localization and RTL
 
-- The Settings language preference accepts System, English, Persian, Chinese, Russian, and Turkish. RTL layout direction is enabled for Persian, Arabic, Hebrew, and Urdu selections (and for a matching system locale when System is selected).
+- The Settings language preference accepts System, English, Persian, Chinese, and Russian. RTL layout direction is enabled for Persian, Arabic, Hebrew, and Urdu selections (and for a matching system locale when System is selected).
 - RTL mirroring is applied at the application-window root with child inheritance so shared page layouts follow the selected direction. Nested dialogs, context menus, tables, and popup placement still require visual review on a real GUI session.
 - Text translation is not yet complete; enabling RTL changes layout direction and does not imply that every visible string has been localized.
 - The Appearance category exposes a Follow system light/dark option. A manually selected preset or toolbar toggle turns this option off so a saved manual choice remains stable across restarts.
