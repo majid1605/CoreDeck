@@ -116,8 +116,12 @@ bool addXrayFragment(QJsonArray* outbounds, const QJsonObject& options, QString*
                              &delays, 0, 60000, error, QStringLiteral("delays"))) return false;
     const QString maxSplit = options.value(QStringLiteral("fragmentMaxSplit")).toString(QStringLiteral("3-6")).trimmed();
     QJsonArray maxSplitValue;
-    if (!parseFragmentRanges(maxSplit, &maxSplitValue, 0, 128, error, QStringLiteral("max split")) || maxSplitValue.size() != 1)
+    if (!parseFragmentRanges(maxSplit, &maxSplitValue, 0, 128, error, QStringLiteral("max split")))
         return false;
+    if (maxSplitValue.size() != 1) {
+        *error = QStringLiteral("Fragment max split must be a single number or range.");
+        return false;
+    }
     const QJsonObject settings{
         {QStringLiteral("packets"), packets},
         {QStringLiteral("lengths"), lengths},
@@ -128,8 +132,24 @@ bool addXrayFragment(QJsonArray* outbounds, const QJsonObject& options, QString*
         QJsonObject outbound = outbounds->at(i).toObject();
         QJsonObject stream = outbound.value(QStringLiteral("streamSettings")).toObject();
         QJsonObject finalmask = stream.value(QStringLiteral("finalmask")).toObject();
-        QJsonArray tcp = finalmask.value(QStringLiteral("tcp")).toArray();
-        tcp.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("fragment")}, {QStringLiteral("settings"), settings}});
+        const QJsonArray existingTcp = finalmask.value(QStringLiteral("tcp")).toArray();
+        QJsonArray tcp;
+        bool fragmentReplaced = false;
+        for (const QJsonValue& item : existingTcp) {
+            const QJsonObject mask = item.toObject();
+            if (mask.value(QStringLiteral("type")).toString() == QStringLiteral("fragment")) {
+                if (!fragmentReplaced) {
+                    tcp.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("fragment")},
+                                           {QStringLiteral("settings"), settings}});
+                    fragmentReplaced = true;
+                }
+            } else {
+                tcp.append(item);
+            }
+        }
+        if (!fragmentReplaced)
+            tcp.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("fragment")},
+                                   {QStringLiteral("settings"), settings}});
         finalmask.insert(QStringLiteral("tcp"), tcp);
         stream.insert(QStringLiteral("finalmask"), finalmask);
         outbound.insert(QStringLiteral("streamSettings"), stream);
