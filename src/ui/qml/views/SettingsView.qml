@@ -25,6 +25,9 @@ ColumnLayout {
             items: [
                 ["tcpParallel", "Parallel TCP tests (1-256)", "64", "t"],
                 ["tcpTimeoutMs", "TCP test timeout (ms)", "3000", "t"],
+                ["tcpTestUrl", "TCP ping target URL (blank uses each server address; URL path is ignored)", "", "t"],
+                ["realTestUrl", "Real tunnel verification URL", "https://cp.cloudflare.com/generate_204", "t"],
+                ["speedTestUrl", "Speed test download URL", "https://speed.cloudflare.com/__down?bytes=5000000", "t"],
                 ["defaultDns", "DNS for new instances", "1.1.1.1, 8.8.8.8", "t"],
                 ["ipCheckMinutes", "Exit IP check interval (minutes)", "5", "t"],
                 ["lanDirect", "New instances: LAN direct", "1", "b"],
@@ -45,9 +48,30 @@ ColumnLayout {
             title: qsTr("Appearance"),
             items: [
                 ["themePreset", "Theme preset", "dark-purple", "c", Theme.presets],
+                ["themeAccent", "Accent color", "purple", "c", [
+                    { id: "blue", name: qsTr("Blue") }, { id: "green", name: qsTr("Green") },
+                    { id: "purple", name: qsTr("Purple") }, { id: "orange", name: qsTr("Orange") },
+                    { id: "red", name: qsTr("Red") }, { id: "teal", name: qsTr("Teal") }
+                ]],
                 ["followSystem", "Follow system light/dark appearance", "0", "b"],
                 ["toolbarVisible", "Show toolbar", "1", "b"],
                 ["toolbarStyle", "Toolbar style", "0", "c", ["iconOnly", "textOnly", "iconAndText"]]
+            ]
+        },
+        {
+            id: "shortcuts",
+            title: qsTr("Keyboard Shortcuts"),
+            items: [
+                ["shortcutNewInstance", "Create instance", "Ctrl+N", "t"],
+                ["shortcutImportClipboard", "Import from clipboard", "Ctrl+V", "t"],
+                ["shortcutPingAll", "Ping all servers", "F5", "t"],
+                ["shortcutFullscreen", "Toggle fullscreen", "F11", "t"],
+                ["shortcutSettings", "Open Settings", "Ctrl+S", "t"],
+                ["shortcutSearch", "Focus global search", "Ctrl+F", "t"],
+                ["shortcutNewProfile", "Create profile", "Ctrl+Shift+N", "t"],
+                ["shortcutStopAll", "Stop all instances", "Ctrl+Shift+S", "t"],
+                ["shortcutRefreshSubscriptions", "Refresh subscriptions", "Ctrl+Shift+R", "t"],
+                ["shortcutCloseDialogs", "Close active dialog", "Escape", "t"]
             ]
         },
         {
@@ -78,6 +102,8 @@ ColumnLayout {
                     const styles = ["iconOnly", "textOnly", "iconAndText"]
                     const styleIndex = Math.max(0, Math.min(2, Number(coreDeck.toolbarStyle) || 0))
                     d[i[0]] = styles[styleIndex]
+                } else if (i[0] === "themeAccent") {
+                    d[i[0]] = fileReader.value(i[0], Theme.accent || "purple")
                 } else if (i[3] === "c") {
                     const options = optionsFor(i)
                     const firstOption = options.length ? options[0] : ""
@@ -134,6 +160,13 @@ ColumnLayout {
             const ipInterval = Number(draft.ipCheckMinutes)
             if (!Number.isInteger(ipInterval) || ipInterval < 1 || ipInterval > 1440)
                 return "Exit IP check interval must be between 1 and 1440 minutes."
+            for (const key of ["tcpTestUrl", "realTestUrl", "speedTestUrl"]) {
+                const value = String(draft[key] || "").trim()
+                if (key === "tcpTestUrl" && value.length === 0) continue
+                const url = new URL(value)
+                if (!["http:", "https:"].includes(url.protocol) || !url.hostname)
+                    return "Test URLs must be valid HTTP or HTTPS URLs."
+            }
             const dnsText = String(draft.defaultDns === undefined || draft.defaultDns === null ? "" : draft.defaultDns)
             const dnsParts = dnsText.split(",")
             if (dnsParts.length === 0)
@@ -142,6 +175,13 @@ ColumnLayout {
                 if (dnsParts[i].trim().length === 0)
                     return "DNS for new instances must contain comma-separated, non-empty server entries."
             }
+        }
+        if (categoryId === "shortcuts") {
+            const values = ["shortcutNewInstance", "shortcutImportClipboard", "shortcutPingAll", "shortcutFullscreen",
+                "shortcutSettings", "shortcutSearch", "shortcutNewProfile", "shortcutStopAll",
+                "shortcutRefreshSubscriptions", "shortcutCloseDialogs"].map(key => String(draft[key] || "").trim().toLowerCase())
+            if (values.some(value => value.length === 0)) return "Every shortcut must have a key sequence."
+            if (new Set(values).size !== values.length) return "Each shortcut must use a unique key sequence."
         }
         if (categoryId === "api") {
             const apiUrl = String(draft.apiUrl || "").trim()
@@ -160,6 +200,8 @@ ColumnLayout {
                 return "Select a valid toolbar style."
             if (!Theme.presets.some(preset => preset.id === draft.themePreset) && draft.followSystem !== "1")
                 return "Select a valid theme preset."
+            if (!["blue", "green", "purple", "orange", "red", "teal"].includes(String(draft.themeAccent)))
+                return "Select a valid accent color."
         }
         return ""
     }
@@ -189,6 +231,7 @@ ColumnLayout {
         if (categoryId === "ui" && draft.followSystem === "1") {
             Theme.dark = !coreDeck.systemPrefersLight
             fileReader.setValue("themePreset", "")
+            Theme.accent = String(draft.themeAccent || "purple")
             fileReader.setValue("themeAccent", Theme.accent)
             fileReader.setDarkTheme(Theme.dark)
         } else if (categoryId === "ui" && draft.themePreset) {
@@ -198,6 +241,7 @@ ColumnLayout {
                 return false
             }
             Theme.applyPreset(selectedPreset.id)
+            Theme.accent = String(draft.themeAccent || selectedPreset.accent)
             fileReader.setValue("themePreset", selectedPreset.id)
             fileReader.setValue("themeAccent", Theme.accent)
             fileReader.setDarkTheme(Theme.dark)
@@ -263,7 +307,8 @@ ColumnLayout {
                 width: 42; height: 42; radius: 10
                 color: {
                     const p = Theme.presets.find(x => x.id === String(view.draft.themePreset || ""))
-                    return p ? Theme.accents[p.accent].primary : Theme.primary
+                    const accent = String(view.draft.themeAccent || (p ? p.accent : Theme.accent))
+                    return Theme.accents[accent] ? Theme.accents[accent].primary : Theme.primary
                 }
                 Text { anchors.centerIn: parent; text: "Aa"; color: "#ffffff"; font.bold: true; font.pixelSize: 17 }
             }
@@ -273,7 +318,8 @@ ColumnLayout {
                 Text {
                     text: {
                         const p = Theme.presets.find(x => x.id === String(view.draft.themePreset || ""))
-                        return p ? p.name : qsTr("Custom appearance")
+                        const accent = String(view.draft.themeAccent || Theme.accent)
+                        return (p ? p.name : qsTr("Custom appearance")) + " · " + accent
                     }
                     color: Theme.textMain
                     font.bold: true
