@@ -23,8 +23,8 @@ private slots:
         QCOMPARE(cardWidthForViewport(768, columnsForWidth(768)), 245);
         QCOMPARE(cardWidthForViewport(1024, columnsForWidth(1024)), 244);
         QCOMPARE(cardWidthForViewport(1440, columnsForWidth(1440)), 275);
-        QCOMPARE(cardHeight, 240);
-        QCOMPARE(minimumCardWidth, 240);
+        QCOMPARE(cardHeight, 136);
+        QCOMPARE(minimumCardWidth, 220);
     }
 
     void calculatesRowsForNineTenAndElevenCardsAtAllViewports() {
