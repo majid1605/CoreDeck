@@ -15,9 +15,18 @@ namespace coredeck {
 
 QString ApplicationController::getManagedCorePath(int coreType) const {
     const QString customKey = coreType == 0 ? QStringLiteral("cores/xrayPath")
-        : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/torPath");
+        : coreType == 1 ? QStringLiteral("cores/singBoxPath")
+        : coreType == 3 ? QStringLiteral("cores/concordPath") : QStringLiteral("cores/torPath");
     const QString customPath = settings_->value(customKey).toString().trimmed();
     if (!customPath.isEmpty() && QFileInfo::exists(customPath)) return customPath;
+    if (coreType == 3) {
+        const QString environmentPath = qEnvironmentVariable("COREDECK_CONCORD_PATH").trimmed();
+        if (!environmentPath.isEmpty() && QFileInfo::exists(environmentPath)) {
+            const QFileInfo environmentInfo(environmentPath);
+            const QString canonical = environmentInfo.canonicalFilePath();
+            return canonical.isEmpty() ? environmentInfo.absoluteFilePath() : canonical;
+        }
+    }
     if (coreType == 0 || coreType == 1) {
         const QByteArray environmentKey = coreType == 0 ? QByteArrayLiteral("COREDECK_XRAY_PATH")
                                                          : QByteArrayLiteral("COREDECK_SINGBOX_PATH");
@@ -46,6 +55,7 @@ QString ApplicationController::getManagedCorePath(int coreType) const {
     else path = StoragePaths::dataDirectory() + QStringLiteral("/cores");
     if (coreType == 0) path += "/xray";
     else if (coreType == 1) path += "/sing-box";
+    else if (coreType == 3) path += "/concord";
     else path += "/tor/tor";
 #ifdef Q_OS_WIN
     path += ".exe";
@@ -164,6 +174,8 @@ QVariantMap ApplicationController::getCoreStatus() const {
     const QString torPath = getManagedCorePath(2);
     status["xrayInstalled"] = isCoreInstalled(0);
     status["singBoxInstalled"] = isCoreInstalled(1);
+    status["concordInstalled"] = isCoreInstalled(3);
+    status["concordPath"] = getManagedCorePath(3);
     status["torInstalled"] = isCoreInstalled(2);
     status["xrayPath"] = xrayPath;
     status["singBoxPath"] = singBoxPath;
@@ -245,7 +257,7 @@ QVariantMap ApplicationController::getCoreStatus() const {
 
 
 void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fileUrl) {
-    if (coreType < 0 || coreType > 2) { emit operationCompleted(false, QStringLiteral("Unsupported core type")); return; }
+    if (coreType < 0 || coreType > 3) { emit operationCompleted(false, QStringLiteral("Unsupported core type")); return; }
     if (coreType == 2) {
         emit operationCompleted(false, QStringLiteral("Tor must be imported as a complete Expert Bundle from Core Manager; selecting only its executable is disabled."));
         return;
@@ -258,30 +270,35 @@ void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fi
 #endif
     const QString canonicalPath = binary.canonicalFilePath();
     if (canonicalPath.isEmpty()) { emit operationCompleted(false, QStringLiteral("Cannot resolve the selected core file path")); return; }
-    const QString otherCoreKey = coreType == 0 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/xrayPath");
-    const QString otherPath = QFileInfo(settings_->value(otherCoreKey).toString()).canonicalFilePath();
+    const QString otherCoreKey = coreType == 0 ? QStringLiteral("cores/singBoxPath")
+        : coreType == 1 ? QStringLiteral("cores/xrayPath") : QString();
+    const QString otherPath = otherCoreKey.isEmpty() ? QString() : QFileInfo(settings_->value(otherCoreKey).toString()).canonicalFilePath();
     if (!otherPath.isEmpty() && otherPath == canonicalPath) {
         emit operationCompleted(false, QStringLiteral("Xray and sing-box cannot use the same executable file"));
         return;
     }
-    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath")
+        : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/concordPath");
     settings_->setValue(key, canonicalPath);
-    settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
-                                    : QStringLiteral("cores/singBoxCustomVersion"));
+    if (coreType < 2)
+        settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
+                                        : QStringLiteral("cores/singBoxCustomVersion"));
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Core binary path saved"));
     emitUiDataChanged();
 }
 
 void ApplicationController::clearCustomCorePathFromUi(int coreType) {
-    if (coreType < 0 || coreType > 1) {
-        emit operationCompleted(false, QStringLiteral("Only Xray and sing-box support a custom executable path."));
+    if (coreType < 0 || coreType > 3 || coreType == 2) {
+        emit operationCompleted(false, QStringLiteral("Select Xray, sing-box or Concord."));
         return;
     }
-    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath") : QStringLiteral("cores/singBoxPath");
+    const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath")
+        : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/concordPath");
     settings_->remove(key);
-    settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
-                                    : QStringLiteral("cores/singBoxCustomVersion"));
+    if (coreType < 2)
+        settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
+                                        : QStringLiteral("cores/singBoxCustomVersion"));
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Custom core path cleared; CoreDeck will use its managed path."));
     emitUiDataChanged();
