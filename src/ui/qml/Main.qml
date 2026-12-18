@@ -202,14 +202,18 @@ ApplicationWindow {
                 // Theme toggle
                 Menu {
                     id: themeMenu
-                    MenuItem { text: "Dark Blue"; onTriggered: window.applyThemePreset("dark-blue") }
-                    MenuItem { text: "Dark Green"; onTriggered: window.applyThemePreset("dark-green") }
-                    MenuItem { text: "Dark Purple"; onTriggered: window.applyThemePreset("dark-purple") }
-                    MenuItem { text: "Dark Orange"; onTriggered: window.applyThemePreset("dark-orange") }
-                    MenuItem { text: "Dark Teal"; onTriggered: window.applyThemePreset("dark-teal") }
-                    MenuItem { text: "Light Blue"; onTriggered: window.applyThemePreset("light-blue") }
-                    MenuItem { text: "Light Green"; onTriggered: window.applyThemePreset("light-green") }
-                    MenuItem { text: "Light Purple"; onTriggered: window.applyThemePreset("light-purple") }
+                    MenuItem { text: qsTr("Dark Blue"); onTriggered: window.applyThemePreset("dark-blue") }
+                    MenuItem { text: qsTr("Dark Green"); onTriggered: window.applyThemePreset("dark-green") }
+                    MenuItem { text: qsTr("Dark Purple"); onTriggered: window.applyThemePreset("dark-purple") }
+                    MenuItem { text: qsTr("Dark Orange"); onTriggered: window.applyThemePreset("dark-orange") }
+                    MenuItem { text: qsTr("Dark Teal"); onTriggered: window.applyThemePreset("dark-teal") }
+                    MenuItem { text: qsTr("Dark Red"); onTriggered: window.applyThemePreset("dark-red") }
+                    MenuItem { text: qsTr("Light Blue"); onTriggered: window.applyThemePreset("light-blue") }
+                    MenuItem { text: qsTr("Light Green"); onTriggered: window.applyThemePreset("light-green") }
+                    MenuItem { text: qsTr("Light Purple"); onTriggered: window.applyThemePreset("light-purple") }
+                    MenuItem { text: qsTr("Light Orange"); onTriggered: window.applyThemePreset("light-orange") }
+                    MenuItem { text: qsTr("Light Red"); onTriggered: window.applyThemePreset("light-red") }
+                    MenuItem { text: qsTr("Light Teal"); onTriggered: window.applyThemePreset("light-teal") }
                 }
                 ActionButton {
                     text: window.toolbarMode === 1 ? "Theme" : (window.toolbarMode === 2 ? (Theme.dark ? "🌙 Theme" : "☀ Theme") : (Theme.dark ? "🌙" : "☀"))
