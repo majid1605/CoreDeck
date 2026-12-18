@@ -87,26 +87,77 @@ ColumnLayout {
         ActionButton { text: "+ Add Instance"; variant: "primary"; onClicked: App.newInstanceRequested() }
     }
 
-    ColumnLayout {
+    GridLayout {
+        id: instancePickerGrid
         Layout.fillWidth: true
-        spacing: 6
+        columns: Math.max(1, Math.min(5, Math.floor((width + 10) / 190)))
+        columnSpacing: 10
+        rowSpacing: 10
         Repeater {
             model: App.instancesData
-            delegate: RowLayout {
+            delegate: Rectangle {
                 required property var modelData
-                spacing: 6
-                ActionButton {
-                    text: (modelData.running ? "● " : "○ ") + modelData.name + "  :" + modelData.socksPort
-                    variant: App.activeInstanceId === modelData.id ? "primary" : "secondary"
-                    customColor: App.activeInstanceId === modelData.id && modelData.dashboardColor.length > 0 ? modelData.dashboardColor : "transparent"
-                    tooltip: qsTr("Select instance")
+                Layout.fillWidth: true
+                Layout.preferredWidth: 180
+                Layout.minimumWidth: 130
+                Layout.preferredHeight: 82
+                radius: 9
+                color: App.activeInstanceId === modelData.id ? Theme.bgElevated : Theme.bgSurface
+                border.width: App.activeInstanceId === modelData.id ? 2 : 1
+                border.color: App.activeInstanceId === modelData.id ? Theme.primary
+                    : (modelData.dashboardColor.length > 0 ? modelData.dashboardColor : Theme.border)
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.name
+                            color: Theme.textMain
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+                        Rectangle {
+                            width: 7; height: 7; radius: 4
+                            color: modelData.running ? Theme.success : Theme.textDim
+                        }
+                    }
+                    Text {
+                        text: modelData.core + "  ·  :" + modelData.socksPort
+                        color: Theme.textMuted
+                        font.pixelSize: 11
+                    }
+                    Text {
+                        text: modelData.running ? qsTr("Running") : qsTr("Stopped")
+                        color: modelData.running ? Theme.success : Theme.textDim
+                        font.pixelSize: 10
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: App.selectInstance(modelData.id)
                 }
-                ActionButton {
+                Button {
+                    z: 2
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 5
+                    width: 25
+                    height: 25
                     text: "●"
-                    width: 28
-                    customColor: modelData.dashboardColor.length > 0 ? modelData.dashboardColor : "transparent"
-                    tooltip: qsTr("Choose instance color")
+                    padding: 0
+                    background: Rectangle { color: "transparent"; radius: 12 }
+                    contentItem: Text {
+                        text: "●"
+                        color: modelData.dashboardColor.length > 0 ? modelData.dashboardColor : Theme.textDim
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        font.pixelSize: 13
+                    }
                     onClicked: {
                         instanceColorDialog.targetInstanceId = modelData.id
                         instanceColorDialog.selectedColor = modelData.dashboardColor || "#3B82F6"
