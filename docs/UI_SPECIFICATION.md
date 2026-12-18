@@ -74,6 +74,7 @@ Navigation groups and entries:
 - Config Editor
 - Settings
 - Help
+- About
 - Exit
 
 There is **no standalone Servers navigation page**. Server management belongs to the selected Profile workspace. Profile and Instance data remain distinct: a Profile owns its server collection; an Instance selects a Profile and one server from that Profile.
@@ -213,7 +214,13 @@ Shows per-Instance upload/download totals and the available CPU/memory status fi
 Shows the selected Instance's raw configuration with Validate, Save Override, Back to Generated, validity/status feedback, and a monospace editor surface.
 
 ### Settings
-Shows persisted application preferences as switches or text fields, plus Backup Data, Cancel, and Apply.
+- General: startup, tray behavior, exit confirmation, and language.
+- Network & Testing: TCP concurrency/timeout, optional TCP ping target URL (host and port are used; URL path is ignored), independently configurable real-tunnel verification and speed-download URLs, DNS defaults, and routing defaults.
+- IP API: endpoint, key, and optional key header.
+- Appearance: all twelve dark/light presets, independent accent color (blue, green, purple, orange, red, teal), follow-system mode, toolbar visibility, and toolbar style. The selected accent is applied through the shared Theme singleton and persisted independently of the preset.
+- Keyboard Shortcuts: editable sequences for the actual application shortcuts; empty or duplicate sequences are rejected. Defaults: Ctrl+N, Ctrl+V, F5, F11, Ctrl+S, Ctrl+F, Ctrl+Shift+N, Ctrl+Shift+S, Ctrl+Shift+R, and Escape.
+- Data & Backup: Backup Data and Restore Data.
+- Each category has independent Save, Cancel, and Reset actions.
 
 ### Help
 Shows concise in-app documentation for Instances, Profiles/Subscriptions, manual imports, and keyboard shortcuts.
