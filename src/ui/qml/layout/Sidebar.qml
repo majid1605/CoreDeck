@@ -83,6 +83,7 @@ Rectangle {
         NavItem { route: "config"; caption: qsTr("Connection"); glyph: "⌁" }
         NavItem { route: "settings"; caption: qsTr("Settings"); glyph: "⚙" }
         NavItem { route: "logs"; caption: qsTr("Logs"); glyph: "▤" }
+        NavItem { route: "help"; caption: qsTr("Help"); glyph: "?" }
         NavItem { route: "about"; caption: qsTr("About"); glyph: "ⓘ" }
 
         Item { Layout.fillHeight: true; Layout.minimumHeight: 12 }
