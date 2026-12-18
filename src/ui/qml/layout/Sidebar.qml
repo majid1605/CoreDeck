@@ -11,10 +11,9 @@ Rectangle {
     border.color: Theme.border
 
     function navigate(key) {
-        if (key === "about") App.aboutRequested()
-        else App.activeView = key
+        App.activeView = key
     }
-    function selected(key) { return App.activeView === key || (key === "profiles" && App.activeView === "config") }
+    function selected(key) { return App.activeView === key }
 
     ColumnLayout {
         anchors.fill: parent
@@ -24,34 +23,17 @@ Rectangle {
         anchors.bottomMargin: 14
         spacing: 10
 
-        ActionButton {
-            visible: root.collapsed
-            Layout.fillWidth: true
-            Layout.preferredHeight: 34
-            text: "›"
-            tooltip: qsTr("Expand sidebar")
-            onClicked: App.sidebarCollapsed = false
-        }
-
         RowLayout {
             Layout.fillWidth: true
-            Layout.bottomMargin: 15
-            spacing: 10
-            Text { text: "◆"; color: Theme.primary; font.pixelSize: 30; font.bold: true }
-            Text {
-                visible: !root.collapsed
-                text: "CoreDeck"
-                color: Theme.textMain
-                font.pixelSize: 22
-                font.bold: true
-                Layout.fillWidth: true
-            }
+            Layout.preferredHeight: 34
+            Item { Layout.fillWidth: true; visible: !root.collapsed }
             ActionButton {
-                visible: !root.collapsed
-                text: "‹"
-                implicitWidth: 28
-                tooltip: qsTr("Collapse sidebar")
-                onClicked: App.sidebarCollapsed = true
+                Layout.fillWidth: root.collapsed
+                implicitWidth: root.collapsed ? 34 : 28
+                implicitHeight: 30
+                text: root.collapsed ? "›" : "‹"
+                tooltip: root.collapsed ? qsTr("Expand sidebar") : qsTr("Collapse sidebar")
+                onClicked: App.sidebarCollapsed = !root.collapsed
             }
         }
 
@@ -80,7 +62,7 @@ Rectangle {
         NavItem { route: "dashboard"; caption: qsTr("Dashboard"); glyph: "⌂" }
         NavItem { route: "profiles"; caption: qsTr("Profile"); glyph: "♙" }
         NavItem { route: "instances"; caption: qsTr("Instance"); glyph: "▣" }
-        NavItem { route: "config"; caption: qsTr("Connection"); glyph: "⌁" }
+        NavItem { route: "config"; caption: qsTr("Edit Config File"); glyph: "⌁" }
         NavItem { route: "settings"; caption: qsTr("Settings"); glyph: "⚙" }
         NavItem { route: "logs"; caption: qsTr("Logs"); glyph: "▤" }
         NavItem { route: "help"; caption: qsTr("Help"); glyph: "?" }
