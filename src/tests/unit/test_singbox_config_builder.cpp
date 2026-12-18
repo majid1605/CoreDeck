@@ -171,5 +171,34 @@ private slots:
         QVERIFY(!SingBoxAdapter().validateConfig(R"({"outbounds":[{"type":"direct","tag":"direct"}],"route":{"final":"missing"}})").valid);
     }
 };
+
+    void appliesPerInstanceTlsFragmentation() {
+        Instance instance;
+        instance.name = QStringLiteral("Fragmented sing-box");
+        instance.optionsJson = QStringLiteral(R"({"fragmentEnabled":true,"fragmentMode":"record"})");
+        Server server;
+        server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("edge.example.org");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","sni":"cdn.example.org"})");
+        const auto result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        QCOMPARE(outbound.value(QStringLiteral("tls")).toObject().value(QStringLiteral("fragment")).toString(), QStringLiteral("record"));
+    }
+
+    void rejectsInvalidTlsFragmentationFallbackDelay() {
+        Instance instance;
+        instance.name = QStringLiteral("Invalid fragment delay");
+        instance.optionsJson = QStringLiteral(R"({"fragmentEnabled":true,"fragmentMode":"segment","fragmentFallbackDelay":"soon"})");
+        Server server;
+        server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("edge.example.org");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","sni":"cdn.example.org"})");
+        const auto result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("fallback delay")));
+    }
 QTEST_GUILESS_MAIN(SingBoxConfigBuilderTests)
 #include "test_singbox_config_builder.moc"
