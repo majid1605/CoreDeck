@@ -74,6 +74,7 @@ ColumnLayout {
 
     Flow {
         Layout.fillWidth: true
+        width: parent.width
         spacing: 6
         Repeater {
             model: view.keys

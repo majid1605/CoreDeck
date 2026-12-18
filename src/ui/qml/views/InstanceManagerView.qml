@@ -89,6 +89,7 @@ ColumnLayout {
 
     Flow {
         Layout.fillWidth: true
+        width: parent.width
         spacing: 6
         Repeater {
             model: App.instancesData
@@ -285,7 +286,16 @@ ColumnLayout {
                 ActionButton { text: "Rules → JSON"; onClicked: ruleJson.text = JSON.stringify(view.rules, null, 2) }
                 ActionButton { text: "JSON → Rules"; onClicked: { try { const r = JSON.parse(ruleJson.text); if (Array.isArray(r)) view.rules = r } catch (e) { App.infoRequested("Routing", "Invalid JSON: " + e.message) } } }
             }
-            ScrollView { Layout.fillWidth: true; Layout.preferredHeight: 120; TextArea { id: ruleJson; font.family: "monospace"; placeholderText: "Raw routing rules (port, network, domain, ip, inboundTag, outboundTag)" } }
+            TextArea {
+                id: ruleJson
+                Layout.fillWidth: true
+                Layout.preferredHeight: 120
+                font.family: "monospace"
+                wrapMode: TextEdit.NoWrap
+                placeholderText: "Raw routing rules (port, network, domain, ip, inboundTag, outboundTag)"
+                background: Rectangle { color: Theme.bgConsole; border.color: Theme.border; radius: 6 }
+                color: Theme.textMain
+            }
         }
         Card {
             title: "DNS (hosts and servers)"
@@ -296,7 +306,15 @@ ColumnLayout {
                 ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
                 ActionButton { text: "Preset: simple"; onClicked: dns.text = JSON.stringify({ servers: ["1.1.1.1", "8.8.8.8"] }, null, 2) }
             }
-            ScrollView { Layout.fillWidth: true; Layout.preferredHeight: 180; TextArea { id: dns; font.family: "monospace" } }
+            TextArea {
+                id: dns
+                Layout.fillWidth: true
+                Layout.preferredHeight: 180
+                font.family: "monospace"
+                wrapMode: TextEdit.NoWrap
+                background: Rectangle { color: Theme.bgConsole; border.color: Theme.border; radius: 6 }
+                color: Theme.textMain
+            }
         }
         Card {
             title: "Inbound, mux and system"

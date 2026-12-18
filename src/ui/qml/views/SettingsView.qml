@@ -215,15 +215,16 @@ ColumnLayout {
     Text { text: qsTr("Settings"); color: Theme.textMain; font.pixelSize: 22; font.bold: true }
 
     // Category tabs
-    RowLayout {
-        spacing: 4
+    Flow {
+        Layout.fillWidth: true
+        width: parent.width
+        spacing: 6
         Repeater {
             model: view.categories
             delegate: ActionButton {
                 required property var modelData
                 text: modelData.title
                 variant: view.activeCategory === modelData.id ? "primary" : "secondary"
-                Layout.fillWidth: true
                 onClicked: view.activeCategory = modelData.id
             }
         }
@@ -236,11 +237,13 @@ ColumnLayout {
         helpText: "Edit the options in the selected category. Save this section to apply only these settings."
         Layout.fillWidth: true
         ColumnLayout {
+            Layout.fillWidth: true
             spacing: 12
             Repeater {
                 model: view.categories.find(c => c.id === view.activeCategory)?.items || []
                 delegate: RowLayout {
                     required property var modelData
+                    Layout.fillWidth: true
                     spacing: 12
                     Label {
                         text: qsTr(modelData[1])
