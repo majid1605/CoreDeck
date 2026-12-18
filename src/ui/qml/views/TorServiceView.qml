@@ -349,7 +349,7 @@ ColumnLayout {
             ActionButton { text: "Manage Tor core & transports"; onClicked: App.activeView = "tor-transports" }
         }
         Label { text: "Transport filter — select one or more technologies to scan"; color: Theme.textMuted }
-        Flow {
+        ColumnLayout {
             Layout.fillWidth: true
             spacing: 10
             Repeater {
