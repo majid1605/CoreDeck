@@ -37,18 +37,21 @@ ColumnLayout {
         ColumnLayout {
             spacing: 8
             Repeater {
-                model: [
-                    ["Ctrl+N", "New Instance"],
-                    ["Ctrl+Shift+N", "New Profile"],
-                    ["Ctrl+V", "Import servers from clipboard"],
-                    ["Ctrl+S", "Open Settings"],
-                    ["Ctrl+F", "Focus Dashboard search"],
-                    ["F5", "Test all server latencies"],
-                    ["F11", "Toggle fullscreen"],
-                    ["Ctrl+Shift+S", "Stop All instances"],
-                    ["Ctrl+Shift+R", "Refresh all subscriptions for active profile"],
-                    ["Escape", "Close all dialogs"]
-                ]
+                model: {
+                    App.revision
+                    return [
+                        [fileReader.value("shortcutNewInstance", "Ctrl+N"), qsTr("New Instance")],
+                        [fileReader.value("shortcutNewProfile", "Ctrl+Shift+N"), qsTr("New Profile")],
+                        [fileReader.value("shortcutImportClipboard", "Ctrl+V"), qsTr("Import servers from clipboard")],
+                        [fileReader.value("shortcutSettings", "Ctrl+S"), qsTr("Open Settings")],
+                        [fileReader.value("shortcutSearch", "Ctrl+F"), qsTr("Focus Dashboard search")],
+                        [fileReader.value("shortcutPingAll", "F5"), qsTr("Test all server latencies")],
+                        [fileReader.value("shortcutFullscreen", "F11"), qsTr("Toggle fullscreen")],
+                        [fileReader.value("shortcutStopAll", "Ctrl+Shift+S"), qsTr("Stop All instances")],
+                        [fileReader.value("shortcutRefreshSubscriptions", "Ctrl+Shift+R"), qsTr("Refresh all subscriptions for active profile")],
+                        [fileReader.value("shortcutCloseDialogs", "Escape"), qsTr("Close all dialogs")]
+                    ]
+                }
                 delegate: RowLayout {
                     required property var modelData
                     Text { text: modelData[0]; font.family: "monospace"; color: Theme.textMuted; Layout.preferredWidth: 140 }
