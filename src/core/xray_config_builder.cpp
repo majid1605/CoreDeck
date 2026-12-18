@@ -81,6 +81,61 @@ QJsonObject streamSettings(const QJsonObject& settings,const QString& defaultSec
     }
     return stream;
 }
+bool parseFragmentRanges(const QString& input, QJsonArray* values, int minimum, int maximum, QString* error, const QString& field) {
+    if (!values || !error) return false;
+    const QStringList parts = input.split(QLatin1Char(','), Qt::SkipEmptyParts);
+    if (parts.isEmpty()) { *error = QStringLiteral("Fragment %1 cannot be empty.").arg(field); return false; }
+    const QRegularExpression expression(QStringLiteral("^(\\d+)(?:-(\\d+))?$"));
+    for (const QString& raw : parts) {
+        const QString part = raw.trimmed();
+        const auto match = expression.match(part);
+        if (!match.hasMatch()) { *error = QStringLiteral("Fragment %1 must contain comma-separated numbers or ranges.").arg(field); return false; }
+        bool firstOk = false, lastOk = true;
+        const int first = match.captured(1).toInt(&firstOk);
+        const int last = match.captured(2).isEmpty() ? first : match.captured(2).toInt(&lastOk);
+        if (!firstOk || !lastOk || first < minimum || last > maximum || first > last) {
+            *error = QStringLiteral("Fragment %1 values must be ordered between %2 and %3.").arg(field).arg(minimum).arg(maximum);
+            return false;
+        }
+        values->append(part);
+    }
+    return true;
+}
+bool addXrayFragment(QJsonArray* outbounds, const QJsonObject& options, QString* error) {
+    if (!options.value(QStringLiteral("fragmentEnabled")).toBool(false)) return true;
+    const QString packets = options.value(QStringLiteral("fragmentPackets")).toString(QStringLiteral("tlshello")).trimmed();
+    if (packets != QStringLiteral("tlshello") && packets != QStringLiteral("1-3")) {
+        *error = QStringLiteral("Xray Fragment packets must be tlshello or 1-3.");
+        return false;
+    }
+    QJsonArray lengths, delays;
+    if (!parseFragmentRanges(options.value(QStringLiteral("fragmentLengths")).toString(QStringLiteral("3-5,6-8,10-20")),
+                             &lengths, 1, 65535, error, QStringLiteral("lengths")) ||
+        !parseFragmentRanges(options.value(QStringLiteral("fragmentDelays")).toString(QStringLiteral("10-20")),
+                             &delays, 0, 60000, error, QStringLiteral("delays"))) return false;
+    const QString maxSplit = options.value(QStringLiteral("fragmentMaxSplit")).toString(QStringLiteral("3-6")).trimmed();
+    QJsonArray maxSplitValue;
+    if (!parseFragmentRanges(maxSplit, &maxSplitValue, 0, 128, error, QStringLiteral("max split")) || maxSplitValue.size() != 1)
+        return false;
+    const QJsonObject settings{
+        {QStringLiteral("packets"), packets},
+        {QStringLiteral("lengths"), lengths},
+        {QStringLiteral("delays"), delays},
+        {QStringLiteral("maxSplit"), maxSplit}
+    };
+    for (qsizetype i = 0; i < outbounds->size(); ++i) {
+        QJsonObject outbound = outbounds->at(i).toObject();
+        QJsonObject stream = outbound.value(QStringLiteral("streamSettings")).toObject();
+        QJsonObject finalmask = stream.value(QStringLiteral("finalmask")).toObject();
+        QJsonArray tcp = finalmask.value(QStringLiteral("tcp")).toArray();
+        tcp.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("fragment")}, {QStringLiteral("settings"), settings}});
+        finalmask.insert(QStringLiteral("tcp"), tcp);
+        stream.insert(QStringLiteral("finalmask"), finalmask);
+        outbound.insert(QStringLiteral("streamSettings"), stream);
+        outbounds->replace(i, outbound);
+    }
+    return true;
+}
 QJsonObject makeProxyOutbound(const Server& server,const QJsonObject& settings,QString* error,const QString& tag) {
     // Imported Xray outbounds keep their native JSON shape. Do not flatten and
     // rebuild them: credentials, REALITY/TLS, transport and protocol-specific
@@ -254,6 +309,8 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         }
         if(i==chain.size()-1)outbounds.prepend(outbound);else outbounds.append(outbound);
     }
+    QString fragmentError;
+    if (!addXrayFragment(&outbounds, options, &fragmentError)) return {false, {}, fragmentError};
     outbounds.append(QJsonObject{{QStringLiteral("tag"),QStringLiteral("direct")},
         {QStringLiteral("protocol"),QStringLiteral("freedom")},{QStringLiteral("settings"),QJsonObject{}}});
     outbounds.append(QJsonObject{{QStringLiteral("tag"),QStringLiteral("block")},
