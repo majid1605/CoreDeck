@@ -281,6 +281,58 @@
       <source>Save this section to apply the selected appearance</source>
       <translation>保存此部分以应用所选外观。</translation>
     </message>
+    <message>
+      <source>Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together.</source>
+      <translation>备份包含数据库以及配套的 .sqlite.files 文件夹，其中保存偏好设置、实例文件、日志和 Tor 服务数据。请将两者放在一起。</translation>
+    </message>
+    <message>
+      <source>Backup Data</source>
+      <translation>备份数据</translation>
+    </message>
+    <message>
+      <source>Restore Data</source>
+      <translation>恢复数据</translation>
+    </message>
+    <message>
+      <source>Fetch IP details with API</source>
+      <translation>通过 API 获取 IP 信息</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>取消</translation>
+    </message>
+    <message>
+      <source>Parallel TCP tests must be an integer between 1 and 256.</source>
+      <translation>并行 TCP 测试数量必须是 1 到 256 之间的整数。</translation>
+    </message>
+    <message>
+      <source>TCP test timeout must be between 250 and 60000 milliseconds.</source>
+      <translation>TCP 测试超时必须在 250 到 60000 毫秒之间。</translation>
+    </message>
+    <message>
+      <source>Exit IP check interval must be between 1 and 1440 minutes.</source>
+      <translation>出口 IP 检查间隔必须在 1 到 1440 分钟之间。</translation>
+    </message>
+    <message>
+      <source>DNS for new instances must contain comma-separated, non-empty server entries.</source>
+      <translation>新实例的 DNS 必须包含以逗号分隔的非空服务器地址。</translation>
+    </message>
+    <message>
+      <source>IP API URL must be a valid HTTP or HTTPS URL.</source>
+      <translation>IP API 地址必须是有效的 HTTP 或 HTTPS URL。</translation>
+    </message>
+    <message>
+      <source>Provide {key} in the API URL or configure an API key header.</source>
+      <translation>请在 API URL 中提供 {key}，或配置 API 密钥请求头。</translation>
+    </message>
+    <message>
+      <source>API key header must be a single line.</source>
+      <translation>API 密钥请求头必须为单行。</translation>
+    </message>
+    <message>
+      <source>Select a valid toolbar style.</source>
+      <translation>请选择有效的工具栏样式。</translation>
+    </message>
   </context>
   <context>
     <name>Card</name>
