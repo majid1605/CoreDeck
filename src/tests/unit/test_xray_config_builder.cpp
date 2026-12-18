@@ -217,4 +217,42 @@ void XrayConfigBuilderTests::buildsVmessAndRejectsIncompleteReality() {
         const auto invalid=XrayConfigBuilder().build(instance,reality);QVERIFY(!invalid.ok);QVERIFY(invalid.error.contains(QStringLiteral("public key")));
     }
 
+
+void XrayConfigBuilderTests::appliesPerInstanceFinalMaskFragmentation() {
+    Instance instance;
+    instance.name = QStringLiteral("Fragmented");
+    instance.optionsJson = QStringLiteral(R"({"fragmentEnabled":true,"fragmentPackets":"tlshello","fragmentLengths":"3-5,6-8,10-20","fragmentDelays":"10-20","fragmentMaxSplit":"3-6"})");
+    Server server;
+    server.protocol = QStringLiteral("vless");
+    server.address = QStringLiteral("edge.example.net");
+    server.port = 443;
+    server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","sni":"cdn.example.net"})");
+    const auto result = XrayConfigBuilder().build(instance, server);
+    QVERIFY2(result.ok, qPrintable(result.error));
+    const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+    const auto stream = outbound.value(QStringLiteral("streamSettings")).toObject();
+    const auto tcp = stream.value(QStringLiteral("finalmask")).toObject().value(QStringLiteral("tcp")).toArray();
+    QCOMPARE(tcp.size(), 1);
+    QCOMPARE(tcp.first().toObject().value(QStringLiteral("type")).toString(), QStringLiteral("fragment"));
+    const auto settings = tcp.first().toObject().value(QStringLiteral("settings")).toObject();
+    QCOMPARE(settings.value(QStringLiteral("packets")).toString(), QStringLiteral("tlshello"));
+    QCOMPARE(settings.value(QStringLiteral("lengths")).toArray().size(), 3);
+    QCOMPARE(settings.value(QStringLiteral("delays")).toArray().first().toString(), QStringLiteral("10-20"));
+    QCOMPARE(settings.value(QStringLiteral("maxSplit")).toString(), QStringLiteral("3-6"));
+}
+
+void XrayConfigBuilderTests::rejectsInvalidFinalMaskFragmentationSettings() {
+    Instance instance;
+    instance.name = QStringLiteral("Invalid Fragment");
+    instance.optionsJson = QStringLiteral(R"({"fragmentEnabled":true,"fragmentLengths":"0-5"})");
+    Server server;
+    server.protocol = QStringLiteral("vless");
+    server.address = QStringLiteral("edge.example.net");
+    server.port = 443;
+    server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls"})");
+    const auto result = XrayConfigBuilder().build(instance, server);
+    QVERIFY(!result.ok);
+    QVERIFY(result.error.contains(QStringLiteral("lengths")));
+}
+
 QTEST_GUILESS_MAIN(XrayConfigBuilderTests)
