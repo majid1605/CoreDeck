@@ -2408,6 +2408,14 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     }
 
     const QString configPath = configDirectory->filePath(instance.coreType == CoreType::Concord ? QStringLiteral("config.yaml") : QStringLiteral("config.json"));
+    QString concordHome;
+    if (instance.coreType == CoreType::Concord) {
+        concordHome = QDir(StoragePaths::instanceDirectory(instance.id)).filePath(QStringLiteral("concord"));
+        if (!QDir().mkpath(concordHome)) {
+            emit operationCompleted(false, QStringLiteral("Cannot create the isolated Concord data directory for this Instance."));
+            return;
+        }
+    }
     QSaveFile configFile(configPath);
     if (!configFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
         emit operationCompleted(false, QStringLiteral("Failed to write Core configuration: %1").arg(configFile.errorString()));
@@ -2424,7 +2432,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     validator.setProcessChannelMode(QProcess::MergedChannels);
     validator.setWorkingDirectory(configDirectory->path());
     validator.setProcessEnvironment(CoreProcess::buildProcessEnvironment(executablePath));
-    validator.start(executablePath, coreValidationArguments(instance.coreType, configPath));
+    validator.start(executablePath, coreValidationArguments(instance.coreType, configPath, concordHome));
     if (!validator.waitForStarted(5000)) {
         emit operationCompleted(false, QStringLiteral("Core configuration validator could not start: %1")
             .arg(validator.errorString()));
@@ -2450,7 +2458,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         static XrayAdapter adapter;
         arguments = adapter.argumentsForConfig(configPath);
     } else if (instance.coreType == CoreType::Concord) {
-        arguments = {QStringLiteral("run"), QStringLiteral("-c"), configPath};
+        arguments = {QStringLiteral("-d"), concordHome, QStringLiteral("run"), QStringLiteral("-c"), configPath};
     } else {
         static SingBoxAdapter adapter;
         arguments = adapter.argumentsForConfig(configPath);
