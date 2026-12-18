@@ -19,7 +19,7 @@ ColumnLayout {
     }
     readonly property int running: all.filter(item => item.running).length
     readonly property int gap: width < 720 ? 10 : 14
-    readonly property int columns: Math.max(1, Math.min(4, Math.floor((width + gap) / (300 + gap))))
+    readonly property int columns: Math.max(1, Math.min(5, Math.floor((width + gap) / (220 + gap))))
     readonly property int cardWidth: Math.floor((width - gap * (columns - 1)) / columns)
     readonly property var active: App.getActiveInstance()
     readonly property var activeProfile: App.profilesData[active.profileId] || null
@@ -138,7 +138,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: view.cardWidth
                 Layout.minimumWidth: 0
-                Layout.preferredHeight: 178
+                Layout.preferredHeight: 136
                 radius: 13
                 color: Qt.tint(Theme.bgSurface, Qt.rgba(accent.r, accent.g, accent.b, tor ? 0.30 : 0.10))
                 border.width: 1
@@ -160,11 +160,11 @@ ColumnLayout {
                     anchors.rightMargin: 14
                     anchors.topMargin: 13
                     anchors.bottomMargin: 12
-                    spacing: 4
+                    spacing: 3
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: 6
                         Text {
                             text: "⠿"
                             visible: !tile.tor
@@ -174,7 +174,7 @@ ColumnLayout {
                         Text {
                             text: view.cardIcon(tile.modelData, tile.index)
                             color: tile.accent
-                            font.pixelSize: 35
+                            font.pixelSize: 25
                             font.bold: true
                         }
                         Item { Layout.fillWidth: true }
@@ -233,7 +233,7 @@ ColumnLayout {
                         Text {
                             text: view.cardStatus(tile.modelData)
                             color: tile.modelData.running ? Theme.textMuted : Theme.textDim
-                            font.pixelSize: 11
+                            font.pixelSize: 10
                         }
                     }
                     Text {
@@ -241,7 +241,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: view.cardAddress(tile.modelData)
                         color: Theme.textMuted
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                         elide: Text.ElideRight
                     }
                     Item { Layout.fillHeight: true }
@@ -258,7 +258,7 @@ ColumnLayout {
                         ActionButton {
                             text: tile.modelData.running ? "●" : "▶"
                             implicitWidth: 42
-                            implicitHeight: 29
+                            implicitHeight: 25
                             variant: tile.modelData.running ? "success" : "primary"
                             tooltip: tile.modelData.running ? qsTr("Stop") : qsTr("Start")
                             onClicked: App.toggleInstance(tile.modelData.id)
