@@ -165,7 +165,7 @@ Popup {
             }
         }
         Text { id: status; color: Theme.danger; visible: text !== "" }
-        ColumnLayout {
+        RowLayout {
             ActionButton { text: "TCP Test (members)"; onClicked: dlg.test("tcp") }
             ActionButton { text: "Real Test"; onClicked: dlg.test("real") }
             ActionButton { text: "Speed Test"; onClicked: dlg.test("speed") }
