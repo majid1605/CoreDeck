@@ -148,6 +148,7 @@ set_source_files_properties(ui/qml/theme/Theme.qml PROPERTIES QT_RESOURCE_ALIAS 
 set_source_files_properties(ui/qml/views/CoreManagerView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/CoreManagerView.qml)
 set_source_files_properties(ui/qml/views/DashboardView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/DashboardView.qml)
 set_source_files_properties(ui/qml/views/HelpView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/HelpView.qml)
+set_source_files_properties(ui/qml/views/AboutView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/AboutView.qml)
 set_source_files_properties(ui/qml/views/InstanceManagerView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/InstanceManagerView.qml)
 set_source_files_properties(ui/qml/views/LogsView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/LogsView.qml)
 set_source_files_properties(ui/qml/views/ProfileManagerView.qml PROPERTIES QT_RESOURCE_ALIAS ui/qml/views/ProfileManagerView.qml)
@@ -205,6 +206,7 @@ qt_add_qml_module(coredeck
         ui/qml/views/CoreManagerView.qml
         ui/qml/views/DashboardView.qml
         ui/qml/views/HelpView.qml
+        ui/qml/views/AboutView.qml
         ui/qml/views/InstanceManagerView.qml
         ui/qml/views/LogsView.qml
         ui/qml/views/ProfileManagerView.qml
