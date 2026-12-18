@@ -169,7 +169,7 @@ These components communicate the selected core, operational state, and Profile-o
 - Four summary cards: running Instances, download rate, upload rate, and transferred total.
 - Filters for all/running/stopped Instances.
 - A responsive RTL-aware equal-cell grid with a 240 px minimum card width, 16 px desktop / 12 px compact spacing, and a column count derived from the actual grid container width (not the application window width).
-- Every Instance card has the same fixed height and width within the grid; the final row is not stretched and remains aligned to the RTL start edge.
+- Every Instance card has the same fixed 240 px height and equal width within the grid; the final row is not stretched and remains aligned to the RTL start edge.
 - Tor is a permanent, non-removable dashboard card and is always the first card, independent of pin state and user ordering.
 - Non-Tor Instance cards can be pinned and reordered by dragging the dedicated grip. Pin state and manual order persist in user settings; pinned cards are grouped immediately after Tor.
 - Each card uses a subtle tint derived from its Instance color. Card actions are grouped into a compact header and a primary footer action; secondary actions live in the three-dot menu.

@@ -102,32 +102,40 @@ ColumnLayout {
         dashboardColorDialog.open()
     }
 
-    RowLayout {
+    ColumnLayout {
         Layout.fillWidth: true
-        ColumnLayout {
+        spacing: 8
+        RowLayout {
             Layout.fillWidth: true
-            spacing: 2
-            Text { text: qsTr("Dashboard"); color: Theme.textMain; font.pixelSize: 22; font.bold: true }
-            Text { text: view.all.length + " " + qsTr("instances") + " · " + view.running + " " + qsTr("running"); color: Theme.textMuted }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text { text: qsTr("Dashboard"); color: Theme.textMain; font.pixelSize: 22; font.bold: true }
+                Text { text: view.all.length + " " + qsTr("instances") + " · " + view.running + " " + qsTr("running"); color: Theme.textMuted }
+            }
         }
-        TextField {
-            id: dashboardSearch
-            Layout.preferredWidth: 200
-            Layout.minimumWidth: 120
-            placeholderText: qsTr("Search instances (Ctrl+F)...")
-            text: view.searchText
-            onTextEdited: view.searchText = text
-            background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
-            color: Theme.textMain
-            placeholderTextColor: Theme.textDim
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            TextField {
+                id: dashboardSearch
+                width: 200
+                placeholderText: qsTr("Search instances (Ctrl+F)...")
+                text: view.searchText
+                onTextEdited: view.searchText = text
+                background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
+                color: Theme.textMain
+                placeholderTextColor: Theme.textDim
+            }
+            ActionButton { text: qsTr("Stop All"); onClicked: App.toggleAllInstances(false) }
+            ActionButton { text: qsTr("New Instance"); variant: "primary"; onClicked: App.newInstanceRequested() }
+            ActionButton { text: qsTr("Start All"); variant: "primary"; onClicked: App.toggleAllInstances(true) }
         }
-        ActionButton { text: qsTr("Stop All"); onClicked: App.toggleAllInstances(false) }
-        ActionButton { text: qsTr("New Instance"); variant: "primary"; onClicked: App.newInstanceRequested() }
-        ActionButton { text: qsTr("Start All"); variant: "primary"; onClicked: App.toggleAllInstances(true) }
     }
     GridLayout {
+        id: statsGrid
         Layout.fillWidth: true
-        columns: view.width < 1050 ? 2 : 4
+        columns: statsGrid.width < 520 ? 1 : (statsGrid.width < 800 ? 2 : 4)
         columnSpacing: 12
         rowSpacing: 12
         Stat { label: qsTr("Running instances"); value: view.running + " of " + view.all.length; note: (view.all.length - view.running) + " stopped" }
@@ -170,9 +178,9 @@ ColumnLayout {
                 Layout.minimumWidth: view.cardWidth
                 Layout.preferredWidth: view.cardWidth
                 Layout.maximumWidth: view.cardWidth
-                Layout.minimumHeight: 292
-                Layout.preferredHeight: 292
-                Layout.maximumHeight: 292
+                Layout.minimumHeight: 240
+                Layout.preferredHeight: 240
+                Layout.maximumHeight: 240
                 surfaceColor: card.modelData.dashboardColor && card.modelData.dashboardColor.length > 0
                     ? Qt.tint(Theme.bgSurface, Qt.rgba(dashboardColor.r, dashboardColor.g, dashboardColor.b, 0.13))
                     : Theme.bgSurface
@@ -193,6 +201,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 5
                     Item {
+                        id: dragHandleItem
+                        visible: !card.torCard
                         width: 20
                         height: 26
                         Text { anchors.centerIn: parent; text: "⠿"; color: Theme.textDim; font.pixelSize: 18 }
@@ -220,6 +230,7 @@ ColumnLayout {
                     }
                     CoreBadge { coreName: card.modelData.core }
                     ActionButton {
+                        visible: !card.torCard
                         text: view.isPinned(card.modelData.id) ? "★" : "☆"
                         width: 28
                         tooltip: view.isPinned(card.modelData.id) ? qsTr("Unpin instance") : qsTr("Pin instance")
