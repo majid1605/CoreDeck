@@ -35,9 +35,11 @@ ColumnLayout {
         if (!server) return qsTr("No server selected")
         return server.name + "  ·  " + (server.host || server.addr || "—") + ":" + server.port
     }
-    function cardColor(item) {
-        const saved = item.dashboardColor || (String(item.core).toLowerCase() === "tor" ? "#8B5CF6" : "")
-        return saved.length ? Qt.color(saved) : Theme.primary
+    function cardColor(item, index) {
+        const saved = item.dashboardColor || ""
+        const palette = ["#8B5CF6", "#26B9E8", "#20C997", "#269EE8", "#F5A623", "#A855F7", "#06B6D4", "#22C55E"]
+        if (saved.length) return Qt.color(saved)
+        return Qt.color(String(item.core).toLowerCase() === "tor" ? "#8B5CF6" : palette[index % palette.length])
     }
     function cardIcon(item, index) {
         if (String(item.core).toLowerCase() === "tor") return "◉"
@@ -132,7 +134,7 @@ ColumnLayout {
                 required property var modelData
                 required property int index
                 readonly property bool tor: String(modelData.core).toLowerCase() === "tor"
-                readonly property color accent: view.cardColor(modelData)
+                readonly property color accent: view.cardColor(modelData, index)
                 Layout.fillWidth: true
                 Layout.preferredWidth: view.cardWidth
                 Layout.minimumWidth: 0
