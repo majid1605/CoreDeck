@@ -129,7 +129,7 @@ ColumnLayout {
         title: "Configuration editor"
         helpText: "Choose an instance below. The editor loads and saves only that instance's generated or overridden core configuration."
         Layout.fillWidth: true
-        ColumnLayout {
+        Flow {
             width: parent.width
             spacing: 8
             Repeater {
@@ -151,7 +151,7 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
+    RowLayout {
         Layout.fillWidth: true
         Label {
             text: {
