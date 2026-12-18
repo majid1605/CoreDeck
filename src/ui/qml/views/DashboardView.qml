@@ -187,7 +187,7 @@ ColumnLayout {
                                 onClicked: {
                                     if (tile.tor) {
                                         colorDialog.targetId = "tor-service"
-                                        colorDialog.selectedColor = tile.modelData.dashboardColor || "#8B5CF6"
+                                        colorDialog.currentColor = tile.modelData.dashboardColor || "#8B5CF6"
                                         colorDialog.open()
                                     } else tileMenu.open()
                                 }
@@ -199,7 +199,7 @@ ColumnLayout {
                                 text: qsTr("Choose color")
                                 onTriggered: {
                                     colorDialog.targetId = tile.modelData.id
-                                    colorDialog.selectedColor = tile.modelData.dashboardColor || "#3B82F6"
+                                    colorDialog.currentColor = tile.modelData.dashboardColor || "#3B82F6"
                                     colorDialog.open()
                                 }
                             }
