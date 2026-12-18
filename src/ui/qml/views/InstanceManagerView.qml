@@ -241,7 +241,24 @@ ColumnLayout {
             }
         }
         Card {
+            visible: view.coreName === "Concord"
+            title: "Concord · Clash profile"
+            helpText: "Concord uses its native Clash YAML format. Import a Clash profile or exported subscription; the selected Concord executable validates it before launch."
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.textMuted
+                text: qsTr("Import or replace the Clash YAML profile used by this Instance. CoreDeck keeps the original profile content and validates it with Concord before launch.")
+            }
+            ActionButton {
+                text: qsTr("Import Clash YAML")
+                variant: "primary"
+                onClicked: concordProfilePicker.open()
+            }
+        }
+        Card {
             id: connCard
+            visible: view.coreName !== "Concord"
             title: "Connection"
             helpText: "Select the outbound server or chain and inspect its connectivity and speed test results."
                         readonly property var s: view.server
@@ -315,6 +332,7 @@ ColumnLayout {
             }
         }
         Card {
+            visible: view.coreName !== "Concord"
             title: "Routing (this instance only)"
             helpText: "Create routing rules that apply only to this instance; rules can send traffic direct, through the proxy, or block it."
                         Switch { text: "LAN / private addresses direct"; checked: view.has("lan"); onToggled: view.preset("lan", checked) }
@@ -365,6 +383,7 @@ ColumnLayout {
             }
         }
         Card {
+            visible: view.coreName !== "Concord"
             title: "DNS (hosts and servers)"
             helpText: "Edit DNS servers and host overrides used by this instance."
                         RowLayout {
