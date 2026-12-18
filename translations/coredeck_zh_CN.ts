@@ -197,6 +197,30 @@
       <source>This resets the settings shown here. Existing Profiles, Instances, Servers and Core files are not changed.</source>
       <translation>仅重置此类别中显示的设置，不会更改现有配置组、实例、服务器或核心文件。</translation>
     </message>
+    <message>
+      <source>Theme preset</source>
+      <translation>主题预设</translation>
+    </message>
+    <message>
+      <source>Follow system light/dark appearance</source>
+      <translation>跟随系统明暗外观</translation>
+    </message>
+    <message>
+      <source>Show toolbar</source>
+      <translation>显示工具栏</translation>
+    </message>
+    <message>
+      <source>Toolbar style</source>
+      <translation>工具栏样式</translation>
+    </message>
+    <message>
+      <source>Could not load the selected language.</source>
+      <translation>无法加载所选语言。</translation>
+    </message>
+    <message>
+      <source>Select a valid theme preset.</source>
+      <translation>请选择有效的主题预设。</translation>
+    </message>
   </context>
   <context>
     <name>Card</name>
@@ -451,6 +475,267 @@
     <message>
       <source>Configures inbound listeners, authentication, UDP, sniffing, multiplexing and system proxy integration.</source>
       <translation>配置入站监听、身份验证、UDP、嗅探、多路复用和系统代理集成。</translation>
+    </message>
+  </context>
+  <context>
+    <name>DashboardView</name>
+    <message>
+      <source>Search instances, profiles...</source>
+      <translation>搜索实例和配置文件...</translation>
+    </message>
+    <message>
+      <source>New Instance</source>
+      <translation>新建实例</translation>
+    </message>
+    <message>
+      <source>New Profile</source>
+      <translation>新建配置文件</translation>
+    </message>
+    <message>
+      <source>Start All</source>
+      <translation>全部启动</translation>
+    </message>
+    <message>
+      <source>Stop All</source>
+      <translation>全部停止</translation>
+    </message>
+    <message>
+      <source>Traffic Monitor</source>
+      <translation>流量监控</translation>
+    </message>
+    <message>
+      <source>Logs</source>
+      <translation>日志</translation>
+    </message>
+    <message>
+      <source>Not configured</source>
+      <translation>未配置</translation>
+    </message>
+    <message>
+      <source>Stopped</source>
+      <translation>已停止</translation>
+    </message>
+    <message>
+      <source>Connected · Always On</source>
+      <translation>已连接 · 始终开启</translation>
+    </message>
+    <message>
+      <source>Connecting · </source>
+      <translation>正在连接 · </translation>
+    </message>
+    <message>
+      <source>Disconnected</source>
+      <translation>未连接</translation>
+    </message>
+    <message>
+      <source>No server selected</source>
+      <translation>未选择服务器</translation>
+    </message>
+    <message>
+      <source>Configure Tor service</source>
+      <translation>配置 Tor 服务</translation>
+    </message>
+    <message>
+      <source>Choose color</source>
+      <translation>选择颜色</translation>
+    </message>
+    <message>
+      <source>Instance settings</source>
+      <translation>实例设置</translation>
+    </message>
+    <message>
+      <source>Restart</source>
+      <translation>重启</translation>
+    </message>
+    <message>
+      <source>Connection</source>
+      <translation>连接</translation>
+    </message>
+    <message>
+      <source>Change Server</source>
+      <translation>更换服务器</translation>
+    </message>
+    <message>
+      <source>Edit</source>
+      <translation>编辑</translation>
+    </message>
+    <message>
+      <source>Test</source>
+      <translation>测试</translation>
+    </message>
+    <message>
+      <source>Instance Settings</source>
+      <translation>实例设置</translation>
+    </message>
+    <message>
+      <source>Core:</source>
+      <translation>核心：</translation>
+    </message>
+    <message>
+      <source>SOCKS:</source>
+      <translation>SOCKS：</translation>
+    </message>
+    <message>
+      <source>HTTP:</source>
+      <translation>HTTP：</translation>
+    </message>
+    <message>
+      <source>Profile:</source>
+      <translation>配置文件：</translation>
+    </message>
+    <message>
+      <source>Not assigned</source>
+      <translation>未分配</translation>
+    </message>
+    <message>
+      <source>Open Instance Settings</source>
+      <translation>打开实例设置</translation>
+    </message>
+    <message>
+      <source>Config Editor</source>
+      <translation>配置编辑器</translation>
+    </message>
+    <message>
+      <source>Statistics</source>
+      <translation>统计</translation>
+    </message>
+    <message>
+      <source>Total Traffic</source>
+      <translation>总流量</translation>
+    </message>
+    <message>
+      <source>Upload</source>
+      <translation>上传</translation>
+    </message>
+    <message>
+      <source>Download</source>
+      <translation>下载</translation>
+    </message>
+    <message>
+      <source>Quick Actions</source>
+      <translation>快捷操作</translation>
+    </message>
+    <message>
+      <source>Restart Active</source>
+      <translation>重启当前实例</translation>
+    </message>
+    <message>
+      <source>Clear Logs</source>
+      <translation>清除日志</translation>
+    </message>
+    <message>
+      <source>Export Logs</source>
+      <translation>导出日志</translation>
+    </message>
+    <message>
+      <source>Start</source>
+      <translation>启动</translation>
+    </message>
+    <message>
+      <source>Stop</source>
+      <translation>停止</translation>
+    </message>
+    <message>
+      <source>Always On</source>
+      <translation>始终开启</translation>
+    </message>
+    <message>
+      <source>Global</source>
+      <translation>全局</translation>
+    </message>
+    <message>
+      <source>Default Profile</source>
+      <translation>默认配置文件</translation>
+    </message>
+    <message>
+      <source>United States 01</source>
+      <translation>美国 01</translation>
+    </message>
+  </context>
+  <context>
+    <name>Sidebar</name>
+    <message>
+      <source>Profile</source>
+      <translation>配置文件</translation>
+    </message>
+    <message>
+      <source>Instance</source>
+      <translation>实例</translation>
+    </message>
+    <message>
+      <source>Connection</source>
+      <translation>连接</translation>
+    </message>
+    <message>
+      <source>About</source>
+      <translation>关于</translation>
+    </message>
+    <message>
+      <source>Connected</source>
+      <translation>已连接</translation>
+    </message>
+    <message>
+      <source>Disconnected</source>
+      <translation>未连接</translation>
+    </message>
+    <message>
+      <source>Expand sidebar</source>
+      <translation>展开侧边栏</translation>
+    </message>
+    <message>
+      <source>Collapse sidebar</source>
+      <translation>折叠侧边栏</translation>
+    </message>
+  </context>
+  <context>
+    <name>Theme</name>
+    <message>
+      <source>Dark Blue</source>
+      <translation>深蓝色</translation>
+    </message>
+    <message>
+      <source>Dark Green</source>
+      <translation>深绿色</translation>
+    </message>
+    <message>
+      <source>Dark Purple</source>
+      <translation>深紫色</translation>
+    </message>
+    <message>
+      <source>Dark Orange</source>
+      <translation>深橙色</translation>
+    </message>
+    <message>
+      <source>Dark Red</source>
+      <translation>深红色</translation>
+    </message>
+    <message>
+      <source>Dark Teal</source>
+      <translation>深青色</translation>
+    </message>
+    <message>
+      <source>Light Blue</source>
+      <translation>浅蓝色</translation>
+    </message>
+    <message>
+      <source>Light Green</source>
+      <translation>浅绿色</translation>
+    </message>
+    <message>
+      <source>Light Purple</source>
+      <translation>浅紫色</translation>
+    </message>
+    <message>
+      <source>Light Orange</source>
+      <translation>浅橙色</translation>
+    </message>
+    <message>
+      <source>Light Red</source>
+      <translation>浅红色</translation>
+    </message>
+    <message>
+      <source>Light Teal</source>
+      <translation>浅青色</translation>
     </message>
   </context>
 </TS>
