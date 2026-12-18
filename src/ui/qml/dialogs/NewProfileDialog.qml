@@ -23,7 +23,7 @@ Popup {
         Label { text: "New Profile"; font.bold: true; font.pixelSize: 15 }
         TextField { id: nameField; Layout.fillWidth: true; placeholderText: "Profile name" }
         TextField { id: urlField; Layout.fillWidth: true; placeholderText: "Subscription URL (optional)" }
-        RowLayout {
+        ColumnLayout {
             Item { Layout.fillWidth: true }
             ActionButton { text: "Cancel"; onClicked: dlg.close() }
             ActionButton {
