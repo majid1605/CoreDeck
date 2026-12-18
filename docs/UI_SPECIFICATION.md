@@ -42,7 +42,7 @@ The current root window is defined in `Main.qml`:
 - Initial size: **1240 × 800**.
 - Minimum size: **960 × 620**.
 - The application background is `Theme.bgCanvas`.
-- A compact top row displays the CoreDeck title, the Light/Dark switch, and the Tray action.
+- The application toolbar remains available on the Dashboard and other pages; it displays global search, theme presets, tray, and fullscreen actions when enabled.
 - The main body is a horizontal composition: a **220 px** navigation sidebar and a scrollable page area.
 - The page area uses **16 px** outer content offsets and **16 px** vertical spacing between page components.
 - The shared `AppStatusBar` sits at the bottom of the window.
@@ -88,13 +88,13 @@ All shared semantic colors are defined in `theme/Theme.qml`. Dark mode is the de
 
 | Token | Dark | Light | Purpose |
 |---|---|---|---|
-| `bgCanvas` | `#0f1115` | `#f4f6fa` | Main window/page background |
-| `bgSurface` | `#161920` | `#ffffff` | Cards, sidebar and surfaces |
-| `bgElevated` | `#1e222b` | `#eef1f6` | Buttons and elevated controls |
-| `bgHover` | `#252a35` | `#e2e8f2` | Hover and selected surfaces |
-| `bgMenuBar` | `#0b0d10` | `#e9edf4` | Menu-bar surface token |
+| `bgCanvas` | `#090d18` | `#f4f6fa` | Main window/page background |
+| `bgSurface` | `#171d30` | `#ffffff` | Cards, sidebar and surfaces |
+| `bgElevated` | `#202a43` | `#eef1f6` | Buttons and elevated controls |
+| `bgHover` | `#29334f` | `#e2e8f2` | Hover and selected surfaces |
+| `bgMenuBar` | `#0b1020` | `#e9edf4` | Menu-bar surface token |
 | `bgConsole` | `#090a0d` | `#ffffff` | Console/editor surface |
-| `border` | `#2a303c` | `#d3d9e4` | Borders and separators |
+| `border` | `#303b56` | `#d3d9e4` | Borders and separators |
 | `textMain` | `#f1f5f9` | `#161b26` | Primary text |
 | `textMuted` | `#94a3b8` | `#4b5568` | Secondary text |
 | `textDim` | `#64748b` | `#8a93a5` | Tertiary/quiet text |
