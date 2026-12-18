@@ -13,6 +13,8 @@ class PortAllocator final {
 public:
     [[nodiscard]] std::optional<PortPair> findAvailable(
         const QList<Instance>& instances, quint16 firstCandidate = 10808) const;
+    [[nodiscard]] bool canReserveSpecific(const PortPair& ports, const QList<Instance>& instances,
+                                          const QUuid& ignoredInstanceId = {}) const;
     [[nodiscard]] bool reserveSpecific(const PortPair& ports, const QList<Instance>& instances,
                                        const QUuid& ignoredInstanceId = {}) const;
     
