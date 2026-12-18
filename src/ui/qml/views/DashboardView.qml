@@ -81,7 +81,7 @@ ColumnLayout {
     }
 
     // Dashboard toolbar
-    ColumnLayout {
+    RowLayout {
         Layout.fillWidth: true
         spacing: 10
         TextField {
@@ -245,7 +245,7 @@ ColumnLayout {
                         elide: Text.ElideRight
                     }
                     Item { Layout.fillHeight: true }
-                    ColumnLayout {
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.leftMargin: 34
                         spacing: 8
