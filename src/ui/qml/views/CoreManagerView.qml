@@ -147,7 +147,7 @@ ColumnLayout {
                 onClicked: { view.transportPick = "lyrebird"; transportPicker.open() }
             }
         }
-        Flow {
+        ColumnLayout {
             Layout.fillWidth: true
             spacing: 12
             Repeater {
