@@ -103,6 +103,7 @@ ColumnLayout {
         }
         ActionButton {
             text: "▥"
+            iconOnly: true
             implicitWidth: 36
             implicitHeight: 32
             tooltip: qsTr("Traffic Monitor")
@@ -110,6 +111,7 @@ ColumnLayout {
         }
         ActionButton {
             text: "▶"
+            iconOnly: true
             implicitWidth: 36
             implicitHeight: 32
             variant: "success"
@@ -118,6 +120,7 @@ ColumnLayout {
         }
         ActionButton {
             text: "■"
+            iconOnly: true
             implicitWidth: 36
             implicitHeight: 32
             variant: "danger"
@@ -275,6 +278,7 @@ ColumnLayout {
                         ActionButton {
                             visible: tile.tor
                             text: "⚙"
+                            iconOnly: true
                             implicitWidth: 36
                             implicitHeight: 29
                             onClicked: App.activeView = "tor"
@@ -282,6 +286,7 @@ ColumnLayout {
                         ActionButton {
                             visible: !tile.tor
                             text: "⚙"
+                            iconOnly: true
                             implicitWidth: 36
                             implicitHeight: 29
                             onClicked: App.instanceSettingsRequested(tile.modelData.id)
