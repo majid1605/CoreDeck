@@ -237,7 +237,7 @@ ColumnLayout {
         if (categoryId === "ui") {
             if (!["iconOnly", "textOnly", "iconAndText"].includes(String(draft.toolbarStyle)))
                 return "Select a valid toolbar style."
-            if (!Theme.presets.some(preset => preset.id === draft.themePreset) && draft.followSystem !== "1")
+            if (String(draft.themePreset || "") !== "" && !Theme.presets.some(preset => preset.id === draft.themePreset) && draft.followSystem !== "1")
                 return "Select a valid theme preset."
             if (!["blue", "green", "purple", "orange", "red", "teal"].includes(String(draft.themeAccent)))
                 return "Select a valid accent color."
@@ -408,7 +408,7 @@ ColumnLayout {
                                 ? (opts[currentIndex].id || opts[currentIndex].name) : opts[currentIndex]
                             // Keep every selection in the category draft. Language changes
                             // are applied only by Save section, so Cancel really cancels.
-                            view.setDraftValue(modelData[0], selected); if (view.activeCategory === "ui") view.applyAppearanceDraft()
+                            view.setDraftValue(modelData[0], selected); if (view.activeCategory === "ui") { if (modelData[0] === "themePreset") { const preset = Theme.presets.find(item => item.id === selected); if (preset) view.setDraftValue("themeAccent", preset.accent) } view.applyAppearanceDraft() }
                         }
                         contentItem: Text { text: parent.displayText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                         background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
