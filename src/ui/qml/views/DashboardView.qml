@@ -127,9 +127,16 @@ ColumnLayout {
                 color: Theme.textMain
                 placeholderTextColor: Theme.textDim
             }
-            ActionButton { text: qsTr("Stop All"); onClicked: App.toggleAllInstances(false) }
             ActionButton { text: qsTr("New Instance"); variant: "primary"; onClicked: App.newInstanceRequested() }
-            ActionButton { text: qsTr("Start All"); variant: "primary"; onClicked: App.toggleAllInstances(true) }
+            ActionButton { text: qsTr("New Profile"); onClicked: App.newProfileRequested() }
+            ActionButton { text: "⋯"; width: 34; tooltip: qsTr("More dashboard actions"); onClicked: dashboardActions.open() }
+            Menu {
+                id: dashboardActions
+                MenuItem { text: qsTr("Start All"); onTriggered: App.toggleAllInstances(true) }
+                MenuItem { text: qsTr("Stop All"); onTriggered: App.toggleAllInstances(false) }
+                MenuItem { text: qsTr("Open Traffic Monitor"); onTriggered: App.activeView = "traffic" }
+                MenuItem { text: qsTr("Open Logs"); onTriggered: App.activeView = "logs" }
+            }
         }
     }
     GridLayout {
@@ -358,4 +365,111 @@ ColumnLayout {
             ActionButton { text: qsTr("Create first Instance"); variant: "primary"; onClicked: App.newInstanceRequested() }
         }
     }
+    GridLayout {
+        Layout.fillWidth: true
+        columns: width < 900 ? 1 : 2
+        columnSpacing: 12
+        rowSpacing: 12
+
+        Card {
+            Layout.fillWidth: true
+            title: qsTr("Connection")
+            helpText: qsTr("Select the active Instance and its Profile server.")
+            ComboBox {
+                id: dashboardInstancePicker
+                Layout.fillWidth: true
+                model: App.instancesData
+                textRole: "name"
+                currentIndex: Math.max(0, App.instancesData.findIndex(i => i.id === App.activeInstanceId))
+                onActivated: if (currentIndex >= 0 && currentIndex < model.length) App.selectInstance(model[currentIndex].id)
+            }
+            ComboBox {
+                id: dashboardServerPicker
+                Layout.fillWidth: true
+                readonly property var active: App.getActiveInstance()
+                readonly property var profile: active.profileId ? App.profilesData[active.profileId] : null
+                model: profile ? profile.servers : []
+                textRole: "name"
+                currentIndex: profile ? profile.servers.findIndex(s => s.id === active.activeServerId) : -1
+                enabled: model.length > 0
+                onActivated: if (profile && currentIndex >= 0 && currentIndex < model.length) App.selectServer(active.profileId, model[currentIndex].id)
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                ActionButton { Layout.fillWidth: true; text: qsTr("Change Server"); variant: "primary"; onClicked: App.activeView = "profiles" }
+                ActionButton { Layout.fillWidth: true; text: qsTr("Edit"); onClicked: App.activeView = "config" }
+                ActionButton {
+                    Layout.fillWidth: true
+                    text: qsTr("Test")
+                    enabled: dashboardServerPicker.model.length > 0 && dashboardServerPicker.currentIndex >= 0
+                    onClicked: {
+                        const active = App.getActiveInstance()
+                        App.testServer(active.profileId, dashboardServerPicker.model[dashboardServerPicker.currentIndex].id, "real")
+                    }
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
+            title: qsTr("Instance Settings")
+            helpText: qsTr("Current settings for the selected Instance.")
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 12
+                rowSpacing: 8
+                Text { text: qsTr("Core"); color: Theme.textMuted }
+                Text { text: App.getActiveInstance().core || "—"; color: Theme.textMain }
+                Text { text: qsTr("SOCKS port"); color: Theme.textMuted }
+                Text { text: String(App.getActiveInstance().socksPort || "—"); color: Theme.textMain; font.family: "monospace" }
+                Text { text: qsTr("HTTP port"); color: Theme.textMuted }
+                Text { text: String(App.getActiveInstance().httpPort || "—"); color: Theme.textMain; font.family: "monospace" }
+                Text { text: qsTr("Profile"); color: Theme.textMuted }
+                Text { text: App.getActiveInstance().profileName || qsTr("Not assigned"); color: Theme.textMain; elide: Text.ElideRight }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                ActionButton { Layout.fillWidth: true; text: qsTr("Open Instance Settings"); variant: "primary"; onClicked: App.activeView = "instances" }
+                ActionButton { Layout.fillWidth: true; text: qsTr("Config Editor"); onClicked: App.activeView = "config" }
+            }
+        }
+    }
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: width < 900 ? 1 : 2
+        columnSpacing: 12
+        rowSpacing: 12
+        Card {
+            Layout.fillWidth: true
+            title: qsTr("Statistics")
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 3
+                columnSpacing: 16
+                Text { text: qsTr("Total Traffic"); color: Theme.textMuted }
+                Text { text: qsTr("Upload"); color: Theme.textMuted }
+                Text { text: qsTr("Download"); color: Theme.textMuted }
+                Text { text: (Number(view.total("up")) + Number(view.total("down"))).toFixed(2) + " GB"; color: Theme.textMain; font.pixelSize: 20; font.bold: true }
+                Text { text: view.total("up") + " GB"; color: Theme.success; font.pixelSize: 20; font.bold: true }
+                Text { text: view.total("down") + " GB"; color: Theme.primary; font.pixelSize: 20; font.bold: true }
+            }
+            Spark { Layout.fillWidth: true; Layout.preferredHeight: 44; points: App.downHistory; line: Theme.primary }
+        }
+        Card {
+            Layout.fillWidth: true
+            title: qsTr("Quick Actions")
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                ActionButton { text: qsTr("Start All"); variant: "primary"; onClicked: App.toggleAllInstances(true) }
+                ActionButton { text: qsTr("Stop All"); onClicked: App.toggleAllInstances(false) }
+                ActionButton { text: qsTr("Restart Active"); onClicked: App.restartInstance(App.getActiveInstance().id) }
+                ActionButton { text: qsTr("Clear Logs"); onClicked: App.clearLogs() }
+                ActionButton { text: qsTr("Export Logs"); onClicked: App.exportLogsToConsole() }
+            }
+        }
+    }
+
 }

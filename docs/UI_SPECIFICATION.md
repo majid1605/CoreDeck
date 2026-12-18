@@ -167,6 +167,8 @@ These components communicate the selected core, operational state, and Profile-o
 - Page heading and total/running Instance count.
 - Stop All, New Instance, and Start All actions.
 - Four summary cards: running Instances, download rate, upload rate, and transferred total.
+- Header actions expose New Instance and New Profile directly; Start All, Stop All, and monitor navigation are grouped in the overflow menu.
+- The lower dashboard workspace includes live active-Instance and Profile-server selectors, real navigation to server/Instance/config editors, per-Instance core/port/Profile information, traffic totals, and operational quick actions (start/stop all, restart active, clear/export logs).
 - Filters for all/running/stopped Instances.
 - A responsive RTL-aware equal-cell grid with a 240 px minimum card width, 16 px desktop / 12 px compact spacing, and a column count derived from the actual grid container width (not the application window width).
 - Every Instance card has the same fixed 240 px height and equal width within the grid; the final row is not stretched and remains aligned to the RTL start edge.
