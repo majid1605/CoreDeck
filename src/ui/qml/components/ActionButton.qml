@@ -14,11 +14,10 @@ Rectangle {
     signal pressAndHold()
     readonly property bool hasTextLabel: /[A-Za-z0-9\u00C0-\uFFFF]/.test(text)
     readonly property int standardTextButtonHeight: 32
-    readonly property int minimumTextButtonCharacters: 15
     implicitWidth: hasTextLabel
-        ? Math.max(Math.ceil(btnLabel.implicitWidth * 1.01),
-                   Math.ceil(btnLabel.font.pixelSize * 0.58 * minimumTextButtonCharacters))
+        ? Math.ceil(btnLabel.implicitWidth) + 4
         : btnLabel.implicitWidth + 24
+    Layout.maximumWidth: hasTextLabel ? implicitWidth : 16777215
     implicitHeight: hasTextLabel ? standardTextButtonHeight : 30
     height: hasTextLabel ? standardTextButtonHeight : implicitHeight
     radius: 6
