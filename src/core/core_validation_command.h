@@ -6,7 +6,7 @@
 
 namespace coredeck {
 
-[[nodiscard]] inline QStringList coreValidationArguments(CoreType type, const QString& configPath) {
+[[nodiscard]] inline QStringList coreValidationArguments(CoreType type, const QString& configPath, const QString& homeDirectory = {}) {
     if (type == CoreType::Xray) {
         return {QStringLiteral("run"), QStringLiteral("-test"),
                 QStringLiteral("-config"), configPath};
@@ -15,7 +15,11 @@ namespace coredeck {
         return {QStringLiteral("check"), QStringLiteral("-c"), configPath};
     }
     if (type == CoreType::Concord) {
-        return {QStringLiteral("-t"), QStringLiteral("-c"), configPath};
+        QStringList arguments;
+        if (!homeDirectory.trimmed().isEmpty())
+            arguments << QStringLiteral("-d") << homeDirectory;
+        arguments << QStringLiteral("-t") << QStringLiteral("-c") << configPath;
+        return arguments;
     }
     return {};
 }
