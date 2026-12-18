@@ -62,7 +62,7 @@ QtObject {
         } catch (e) { return "" }
     }
 
-    function coreName(c) { return c === "xray" ? "Xray" : (c === "singbox" ? "sing-box" : (c === "tor" ? "Tor" : "External")) }
+    function coreName(c) { return c === "xray" ? "Xray" : (c === "singbox" ? "sing-box" : (c === "concord" ? "Concord" : (c === "tor" ? "Tor" : "External"))) }
     function gb(bytes) { return (Number(bytes || 0) / 1073741824).toFixed(2) + " GB" }
 
     readonly property var instancesData: {
