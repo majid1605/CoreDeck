@@ -27,6 +27,30 @@ QJsonObject tlsSettings(const QJsonObject& s,const QString& host) {
     }
     return tls;
 }
+bool applySingBoxTlsFragment(QJsonObject* outbound, const QJsonObject& options, QString* error) {
+    if (!outbound || !options.value(QStringLiteral("fragmentEnabled")).toBool(false)) return true;
+    QJsonObject tls = outbound->value(QStringLiteral("tls")).toObject();
+    if (tls.isEmpty()) return true;
+    const QString mode = options.value(QStringLiteral("fragmentMode")).toString(QStringLiteral("record")).trimmed();
+    if (mode != QStringLiteral("segment") && mode != QStringLiteral("disorder") && mode != QStringLiteral("record")) {
+        *error = QStringLiteral("sing-box TLS fragment mode must be segment, disorder, or record.");
+        return false;
+    }
+    tls.insert(QStringLiteral("fragment"), mode);
+    if (mode == QStringLiteral("segment")) {
+        const QString delay = options.value(QStringLiteral("fragmentFallbackDelay")).toString(QStringLiteral("500ms")).trimmed();
+        static const QRegularExpression duration(QStringLiteral("^[1-9]\\d*(ms|s|m)$"));
+        if (!duration.match(delay).hasMatch()) {
+            *error = QStringLiteral("Fragment fallback delay must be a positive duration such as 500ms or 1s.");
+            return false;
+        }
+        tls.insert(QStringLiteral("fragment_fallback_delay"), delay);
+    } else {
+        tls.remove(QStringLiteral("fragment_fallback_delay"));
+    }
+    outbound->insert(QStringLiteral("tls"), tls);
+    return true;
+}
 QJsonObject transportSettings(const QJsonObject& s) {
     const QString transport=stringValue(s,QStringLiteral("transport"),
         stringValue(s,QStringLiteral("net"),QStringLiteral("tcp"))).toLower();
@@ -300,6 +324,7 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         return {false,{},QStringLiteral("Instance local SOCKS/HTTP ports are invalid.")};
     if(chain.isEmpty())return {false,{},QStringLiteral("At least one server is required.")};
     const bool isWireGuard=chain.size()==1&&chain.first().protocol.compare(QStringLiteral("wireguard"),Qt::CaseInsensitive)==0;
+    const QJsonObject options=QJsonDocument::fromJson(instance.optionsJson.toUtf8()).object();
     QJsonArray endpoints;
     if(isWireGuard){
         const auto& server=chain.first();
@@ -321,6 +346,8 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         const QString tag=i==chain.size()-1?QStringLiteral("proxy"):QStringLiteral("chain-%1").arg(i);
         QString error;QJsonObject outbound=proxyOutbound(server,parsed.object(),&error,tag);
         if(!error.isEmpty())return {false,{},QStringLiteral("Chain node %1: %2").arg(i+1).arg(error)};
+        if (!applySingBoxTlsFragment(&outbound, options, &error))
+            return {false, {}, QStringLiteral("Chain node %1: %2").arg(i + 1).arg(error)};
         // The current node is the exit hop; it dials through the previous entry hop.
         if(server.protocol.compare(QStringLiteral("shadowtls"),Qt::CaseInsensitive)==0){
             QJsonObject tls{{QStringLiteral("enabled"),true},{QStringLiteral("server_name"),stringValue(parsed.object(),QStringLiteral("sni"),server.address)},
@@ -328,6 +355,8 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
             QJsonObject stls{{QStringLiteral("type"),QStringLiteral("shadowtls")},{QStringLiteral("tag"),tag+QStringLiteral("-stls")},{QStringLiteral("server"),server.address},
                 {QStringLiteral("server_port"),static_cast<int>(server.port)},{QStringLiteral("version"),3},{QStringLiteral("password"),stringValue(parsed.object(),QStringLiteral("password"))},{QStringLiteral("tls"),tls}};
             if(i>0)stls.insert(QStringLiteral("detour"),QStringLiteral("chain-%1").arg(i-1));
+            if (!applySingBoxTlsFragment(&stls, options, &error))
+                return {false, {}, QStringLiteral("Chain node %1: %2").arg(i + 1).arg(error)};
             outbounds.append(stls);
         }else if(i>0)outbound.insert(QStringLiteral("detour"),QStringLiteral("chain-%1").arg(i-1));
         outbounds.append(outbound);
@@ -336,7 +365,6 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         QJsonObject{{QStringLiteral("type"),QStringLiteral("socks")},{QStringLiteral("tag"),QStringLiteral("socks-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.socksPort}},
         QJsonObject{{QStringLiteral("type"),QStringLiteral("http")},{QStringLiteral("tag"),QStringLiteral("http-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.httpPort}}
     };
-    const QJsonObject options=QJsonDocument::fromJson(instance.optionsJson.toUtf8()).object();
     const bool tun=options.value(QStringLiteral("tun")).toBool(false);
     for(qsizetype i=0;i<inbounds.size();++i){
         QJsonObject inbound=inbounds.at(i).toObject();
