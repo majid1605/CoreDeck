@@ -14,6 +14,9 @@ namespace coredeck {
     if (type == CoreType::SingBox) {
         return {QStringLiteral("check"), QStringLiteral("-c"), configPath};
     }
+    if (type == CoreType::Concord) {
+        return {QStringLiteral("-t"), QStringLiteral("-c"), configPath};
+    }
     return {};
 }
 
