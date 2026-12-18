@@ -265,6 +265,7 @@ ColumnLayout {
                         }
                         ActionButton {
                             text: tile.modelData.running ? "●" : "▶"
+                            iconOnly: true
                             implicitWidth: 42
                             implicitHeight: 25
                             variant: tile.modelData.running ? "success" : "primary"
