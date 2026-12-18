@@ -200,5 +200,20 @@ private slots:
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("fallback delay")));
     }
+
+    void skipsTlsFragmentationForQuicOutbounds() {
+        Instance instance;
+        instance.name = QStringLiteral("QUIC without TCP fragment");
+        instance.optionsJson = QStringLiteral(R"({"fragmentEnabled":true,"fragmentMode":"record"})");
+        Server server;
+        server.protocol = QStringLiteral("hysteria2");
+        server.address = QStringLiteral("hy.example.org");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"password":"secret","sni":"hy.example.org"})");
+        const auto result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        QVERIFY(!outbound.value(QStringLiteral("tls")).toObject().contains(QStringLiteral("fragment")));
+    }
 QTEST_GUILESS_MAIN(SingBoxConfigBuilderTests)
 #include "test_singbox_config_builder.moc"
