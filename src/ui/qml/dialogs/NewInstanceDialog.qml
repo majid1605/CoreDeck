@@ -109,7 +109,7 @@ Popup {
                 }
             }
 
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 6
             Item { Layout.fillWidth: true }
             ActionButton { text: "Cancel"; variant: "secondary"; onClicked: newInstancePopup.close() }
