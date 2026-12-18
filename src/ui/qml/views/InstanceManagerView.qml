@@ -330,7 +330,7 @@ ColumnLayout {
                 color: Theme.textMuted
                 text: view.coreName === "Xray"
                     ? qsTr("Xray uses FinalMask TCP fragmentation. Requires an Xray build with FinalMask support.")
-                    : qsTr("sing-box uses TLS fragmentation (1.12+). It affects TLS-enabled outbound connections only.")
+                    : qsTr("sing-box uses TLS fragmentation (1.12+). It applies to TLS over TCP, not QUIC outbounds such as Hysteria2 or TUIC.")
             }
             RowLayout {
                 visible: view.o("fragmentEnabled", false) && view.coreName === "Xray"
