@@ -12,8 +12,9 @@ Rectangle {
     function contrastingText(c) { const luminance = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; return luminance > 0.58 ? "#111827" : "#ffffff" }
     signal clicked()
     signal pressAndHold()
-    implicitWidth: btnLabel.implicitWidth + 24
-    implicitHeight: 30
+    readonly property bool hasTextLabel: /[A-Za-z0-9\u00C0-\uFFFF]/.test(text)
+    implicitWidth: hasTextLabel ? Math.max(btnLabel.implicitWidth + 2, Math.ceil(btnLabel.font.pixelSize * 0.58 * 15)) : btnLabel.implicitWidth + 24
+    implicitHeight: hasTextLabel ? Math.max(16, Math.ceil(btnLabel.implicitHeight * 1.01)) : 30
     radius: 6
 
     color: {
