@@ -3,7 +3,7 @@
 #include <QList>
 #include <QString>
 namespace coredeck {
-enum class CoreType { Xray, SingBox, External, Tor };
+enum class CoreType { Xray, SingBox, External, Tor, Concord };
 enum class InstanceState { Stopped, Starting, Running, Stopping, Failed };
 enum class LogLevel { Debug, Info, Warning, Error };
 struct Instance {
@@ -24,6 +24,6 @@ struct Instance {
     QString optionsJson{QStringLiteral("{}")};
     [[nodiscard]] bool hasValidIdentity() const noexcept { return !id.isNull()&&!name.trimmed().isEmpty(); }
 };
-inline QString coreTypeName(CoreType type){switch(type){case CoreType::Xray:return QStringLiteral("Xray");case CoreType::SingBox:return QStringLiteral("sing-box");case CoreType::External:return QStringLiteral("External");case CoreType::Tor:return QStringLiteral("Tor");}return QStringLiteral("Unknown");}
+inline QString coreTypeName(CoreType type){switch(type){case CoreType::Xray:return QStringLiteral("Xray");case CoreType::SingBox:return QStringLiteral("sing-box");case CoreType::External:return QStringLiteral("External");case CoreType::Tor:return QStringLiteral("Tor");case CoreType::Concord:return QStringLiteral("Concord");}return QStringLiteral("Unknown");}
 inline QString instanceStateName(InstanceState state){switch(state){case InstanceState::Stopped:return QStringLiteral("Stopped");case InstanceState::Starting:return QStringLiteral("Starting");case InstanceState::Running:return QStringLiteral("Running");case InstanceState::Stopping:return QStringLiteral("Stopping");case InstanceState::Failed:return QStringLiteral("Failed");}return QStringLiteral("Unknown");}
 } // namespace coredeck
