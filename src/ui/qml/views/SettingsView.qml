@@ -402,43 +402,96 @@ ColumnLayout {
                         color: Theme.textMain
                         placeholderTextColor: Theme.textDim
                     }
-                    ComboBox {
+                    Item {
                         visible: modelData[3] === "c"
                         enabled: modelData[0] !== "themePreset" || view.draft.followSystem !== "1"
                         Layout.preferredWidth: 300
-                        model: view.optionsFor(modelData)
-                        textRole: { const opts = view.optionsFor(modelData); return opts.length > 0 && typeof opts[0] === "object" ? (opts[0].label ? "label" : "name") : "" }
-                        currentIndex: {
-                            const val = view.draft[modelData[0]]
-                            const opts = view.optionsFor(modelData)
-                            if (opts.length === 0) return -1
-                            if (typeof opts[0] === "object") {
-                                return opts.findIndex(x => (x.id || x.name) === val || x.name === val)
-                            }
-                            return opts.indexOf(val)
-                        }
-                        onActivated: {
-                            const opts = view.optionsFor(modelData)
-                            if (opts.length === 0 || currentIndex < 0 || currentIndex >= opts.length) return
-                            const selected = typeof opts[currentIndex] === "object"
-                                ? (opts[currentIndex].id || opts[currentIndex].name) : opts[currentIndex]
-                            // Keep every selection in the category draft. Language changes
-                            // are applied only by Save section, so Cancel really cancels.
-                            view.setDraftValue(modelData[0], selected); if (view.activeCategory === "ui") { if (modelData[0] === "themePreset") { const preset = Theme.presets.find(item => item.id === selected); if (preset) view.setDraftValue("themeAccent", preset.accent) } view.applyAppearanceDraft() }
-                        }
-                        contentItem: Text {
+                        Layout.preferredHeight: 38
+                        Button {
+                            id: choiceButton
+                            anchors.fill: parent
                             text: view.selectedOptionText(modelData)
                             font.pixelSize: 12
-                            color: enabled ? Theme.textMain : Theme.textMuted
-                            verticalAlignment: Text.AlignVCenter
-                            leftPadding: 10
-                            elide: Text.ElideRight
+                            display: AbstractButton.TextOnly
+                            onClicked: choicesPopup.open()
+                            contentItem: RowLayout {
+                                spacing: 8
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: choiceButton.text
+                                    color: Theme.textMain
+                                    font.pixelSize: 12
+                                    elide: Text.ElideRight
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                Text { text: "▾"; color: Theme.textMuted; font.pixelSize: 13 }
+                            }
+                            background: Rectangle {
+                                color: Theme.bgCanvas
+                                border.color: choiceButton.down ? Theme.primary : Theme.border
+                                radius: 6
+                            }
                         }
-                        background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
-                        delegate: ItemDelegate {
-                            required property var modelData
+                        Popup {
+                            id: choicesPopup
+                            y: parent.height + 3
                             width: parent.width
-                            text: typeof modelData === "object" ? (modelData.label || modelData.name) : modelData
+                            padding: 4
+                            height: Math.min(280, choicesList.contentHeight + padding * 2)
+                            modal: false
+                            focus: true
+                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+                            background: Rectangle {
+                                color: Theme.bgElevated
+                                border.color: Theme.border
+                                radius: 7
+                            }
+                            contentItem: ListView {
+                                id: choicesList
+                                clip: true
+                                model: view.optionsFor(modelData)
+                                boundsBehavior: Flickable.StopAtBounds
+                                delegate: ItemDelegate {
+                                    required property var modelData
+                                    width: choicesList.width
+                                    text: typeof modelData === "object"
+                                        ? (modelData.label || modelData.name || modelData.id)
+                                        : String(modelData)
+                                    highlighted: (typeof modelData === "object"
+                                        ? (modelData.id || modelData.name) : String(modelData))
+                                        === String(view.draft[modelDataKey] || "")
+                                    property string modelDataKey: view.categories.find(c => c.id === view.activeCategory)
+                                        .items.find(item => item[3] === "c" && view.optionsFor(item).some(option =>
+                                            (typeof option === "object" ? (option.id || option.name) : String(option)) ===
+                                            (typeof modelData === "object" ? (modelData.id || modelData.name) : String(modelData))))[0]
+                                    onClicked: {
+                                        const item = view.categories.find(c => c.id === view.activeCategory)
+                                            .items.find(entry => entry[0] === modelDataKey)
+                                        const selected = typeof modelData === "object"
+                                            ? (modelData.id || modelData.name) : String(modelData)
+                                        view.setDraftValue(modelDataKey, selected)
+                                        if (view.activeCategory === "ui") {
+                                            if (modelDataKey === "themePreset") {
+                                                const preset = Theme.presets.find(entry => entry.id === selected)
+                                                if (preset) view.setDraftValue("themeAccent", preset.accent)
+                                            }
+                                            view.applyAppearanceDraft()
+                                        }
+                                        choicesPopup.close()
+                                    }
+                                    contentItem: Text {
+                                        text: parent.text
+                                        color: Theme.textMain
+                                        font.pixelSize: 12
+                                        verticalAlignment: Text.AlignVCenter
+                                        elide: Text.ElideRight
+                                    }
+                                    background: Rectangle {
+                                        color: parent.highlighted ? Theme.bgHover : "transparent"
+                                        radius: 4
+                                    }
+                                }
+                            }
                         }
                     }
                 }
