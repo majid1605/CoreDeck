@@ -72,7 +72,7 @@ ColumnLayout {
         ActionButton { text: "+ Create Profile"; variant: "primary"; onClicked: App.newProfileRequested() }
     }
 
-    Flow {
+    ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Repeater {
@@ -144,7 +144,7 @@ ColumnLayout {
         Card {
             title: "Profile actions"
             helpText: "Rename this profile, choose it for the active instance, configure inherited network defaults or delete it."
-            Flow {
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 TextField { id: rename; width: Math.min(220, parent.width); text: view.prof ? view.prof.name : "" }
@@ -159,7 +159,7 @@ ColumnLayout {
                 }
             }
         }
-        Flow {
+        ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
             Repeater {
@@ -167,7 +167,7 @@ ColumnLayout {
                 delegate: ActionButton { required property string modelData; required property int index; width: 160; text: modelData + "  " + view.lists[index].length; variant: view.tab === index ? "primary" : "secondary"; onClicked: view.tab = index }
             }
         }
-        Flow {
+        ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
             visible: view.tab !== 2
@@ -181,7 +181,7 @@ ColumnLayout {
         // Manage subscription sources and refresh intervals for this profile.
             Repeater {
                 model: view.subs
-                delegate: Flow {
+                delegate: ColumnLayout {
                     id: sub
                     required property var modelData
                     width: parent.width
@@ -194,14 +194,14 @@ ColumnLayout {
                     ActionButton { width: 45; text: "✕"; variant: "danger"; onClicked: App.confirmRequested("Subscription", "Remove this subscription?", () => coreDeck.removeSubscriptionFromUi(view.pid, sub.modelData.id)) }
                 }
             }
-            Flow {
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 TextField { id: newUrl; width: Math.min(300, parent.width); placeholderText: "New subscription URL" }
                 ActionButton { text: "+ Add Subscription"; onClicked: if (newUrl.text.trim()) { coreDeck.addSubscriptionFromUi(view.pid, "Subscription " + (view.subs.length + 1), newUrl.text.trim(), 360); newUrl.text = ""; App.revision++ } }
             }
         }
-        Flow {
+        ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
             TextField { id: filter; width: Math.min(230, parent.width); placeholderText: "Filter name, IP, protocol…" }
