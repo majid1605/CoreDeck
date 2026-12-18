@@ -126,7 +126,7 @@ ColumnLayout {
                 placeholderText: "[]"
                 background: Rectangle { color: Theme.bgConsole; border.color: Theme.border; radius: 6 }
             }
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
                 ActionButton { text: "Use application defaults"; onClicked: { dnsDefaultsArea.text = ""; routingDefaultsArea.text = "" } }
@@ -167,7 +167,7 @@ ColumnLayout {
                 delegate: ActionButton { required property string modelData; required property int index; width: 160; text: modelData + "  " + view.lists[index].length; variant: view.tab === index ? "primary" : "secondary"; onClicked: view.tab = index }
             }
         }
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
             spacing: 8
             visible: view.tab !== 2
