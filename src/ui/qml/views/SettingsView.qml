@@ -139,7 +139,9 @@ ColumnLayout {
             if (item[3] === "c") {
                 const options = optionsFor(item)
                 const firstOption = options.length ? options[0] : ""
-                defaults[item[0]] = firstOption && typeof firstOption === "object" ? (firstOption.id || firstOption.name) : firstOption
+                defaults[item[0]] = item[0] === "themePreset" || item[0] === "themeAccent"
+                    ? item[2]
+                    : (firstOption && typeof firstOption === "object" ? (firstOption.id || firstOption.name) : firstOption)
             } else {
                 defaults[item[0]] = item[2]
             }
@@ -163,8 +165,7 @@ ColumnLayout {
             for (const key of ["tcpTestUrl", "realTestUrl", "speedTestUrl"]) {
                 const value = String(draft[key] || "").trim()
                 if (key === "tcpTestUrl" && value.length === 0) continue
-                const url = new URL(value)
-                if (!["http:", "https:"].includes(url.protocol) || !url.hostname)
+                if (!/^https?:\/\/[^\s/?#]+(?:[/?#][^\s]*)?$/i.test(value))
                     return "Test URLs must be valid HTTP or HTTPS URLs."
             }
             const dnsText = String(draft.defaultDns === undefined || draft.defaultDns === null ? "" : draft.defaultDns)
