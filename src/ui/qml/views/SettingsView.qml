@@ -367,7 +367,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: Theme.danger
-        text: view.validationError
+        text: qsTr(view.validationError)
         font.pixelSize: 12
     }
 
@@ -380,13 +380,13 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Theme.textMuted
-            text: "Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together."
+            text: qsTr("Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together.")
         }
         Flow {
             width: parent.width
             spacing: 8
-            ActionButton { width: 115; text: "Backup Data"; onClicked: coreDeck.backupDataFromUi() }
-            ActionButton { width: 115; text: "Restore Data"; onClicked: coreDeck.restoreDataFromUi() }
+            ActionButton { width: 115; text: qsTr("Backup Data"); onClicked: coreDeck.backupDataFromUi() }
+            ActionButton { width: 115; text: qsTr("Restore Data"); onClicked: coreDeck.restoreDataFromUi() }
         }
     }
 
@@ -394,19 +394,19 @@ ColumnLayout {
     Flow {
         width: parent.width
         spacing: 8
-        ActionButton { visible: view.activeCategory === "api"; width: 155; text: "Fetch IP details with API"; onClicked: App.checkWithApi(App.getActiveInstance().id) }
-        ActionButton { visible: view.activeCategory !== "data"; width: 120; text: "Reset category"; onClicked: resetDialog.open() }
-        ActionButton { visible: view.activeCategory !== "data"; width: 90; text: "Cancel"; onClicked: view.load() }
+        ActionButton { visible: view.activeCategory === "api"; width: 155; text: qsTr("Fetch IP details with API"); onClicked: App.checkWithApi(App.getActiveInstance().id) }
+        ActionButton { visible: view.activeCategory !== "data"; width: 120; text: qsTr("Reset category"); onClicked: resetDialog.open() }
+        ActionButton { visible: view.activeCategory !== "data"; width: 90; text: qsTr("Cancel"); onClicked: view.load() }
         ActionButton { visible: view.activeCategory !== "data"; width: 170; text: qsTr("Save section") + " · " + (view.categories.find(c => c.id === view.activeCategory)?.title || ""); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
     }
 
     Dialog {
         id: resetDialog
-        title: "Reset settings to defaults?"
+        title: qsTr("Reset settings to defaults?")
         modal: true
         standardButtons: Dialog.Yes | Dialog.No
         Label {
-            text: "This resets the settings shown here. Existing Profiles, Instances, Servers and Core files are not changed."
+            text: qsTr("This resets the settings shown here. Existing Profiles, Instances, Servers and Core files are not changed.")
             wrapMode: Text.Wrap
             width: 360
         }
