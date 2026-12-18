@@ -127,16 +127,16 @@ ApplicationWindow {
     InfoDialog { id: message; rtl: window.rtlUi }
     ConfirmDialog { id: confirmDialog; rtl: window.rtlUi }
 
-    Shortcut { sequence: fileReader.value("shortcutNewInstance", "Ctrl+N"); onActivated: App.newInstanceRequested() }
-    Shortcut { sequence: fileReader.value("shortcutImportClipboard", "Ctrl+V"); onActivated: App.importFromClipboard() }
-    Shortcut { sequence: fileReader.value("shortcutPingAll", "F5"); onActivated: App.testAllLatency() }
-    Shortcut { sequence: fileReader.value("shortcutFullscreen", "F11"); onActivated: App.fullScreenRequested() }
-    Shortcut { sequence: fileReader.value("shortcutSettings", "Ctrl+S"); onActivated: App.activeView = "settings" }
-    Shortcut { sequence: fileReader.value("shortcutSearch", "Ctrl+F"); onActivated: { App.activeView = "dashboard"; Qt.callLater(() => globalSearch.forceActiveFocus()) } }
-    Shortcut { sequence: fileReader.value("shortcutNewProfile", "Ctrl+Shift+N"); onActivated: App.newProfileRequested() }
-    Shortcut { sequence: fileReader.value("shortcutStopAll", "Ctrl+Shift+S"); onActivated: App.toggleAllInstances(false) }
-    Shortcut { sequence: fileReader.value("shortcutRefreshSubscriptions", "Ctrl+Shift+R"); onActivated: App.refreshAllSubscriptionsFromUi(App.manualTarget(App.targetProfileId)) }
-    Shortcut { sequence: fileReader.value("shortcutCloseDialogs", "Escape"); onActivated: { if (newInstanceDialog.visible) newInstanceDialog.close(); if (serverEditor.visible) serverEditor.close(); if (newProfileDialog.visible) newProfileDialog.close(); if (chainDialog.visible) chainDialog.close(); if (aboutDialog.visible) aboutDialog.close(); if (apiResultDialog.visible) apiResultDialog.close() } }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutNewInstance", "Ctrl+N") }; onActivated: App.newInstanceRequested() }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutImportClipboard", "Ctrl+V") }; onActivated: App.importFromClipboard() }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutPingAll", "F5") }; onActivated: App.testAllLatency() }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutFullscreen", "F11") }; onActivated: App.fullScreenRequested() }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutSettings", "Ctrl+S") }; onActivated: App.activeView = "settings" }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutSearch", "Ctrl+F") }; onActivated: { App.activeView = "dashboard"; Qt.callLater(() => globalSearch.forceActiveFocus()) } }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutNewProfile", "Ctrl+Shift+N") }; onActivated: App.newProfileRequested() }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutStopAll", "Ctrl+Shift+S") }; onActivated: App.toggleAllInstances(false) }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutRefreshSubscriptions", "Ctrl+Shift+R") }; onActivated: App.refreshAllSubscriptionsFromUi(App.manualTarget(App.targetProfileId)) }
+    Shortcut { sequence: { App.revision; return fileReader.value("shortcutCloseDialogs", "Escape") }; onActivated: { if (newInstanceDialog.visible) newInstanceDialog.close(); if (serverEditor.visible) serverEditor.close(); if (newProfileDialog.visible) newProfileDialog.close(); if (chainDialog.visible) chainDialog.close(); if (aboutDialog.visible) aboutDialog.close(); if (apiResultDialog.visible) apiResultDialog.close() } }
 
     Connections {
         target: App
