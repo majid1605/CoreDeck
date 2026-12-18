@@ -87,7 +87,7 @@ ColumnLayout {
         ActionButton { text: "+ Add Instance"; variant: "primary"; onClicked: App.newInstanceRequested() }
     }
 
-    Flow {
+    ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         Repeater {
@@ -277,7 +277,7 @@ ColumnLayout {
                     }
                 }
             }
-            Flow {
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton { text: "Preset: v2rayN rules"; onClicked: view.rules = App.v2rayRules.slice() }
@@ -299,7 +299,7 @@ ColumnLayout {
         Card {
             title: "DNS (hosts and servers)"
             helpText: "Edit DNS servers and host overrides used by this instance."
-                        Flow {
+                        ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
@@ -333,14 +333,14 @@ ColumnLayout {
                 Label { text: "Domain strategy" }
                 ComboBox { model: ["AsIs", "IPIfNonMatch", "IPOnDemand"]; currentIndex: model.indexOf(view.o("domainStrategy", "AsIs")); onActivated: view.put("domainStrategy", currentText) }
             }
-            Flow {
+            ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton { text: "Set as System Proxy"; onClicked: App.infoRequested("System proxy", fileReader.setSystemProxy(view.inst.socksPort, view.inst.httpPort)) }
                 ActionButton { text: "System Proxy Off"; onClicked: App.infoRequested("System proxy", fileReader.setSystemProxy(0)) }
             }
         }
-        Flow {
+        ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
             ActionButton { text: "Edit Config File"; onClicked: App.activeView = "config" }
