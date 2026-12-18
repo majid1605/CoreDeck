@@ -118,7 +118,8 @@ CoreCapability CoreCapabilityRegistry::forCore(CoreType type)
     switch (type) {
     case CoreType::Xray: return xray();
     case CoreType::SingBox: return singBox();
-    case CoreType::Tor: return tor();\n    case CoreType::Concord: return concord();
+    case CoreType::Tor: return tor();
+    case CoreType::Concord: return concord();
     case CoreType::External: return external();
     }
     return external();
