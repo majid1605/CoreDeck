@@ -93,7 +93,7 @@ ColumnLayout {
     Card {
         Layout.fillWidth: true
         title: "Tor runtime and pluggable transports"
-        ColumnLayout {
+        RowLayout {
             CoreBadge { coreName: "Tor"; Layout.preferredWidth: 90 }
             Label {
                 Layout.fillWidth: true; elide: Text.ElideMiddle
@@ -147,7 +147,7 @@ ColumnLayout {
                 onClicked: { view.transportPick = "lyrebird"; transportPicker.open() }
             }
         }
-        ColumnLayout {
+        Flow {
             Layout.fillWidth: true
             spacing: 12
             Repeater {
