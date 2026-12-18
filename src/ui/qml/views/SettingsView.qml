@@ -367,6 +367,117 @@ ColumnLayout {
         }
     }
 
+    Card {
+        visible: view.activeCategory === "ui"
+        Layout.fillWidth: true
+        title: qsTr("Dark themes")
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: Theme.presets.filter(preset => preset.dark)
+                delegate: Rectangle {
+                    required property var modelData
+                    width: 158; height: 62; radius: 8
+                    color: view.draft.themePreset === modelData.id ? Theme.bgHover : Theme.bgCanvas
+                    border.width: view.draft.themePreset === modelData.id ? 2 : 1
+                    border.color: view.draft.themePreset === modelData.id ? Theme.primary : Theme.border
+                    RowLayout {
+                        anchors.fill: parent; anchors.margins: 8; spacing: 8
+                        Rectangle { width: 24; height: 40; radius: 5; color: "#090d18"; border.color: "#303b56"
+                            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 4; height: 5; color: Theme.accents[modelData.accent].primary; radius: 2 } }
+                        ColumnLayout { Layout.fillWidth: true
+                            Text { text: modelData.name; color: Theme.textMain; font.pixelSize: 12; font.bold: true }
+                            Text { text: modelData.accent; color: Theme.textMuted; font.pixelSize: 10 }
+                        }
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: { view.setDraftValue("themePreset", modelData.id); view.setDraftValue("themeAccent", modelData.accent); view.setDraftValue("followSystem", "0"); view.applyAppearanceDraft() } }
+                }
+            }
+        }
+    }
+    Card {
+        visible: view.activeCategory === "ui"
+        Layout.fillWidth: true
+        title: qsTr("Light themes")
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: Theme.presets.filter(preset => !preset.dark)
+                delegate: Rectangle {
+                    required property var modelData
+                    width: 158; height: 62; radius: 8
+                    color: view.draft.themePreset === modelData.id ? Theme.bgHover : Theme.bgCanvas
+                    border.width: view.draft.themePreset === modelData.id ? 2 : 1
+                    border.color: view.draft.themePreset === modelData.id ? Theme.primary : Theme.border
+                    RowLayout {
+                        anchors.fill: parent; anchors.margins: 8; spacing: 8
+                        Rectangle { width: 24; height: 40; radius: 5; color: "#f4f6fa"; border.color: "#d3d9e4"
+                            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 4; height: 5; color: Theme.accents[modelData.accent].primary; radius: 2 } }
+                        ColumnLayout { Layout.fillWidth: true
+                            Text { text: modelData.name; color: Theme.textMain; font.pixelSize: 12; font.bold: true }
+                            Text { text: modelData.accent; color: Theme.textMuted; font.pixelSize: 10 }
+                        }
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: { view.setDraftValue("themePreset", modelData.id); view.setDraftValue("themeAccent", modelData.accent); view.setDraftValue("followSystem", "0"); view.applyAppearanceDraft() } }
+                }
+            }
+        }
+    }
+    Card {
+        visible: view.activeCategory === "ui"
+        Layout.fillWidth: true
+        title: qsTr("Accent color")
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: [{id:"blue",label:qsTr("Blue")},{id:"green",label:qsTr("Green")},{id:"purple",label:qsTr("Purple")},{id:"orange",label:qsTr("Orange")},{id:"red",label:qsTr("Red")},{id:"teal",label:qsTr("Teal")}]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: 108; height: 40; radius: 8
+                    color: view.draft.themeAccent === modelData.id ? Theme.bgHover : Theme.bgCanvas
+                    border.width: view.draft.themeAccent === modelData.id ? 2 : 1
+                    border.color: view.draft.themeAccent === modelData.id ? Theme.primary : Theme.border
+                    RowLayout { anchors.fill: parent; anchors.margins: 7; spacing: 7
+                        Rectangle { width: 18; height: 18; radius: 9; color: Theme.accents[modelData.id].primary }
+                        Text { text: modelData.label; color: Theme.textMain; font.pixelSize: 11 }
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: { view.setDraftValue("themeAccent", modelData.id); view.applyAppearanceDraft() } }
+                }
+            }
+        }
+    }
+    Card {
+        visible: view.activeCategory === "ui"
+        Layout.fillWidth: true
+        title: qsTr("Toolbar icon and label layout")
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: [{id:"iconOnly",symbol:"⌂  ◉  ⚙",label:qsTr("Icons only")},{id:"textOnly",symbol:"Home  Profiles  Settings",label:qsTr("Text only")},{id:"iconAndText",symbol:"⌂ Home   ◉ Profiles",label:qsTr("Icons + text")}]
+                delegate: Rectangle {
+                    required property var modelData
+                    width: 180; height: 60; radius: 8
+                    color: view.draft.toolbarStyle === modelData.id ? Theme.bgHover : Theme.bgCanvas
+                    border.width: view.draft.toolbarStyle === modelData.id ? 2 : 1
+                    border.color: view.draft.toolbarStyle === modelData.id ? Theme.primary : Theme.border
+                    ColumnLayout { anchors.fill: parent; anchors.margins: 7; spacing: 3
+                        Text { text: modelData.symbol; color: Theme.primary; font.pixelSize: 12; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+                        Text { text: modelData.label; color: Theme.textMain; font.pixelSize: 11; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: { view.setDraftValue("toolbarStyle", modelData.id); view.applyAppearanceDraft() } }
+                }
+            }
+        }
+    }
+
     // Settings content
     Card {
         visible: view.activeCategory !== "data"
@@ -377,7 +488,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 12
             Repeater {
-                model: view.categories.find(c => c.id === view.activeCategory)?.items || []
+                model: (view.categories.find(c => c.id === view.activeCategory)?.items || []).filter(item => view.activeCategory !== "ui" || !["themePreset", "themeAccent", "toolbarStyle"].includes(item[0]))
                 delegate: RowLayout {
                     required property var modelData
                     Layout.fillWidth: true
