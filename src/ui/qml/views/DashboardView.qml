@@ -206,7 +206,6 @@ ColumnLayout {
                         width: 20
                         height: 26
                         Text { anchors.centerIn: parent; text: "⠿"; color: Theme.textDim; font.pixelSize: 18 }
-                        id: dragHandleItem
                         Drag.active: dragHandle.pressed
                         Drag.dragType: Drag.Automatic
                         property string instanceId: card.modelData.id
