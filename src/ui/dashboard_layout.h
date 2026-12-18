@@ -4,8 +4,8 @@
 
 namespace coredeck::dashboard {
 
-inline constexpr int cardHeight = 240;
-inline constexpr int minimumCardWidth = 240;
+inline constexpr int cardHeight = 136;
+inline constexpr int minimumCardWidth = 220;
 inline constexpr int gridSpacing = 16;
 inline constexpr int compactGridSpacing = 12;
 
@@ -16,7 +16,7 @@ inline int spacingForWidth(int width) noexcept {
 inline int columnsForWidth(int width) noexcept {
     const int safeWidth = qMax(1, width);
     const int spacing = spacingForWidth(safeWidth);
-    return qMax(1, (safeWidth + spacing) / (minimumCardWidth + spacing));
+    return qBound(1, (safeWidth + spacing) / (minimumCardWidth + spacing), 5);
 }
 
 inline int cardWidthForViewport(int viewportWidth, int columns) noexcept {
