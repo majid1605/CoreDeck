@@ -311,7 +311,7 @@ ColumnLayout {
                 enabled: model.length > 0
                 onActivated: if (view.activeProfile && currentIndex >= 0) App.selectServer(view.active.profileId, model[currentIndex].id)
             }
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
                 ActionButton {
@@ -352,7 +352,7 @@ ColumnLayout {
                 Text { text: qsTr("Profile:"); color: Theme.textMuted }
                 Text { text: view.activeProfile ? view.activeProfile.name : qsTr("Not assigned"); color: Theme.textMain; elide: Text.ElideRight }
             }
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
                 ActionButton {
                     Layout.fillWidth: true
@@ -398,7 +398,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: 145
             title: "ϟ   " + qsTr("Quick Actions")
-            ColumnLayout {
+            Flow {
                 Layout.fillWidth: true
                 spacing: 7
                 ActionButton { text: "↻  " + qsTr("Restart Active"); onClicked: App.restartInstance(view.active.id) }
