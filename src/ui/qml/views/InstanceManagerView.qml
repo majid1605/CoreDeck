@@ -238,7 +238,7 @@ ColumnLayout {
                     Timer { id: clock; property string now: ""; interval: 15000; running: true; repeat: true; triggeredOnStart: true; onTriggered: now = exitCard.e.timezone ? coreDeck.timeInZone(exitCard.e.timezone) : "" } }
                 Text { text: "Provider"; color: Theme.textMuted } Text { text: exitCard.e.org || "—"; color: Theme.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
             }
-            ColumnLayout {
+            RowLayout {
                 BusyIndicator { visible: running; running: !!exitCard.e.busy; implicitHeight: 22; implicitWidth: 22 }
                 Text { color: Theme.textDim; text: exitCard.e.at ? "Checked " + Qt.formatTime(exitCard.e.at, "hh:mm:ss") : "Not checked yet" }
                 Item { Layout.fillWidth: true }
