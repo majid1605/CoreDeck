@@ -72,21 +72,72 @@ ColumnLayout {
         ActionButton { text: "+ Create Profile"; variant: "primary"; onClicked: App.newProfileRequested() }
     }
 
-    ColumnLayout {
+    GridLayout {
+        id: profileGrid
         Layout.fillWidth: true
-        spacing: 6
+        columns: Math.max(1, Math.min(5, Math.floor((width + 10) / 190)))
+        columnSpacing: 10
+        rowSpacing: 10
         Repeater {
             model: view.keys
-            delegate: ActionButton {
+            delegate: Rectangle {
                 required property string modelData
-                text: (App.profilesData[modelData] ? App.profilesData[modelData].name : qsTr("Profile"))
-                      + "  ·  " + (App.profilesData[modelData] ? App.profilesData[modelData].count : 0)
-                variant: view.pid === modelData ? "primary" : "secondary"
-                tooltip: qsTr("Select profile")
-                onClicked: {
-                    App.openProfileId = modelData
-                    App.selectedProfileManageId = modelData
-                    App.revision++
+                Layout.fillWidth: true
+                Layout.preferredWidth: 180
+                Layout.minimumWidth: 130
+                Layout.preferredHeight: 82
+                radius: 9
+                color: view.pid === modelData ? Theme.bgElevated : Theme.bgSurface
+                border.width: view.pid === modelData ? 2 : 1
+                border.color: view.pid === modelData ? Theme.primary : Theme.border
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.fillWidth: true
+                            text: App.profilesData[modelData] ? App.profilesData[modelData].name : qsTr("Profile")
+                            color: Theme.textMain
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+                        Rectangle {
+                            radius: 8
+                            color: Theme.bgCanvas
+                            implicitWidth: countLabel.implicitWidth + 12
+                            implicitHeight: 20
+                            Text {
+                                id: countLabel
+                                anchors.centerIn: parent
+                                text: App.profilesData[modelData] ? App.profilesData[modelData].count : 0
+                                color: Theme.textMuted
+                                font.pixelSize: 10
+                            }
+                        }
+                    }
+                    Text {
+                        text: qsTr("%1 Instance(s)").arg(view.users(modelData))
+                        color: Theme.textMuted
+                        font.pixelSize: 11
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 3
+                        radius: 2
+                        color: view.pid === modelData ? Theme.primary : Theme.border
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        App.openProfileId = modelData
+                        App.selectedProfileManageId = modelData
+                        App.revision++
+                    }
                 }
             }
         }
