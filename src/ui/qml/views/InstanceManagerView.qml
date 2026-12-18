@@ -19,6 +19,13 @@ ColumnLayout {
     property string bridgeSourceTransport: "obfs4"
     property string bridgeSourceCategory: "Tested & Active"
     property string bridgeSourceIpVersion: "IPv4"
+    FileDialog {
+        id: concordProfilePicker
+        title: qsTr("Import Clash YAML profile")
+        nameFilters: ["YAML profiles (*.yaml *.yml)", "All files (*)"]
+        fileMode: FileDialog.OpenFile
+        onAccepted: coreDeck.importConcordProfileFromUi(view.inst.id, selectedFile)
+    }
     function o(k, d) { return opt[k] === undefined ? d : opt[k] }
     function put(k, v) { const n = Object.assign({}, opt); n[k] = v; opt = n }
     readonly property var servers: visible && App.profilesData[profileId] ? App.profilesData[profileId].servers : []
@@ -28,7 +35,7 @@ ColumnLayout {
     function load() {
         const i = App.getActiveInstance()
         if (!i.id) return
-        profileId = i.profileId; serverId = i.activeServerId; coreName = i.core === "Xray" ? "Xray" : (i.core === "sing-box" ? "sing-box" : "External")
+        profileId = i.profileId; serverId = i.activeServerId; coreName = i.core === "Concord" ? "Concord" : (i.core === "Xray" ? "Xray" : (i.core === "sing-box" ? "sing-box" : "External"))
         name.text = i.name; socks.text = i.socksPort; http.text = i.httpPort
         auto_.checked = i.autoStart; level.currentIndex = i.logLevel
         try { rules = JSON.parse(i.routingRules) } catch (e) { rules = [] }
@@ -51,7 +58,7 @@ ColumnLayout {
         // Validate port ownership and OS-level bind availability before persisting
         // routing, DNS, options, or other Instance settings.
         if (!coreDeck.validateInstancePortsFromUi(i.id, requestedSocks, requestedHttp)) return
-        const selectedCore = coreName === "Xray" ? "xray" : "singbox"
+        const selectedCore = coreName === "Xray" ? "xray" : (coreName === "Concord" ? "concord" : "singbox")
         if (!coreDeck.saveRoutingFromUi(i.id, JSON.stringify(rules), dns.text)) return
         if (!coreDeck.saveOptionsFromUi(i.id, JSON.stringify(opt))) return
         if (!coreDeck.saveInstanceSettingsAndServerFromUi(i.id, name.text.trim(), profileId,
@@ -195,8 +202,9 @@ ColumnLayout {
                 helpText: "Set the instance name, assigned profile, proxy core and diagnostic log level."
                 Layout.alignment: Qt.AlignTop
                 Label { text: "Name" } TextField { id: name; Layout.fillWidth: true }
-                Label { text: "Profile" }
+                Label { text: "Profile"; visible: view.coreName !== "Concord" }
                 ComboBox {
+                    visible: view.coreName !== "Concord"
                     Layout.fillWidth: true
                     property var profileOptions: App.getProfileKeys().map(id => ({ id: id, name: App.profilesData[id].name }))
                     model: profileOptions
@@ -207,8 +215,17 @@ ColumnLayout {
                 Label { text: "Core" }
                 RowLayout {
                     Repeater {
-                        model: ["Xray", "sing-box"]
-                        delegate: ActionButton { required property string modelData; Layout.fillWidth: true; text: modelData; variant: view.coreName === modelData ? "primary" : "secondary"; onClicked: view.coreName = modelData }
+                        model: ["Xray", "sing-box", "Concord"]
+                        delegate: ActionButton {
+                            required property string modelData
+                            Layout.fillWidth: true
+                            text: modelData
+                            variant: view.coreName === modelData ? "primary" : "secondary"
+                            onClicked: {
+                                view.coreName = modelData
+                                if (modelData === "Concord") { view.profileId = ""; view.serverId = "" }
+                            }
+                        }
                     }
                 }
                 Label { text: "Log level" }
