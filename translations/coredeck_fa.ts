@@ -281,6 +281,58 @@
       <source>Save this section to apply the selected appearance</source>
       <translation>برای اعمال ظاهر انتخاب‌شده این بخش را ذخیره کنید.</translation>
     </message>
+    <message>
+      <source>Backups include the database and a companion .sqlite.files folder containing preferences, Instance files, logs and Tor service data. Keep both together.</source>
+      <translation>پشتیبان شامل پایگاه داده و پوشهٔ همراه ‎.sqlite.files‎ است که تنظیمات، فایل‌های اینستنس‌ها، گزارش‌ها و داده‌های سرویس Tor را نگه می‌دارد. هر دو را کنار هم نگه دارید.</translation>
+    </message>
+    <message>
+      <source>Backup Data</source>
+      <translation>پشتیبان‌گیری از داده‌ها</translation>
+    </message>
+    <message>
+      <source>Restore Data</source>
+      <translation>بازیابی داده‌ها</translation>
+    </message>
+    <message>
+      <source>Fetch IP details with API</source>
+      <translation>دریافت جزئیات IP با API</translation>
+    </message>
+    <message>
+      <source>Cancel</source>
+      <translation>لغو</translation>
+    </message>
+    <message>
+      <source>Parallel TCP tests must be an integer between 1 and 256.</source>
+      <translation>تعداد آزمایش‌های هم‌زمان TCP باید عددی صحیح بین ۱ تا ۲۵۶ باشد.</translation>
+    </message>
+    <message>
+      <source>TCP test timeout must be between 250 and 60000 milliseconds.</source>
+      <translation>مهلت آزمایش TCP باید بین ۲۵۰ تا ۶۰۰۰۰ میلی‌ثانیه باشد.</translation>
+    </message>
+    <message>
+      <source>Exit IP check interval must be between 1 and 1440 minutes.</source>
+      <translation>فاصلهٔ بررسی IP خروجی باید بین ۱ تا ۱۴۴۰ دقیقه باشد.</translation>
+    </message>
+    <message>
+      <source>DNS for new instances must contain comma-separated, non-empty server entries.</source>
+      <translation>DNS اینستنس‌های جدید باید شامل نشانی‌های غیرخالی و جداشده با ویرگول باشد.</translation>
+    </message>
+    <message>
+      <source>IP API URL must be a valid HTTP or HTTPS URL.</source>
+      <translation>نشانی API آی‌پی باید یک URL معتبر HTTP یا HTTPS باشد.</translation>
+    </message>
+    <message>
+      <source>Provide {key} in the API URL or configure an API key header.</source>
+      <translation>‏{key} را در نشانی API قرار دهید یا هدر کلید API را تنظیم کنید.</translation>
+    </message>
+    <message>
+      <source>API key header must be a single line.</source>
+      <translation>هدر کلید API باید تک‌خطی باشد.</translation>
+    </message>
+    <message>
+      <source>Select a valid toolbar style.</source>
+      <translation>یک سبک معتبر برای نوار ابزار انتخاب کنید.</translation>
+    </message>
   </context>
   <context>
     <name>Card</name>
