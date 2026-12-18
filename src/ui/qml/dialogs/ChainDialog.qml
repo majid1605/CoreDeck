@@ -99,7 +99,7 @@ Popup {
                         implicitHeight: 54
                         radius: 8
                         color: Theme.bgElevated
-                        ColumnLayout {
+                        RowLayout {
                             anchors.fill: parent; anchors.margins: 10; spacing: 10
                             Text { text: (hop.index + 1) + (hop.index === dlg.hops.length - 1 ? "  exit" : "  hop"); color: Theme.textDim; Layout.preferredWidth: 60 }
                             ColumnLayout {
