@@ -133,7 +133,8 @@ QVariantMap ApplicationController::prepareInstanceMap(const Instance& instance,
     map["running"] = runtimeState == InstanceState::Running;
     map["core"] = instance.coreType == CoreType::Xray ? QStringLiteral("xray")
                   : (instance.coreType == CoreType::SingBox ? QStringLiteral("singbox")
-                  : (instance.coreType == CoreType::Tor ? QStringLiteral("tor") : QStringLiteral("external")));
+                  : (instance.coreType == CoreType::Concord ? QStringLiteral("concord")
+                  : (instance.coreType == CoreType::Tor ? QStringLiteral("tor") : QStringLiteral("external"))));
     map["torBootstrapPercent"] = torBootstrapPercent_.value(instance.id, 0);
     map["torBootstrapped"] = instance.coreType == CoreType::Tor && torBootstrapPercent_.value(instance.id, 0) >= 100;
     map["profileName"] = profileName;
