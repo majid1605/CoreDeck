@@ -185,6 +185,7 @@ ColumnLayout {
         if (category.id === "ui") defaults.followSystem = "0"
         draft = defaults
         validationError = ""
+        if (category.id === "ui") applyAppearanceDraft()
     }
 
     function validateDraft(categoryId) {
@@ -457,7 +458,7 @@ ColumnLayout {
         spacing: 8
         ActionButton { visible: view.activeCategory === "api"; width: 155; text: qsTr("Fetch IP details with API"); onClicked: App.checkWithApi(App.getActiveInstance().id) }
         ActionButton { visible: view.activeCategory !== "data"; width: 120; text: qsTr("Reset category"); onClicked: resetDialog.open() }
-        ActionButton { visible: view.activeCategory !== "data"; width: 90; text: qsTr("Cancel"); onClicked: view.load() }
+        ActionButton { visible: view.activeCategory !== "data" && view.activeCategory !== "ui"; width: 90; text: qsTr("Cancel"); onClicked: view.load() }
         ActionButton { visible: view.activeCategory !== "data"; width: 170; text: qsTr("Save section") + " · " + (view.categories.find(c => c.id === view.activeCategory)?.title || ""); variant: "primary"; onClicked: view.saveCategory(view.activeCategory) }
     }
 
