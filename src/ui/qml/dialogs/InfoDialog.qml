@@ -30,7 +30,7 @@ Popup {
             Layout.preferredHeight: Math.min(320, area.implicitHeight)
             TextArea { id: area; text: dlg.body; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap }
         }
-        RowLayout {
+        ColumnLayout {
             Item { Layout.fillWidth: true }
             ActionButton { text: dlg.action ? "Cancel" : "Close"; onClicked: dlg.close() }
             ActionButton { visible: dlg.action !== null; text: "Confirm"; variant: "danger"; onClicked: { dlg.action(); dlg.close() } }
