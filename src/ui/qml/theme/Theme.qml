@@ -46,10 +46,14 @@ QtObject {
         { id: "dark-green", name: "Dark Green", dark: true, accent: "green" },
         { id: "dark-purple", name: "Dark Purple", dark: true, accent: "purple" },
         { id: "dark-orange", name: "Dark Orange", dark: true, accent: "orange" },
+        { id: "dark-red", name: "Dark Red", dark: true, accent: "red" },
         { id: "dark-teal", name: "Dark Teal", dark: true, accent: "teal" },
         { id: "light-blue", name: "Light Blue", dark: false, accent: "blue" },
         { id: "light-green", name: "Light Green", dark: false, accent: "green" },
-        { id: "light-purple", name: "Light Purple", dark: false, accent: "purple" }
+        { id: "light-purple", name: "Light Purple", dark: false, accent: "purple" },
+        { id: "light-orange", name: "Light Orange", dark: false, accent: "orange" },
+        { id: "light-red", name: "Light Red", dark: false, accent: "red" },
+        { id: "light-teal", name: "Light Teal", dark: false, accent: "teal" }
     ]
     
     function applyPreset(presetId) {

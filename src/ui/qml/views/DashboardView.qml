@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import CoreDeck
 
@@ -9,7 +10,7 @@ ColumnLayout {
     spacing: 14
     property string filter: "all"
     property string searchText: ""
-    readonly property var all: App.instancesData
+    readonly property var all: App.instancesData.concat([App.dashboardTorData])
     readonly property int running: all.filter(i => i.running).length
     function last(a) { return a.length ? a[a.length - 1].toFixed(2) : "0.00" }
     function total(k) { return (all.reduce((s, i) => s + i[k], 0) / 1073741824).toFixed(2) }
@@ -20,6 +21,21 @@ ColumnLayout {
                inst.core.toLowerCase().includes(s) ||
                (inst.profileName || "").toLowerCase().includes(s) ||
                (inst.serverName || "").toLowerCase().includes(s)
+    }
+    ColorDialog {
+        id: dashboardColorDialog
+        title: qsTr("Instance color")
+        property string targetInstanceId: ""
+        onAccepted: {
+            if (!targetInstanceId) return
+            fileReader.setValue("instanceColor." + targetInstanceId, selectedColor.toString().toUpperCase())
+            App.revision++
+        }
+    }
+    function editCardColor(inst) {
+        dashboardColorDialog.targetInstanceId = inst.core === "Tor" ? "tor-service" : inst.id
+        dashboardColorDialog.selectedColor = inst.dashboardColor || (inst.core === "Tor" ? "#8B5CF6" : "#3B82F6")
+        dashboardColorDialog.open()
     }
 
     RowLayout {
@@ -52,44 +68,6 @@ ColumnLayout {
         Stat { label: "Upload"; value: view.last(App.upHistory) + " MB/s"; series: App.upHistory; tint: Theme.success }
         Stat { label: "Transferred total"; value: (Number(view.total("down")) + Number(view.total("up"))).toFixed(2) + " GB"; note: "↓ " + view.total("down") + "  ↑ " + view.total("up") }
     }
-    Card {
-        Layout.fillWidth: true
-        title: "Tor Service"
-        RowLayout {
-            Text {
-                text: !App.torServiceData.enabled ? "Not configured" :
-                    (!App.torServiceData.running ? "Stopped" :
-                    (App.torServiceData.torBootstrapped ? "Connected · Bootstrap 100%" : "Connecting · " + App.torServiceData.torBootstrapPercent + "%"))
-                color: App.torServiceData.torBootstrapped ? Theme.success : Theme.warning
-                font.bold: true
-                Layout.fillWidth: true
-            }
-            ActionButton { text: "Tor settings"; onClicked: App.activeView = "tor" }
-            ActionButton {
-                text: !App.torServiceData.enabled ? "Enable Tor" : (App.torServiceData.running ? "■ Stop" : "▶ Start")
-                variant: "primary"
-                onClicked: {
-                    if (!App.torServiceData.enabled) App.createTorService()
-                    else if (App.torServiceData.running) App.stopTorService()
-                    else App.startTorService()
-                }
-            }
-        }
-        RowLayout {
-            Text { text: "SOCKS 127.0.0.1:" + (App.torServiceData.socksPort || "—"); color: Theme.textMain; font.family: "monospace" }
-            Text { text: "HTTP 127.0.0.1:" + (App.torServiceData.httpPort || "—"); color: Theme.textMain; font.family: "monospace" }
-            Text { text: "↓ " + App.gb(App.torServiceData.down) + "   ↑ " + App.gb(App.torServiceData.up); color: Theme.textMuted; Layout.fillWidth: true }
-            ActionButton { text: "Check exit IP"; enabled: App.torServiceData.running && App.torServiceData.torBootstrapped; onClicked: App.checkExit(App.torServiceData.id) }
-        }
-        Text {
-            text: App.torServiceData.enabled && App.exitInfo[App.torServiceData.id] && App.exitInfo[App.torServiceData.id].v4
-                ? "Exit IP: " + App.exitInfo[App.torServiceData.id].v4 + " · " + (App.exitInfo[App.torServiceData.id].country || App.exitInfo[App.torServiceData.id].code || "Unknown country")
-                : "Exit IP: not checked"
-            color: Theme.textMuted
-            visible: App.torServiceData.enabled
-        }
-    }
-
     RowLayout {
         Repeater {
             model: ["all", "running", "stopped"]
@@ -99,7 +77,7 @@ ColumnLayout {
     GridLayout {
         id: grid
         Layout.fillWidth: true
-        columns: Math.max(1, Math.min(4, Math.floor((grid.width + columnSpacing) / 312)))
+        columns: Math.max(1, Math.min(4, Math.floor((grid.width + columnSpacing) / 270)))
         columnSpacing: 12
         rowSpacing: 12
         Repeater {
@@ -116,16 +94,18 @@ ColumnLayout {
                 readonly property var spd: App.speeds[modelData.id] || ({ up: 0, down: 0 })
                 Layout.alignment: Qt.AlignTop
                 Layout.fillWidth: true
-                Layout.minimumWidth: 270
-                Layout.preferredWidth: 300
-                Layout.maximumWidth: 340
+                Layout.minimumWidth: 238
+                Layout.preferredWidth: 258
+                Layout.maximumWidth: 300
                 readonly property color dashboardColor: card.modelData.dashboardColor.length > 0 ? Qt.color(card.modelData.dashboardColor) : Theme.border
-                surfaceColor: card.modelData.dashboardColor.length > 0 ? Qt.tint(Theme.bgSurface, Qt.rgba(dashboardColor.r, dashboardColor.g, dashboardColor.b, 0.22)) : Theme.bgSurface
+                surfaceColor: card.modelData.dashboardColor.length > 0 ? Qt.tint(Theme.bgSurface, Qt.rgba(dashboardColor.r, dashboardColor.g, dashboardColor.b, 0.50)) : Theme.bgSurface
                 borderColor: card.modelData.dashboardColor.length > 0 ? dashboardColor : Theme.border
                 RowLayout {
                     Text { text: (card.modelData.running ? "● " : "○ ") + card.modelData.name; color: card.modelData.dashboardColor.length > 0 ? card.dashboardColor : (card.modelData.running ? Theme.success : Theme.textMain); font.bold: true; font.pixelSize: 15; Layout.fillWidth: true; elide: Text.ElideRight }
                     CoreBadge { coreName: card.modelData.core }
-                    ActionButton { text: "⚙"; onClicked: App.instanceSettingsRequested(card.modelData.id) }
+                    ActionButton { text: "●"; width: 28; tooltip: qsTr("Choose card color"); onClicked: view.editCardColor(card.modelData) }
+                    ActionButton { text: "⚙"; visible: card.modelData.core !== "Tor"; onClicked: App.instanceSettingsRequested(card.modelData.id) }
+                    ActionButton { text: "⚙"; visible: card.modelData.core === "Tor"; tooltip: qsTr("Tor settings"); onClicked: App.activeView = "tor" }
                 }
                 Text { visible: card.modelData.core !== "Tor"; text: "Server: " + (card.srv ? card.srv.name + "  " + card.srv.proto : "none"); color: Theme.textMain; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { visible: card.modelData.core !== "Tor"; text: card.srv ? card.srv.addr : "—"; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
@@ -133,13 +113,14 @@ ColumnLayout {
                 Text { visible: card.modelData.core === "Tor"; text: card.modelData.torBootstrapped ? "Tor connected · Bootstrap 100%" : "Tor bootstrap · " + card.modelData.torBootstrapPercent + "%"; color: card.modelData.torBootstrapped ? Theme.success : Theme.warning }
                 Text { text: "SOCKS " + card.modelData.socksPort + (card.modelData.core === "Tor" ? " · Tor" : " · HTTP " + card.modelData.httpPort + " · " + (card.prof ? card.prof.name : "no profile")); color: Theme.textDim; Layout.fillWidth: true; elide: Text.ElideRight }
                 Text { visible: card.modelData.core === "Tor"; text: (App.exitInfo[card.modelData.id] && App.exitInfo[card.modelData.id].v4) ? "Exit IP: " + App.exitInfo[card.modelData.id].v4 + " · " + (App.exitInfo[card.modelData.id].country || App.exitInfo[card.modelData.id].code || "Unknown country") : "Exit IP: not checked"; color: Theme.textMuted; Layout.fillWidth: true; elide: Text.ElideRight }
-                ActionButton { visible: card.modelData.core === "Tor"; text: "Check exit"; enabled: card.modelData.running && card.modelData.torBootstrapped; onClicked: App.checkExit(card.modelData.id) }
+                ActionButton { visible: card.modelData.core === "Tor"; text: "Check exit"; enabled: card.modelData.running && card.modelData.torBootstrapped && App.torServiceData.id.length > 0; onClicked: App.checkExit(App.torServiceData.id) }
                 Text { text: "↓ " + card.spd.down.toFixed(2) + " MB/s   ↑ " + card.spd.up.toFixed(2) + " MB/s"; color: Theme.textMain; font.family: "monospace" }
                 RowLayout {
                     ActionButton { text: card.modelData.running ? "■ Stop" : "▶ Start"; onClicked: App.toggleInstance(card.modelData.id) }
-                    ActionButton { text: "↻"; onClicked: App.restartInstance(card.modelData.id) }
+                    ActionButton { visible: card.modelData.core !== "Tor"; text: "↻"; onClicked: App.restartInstance(card.modelData.id) }
                     Item { Layout.fillWidth: true }
-                    Text { text: "Auto start · " + (card.modelData.autoStart ? "On" : "Off"); color: Theme.textDim }
+                    Text { visible: card.modelData.core !== "Tor"; text: "Auto start · " + (card.modelData.autoStart ? "On" : "Off"); color: Theme.textDim }
+                    Text { visible: card.modelData.core === "Tor"; text: card.modelData.enabled ? "Tor service" : "Always available · not configured"; color: Theme.textDim }
                 }
             }
         }

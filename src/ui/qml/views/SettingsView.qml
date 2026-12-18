@@ -17,13 +17,6 @@ ColumnLayout {
                 ["closeToTray", "Close button keeps CoreDeck in the tray", "1", "b"],
                 ["startMinimized", "Start hidden in the tray", "0", "b"],
                 ["confirmExit", "Confirm before exit", "1", "b"],
-                ["language", qsTr("Language"), "system", "c", [
-                    { name: "system", label: qsTr("System language") },
-                    { name: "en", label: "English" },
-                    { name: "fa", label: "فارسی" },
-                    { name: "ru", label: "Русский" },
-                    { name: "zh_CN", label: "中文" }
-                ]],
             ]
         },
         {
@@ -106,6 +99,7 @@ ColumnLayout {
             }
         }
         d.followSystem = coreDeck.followSystem ? "1" : "0"
+        d.language = fileReader.value("language", "system")
         draft = d
         validationError = ""
     }
@@ -114,6 +108,7 @@ ColumnLayout {
         const category = categories.find(cat => cat.id === activeCategory)
         if (!category) return
         const defaults = Object.assign({}, draft)
+        if (category.id === "general") defaults.language = "system"
         for (const item of category.items) {
             if (item[3] === "c") {
                 const options = optionsFor(item)
@@ -182,6 +177,7 @@ ColumnLayout {
         }
         for (const item of category.items)
             fileReader.setValue(item[0], view.draft[item[0]])
+        if (categoryId === "general") fileReader.setValue("language", String(view.draft.language || "system"))
         if (categoryId === "ui") {
             coreDeck.setAppearancePreferencesFromUi({
                 followSystem: draft.followSystem === "1",
@@ -226,6 +222,28 @@ ColumnLayout {
                 variant: view.activeCategory === modelData.id ? "primary" : "secondary"
                 onClicked: view.activeCategory = modelData.id
             }
+        }
+    }
+
+    RowLayout {
+        visible: view.activeCategory === "general"
+        Layout.fillWidth: true
+        Label { text: qsTr("Language"); color: Theme.textMain; Layout.fillWidth: true }
+        ComboBox {
+            id: languageSelector
+            Layout.preferredWidth: 280
+            model: [
+                { value: "system", label: qsTr("System language") },
+                { value: "en", label: "English" },
+                { value: "fa", label: "فارسی" },
+                { value: "ru", label: "Русский" },
+                { value: "zh_CN", label: "中文" }
+            ]
+            textRole: "label"
+            currentIndex: Math.max(0, model.findIndex(option => option.value === view.draft.language))
+            onActivated: if (currentIndex >= 0) view.draft.language = model[currentIndex].value
+            contentItem: Text { text: parent.displayText; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
+            background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
         }
     }
 

@@ -75,11 +75,17 @@ QtObject {
     readonly property var torServiceData: {
         revision; statsTick
         const t = coreDeck.torService
-        return { id: String(t.id || ""), name: "Tor", core: "tor", enabled: !!t.enabled,
+        return { id: String(t.id || ""), name: "Tor", core: "Tor", enabled: !!t.enabled,
             socksPort: Number(t.socksPort || 0), httpPort: Number(t.httpPort || 0),
             running: !!t.running, state: t.state || "Stopped", autoStart: !!t.autoStart,
             torBootstrapPercent: Number(t.bootstrapPercent || 0), torBootstrapped: !!t.bootstrapped,
-            options: t.options || "{}", up: Number(t.uploadTotal || 0), down: Number(t.downloadTotal || 0) }
+            options: t.options || "{}", up: Number(t.uploadTotal || 0), down: Number(t.downloadTotal || 0),
+            dashboardColor: instanceCardColor("tor-service"), serviceId: String(t.id || "") }
+    }
+    readonly property var dashboardTorData: {
+        const t = torServiceData
+        return Object.assign({}, t, { id: "tor-service", name: "Tor", core: "Tor",
+            dashboardColor: t.dashboardColor || "#8B5CF6" })
     }
 
     // Server lists are loaded only when a screen actually reads them.
@@ -145,7 +151,7 @@ QtObject {
     readonly property var emptyInstance: ({ id: "", name: "No instance", core: "—", socksPort: 0, httpPort: 0, running: false, profileId: "", activeServerId: "", totalUpGb: "0 GB", totalDownGb: "0 GB", up: 0, down: 0 })
     readonly property var emptyProfile: ({ type: "manual", name: "No profile", servers: [], subUrl: "", usedGb: 0, totalGb: 0, expireDate: "—", autoUpdateHours: 0, lastUpdated: "" })
 
-    function getInstanceById(id) { return instancesData.find(i => i.id === id) || (torServiceData.id === id ? torServiceData : emptyInstance) }
+    function getInstanceById(id) { return id === "tor-service" || torServiceData.id === id ? torServiceData : (instancesData.find(i => i.id === id) || emptyInstance) }
     function getActiveInstance() { return instancesData.find(i => i.id === activeInstanceId) || instancesData[0] || emptyInstance }
     function getProfileKeys() { return Object.keys(profilesData) }
     function getActiveProfile() { return profilesData[getActiveInstance().profileId] || profilesData[getProfileKeys()[0]] || emptyProfile }
@@ -292,10 +298,39 @@ QtObject {
     }
     function startTorService() { coreDeck.startTorServiceFromUi() }
     function stopTorService() { coreDeck.stopTorServiceFromUi() }
-    function toggleInstance(id) { if (getInstanceById(id).running) coreDeck.stopInstanceFromUi(id); else coreDeck.startInstanceFromUi(id) }
-    function restartInstance(id) { coreDeck.restartInstanceFromUi(id) }
-    function toggleAllInstances(run) { if (run) coreDeck.startAllInstancesFromUi(); else coreDeck.stopAllInstancesFromUi() }
-    function deleteInstance(id) { confirmRequested("Delete Instance", "Delete " + getInstanceById(id).name + "?", () => coreDeck.removeInstanceFromUi(id)) }
+    function toggleInstance(id) {
+        const instance = getInstanceById(id)
+        if (instance.core === "Tor") {
+            if (!instance.enabled) createTorService()
+            else if (instance.running) stopTorService()
+            else startTorService()
+            return
+        }
+        if (instance.running) coreDeck.stopInstanceFromUi(id)
+        else coreDeck.startInstanceFromUi(id)
+    }
+    function restartInstance(id) {
+        const instance = getInstanceById(id)
+        if (instance.core === "Tor") {
+            if (instance.running) { stopTorService(); Qt.callLater(startTorService) }
+            else if (instance.enabled) startTorService()
+            return
+        }
+        coreDeck.restartInstanceFromUi(id)
+    }
+    function toggleAllInstances(run) {
+        if (run) coreDeck.startAllInstancesFromUi()
+        else coreDeck.stopAllInstancesFromUi()
+        if (torServiceData.enabled) {
+            if (run && !torServiceData.running) startTorService()
+            else if (!run && torServiceData.running) stopTorService()
+        }
+    }
+    function deleteInstance(id) {
+        const instance = getInstanceById(id)
+        if (instance.core === "Tor") return
+        confirmRequested("Delete Instance", "Delete " + instance.name + "?", () => coreDeck.removeInstanceFromUi(id))
+    }
     function createInstance(name, core, port, profileId, serverId) {
         // Keep backend invocation isolated: a QML exception must never hide a
         // successful database insert or leave the dialog silently open.
