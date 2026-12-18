@@ -58,6 +58,12 @@ Popup {
                 id: newInstCoreCombo
                 Layout.fillWidth: true
                 model: ["Xray", "sing-box", "Concord"]
+                onActivated: {
+                    if (currentText === "Concord") {
+                        newInstProfCombo.currentIndex = -1
+                        newInstServerCombo.currentValue = ""
+                    }
+                }
                 contentItem: Text { text: newInstCoreCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                 background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
             }
@@ -86,7 +92,7 @@ Popup {
                 model: profileOptions
                 textRole: "name"
                 delegate: ItemDelegate { required property var modelData; width: newInstProfCombo.width; text: modelData.name }
-                onActivated: { newInstServerCombo.currentValue = ""; if (currentText === "Concord") newInstProfCombo.currentIndex = -1 }
+                onActivated: newInstServerCombo.currentValue = ""
                 contentItem: Text { text: newInstProfCombo.currentText; font.pixelSize: 12; color: Theme.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10 }
                 background: Rectangle { color: Theme.bgCanvas; border.color: Theme.border; radius: 6 }
             }
