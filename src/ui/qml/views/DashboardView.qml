@@ -72,14 +72,6 @@ ColumnLayout {
             App.revision++
         }
     }
-    Menu {
-        id: dashboardMenu
-        MenuItem { text: qsTr("Start All"); onTriggered: App.toggleAllInstances(true) }
-        MenuItem { text: qsTr("Stop All"); onTriggered: App.toggleAllInstances(false) }
-        MenuItem { text: qsTr("Traffic Monitor"); onTriggered: App.activeView = "traffic" }
-        MenuItem { text: qsTr("Logs"); onTriggered: App.activeView = "logs" }
-    }
-
     // Dashboard toolbar
     RowLayout {
         Layout.fillWidth: true
@@ -101,21 +93,36 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         ActionButton {
-            text: "＋  " + qsTr("New Instance")
+            text: "▣  " + qsTr("New Instance")
             variant: "primary"
-            implicitHeight: 40
             onClicked: App.newInstanceRequested()
         }
         ActionButton {
-            text: "＋  " + qsTr("New Profile")
-            implicitHeight: 40
+            text: "▤  " + qsTr("New Profile")
             onClicked: App.newProfileRequested()
         }
         ActionButton {
-            text: "•••"
-            implicitWidth: 42
-            implicitHeight: 40
-            onClicked: dashboardMenu.open()
+            text: "▥"
+            implicitWidth: 36
+            implicitHeight: 32
+            tooltip: qsTr("Traffic Monitor")
+            onClicked: App.activeView = "traffic"
+        }
+        ActionButton {
+            text: "▶"
+            implicitWidth: 36
+            implicitHeight: 32
+            variant: "success"
+            tooltip: qsTr("Start All")
+            onClicked: App.toggleAllInstances(true)
+        }
+        ActionButton {
+            text: "■"
+            implicitWidth: 36
+            implicitHeight: 32
+            variant: "danger"
+            tooltip: qsTr("Stop All")
+            onClicked: App.toggleAllInstances(false)
         }
     }
 
@@ -423,8 +430,6 @@ ColumnLayout {
                 ActionButton { text: "↻  " + qsTr("Restart Active"); onClicked: App.restartInstance(view.active.id) }
                 ActionButton { text: "▤  " + qsTr("Clear Logs"); onClicked: App.clearLogs() }
                 ActionButton { text: "⇩  " + qsTr("Export Logs"); onClicked: App.exportLogsToConsole() }
-                ActionButton { text: qsTr("Start All"); variant: "primary"; onClicked: App.toggleAllInstances(true) }
-                ActionButton { text: qsTr("Stop All"); onClicked: App.toggleAllInstances(false) }
             }
         }
     }
