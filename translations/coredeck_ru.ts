@@ -39,6 +39,54 @@
       <source>Select backup file to restore</source>
       <translation>Выберите резервную копию для восстановления</translation>
     </message>
+    <message>
+      <source>Dark Blue</source>
+      <translation>Тёмно-синяя</translation>
+    </message>
+    <message>
+      <source>Dark Green</source>
+      <translation>Тёмно-зелёная</translation>
+    </message>
+    <message>
+      <source>Dark Purple</source>
+      <translation>Тёмно-фиолетовая</translation>
+    </message>
+    <message>
+      <source>Dark Orange</source>
+      <translation>Тёмно-оранжевая</translation>
+    </message>
+    <message>
+      <source>Dark Red</source>
+      <translation>Тёмно-красная</translation>
+    </message>
+    <message>
+      <source>Dark Teal</source>
+      <translation>Тёмная бирюзовая</translation>
+    </message>
+    <message>
+      <source>Light Blue</source>
+      <translation>Светло-синяя</translation>
+    </message>
+    <message>
+      <source>Light Green</source>
+      <translation>Светло-зелёная</translation>
+    </message>
+    <message>
+      <source>Light Purple</source>
+      <translation>Светло-фиолетовая</translation>
+    </message>
+    <message>
+      <source>Light Orange</source>
+      <translation>Светло-оранжевая</translation>
+    </message>
+    <message>
+      <source>Light Red</source>
+      <translation>Светло-красная</translation>
+    </message>
+    <message>
+      <source>Light Teal</source>
+      <translation>Светло-бирюзовая</translation>
+    </message>
   </context>
   <context>
     <name>Sidebar</name>
@@ -220,6 +268,18 @@
     <message>
       <source>Select a valid theme preset.</source>
       <translation>Выберите допустимую цветовую тему.</translation>
+    </message>
+    <message>
+      <source>Custom appearance</source>
+      <translation>Пользовательское оформление</translation>
+    </message>
+    <message>
+      <source>Preview follows the system appearance</source>
+      <translation>Предпросмотр следует системному оформлению</translation>
+    </message>
+    <message>
+      <source>Save this section to apply the selected appearance</source>
+      <translation>Сохраните раздел, чтобы применить выбранное оформление.</translation>
     </message>
   </context>
   <context>
