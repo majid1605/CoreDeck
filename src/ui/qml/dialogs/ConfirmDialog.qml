@@ -48,7 +48,7 @@ Popup {
             color: Theme.textMain
         }
 
-        RowLayout {
+        ColumnLayout {
             Item { Layout.fillWidth: true }
             ActionButton {
                 text: "Cancel"
