@@ -2318,11 +2318,15 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         return;
     }
 
-    if (instance.coreType != CoreType::Xray && instance.coreType != CoreType::SingBox) {
+    if (instance.coreType != CoreType::Xray && instance.coreType != CoreType::SingBox && instance.coreType != CoreType::Concord) {
         emit operationCompleted(false, QStringLiteral("This Instance has no supported managed Core selected"));
         return;
     }
 
+    if (instance.coreType == CoreType::Concord && instance.rawConfig.trimmed().isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Import a Clash YAML profile for this Concord Instance before starting it."));
+        return;
+    }
     QList<Server> selectedServers;
     if (instance.rawConfig.trimmed().isEmpty()) {
         const auto resolution = resolveInstanceServers(serversByProfile.value(instance.profileId), instance, materializeInstanceSocks);
@@ -2358,22 +2362,30 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         }
     } else {
         config = instance.rawConfig;
-        QJsonParseError parseError;
-        const QJsonDocument rawDocument = QJsonDocument::fromJson(config.toUtf8(), &parseError);
-        if (parseError.error != QJsonParseError::NoError || !rawDocument.isObject()) {
-            emit operationCompleted(false, QStringLiteral("The custom configuration is not valid JSON"));
-            return;
+        if (instance.coreType != CoreType::Concord) {
+            QJsonParseError parseError;
+            const QJsonDocument rawDocument = QJsonDocument::fromJson(config.toUtf8(), &parseError);
+            if (parseError.error != QJsonParseError::NoError || !rawDocument.isObject()) {
+                emit operationCompleted(false, QStringLiteral("The custom configuration is not valid JSON"));
+                return;
+            }
         }
     }
 
     if (config.trimmed().isEmpty()) {
-        emit operationCompleted(false, QStringLiteral("Select a Profile and server or provide a raw JSON config"));
+        emit operationCompleted(false, instance.coreType == CoreType::Concord ? QStringLiteral("Import a Clash YAML profile before starting Concord.") : QStringLiteral("Select a Profile and server or provide a raw JSON config"));
         return;
     }
 
     QString executablePath;
     QStringList arguments;
-    if (instance.coreType == CoreType::Xray) {
+    if (instance.coreType == CoreType::Concord) {
+        executablePath = getManagedCorePath(3);
+        if (!QFileInfo(executablePath).isFile() || !QFileInfo(executablePath).isExecutable()) {
+            emit operationCompleted(false, QStringLiteral("Concord executable not found. Install the official Linux/Windows binary and select it in Core Manager."));
+            return;
+        }
+    } else if (instance.coreType == CoreType::Xray) {
         static XrayAdapter adapter;
         executablePath = adapter.findExecutable(QCoreApplication::applicationDirPath());
         if (executablePath.isEmpty() || !QFileInfo::exists(executablePath)) {
@@ -2395,7 +2407,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         return;
     }
 
-    const QString configPath = configDirectory->filePath(QStringLiteral("config.json"));
+    const QString configPath = configDirectory->filePath(instance.coreType == CoreType::Concord ? QStringLiteral("config.yaml") : QStringLiteral("config.json"));
     QSaveFile configFile(configPath);
     if (!configFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
         emit operationCompleted(false, QStringLiteral("Failed to write Core configuration: %1").arg(configFile.errorString()));
@@ -2427,7 +2439,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     const QString validationOutput = QString::fromUtf8(validator.readAll()).trimmed();
     if (validator.exitStatus() != QProcess::NormalExit || validator.exitCode() != 0) {
         emit operationCompleted(false, QStringLiteral("%1 rejected this configuration: %2")
-            .arg(instance.coreType == CoreType::Xray ? QStringLiteral("Xray") : QStringLiteral("sing-box"),
+            .arg(instance.coreType == CoreType::Xray ? QStringLiteral("Xray") : instance.coreType == CoreType::Concord ? QStringLiteral("Concord") : QStringLiteral("sing-box"),
                  validationOutput.isEmpty()
                     ? QStringLiteral("validator exited with code %1").arg(validator.exitCode())
                     : validationOutput));
@@ -2437,6 +2449,8 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     if (instance.coreType == CoreType::Xray) {
         static XrayAdapter adapter;
         arguments = adapter.argumentsForConfig(configPath);
+    } else if (instance.coreType == CoreType::Concord) {
+        arguments = {QStringLiteral("run"), QStringLiteral("-c"), configPath};
     } else {
         static SingBoxAdapter adapter;
         arguments = adapter.argumentsForConfig(configPath);
