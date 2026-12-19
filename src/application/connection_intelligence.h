@@ -16,6 +16,7 @@ struct RankedServer {
 
 class ConnectionIntelligence final {
 public:
+    static QString networkFingerprint();
     // Only recent, successful end-to-end tunnel tests are eligible.
     static QVector<RankedServer> rankServers(const QList<Server>& servers,
                                              const QDateTime& nowUtc = QDateTime::currentDateTimeUtc(),
