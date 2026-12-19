@@ -320,11 +320,12 @@ void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fi
 #endif
     const QString canonicalPath = binary.canonicalFilePath();
     if (canonicalPath.isEmpty()) { emit operationCompleted(false, QStringLiteral("Cannot resolve the selected core file path")); return; }
+    SingBoxRuntimeInfo lxRuntime;
     if (coreType == 4) {
-        const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(canonicalPath);
-        if (!runtime.valid || !runtime.singBoxLx) {
+        lxRuntime = SingBoxRuntimeInfo::probe(canonicalPath);
+        if (!lxRuntime.valid || !lxRuntime.singBoxLx) {
             emit operationCompleted(false, QStringLiteral("Selected binary is not the pinned, build-tag-verified sing-box-lx runtime: %1")
-                .arg(runtime.error));
+                .arg(lxRuntime.error));
             return;
         }
     }
@@ -344,8 +345,8 @@ void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fi
         settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
                                         : QStringLiteral("cores/singBoxCustomVersion"));
     if (coreType == 4) {
-        const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(canonicalPath);
-        settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), runtime.version);
+        settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), lxRuntime.version);
+        storeSingBoxLxVerification(settings_, canonicalPath, lxRuntime);
     }
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Core binary path saved"));
@@ -364,6 +365,21 @@ void ApplicationController::clearCustomCorePathFromUi(int coreType) {
     if (coreType < 2)
         settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
                                         : QStringLiteral("cores/singBoxCustomVersion"));
+    if (coreType == 4) {
+        const QString managedPath = getManagedCorePath(4);
+        const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(managedPath);
+        if (runtime.valid && runtime.singBoxLx) {
+            settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), runtime.version);
+            storeSingBoxLxVerification(settings_, managedPath, runtime);
+        } else {
+            settings_->remove(QStringLiteral("cores/useSingBoxLx"));
+            settings_->remove(QStringLiteral("cores/singBoxLxVerifiedPath"));
+            settings_->remove(QStringLiteral("cores/singBoxLxVerifiedSize"));
+            settings_->remove(QStringLiteral("cores/singBoxLxVerifiedMtime"));
+            settings_->remove(QStringLiteral("cores/singBoxLxVerifiedVersion"));
+            settings_->remove(QStringLiteral("cores/singBoxLxVerifiedBuildTags"));
+        }
+    }
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Custom core path cleared; CoreDeck will use its managed path."));
     emitUiDataChanged();
@@ -380,6 +396,7 @@ void ApplicationController::setSingBoxLxEnabledFromUi(bool enabled) {
             return;
         }
         settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), runtime.version);
+        storeSingBoxLxVerification(settings_, executable, runtime);
     }
     settings_->setValue(QStringLiteral("cores/useSingBoxLx"), enabled);
     settings_->sync();
