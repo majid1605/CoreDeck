@@ -25,6 +25,20 @@ private slots:
         QCOMPARE(CoreReleaseManager::expectedArchiveName(CoreType::SingBox,QStringLiteral("v1.14.7"),true),QStringLiteral("sing-box-1.14.7-windows-amd64.zip"));
         QVERIFY(CoreReleaseManager::expectedArchiveName(CoreType::External,QStringLiteral("v1"),false).isEmpty());
     }
+    void singBoxLxArchiveNamesMatchPublishedPlatforms() {
+        QCOMPARE(CoreReleaseManager::expectedSingBoxLxArchiveName(QStringLiteral("v1.14.9-lx.56"), false),
+                 QStringLiteral("sing-box-1.14.9-lx.56-linux-amd64.tar.gz"));
+        QCOMPARE(CoreReleaseManager::expectedSingBoxLxArchiveName(QStringLiteral("v1.14.9-lx.56"), false, QStringLiteral("aarch64")),
+                 QStringLiteral("sing-box-1.14.9-lx.56-linux-arm64.tar.gz"));
+        QCOMPARE(CoreReleaseManager::expectedSingBoxLxArchiveName(QStringLiteral("v1.14.9-lx.56"), false, QStringLiteral("armv7l")),
+                 QStringLiteral("sing-box-1.14.9-lx.56-linux-armv7.tar.gz"));
+        QCOMPARE(CoreReleaseManager::expectedSingBoxLxArchiveName(QStringLiteral("v1.14.9-lx.56"), true),
+                 QStringLiteral("sing-box-1.14.9-lx.56-windows-amd64.zip"));
+        QCOMPARE(CoreReleaseManager::expectedSingBoxLxArchiveName(QStringLiteral("v1.14.9-lx.56"), true, QStringLiteral("arm64")),
+                 QStringLiteral("sing-box-1.14.9-lx.56-windows-arm64.zip"));
+        QVERIFY(CoreReleaseManager::expectedSingBoxLxArchiveName(QStringLiteral("v1.14.9-lx.56"), false, QStringLiteral("riscv64")).isEmpty());
+    }
+
     void selectsReleaseAssetAndDigest(){
         const auto json=metadata(QStringLiteral("v26.11.9"),QStringLiteral("Xray-linux-64.zip"));
         QString tag,error;CoreReleaseAssetInfo asset;
