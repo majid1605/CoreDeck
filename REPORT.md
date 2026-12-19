@@ -1472,3 +1472,16 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - No build, test, or CI command was run.
 - Only source and test changes were committed; no binary or build artifact was added.
 - Latest commit at the time of this report update: `b17a68054829903e3c0b89103decd69628ec6d74`.
+
+
+## 2026-12-19 — Version-aware WireGuard / AmneziaWG import
+
+- Added `WireGuardConfigImporter` with strict section/key parsing, duplicate-key rejection and explicit protocol-generation selection.
+- Supports multiple `[Peer]` sections; each Peer becomes a distinct Profile Server with the shared Interface key/address and its own public key, endpoint, allowed IPs and persistent keepalive.
+- Supports Standard WireGuard, AmneziaWG 2.0 and AmneziaWG 3.x. AWG fields without an explicit generation are rejected; 3.x-only fields and ranged keepalive are rejected when 2.0 is selected.
+- Validates non-zero 32-byte Base64 key material, IPv4/IPv6 CIDRs, endpoint syntax/port, MTU, persistent keepalive, AWG numeric fields, header-protection key requirements, masquerade field groups and incompatible decoy combinations.
+- Unknown fields and shell hooks are rejected rather than silently discarded or executed. DNS, ListenPort, SaveConfig and Table are reported as import warnings because those settings are owned by CoreDeck's Profile/Instance network layer.
+- Added atomic Profile import with duplicate detection; a failed import keeps the Profile unchanged.
+- Added QML import dialog with explicit generation selection and Persian/Russian/Chinese translations.
+- Added parser tests and controller-level atomic-import/duplicate tests. Tests were written but not run.
+
