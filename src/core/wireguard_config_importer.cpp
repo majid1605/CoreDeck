@@ -108,6 +108,19 @@ bool parseBoolean(const QString& value, bool* result)
     return false;
 }
 
+bool validKeepalive(const QString& value, bool allowRange)
+{
+    const QStringList parts = value.trimmed().split(QLatin1Char('-'));
+    if (parts.isEmpty() || parts.size() > 2 || (parts.size() == 2 && !allowRange)) return false;
+    bool firstOk = false;
+    const quint32 first = parts.first().toUInt(&firstOk);
+    if (!firstOk) return false;
+    if (parts.size() == 1) return true;
+    bool lastOk = false;
+    const quint32 last = parts.last().toUInt(&lastOk);
+    return lastOk && last >= first;
+}
+
 bool parseSectionKey(const QString& key, const QString& section, QString* error)
 {
     static const QSet<QString> interfaceKeys{
@@ -322,14 +335,28 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
             result.servers.clear();
             return result;
         }
+        QString keepalive = peer.value(QStringLiteral("persistentkeepalive"), QStringLiteral("0")).trimmed();
+        if (keepalive.compare(QStringLiteral("off"), Qt::CaseInsensitive) == 0) keepalive = QStringLiteral("0");
+        if (!validKeepalive(keepalive, generation == QStringLiteral("3.x"))) {
+            result.error = QStringLiteral("[Peer %1] PersistentKeepalive must be a non-negative integer; an ordered range is allowed only for AWG 3.x.").arg(peerIndex);
+            result.servers.clear();
+            return result;
+        }
+        bool mtuOk = false;
+        const int mtu = interfaceFields.value(QStringLiteral("mtu"), QStringLiteral("1408")).toInt(&mtuOk);
+        if (!mtuOk || mtu < 576 || mtu > 9000) {
+            result.error = QStringLiteral("[Interface] MTU must be between 576 and 9000.");
+            result.servers.clear();
+            return result;
+        }
 
         QJsonObject settings{
             {QStringLiteral("privateKey"), interfaceFields.value(QStringLiteral("privatekey"))},
             {QStringLiteral("peerPublicKey"), publicKey},
             {QStringLiteral("localAddress"), addresses.join(QStringLiteral(", "))},
             {QStringLiteral("allowedIPs"), allowed.join(QStringLiteral(", "))},
-            {QStringLiteral("keepalive"), peer.value(QStringLiteral("persistentkeepalive"), QStringLiteral("0"))},
-            {QStringLiteral("mtu"), interfaceFields.value(QStringLiteral("mtu"), QStringLiteral("1408"))}
+            {QStringLiteral("keepalive"), keepalive},
+            {QStringLiteral("mtu"), QString::number(mtu)}
         };
         if (!psk.isEmpty()) settings.insert(QStringLiteral("preSharedKey"), psk);
         if (!generation.isEmpty() && hasAwgFields)
