@@ -208,7 +208,7 @@ ColumnLayout {
             Label { text: qsTr("Security and routing"); color: Theme.textMain; font.bold: true }
             Label {
                 Layout.fillWidth: true
-                text: qsTr("The WARP private key and Cloudflare access token are stored in an AES-256-GCM encrypted file under CoreDeck's private data directory (0700 directory, 0600 files). They are not written into the Profile database. A managed WARP server stores only a reference; the key is injected into the temporary Core configuration at start.")
+                text: qsTr("The WARP account is encrypted with AES-256-GCM. Its encryption key is stored in the Linux desktop Secret Service or Windows DPAPI, never as a plaintext key file beside the ciphertext. If the operating-system secret store is unavailable, registration is refused. WARP credentials are not stored in the Profile database or ordinary backups; a managed WARP server stores only a reference, and credentials are injected into the temporary Core configuration at start.")
                 color: Theme.textMuted
                 wrapMode: Text.WordWrap
             }
