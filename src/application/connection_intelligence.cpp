@@ -1,6 +1,9 @@
 #include "application/connection_intelligence.h"
 
 #include <QtMath>
+#include <QCryptographicHash>
+#include <QNetworkInterface>
+#include <QNetworkAddressEntry>
 #include <algorithm>
 
 namespace coredeck {
@@ -12,6 +15,32 @@ QDateTime parseUtc(const QString& value)
     if (!parsed.isValid()) return {};
     return parsed.toUTC();
 }
+}
+
+QString ConnectionIntelligence::networkFingerprint()
+{
+    QStringList addresses;
+    for (const QNetworkInterface& interface : QNetworkInterface::allInterfaces()) {
+        const auto flags = interface.flags();
+        if (!flags.testFlag(QNetworkInterface::IsUp) ||
+            !flags.testFlag(QNetworkInterface::IsRunning) ||
+            flags.testFlag(QNetworkInterface::IsLoopBack))
+            continue;
+        for (const QNetworkAddressEntry& entry : interface.addressEntries()) {
+            const QHostAddress address = entry.ip();
+            if (address.isNull() || address.isLoopback() || address.isLinkLocal()) continue;
+            if (address.protocol() != QAbstractSocket::IPv4Protocol &&
+                address.protocol() != QAbstractSocket::IPv6Protocol)
+                continue;
+            addresses.append(interface.name() + QLatin1Char('|') +
+                QString::number(static_cast<int>(address.protocol())) + QLatin1Char('|') +
+                address.toString() + QLatin1Char('|') + entry.netmask().toString());
+        }
+    }
+    if (addresses.isEmpty()) return {};
+    std::sort(addresses.begin(), addresses.end());
+    const QByteArray material = addresses.join(QLatin1Char('\n')).toUtf8();
+    return QString::fromLatin1(QCryptographicHash::hash(material, QCryptographicHash::Sha256).toHex());
 }
 
 QVector<RankedServer> ConnectionIntelligence::rankServers(const QList<Server>& servers,
