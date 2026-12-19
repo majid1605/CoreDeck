@@ -24,24 +24,46 @@ CoreCapability xray()
     };
 }
 
-CoreCapability singBox()
+CoreCapability singBox(bool singBoxLx = false)
 {
+    QStringList protocols{
+        QStringLiteral("vless"), QStringLiteral("vmess"), QStringLiteral("trojan"),
+        QStringLiteral("shadowsocks"), QStringLiteral("socks"), QStringLiteral("http"),
+        QStringLiteral("hysteria2"), QStringLiteral("tuic"), QStringLiteral("anytls"),
+        QStringLiteral("shadowtls"), QStringLiteral("naive"), QStringLiteral("wireguard"),
+        QStringLiteral("ssh")
+    };
+    QStringList transports{
+        QStringLiteral("tcp"), QStringLiteral("ws"), QStringLiteral("grpc"),
+        QStringLiteral("httpupgrade")
+    };
+    QStringList features{
+        QStringLiteral("dns"), QStringLiteral("routing"), QStringLiteral("proxy-chain"),
+        QStringLiteral("tun"), QStringLiteral("wireguard-endpoint"), QStringLiteral("clash-api")
+    };
+
+    // These capabilities are not part of the generic upstream sing-box
+    // contract. They are exposed only when CoreDeck explicitly selects the
+    // dedicated sing-box-lx runtime; the installed binary still needs native
+    // validation before a configuration can run.
+    if (singBoxLx) {
+        protocols.append(QStringLiteral("masque"));
+        transports.append(QStringLiteral("xhttp"));
+        features.append({
+            QStringLiteral("masque"), QStringLiteral("amneziawg"),
+            QStringLiteral("xhttp"), QStringLiteral("reality-hybrid-keyshare"),
+            QStringLiteral("trusttunnel")
+        });
+    }
+
     return {
         CoreType::SingBox,
-        QStringLiteral("sing-box"),
-        QStringLiteral("sing-box"),
-        {QStringLiteral("vless"), QStringLiteral("vmess"), QStringLiteral("trojan"),
-         QStringLiteral("shadowsocks"), QStringLiteral("socks"), QStringLiteral("http"),
-         QStringLiteral("hysteria2"), QStringLiteral("tuic"), QStringLiteral("anytls"),
-         QStringLiteral("shadowtls"), QStringLiteral("naive"), QStringLiteral("wireguard"),
-         QStringLiteral("masque"), QStringLiteral("ssh")},
-        {QStringLiteral("tcp"), QStringLiteral("ws"), QStringLiteral("grpc"),
-         QStringLiteral("httpupgrade")},
+        singBoxLx ? QStringLiteral("sing-box-lx") : QStringLiteral("sing-box"),
+        singBoxLx ? QStringLiteral("sing-box-lx") : QStringLiteral("sing-box"),
+        protocols,
+        transports,
         {QStringLiteral("none"), QStringLiteral("tls"), QStringLiteral("reality")},
-        {QStringLiteral("dns"), QStringLiteral("routing"), QStringLiteral("proxy-chain"),
-         QStringLiteral("tun"), QStringLiteral("wireguard-endpoint"), QStringLiteral("masque"),
-         QStringLiteral("amneziawg"), QStringLiteral("xhttp"), QStringLiteral("reality-hybrid-keyshare"),
-         QStringLiteral("trusttunnel"), QStringLiteral("clash-api")},
+        features,
         false,
         true
     };
@@ -115,11 +137,16 @@ QVector<CoreCapability> CoreCapabilityRegistry::all()
     return {xray(), singBox(), concord(), tor(), external()};
 }
 
+CoreCapability CoreCapabilityRegistry::forSingBoxRuntime(bool useSingBoxLx)
+{
+    return singBox(useSingBoxLx);
+}
+
 CoreCapability CoreCapabilityRegistry::forCore(CoreType type)
 {
     switch (type) {
     case CoreType::Xray: return xray();
-    case CoreType::SingBox: return singBox();
+    case CoreType::SingBox: return singBox(false);
     case CoreType::Tor: return tor();
     case CoreType::Concord: return concord();
     case CoreType::External: return external();
