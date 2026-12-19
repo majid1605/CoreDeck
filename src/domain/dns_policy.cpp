@@ -293,10 +293,6 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     QJsonArray singServers;
     QJsonArray xrayServers;
     for (const Server& server : servers) {
-        if (server.detour == QStringLiteral("proxy")) {
-            result.error = QStringLiteral("DNS proxy detour is not yet part of the portable CoreDeck DNS policy contract; use direct until per-core detour routing is configured explicitly.");
-            return result;
-        }
         QJsonObject singServer{{QStringLiteral("type"), server.type},
                                {QStringLiteral("tag"), server.tag}};
         if (!server.host.isEmpty()) singServer.insert(QStringLiteral("server"), server.host);
@@ -309,56 +305,29 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
                 {QStringLiteral("insecure"), server.insecure}});
         singServers.append(singServer);
 
+        if (!result.xrayError.isEmpty()) continue;
         QJsonObject xrayServer;
-        if (server.type == QStringLiteral("https")) {
+        if (server.detour == QStringLiteral("proxy")) {
+            result.xrayError = QStringLiteral("Xray DNS cannot guarantee a per-server proxy detour; this policy requires sing-box.");
+        } else if (server.type == QStringLiteral("https")) {
             xrayServer.insert(QStringLiteral("address"),
                 QStringLiteral("https://%1%2").arg(server.host, server.path));
         } else if (server.type == QStringLiteral("udp") || server.type == QStringLiteral("tcp")) {
             xrayServer.insert(QStringLiteral("address"), server.host);
             xrayServer.insert(QStringLiteral("port"), server.port);
-        } else if (server.type == QStringLiteral("local")) {
-            result.error = QStringLiteral("Xray does not provide a portable local DNS server type in CoreDeck's DNS policy schema.");
-            return result;
         } else {
-            result.error = QStringLiteral("Xray DNS policy currently supports UDP, TCP and HTTPS servers; '%1' is sing-box only.")
+            result.xrayError = QStringLiteral("Xray DNS policy supports UDP, TCP and HTTPS servers; '%1' requires sing-box.")
                 .arg(server.type);
-            return result;
         }
-        if (!server.domains.isEmpty()) {
-            QJsonArray domains;
-            for (const QString& domain : server.domains) domains.append(domain);
-            xrayServer.insert(QStringLiteral("domains"), domains);
+        if (result.xrayError.isEmpty()) {
+            if (!server.domains.isEmpty()) {
+                QJsonArray domains;
+                for (const QString& domain : server.domains) domains.append(domain);
+                xrayServer.insert(QStringLiteral("domains"), domains);
+            }
+            xrayServer.insert(QStringLiteral("_coredeck_tag"), server.tag);
+            xrayServers.append(xrayServer);
         }
-        xrayServer.insert(QStringLiteral("_coredeck_tag"), server.tag);
-        xrayServers.append(xrayServer);
-    }
-
-    const auto appendXrayDomains = [&xrayServers](const QString& tag, const QStringList& values,
-                                                       const QString& prefix) {
-        if (values.isEmpty()) return;
-        for (qsizetype i = 0; i < xrayServers.size(); ++i) {
-            QJsonObject server = xrayServers.at(i).toObject();
-            if (server.value(QStringLiteral("_coredeck_tag")).toString() != tag) continue;
-            QJsonArray domains = server.value(QStringLiteral("domains")).toArray();
-            for (const QString& value : values) domains.append(prefix + value);
-            server.insert(QStringLiteral("domains"), domains);
-            xrayServers.replace(i, server);
-            return;
-        }
-    };
-    for (const Server& server : servers) {
-        appendXrayDomains(server.tag, server.domains, QString());
-    }
-    for (const Rule& rule : rules) {
-        appendXrayDomains(rule.server, rule.domain, QStringLiteral("full:"));
-        appendXrayDomains(rule.server, rule.domainSuffix, QStringLiteral("domain:"));
-        appendXrayDomains(rule.server, rule.domainKeyword, QStringLiteral("keyword:"));
-        appendXrayDomains(rule.server, rule.domainRegex, QStringLiteral("regexp:"));
-    }
-    for (qsizetype i = 0; i < xrayServers.size(); ++i) {
-        QJsonObject server = xrayServers.at(i).toObject();
-        server.remove(QStringLiteral("_coredeck_tag"));
-        xrayServers.replace(i, server);
     }
 
     QJsonArray singRules;
@@ -384,23 +353,58 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         appendSingRule(regex, QStringLiteral("domain_regex"), server.tag);
     }
     for (const Rule& rule : rules) {
-        if (!rule.ipCidr.isEmpty()) {
-            result.error = QStringLiteral("IP-CIDR DNS resolver selection is not part of the portable v1 policy; use the existing routing rules for IP destinations.");
-            return result;
-        }
         appendSingRule(rule.domain, QStringLiteral("domain"), rule.server);
         appendSingRule(rule.domainSuffix, QStringLiteral("domain_suffix"), rule.server);
         appendSingRule(rule.domainKeyword, QStringLiteral("domain_keyword"), rule.server);
         appendSingRule(rule.domainRegex, QStringLiteral("domain_regex"), rule.server);
+        appendSingRule(rule.ipCidr, QStringLiteral("ip_cidr"), rule.server);
+    }
+
+    if (result.xrayError.isEmpty()) {
+        const auto appendXrayDomains = [&xrayServers](const QString& tag, const QStringList& values,
+                                                       const QString& prefix) {
+            if (values.isEmpty()) return;
+            for (qsizetype i = 0; i < xrayServers.size(); ++i) {
+                QJsonObject server = xrayServers.at(i).toObject();
+                if (server.value(QStringLiteral("_coredeck_tag")).toString() != tag) continue;
+                QJsonArray domains = server.value(QStringLiteral("domains")).toArray();
+                for (const QString& value : values) domains.append(prefix + value);
+                server.insert(QStringLiteral("domains"), domains);
+                xrayServers.replace(i, server);
+                return;
+            }
+        };
+        for (const Rule& rule : rules) {
+            if (!rule.ipCidr.isEmpty()) {
+                result.xrayError = QStringLiteral("Xray DNS server selection does not support IP-CIDR DNS rules; use sing-box or the routing rules for IP destinations.");
+                break;
+            }
+            appendXrayDomains(rule.server, rule.domain, QStringLiteral("full:"));
+            appendXrayDomains(rule.server, rule.domainSuffix, QStringLiteral("domain:"));
+            appendXrayDomains(rule.server, rule.domainKeyword, QStringLiteral("keyword:"));
+            appendXrayDomains(rule.server, rule.domainRegex, QStringLiteral("regexp:"));
+        }
+        if (result.xrayError.isEmpty()) {
+            for (qsizetype i = 0; i < xrayServers.size(); ++i) {
+                QJsonObject server = xrayServers.at(i).toObject();
+                server.remove(QStringLiteral("_coredeck_tag"));
+                xrayServers.replace(i, server);
+            }
+        } else {
+            xrayServers = {};
+        }
     }
 
     const QString xrayStrategy = strategy == QStringLiteral("prefer_ipv4") ? QStringLiteral("UseIPv4")
         : strategy == QStringLiteral("prefer_ipv6") ? QStringLiteral("UseIPv6")
         : strategy == QStringLiteral("ipv4_only") ? QStringLiteral("UseIPv4")
         : QStringLiteral("UseIPv6");
-    QJsonObject xrayDns{{QStringLiteral("servers"), xrayServers},
-                        {QStringLiteral("queryStrategy"), xrayStrategy}};
-    if (root.value(QStringLiteral("disableCache")).toBool(false))
+    QJsonObject xrayDns;
+    if (result.xrayError.isEmpty()) {
+        xrayDns = QJsonObject{{QStringLiteral("servers"), xrayServers},
+                              {QStringLiteral("queryStrategy"), xrayStrategy}};
+    }
+    if (result.xrayError.isEmpty() && root.value(QStringLiteral("disableCache")).toBool(false))
         xrayDns.insert(QStringLiteral("disableCache"), true);
 
     QJsonObject singDns{{QStringLiteral("servers"), singServers},
