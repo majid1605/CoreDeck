@@ -446,7 +446,7 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
     if(!parseAwgRangeValue(keepaliveText,&keepaliveValue)) {
         *error=QStringLiteral("WireGuard persistent keepalive must be a non-negative uint32 or an ordered AWG 3.x range.");return {};
     }
-    if(keepaliveValue.isString() && !lxEnabled) {
+    if(keepaliveValue.isString() && !lxRuntimeVerified) {
         *error=QStringLiteral("A ranged persistent keepalive requires the sing-box-lx AmneziaWG runtime.");return {};
     }
     bool mtuOk=false;const int mtu=stringValue(settings,QStringLiteral("mtu"),QStringLiteral("1408")).toInt(&mtuOk);
