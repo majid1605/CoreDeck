@@ -61,6 +61,8 @@ target_sources(coredeck_domain PRIVATE
     core/singbox_config_builder.h
     core/share_link_parser.cpp
     core/share_link_parser.h
+    core/wireguard_config_importer.cpp
+    core/wireguard_config_importer.h
     core/subscription_payload_decoder.cpp
     core/subscription_payload_decoder.h
     core/chain_server_resolver.h
