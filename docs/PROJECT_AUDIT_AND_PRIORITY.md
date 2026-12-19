@@ -33,9 +33,6 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
 1. **API ثبت WARP مصرف‌کننده قرارداد پایدار عمومی ندارد — اولویت P1.**  
    Provisioning در CoreDeck پیاده‌سازی شده، اما از `api.cloudflareclient.com/v0a4471` استفاده می‌کند. این API نسخه‌بندی و تضمین سازگاری عمومی ندارد؛ تغییر سمت Cloudflare می‌تواند ثبت/Refresh را مختل کند. این API با Cloudflare One/Zero Trust متفاوت است.
 
-2. **Keychain بومی macOS هنوز پشتیبانی نشده — اولویت P1.**  
-   Linux از Secret Service/`secret-tool` و Windows از DPAPI استفاده می‌کنند. نبود Secret Store باعث توقف امن می‌شود؛ هیچ فایل کلید خام fallback وجود ندارد.
-
 3. **Connection Intelligence هنوز تمام لایه‌های تشخیصی را ندارد — اولویت P1.**  
    Auto Select اکنون Tunnel واقعی را آزمایش می‌کند، با هم‌زمانی محدود پیش می‌رود، پنج گزینهٔ برتر را دوباره Probe می‌کند، Reliability/Jitter را در امتیاز لحاظ می‌کند و Last-known-good را به تفکیک Network fingerprint ذخیره می‌کند. Probe مستقل DNS/TLS/UDP، Throughput خودکار و Recovery خودکار بعد از قطع هنوز باقی است.
 
@@ -108,7 +105,7 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
   - Start All/Stop All و Restart باید ترتیب Dependency را رعایت کنند.
   - تست‌های زنجیرهٔ چند Core و Instance-to-Instance نوشته شوند.
 
-- [~] P0-06 — حفاظت Secretها در Linux/Windows پیاده‌سازی شده؛ Keychain بومی macOS هنوز پشتیبانی نشده است.
+- [x] P0-06 — حفاظت Secretها با Linux Secret Service، Windows DPAPI و macOS Keychain پیاده‌سازی شده است.
   - Private Key، Password، WARP Identity، Control Cookie و API Secret در Log/Export عادی ظاهر نشوند.
   - فایل‌های حساس با Permission محدود ایجاد شوند.
   - Backup/Restore رفتار مشخص و مستند برای Secretها داشته باشد.
@@ -122,7 +119,7 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
   - ارتقا و Rollback، از جمله تمام وابستگی‌های Windows، اتمیک باشد.
   - نسخهٔ جدید تا زمان تأیید Schema جایگزین نسخهٔ پشتیبانی‌شده نشود.
 
-- [~] P1-02 — Provisioning هویت WARP در CoreDeck پیاده‌سازی شده؛ API مصرف‌کننده پایدار/نسخه‌دار نیست و Keychain macOS باقی مانده است.
+- [~] P1-02 — Provisioning هویت WARP و ذخیره امن کلید در Linux/Windows/macOS پیاده‌سازی شده؛ API مصرف‌کننده پایدار/نسخه‌دار نیست.
   - بررسی مستندات/پروتکل ثبت، شرایط استفاده و چرخهٔ اعتبار هویت.
   - ثبت و دریافت کلیدها و IPهای تخصیص‌یافته با پیاده‌سازی خود CoreDeck.
   - ذخیره امن Private Key و امکان حذف/بازیابی کنترل‌شده.
