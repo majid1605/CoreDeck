@@ -708,41 +708,18 @@ void ApplicationController::stopInstance(const QUuid& instanceId) {
     }
     const Instance* regInstance = instanceRegistry_->find(instanceId);
     if (!regInstance || !instanceActions::canStop(regInstance->state)) {
-        emit operationCompleted(false, "Instance cannot be stopped in current state");
+        emit operationCompleted(false, QStringLiteral("Instance cannot be stopped in current state"));
         return;
     }
 
-    const QList<Instance> instances = allManagedInstances();
-    QHash<QUuid, QList<QUuid>> dependencies;
-    QHash<QUuid, QString> dependencyErrors;
-    for (const Instance& candidate : instances) {
-        if (candidate.serverId.isNull()) continue;
-        const auto resolved = collectServerInstanceDependencies(
-            profileRepository_->servers(candidate.profileId), candidate);
-        if (!resolved.error.isEmpty()) dependencyErrors.insert(candidate.id, resolved.error);
-        else dependencies.insert(candidate.id, resolved.instanceIds);
-    }
-    for (const Instance& candidate : instances) {
-        if (candidate.id == instanceId) continue;
-        const Instance* state = instanceRegistry_->find(candidate.id);
-        if (state && instanceActions::canStop(state->state) && dependencyErrors.contains(candidate.id)) {
-            emit operationCompleted(false, QStringLiteral("Cannot safely stop this Instance while another running Instance has an unresolved dependency graph: %1")
-                .arg(dependencyErrors.value(candidate.id)));
-            return;
-        }
-    }
-
-    const QSet<QUuid> affected = collectDependentInstanceIds(instances, dependencies, instanceId);
-    const InstanceStopOrderResult order = resolveInstanceStopOrder(instances, dependencies);
-    if (!order.ok() && affected.size() > 1) {
-        emit operationCompleted(false, QStringLiteral("Cannot safely stop this Instance because its dependent graph contains a cycle or missing dependency: %1")
-            .arg(order.errors.join(QStringLiteral("; "))));
+    // stopInstanceCore validates the complete reverse dependency closure
+    // before issuing any stop request. It refuses to close an upstream
+    // listener if a dependent graph cannot be resolved.
+    if (!stopInstanceCore(instanceId)) {
+        emit operationCompleted(false, QStringLiteral("Instance shutdown was refused because its dependent graph could not be resolved safely. Repair the affected Chain/SOCKS references or use Stop All to stop every process."));
         return;
     }
-    // stopInstanceCore performs the same dependent-first traversal and owns
-    // all process, Tor-control and secret cleanup for the selected root.
-    stopInstanceCore(instanceId);
-    emit operationCompleted(true, QStringLiteral("Instance stopped; dependent Instances were stopped first."));
+    emit operationCompleted(true, QStringLiteral("Instance and all dependent Instances are stopping in dependent-first order."));
 }
 
 void ApplicationController::restartInstance(const QUuid& instanceId) {
@@ -816,17 +793,27 @@ void ApplicationController::stopAllInstances() {
     }
     const InstanceStopOrderResult order = resolveInstanceStopOrder(instances, dependencies);
     dependencyWarnings.append(order.errors);
-    if (!dependencyWarnings.isEmpty()) {
-        emit operationCompleted(false, QStringLiteral("Stop All was cancelled because the dependency graph could not be verified. Fix these errors first: %1")
-            .arg(dependencyWarnings.join(QStringLiteral("; "))));
+    if (dependencyWarnings.isEmpty()) {
+        for (const QUuid& instanceId : order.stopOrder) {
+            const Instance* regInstance = instanceRegistry_->find(instanceId);
+            if (regInstance && instanceActions::canStop(regInstance->state))
+                stopInstanceCore(instanceId, false);
+        }
+        emit operationCompleted(true, QStringLiteral("Stopping all Instances and Tor in dependent-first order."));
         return;
     }
-    for (const QUuid& instanceId : order.stopOrder) {
-        const Instance* regInstance = instanceRegistry_->find(instanceId);
+
+    // A broken graph must not turn Stop All into a no-op. No valid partial
+    // order exists, so dispatch stop to every running process in this same
+    // event-loop turn. This does not enable a direct fallback; it closes all
+    // local listeners rather than preserving an arbitrary subset.
+    for (const Instance& instance : instances) {
+        const Instance* regInstance = instanceRegistry_->find(instance.id);
         if (regInstance && instanceActions::canStop(regInstance->state))
-            stopInstanceCore(instanceId, false);
+            stopInstanceCore(instance.id, false);
     }
-    emit operationCompleted(true, QStringLiteral("Stopping all Instances and Tor in dependent-first order."));
+    emit operationCompleted(false, QStringLiteral("Dependency graph was invalid; shutdown was requested for every running process without using a partial order: %1")
+        .arg(dependencyWarnings.join(QStringLiteral("; "))));
 }
 
 
@@ -2636,7 +2623,7 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     emit operationCompleted(true, QStringLiteral("Instance starting..."));
 }
 
-void ApplicationController::stopDependentInstances(const QUuid& upstreamInstanceId) {
+bool ApplicationController::stopDependentInstances(const QUuid& upstreamInstanceId) {
     const QList<Instance> allInstances = allManagedInstances();
     QHash<QUuid, QList<QUuid>> dependentMap;
     QHash<QUuid, QString> dependencyErrors;
@@ -2655,28 +2642,32 @@ void ApplicationController::stopDependentInstances(const QUuid& upstreamInstance
         allInstances, dependentMap, upstreamInstanceId, dependencyErrors);
     if (!stopOrder.ok()) {
         const auto upstream = findManagedInstance(upstreamInstanceId);
-        appendCoreLog(upstreamInstanceId, QStringLiteral("Dependency shutdown graph warning: ") + stopOrder.error,
+        appendCoreLog(upstreamInstanceId, QStringLiteral("Dependency shutdown refused: ") + stopOrder.error,
             upstream && upstream->coreType == CoreType::Tor);
-        return;
+        return false;
     }
-    // The inverted graph returns deepest dependents first, so no running child
-    // is left pointing at a SOCKS listener that has already been closed.
+    // The inverted graph returns deepest dependents first. Validate the entire
+    // closure before mutating any process state.
     for (const QUuid& dependentId : stopOrder.startOrder)
         stopInstanceCore(dependentId, false);
+    return true;
 }
 
-void ApplicationController::stopInstanceCore(const QUuid& instanceId, bool stopDependents) {
+bool ApplicationController::stopInstanceCore(const QUuid& instanceId, bool stopDependents) {
+    if (stopDependents && !stopDependentInstances(instanceId))
+        return false;
+
     pendingDependencyStarts_.remove(instanceId);
     pendingDependencyIds_.remove(instanceId);
     torSmartConnectCandidates_.remove(instanceId);
     torSmartConnectIndex_.remove(instanceId);
     torSmartConnectGeneration_.remove(instanceId);
     torSmartConnectRestartPending_.remove(instanceId);
-    if (stopDependents) stopDependentInstances(instanceId);
     coreProcessManager_->stop(instanceId);
     singBoxApiSecrets_.remove(instanceId);
     if (torControlClients_.contains(instanceId))
         torControlClients_.value(instanceId)->cancel();
+    return true;
 }
 
 QString ApplicationController::generateUniqueProfileName(const QString& baseName) const {
