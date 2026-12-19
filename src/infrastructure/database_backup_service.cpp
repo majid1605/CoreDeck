@@ -131,6 +131,14 @@ bool copyDirectoryTree(const QString& sourcePath, const QString& destinationPath
         const QFileInfo sourceInfo(sourceFile);
         if (sourceInfo.isSymLink())
             continue;
+        const QString fileName = sourceInfo.fileName().toLower();
+        // Tor creates this cookie for local ControlPort authentication. It is
+        // ephemeral and must be regenerated, never copied into a backup.
+        if (fileName == QStringLiteral("control_auth_cookie") ||
+            fileName == QStringLiteral("control_auth_cookie.new") ||
+            fileName.startsWith(QStringLiteral("control_auth_cookie.")) ||
+            fileName == QStringLiteral("control.authcookie"))
+            continue;
         const QString relative = source.relativeFilePath(sourceFile);
         const QString destinationFile = QDir(destinationPath).filePath(relative);
         const QString destinationDirectory = QFileInfo(destinationFile).absolutePath();
