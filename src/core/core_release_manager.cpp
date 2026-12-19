@@ -343,6 +343,61 @@ QString CoreReleaseManager::expectedSingBoxLxArchiveName(const QString& tag, boo
     return suffix.isEmpty() ? QString() : QStringLiteral("sing-box-%1-%2").arg(version, suffix);
 }
 
+bool CoreReleaseManager::selectSingBoxLxReleaseAsset(const QByteArray& metadata, bool windows,
+                                                                  QString* tag, CoreReleaseAssetInfo* selected,
+                                                                  QString* error, const QString& architecture) {
+    if (!tag || !selected) {
+        if (error) *error = QStringLiteral("sing-box-lx release asset output parameters are required.");
+        return false;
+    }
+    tag->clear();
+    *selected = CoreReleaseAssetInfo{};
+    QJsonParseError parseError;
+    const QJsonDocument release = QJsonDocument::fromJson(metadata, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !release.isObject()) {
+        if (error) *error = QStringLiteral("sing-box-lx release metadata is invalid JSON.");
+        return false;
+    }
+    const QJsonObject root = release.object();
+    if (root.value(QStringLiteral("draft")).toBool() || root.value(QStringLiteral("prerelease")).toBool()) {
+        if (error) *error = QStringLiteral("The sing-box-lx API did not return a stable release.");
+        return false;
+    }
+    *tag = root.value(QStringLiteral("tag_name")).toString().trimmed();
+    if (tag->isEmpty()) {
+        if (error) *error = QStringLiteral("The sing-box-lx release tag is missing.");
+        return false;
+    }
+    const QString wanted = expectedSingBoxLxArchiveName(*tag, windows, architecture);
+    if (wanted.isEmpty()) {
+        if (error) *error = QStringLiteral("No sing-box-lx release is published for architecture %1.")
+            .arg(architecture);
+        return false;
+    }
+    for (const QJsonValue& value : root.value(QStringLiteral("assets")).toArray()) {
+        const QJsonObject asset = value.toObject();
+        if (asset.value(QStringLiteral("name")).toString() != wanted) continue;
+        selected->name = wanted;
+        selected->downloadUrl = QUrl(asset.value(QStringLiteral("browser_download_url")).toString());
+        selected->size = static_cast<qint64>(asset.value(QStringLiteral("size")).toDouble());
+        const QString digest = asset.value(QStringLiteral("digest")).toString();
+        if (digest.startsWith(QStringLiteral("sha256:"))) selected->sha256 = digest.mid(7).toLatin1();
+        break;
+    }
+    const bool validDigest = selected->sha256.size() == 64 &&
+        std::all_of(selected->sha256.cbegin(), selected->sha256.cend(), [](char ch) {
+            return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F');
+        });
+    if (selected->name.isEmpty() || !selected->downloadUrl.isValid() ||
+        !isTrustedReleaseHost(selected->downloadUrl, false) || !validDigest ||
+        selected->size <= 0 || selected->size > 250ll * 1024 * 1024) {
+        if (error) *error = QStringLiteral("No compatible sing-box-lx HTTPS archive with a valid published SHA-256 digest was found (%1).")
+            .arg(wanted);
+        return false;
+    }
+    return true;
+}
+
 bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirectory,
                                                         QString* installedVersion, QString* error) {
 #if !defined(Q_OS_LINUX) && !defined(Q_OS_WIN)
@@ -355,56 +410,15 @@ bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirect
     const QByteArray metadata = requestBytes(manager,
         QUrl(QStringLiteral("https://api.github.com/repos/Leadaxe/sing-box-lx/releases/latest")), error);
     if (metadata.isEmpty()) return false;
-    QJsonParseError parseError;
-    const QJsonDocument release = QJsonDocument::fromJson(metadata, &parseError);
-    if (parseError.error != QJsonParseError::NoError || !release.isObject()) {
-        if (error) *error = QStringLiteral("sing-box-lx release metadata is invalid JSON.");
-        return false;
-    }
-    const QJsonObject root = release.object();
-    if (root.value(QStringLiteral("draft")).toBool() || root.value(QStringLiteral("prerelease")).toBool()) {
-        if (error) *error = QStringLiteral("The sing-box-lx API did not return a stable release.");
-        return false;
-    }
-    const QString tag = root.value(QStringLiteral("tag_name")).toString().trimmed();
-    if (tag.isEmpty()) {
-        if (error) *error = QStringLiteral("The sing-box-lx release tag is missing.");
-        return false;
-    }
-    const QString wanted = expectedSingBoxLxArchiveName(tag,
-#ifdef Q_OS_WIN
-        true,
-#else
-        false,
-#endif
-        QSysInfo::currentCpuArchitecture());
-    if (wanted.isEmpty()) {
-        if (error) *error = QStringLiteral("No sing-box-lx release is published for this platform/architecture (%1).")
-            .arg(QSysInfo::currentCpuArchitecture());
-        return false;
-    }
+    QString tag;
     CoreReleaseAssetInfo selected;
-    for (const QJsonValue& value : root.value(QStringLiteral("assets")).toArray()) {
-        const QJsonObject asset = value.toObject();
-        if (asset.value(QStringLiteral("name")).toString() != wanted) continue;
-        selected.name = wanted;
-        selected.downloadUrl = QUrl(asset.value(QStringLiteral("browser_download_url")).toString());
-        selected.size = static_cast<qint64>(asset.value(QStringLiteral("size")).toDouble());
-        const QString digest = asset.value(QStringLiteral("digest")).toString();
-        if (digest.startsWith(QStringLiteral("sha256:"))) selected.sha256 = digest.mid(7).toLatin1();
-        break;
-    }
-    const bool validDigest = selected.sha256.size() == 64 &&
-        std::all_of(selected.sha256.cbegin(), selected.sha256.cend(), [](char ch) {
-            return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F');
-        });
-    if (selected.name.isEmpty() || !selected.downloadUrl.isValid() ||
-        !isTrustedReleaseHost(selected.downloadUrl, false) || !validDigest ||
-        selected.size <= 0 || selected.size > 250ll * 1024 * 1024) {
-        if (error) *error = QStringLiteral("No compatible sing-box-lx HTTPS archive with a valid published SHA-256 digest was found (%1).")
-            .arg(wanted);
-        return false;
-    }
+#ifdef Q_OS_WIN
+    constexpr bool windows = true;
+#else
+    constexpr bool windows = false;
+#endif
+    if (!selectSingBoxLxReleaseAsset(metadata, windows, &tag, &selected, error,
+                                     QSysInfo::currentCpuArchitecture())) return false;
     const QByteArray archive = downloadReleaseArchive(manager, selected.downloadUrl, selected.size, error);
     if (archive.isEmpty()) return false;
     if (archive.size() != selected.size ||
