@@ -96,6 +96,10 @@ bool parseAddress(const QString& input, Server* server, QString* error)
         server->host = value;
         server->port = 53;
     } else {
+        if (!url.userInfo().isEmpty() || !url.query().isEmpty() || !url.fragment().isEmpty()) {
+            if (error) *error = QStringLiteral("DNS server URLs must not contain credentials, query strings, or fragments.");
+            return false;
+        }
         const QString scheme = url.scheme().toLower();
         if (scheme == QStringLiteral("udp") || scheme == QStringLiteral("tcp") ||
             scheme == QStringLiteral("tls") || scheme == QStringLiteral("https")) {
@@ -238,6 +242,10 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
                 return result;
             }
             server.insecure = object.value(QStringLiteral("insecure")).toBool(false);
+            if (server.insecure) {
+                result.error = QStringLiteral("Disabling DNS TLS certificate verification is not part of the portable CoreDeck DNS policy.");
+                return result;
+            }
             if (!readStringArray(object.value(QStringLiteral("domains")), &server.domains,
                                  QStringLiteral("server.domains"), true, &result.error))
                 return result;
@@ -321,23 +329,68 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
             for (const QString& domain : server.domains) domains.append(domain);
             xrayServer.insert(QStringLiteral("domains"), domains);
         }
+        xrayServer.insert(QStringLiteral("_coredeck_tag"), server.tag);
         xrayServers.append(xrayServer);
     }
 
+    const auto appendXrayDomains = [&xrayServers](const QString& tag, const QStringList& values,
+                                                       const QString& prefix) {
+        if (values.isEmpty()) return;
+        for (qsizetype i = 0; i < xrayServers.size(); ++i) {
+            QJsonObject server = xrayServers.at(i).toObject();
+            if (server.value(QStringLiteral("_coredeck_tag")).toString() != tag) continue;
+            QJsonArray domains = server.value(QStringLiteral("domains")).toArray();
+            for (const QString& value : values) domains.append(prefix + value);
+            server.insert(QStringLiteral("domains"), domains);
+            xrayServers.replace(i, server);
+            return;
+        }
+    };
+    for (const Server& server : servers) {
+        appendXrayDomains(server.tag, server.domains, QString());
+    }
+    for (const Rule& rule : rules) {
+        appendXrayDomains(rule.server, rule.domain, QStringLiteral("full:"));
+        appendXrayDomains(rule.server, rule.domainSuffix, QStringLiteral("domain:"));
+        appendXrayDomains(rule.server, rule.domainKeyword, QStringLiteral("keyword:"));
+        appendXrayDomains(rule.server, rule.domainRegex, QStringLiteral("regexp:"));
+    }
+    for (qsizetype i = 0; i < xrayServers.size(); ++i) {
+        QJsonObject server = xrayServers.at(i).toObject();
+        server.remove(QStringLiteral("_coredeck_tag"));
+        xrayServers.replace(i, server);
+    }
+
+    const auto appendSingRule = [&singRules](const QStringList& values, const QString& field, const QString& tag) {
+        if (values.isEmpty()) return;
+        QJsonArray array;
+        for (const QString& value : values) array.append(value);
+        singRules.append(QJsonObject{{field, array}, {QStringLiteral("server"), tag}});
+    };
     QJsonArray singRules;
+    for (const Server& server : servers) {
+        QStringList exact, suffix, keyword, regex;
+        for (const QString& domain : server.domains) {
+            if (domain.startsWith(QStringLiteral("full:"))) exact.append(domain.mid(5));
+            else if (domain.startsWith(QStringLiteral("domain:"))) suffix.append(domain.mid(7));
+            else if (domain.startsWith(QStringLiteral("keyword:"))) keyword.append(domain.mid(8));
+            else if (domain.startsWith(QStringLiteral("regexp:"))) regex.append(domain.mid(7));
+            else exact.append(domain);
+        }
+        appendSingRule(exact, QStringLiteral("domain"), server.tag);
+        appendSingRule(suffix, QStringLiteral("domain_suffix"), server.tag);
+        appendSingRule(keyword, QStringLiteral("domain_keyword"), server.tag);
+        appendSingRule(regex, QStringLiteral("domain_regex"), server.tag);
+    }
     for (const Rule& rule : rules) {
         if (!rule.ipCidr.isEmpty()) {
             result.error = QStringLiteral("IP-CIDR DNS resolver selection is not part of the portable v1 policy; use the existing routing rules for IP destinations.");
             return result;
         }
-        QJsonObject object;
-        if (!rule.domain.isEmpty()) { QJsonArray a; for (const auto& v : rule.domain) a.append(v); object.insert(QStringLiteral("domain"), a); }
-        if (!rule.domainSuffix.isEmpty()) { QJsonArray a; for (const auto& v : rule.domainSuffix) a.append(v); object.insert(QStringLiteral("domain_suffix"), a); }
-        if (!rule.domainKeyword.isEmpty()) { QJsonArray a; for (const auto& v : rule.domainKeyword) a.append(v); object.insert(QStringLiteral("domain_keyword"), a); }
-        if (!rule.domainRegex.isEmpty()) { QJsonArray a; for (const auto& v : rule.domainRegex) a.append(v); object.insert(QStringLiteral("domain_regex"), a); }
-        if (!rule.ipCidr.isEmpty()) { QJsonArray a; for (const auto& v : rule.ipCidr) a.append(v); object.insert(QStringLiteral("ip_cidr"), a); }
-        object.insert(QStringLiteral("server"), rule.server);
-        singRules.append(object);
+        appendSingRule(rule.domain, QStringLiteral("domain"), rule.server);
+        appendSingRule(rule.domainSuffix, QStringLiteral("domain_suffix"), rule.server);
+        appendSingRule(rule.domainKeyword, QStringLiteral("domain_keyword"), rule.server);
+        appendSingRule(rule.domainRegex, QStringLiteral("domain_regex"), rule.server);
     }
 
     const QString xrayStrategy = strategy == QStringLiteral("prefer_ipv4") ? QStringLiteral("UseIPv4")
