@@ -1462,10 +1462,10 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 
 ### Remaining P1 work — do not mark complete yet
 1. WARP API stability/compatibility handling and macOS Keychain.
-2. Live network acceptance for MASQUE H2/H3, XHTTP, REALITY and AWG; AWG `.conf` import.
+2. Live network acceptance for MASQUE H2/H3, XHTTP, REALITY and AWG; version-aware AWG `.conf` import is implemented.
 3. Independent DNS/TLS/UDP diagnostics, automatic throughput/loss measurement and running-tunnel fallback/recovery.
 4. Live Tor bridge/transport and Tor-in-chain acceptance.
-5. Per-hop Chain result presentation and end-to-end acceptance.
+5. End-to-end Chain acceptance and dependency crash injection; per-hop TCP/Real/Speed result presentation is implemented.
 6. DNS leak policy, Kill Switch and Linux Global TUN remain P2.
 
 ### Verification
