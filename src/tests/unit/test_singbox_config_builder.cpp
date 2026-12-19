@@ -125,6 +125,34 @@ private slots:
         if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
     }
 
+    void rejectsInvalidXhttpModeAndIncompatibleSettings() {
+        QSettings settings;
+        const QString key = QStringLiteral("cores/useSingBoxLx");
+        const bool hadPrevious = settings.contains(key);
+        const QVariant previous = settings.value(key);
+        settings.setValue(key, true);
+
+        Instance instance; instance.name = QStringLiteral("Invalid XHTTP");
+        Server server; server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("edge.example.org"); server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","transport":"xhttp","xhttpMode":"stream-one","sessionLength":"16"})");
+        auto result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("sessionTable")));
+
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","flow":"xtls-rprx-vision","transport":"xhttp"})");
+        result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("XTLS-Vision")));
+
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","transport":"xhttp","xhttpMode":"fast-up"})");
+        result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("XHTTP mode")));
+
+        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
+    }
+
     void buildsHysteria2() {
         Instance instance;instance.name=QStringLiteral("HY2");
         Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("hy.example.org");server.port=443;
