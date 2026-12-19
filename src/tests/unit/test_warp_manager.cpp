@@ -256,6 +256,10 @@ private slots:
         QVERIFY(reloaded.isRegistered());
         QCOMPARE(reloaded.status().value(QStringLiteral("deviceId")).toString(), QStringLiteral("device-1"));
         QCOMPARE(reloaded.accountSettings().value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
+        QSignalSpy removed(&reloaded, &WarpManager::operationFinished);
+        reloaded.removeDevice();
+        QTRY_COMPARE(removed.count(), 1);
+        QVERIFY(removed.takeFirst().at(0).toBool());
     }
 
     void encryptedIdentitySurvivesMovingPortableDataDirectoryOnSameUser()
@@ -285,6 +289,10 @@ private slots:
         WarpManager moved(movedData, baseUrl);
         QVERIFY2(moved.isRegistered(), qPrintable(moved.lastError()));
         QCOMPARE(moved.status().value(QStringLiteral("deviceId")).toString(), QStringLiteral("device-1"));
+        QSignalSpy removed(&moved, &WarpManager::operationFinished);
+        moved.removeDevice();
+        QTRY_COMPARE(removed.count(), 1);
+        QVERIFY(removed.takeFirst().at(0).toBool());
     }
 
     void registrationFailsClosedWhenOperatingSystemSecretStoreIsUnavailable()
@@ -369,6 +377,10 @@ private slots:
 
         if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
+        QSignalSpy removed(&manager, &WarpManager::operationFinished);
+        manager.removeDevice();
+        QTRY_COMPARE(removed.count(), 1);
+        QVERIFY(removed.takeFirst().at(0).toBool());
     }
 
     void refreshesLicenseAndRemovesDevice()
@@ -402,7 +414,7 @@ private slots:
         QVERIFY(finished.takeFirst().at(0).toBool());
         QVERIFY(!manager.isRegistered());
         QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.enc"))));
-        QVERIFY(!QFileInfo::exists(secretTool.keyPath()));
+        if (!secretTool.keyPath().isEmpty()) QVERIFY(!QFileInfo::exists(secretTool.keyPath()));
         QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.key"))));
         QCOMPARE(api.requestMethod(4), QByteArrayLiteral("DELETE"));
     }
