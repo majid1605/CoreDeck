@@ -2,6 +2,7 @@
 
 #include "infrastructure/storage_paths.h"
 
+#include <QAbstractSocket>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -15,6 +16,7 @@
 #include <QProcess>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QTimer>
 #include <QUuid>
 #include <QUrl>
