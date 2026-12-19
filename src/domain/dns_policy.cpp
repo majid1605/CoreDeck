@@ -366,7 +366,8 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         if (values.isEmpty()) return;
         QJsonArray array;
         for (const QString& value : values) array.append(value);
-        singRules.append(QJsonObject{{field, array}, {QStringLiteral("server"), tag}});
+        singRules.append(QJsonObject{{QStringLiteral("action"), QStringLiteral("route")},
+            {field, array}, {QStringLiteral("server"), tag}});
     };
     for (const Server& server : servers) {
         QStringList exact, suffix, keyword, regex;
