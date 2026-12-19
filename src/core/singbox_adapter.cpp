@@ -72,32 +72,99 @@ ConfigValidationResult SingBoxAdapter::validateConfig(const QByteArray& json) co
 }
 
 QString SingBoxAdapter::findExecutable(const QString& applicationDirectory) const {
-    if (QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
-        const QString lxOverride = QProcessEnvironment::systemEnvironment().value(QStringLiteral("COREDECK_SINGBOX_LX_PATH")).trimmed();
-        if (!lxOverride.isEmpty() && QFileInfo(lxOverride).isFile()) return QFileInfo(lxOverride).absoluteFilePath();
-        const QString configuredLx = QSettings().value(QStringLiteral("cores/singBoxLxPath")).toString().trimmed();
-        if (!configuredLx.isEmpty() && QFileInfo(configuredLx).isFile())
-            return QFileInfo(configuredLx).absoluteFilePath();
+    const QSettings settings;
+    const QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    const bool useSingBoxLx = settings.value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
+
+    // Runtime selection is an explicit user decision. Never silently execute
+    // upstream sing-box when the selected fork is missing or invalid: doing so
+    // can run a config with different protocol semantics and bypass the UI's
+    // capability checks.
+    if (useSingBoxLx) {
+        const QString overridePath = environment.value(QStringLiteral("COREDECK_SINGBOX_LX_PATH")).trimmed();
+        if (!overridePath.isEmpty()) {
+            const QFileInfo info(overridePath);
+#ifdef Q_OS_WIN
+            if (info.isFile() && info.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0)
+#else
+            if (info.isFile() && info.isExecutable())
+#endif
+                return info.canonicalFilePath().isEmpty() ? info.absoluteFilePath() : info.canonicalFilePath();
+            return {};
+        }
+
+        const QString configuredPath = settings.value(QStringLiteral("cores/singBoxLxPath")).toString().trimmed();
+        if (!configuredPath.isEmpty()) {
+            const QFileInfo info(configuredPath);
+#ifdef Q_OS_WIN
+            if (info.isFile() && info.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0)
+#else
+            if (info.isFile() && info.isExecutable())
+#endif
+                return info.canonicalFilePath().isEmpty() ? info.absoluteFilePath() : info.canonicalFilePath();
+            return {};
+        }
+
         if (!applicationDirectory.isEmpty()) {
-            const QStringList lxCandidates{
+            const QStringList candidates{
                 QDir(applicationDirectory).filePath(QStringLiteral("cores/sing-box-lx/") + executableName()),
                 QDir(applicationDirectory).filePath(QStringLiteral("../cores/sing-box-lx/") + executableName()),
                 QDir(applicationDirectory).filePath(QStringLiteral("../../cores/sing-box-lx/") + executableName())
             };
-            for (const QString& candidate : lxCandidates)
-                if (QFileInfo(candidate).isFile()) return QFileInfo(candidate).absoluteFilePath();
+            for (const QString& candidate : candidates) {
+                const QFileInfo info(candidate);
+#ifdef Q_OS_WIN
+                if (info.isFile() && info.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0)
+#else
+                if (info.isFile() && info.isExecutable())
+#endif
+                    return info.canonicalFilePath().isEmpty() ? info.absoluteFilePath() : info.canonicalFilePath();
+            }
         }
+
+        // Do not consult upstream overrides, managed paths, PATH or the
+        // ordinary portable core directory when LX was explicitly selected.
+        return {};
     }
-    const QString overridePath=QProcessEnvironment::systemEnvironment().value(QStringLiteral("COREDECK_SINGBOX_PATH")).trimmed();
-    if(!overridePath.isEmpty()&&QFileInfo(overridePath).isFile()) return QFileInfo(overridePath).absoluteFilePath();
-    const QString configured=QSettings().value(QStringLiteral("cores/singBoxPath")).toString().trimmed();
-    if(!configured.isEmpty()&&QFileInfo(configured).isFile()) return QFileInfo(configured).absoluteFilePath();
-    if(!applicationDirectory.isEmpty()) {
+
+    const QString overridePath = environment.value(QStringLiteral("COREDECK_SINGBOX_PATH")).trimmed();
+    if (!overridePath.isEmpty()) {
+        const QFileInfo info(overridePath);
+#ifdef Q_OS_WIN
+        if (info.isFile() && info.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0)
+#else
+        if (info.isFile() && info.isExecutable())
+#endif
+            return info.canonicalFilePath().isEmpty() ? info.absoluteFilePath() : info.canonicalFilePath();
+        return {};
+    }
+
+    const QString configuredPath = settings.value(QStringLiteral("cores/singBoxPath")).toString().trimmed();
+    if (!configuredPath.isEmpty()) {
+        const QFileInfo info(configuredPath);
+#ifdef Q_OS_WIN
+        if (info.isFile() && info.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0)
+#else
+        if (info.isFile() && info.isExecutable())
+#endif
+            return info.canonicalFilePath().isEmpty() ? info.absoluteFilePath() : info.canonicalFilePath();
+        return {};
+    }
+
+    if (!applicationDirectory.isEmpty()) {
         const QStringList candidates{
-            QDir(applicationDirectory).filePath(QStringLiteral("cores/")+executableName()),
-            QDir(applicationDirectory).filePath(QStringLiteral("../cores/")+executableName())
+            QDir(applicationDirectory).filePath(QStringLiteral("cores/") + executableName()),
+            QDir(applicationDirectory).filePath(QStringLiteral("../cores/") + executableName())
         };
-        for(const auto& path:candidates) if(QFileInfo(path).isFile()) return QFileInfo(path).absoluteFilePath();
+        for (const QString& candidate : candidates) {
+            const QFileInfo info(candidate);
+#ifdef Q_OS_WIN
+            if (info.isFile() && info.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0)
+#else
+            if (info.isFile() && info.isExecutable())
+#endif
+                return info.canonicalFilePath().isEmpty() ? info.absoluteFilePath() : info.canonicalFilePath();
+        }
     }
     return QStandardPaths::findExecutable(executableName());
 }
