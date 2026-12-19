@@ -26,7 +26,7 @@ public:
     [[nodiscard]] QString lastError() const { return lastError_; }
     [[nodiscard]] static QJsonObject loadStoredAccount(const QString& dataDirectory, QString* error = nullptr);
 
-    void registerDevice(quint16 socksProxyPort = 0);
+    void registerDevice(bool termsAccepted, quint16 socksProxyPort = 0);
     void refreshAccount(quint16 socksProxyPort = 0);
     void setLicense(const QString& license, quint16 socksProxyPort = 0);
     void removeDevice(quint16 socksProxyPort = 0);
