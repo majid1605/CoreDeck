@@ -61,7 +61,6 @@ private:
     QNetworkAccessManager network_;
     QJsonObject account_;
     QString lastError_;
-    quint16 proxyPort_{0};
     bool busy_{false};
     QString dataDirectory_;
     QUrl apiBaseUrl_;
