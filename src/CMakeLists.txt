@@ -102,6 +102,8 @@ target_sources(coredeck_domain PRIVATE
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network OpenSSL::Crypto)
 if(WIN32)
     target_link_libraries(coredeck_domain PRIVATE Psapi Crypt32)
+elseif(APPLE)
+    target_link_libraries(coredeck_domain PRIVATE "-framework Security")
 endif()
 
 # Main executable
