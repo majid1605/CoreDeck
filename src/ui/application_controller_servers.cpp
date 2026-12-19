@@ -158,30 +158,30 @@ void ApplicationController::removeServer(const QString& profileId, const QString
 }
 
 
-void ApplicationController::autoSelectBestServerForInstanceFromUi(const QString& instanceId)
+QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QString& instanceId)
 {
     const QUuid id(instanceId);
     if (id.isNull()) {
         emit operationCompleted(false, QStringLiteral("Select a valid Instance first."));
-        return;
+        return {};
     }
     const auto managed = findManagedInstance(id);
     const Instance* registered = instanceRegistry_ ? instanceRegistry_->find(id) : nullptr;
     if (!managed || !registered || managed->coreType == CoreType::Tor ||
         (managed->coreType != CoreType::Xray && managed->coreType != CoreType::SingBox)) {
         emit operationCompleted(false, QStringLiteral("Automatic selection is available for Xray and sing-box Instances only."));
-        return;
+        return {};
     }
     if (registered->state == InstanceState::Running || registered->state == InstanceState::Starting ||
         registered->state == InstanceState::Stopping) {
         emit operationCompleted(false, QStringLiteral("Stop the Instance before changing its selected server."));
-        return;
+        return {};
     }
 
     const QList<Server> profileServers = profileRepository_->servers(managed->profileId);
     if (profileServers.isEmpty()) {
         emit operationCompleted(false, QStringLiteral("The selected Profile has no servers."));
-        return;
+        return {};
     }
 
     CoreCapabilityRegistry capabilities = CoreCapabilityRegistry::forCore(managed->coreType);
@@ -217,21 +217,23 @@ void ApplicationController::autoSelectBestServerForInstanceFromUi(const QString&
     const QVector<RankedServer> ranked = ConnectionIntelligence::rankServers(eligible);
     if (ranked.isEmpty()) {
         emit operationCompleted(false, QStringLiteral("No compatible server has a recent successful Real Tunnel test. Run Real Test for the Profile servers first."));
-        return;
+        return {};
     }
 
     Instance updated = *managed;
+    updated.state = registered->state;
     updated.serverId = ranked.first().server.id;
     updated.chainServerIds.clear();
     if (!saveManagedInstance(updated)) {
         emit operationCompleted(false, QStringLiteral("Unable to save the automatically selected server."));
-        return;
+        return {};
     }
     instanceRegistry_->update(updated);
     emit operationCompleted(true, QStringLiteral("Selected %1 — %2 (score %3).")
         .arg(ranked.first().server.name, ranked.first().explanation)
         .arg(ranked.first().score, 0, 'f', 1));
     emitUiDataChanged();
+    return updated.serverId.toString(QUuid::WithoutBraces);
 }
 
 
