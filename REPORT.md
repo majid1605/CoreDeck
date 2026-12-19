@@ -1426,3 +1426,49 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - All edits were made directly on `master`; no branch was created.
 - Tests/builds/CI were not run.
 - No binary or build artifact was added to the repository.
+
+
+---
+
+## 2026-12-19 — P0/P1 implementation pass
+
+### P0 changes
+- Added `validateInstanceForPersistence()` to validate the selected Profile Server/Chain with the selected Xray or sing-box Builder before an Instance is persisted.
+- The same validation checks the candidate's upstream dependency closure and all direct dependents. It rejects missing upstream Instances, cycles, External-core dependencies, and upstream Instances with no usable route.
+- Updating an upstream Instance to remove its route is rejected while another Instance depends on it. Port reservations are restored when this validation rejects an update.
+- A disabled server can still be retained while editing non-route Instance metadata; assigning a disabled server to a new/changed route is rejected.
+- Dependency shutdown is fail-closed. Smart Connect aborts if dependent processes cannot be stopped safely. On an upstream process failure/exit with an unresolvable graph, all other managed processes are stopped rather than leaving potentially stale routes active.
+- Updated controller tests for invalid/missing upstream dependencies and rejected route removal. Tests were not executed.
+
+### P1 changes
+- Confirmed the sing-box-lx installer uses the pinned `v1.14.9-lx.56` release tag and validates the expected assets and published digest.
+- MASQUE Builder now rejects QUIC-only `keep_alive_period` when `vhttp=h2`; H3 accepts the setting. Added H2/H3 regression coverage.
+- WARP registration validates assigned IPv4/IPv6 address families and CIDR prefix lengths before persisting the account.
+- WARP account serialization buffers are cleansed after encryption/decryption processing. The OS Secret Store write is read back and verified before account encryption is accepted.
+- WARP encryption key storage uses Linux Secret Service/`secret-tool` and Windows DPAPI. Unsupported platforms fail closed; tests skip platforms without an implementation. The UI now accurately describes the OS-backed key storage.
+- XHTTP UI capability no longer treats Concord as an XHTTP-capable core.
+- Auto Select now performs real end-to-end tunnel probes for compatible candidates, with a default cap of 50 (configurable up to 100) and at most two concurrent probes by default.
+- Auto Select can be cancelled; cancellation stops scheduling additional probes and lets in-flight probes finish or timeout.
+- The five strongest candidates receive a second end-to-end probe. Ranking now incorporates recent real-probe success rate and latency jitter, ignores pending-probe history rows, and only awards the TCP bonus for fresh TCP test results.
+- Added a privacy-preserving network fingerprint based on active interface/address data. Only its SHA-256 hash is used; raw local addresses are not persisted. A network change during Auto Select aborts applying the result.
+- Last-known-good server selection is stored per Profile and network fingerprint and is prioritized in the next probe run.
+- Added QML progress/cancel UI and a warning when the active network changes.
+- Added unit coverage for reliability/jitter scoring and network fingerprint shape; updated WARP and Instance persistence tests. None were executed.
+
+### Documentation
+- Replaced stale networking task status with current implementation details and remaining P1 work.
+- Updated the Persian, English, Russian and Simplified Chinese networking guides with the current WARP/MASQUE, AWG generation and Auto Select status.
+- Updated the P0/P1 audit statuses and refreshed `STATUS.md`.
+
+### Remaining P1 work — do not mark complete yet
+1. WARP API stability/compatibility handling and macOS Keychain.
+2. Live network acceptance for MASQUE H2/H3, XHTTP, REALITY and AWG; AWG `.conf` import.
+3. Independent DNS/TLS/UDP diagnostics, automatic throughput/loss measurement and running-tunnel fallback/recovery.
+4. Live Tor bridge/transport and Tor-in-chain acceptance.
+5. Per-hop Chain result presentation and end-to-end acceptance.
+6. DNS leak policy, Kill Switch and Linux Global TUN remain P2.
+
+### Verification
+- No build, test, or CI command was run.
+- Only source and test changes were committed; no binary or build artifact was added.
+- Latest commit at the time of this report update: `b17a68054829903e3c0b89103decd69628ec6d74`.
