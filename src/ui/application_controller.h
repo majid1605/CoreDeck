@@ -425,6 +425,7 @@ private:
     [[nodiscard]] std::optional<Instance> findManagedInstance(const QUuid& instanceId) const;
     [[nodiscard]] QList<Instance> allManagedInstances() const;
     bool saveManagedInstance(const Instance& instance);
+    bool validateInstanceForPersistence(const Instance& instance, QString* error) const;
     bool migrateLegacyTorInstances();
     bool stopDependentInstances(const QUuid& upstreamInstanceId);
     void advanceTorSmartConnect(const QUuid& instanceId);
