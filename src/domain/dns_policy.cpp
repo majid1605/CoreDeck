@@ -319,7 +319,7 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
             }
             const Server resolver = serversByTag.value(server.addressResolver);
             QHostAddress resolverAddress;
-            if (resolver.detour != QStringLiteral("direct") ||
+            if ((!resolver.detour.isEmpty() && resolver.detour != QStringLiteral("direct")) ||
                 !resolverAddress.setAddress(resolver.host)) {
                 result.singBoxError = QStringLiteral("DNS addressResolver '%1' must be a direct server with a literal IP endpoint to prevent recursive DNS lookups.")
                     .arg(server.addressResolver);
