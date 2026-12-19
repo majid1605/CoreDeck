@@ -243,6 +243,14 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
             return result;
         }
     }
+    if (root.contains(QStringLiteral("queryStrategy"))) {
+        const QString legacy = root.value(QStringLiteral("queryStrategy")).toString();
+        if (legacy != QStringLiteral("UseIP") && legacy != QStringLiteral("UseIPv4") &&
+            legacy != QStringLiteral("UseIPv6") && legacy != QStringLiteral("AsIs")) {
+            result.error = QStringLiteral("Unsupported legacy Xray queryStrategy: %1").arg(legacy);
+            return result;
+        }
+    }
     QString strategyInput = root.value(QStringLiteral("strategy")).toString();
     if (strategyInput.isEmpty()) {
         const QString legacyStrategy = root.value(QStringLiteral("queryStrategy")).toString();
@@ -510,18 +518,30 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         appendSingRule(regex, QStringLiteral("domain_regex"), server.tag);
     }
     for (const Rule& rule : rules) {
+        QStringList exact, suffix, keyword, regex;
         for (const QString& domain : rule.domain) {
-            if (domain.startsWith(QStringLiteral("geosite:")))
+            if (domain.startsWith(QStringLiteral("geosite:"))) {
                 result.singBoxError = QStringLiteral("Xray geosite DNS selectors require a matching sing-box rule-set and cannot be translated implicitly.");
+            } else if (domain.startsWith(QStringLiteral("full:"))) {
+                exact.append(domain.mid(5));
+            } else if (domain.startsWith(QStringLiteral("domain:"))) {
+                suffix.append(domain.mid(7));
+            } else if (domain.startsWith(QStringLiteral("keyword:"))) {
+                keyword.append(domain.mid(8));
+            } else if (domain.startsWith(QStringLiteral("regexp:"))) {
+                regex.append(domain.mid(7));
+            } else {
+                exact.append(domain);
+            }
         }
-        appendSingRule(stripSelectorPrefix(rule.domain, QStringLiteral("full:")),
-                       QStringLiteral("domain"), rule.server);
-        appendSingRule(stripSelectorPrefix(rule.domainSuffix, QStringLiteral("domain:")),
-                       QStringLiteral("domain_suffix"), rule.server);
-        appendSingRule(stripSelectorPrefix(rule.domainKeyword, QStringLiteral("keyword:")),
-                       QStringLiteral("domain_keyword"), rule.server);
-        appendSingRule(stripSelectorPrefix(rule.domainRegex, QStringLiteral("regexp:")),
-                       QStringLiteral("domain_regex"), rule.server);
+        exact.append(stripSelectorPrefix(rule.domain, QStringLiteral("full:")));
+        appendSingRule(exact, QStringLiteral("domain"), rule.server);
+        suffix.append(stripSelectorPrefix(rule.domainSuffix, QStringLiteral("domain:")));
+        appendSingRule(suffix, QStringLiteral("domain_suffix"), rule.server);
+        keyword.append(stripSelectorPrefix(rule.domainKeyword, QStringLiteral("keyword:")));
+        appendSingRule(keyword, QStringLiteral("domain_keyword"), rule.server);
+        regex.append(stripSelectorPrefix(rule.domainRegex, QStringLiteral("regexp:")));
+        appendSingRule(regex, QStringLiteral("domain_regex"), rule.server);
         appendSingRule(rule.ipCidr, QStringLiteral("ip_cidr"), rule.server);
     }
 
