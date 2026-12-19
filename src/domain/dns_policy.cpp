@@ -534,7 +534,6 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
                 exact.append(domain);
             }
         }
-        exact.append(stripSelectorPrefix(rule.domain, QStringLiteral("full:")));
         appendSingRule(exact, QStringLiteral("domain"), rule.server);
         suffix.append(stripSelectorPrefix(rule.domainSuffix, QStringLiteral("domain:")));
         appendSingRule(suffix, QStringLiteral("domain_suffix"), rule.server);
