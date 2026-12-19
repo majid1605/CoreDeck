@@ -28,7 +28,7 @@ Popup {
         open()
     }
 
-    readonly property var stream: [["type","Transport (tcp/ws/grpc/httpupgrade/xhttp)"],["security","Security (none/tls/reality)"],["sni","SNI"],["host","Host header"],["path","Path"],["serviceName","gRPC service name"],["alpn","ALPN"],["fp","Fingerprint"],["pbk","REALITY public key"],["sid","REALITY short ID"],["allowInsecure","Allow insecure (0/1)"]]
+    readonly property var stream: [["type","Transport (tcp/ws/grpc/httpupgrade/xhttp)"],["security","Security (none/tls/reality)"],["sni","SNI"],["host","Host header"],["path","Path"],["serviceName","gRPC service name"],["alpn","ALPN"],["fp","Fingerprint"],["pbk","REALITY public key"],["sid","REALITY short ID"],["realityKeyShare","REALITY key share (hybrid/classical, sing-box-lx)"],["xhttpMode","XHTTP mode (auto/packet-up/stream-up/stream-one)"],["allowInsecure","Allow insecure (0/1)"]]
     readonly property var schema: ({
         vless: [["uuid","UUID"],["flow","Flow"],["encryption","Encryption"]].concat(stream),
         vmess: [["uuid","UUID"],["alterId","Alter ID"],["security","Cipher"]].concat(stream.filter(f => f[0] !== "security")).concat([["tls","TLS (tls / empty)"]]),
@@ -40,7 +40,8 @@ Popup {
         naive: [["username","Username"],["password","Password"],["sni","SNI"]],
         socks: [["user","Username"],["password","Password"]],
         http: [["user","Username"],["password","Password"]],
-        wireguard: [["privateKey","Private key"],["peerPublicKey","Peer public key"],["preSharedKey","Pre-shared key"],["localAddress","Local addresses (comma)"],["allowedIPs","Allowed IPs"],["reserved","Reserved (3 bytes)"],["mtu","MTU"],["keepalive","Keepalive (s)"]],
+        wireguard: [["privateKey","Private key"],["peerPublicKey","Peer public key"],["preSharedKey","Pre-shared key"],["localAddress","Local addresses (comma)"],["allowedIPs","Allowed IPs"],["reserved","Reserved (3 bytes)"],["mtu","MTU"],["keepalive","Keepalive (s)"],["jc","AWG junk count"],["jmin","AWG junk min"],["jmax","AWG junk max"],["s1","AWG S1"],["s2","AWG S2"],["s3","AWG S3"],["s4","AWG S4"],["h1","AWG H1"],["h2","AWG H2"],["h3","AWG H3"],["h4","AWG H4"],["i1","AWG I1 decoy"],["i2","AWG I2 decoy"],["i3","AWG I3 decoy"],["i4","AWG I4 decoy"],["i5","AWG I5 decoy"],["headerProtectionKey","AWG 3.x header protection key"],["id","AWG masquerade ID"],["ip","AWG masquerade IP (e.g. quic)"],["ib","AWG masquerade browser"]],
+        masque: [["privateKey","WARP private key (Base64 DER)"],["publicKey","WARP public key (Base64 DER)"],["ip","Assigned IPv4/prefix"],["ipv6","Assigned IPv6/prefix"],["vhttp","MASQUE transport (auto/h3/h2)"],["sni","TLS server name (SNI)"]],
         ssh: [["user","User"],["password","Password"],["privateKeyPath","Private key file"]],
         shadowtls: [["version","Version (1–3)"],["password","ShadowTLS password"],["sni","SNI"],["allowInsecure","Allow insecure (0/1)"]]
     })
