@@ -232,6 +232,35 @@ private slots:
         QCOMPARE(reloaded.accountSettings().value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
     }
 
+    void encryptedIdentitySurvivesMovingPortableDataDirectoryOnSameUser()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ScopedSecretTool secretTool(directory.path());
+        QVERIFY(secretTool.isValid());
+        FakeCloudflareApi api;
+        QVERIFY(api.start());
+        const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
+        const QString originalData = QDir(directory.path()).filePath(QStringLiteral("portable-a"));
+        const QString movedData = QDir(directory.path()).filePath(QStringLiteral("portable-b"));
+        QVERIFY(QDir().mkpath(originalData));
+        WarpManager original(originalData, baseUrl);
+        QSignalSpy finished(&original, &WarpManager::operationFinished);
+        original.registerDevice(true);
+        QTRY_COMPARE(finished.count(), 1);
+        QVERIFY2(finished.takeFirst().at(0).toBool(), qPrintable(original.lastError()));
+
+        const QString sourceSecrets = QDir(originalData).filePath(QStringLiteral("secrets"));
+        const QString targetSecrets = QDir(movedData).filePath(QStringLiteral("secrets"));
+        QVERIFY(QDir().mkpath(targetSecrets));
+        for (const QString& name : {QStringLiteral("warp-account.enc"), QStringLiteral("warp-keyring-id")})
+            QVERIFY(QFile::copy(QDir(sourceSecrets).filePath(name), QDir(targetSecrets).filePath(name)));
+
+        WarpManager moved(movedData, baseUrl);
+        QVERIFY2(moved.isRegistered(), qPrintable(moved.lastError()));
+        QCOMPARE(moved.status().value(QStringLiteral("deviceId")).toString(), QStringLiteral("device-1"));
+    }
+
     void registrationFailsClosedWhenOperatingSystemSecretStoreIsUnavailable()
     {
         QTemporaryDir directory;
