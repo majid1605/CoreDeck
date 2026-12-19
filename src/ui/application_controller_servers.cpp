@@ -250,7 +250,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
     }
 
     const int maximumCandidates = qBound(1,
-        QSettings().value(QStringLiteral("deck/autoSelectMaxCandidates"), 20).toInt(), 50);
+        QSettings().value(QStringLiteral("deck/autoSelectMaxCandidates"), 8).toInt(), 12);
     if (eligible.size() > maximumCandidates)
         eligible = eligible.mid(0, maximumCandidates);
     if (eligible.isEmpty()) {
@@ -351,7 +351,6 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             state->nextIndex, state->candidates.size(), candidate.name);
         if (!profileRepository_->saveServerTestResult(candidate.id, QStringLiteral("real"), false,
                 QStringLiteral("Auto Select probe pending."), -1.0)) {
-            state->tested.insert(candidate.id);
             (*next)();
             return;
         }
