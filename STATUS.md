@@ -20,11 +20,11 @@
 - [x] اعتبارسنجی ساختاری از Validation بومی Core جداست؛ پیش از Start، executable انتخاب‌شده کانفیگ را بررسی می‌کند.
 - [x] ایجاد/ویرایش Instance پیش از ذخیره، Server/Chain را با Builder همان Core اعتبارسنجی و Dependency Graph را بررسی می‌کند.
 - [x] حذف/تغییر مسیر Instance در صورت باقی‌ماندن وابستگی نامعتبر رد می‌شود؛ در Crash/Exit بالادست، در صورت غیرقابل‌حل بودن Graph، Processهای دیگر نیز متوقف می‌شوند تا مسیر معیوب فعال نماند.
-- [~] حفاظت Secretها: Linux Secret Service و Windows DPAPI؛ Keychain بومی macOS هنوز پیاده‌سازی نشده است.
+- [x] حفاظت Secretها: Linux Secret Service، Windows DPAPI و macOS Keychain بومی.
 
 ## P1 — وضعیت پیاده‌سازی در سورس
 - [x] sing-box-lx به نسخهٔ `1.14.9-lx.56` Pin شده و نصب از Release Tag دقیق انجام می‌شود.
-- [~] WARP registration/refresh/remove در CoreDeck پیاده‌سازی شده؛ API مصرف‌کننده قرارداد پایدار عمومی ندارد و macOS Keychain باقی است.
+- [~] WARP registration/refresh/remove و ذخیره امن کلید در Linux/Windows/macOS پیاده‌سازی شده؛ API مصرف‌کننده قرارداد پایدار عمومی ندارد.
 - [~] MASQUE H2/H3، اعتبارسنجی P-256/IP Prefix و native Core validation پیاده‌سازی شده؛ Data Plane واقعی روی شبکه‌های هدف باید تأیید شود.
 - [~] XHTTP و REALITY hybrid key-share به Build Tagهای واقعی sing-box-lx وابسته‌اند؛ ماتریس نسخه‌ای Xray و تست سرور واقعی باقی است.
 - [~] AmneziaWG 2.0/3.x با کنترل فیلدهای ناسازگار پیاده‌سازی شده؛ Import فایل `.conf` و تست سرور واقعی باقی است.
