@@ -139,8 +139,12 @@ bool copyDirectoryTree(const QString& sourcePath, const QString& destinationPath
             setError(error, QStringLiteral("Cannot create private companion file directory."));
             return false;
         }
+        QFileDevice::Permissions privatePermissions =
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner;
+        if (sourceInfo.isExecutable())
+            privatePermissions |= QFileDevice::ExeOwner;
         if (!QFile::copy(sourceFile, destinationFile) ||
-            !QFile::setPermissions(destinationFile, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+            !QFile::setPermissions(destinationFile, privatePermissions)) {
             setError(error, QStringLiteral("Cannot copy or secure companion file: %1").arg(relative));
             QFile::remove(destinationFile);
             return false;
