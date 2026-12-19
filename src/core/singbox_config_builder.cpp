@@ -207,6 +207,16 @@ QJsonObject transportSettings(const QJsonObject& s, QString* error) {
             if(error) *error=QStringLiteral("XHTTP header/cookie upload placement is supported only with packet-up mode.");
             return {};
         }
+        if(!stringValue(s,QStringLiteral("sessionLength")).trimmed().isEmpty() &&
+           stringValue(s,QStringLiteral("sessionTable")).trimmed().isEmpty()) {
+            if(error) *error=QStringLiteral("XHTTP sessionLength requires sessionTable.");
+            return {};
+        }
+        if(!seqPlacement.isEmpty() && seqPlacement!=QStringLiteral("path") &&
+           mode!=QStringLiteral("packet-up")) {
+            if(error) *error=QStringLiteral("XHTTP seqPlacement outside path is supported only with packet-up mode.");
+            return {};
+        }
     }
     return result;
 }
@@ -594,6 +604,11 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
         if(transport==QStringLiteral("xhttp") &&
            !QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
             *error=QStringLiteral("XHTTP requires the verified sing-box-lx runtime. Install it and select it in Core Manager.");return {};
+        }
+        if(transport==QStringLiteral("xhttp") &&
+           stringValue(s,QStringLiteral("flow")).contains(QStringLiteral("vision"),Qt::CaseInsensitive)) {
+            *error=QStringLiteral("XHTTP transport is incompatible with XTLS-Vision flow.");
+            return {};
         }
     }
     if(protocol==QStringLiteral("masque")) {
