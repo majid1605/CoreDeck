@@ -70,7 +70,7 @@ private slots:
         Instance instance; instance.name = QStringLiteral("WARP MASQUE");
         Server server; server.protocol = QStringLiteral("masque");
         server.address = QStringLiteral("162.159.198.2"); server.port = 443;
-        server.settingsJson = QStringLiteral(R"({"privateKey":"MDECAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAoGCCqGSM49AwEH","publicKey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==","ip":"172.16.0.2/32","ipv6":"2606:4700:110::2/128","vhttp":"h2","sni":"www.cloudflare.com","uri":"https://cloudflareaccess.com","mtu":1400,"networkList":["tcp"],"idleTimeout":"5m","keepAlivePeriod":"20s","udpFragment":false})");
+        server.settingsJson = QStringLiteral(R"({"privateKey":"MDECAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAoGCCqGSM49AwEH","publicKey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==","ip":"172.16.0.2/32","ipv6":"2606:4700:110::2/128","vhttp":"h2","sni":"www.cloudflare.com","uri":"https://cloudflareaccess.com","mtu":1400,"networkList":["tcp"],"idleTimeout":"5m","udpFragment":false})");
         auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
@@ -90,7 +90,22 @@ private slots:
         QCOMPARE(outbound.value(QStringLiteral("tls")).toObject().value(QStringLiteral("server_name")).toString(),
                  QStringLiteral("www.cloudflare.com"));
         QCOMPARE(outbound.value(QStringLiteral("idle_timeout")).toString(), QStringLiteral("5m"));
-        QCOMPARE(outbound.value(QStringLiteral("keep_alive_period")).toString(), QStringLiteral("20s"));
+        QVERIFY(!outbound.contains(QStringLiteral("keep_alive_period")));
+        Server h3 = server;
+        h3.settingsJson = QStringLiteral(R"({"privateKey":"MDECAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAoGCCqGSM49AwEH","publicKey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==","ip":"172.16.0.2/32","vhttp":"h3","keepAlivePeriod":"20s"})");
+        const auto h3Result = verifiedSingBoxLxBuilder().build(instance, h3);
+        QVERIFY2(h3Result.ok, qPrintable(h3Result.error));
+        const auto h3Outbound = h3Result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        QCOMPARE(h3Outbound.value(QStringLiteral("vhttp")).toString(), QStringLiteral("h3"));
+        QCOMPARE(h3Outbound.value(QStringLiteral("keep_alive_period")).toString(), QStringLiteral("20s"));
+
+        Server invalidH2Keepalive = server;
+        QJsonObject invalidH2Settings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+        invalidH2Settings.insert(QStringLiteral("keepAlivePeriod"), QStringLiteral("20s"));
+        invalidH2Keepalive.settingsJson = QString::fromUtf8(QJsonDocument(invalidH2Settings).toJson(QJsonDocument::Compact));
+        const auto invalidH2Result = verifiedSingBoxLxBuilder().build(instance, invalidH2Keepalive);
+        QVERIFY(!invalidH2Result.ok);
+        QVERIFY(invalidH2Result.error.contains(QStringLiteral("cannot be used with vhttp=h2")));
         QVERIFY(!outbound.value(QStringLiteral("udp_fragment")).toBool(true));
 
         Server invalidKey = server;
