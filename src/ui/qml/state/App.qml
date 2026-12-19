@@ -94,12 +94,13 @@ QtObject {
             let settings = {}
             try { settings = JSON.parse(s.settingsJson || "{}") } catch (e) {}
             const upstreamId = String(settings.coreDeckInstanceId || "")
+            const warpManaged = settings.warpManaged === true
             const upstream = upstreamId ? (coreDeck.instances.find(i => String(i.id) === upstreamId) || (String(coreDeck.torService.id || "") === upstreamId ? coreDeck.torService : null)) : null
             return {
                 id: s.id, name: s.name, proto: s.type,
-                addr: upstreamId ? (upstream ? "Instance SOCKS · " + upstream.name + ":" + upstream.socksPort : "Missing Instance reference") : s.endpoint,
-                host: upstreamId ? "127.0.0.1" : s.address,
-                port: upstream ? upstream.socksPort : s.port,
+                addr: warpManaged ? "Cloudflare WARP · managed" : (upstreamId ? (upstream ? "Instance SOCKS · " + upstream.name + ":" + upstream.socksPort : "Missing Instance reference") : s.endpoint),
+                host: warpManaged ? "Cloudflare" : (upstreamId ? "127.0.0.1" : s.address),
+                port: warpManaged ? 443 : (upstream ? upstream.socksPort : s.port),
                 upstreamId: upstreamId,
                 upstreamName: upstream ? upstream.name : "",
                 upstreamCore: upstream ? coreName(upstream.core) : "",
