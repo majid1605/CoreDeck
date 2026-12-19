@@ -77,6 +77,16 @@ private slots:
         QVERIFY(ranked.last().explanation.contains(QStringLiteral("reliability")));
     }
 
+    void networkFingerprintIsHashedAndStableDuringAProbeWindow()
+    {
+        const QString first = ConnectionIntelligence::networkFingerprint();
+        if (first.isEmpty()) QSKIP("No active non-loopback network interface is available.");
+        QCOMPARE(first.size(), 64);
+        QVERIFY(QRegularExpression(QStringLiteral("^[0-9a-f]{64}$")).match(first).hasMatch());
+        const QString second = ConnectionIntelligence::networkFingerprint();
+        QCOMPARE(second, first);
+    }
+
     void excludesInvalidAndFutureTimestamps()
     {
         const QDateTime now = QDateTime::fromString(QStringLiteral("2026-12-19T15:00:00Z"), Qt::ISODate);
