@@ -70,7 +70,7 @@ private slots:
         Instance instance; instance.name = QStringLiteral("WARP MASQUE");
         Server server; server.protocol = QStringLiteral("masque");
         server.address = QStringLiteral("162.159.198.2"); server.port = 443;
-        server.settingsJson = QStringLiteral(R"({"privateKey":"MDECAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAoGCCqGSM49AwEH","publicKey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==","ip":"172.16.0.2/32","ipv6":"2606:4700:110::2/128","vhttp":"h2","sni":"www.cloudflare.com","uri":"https://cloudflareaccess.com","mtu":1400,"networkList":["tcp"],"idleTimeout":"5m","udpFragment":false})");
+        server.settingsJson = QString::fromUtf8(R"({"privateKey":"MDECAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAoGCCqGSM49AwEH","publicKey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==","ip":"172.16.0.2/32","ipv6":"2606:4700:110::2/128","vhttp":"h2","sni":"www.cloudflare.com","uri":"https://cloudflareaccess.com","mtu":1400,"networkList":["tcp"],"idleTimeout":"5m","udpFragment":false})");
         auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
