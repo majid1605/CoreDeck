@@ -40,7 +40,7 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
    Auto Select اکنون Tunnel واقعی را آزمایش می‌کند، با هم‌زمانی محدود پیش می‌رود، پنج گزینهٔ برتر را دوباره Probe می‌کند، Reliability/Jitter را در امتیاز لحاظ می‌کند و Last-known-good را به تفکیک Network fingerprint ذخیره می‌کند. Probe مستقل DNS/TLS/UDP، Throughput خودکار و Recovery خودکار بعد از قطع هنوز باقی است.
 
 4. **Import فایل AmneziaWG کامل نیست — اولویت P1.**  
-   Builder و Editor نسل‌های AWG 2.0 و 3.x را صریحاً تفکیک و اختلاط فیلدهای ناسازگار را رد می‌کنند؛ Parser/Importer فایل‌های `.conf` و ماتریس کامل تمام فیلدهای vendor باقی است. AWG 1.x در Runtime فعلی پشتیبانی نمی‌شود.
+   Builder و Editor نسل‌های AWG 2.0 و 3.x را صریحاً تفکیک می‌کنند؛ Import فایل `.conf` با انتخاب نسل، چند Peer، اعتبارسنجی کلید/CIDR/Endpoint و ذخیره اتمیک اضافه شده است. پذیرش با سرور واقعی و ماتریس کامل تمام فیلدهای vendor باقی است. AWG 1.x در Runtime فعلی پشتیبانی نمی‌شود.
 
 5. **گزارش مستقل هر Hop در Chain نیازمند تکمیل/بازبینی است — اولویت P1.**  
    تست HTTP Data Plane برای کل Chain وجود دارد و dependency failure نباید به Direct fallback منجر شود؛ اما نتیجهٔ هر عضو Chain باید مستقل از نتیجهٔ کل مسیر در UI قابل مشاهده باشد.
