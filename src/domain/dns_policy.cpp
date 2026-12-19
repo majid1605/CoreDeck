@@ -230,7 +230,7 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     }
     const QString strategy = normalizedStrategy(strategyInput);
     if (strategy.isEmpty()) {
-        result.error = QStringLiteral("DNS strategy must be auto, prefer_ipv4, prefer_ipv6, ipv4_only, or ipv6_only.");
+        result.error = QStringLiteral("DNS strategy must be auto, as_is, prefer_ipv4, prefer_ipv6, ipv4_only, or ipv6_only.");
         return result;
     }
     if (root.contains(QStringLiteral("hosts")) && !root.value(QStringLiteral("hosts")).isObject()) {
