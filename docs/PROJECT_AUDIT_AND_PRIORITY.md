@@ -34,10 +34,10 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
    Provisioning در CoreDeck پیاده‌سازی شده، اما از `api.cloudflareclient.com/v0a4471` استفاده می‌کند. این API نسخه‌بندی و تضمین سازگاری عمومی ندارد؛ تغییر سمت Cloudflare می‌تواند ثبت/Refresh را مختل کند. این API با Cloudflare One/Zero Trust متفاوت است.
 
 3. **Connection Intelligence هنوز تمام لایه‌های تشخیصی را ندارد — اولویت P1.**  
-   Auto Select اکنون Tunnel واقعی را آزمایش می‌کند، با هم‌زمانی محدود پیش می‌رود، پنج گزینهٔ برتر را دوباره Probe می‌کند، Reliability/Jitter را در امتیاز لحاظ می‌کند و Last-known-good را به تفکیک Network fingerprint ذخیره می‌کند. Probe مستقل DNS/TLS/UDP، Throughput خودکار و Recovery خودکار بعد از قطع هنوز باقی است.
+   Auto Select تونل واقعی را آزمایش می‌کند، پنج گزینهٔ برتر را دوباره Probe می‌کند و اکنون برای سه گزینهٔ برتر آزمون Throughput محدود اجرا می‌کند؛ Reliability/Jitter و Last-known-good شبکه نیز لحاظ می‌شوند. Probe مستقل DNS/TLS/UDP، packet-loss واقعی و Recovery خودکار بعد از قطع هنوز باقی است.
 
-4. **Import فایل AmneziaWG کامل نیست — اولویت P1.**  
-   Builder و Editor نسل‌های AWG 2.0 و 3.x را صریحاً تفکیک می‌کنند؛ Import فایل `.conf` با انتخاب نسل، چند Peer، اعتبارسنجی کلید/CIDR/Endpoint و ذخیره اتمیک اضافه شده است. پذیرش با سرور واقعی و ماتریس کامل تمام فیلدهای vendor باقی است. AWG 1.x در Runtime فعلی پشتیبانی نمی‌شود.
+4. **پذیرش AmneziaWG — اولویت P1.**  
+   Builder، Editor و Import فایل `.conf` برای AWG 2.0/3.x با انتخاب نسل، چند Peer، اعتبارسنجی کلید/CIDR/Endpoint و ذخیره اتمیک در سورس وجود دارند. پذیرش با سرور واقعی و ماتریس کامل تمام فیلدهای vendor باقی است. AWG 1.x در Runtime فعلی پشتیبانی نمی‌شود.
 
 5. **پذیرش زندهٔ Chain هنوز لازم است — اولویت P1.**  
    تست TCP/Real/Speed برای هر Hop و کل Chain در `ChainDialog.qml` وجود دارد و HTTP Data Plane برای مسیر کامل اجرا می‌شود؛ اما نتیجهٔ زنده روی شبکه هدف و رفتار Crash هر Hop باید تأیید شود.
@@ -67,7 +67,7 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
 
 ## 3. برنامهٔ پیاده‌سازی بر اساس اولویت
 
-> **وضعیت این دور:** P0-01 تا P0-05 در سورس پیاده‌سازی و تست‌های مرتبط نوشته/به‌روز شده‌اند؛ P0-06 و همهٔ P1ها به‌علت محدودیت پلتفرم یا نیاز به آزمایش واقعی به‌صورت جزئی علامت‌گذاری شده‌اند. هیچ Build/Test/CI اجرا نشده است.
+> **وضعیت این دور:** P0-01 تا P0-06 در سورس پیاده‌سازی شده‌اند؛ تست‌ها نوشته/به‌روز شده‌اند اما اجرا نشده‌اند. P1 از نظر کد عمدتاً پیاده‌سازی شده، ولی چند مورد وابسته به قرارداد بیرونی یا پذیرش واقعی شبکه هنوز باز است. P2-01 وارد پیاده‌سازی شده است. هیچ Build/Test/CI اجرا نشده است.
 
 ## P0 — موانع صحت و جلوگیری از رفتار ناامن
 
@@ -146,7 +146,7 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
   - عدم Fallback به WireGuard عادی در صورت نبود پشتیبانی.
   - تست کانفیگ با باینری واقعی و نسخهٔ سازگار.
 
-- [~] P1-06 — Auto Select فعال، Probe هم‌زمان محدود، آزمون مجدد پنج گزینه برتر، امتیازدهی Reliability/Jitter و Last-known-good شبکه پیاده‌سازی شده؛ Probe مستقل DNS/TLS/UDP، Throughput خودکار و Recovery پس از قطع هنوز باقی است.
+- [~] P1-06 — Auto Select فعال، Probe هم‌زمان محدود، آزمون مجدد پنج گزینه برتر، Throughput خودکار برای سه گزینهٔ برتر، امتیازدهی Reliability/Jitter و Last-known-good شبکه پیاده‌سازی شده؛ Probe مستقل DNS/TLS/UDP، packet-loss واقعی و Recovery پس از قطع هنوز باقی است.
   - Probe محدود و قابل لغو برای DNS، TCP، TLS، QUIC/UDP و Handshake واقعی.
   - تست Data Plane با HTTP از داخل تونل.
   - اندازه‌گیری مجزای Latency، Loss، Throughput و Stability.
@@ -162,7 +162,7 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
   - استفاده Tor به‌عنوان Hop در Chain و رفتار Dependency هنگام Stop/Crash.
   - Transportهای Tor فقط در چارچوب Core/مؤلفه‌های رسمی موردنیاز Tor مدیریت شوند؛ کلاینت VPN مستقل اضافه نشود.
 
-- [~] P1-08 — HTTP Data Plane probe برای مسیر/Chain وجود دارد و Dependency failure بدون Direct fallback مدیریت می‌شود؛ گزارش مستقل هر Hop و پذیرش زنده باقی است.
+- [~] P1-08 — HTTP Data Plane probe برای مسیر/Chain وجود دارد، گزارش مستقل TCP/Real/Speed هر Hop در کنار نتیجه کل Chain نمایش داده می‌شود و Dependency failure بدون Direct fallback مدیریت می‌شود؛ پذیرش زنده باقی است.
   - اثبات عبور داده از Outbound انتخاب‌شده، نه صرفاً اجرای Process یا TCP connect.
   - تست چند Hop با سرور قابل‌دسترسی و بررسی IP خروجی هر مرحلهٔ قابل مشاهده.
   - تست توقف و خرابی Hop میانی و عدم Direct fallback.
@@ -170,11 +170,13 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
 
 ## P2 — حفاظت شبکه و مدیریت سیستم‌عامل
 
-- [ ] P2-01 — DNS Policy مستقل و پایدار.
-  - Resolver، Transport، Bootstrap، Detour و Ruleهای دامنه/IP.
-  - جلوگیری از DNS loop و Resolver leakage.
-  - Persistence و Migration در SQLite.
-  - اعتبارسنجی با Core انتخاب‌شده.
+- [~] P2-01 — DNS Policy ساختاری و اعتبارسنجی‌شده پیاده‌سازی شده؛ پذیرش Native Core و Leak Diagnostics باقی است.
+  - مدل مشترک DNS، ترجمه جداگانه Xray/sing-box، UI و اعتبارسنجی در Controller/Repository اضافه شده است.
+  - UDP/TCP/TLS/HTTPS، Bootstrap resolver، Detour، Ruleهای دامنه/IP و جلوگیری از resolver cycle در مسیر sing-box.
+  - سازگاری Xray و sing-box-specific errors صریح هستند؛ فیلدهای Xray ناشناخته بی‌صدا حذف نمی‌شوند.
+  - داده از ستون JSON فعلی استفاده می‌کند و Migration جدید لازم نداشته است.
+  - تست‌های واحد نوشته شده‌اند اما اجرا نشده‌اند؛ native checker و تست نشت DNS هنوز لازم‌اند.
+  - مشخصات: [DNS_POLICY.md](networking/DNS_POLICY.md).
 
 - [ ] P2-02 — IPv4/IPv6 و Leak Diagnostics.
   - تست خروج IPv4 و IPv6.
