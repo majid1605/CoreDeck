@@ -23,6 +23,7 @@ Popup {
     readonly property bool isNew: serverId === ""
     readonly property bool warpManaged: !!values.warpManaged
     readonly property bool singBoxLxVerified: coreDeck.getCoreStatusFromUi().singBoxLxVerified === true
+    readonly property bool xhttpSupported: coreDeck.isCoreInstalled(0) || coreDeck.isCoreInstalled(3) || singBoxLxVerified
     readonly property var protocols: coreDeck.supportedServerProtocolsFromUi().concat(["chain"])
     function openNew(profId) {
         profileId = profId; serverId = ""; values = {}; data_ = { protocol: "vless", settings: {} }
@@ -32,7 +33,7 @@ Popup {
 
     readonly property var stream: {
         const fields = [
-            ["type", singBoxLxVerified ? "Transport (tcp/ws/grpc/httpupgrade/xhttp)" : "Transport (tcp/ws/grpc/httpupgrade)"],
+            ["type", xhttpSupported ? "Transport (tcp/ws/grpc/httpupgrade/xhttp)" : "Transport (tcp/ws/grpc/httpupgrade)"],
             ["security","Security (none/tls/reality)"],["sni","SNI"],["host","Host header"],["path","Path"],
             ["serviceName","gRPC service name"],["alpn","ALPN"],["fp","Fingerprint"],["pbk","REALITY public key"],
             ["sid","REALITY short ID"],["realityKeyShare","REALITY key share (hybrid/classical, sing-box-lx)"],
@@ -50,14 +51,15 @@ Popup {
             ["scMaxEachPostBytes","XHTTP split upload threshold/range"],["scMinPostsIntervalMs","XHTTP upload interval/range"],
             ["allowInsecure","Allow insecure (0/1)"]
         ]
-        if (!singBoxLxVerified) {
-            const forkOnly = ["realityKeyShare","xhttpMode","xhttpHost","xhttpHeaders","xmux","sessionPlacement","sessionKey",
-                "seqPlacement","seqKey","sessionTable","sessionLength","uplinkDataPlacement","uplinkDataKey","uplinkChunkSize",
-                "uplinkHttpMethod","xPaddingBytes","xPaddingObfsMode","xPaddingPlacement","xPaddingKey","xPaddingHeader",
-                "xPaddingMethod","noGrpcHeader","scMaxEachPostBytes","scMinPostsIntervalMs"]
-            return fields.filter(field => !forkOnly.includes(field[0]))
-        }
-        return fields
+        const xhttpOnly = ["xhttpMode","xhttpHost","xhttpHeaders","xmux","sessionPlacement","sessionKey",
+            "seqPlacement","seqKey","sessionTable","sessionLength","uplinkDataPlacement","uplinkDataKey","uplinkChunkSize",
+            "uplinkHttpMethod","xPaddingBytes","xPaddingObfsMode","xPaddingPlacement","xPaddingKey","xPaddingHeader",
+            "xPaddingMethod","noGrpcHeader","scMaxEachPostBytes","scMinPostsIntervalMs"]
+        return fields.filter(field => {
+            if (!singBoxLxVerified && field[0] === "realityKeyShare") return false
+            if (!xhttpSupported && xhttpOnly.includes(field[0])) return false
+            return true
+        })
     }
     readonly property var schema: ({
         vless: [["uuid","UUID"],["flow","Flow"],["encryption","Encryption"]].concat(stream),
