@@ -53,6 +53,8 @@ target_sources(coredeck_domain PRIVATE
     core/xray_config_importer.h
     core/singbox_adapter.cpp
     core/singbox_adapter.h
+    core/singbox_runtime_info.cpp
+    core/singbox_runtime_info.h
     core/singbox_config_builder.cpp
     core/singbox_config_builder.h
     core/share_link_parser.cpp
