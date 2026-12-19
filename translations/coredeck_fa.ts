@@ -898,4 +898,23 @@
       <translation>سبزآبی روشن</translation>
     </message>
   </context>
+  <context>
+    <name>InstanceManagerView</name>
+    <message>
+      <source>Network changed. Re-run Auto Select to verify this route on the new network.</source>
+      <translation>شبکه تغییر کرده است. برای بررسی مسیر در شبکهٔ جدید، انتخاب خودکار را دوباره اجرا کنید.</translation>
+    </message>
+    <message>
+      <source>Cancel Auto Select</source>
+      <translation>لغو انتخاب خودکار</translation>
+    </message>
+    <message>
+      <source>Cancelling…</source>
+      <translation>در حال لغو…</translation>
+    </message>
+    <message>
+      <source>Testing %1/%2: %3</source>
+      <translation>آزمایش %1 از %2: %3</translation>
+    </message>
+  </context>
 </TS>
