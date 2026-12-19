@@ -1,4 +1,5 @@
 #include "ui/application_controller.h"
+#include "domain/dns_policy.h"
 #include "application/instance_actions.h"
 #include "application/profile_defaults.h"
 #include "application/ui_preferences.h"
@@ -2844,8 +2845,21 @@ bool ApplicationController::saveRoutingFromUi(const QString& instanceId, const Q
 
     auto instance = findManagedInstance(QUuid(instanceId));
     if (!instance) return false;
-    if (!QJsonDocument::fromJson(rulesJson.toUtf8()).isArray() || !QJsonDocument::fromJson(dnsJson.toUtf8()).isObject()) {
-        emit operationCompleted(false, QStringLiteral("Routing must be a JSON array and DNS a JSON object"));
+    if (!QJsonDocument::fromJson(rulesJson.toUtf8()).isArray()) {
+        emit operationCompleted(false, QStringLiteral("Routing rules must be a JSON array."));
+        return false;
+    }
+    const DnsPolicyResult dnsPolicy = DnsPolicy::build(dnsJson);
+    if (!dnsPolicy.ok) {
+        emit operationCompleted(false, QStringLiteral("DNS policy is invalid: %1").arg(dnsPolicy.error));
+        return false;
+    }
+    if (instance->coreType == CoreType::Xray && !dnsPolicy.xrayError.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("This DNS policy cannot run on Xray: %1").arg(dnsPolicy.xrayError));
+        return false;
+    }
+    if (instance->coreType == CoreType::SingBox && !dnsPolicy.singBoxError.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("This DNS policy cannot run on sing-box: %1").arg(dnsPolicy.singBoxError));
         return false;
     }
     instance->routingRulesJson = rulesJson;
