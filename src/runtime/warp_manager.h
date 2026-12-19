@@ -47,6 +47,10 @@ private:
     bool loadAccount(QString* error = nullptr);
     bool saveAccount(QString* error = nullptr);
     bool removeLocalAccount(QString* error = nullptr);
+    bool loadEncryptionKey(QByteArray* key, QString* error) const;
+    bool storeEncryptionKey(const QByteArray& key, QString* error) const;
+    bool removeEncryptionKey(QString* error) const;
+    [[nodiscard]] QString encryptionKeyId() const;
     bool generateMasqueKeyPair(QString* privateKey, QString* publicKey, QString* error) const;
     bool buildAccount(const QJsonObject& response, const QString& token,
                       const QString& privateKey, QJsonObject* account, QString* error) const;
