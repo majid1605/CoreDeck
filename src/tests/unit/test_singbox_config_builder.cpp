@@ -54,7 +54,7 @@ private slots:
         Instance instance; instance.name = QStringLiteral("WARP MASQUE");
         Server server; server.protocol = QStringLiteral("masque");
         server.address = QStringLiteral("162.159.198.2"); server.port = 443;
-        server.settingsJson = QStringLiteral(R"({"privateKey":"AQ==","publicKey":"Ag==","ip":"172.16.0.2/32","ipv6":"2606:4700:110::2/128","vhttp":"h2","sni":"www.microsoft.com"})");
+        server.settingsJson = QStringLiteral(R"({"privateKey":"MDECAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAoGCCqGSM49AwEH","publicKey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==","ip":"172.16.0.2/32","ipv6":"2606:4700:110::2/128","vhttp":"h2","sni":"www.cloudflare.com","uri":"https://cloudflareaccess.com","mtu":1400,"networkList":["tcp"],"idleTimeout":"5m","keepAlivePeriod":"20s","udpFragment":false})");
         auto result = SingBoxConfigBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
@@ -67,6 +67,29 @@ private slots:
         QCOMPARE(outbound.value(QStringLiteral("vhttp")).toString(), QStringLiteral("h2"));
         QCOMPARE(outbound.value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
         QCOMPARE(outbound.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
+        QCOMPARE(outbound.value(QStringLiteral("uri")).toString(), QStringLiteral("https://cloudflareaccess.com"));
+        QCOMPARE(outbound.value(QStringLiteral("mtu")).toInt(), 1400);
+        QCOMPARE(outbound.value(QStringLiteral("network_list")).toArray().size(), 1);
+        QCOMPARE(outbound.value(QStringLiteral("network_list")).toArray().first().toString(), QStringLiteral("tcp"));
+        QCOMPARE(outbound.value(QStringLiteral("tls")).toObject().value(QStringLiteral("server_name")).toString(),
+                 QStringLiteral("www.cloudflare.com"));
+        QCOMPARE(outbound.value(QStringLiteral("idle_timeout")).toString(), QStringLiteral("5m"));
+        QCOMPARE(outbound.value(QStringLiteral("keep_alive_period")).toString(), QStringLiteral("20s"));
+        QVERIFY(!outbound.value(QStringLiteral("udp_fragment")).toBool(true));
+
+        Server invalidKey = server;
+        invalidKey.settingsJson = QStringLiteral(R"({"privateKey":"AQ==","publicKey":"Ag==","ip":"172.16.0.2/32"})");
+        const auto invalidKeyResult = SingBoxConfigBuilder().build(instance, invalidKey);
+        QVERIFY(!invalidKeyResult.ok);
+        QVERIFY(invalidKeyResult.error.contains(QStringLiteral("P-256")));
+
+        Server ipv6Only = server;
+        ipv6Only.settingsJson = QStringLiteral(R"({"privateKey":"MDECAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAoGCCqGSM49AwEH","publicKey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==","ipv6":"2606:4700:110::2/128"})");
+        const auto ipv6OnlyResult = SingBoxConfigBuilder().build(instance, ipv6Only);
+        QVERIFY2(ipv6OnlyResult.ok, qPrintable(ipv6OnlyResult.error));
+        const auto ipv6Outbound = ipv6OnlyResult.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        QVERIFY(!ipv6Outbound.contains(QStringLiteral("ip")));
+        QCOMPARE(ipv6Outbound.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
         if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
     }
 
