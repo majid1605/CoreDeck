@@ -127,7 +127,7 @@ bool parseSectionKey(const QString& key, const QString& section, QString* error)
 {
     static const QSet<QString> interfaceKeys{
         QStringLiteral("privatekey"), QStringLiteral("address"), QStringLiteral("dns"),
-        QStringLiteral("mtu"), QStringLiteral("listenport"), QStringLiteral("saveconfig"),
+        QStringLiteral("mtu"), QStringLiteral("listenport"), QStringLiteral("saveconfig"), QStringLiteral("table"),
         QStringLiteral("jc"), QStringLiteral("jmin"), QStringLiteral("jmax"),
         QStringLiteral("s1"), QStringLiteral("s2"), QStringLiteral("s3"), QStringLiteral("s4"),
         QStringLiteral("h1"), QStringLiteral("h2"), QStringLiteral("h3"), QStringLiteral("h4"),
@@ -471,6 +471,8 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
         result.warnings.append(QStringLiteral("ListenPort was not imported; CoreDeck manages local listener ports."));
     if (interfaceFields.contains(QStringLiteral("saveconfig")))
         result.warnings.append(QStringLiteral("SaveConfig is managed by CoreDeck and was ignored."));
+    if (interfaceFields.contains(QStringLiteral("table")))
+        result.warnings.append(QStringLiteral("Table is managed by CoreDeck routing policy and was not imported."));
     return result;
 }
 
