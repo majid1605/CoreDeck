@@ -111,10 +111,6 @@ bool ProfileRepository::initializeSchema(){
     query.prepare(QStringLiteral("INSERT OR IGNORE INTO profile_schema_migrations(version,name) VALUES(7,:name)"));
     query.bindValue(QStringLiteral(":name"),QStringLiteral("append_only_server_test_history"));
     if(!query.exec()){lastError_=query.lastError().text();return false;}
-    query.prepare(QStringLiteral("INSERT OR IGNORE INTO profile_schema_migrations(version,name) VALUES(8,:name)"));
-    query.bindValue(QStringLiteral(":name"),QStringLiteral("latest_server_test_result_index"));
-    if(!query.exec()){lastError_=query.lastError().text();return false;}
-    if(!query.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_server_test_results_latest ON server_test_results(server_id,mode,tested_at_utc DESC)"))){lastError_=query.lastError().text();return false;}
     query.finish();
     if(!database_.commit()){lastError_=database_.lastError().text();return false;}
     transaction.committed=true;
@@ -135,17 +131,26 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
     query.prepare(QStringLiteral(
         "SELECT s.id,s.profile_id,s.subscription_id,s.name,s.protocol,s.address,s.port,"
         "s.settings_json,s.enabled,s.sort_order,s.is_pinned,s.pinned_order,"
-        "COALESCE((SELECT result FROM server_test_results WHERE server_id=s.id AND mode='tcp' ORDER BY tested_at_utc DESC,rowid DESC LIMIT 1),'—'),"
-        "COALESCE((SELECT metric FROM server_test_results WHERE server_id=s.id AND mode='tcp' ORDER BY tested_at_utc DESC,rowid DESC LIMIT 1),-1),"
-        "COALESCE((SELECT result FROM server_test_results WHERE server_id=s.id AND mode='real' ORDER BY tested_at_utc DESC,rowid DESC LIMIT 1),'—'),"
-        "COALESCE((SELECT metric FROM server_test_results WHERE server_id=s.id AND mode='real' ORDER BY tested_at_utc DESC,rowid DESC LIMIT 1),-1),"
-        "COALESCE((SELECT result FROM server_test_results WHERE server_id=s.id AND mode='speed' ORDER BY tested_at_utc DESC,rowid DESC LIMIT 1),'—'),"
-        "COALESCE((SELECT metric FROM server_test_results WHERE server_id=s.id AND mode='speed' ORDER BY tested_at_utc DESC,rowid DESC LIMIT 1),-1),"
-        "COALESCE((SELECT MAX(tested_at_utc) FROM server_test_results WHERE server_id=s.id),''),"
-        "COALESCE((SELECT status FROM server_test_results WHERE server_id=s.id AND mode='tcp' ORDER BY tested_at_utc DESC,rowid DESC LIMIT 1),''),"
-        "COALESCE((SELECT status FROM server_test_results WHERE server_id=s.id AND mode='real' ORDER BY tested_at_utc DESC,rowid DESC LIMIT 1),''),"
-        "COALESCE((SELECT status FROM server_test_results WHERE server_id=s.id AND mode='speed' ORDER BY tested_at_utc DESC,rowid DESC LIMIT 1),'') "
+        "COALESCE(t.tcp_result,'—'),COALESCE(t.tcp_metric,-1),"
+        "COALESCE(t.real_result,'—'),COALESCE(t.real_metric,-1),"
+        "COALESCE(t.speed_result,'—'),COALESCE(t.speed_metric,-1),"
+        "COALESCE(t.last_tested_at,''),COALESCE(t.tcp_status,''),"
+        "COALESCE(t.real_status,''),COALESCE(t.speed_status,'') "
         "FROM servers s "
+        "LEFT JOIN ("
+        " SELECT server_id,"
+        " MAX(CASE WHEN mode='tcp' THEN result END) AS tcp_result,"
+        " MAX(CASE WHEN mode='tcp' THEN metric END) AS tcp_metric,"
+        " MAX(CASE WHEN mode='tcp' THEN status END) AS tcp_status,"
+        " MAX(CASE WHEN mode='real' THEN result END) AS real_result,"
+        " MAX(CASE WHEN mode='real' THEN metric END) AS real_metric,"
+        " MAX(CASE WHEN mode='real' THEN status END) AS real_status,"
+        " MAX(CASE WHEN mode='speed' THEN result END) AS speed_result,"
+        " MAX(CASE WHEN mode='speed' THEN metric END) AS speed_metric,"
+        " MAX(CASE WHEN mode='speed' THEN status END) AS speed_status,"
+        " MAX(tested_at_utc) AS last_tested_at"
+        " FROM server_test_results GROUP BY server_id"
+        ") t ON t.server_id=s.id "
         "WHERE s.profile_id=:profile "
         "ORDER BY s.is_pinned DESC,s.pinned_order,s.sort_order,s.name COLLATE NOCASE"));
     query.bindValue(QStringLiteral(":profile"), profileId.toString(QUuid::WithoutBraces));
