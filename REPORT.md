@@ -1388,3 +1388,41 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Expanded upstream-verified ARM support: Xray Linux ARMv5/v6/v7 and ARM64, sing-box Linux ARMv5/v6 and ARM64. sing-box ARMv7 is intentionally not selected because the current upstream release does not publish that asset.
 - Added round-trip coverage for unknown nested JSON fields, arrays and null values.
 - Tests remain authored only; no build or test command was run.
+
+
+---
+
+## 2026-12-19 — Source Audit and Prioritized Backlog
+
+### Scope
+- Audited the recursive master tree, project status/report, architecture task tracker and roadmap, networking plan and four localized networking guides.
+- Inspected the sing-box adapter, capability registry, sing-box config builder, CoreReleaseManager, Core Manager controller, Instance startup/validation path, ApplicationController header/implementation, App.qml and relevant test inventory.
+- No build, test, or CI workflow was executed.
+
+### Confirmed implementation facts
+- The Instance startup path invokes the selected executable's native validator before creating the runtime listener: Xray `run -test -config`, sing-box `check -c`, Concord test mode; the current wait timeout is 15 seconds.
+- `SingBoxAdapter::validateConfig()` is a structural JSON validator used by builder-level checks; it is not the final native validator. The native validation is separately performed in `ApplicationController` before launch.
+- sing-box-lx has a separate release/install path with published SHA-256 digest verification, staged extraction and executable version probing. It currently tracks the latest stable release rather than a pinned, reviewed compatibility version.
+- MASQUE/WARP, XHTTP and AmneziaWG config paths exist in the builder and are gated by a global `cores/useSingBoxLx` setting. WARP identity provisioning is not implemented.
+- Tor is implemented as a distinct service, not a regular removable Instance. Live bootstrap/bridge/chain acceptance still needs user-network verification.
+- ApplicationController remains a large facade (approximately 3,500 implementation lines and 550 header lines); the header contains 99 Q_INVOKABLE declarations. App.qml still performs nontrivial view-model mapping and state derivation.
+- The four networking guides previously described Aether as an optional external managed service. Those sections were replaced with the CoreDeck-native WARP/MASQUE architecture in Persian, English, Russian and Simplified Chinese.
+
+### Confirmed risks requiring implementation
+1. sing-box-lx selection is not fail-closed in `SingBoxAdapter::findExecutable()`: if the LX executable is unavailable, lookup can continue to the upstream sing-box executable.
+2. The generic sing-box capability entry advertises fork-specific MASQUE, AmneziaWG and XHTTP features. `supportedServerProtocolsFromUi()` uses the static registry, so UI exposure is not yet based on the exact selected binary/version/build tags.
+3. MASQUE key validation currently checks only non-empty Base64 decoding; it does not prove DER structure, key algorithm/curve or compatibility with the pinned engine schema.
+4. The Windows sing-box-lx installer rollback path for `libcronet.dll` needs failure-path review, especially when no previous DLL backup exists.
+5. The LX installer has no pinned release/schema/build-tag compatibility matrix.
+
+### Documentation changes
+- Added `docs/PROJECT_AUDIT_AND_PRIORITY.md` as the authoritative P0–P4 backlog and acceptance checklist.
+- Replaced stale STATUS.md content with the current source-audit summary and verification caveats.
+- Linked the prioritized audit from the architecture task tracker and corrected its Qt Widgets statement to Qt Quick/QML only.
+- Replaced the roadmap's generic complementary-tools phase with CoreDeck-native transport/network work.
+- Updated all four networking guides to exclude standalone Aether/Lantern/Psiphon runtimes and describe native CoreDeck ownership.
+
+### Constraints retained
+- All edits were made directly on `master`; no branch was created.
+- Tests/builds/CI were not run.
+- No binary or build artifact was added to the repository.
