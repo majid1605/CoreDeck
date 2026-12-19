@@ -1,6 +1,8 @@
 #include "core/singbox_config_builder.h"
 #include "core/singbox_adapter.h"
 #include <QJsonArray>
+#include <QHostAddress>
+#include <QUrl>
 #include <algorithm>
 #include <QJsonObject>
 #include <QJsonParseError>
@@ -118,6 +120,103 @@ bool parseHysteria2PortRanges(const QString& input,QJsonArray* ports,QString* er
     if(ports->isEmpty()){*error=QStringLiteral("Hysteria2 port hopping range is empty.");return false;}
     return true;
 }
+bool readDerElement(const QByteArray& der, int* offset, quint8* tag, QByteArray* value)
+{
+    if (!offset || !tag || !value || *offset < 0 || *offset + 2 > der.size()) return false;
+    *tag = static_cast<quint8>(der.at((*offset)++));
+    const quint8 firstLength = static_cast<quint8>(der.at((*offset)++));
+    quint32 length = 0;
+    if ((firstLength & 0x80U) == 0) {
+        length = firstLength;
+    } else {
+        const int lengthBytes = firstLength & 0x7fU;
+        if (lengthBytes == 0 || lengthBytes > 4 || *offset + lengthBytes > der.size()) return false;
+        if (der.at(*offset) == 0) return false;
+        for (int i = 0; i < lengthBytes; ++i)
+            length = (length << 8U) | static_cast<quint8>(der.at((*offset)++));
+        if (length < 128) return false;
+    }
+    if (length > static_cast<quint32>(der.size() - *offset)) return false;
+    *value = der.mid(*offset, static_cast<qsizetype>(length));
+    *offset += static_cast<int>(length);
+    return true;
+}
+
+bool isP256PrivateKeyDer(const QByteArray& der)
+{
+    int offset = 0;
+    quint8 tag = 0;
+    QByteArray sequence;
+    if (!readDerElement(der, &offset, &tag, &sequence) || tag != 0x30 || offset != der.size())
+        return false;
+    int cursor = 0;
+    QByteArray value;
+    if (!readDerElement(sequence, &cursor, &tag, &value) || tag != 0x02 || value != QByteArray(1, char(1)))
+        return false;
+    if (!readDerElement(sequence, &cursor, &tag, &value) || tag != 0x04 || value.size() != 32)
+        return false;
+    // SEC1 ECPrivateKey parameters must identify prime256v1 (P-256).
+    QByteArray parameters;
+    if (!readDerElement(sequence, &cursor, &tag, &parameters) || tag != 0xa0)
+        return false;
+    int parameterOffset = 0;
+    QByteArray oid;
+    if (!readDerElement(parameters, &parameterOffset, &tag, &oid) || tag != 0x06 ||
+        parameterOffset != parameters.size() ||
+        oid != QByteArray::fromHex("2a8648ce3d030107"))
+        return false;
+    // The optional publicKey [1] field may follow the curve parameters.
+    if (cursor < sequence.size()) {
+        QByteArray publicKey;
+        if (!readDerElement(sequence, &cursor, &tag, &publicKey) || tag != 0xa1 ||
+            cursor != sequence.size())
+            return false;
+    }
+    return cursor == sequence.size();
+}
+
+bool isP256PublicKeyDer(const QByteArray& der)
+{
+    int offset = 0;
+    quint8 tag = 0;
+    QByteArray sequence;
+    if (!readDerElement(der, &offset, &tag, &sequence) || tag != 0x30 || offset != der.size())
+        return false;
+    int cursor = 0;
+    QByteArray algorithm;
+    if (!readDerElement(sequence, &cursor, &tag, &algorithm) || tag != 0x30)
+        return false;
+    int algorithmOffset = 0;
+    QByteArray oid;
+    if (!readDerElement(algorithm, &algorithmOffset, &tag, &oid) || tag != 0x06 ||
+        oid != QByteArray::fromHex("2a8648ce3d0201"))
+        return false;
+    if (!readDerElement(algorithm, &algorithmOffset, &tag, &oid) || tag != 0x06 ||
+        oid != QByteArray::fromHex("2a8648ce3d030107") ||
+        algorithmOffset != algorithm.size())
+        return false;
+    QByteArray bitString;
+    if (!readDerElement(sequence, &cursor, &tag, &bitString) || tag != 0x03 ||
+        cursor != sequence.size() || bitString.size() != 66 ||
+        bitString.at(0) != 0 || static_cast<quint8>(bitString.at(1)) != 0x04)
+        return false;
+    return true;
+}
+
+bool isValidIpPrefix(const QString& input, QAbstractSocket::NetworkLayerProtocol expectedProtocol)
+{
+    const QStringList parts = input.trimmed().split(QLatin1Char('/'));
+    if (parts.isEmpty() || parts.size() > 2) return false;
+    QHostAddress address;
+    if (!address.setAddress(parts.first())) return false;
+    if (address.protocol() != expectedProtocol) return false;
+    if (parts.size() == 1) return true;
+    bool ok = false;
+    const int prefix = parts.at(1).toInt(&ok);
+    const int maximum = expectedProtocol == QAbstractSocket::IPv4Protocol ? 32 : 128;
+    return ok && prefix >= 0 && prefix <= maximum;
+}
+
 QJsonArray stringArray(const QStringList& values) {
     QJsonArray array;for(const auto& value:values)array.append(value);return array;
 }
@@ -259,34 +358,108 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
         if(!QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
             *error=QStringLiteral("MASQUE/WARP requires the verified sing-box-lx runtime. Install it and select it in Core Manager.");return {};
         }
-        const QString privateKey=stringValue(s,QStringLiteral("privateKey"));
-        const QString publicKey=stringValue(s,QStringLiteral("publicKey"));
-        const auto decode=[](const QString& value) {
+        const auto decodeKey=[](const QString& value) {
             return QByteArray::fromBase64(value.toLatin1(),QByteArray::AbortOnBase64DecodingErrors);
         };
-        if(decode(privateKey).isEmpty() || decode(publicKey).isEmpty()) {
-            *error=QStringLiteral("WARP MASQUE requires valid Base64 DER private_key and public_key values.");return {};
+        const QString privateKey=stringValue(s,QStringLiteral("privateKey"));
+        const QString publicKey=stringValue(s,QStringLiteral("publicKey"));
+        const QByteArray privateDer=decodeKey(privateKey);
+        const QByteArray publicDer=decodeKey(publicKey);
+        if(!isP256PrivateKeyDer(privateDer) || !isP256PublicKeyDer(publicDer)) {
+            *error=QStringLiteral("WARP MASQUE requires a valid P-256 SEC1 private key and P-256 PKIX public key, both Base64-encoded DER.");return {};
         }
+
         const QString ip=stringValue(s,QStringLiteral("ip"));
-        if(ip.isEmpty()) {*error=QStringLiteral("WARP MASQUE requires the assigned IPv4 address/prefix.");return {};}
+        const QString ipv6=stringValue(s,QStringLiteral("ipv6"));
+        if(ip.isEmpty() && ipv6.isEmpty()) {
+            *error=QStringLiteral("WARP MASQUE requires at least one assigned tunnel address: IPv4 or IPv6.");return {};
+        }
+        if(!ip.isEmpty() && !isValidIpPrefix(ip,QAbstractSocket::IPv4Protocol)) {
+            *error=QStringLiteral("WARP MASQUE IPv4 address must be a valid IPv4 address or CIDR prefix.");return {};
+        }
+        if(!ipv6.isEmpty() && !isValidIpPrefix(ipv6,QAbstractSocket::IPv6Protocol)) {
+            *error=QStringLiteral("WARP MASQUE IPv6 address must be a valid IPv6 address or CIDR prefix.");return {};
+        }
+
         const QString vhttp=stringValue(s,QStringLiteral("vhttp"),QStringLiteral("auto")).toLower();
         if(vhttp!=QStringLiteral("auto") && vhttp!=QStringLiteral("h3") && vhttp!=QStringLiteral("h2")) {
-            *error=QStringLiteral("MASQUE transport must be auto, h3, or h2.");return {};
+            *error=QStringLiteral("MASQUE vhttp must be auto, h3, or h2.");return {};
         }
         const QString profile=stringValue(s,QStringLiteral("profile"),QStringLiteral("cloudflare"));
         if(profile!=QStringLiteral("cloudflare")) {
             *error=QStringLiteral("Only the Cloudflare WARP MASQUE profile is currently supported.");return {};
         }
-        const QString sni=stringValue(s,QStringLiteral("sni"),QStringLiteral("www.microsoft.com"));
+        const QString uri=stringValue(s,QStringLiteral("uri"),QStringLiteral("https://cloudflareaccess.com"));
+        const QUrl connectUri(uri);
+        if(!connectUri.isValid() || connectUri.scheme().compare(QStringLiteral("https"),Qt::CaseInsensitive)!=0 ||
+           connectUri.host().isEmpty() || !connectUri.userInfo().isEmpty()) {
+            *error=QStringLiteral("WARP MASQUE uri must be a valid HTTPS CONNECT-IP request URI.");return {};
+        }
+        const QString sni=stringValue(s,QStringLiteral("sni"),QStringLiteral("www.cloudflare.com"));
+        if(sni.trimmed().isEmpty()) {
+            *error=QStringLiteral("WARP MASQUE TLS server_name cannot be empty unless disable_sni is explicitly configured.");return {};
+        }
+
+        int mtu=1280;
+        if(s.contains(QStringLiteral("mtu"))) {
+            bool mtuOk=false;
+            mtu=s.value(QStringLiteral("mtu")).isDouble()
+                ? s.value(QStringLiteral("mtu")).toInt(&mtuOk)
+                : s.value(QStringLiteral("mtu")).toString().toInt(&mtuOk);
+            if(!mtuOk || mtu<576 || mtu>16000) {
+                *error=QStringLiteral("MASQUE MTU must be an integer between 576 and 16000.");return {};
+            }
+        }
+
+        QStringList networkList{QStringLiteral("tcp"),QStringLiteral("udp")};
+        if(s.value(QStringLiteral("networkList")).isArray()) {
+            networkList.clear();
+            for(const QJsonValue& value:s.value(QStringLiteral("networkList")).toArray()) {
+                if(!value.isString()) {*error=QStringLiteral("MASQUE networkList entries must be tcp or udp.");return {};}
+                networkList.append(value.toString().trimmed().toLower());
+            }
+        } else if(s.value(QStringLiteral("networkList")).isString()) {
+            networkList=csvValues(s.value(QStringLiteral("networkList")).toString());
+            for(QString& item:networkList) item=item.toLower();
+        }
+        networkList.removeDuplicates();
+        if(networkList.isEmpty() || std::any_of(networkList.cbegin(),networkList.cend(),
+            [](const QString& item){return item!=QStringLiteral("tcp") && item!=QStringLiteral("udp");})) {
+            *error=QStringLiteral("MASQUE networkList must contain tcp, udp, or both.");return {};
+        }
+
         out.insert(QStringLiteral("type"),QStringLiteral("masque"));
         out.insert(QStringLiteral("profile"),profile);
         out.insert(QStringLiteral("vhttp"),vhttp);
+        out.insert(QStringLiteral("uri"),uri);
         out.insert(QStringLiteral("private_key"),privateKey);
         out.insert(QStringLiteral("public_key"),publicKey);
-        out.insert(QStringLiteral("ip"),ip);
-        const QString ipv6=stringValue(s,QStringLiteral("ipv6"));
+        if(!ip.isEmpty()) out.insert(QStringLiteral("ip"),ip);
         if(!ipv6.isEmpty()) out.insert(QStringLiteral("ipv6"),ipv6);
+        out.insert(QStringLiteral("mtu"),mtu);
+        out.insert(QStringLiteral("network_list"),stringArray(networkList));
         out.insert(QStringLiteral("tls"),QJsonObject{{QStringLiteral("server_name"),sni}});
+        if(s.contains(QStringLiteral("idleTimeout"))) {
+            const QString idle=stringValue(s,QStringLiteral("idleTimeout")).trimmed();
+            if(!idle.isEmpty() && idle!=QStringLiteral("0") && idle!=QStringLiteral("0s") &&
+               idle!=QStringLiteral("off")) {
+                static const QRegularExpression duration(QStringLiteral("^-?[0-9]+(?:\\.[0-9]+)?(?:ns|us|µs|ms|s|m|h)$"));
+                if(!duration.match(idle).hasMatch()) {
+                    *error=QStringLiteral("MASQUE idleTimeout must be a Go duration such as 30s or 5m, or off.");return {};
+                }
+                if(!idle.startsWith(QLatin1Char('-'))) out.insert(QStringLiteral("idle_timeout"),idle);
+            }
+        }
+        if(s.contains(QStringLiteral("keepAlivePeriod"))) {
+            const QString keepAlive=stringValue(s,QStringLiteral("keepAlivePeriod")).trimmed();
+            static const QRegularExpression duration(QStringLiteral("^-?[0-9]+(?:\\.[0-9]+)?(?:ns|us|µs|ms|s|m|h)$"));
+            if(!keepAlive.isEmpty() && !duration.match(keepAlive).hasMatch()) {
+                *error=QStringLiteral("MASQUE keepAlivePeriod must be a Go duration such as 30s or -1s.");return {};
+            }
+            if(!keepAlive.isEmpty()) out.insert(QStringLiteral("keep_alive_period"),keepAlive);
+        }
+        if(s.contains(QStringLiteral("udpFragment")))
+            out.insert(QStringLiteral("udp_fragment"),s.value(QStringLiteral("udpFragment")).toBool(true));
     } else if(protocol==QStringLiteral("vless")) {
         const QString uuid=stringValue(s,QStringLiteral("uuid"),stringValue(s,QStringLiteral("user")));
         if(QUuid::fromString(uuid).isNull()){*error=QStringLiteral("VLESS requires a valid UUID.");return {};}
