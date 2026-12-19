@@ -19,20 +19,13 @@ namespace {
 QString stringValue(const QJsonObject& o,const QString& k,const QString& fallback={}) {
     const auto v=o.value(k); return v.isString()?v.toString():fallback;
 }
-bool requireVerifiedSingBoxLx(QString* error)
+bool requireVerifiedSingBoxLx(bool verified, const QString& verificationError, QString* error)
 {
-    if (!QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
-        if (error) *error = QStringLiteral("This feature requires the sing-box-lx runtime to be selected in Core Manager.");
-        return false;
-    }
-    const SingBoxAdapter adapter;
-    const QString executable = adapter.findExecutable(QCoreApplication::applicationDirPath());
-    const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
-    if (!runtime.valid || !runtime.singBoxLx) {
-        if (error) *error = QStringLiteral("The selected sing-box-lx executable is not verified: %1").arg(runtime.error);
-        return false;
-    }
-    return true;
+    if (verified) return true;
+    if (error) *error = verificationError.isEmpty()
+        ? QStringLiteral("This feature requires a selected and verified sing-box-lx runtime.")
+        : QStringLiteral("The selected sing-box-lx runtime is not verified: %1").arg(verificationError);
+    return false;
 }
 QJsonObject tlsSettings(const QJsonObject& s,const QString& host) {
     QJsonObject tls{{QStringLiteral("enabled"),true}};
@@ -412,7 +405,8 @@ bool parseBooleanSetting(const QJsonValue& value, bool* result)
     return false;
 }
 
-QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,QString* error) {
+QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,QString* error,
+                               bool lxRuntimeVerified,const QString& lxRuntimeError) {
     const QStringList awgKeys{
         QStringLiteral("jc"),QStringLiteral("jmin"),QStringLiteral("jmax"),
         QStringLiteral("s1"),QStringLiteral("s2"),QStringLiteral("s3"),QStringLiteral("s4"),
@@ -429,7 +423,7 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
             const QJsonValue value = settings.value(key);
             return value.isBool() ? value.toBool() : !value.toString().trimmed().isEmpty();
         });
-    if (hasAwgSettings && !requireVerifiedSingBoxLx(error))
+    if (hasAwgSettings && !requireVerifiedSingBoxLx(lxRuntimeVerified,lxRuntimeError,error))
         return {};
     const QString privateKey=stringValue(settings,QStringLiteral("privateKey"));
     const QString peerPublicKey=stringValue(settings,QStringLiteral("peerPublicKey"),stringValue(settings,QStringLiteral("publicKey")));
@@ -610,7 +604,8 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
     }
     return endpoint;
 }
-QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings,QString* error,const QString& tag) {
+QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings,QString* error,const QString& tag,
+                          bool lxRuntimeVerified,const QString& lxRuntimeError) {
     const QString protocol=server.protocol.toLower();
     QJsonObject s=sourceSettings;
     QString endpointAddress=server.address;
@@ -640,7 +635,7 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
                     {QStringLiteral("server_port"),endpointPort}};
     if(protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")) {
         const QString transport=stringValue(s,QStringLiteral("transport"),stringValue(s,QStringLiteral("net"),stringValue(s,QStringLiteral("type"),QStringLiteral("tcp")))).toLower();
-        if(transport==QStringLiteral("xhttp") && !requireVerifiedSingBoxLx(error))
+        if(transport==QStringLiteral("xhttp") && !requireVerifiedSingBoxLx(lxRuntimeVerified,lxRuntimeError,error))
             return {};
         if(transport==QStringLiteral("xhttp") &&
            stringValue(s,QStringLiteral("flow")).contains(QStringLiteral("vision"),Qt::CaseInsensitive)) {
@@ -649,7 +644,7 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
         }
     }
     if(protocol==QStringLiteral("masque")) {
-        if(!requireVerifiedSingBoxLx(error))
+        if(!requireVerifiedSingBoxLx(lxRuntimeVerified,lxRuntimeError,error))
             return {};
         const auto decodeKey=[](const QString& value) {
             return QByteArray::fromBase64(value.toLatin1(),QByteArray::AbortOnBase64DecodingErrors);
@@ -785,7 +780,7 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
                 };
                 const QString keyShare=stringValue(s,QStringLiteral("realityKeyShare"));
                 if(!keyShare.isEmpty()) {
-                    if(!requireVerifiedSingBoxLx(error))
+                    if(!requireVerifiedSingBoxLx(lxRuntimeVerified,lxRuntimeError,error))
                         return {};
                     if(keyShare!=QStringLiteral("hybrid") && keyShare!=QStringLiteral("classical")) {
                         *error=QStringLiteral("REALITY key share must be hybrid or classical.");return {};
@@ -947,11 +942,32 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
 SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,const Server& server,const QString& apiSecret) const {
     return build(instance,QList<Server>{server},apiSecret);
 }
+SingBoxConfigBuilder::SingBoxConfigBuilder(RuntimeProbe runtimeProbe)
+    : runtimeProbe_(std::move(runtimeProbe))
+{
+}
+
 SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,const QList<Server>& chain,const QString& apiSecret) const {
     if(!instance.hasValidIdentity())return {false,{},QStringLiteral("Instance identity is invalid.")};
     if(instance.socksPort==0||instance.socksPort>45535||instance.httpPort==0||instance.socksPort==instance.httpPort)
         return {false,{},QStringLiteral("Instance local SOCKS/HTTP ports are invalid.")};
     if(chain.isEmpty())return {false,{},QStringLiteral("At least one server is required.")};
+    bool lxRuntimeVerified = false;
+    QString lxRuntimeError;
+    if (QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+        SingBoxRuntimeInfo runtime;
+        if (runtimeProbe_) {
+            runtime = runtimeProbe_();
+        } else {
+            const SingBoxAdapter adapter;
+            const QString executable = adapter.findExecutable(QCoreApplication::applicationDirPath());
+            runtime = SingBoxRuntimeInfo::probe(executable);
+        }
+        lxRuntimeVerified = runtime.valid && runtime.singBoxLx;
+        lxRuntimeError = runtime.error;
+    } else {
+        lxRuntimeError = QStringLiteral("Enable the sing-box-lx runtime in Core Manager.");
+    }
     const bool isWireGuard=chain.size()==1&&chain.first().protocol.compare(QStringLiteral("wireguard"),Qt::CaseInsensitive)==0;
     const QJsonObject options=QJsonDocument::fromJson(instance.optionsJson.toUtf8()).object();
     QJsonArray endpoints;
@@ -960,7 +976,7 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         if(server.address.trimmed().isEmpty()||server.port==0)return {false,{},QStringLiteral("WireGuard peer endpoint address and port are required.")};
         QJsonParseError parseError;const auto parsed=QJsonDocument::fromJson(server.settingsJson.toUtf8(),&parseError);
         if(parseError.error!=QJsonParseError::NoError||!parsed.isObject())return {false,{},QStringLiteral("WireGuard settings must be valid JSON.")};
-        QString error;const auto endpoint=wireGuardEndpoint(server,parsed.object(),&error);
+        QString error;const auto endpoint=wireGuardEndpoint(server,parsed.object(),&error,lxRuntimeVerified,lxRuntimeError);
         if(!error.isEmpty())return {false,{},error};
         endpoints.append(endpoint);
     }
@@ -973,7 +989,7 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         if(parseError.error!=QJsonParseError::NoError||!parsed.isObject())
             return {false,{},QStringLiteral("Chain node %1 has invalid settings JSON.").arg(i+1)};
         const QString tag=i==chain.size()-1?QStringLiteral("proxy"):QStringLiteral("chain-%1").arg(i);
-        QString error;QJsonObject outbound=proxyOutbound(server,parsed.object(),&error,tag);
+        QString error;QJsonObject outbound=proxyOutbound(server,parsed.object(),&error,tag,lxRuntimeVerified,lxRuntimeError);
         if(!error.isEmpty())return {false,{},QStringLiteral("Chain node %1: %2").arg(i+1).arg(error)};
         if (!applySingBoxTlsFragment(&outbound, options, &error))
             return {false, {}, QStringLiteral("Chain node %1: %2").arg(i + 1).arg(error)};
