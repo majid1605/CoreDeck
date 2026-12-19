@@ -34,12 +34,14 @@ CoreCapability singBox()
          QStringLiteral("shadowsocks"), QStringLiteral("socks"), QStringLiteral("http"),
          QStringLiteral("hysteria2"), QStringLiteral("tuic"), QStringLiteral("anytls"),
          QStringLiteral("shadowtls"), QStringLiteral("naive"), QStringLiteral("wireguard"),
-         QStringLiteral("ssh")},
+         QStringLiteral("masque"), QStringLiteral("ssh")},
         {QStringLiteral("tcp"), QStringLiteral("ws"), QStringLiteral("grpc"),
          QStringLiteral("httpupgrade")},
         {QStringLiteral("none"), QStringLiteral("tls"), QStringLiteral("reality")},
         {QStringLiteral("dns"), QStringLiteral("routing"), QStringLiteral("proxy-chain"),
-         QStringLiteral("tun"), QStringLiteral("wireguard-endpoint"), QStringLiteral("clash-api")},
+         QStringLiteral("tun"), QStringLiteral("wireguard-endpoint"), QStringLiteral("masque"),
+         QStringLiteral("amneziawg"), QStringLiteral("xhttp"), QStringLiteral("reality-hybrid-keyshare"),
+         QStringLiteral("trusttunnel"), QStringLiteral("clash-api")},
         false,
         true
     };
