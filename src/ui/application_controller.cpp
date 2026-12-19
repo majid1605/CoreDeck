@@ -739,12 +739,8 @@ void ApplicationController::stopInstance(const QUuid& instanceId) {
             .arg(order.errors.join(QStringLiteral("; "))));
         return;
     }
-    for (const QUuid& dependentId : order.stopOrder) {
-        if (dependentId == instanceId || !affected.contains(dependentId)) continue;
-        const Instance* dependent = instanceRegistry_->find(dependentId);
-        if (dependent && instanceActions::canStop(dependent->state))
-            stopInstanceCore(dependentId);
-    }
+    // stopInstanceCore performs the same dependent-first traversal and owns
+    // all process, Tor-control and secret cleanup for the selected root.
     stopInstanceCore(instanceId);
     emit operationCompleted(true, QStringLiteral("Instance stopped; dependent Instances were stopped first."));
 }
@@ -823,7 +819,7 @@ void ApplicationController::stopAllInstances() {
     for (const QUuid& instanceId : order.stopOrder) {
         const Instance* regInstance = instanceRegistry_->find(instanceId);
         if (regInstance && instanceActions::canStop(regInstance->state))
-            stopInstanceCore(instanceId);
+            stopInstanceCore(instanceId, false);
     }
     const QString message = dependencyWarnings.isEmpty()
         ? QStringLiteral("Stopping all Instances in dependent-first order.")
@@ -2667,7 +2663,7 @@ void ApplicationController::stopDependentInstances(const QUuid& upstreamInstance
     }
 }
 
-void ApplicationController::stopInstanceCore(const QUuid& instanceId) {
+void ApplicationController::stopInstanceCore(const QUuid& instanceId, bool stopDependents) {
     pendingDependencyStarts_.remove(instanceId);
     pendingDependencyIds_.remove(instanceId);
     torSmartConnectCandidates_.remove(instanceId);
