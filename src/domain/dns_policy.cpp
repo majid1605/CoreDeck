@@ -238,6 +238,8 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     }
     if (root.value(QStringLiteral("hosts")).isObject() && !root.value(QStringLiteral("hosts")).toObject().isEmpty())
         result.singBoxError = QStringLiteral("Static Xray DNS hosts overrides are not yet portable to sing-box; select Xray or remove the hosts map.");
+    if (root.value(QStringLiteral("tag")).isString() && !root.value(QStringLiteral("tag")).toString().trimmed().isEmpty())
+        result.singBoxError = QStringLiteral("Xray DNS module tags are not part of the sing-box DNS policy; remove the legacy tag or select Xray.");
     const QJsonValue serverValue = root.value(QStringLiteral("servers"));
     if (!serverValue.isArray() || serverValue.toArray().isEmpty() || serverValue.toArray().size() > 8) {
         result.error = QStringLiteral("DNS policy requires between 1 and 8 servers.");
@@ -486,6 +488,8 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
                               {QStringLiteral("queryStrategy"), xrayStrategy}};
         if (root.value(QStringLiteral("hosts")).isObject())
             xrayDns.insert(QStringLiteral("hosts"), root.value(QStringLiteral("hosts")).toObject());
+        if (root.value(QStringLiteral("tag")).isString() && !root.value(QStringLiteral("tag")).toString().trimmed().isEmpty())
+            xrayDns.insert(QStringLiteral("tag"), root.value(QStringLiteral("tag")).toString().trimmed());
         for (const QString& key : {QStringLiteral("disableFallback"), QStringLiteral("disableFallbackIfMatch"),
                                    QStringLiteral("clientIp")}) {
             if (root.contains(key)) xrayDns.insert(key, root.value(key));
