@@ -149,7 +149,10 @@ bool ApplicationController::validateInstanceForPersistence(const Instance& candi
         const QList<Server> profileServers = profileRepository_->servers(candidate.profileId);
         const auto selected = std::find_if(profileServers.cbegin(), profileServers.cend(),
             [&](const Server& server) { return server.id == candidate.serverId; });
-        if (selected == profileServers.cend() || !selected->enabled)
+        const auto previous = findManagedInstance(candidate.id);
+        const bool retainingDisabledSelection = previous && previous->profileId == candidate.profileId &&
+            previous->serverId == candidate.serverId;
+        if (selected == profileServers.cend() || (!selected->enabled && !retainingDisabledSelection))
             return fail(QStringLiteral("The selected Server is missing, disabled, or outside the assigned Profile."));
 
         const ChainServerResolution resolution = resolveChainServers(profileServers, *selected);
