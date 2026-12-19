@@ -424,8 +424,32 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
             const QJsonValue value = settings.value(key);
             return value.isBool() ? value.toBool() : !value.toString().trimmed().isEmpty();
         });
-    if (hasAwgSettings && !requireVerifiedSingBoxLx(lxRuntimeVerified,lxRuntimeError,error))
-        return {};
+    const QString awgVersion = stringValue(settings, QStringLiteral("awgVersion")).trimmed().toLower();
+    const QStringList awgV3OnlyKeys{
+        QStringLiteral("headerProtectionKey"), QStringLiteral("contentPaddingAddition"),
+        QStringLiteral("rekeyAfterTime"), QStringLiteral("rekeyTimeout"),
+        QStringLiteral("rejectAfterTime"), QStringLiteral("keepaliveTimeout"),
+        QStringLiteral("maxHandshakeAttempts"), QStringLiteral("randomTrailers"),
+        QStringLiteral("disableCookies")
+    };
+    const bool hasAwgV3Fields = std::any_of(awgV3OnlyKeys.cbegin(), awgV3OnlyKeys.cend(),
+        [&settings](const QString& key) {
+            if (!settings.contains(key)) return false;
+            const QJsonValue value = settings.value(key);
+            return value.isBool() ? true : !value.toString().trimmed().isEmpty();
+        });
+    if (hasAwgSettings) {
+        if (awgVersion != QStringLiteral("2.0") && awgVersion != QStringLiteral("3.x")) {
+            *error = QStringLiteral("AmneziaWG parameters require an explicit awgVersion of 2.0 or 3.x; AWG 1.x is not supported by this sing-box-lx build.");
+            return {};
+        }
+        if (awgVersion == QStringLiteral("2.0") && hasAwgV3Fields) {
+            *error = QStringLiteral("AWG 3.x-only parameters were supplied for an AWG 2.0 profile. Select 3.x only when the server supports that generation.");
+            return {};
+        }
+        if (!requireVerifiedSingBoxLx(lxRuntimeVerified,lxRuntimeError,error))
+            return {};
+    }
     const QString privateKey=stringValue(settings,QStringLiteral("privateKey"));
     const QString peerPublicKey=stringValue(settings,QStringLiteral("peerPublicKey"),stringValue(settings,QStringLiteral("publicKey")));
     const QStringList addresses=csvValues(stringValue(settings,QStringLiteral("localAddress")));
@@ -446,8 +470,8 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
     if(!parseAwgRangeValue(keepaliveText,&keepaliveValue)) {
         *error=QStringLiteral("WireGuard persistent keepalive must be a non-negative uint32 or an ordered AWG 3.x range.");return {};
     }
-    if(keepaliveValue.isString() && !lxRuntimeVerified) {
-        *error=QStringLiteral("A ranged persistent keepalive requires the sing-box-lx AmneziaWG runtime.");return {};
+    if(keepaliveValue.isString() && (!lxRuntimeVerified || awgVersion != QStringLiteral("3.x"))) {
+        *error=QStringLiteral("A ranged persistent keepalive requires an explicitly selected AWG 3.x profile and the verified sing-box-lx runtime.");return {};
     }
     bool mtuOk=false;const int mtu=stringValue(settings,QStringLiteral("mtu"),QStringLiteral("1408")).toInt(&mtuOk);
     if(!mtuOk||mtu<576||mtu>9000){*error=QStringLiteral("WireGuard MTU must be between 576 and 9000.");return {};}
