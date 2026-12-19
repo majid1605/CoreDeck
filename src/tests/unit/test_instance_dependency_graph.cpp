@@ -51,6 +51,18 @@ private slots:
         QCOMPARE(dependents, QSet<QUuid>({a.id, b.id, d.id}));
     }
 
+    void invalidGraphNeverProducesPartialStopOrder() {
+        Instance a; a.id = QUuid::createUuid();
+        Instance b; b.id = QUuid::createUuid();
+        Instance c; c.id = QUuid::createUuid();
+        const auto result = resolveInstanceStopOrder(
+            {a, b, c},
+            {{a.id, {b.id}}, {b.id, {a.id}}});
+        QVERIFY(!result.ok());
+        QVERIFY(!result.errors.isEmpty());
+        QVERIFY(result.stopOrder.isEmpty());
+    }
+
     void rejectsDialThroughServerCycles() {
         Instance instance; instance.id = QUuid::createUuid();
         Server first; first.id = QUuid::createUuid();
