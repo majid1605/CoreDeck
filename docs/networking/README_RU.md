@@ -19,7 +19,7 @@
 - DNS/routing для каждого Instance и цепочки с несколькими переходами;
 - локальные SOCKS/HTTP прокси.
 
-Полноценные MASQUE/WARP и AmneziaWG пока не представлены как отдельные возможности Registry и Builder. Текущий WireGuard — userspace endpoint, а не системный TUN. Менеджера глобального TUN и полного жизненного цикла kill switch пока нет.
+В Builder уже есть ограниченные пути MASQUE/WARP, XHTTP и параметров AmneziaWG, доступные через sing-box-lx; регистрация WARP identity и точное определение Build Tag ещё не завершены. Текущий WireGuard — userspace endpoint, а не системный TUN. Менеджера глобального TUN и полного жизненного цикла kill switch пока нет.
 
 ## 3. Протоколы и ограничения
 
@@ -57,34 +57,20 @@ Cloudflare WARP использует CONNECT-IP. HTTP/3 работает пов�
 
 SNI — это имя TLS-сервера, а не универсальный переключатель обхода DPI. Произвольный чужой домен может нарушить проверку сертификата, pinning или маршрутизацию сервиса. По умолчанию следует использовать SNI провайдера/движка; ручное изменение должно сопровождаться проверкой и предупреждением.
 
-## 4. WARP: два способа интеграции
+## 4. WARP и MASQUE средствами CoreDeck
 
-### Aether как отдельный сервис
+CoreDeck не управляет отдельными VPN/Proxy-клиентами вроде Aether, Lantern или Psiphon как runtime или hop цепочки. Единственным исполняемым движком остаётся выбранное ядро. Регистрация WARP identity, поиск Endpoint, проверка соединения, принятие решений, безопасное хранение и управление жизненным циклом реализуются внутри CoreDeck.
 
-CluvexStudio Aether — Rust-движок WARP в userspace. Для Linux доступны сборки x86_64, ARM64 и ARMv7, включая glibc и static musl. Он не требует VPN-драйвера ядра и предоставляет локальный SOCKS5. Поддерживаются MASQUE через HTTP/3 и HTTP/2, WireGuard, поиск Endpoint, проверка data plane, дополнительная обфускация, routing rules и upstream proxy.
+Текущий Builder формирует MASQUE/WARP outbound через sing-box-lx и разрешает его только при выборе этого runtime. Регистрация и выдача WARP identity, безопасный жизненный цикл ключей и поиск Endpoint ещё не реализованы полностью. Само декодирование Base64 не доказывает, что ключ является корректным DER и соответствует схеме ядра.
 
-Предлагаемый сценарий:
-1. Найти или по явному действию пользователя установить проверенный внешний бинарный файл.
-2. Создать отдельный закрытый каталог для WARP identity.
-3. Запустить процесс с SOCKS bind только на loopback.
-4. Контролировать процесс и проверять реальный HTTP-трафик через SOCKS.
-5. Разрешить использовать локальный SOCKS как hop в цепочке CoreDeck.
+Генерация AmneziaWG и XHTTP также зависит от sing-box-lx. Сейчас это глобальный выбор runtime sing-box, а не настройка для каждого Instance. Реальную поддержку нужно сверять с версией и Build Tag установленного бинарного файла; статический Registry этого не подтверждает.
 
-SOCKS Aether не имеет аутентификации, поэтому он должен слушать только loopback. Файлы identity содержат секреты и требуют ограниченных прав доступа. По умолчанию нельзя открывать listener в LAN. Aether распространяется под AGPL-3.0-only и имеет отдельную политику товарного знака. Следует использовать его как необязательный внешний executable, не копировать код в MIT-приложение и не распространять бинарный файл без отдельной проверки лицензии и контрольных сумм.
-
-### sing-box-lx как нативный MASQUE outbound
-
-L×Box использует собственный форк sing-box-lx. В документации форка указаны MASQUE/WARP outbound, AmneziaWG 2.0/3.x, совместимость с современным Xray REALITY, XHTTP, DNS groups, routing и detours/chains.
-
-В ветке 1.14 WARP outbound использует зарегистрированную ECDSA P-256 identity: private key, pin публичного ключа сервера и выданные IPv4/IPv6 адреса. Используются профиль `cloudflare` и `vhttp=h3` или `h2`. В этом режиме ядро само не регистрирует WARP-устройство: это должна сделать клиентская программа. Private key нельзя записывать в обычные логи или экспортировать по умолчанию.
-
-**Предупреждение о версиях:** sing-box-lx 1.14.9-lx.56 указан как стабильный релиз. 1.15.0-lx.1-rc.5 — prerelease с изменённой схемой `masque-client`; старые поля `profile/private_key/public_key` для этого типа больше не загружаются. Схемы 1.14 и 1.15 нельзя смешивать. Начальную интеграцию CoreDeck следует привязать к одной стабильной ветке, а схему 1.15 добавить отдельно после стабилизации.
-
-### Разделение ролей
-
-- Aether: регистрация WARP, поиск Endpoint, выбор H2/H3 и Smart Auto; локальный SOCKS можно использовать как hop.
-- sing-box-lx: нативный WARP/MASQUE outbound внутри профиля/цепочки, AmneziaWG и интеграция с текущими профилями.
-- Обычный sing-box: стандартные протоколы; MASQUE/AWG показываются только после проверки возможностей конкретного бинарного файла.
+Правила:
+- Не добавлять Aether/Lantern/Psiphon как управляемые процессы и не использовать их внешние SOCKS как hop.
+- Реализовать регистрацию WARP identity в CoreDeck по документированному протоколу с безопасным хранением секретов и их удалением из логов/обычных экспортов.
+- Генерировать MASQUE H2/H3 строго по Schema поддерживаемой версии sing-box-lx и проверять конфигурацию тем же бинарным файлом.
+- До реализации регистрации MASQUE-профиль требует уже существующую корректную identity и назначенный IP-префикс.
+- Не показывать fork-only настройки для обычного sing-box или бинарника без нужных Build Tag.
 
 ## 5. Интеллект выбора соединения
 
@@ -121,7 +107,7 @@ UI должен отдельно показывать Proxy active, TUN active, 
 - Сохранить независимость доменной модели от движка.
 - Хранить версионируемые capabilities каждого executable: версия, build tags, протоколы, transport, security modes и features.
 - Добавить отдельный sing-box-lx provider в Core Manager с проверкой SHA-256 и native config checker.
-- Добавить Aether Service Manager как необязательный внешний runtime.
+- Реализовать управление WARP identity, поиск Endpoint, проверку data plane и выбор соединения непосредственно в CoreDeck.
 - Добавить модели WARP/MASQUE и AWG с сохранением неизвестных полей.
 - Оставить Xray adapter для специфичных функций Xray.
 - Реализовать Global TUN как отдельный сервис с одним владельцем и rollback.
@@ -133,7 +119,6 @@ Round-trip тесты форматов; проверка конфигураци�
 
 ## 10. Источники
 
-- [Aether](https://github.com/CluvexStudio/Aether), [полное руководство](https://github.com/CluvexStudio/Aether/blob/main/Docs/DOCS.en.md), [политика товарного знака](https://github.com/CluvexStudio/Aether/blob/main/TRADEMARK.md)
 - [L×Box](https://github.com/Leadaxe/LxBox), [протоколы](https://github.com/Leadaxe/LxBox/blob/main/docs/PROTOCOLS.md), [ядро](https://github.com/Leadaxe/LxBox/blob/main/docs/KERNEL.md)
 - [sing-box-lx](https://github.com/Leadaxe/sing-box-lx), [AmneziaWG техническое описание](https://github.com/Leadaxe/sing-box-lx/blob/lx/docs-lx/amneziawg-explained.md)
 - [AmneziaWG](https://docs.amnezia.org/documentation/amnezia-wg/)
