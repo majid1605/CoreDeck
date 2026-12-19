@@ -701,6 +701,36 @@ void ApplicationControllerImportTests::validatesInstanceRoutesAndDependencyGraph
         Q_UNUSED(dependentDetails);
     }
 
+void ApplicationControllerImportTests::importsWireGuardPeersAtomicallyAndSkipsDuplicates() {
+        coredeck::ApplicationController controller;
+        const QString profileId = controller.createProfileFromUi(QStringLiteral("WireGuard import"));
+        QVERIFY(!profileId.isEmpty());
+        const QString key = QStringLiteral("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        const QString config = QStringLiteral(
+            "[Interface]\nPrivateKey = %1\nAddress = 10.0.0.2/32\nMTU = 1420\n"
+            "[Peer]\nPublicKey = %1\nEndpoint = wg.example.net:51820\nAllowedIPs = 0.0.0.0/0\n"
+            "PersistentKeepalive = off\n").arg(key);
+
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        QCOMPARE(controller.importWireGuardConfigFromUi(profileId, config, QString(), QStringLiteral("wg.conf")), 1);
+        QCOMPARE(controller.getProfileServers(profileId).size(), 1);
+        const QVariantMap imported = controller.getProfileServers(profileId).first().toMap();
+        QCOMPARE(imported.value(QStringLiteral("protocol")).toString(), QStringLiteral("wireguard"));
+        QCOMPARE(imported.value(QStringLiteral("address")).toString(), QStringLiteral("wg.example.net"));
+        QCOMPARE(imported.value(QStringLiteral("port")).toInt(), 51820);
+
+        QCOMPARE(controller.importWireGuardConfigFromUi(profileId, config, QString(), QStringLiteral("wg.conf")), 0);
+        QCOMPARE(controller.getProfileServers(profileId).size(), 1);
+        QVERIFY(!operationSpy.isEmpty());
+        QVERIFY(operationSpy.last().at(0).toBool());
+
+        const int rejected = controller.importWireGuardConfigFromUi(
+            profileId, config, QStringLiteral("1.x"), QStringLiteral("invalid.conf"));
+        QCOMPARE(rejected, -1);
+        QCOMPARE(controller.getProfileServers(profileId).size(), 1);
+        QVERIFY(!operationSpy.last().at(0).toBool());
+    }
+
 void ApplicationControllerImportTests::fetchesConcurrentRequestsThroughTheirOwnSocks5Instances() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
