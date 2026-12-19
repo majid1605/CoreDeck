@@ -50,7 +50,8 @@ private:
     bool loadEncryptionKey(QByteArray* key, QString* error) const;
     bool storeEncryptionKey(const QByteArray& key, QString* error) const;
     bool removeEncryptionKey(QString* error) const;
-    [[nodiscard]] QString encryptionKeyId() const;
+    [[nodiscard]] QString encryptionKeyId(QString* error = nullptr) const;
+    [[nodiscard]] QString keyringIdFilePath() const;
     bool generateMasqueKeyPair(QString* privateKey, QString* publicKey, QString* error) const;
     bool buildAccount(const QJsonObject& response, const QString& token,
                       const QString& privateKey, QJsonObject* account, QString* error) const;
