@@ -107,7 +107,9 @@ private slots:
         QVERIFY2(DatabaseBackupService::createCompanionFiles(backupPath, dataDirectory, settingsPath, &error),
                  qPrintable(error));
         QVERIFY(!QFileInfo::exists(backupPath + QStringLiteral(".files/secrets")));
+#ifndef Q_OS_WIN
         QVERIFY(QFileInfo(backupPath + QStringLiteral(".files/tor/tor")).isExecutable());
+#endif
         QVERIFY(writeText(configPath, QByteArrayLiteral("{\"version\":2}")));
         QVERIFY(writeText(logPath, QByteArrayLiteral("changed after backup")));
         QVERIFY(writeText(settingsPath, QByteArrayLiteral("[ui]\ntheme=light")));
