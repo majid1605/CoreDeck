@@ -186,3 +186,5 @@ WireGuard فعلی CoreDeck یک Endpoint در فضای کاربر است و TUN
 - [تحقیق USENIX Security 2025 درباره QUIC در چین](https://www.usenix.org/conference/usenixsecurity25/presentation/zohaib)
 - [تحقیق دانشگاه پادربورن درباره SNI و QUIC در چین](https://upb-syssec.github.io/blog/2025/quic-china/)
 - [گزارش OONI درباره مسدودسازی در چین](https://ooni.org/post/2023-china-blocks-ooni/)
+- [گزارش چندذی‌نفعی OONI درباره خاموشی و مسدودسازی اینترنت ایران در سال ۲۰۲۲](https://ooni.org/documents/OONI-Iran-multi-stakeholder-report.pdf)
+- [پژوهش IEEE S&P 2025 درباره سانسور SNI در لایه TLS در چین و ایران](https://censorbib-papers.t3.tigrisfiles.io/Niere2025a.pdf)
