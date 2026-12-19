@@ -70,7 +70,13 @@ bool validateP256PublicKey(const QByteArray& der)
 
 } // namespace
 
-WarpManager::WarpManager(QObject* parent) : QObject(parent)
+WarpManager::WarpManager(QObject* parent)
+    : WarpManager(StoragePaths::dataDirectory(), QUrl(QString::fromLatin1(kApiBase)), parent)
+{
+}
+
+WarpManager::WarpManager(const QString& dataDirectory, const QUrl& apiBaseUrl, QObject* parent)
+    : QObject(parent), dataDirectory_(dataDirectory), apiBaseUrl_(apiBaseUrl)
 {
     loadAccount(&lastError_);
     // Redirects are disabled per request so a bearer token cannot be forwarded
@@ -131,7 +137,12 @@ void WarpManager::setProxyPort(quint16 port)
 void WarpManager::sendRequest(const QByteArray& method, const QString& path, const QJsonObject& body,
                               const QString& token, ReplyHandler handler)
 {
-    QNetworkRequest request(QUrl(QString::fromLatin1(kApiBase) + QLatin1Char('/') + path));
+    QUrl requestUrl = apiBaseUrl_;
+    QString requestPath = requestUrl.path();
+    if (!requestPath.endsWith(QLatin1Char('/'))) requestPath += QLatin1Char('/');
+    requestPath += path;
+    requestUrl.setPath(requestPath);
+    QNetworkRequest request(requestUrl);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json; charset=UTF-8"));
     request.setRawHeader("Accept", "application/json");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
@@ -495,7 +506,7 @@ void WarpManager::removeDevice(quint16 socksProxyPort)
 
 QString WarpManager::secretDirectory() const
 {
-    return QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("secrets"));
+    return QDir(dataDirectory_).filePath(QStringLiteral("secrets"));
 }
 QString WarpManager::accountFilePath() const { return QDir(secretDirectory()).filePath(QStringLiteral("warp-account.enc")); }
 QString WarpManager::keyFilePath() const { return QDir(secretDirectory()).filePath(QStringLiteral("warp-account.key")); }
