@@ -242,6 +242,12 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         result.singBoxError = QStringLiteral("Static Xray DNS hosts overrides are not yet portable to sing-box; select Xray or remove the hosts map.");
     if (root.value(QStringLiteral("tag")).isString() && !root.value(QStringLiteral("tag")).toString().trimmed().isEmpty())
         result.singBoxError = QStringLiteral("Xray DNS module tags are not part of the sing-box DNS policy; remove the legacy tag or select Xray.");
+    for (const QString& key : {QStringLiteral("disableFallback"), QStringLiteral("disableFallbackIfMatch"),
+                               QStringLiteral("clientIp")}) {
+        if (root.contains(key))
+            result.singBoxError = QStringLiteral("Xray DNS field '%1' has no equivalent in the portable sing-box DNS policy.")
+                .arg(key);
+    }
     const QJsonValue serverValue = root.value(QStringLiteral("servers"));
     if (!serverValue.isArray() || serverValue.toArray().isEmpty() || serverValue.toArray().size() > 8) {
         result.error = QStringLiteral("DNS policy requires between 1 and 8 servers.");
