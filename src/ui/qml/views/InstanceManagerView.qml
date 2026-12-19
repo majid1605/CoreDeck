@@ -16,6 +16,9 @@ ColumnLayout {
     property var opt: ({})
     property var bridgeResults: []
     property string bridgeScanStatus: "Not scanned"
+    property bool autoSelecting: false
+    property string autoSelectingInstanceId: ""
+    property string autoSelectionStatus: ""
     property string bridgeSourceTransport: "obfs4"
     property string bridgeSourceCategory: "Tested & Active"
     property string bridgeSourceIpVersion: "IPv4"
@@ -67,6 +70,26 @@ ColumnLayout {
             return
         App.revision++
     }
+    Connections {
+        target: coreDeck
+        function onAutoSelectionProgress(instanceId, completed, total, serverName) {
+            view.autoSelecting = true
+            view.autoSelectingInstanceId = instanceId
+            view.autoSelectionStatus = qsTr("Testing %1/%2: %3").arg(completed).arg(total).arg(serverName)
+        }
+        function onAutoSelectionFinished(instanceId, success, message, selectedServerId) {
+            if (instanceId !== view.autoSelectingInstanceId) return
+            view.autoSelecting = false
+            view.autoSelectingInstanceId = ""
+            view.autoSelectionStatus = ""
+            if (view.inst.id === instanceId && success) {
+                view.serverId = selectedServerId
+                App.revision++
+            }
+            App.infoRequested(qsTr("Automatic server selection"), message)
+        }
+    }
+
     readonly property string instanceId: inst.id
     onInstanceIdChanged: load()
     onVisibleChanged: if (visible) load()
@@ -289,7 +312,17 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                ActionButton { text: qsTr("Auto Select Best"); enabled: !!view.inst.id && !view.inst.running; tooltip: qsTr("Choose the best recently verified compatible tunnel from this Profile"); onClicked: { const selected = coreDeck.autoSelectBestServerForInstanceFromUi(view.inst.id); if (selected) { view.serverId = selected; App.revision++ } } }
+                ActionButton {
+                    text: view.autoSelecting && view.autoSelectingInstanceId === view.inst.id
+                        ? view.autoSelectionStatus : qsTr("Auto Select Best")
+                    enabled: !!view.inst.id && !view.inst.running &&
+                        !(view.autoSelecting && view.autoSelectingInstanceId === view.inst.id)
+                    tooltip: qsTr("Actively test compatible servers through this Instance's selected Core, then choose the best verified tunnel.")
+                    onClicked: {
+                        const selected = coreDeck.autoSelectBestServerForInstanceFromUi(view.inst.id)
+                        if (selected) { view.serverId = selected; App.revision++ }
+                    }
+                }
                 ActionButton { width: 130; text: "Change Server"; onClicked: picker.open() }
                 ServerPicker {
                     id: picker
