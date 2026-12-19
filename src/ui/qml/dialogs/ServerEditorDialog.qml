@@ -23,7 +23,7 @@ Popup {
     readonly property bool isNew: serverId === ""
     readonly property bool warpManaged: !!values.warpManaged
     readonly property bool singBoxLxVerified: coreDeck.getCoreStatusFromUi().singBoxLxVerified === true
-    readonly property bool xhttpSupported: coreDeck.isCoreInstalled(0) || coreDeck.isCoreInstalled(3) || singBoxLxVerified
+    readonly property bool xhttpSupported: coreDeck.isCoreInstalled(0) || singBoxLxVerified
     readonly property var protocols: coreDeck.supportedServerProtocolsFromUi().concat(["chain"])
     function openNew(profId) {
         profileId = profId; serverId = ""; values = {}; data_ = { protocol: "vless", settings: {} }
