@@ -155,19 +155,21 @@ bool ApplicationController::validateInstanceForPersistence(const Instance& candi
         if (selected == profileServers.cend() || (!selected->enabled && !retainingDisabledSelection))
             return fail(QStringLiteral("The selected Server is missing, disabled, or outside the assigned Profile."));
 
-        const ChainServerResolution resolution = resolveChainServers(profileServers, *selected);
-        if (!resolution.ok() || resolution.servers.isEmpty())
-            return fail(QStringLiteral("The selected Server/Chain cannot be resolved: %1")
-                .arg(resolution.error.isEmpty() ? QStringLiteral("empty route") : resolution.error));
+        if (selected->enabled) {
+            const ChainServerResolution resolution = resolveChainServers(profileServers, *selected);
+            if (!resolution.ok() || resolution.servers.isEmpty())
+                return fail(QStringLiteral("The selected Server/Chain cannot be resolved: %1")
+                    .arg(resolution.error.isEmpty() ? QStringLiteral("empty route") : resolution.error));
 
-        if (candidate.coreType == CoreType::Xray) {
-            const auto built = XrayConfigBuilder().build(candidate, resolution.servers);
-            if (!built.ok) return fail(QStringLiteral("The selected route is not valid for Xray: %1").arg(built.error));
-        } else if (candidate.coreType == CoreType::SingBox) {
-            const auto built = SingBoxConfigBuilder().build(candidate, resolution.servers);
-            if (!built.ok) return fail(QStringLiteral("The selected route is not valid for the configured sing-box runtime: %1").arg(built.error));
-        } else {
-            return fail(QStringLiteral("This Core type cannot use CoreDeck's Profile Server picker."));
+            if (candidate.coreType == CoreType::Xray) {
+                const auto built = XrayConfigBuilder().build(candidate, resolution.servers);
+                if (!built.ok) return fail(QStringLiteral("The selected route is not valid for Xray: %1").arg(built.error));
+            } else if (candidate.coreType == CoreType::SingBox) {
+                const auto built = SingBoxConfigBuilder().build(candidate, resolution.servers);
+                if (!built.ok) return fail(QStringLiteral("The selected route is not valid for the configured sing-box runtime: %1").arg(built.error));
+            } else {
+                return fail(QStringLiteral("This Core type cannot use CoreDeck's Profile Server picker."));
+            }
         }
     }
 
