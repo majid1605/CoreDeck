@@ -452,7 +452,6 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
 
     QJsonObject singDns{{QStringLiteral("servers"), singServers},
                         {QStringLiteral("final"), finalTag},
-                        {QStringLiteral("strategy"), strategy == QStringLiteral("as_is") ? QString() : strategy},
                         {QStringLiteral("rules"), singRules},
                         {QStringLiteral("disable_cache"), root.value(QStringLiteral("disableCache")).toBool(false)},
                         {QStringLiteral("independent_cache"), root.value(QStringLiteral("independentCache")).toBool(false)}};
