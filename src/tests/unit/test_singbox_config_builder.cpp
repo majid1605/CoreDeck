@@ -5,6 +5,22 @@
 #include <QSettings>
 #include <QtTest>
 using namespace coredeck;
+
+namespace {
+SingBoxConfigBuilder verifiedSingBoxLxBuilder()
+{
+    return SingBoxConfigBuilder([] {
+        SingBoxRuntimeInfo runtime;
+        runtime.valid = true;
+        runtime.singBoxLx = true;
+        runtime.version = QStringLiteral("1.14.9-lx.56");
+        runtime.buildTags = {QStringLiteral("with_gvisor"),QStringLiteral("with_quic"),
+            QStringLiteral("with_wireguard"),QStringLiteral("with_utls"),QStringLiteral("with_xhttp"),
+            QStringLiteral("with_awg"),QStringLiteral("with_trusttunnel"),QStringLiteral("with_clash_api")};
+        return runtime;
+    });
+}
+} // namespace
 class SingBoxConfigBuilderTests final : public QObject {
     Q_OBJECT
 private slots:
@@ -13,7 +29,7 @@ private slots:
 
         Server vless;vless.protocol=QStringLiteral("vless");vless.address=QStringLiteral("vless.example.org");vless.port=443;
         vless.settingsJson=QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","flow":"xtls-rprx-vision","securityType":"tls","sni":"cdn.example.org","transport":"ws","wsPath":"/vless"})");
-        auto result=SingBoxConfigBuilder().build(instance,vless);
+        auto result=verifiedSingBoxLxBuilder().build(instance,vless);
         QVERIFY2(result.ok,qPrintable(result.error));
         auto outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(outbound.value(QStringLiteral("type")).toString(),QStringLiteral("vless"));
@@ -22,7 +38,7 @@ private slots:
 
         Server vmess;vmess.protocol=QStringLiteral("vmess");vmess.address=QStringLiteral("vmess.example.org");vmess.port=443;
         vmess.settingsJson=QStringLiteral(R"({"uuid":"22222222-2222-4222-8222-222222222222","alterId":"0","security":"auto","securityType":"tls"})");
-        result=SingBoxConfigBuilder().build(instance,vmess);
+        result=verifiedSingBoxLxBuilder().build(instance,vmess);
         QVERIFY2(result.ok,qPrintable(result.error));
         outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(outbound.value(QStringLiteral("type")).toString(),QStringLiteral("vmess"));
@@ -30,7 +46,7 @@ private slots:
 
         Server shadowTls;shadowTls.protocol=QStringLiteral("shadowtls");shadowTls.address=QStringLiteral("shadow.example.org");shadowTls.port=443;
         shadowTls.settingsJson=QStringLiteral(R"({"version":3,"password":"secret","sni":"www.example.org"})");
-        result=SingBoxConfigBuilder().build(instance,shadowTls);
+        result=verifiedSingBoxLxBuilder().build(instance,shadowTls);
         QVERIFY2(result.ok,qPrintable(result.error));
         outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(outbound.value(QStringLiteral("type")).toString(),QStringLiteral("shadowtls"));
@@ -38,7 +54,7 @@ private slots:
 
         Server ssh;ssh.protocol=QStringLiteral("ssh");ssh.address=QStringLiteral("ssh.example.org");ssh.port=22;
         ssh.settingsJson=QStringLiteral(R"({"username":"root","privateKey":"-----BEGIN OPENSSH PRIVATE KEY-----"})");
-        result=SingBoxConfigBuilder().build(instance,ssh);
+        result=verifiedSingBoxLxBuilder().build(instance,ssh);
         QVERIFY2(result.ok,qPrintable(result.error));
         outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(outbound.value(QStringLiteral("type")).toString(),QStringLiteral("ssh"));
@@ -55,11 +71,11 @@ private slots:
         Server server; server.protocol = QStringLiteral("masque");
         server.address = QStringLiteral("162.159.198.2"); server.port = 443;
         server.settingsJson = QStringLiteral(R"({"privateKey":"MDECAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAoGCCqGSM49AwEH","publicKey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==","ip":"172.16.0.2/32","ipv6":"2606:4700:110::2/128","vhttp":"h2","sni":"www.cloudflare.com","uri":"https://cloudflareaccess.com","mtu":1400,"networkList":["tcp"],"idleTimeout":"5m","keepAlivePeriod":"20s","udpFragment":false})");
-        auto result = SingBoxConfigBuilder().build(instance, server);
+        auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
         settings.setValue(key, true);
-        result = SingBoxConfigBuilder().build(instance, server);
+        result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(outbound.value(QStringLiteral("type")).toString(), QStringLiteral("masque"));
@@ -79,13 +95,13 @@ private slots:
 
         Server invalidKey = server;
         invalidKey.settingsJson = QStringLiteral(R"({"privateKey":"AQ==","publicKey":"Ag==","ip":"172.16.0.2/32"})");
-        const auto invalidKeyResult = SingBoxConfigBuilder().build(instance, invalidKey);
+        const auto invalidKeyResult = verifiedSingBoxLxBuilder().build(instance, invalidKey);
         QVERIFY(!invalidKeyResult.ok);
         QVERIFY(invalidKeyResult.error.contains(QStringLiteral("P-256")));
 
         Server ipv6Only = server;
         ipv6Only.settingsJson = QStringLiteral(R"({"privateKey":"MDECAQEEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAoGCCqGSM49AwEH","publicKey":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==","ipv6":"2606:4700:110::2/128"})");
-        const auto ipv6OnlyResult = SingBoxConfigBuilder().build(instance, ipv6Only);
+        const auto ipv6OnlyResult = verifiedSingBoxLxBuilder().build(instance, ipv6Only);
         QVERIFY2(ipv6OnlyResult.ok, qPrintable(ipv6OnlyResult.error));
         const auto ipv6Outbound = ipv6OnlyResult.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QVERIFY(!ipv6Outbound.contains(QStringLiteral("ip")));
@@ -103,11 +119,11 @@ private slots:
         server.address = QStringLiteral("edge.example.org"); server.port = 443;
         server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","transport":"xhttp","path":"/xhttp","xhttpMode":"packet-up","xhttpHost":"cdn.example.org","xhttpHeaders":"{\"X-Test\":\"1\"}","xmux":"{\"max_connections\":\"3-3\"}","sessionPlacement":"header","sessionKey":"X-Session","seqPlacement":"query","seqKey":"seq","sessionTable":"abcdef0123456789","sessionLength":"24-32","uplinkDataPlacement":"header","uplinkDataKey":"X-Data","uplinkChunkSize":"500-1000","uplinkHttpMethod":"POST","xPaddingBytes":"100-1000","xPaddingObfsMode":"true","xPaddingPlacement":"queryInHeader","xPaddingKey":"x_padding","xPaddingHeader":"X-Padding","xPaddingMethod":"repeat-x","noGrpcHeader":"true","scMaxEachPostBytes":"1000000-1000000","scMinPostsIntervalMs":"30-30"})");
         settings.setValue(key, false);
-        auto result = SingBoxConfigBuilder().build(instance, server);
+        auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
         settings.setValue(key, true);
-        result = SingBoxConfigBuilder().build(instance, server);
+        result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(outbound.value(QStringLiteral("transport")).toObject().value(QStringLiteral("type")).toString(), QStringLiteral("xhttp"));
@@ -136,17 +152,17 @@ private slots:
         Server server; server.protocol = QStringLiteral("vless");
         server.address = QStringLiteral("edge.example.org"); server.port = 443;
         server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","transport":"xhttp","xhttpMode":"stream-one","sessionLength":"16"})");
-        auto result = SingBoxConfigBuilder().build(instance, server);
+        auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sessionTable")));
 
         server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","flow":"xtls-rprx-vision","transport":"xhttp"})");
-        result = SingBoxConfigBuilder().build(instance, server);
+        result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("XTLS-Vision")));
 
         server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","transport":"xhttp","xhttpMode":"fast-up"})");
-        result = SingBoxConfigBuilder().build(instance, server);
+        result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("XHTTP mode")));
 
@@ -157,7 +173,7 @@ private slots:
         Instance instance;instance.name=QStringLiteral("HY2");
         Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("hy.example.org");server.port=443;
         server.settingsJson=QStringLiteral(R"({"password":"secret","sni":"cdn.example.org","obfsType":"salamander","obfsPassword":"obfs"})");
-        const auto result=SingBoxConfigBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
+        const auto result=verifiedSingBoxLxBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
         const auto out=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(out.value(QStringLiteral("type")).toString(),QStringLiteral("hysteria2"));
         QCOMPARE(out.value(QStringLiteral("tls")).toObject().value(QStringLiteral("server_name")).toString(),QStringLiteral("cdn.example.org"));
@@ -167,7 +183,7 @@ private slots:
         Instance instance;instance.name=QStringLiteral("HY2 hopping");
         Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("hy.example.org");server.port=443;
         server.settingsJson=QStringLiteral(R"({"password":"secret","sni":"hy.example.org","obfsType":"","portHoppingRange":"20000-30000,31000:32000","hopInterval":"45s"})");
-        const auto result=SingBoxConfigBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
+        const auto result=verifiedSingBoxLxBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
         const auto out=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QVERIFY(!out.contains(QStringLiteral("server_port")));
         const auto ports=out.value(QStringLiteral("server_ports")).toArray();
@@ -181,7 +197,7 @@ private slots:
         Instance instance;instance.name=QStringLiteral("HY2 invalid hopping");
         Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("hy.example.org");server.port=443;
         server.settingsJson=QStringLiteral(R"({"password":"secret","portHoppingRange":"30000-20000"})");
-        const auto result=SingBoxConfigBuilder().build(instance,server);
+        const auto result=verifiedSingBoxLxBuilder().build(instance,server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("ordered")));
     }
@@ -189,7 +205,7 @@ private slots:
         Instance instance;instance.name=QStringLiteral("TUIC");
         Server server;server.protocol=QStringLiteral("tuic");server.address=QStringLiteral("tuic.example.org");server.port=443;
         server.settingsJson=QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","password":"secret","congestionControl":"bbr","udpRelayMode":"native","zeroRtt":true})");
-        const auto result=SingBoxConfigBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
+        const auto result=verifiedSingBoxLxBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
         const auto out=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(out.value(QStringLiteral("type")).toString(),QStringLiteral("tuic"));
         QVERIFY(out.value(QStringLiteral("zero_rtt_handshake")).toBool());
@@ -198,7 +214,7 @@ private slots:
         Instance instance;instance.name=QStringLiteral("AnyTLS");
         Server server;server.protocol=QStringLiteral("anytls");server.address=QStringLiteral("any.example.org");server.port=443;
         server.settingsJson=QStringLiteral(R"({"password":"secret","sni":"any.example.org","idleCheck":"20s","idleTimeout":"45s","minIdle":"2"})");
-        const auto result=SingBoxConfigBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
+        const auto result=verifiedSingBoxLxBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
         const auto out=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(out.value(QStringLiteral("type")).toString(),QStringLiteral("anytls"));
         QCOMPARE(out.value(QStringLiteral("min_idle_session")).toInt(),2);
@@ -207,7 +223,7 @@ private slots:
         Instance instance;instance.name=QStringLiteral("Naive");
         Server server;server.protocol=QStringLiteral("naive");server.address=QStringLiteral("naive.example.org");server.port=443;
         server.settingsJson=QStringLiteral(R"({"username":"user","password":"secret","sni":"naive.example.org","extraHeaders":"User-Agent: CoreDeck\nX-Test: yes"})");
-        const auto result=SingBoxConfigBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
+        const auto result=verifiedSingBoxLxBuilder().build(instance,server);QVERIFY2(result.ok,qPrintable(result.error));
         const auto out=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(out.value(QStringLiteral("type")).toString(),QStringLiteral("naive"));
         QCOMPARE(out.value(QStringLiteral("extra_headers")).toObject().value(QStringLiteral("X-Test")).toString(),QStringLiteral("yes"));
@@ -215,9 +231,9 @@ private slots:
     void rejectsMissingCredentialsAndMalformedWireGuardKeys() {
         Instance instance;instance.name=QStringLiteral("Invalid");
         Server server;server.protocol=QStringLiteral("tuic");server.address=QStringLiteral("edge.example.org");server.port=443;server.settingsJson=QStringLiteral("{}");
-        QVERIFY(!SingBoxConfigBuilder().build(instance,server).ok);
+        QVERIFY(!verifiedSingBoxLxBuilder().build(instance,server).ok);
         server.protocol=QStringLiteral("wireguard");server.settingsJson=QStringLiteral(R"({"privateKey":"private","peerPublicKey":"public","localAddress":"10.0.0.2/32"})");
-        const auto result=SingBoxConfigBuilder().build(instance,server);
+        const auto result=verifiedSingBoxLxBuilder().build(instance,server);
         QVERIFY(!result.ok);QVERIFY(result.error.contains(QStringLiteral("32-byte")));
     }
     void buildsAmneziaWireGuardOnlyWithSingBoxLxSelected() {
@@ -230,11 +246,11 @@ private slots:
         server.address = QStringLiteral("wg.example.org"); server.port = 51820;
         server.settingsJson = QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0","keepalive":"25-35","jc":"10","jmin":"50","jmax":"100","s1":"20","s2":"20","s3":"20","s4":"20","h3":"1000000000-2000000000","id":"www.google.com","ip":"quic","ib":"chrome","headerProtectionKey":"ERERERERERERERERERERERERERERERERERERERERERE=","contentPaddingAddition":"10-100","rekeyAfterTime":"100-120","rekeyTimeout":"3-7","rejectAfterTime":"150-180","keepaliveTimeout":"5-15","maxHandshakeAttempts":"15-20","randomTrailers":"true","disableCookies":"false"})");
         settings.setValue(key, false);
-        auto result = SingBoxConfigBuilder().build(instance, server);
+        auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
         settings.setValue(key, true);
-        result = SingBoxConfigBuilder().build(instance, server);
+        result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto endpoint = result.document.object().value(QStringLiteral("endpoints")).toArray().first().toObject();
         QCOMPARE(endpoint.value(QStringLiteral("jc")).toInt(), 10);
@@ -253,7 +269,7 @@ private slots:
 
         Server overlapping = server;
         overlapping.settingsJson = QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","h1":"100-200","h2":"150-250","s1":"20","s2":"20","s3":"20","s4":"20","headerProtectionKey":"ERERERERERERERERERERERERERERERERERERERERERE="})");
-        const auto overlapResult = SingBoxConfigBuilder().build(instance, overlapping);
+        const auto overlapResult = verifiedSingBoxLxBuilder().build(instance, overlapping);
         QVERIFY(!overlapResult.ok);
         QVERIFY(overlapResult.error.contains(QStringLiteral("overlap")));
         if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
@@ -263,7 +279,7 @@ private slots:
         Instance instance;instance.name=QStringLiteral("WireGuard");
         Server server;server.protocol=QStringLiteral("wireguard");server.address=QStringLiteral("wg.example.org");server.port=51820;
         server.settingsJson=QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32, fd00::2/128","allowedIPs":"0.0.0.0/0, ::/0","keepalive":"25","mtu":"1408"})");
-        const auto result=SingBoxConfigBuilder().build(instance,server);
+        const auto result=verifiedSingBoxLxBuilder().build(instance,server);
         QVERIFY2(result.ok,qPrintable(result.error));
         const auto root=result.document.object();
         const auto endpoint=root.value(QStringLiteral("endpoints")).toArray().first().toObject();
@@ -278,7 +294,7 @@ private slots:
         entry.settingsJson=QStringLiteral(R"({"password":"entry-secret","sni":"entry.example.org"})");
         Server exit;exit.protocol=QStringLiteral("anytls");exit.address=QStringLiteral("exit.example.org");exit.port=443;
         exit.settingsJson=QStringLiteral(R"({"password":"exit-secret","sni":"exit.example.org"})");
-        const auto result=SingBoxConfigBuilder().build(instance,QList<Server>{entry,exit});
+        const auto result=verifiedSingBoxLxBuilder().build(instance,QList<Server>{entry,exit});
         QVERIFY2(result.ok,qPrintable(result.error));
         const auto outbounds=result.document.object().value(QStringLiteral("outbounds")).toArray();
         QCOMPARE(outbounds.size(),3);
@@ -293,7 +309,7 @@ private slots:
         Instance instance;instance.name=QStringLiteral("Traffic API");instance.socksPort=18080;instance.httpPort=18081;
         Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("traffic.example.org");server.port=443;
         server.settingsJson=QStringLiteral(R"({"password":"secret","sni":"traffic.example.org"})");
-        const auto result=SingBoxConfigBuilder().build(instance,server,QStringLiteral("unit-test-secret"));
+        const auto result=verifiedSingBoxLxBuilder().build(instance,server,QStringLiteral("unit-test-secret"));
         QVERIFY2(result.ok,qPrintable(result.error));
         const auto controller=result.document.object().value(QStringLiteral("experimental")).toObject()
             .value(QStringLiteral("clash_api")).toObject().value(QStringLiteral("external_controller")).toString();
@@ -307,7 +323,7 @@ private slots:
         Instance instance;instance.name=QStringLiteral("Invalid API port");instance.socksPort=45536;instance.httpPort=45537;
         Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("traffic.example.org");server.port=443;
         server.settingsJson=QStringLiteral(R"({"password":"secret"})");
-        QVERIFY(!SingBoxConfigBuilder().build(instance,server).ok);
+        QVERIFY(!verifiedSingBoxLxBuilder().build(instance,server).ok);
     }
 
     void validatesRequiredOutboundAndOptionalSections() {
@@ -329,7 +345,7 @@ private slots:
         server.address = QStringLiteral("edge.example.org");
         server.port = 443;
         server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","sni":"cdn.example.org"})");
-        const auto result = SingBoxConfigBuilder().build(instance, server);
+        const auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(outbound.value(QStringLiteral("tls")).toObject().value(QStringLiteral("fragment")).toString(), QStringLiteral("record"));
@@ -344,7 +360,7 @@ private slots:
         server.address = QStringLiteral("edge.example.org");
         server.port = 443;
         server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","sni":"cdn.example.org"})");
-        const auto result = SingBoxConfigBuilder().build(instance, server);
+        const auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("fallback delay")));
     }
@@ -358,7 +374,7 @@ private slots:
         server.address = QStringLiteral("hy.example.org");
         server.port = 443;
         server.settingsJson = QStringLiteral(R"({"password":"secret","sni":"hy.example.org"})");
-        const auto result = SingBoxConfigBuilder().build(instance, server);
+        const auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QVERIFY(!outbound.value(QStringLiteral("tls")).toObject().contains(QStringLiteral("fragment")));
