@@ -373,17 +373,38 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
                 merged.insert(it.key(), it.value());
             }
         }
-        if (merged.contains(QStringLiteral("headerprotectionkey")) &&
-            !validKey(merged.value(QStringLiteral("headerprotectionkey")))) {
-            result.error = QStringLiteral("[Peer %1] HeaderProtectionKey must be a valid 32-byte Base64 key.").arg(peerIndex);
-            result.servers.clear();
-            return result;
+        if (merged.contains(QStringLiteral("headerprotectionkey"))) {
+            if (!validKey(merged.value(QStringLiteral("headerprotectionkey")))) {
+                result.error = QStringLiteral("[Peer %1] HeaderProtectionKey must be a valid 32-byte Base64 key.").arg(peerIndex);
+                result.servers.clear();
+                return result;
+            }
+            for (const QString& key : {QStringLiteral("s1"), QStringLiteral("s2"),
+                                       QStringLiteral("s3"), QStringLiteral("s4")}) {
+                bool ok = false;
+                const quint32 value = merged.value(key).toUInt(&ok);
+                if (!ok || value < 12) {
+                    result.error = QStringLiteral("[Peer %1] HeaderProtectionKey requires S1-S4 values of at least 12.").arg(peerIndex);
+                    result.servers.clear();
+                    return result;
+                }
+            }
         }
         const bool hasId = merged.contains(QStringLiteral("id"));
         const bool hasIp = merged.contains(QStringLiteral("ip"));
         const bool hasIb = merged.contains(QStringLiteral("ib"));
         if ((hasId || hasIp || hasIb) && !(hasId && hasIp && hasIb)) {
             result.error = QStringLiteral("[Peer %1] AWG masquerade fields Id, Ip and Ib must be supplied together.").arg(peerIndex);
+            result.servers.clear();
+            return result;
+        }
+        const bool hasRawDecoys = std::any_of({QStringLiteral("i1"), QStringLiteral("i2"),
+            QStringLiteral("i3"), QStringLiteral("i4"), QStringLiteral("i5")}.cbegin(),
+            {QStringLiteral("i1"), QStringLiteral("i2"), QStringLiteral("i3"),
+            QStringLiteral("i4"), QStringLiteral("i5")}.cend(),
+            [&](const QString& key) { return merged.contains(key); });
+        if (hasId && hasRawDecoys) {
+            result.error = QStringLiteral("[Peer %1] AWG Id/Ip/Ib masquerade fields cannot be mixed with raw I1-I5 decoys.").arg(peerIndex);
             result.servers.clear();
             return result;
         }
