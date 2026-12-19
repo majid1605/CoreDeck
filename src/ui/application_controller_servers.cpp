@@ -165,7 +165,12 @@ int ApplicationController::importWireGuardConfigFromUi(const QString& profileId,
                                                                       const QString& sourceName)
 {
     const QUuid id(profileId);
-    if (id.isNull() || std::none_of(profileRepository_->profiles().cbegin(), profileRepository_->profiles().cend(),
+    if (!profileRepository_) {
+        emit operationCompleted(false, QStringLiteral("Profile repository is unavailable."));
+        return 0;
+    }
+    const QList<Profile> profiles = profileRepository_->profiles();
+    if (id.isNull() || std::none_of(profiles.cbegin(), profiles.cend(),
             [&](const Profile& profile) { return profile.id == id; })) {
         emit operationCompleted(false, QStringLiteral("Select an existing Profile before importing a WireGuard configuration."));
         return 0;
