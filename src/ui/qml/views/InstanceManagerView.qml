@@ -289,7 +289,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                ActionButton { text: qsTr("Auto Select Best"); enabled: !!view.inst.id && !view.inst.running; tooltip: qsTr("Choose the best recently verified compatible tunnel from this Profile"); onClicked: coreDeck.autoSelectBestServerForInstanceFromUi(view.inst.id) }
+                ActionButton { text: qsTr("Auto Select Best"); enabled: !!view.inst.id && !view.inst.running; tooltip: qsTr("Choose the best recently verified compatible tunnel from this Profile"); onClicked: { const selected = coreDeck.autoSelectBestServerForInstanceFromUi(view.inst.id); if (selected) { view.serverId = selected; App.revision++ } } }
                 ActionButton { width: 130; text: "Change Server"; onClicked: picker.open() }
                 ServerPicker {
                     id: picker
