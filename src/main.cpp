@@ -12,11 +12,18 @@
 #include <QQmlEngine>
 #include <QUrl>
 #include <QWindow>
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
 
 // Explicitly register the QML module
 void qml_register_types_CoreDeck();
 
 int main(int argc, char* argv[]) {
+#ifdef Q_OS_UNIX
+    // Keep databases, temporary Core configs and logs private by default.
+    ::umask(0077);
+#endif
     qInfo() << "CoreDeck starting";
     QGuiApplication app(argc, argv);
     qInfo() << "QGuiApplication created";
