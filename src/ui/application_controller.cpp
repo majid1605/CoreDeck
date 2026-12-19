@@ -1689,14 +1689,35 @@ void ApplicationController::onCoreProcessStateChanged(const QUuid& instanceId, I
     }
 }
 
+static QString redactSensitiveLogText(QString message)
+{
+    static const QRegularExpression keyValue(
+        QStringLiteral("(?i)([\\\"']?(?:password|private_key|privatekey|client_private_key|pre_shared_key|presharedkey|psk|token|access_token|refresh_token|fcm_token|authorization|client_secret|secret|api_key|header_protection_key|warp_token|license)[\\\"']?\\s*[:=]\\s*)(?:\\\"[^\\\"]*\\\"|'[^']*'|[^\\s,;}]+)"));
+    static const QRegularExpression bearer(
+        QStringLiteral("(?i)(authorization\\s*:\\s*bearer\\s+)[A-Za-z0-9._~+/-]+=*"));
+    static const QRegularExpression urlCredentials(
+        QStringLiteral("(://[^:/@\\s]+:)[^@\\s]+@"));
+    static const QRegularExpression querySecret(
+        QStringLiteral("(?i)([?&](?:token|key|password|secret|auth|license)=)[^&\\s]+"));
+    message.replace(keyValue, QStringLiteral("\\1<redacted>"));
+    message.replace(bearer, QStringLiteral("\\1<redacted>"));
+    message.replace(urlCredentials, QStringLiteral("\\1<redacted>@"));
+    message.replace(querySecret, QStringLiteral("\\1<redacted>"));
+    return message;
+}
+
 static void appendCoreLog(const QUuid& instanceId, const QString& message, bool torService = false) {
     const QString base = torService ? StoragePaths::torServiceDirectory() : StoragePaths::instanceDirectory(instanceId);
     const QString dir = base + QStringLiteral("/logs");
     QDir().mkpath(dir);
+    QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     QFile file(dir + QStringLiteral("/core.log"));
     if (file.size() > 2 * 1024 * 1024) file.remove();
-    if (file.open(QIODevice::WriteOnly | QIODevice::Append))
-        file.write(message.endsWith('\n') ? message.toUtf8() : message.toUtf8() + '\n');
+    if (file.open(QIODevice::WriteOnly | QIODevice::Append)) {
+        const QString safeMessage = redactSensitiveLogText(message);
+        file.write(safeMessage.endsWith('\n') ? safeMessage.toUtf8() : safeMessage.toUtf8() + '\n');
+        QFile::setPermissions(file.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    }
 }
 
 void ApplicationController::onCoreProcessLog(const QUuid& instanceId, const QString& rawMessage) {
