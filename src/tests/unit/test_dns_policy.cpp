@@ -66,15 +66,30 @@ private slots:
     void mapsXrayDomainSelectorPrefixesToSingBoxRuleFields()
     {
         const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
-            R"({"servers":["1.1.1.1"],"rules":[{"domain":["full:one.example","domain:two.example","keyword:three"],"domainSuffix":["four.example"],"domainKeyword":["five"],"domainRegex":["^six\\.example$"],"server":"dns-1"}]})"));
+            R"({"servers":["1.1.1.1"],"rules":[
+                {"domain":["full:one.example"],"server":"dns-1"},
+                {"domain":["domain:two.example"],"server":"dns-1"},
+                {"domain":["keyword:three"],"server":"dns-1"},
+                {"domainSuffix":["four.example"],"server":"dns-1"},
+                {"domainKeyword":["five"],"server":"dns-1"},
+                {"domainRegex":["^six\\.example$"],"server":"dns-1"}
+            ]})"));
         QVERIFY2(result.ok, qPrintable(result.error));
         QVERIFY(result.singBoxError.isEmpty());
-        const QJsonObject rule = result.singBox.value(QStringLiteral("rules")).toArray().first().toObject();
-        QCOMPARE(rule.value(QStringLiteral("domain")).toArray().size(), 1);
-        QCOMPARE(rule.value(QStringLiteral("domain")).toArray().first().toString(), QStringLiteral("one.example"));
-        QCOMPARE(rule.value(QStringLiteral("domain_suffix")).toArray().size(), 2);
-        QCOMPARE(rule.value(QStringLiteral("domain_keyword")).toArray().size(), 2);
-        QCOMPARE(rule.value(QStringLiteral("domain_regex")).toArray().first().toString(), QStringLiteral("^six\\.example$"));
+        const QJsonArray rules = result.singBox.value(QStringLiteral("rules")).toArray();
+        QCOMPARE(rules.size(), 6);
+        QCOMPARE(rules.at(0).toObject().value(QStringLiteral("domain")).toArray().first().toString(),
+                 QStringLiteral("one.example"));
+        QCOMPARE(rules.at(1).toObject().value(QStringLiteral("domain_suffix")).toArray().first().toString(),
+                 QStringLiteral("two.example"));
+        QCOMPARE(rules.at(2).toObject().value(QStringLiteral("domain_keyword")).toArray().first().toString(),
+                 QStringLiteral("three"));
+        QCOMPARE(rules.at(3).toObject().value(QStringLiteral("domain_suffix")).toArray().first().toString(),
+                 QStringLiteral("four.example"));
+        QCOMPARE(rules.at(4).toObject().value(QStringLiteral("domain_keyword")).toArray().first().toString(),
+                 QStringLiteral("five"));
+        QCOMPARE(rules.at(5).toObject().value(QStringLiteral("domain_regex")).toArray().first().toString(),
+                 QStringLiteral("^six\\.example$"));
     }
 
     void mapsFinalResolverToXrayServerOrder()
