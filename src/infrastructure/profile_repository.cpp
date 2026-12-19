@@ -114,7 +114,7 @@ bool ProfileRepository::initializeSchema(){
     query.prepare(QStringLiteral("INSERT OR IGNORE INTO profile_schema_migrations(version,name) VALUES(8,:name)"));
     query.bindValue(QStringLiteral(":name"),QStringLiteral("latest_server_test_result_index"));
     if(!query.exec()){lastError_=query.lastError().text();return false;}
-    if(!query.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_server_test_results_latest ON server_test_results(server_id,mode,tested_at_utc DESC,rowid DESC)"))){lastError_=query.lastError().text();return false;}
+    if(!query.exec(QStringLiteral("CREATE INDEX IF NOT EXISTS idx_server_test_results_latest ON server_test_results(server_id,mode,tested_at_utc DESC)"))){lastError_=query.lastError().text();return false;}
     query.finish();
     if(!database_.commit()){lastError_=database_.lastError().text();return false;}
     transaction.committed=true;
