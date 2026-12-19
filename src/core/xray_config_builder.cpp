@@ -1,4 +1,5 @@
 #include "core/xray_config_builder.h"
+#include "domain/dns_policy.h"
 #include "core/xray_adapter.h"
 #include <QJsonArray>
 #include <QJsonObject>
@@ -372,8 +373,8 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         {QStringLiteral("sniffing"),socksInbound.value(QStringLiteral("sniffing"))},
         {QStringLiteral("settings"),httpSettings}
     };
-    QJsonParseError dnsError;const auto dnsDoc=QJsonDocument::fromJson(instance.dnsJson.toUtf8(),&dnsError);
-    if(dnsError.error!=QJsonParseError::NoError||!dnsDoc.isObject())return {false,{},QStringLiteral("Instance DNS settings must be a JSON object.")};
+    const DnsPolicyResult dnsPolicy = DnsPolicy::build(instance.dnsJson);
+    if (!dnsPolicy.ok) return {false, {}, QStringLiteral("Invalid DNS policy: %1").arg(dnsPolicy.error)};
     QJsonParseError routingError;const auto customRules=QJsonDocument::fromJson(instance.routingRulesJson.toUtf8(),&routingError);
     if(routingError.error!=QJsonParseError::NoError||!customRules.isArray())return {false,{},QStringLiteral("Instance routing rules must be a JSON array.")};
     QJsonArray routingRules;
@@ -388,7 +389,7 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         {QStringLiteral("statsOutboundUplink"),true},{QStringLiteral("statsOutboundDownlink"),true}
     }}};
     QJsonObject config{
-        {QStringLiteral("dns"),dnsDoc.object()},
+        {QStringLiteral("dns"),dnsPolicy.xray},
         {QStringLiteral("log"),QJsonObject{{QStringLiteral("loglevel"),instance.logLevel==LogLevel::Debug?QStringLiteral("debug"):instance.logLevel==LogLevel::Info?QStringLiteral("info"):instance.logLevel==LogLevel::Error?QStringLiteral("error"):QStringLiteral("warning")}}},
         {QStringLiteral("metrics"),api},
         {QStringLiteral("stats"),QJsonObject{}},
