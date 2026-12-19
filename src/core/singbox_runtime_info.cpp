@@ -116,8 +116,6 @@ SingBoxRuntimeInfo SingBoxRuntimeInfo::probe(const QString& executablePath, int 
     }
 #endif
     QProcess process;
-    process.setProgram(executable.absoluteFilePath());
-    process.setArguments({QStringLiteral("version")});
     process.setProcessChannelMode(QProcess::MergedChannels);
     process.start(executable.absoluteFilePath(), {QStringLiteral("version")});
     if (!process.waitForStarted(3000)) {
