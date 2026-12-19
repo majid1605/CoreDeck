@@ -19,6 +19,7 @@ ColumnLayout {
     property bool autoSelecting: false
     property string autoSelectingInstanceId: ""
     property string autoSelectionStatus: ""
+    property bool autoSelectionCancelling: false
     property string bridgeSourceTransport: "obfs4"
     property string bridgeSourceCategory: "Tested & Active"
     property string bridgeSourceIpVersion: "IPv4"
@@ -74,12 +75,14 @@ ColumnLayout {
         target: coreDeck
         function onAutoSelectionProgress(instanceId, completed, total, serverName) {
             view.autoSelecting = true
+            view.autoSelectionCancelling = false
             view.autoSelectingInstanceId = instanceId
             view.autoSelectionStatus = qsTr("Testing %1/%2: %3").arg(completed).arg(total).arg(serverName)
         }
         function onAutoSelectionFinished(instanceId, success, message, selectedServerId) {
             if (instanceId !== view.autoSelectingInstanceId) return
             view.autoSelecting = false
+            view.autoSelectionCancelling = false
             view.autoSelectingInstanceId = ""
             view.autoSelectionStatus = ""
             if (view.inst.id === instanceId && success) {
@@ -314,11 +317,17 @@ ColumnLayout {
                 spacing: 8
                 ActionButton {
                     text: view.autoSelecting && view.autoSelectingInstanceId === view.inst.id
-                        ? view.autoSelectionStatus : qsTr("Auto Select Best")
+                        ? (view.autoSelectionCancelling ? qsTr("Cancelling…") : qsTr("Cancel Auto Select"))
+                        : qsTr("Auto Select Best")
                     enabled: !!view.inst.id && !view.inst.running &&
-                        !(view.autoSelecting && view.autoSelectingInstanceId === view.inst.id)
-                    tooltip: qsTr("Actively test compatible servers through this Instance's selected Core, then choose the best verified tunnel.")
+                        !(view.autoSelecting && view.autoSelectingInstanceId === view.inst.id && view.autoSelectionCancelling)
+                    tooltip: qsTr("Actively test all compatible servers (up to the configured safety limit) through this Instance's selected Core, then choose the best verified tunnel. Cancel stops scheduling new probes.")
                     onClicked: {
+                        if (view.autoSelecting && view.autoSelectingInstanceId === view.inst.id) {
+                            view.autoSelectionCancelling = true
+                            coreDeck.cancelAutoSelectBestServerForInstanceFromUi(view.inst.id)
+                            return
+                        }
                         const selected = coreDeck.autoSelectBestServerForInstanceFromUi(view.inst.id)
                         if (selected) { view.serverId = selected; App.revision++ }
                     }
