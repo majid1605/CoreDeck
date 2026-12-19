@@ -652,7 +652,8 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
         s.insert(QStringLiteral("ip"),account.value(QStringLiteral("addressV4")));
         s.insert(QStringLiteral("ipv6"),account.value(QStringLiteral("addressV6")));
         s.insert(QStringLiteral("vhttp"),QStringLiteral("auto"));
-        s.insert(QStringLiteral("sni"),QStringLiteral("consumer-masque.cloudflareclient.com"));
+        // Keep the TLS SNI neutral; the MASQUE endpoint hostname is easy to fingerprint and block.
+        s.insert(QStringLiteral("sni"),QStringLiteral("www.cloudflare.com"));
         s.insert(QStringLiteral("uri"),QStringLiteral("https://cloudflareaccess.com"));
         s.insert(QStringLiteral("mtu"),1280);
     }

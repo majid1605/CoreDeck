@@ -222,6 +222,7 @@ private slots:
         QCOMPARE(status.value(QStringLiteral("addressV6")).toString(), QStringLiteral("2606:4700:110::2/128"));
         QVERIFY(!manager.accountSettings().value(QStringLiteral("privateKey")).toString().isEmpty());
         QVERIFY(!manager.accountSettings().value(QStringLiteral("publicKey")).toString().isEmpty());
+        QCOMPARE(manager.accountSettings().value(QStringLiteral("sni")).toString(), QStringLiteral("www.cloudflare.com"));
 
         QCOMPARE(api.requestCount(), 2);
         QCOMPARE(api.requestMethod(0), QByteArrayLiteral("POST"));
@@ -373,6 +374,8 @@ private slots:
         QCOMPARE(masque.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
         QVERIFY(!masque.value(QStringLiteral("private_key")).toString().isEmpty());
         QVERIFY(!masque.value(QStringLiteral("public_key")).toString().isEmpty());
+        QCOMPARE(masque.value(QStringLiteral("tls")).toObject().value(QStringLiteral("server_name")).toString(),
+                 QStringLiteral("www.cloudflare.com"));
         QCOMPARE(server.settingsJson, QStringLiteral(R"({"warpManaged":true})"));
 
         if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);

@@ -149,7 +149,7 @@ QJsonObject WarpManager::accountSettings() const
         {QStringLiteral("privateKey"), jsonString(account_, QStringLiteral("privateKey"))},
         {QStringLiteral("publicKey"), jsonString(account_, QStringLiteral("endpointPublicKey"))},
         {QStringLiteral("vhttp"), QStringLiteral("auto")},
-        {QStringLiteral("sni"), QStringLiteral("consumer-masque.cloudflareclient.com")},
+        {QStringLiteral("sni"), QStringLiteral("www.cloudflare.com")},
         {QStringLiteral("uri"), QStringLiteral("https://cloudflareaccess.com")},
         {QStringLiteral("mtu"), 1280}
     };
