@@ -1,0 +1,110 @@
+#include "domain/dns_policy.h"
+
+#include <QtTest>
+
+using namespace coredeck;
+
+class DnsPolicyTests final : public QObject {
+    Q_OBJECT
+
+private slots:
+    void convertsLegacyDnsServerListsForBothCores()
+    {
+        const DnsPolicyResult result = DnsPolicy::build(
+            QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})"));
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const QJsonArray singServers = result.singBox.value(QStringLiteral("servers")).toArray();
+        QCOMPARE(singServers.size(), 2);
+        QCOMPARE(singServers.at(0).toObject().value(QStringLiteral("type")).toString(), QStringLiteral("udp"));
+        QCOMPARE(singServers.at(0).toObject().value(QStringLiteral("server")).toString(), QStringLiteral("1.1.1.1"));
+        QCOMPARE(result.singBox.value(QStringLiteral("final")).toString(), QStringLiteral("dns-1"));
+        const QJsonArray xrayServers = result.xray.value(QStringLiteral("servers")).toArray();
+        QCOMPARE(xrayServers.size(), 2);
+        QCOMPARE(xrayServers.at(1).toObject().value(QStringLiteral("address")).toString(), QStringLiteral("8.8.8.8"));
+        QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("UseIPv4"));
+    }
+
+    void buildsStructuredUdpAndHttpsPolicy()
+    {
+        const QString json = QStringLiteral(R"({
+            "strategy":"prefer_ipv6",
+            "final":"secure",
+            "disableCache":true,
+            "independentCache":true,
+            "servers":[
+                {"tag":"plain","address":"udp://1.1.1.1:53","detour":"direct"},
+                {"tag":"secure","address":"https://dns.google/dns-query","detour":"direct","domains":["full:example.com"]}
+            ],
+            "rules":[
+                {"domainSuffix":["example.org"],"server":"plain"},
+                {"domainKeyword":["internal"],"server":"secure"}
+            ]
+        })");
+        const DnsPolicyResult result = DnsPolicy::build(json);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QCOMPARE(result.singBox.value(QStringLiteral("strategy")).toString(), QStringLiteral("prefer_ipv6"));
+        QCOMPARE(result.singBox.value(QStringLiteral("final")).toString(), QStringLiteral("secure"));
+        QVERIFY(result.singBox.value(QStringLiteral("disable_cache")).toBool());
+        QVERIFY(result.singBox.value(QStringLiteral("independent_cache")).toBool());
+        const QJsonArray servers = result.singBox.value(QStringLiteral("servers")).toArray();
+        QCOMPARE(servers.size(), 2);
+        QCOMPARE(servers.at(1).toObject().value(QStringLiteral("type")).toString(), QStringLiteral("https"));
+        QCOMPARE(servers.at(1).toObject().value(QStringLiteral("path")).toString(), QStringLiteral("/dns-query"));
+        QCOMPARE(servers.at(1).toObject().value(QStringLiteral("tls")).toObject()
+                     .value(QStringLiteral("enabled")).toBool(), true);
+        const QJsonArray rules = result.singBox.value(QStringLiteral("rules")).toArray();
+        QCOMPARE(rules.size(), 2);
+        QCOMPARE(rules.at(0).toObject().value(QStringLiteral("domain_suffix")).toArray().first().toString(),
+                 QStringLiteral("example.org"));
+        QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("UseIPv6"));
+        QCOMPARE(result.xray.value(QStringLiteral("servers")).toArray().at(1).toObject()
+                     .value(QStringLiteral("address")).toString(),
+                 QStringLiteral("https://dns.google/dns-query"));
+    }
+
+    void rejectsUnknownFinalAndDuplicateTags()
+    {
+        auto result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"one","address":"1.1.1.1"}],"final":"missing"})"));
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("unknown server tag")));
+
+        result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"same","address":"1.1.1.1"},{"tag":"same","address":"8.8.8.8"}]})"));
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("unique")));
+    }
+
+    void rejectsInvalidAddressesAndResolverRules()
+    {
+        auto result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"bad","address":"udp://not a host:53"}]})"));
+        QVERIFY(!result.ok);
+
+        result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"one","address":"1.1.1.1"}],"rules":[{"domainSuffix":["example.com"],"server":"missing"}]})"));
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("unknown server tag")));
+
+        result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"one","address":"1.1.1.1"}],"rules":[{"ipCidr":["10.0.0.0/8"],"server":"one"}]})"));
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("IP-CIDR")));
+    }
+
+    void rejectsUnsupportedCoreSpecificSemanticsInsteadOfDroppingThem()
+    {
+        auto result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"one","address":"https://dns.google/dns-query","detour":"proxy"}]})"));
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("detour")));
+
+        result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"one","address":"tls://1.1.1.1:853"}]})"));
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("sing-box only")));
+    }
+};
+
+QTEST_APPLESS_MAIN(DnsPolicyTests)
+#include "test_dns_policy.moc"
