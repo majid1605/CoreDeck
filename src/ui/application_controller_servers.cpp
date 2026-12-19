@@ -190,10 +190,9 @@ int ApplicationController::importWireGuardConfigFromUi(const QString& profileId,
     }
 
     QList<Server> toSave;
-    int nextOrder = existing.size();
     for (Server& server : parsed.servers) {
         server.profileId = id;
-        server.sortOrder = nextOrder++;
+        server.sortOrder = existing.size() + toSave.size();
         const QString fingerprint = server.protocol + QLatin1Char('|') + server.address + QLatin1Char('|') +
             QString::number(server.port) + QLatin1Char('|') + server.settingsJson;
         if (fingerprints.contains(fingerprint)) continue;
