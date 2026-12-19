@@ -60,7 +60,7 @@ bool applySingBoxTlsFragment(QJsonObject* outbound, const QJsonObject& options, 
 }
 QJsonObject transportSettings(const QJsonObject& s) {
     const QString transport=stringValue(s,QStringLiteral("transport"),
-        stringValue(s,QStringLiteral("net"),QStringLiteral("tcp"))).toLower();
+        stringValue(s,QStringLiteral("net"),stringValue(s,QStringLiteral("type"),QStringLiteral("tcp")))).toLower();
     QJsonObject result;
     if(transport==QStringLiteral("ws")) {
         QJsonObject headers;
@@ -232,7 +232,7 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
                     {QStringLiteral("server"),server.address},
                     {QStringLiteral("server_port"),static_cast<int>(server.port)}};
     if(protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")) {
-        const QString transport=stringValue(s,QStringLiteral("transport"),stringValue(s,QStringLiteral("net"),QStringLiteral("tcp"))).toLower();
+        const QString transport=stringValue(s,QStringLiteral("transport"),stringValue(s,QStringLiteral("net"),stringValue(s,QStringLiteral("type"),QStringLiteral("tcp")))).toLower();
         if(transport==QStringLiteral("xhttp") &&
            !QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
             *error=QStringLiteral("XHTTP requires the verified sing-box-lx runtime. Install it and select it in Core Manager.");return {};
