@@ -95,7 +95,7 @@ private slots:
 
     void mapsFinalResolverToXrayServerOrder()
     {
-        const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
+        const DnsPolicyResult result = DnsPolicy::build(QString::fromUtf8(
             R"({"final":"secondary","servers":[{"tag":"primary","address":"1.1.1.1"},{"tag":"secondary","address":"8.8.8.8"}]})"));
         QVERIFY2(result.ok, qPrintable(result.error));
         QVERIFY(result.xrayError.isEmpty());
