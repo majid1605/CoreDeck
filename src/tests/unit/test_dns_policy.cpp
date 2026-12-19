@@ -95,6 +95,19 @@ private slots:
                     .contains(QStringLiteral("ip_cidr")));
     }
 
+    void preservesXrayOnlyServerOptionsAndRejectsLossySingBoxConversion()
+    {
+        const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"address":"223.5.5.5","port":53,"tag":"dns-upstream","expectIPs":["geoip:private"],"clientIp":"192.0.2.1"}]})"));
+        QVERIFY(result.ok);
+        const QJsonObject xrayServer = result.xray.value(QStringLiteral("servers")).toArray().first().toObject();
+        QCOMPARE(xrayServer.value(QStringLiteral("tag")).toString(), QStringLiteral("dns-upstream"));
+        QCOMPARE(xrayServer.value(QStringLiteral("expectIPs")).toArray().first().toString(),
+                 QStringLiteral("geoip:private"));
+        QCOMPARE(xrayServer.value(QStringLiteral("clientIp")).toString(), QStringLiteral("192.0.2.1"));
+        QVERIFY(result.singBoxError.contains(QStringLiteral("expectIPs")));
+    }
+
     void preservesLegacyXrayHostsGeositeAndAsIsStrategy()
     {
         const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
