@@ -424,7 +424,7 @@ private:
     [[nodiscard]] QList<Instance> allManagedInstances() const;
     bool saveManagedInstance(const Instance& instance);
     bool migrateLegacyTorInstances();
-    void stopDependentInstances(const QUuid& upstreamInstanceId);
+    bool stopDependentInstances(const QUuid& upstreamInstanceId);
     void advanceTorSmartConnect(const QUuid& instanceId);
     void armTorSmartConnectAttempt(const QUuid& instanceId);
     void verifyTorSocksRoute(const QUuid& instanceId);
@@ -443,7 +443,7 @@ private:
     bool validateInstanceConfig(const Instance& instance, QString* error) const;
     void applyInstanceProfile(const QUuid& instanceId, const QString& profileId);
     void startInstanceCore(const QUuid& instanceId);
-    void stopInstanceCore(const QUuid& instanceId, bool stopDependents = true);
+    bool stopInstanceCore(const QUuid& instanceId, bool stopDependents = true);
 
     // Profile/Server/Subscription operations
     QString generateUniqueProfileName(const QString& baseName) const;
