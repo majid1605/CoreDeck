@@ -56,7 +56,8 @@
 - [x] Network fingerprint از نام Interface و آدرس‌های فعال Hash می‌شود؛ آدرس خام ذخیره نمی‌شود. تغییر شبکه هنگام Probe باعث عدم اعمال نتیجه می‌شود.
 - [x] Last-known-good به تفکیک Profile و Network fingerprint ذخیره و در Probe بعدی در ابتدای صف قرار می‌گیرد.
 - [ ] Probe مستقل DNS، TCP، TLS و QUIC/UDP با طبقه‌بندی خطاها هنوز کامل نیست.
-- [ ] Throughput فعال، packet loss واقعی، fallback خودکار پس از قطع اتصال و reconnect policy هنوز کامل نیست؛ Auto Select فعلی دستی و کاربرمحور است.
+- [x] Auto Select پس از دو دور Tunnel probe، برای سه گزینهٔ برتر آزمون Throughput محدود اجرا می‌کند و نتیجه را در امتیاز نهایی وارد می‌کند.
+- [ ] packet loss واقعی، fallback خودکار پس از قطع اتصال و reconnect policy هنوز کامل نیست؛ Auto Select همچنان با درخواست کاربر آغاز می‌شود.
 - [ ] Network fingerprint بر پایهٔ Interface/IP است و ممکن است با تغییر DHCP یا IPv6 privacy address عوض شود؛ تطبیق پایدار SSID/Gateway برای همهٔ OSها هنوز وجود ندارد.
 
 ### Tor and chains
@@ -69,12 +70,22 @@
 - [ ] Bootstrap، هر Pluggable Transport نصب‌شده، Exit IP، New Identity و Chain باید روی شبکهٔ واقعی کاربر تأیید شوند؛ این کار از راه دور بدون شبکهٔ هدف قابل اثبات نیست.
 - [x] گزارش مستقل TCP/Real/Speed هر Hop در کنار نتیجهٔ کل Chain در `ChainDialog.qml` نمایش داده می‌شود.
 
+## DNS policy
+
+- [~] Structured DNS policy and per-core translation implemented in `src/domain/dns_policy.*`.
+- [x] DNS policy is validated before Instance/Profile persistence and again by the selected config builder.
+- [x] Sing-box hostname endpoints require a direct literal-IP bootstrap resolver; missing references and cycles are rejected.
+- [x] Xray-only legacy fields are preserved for Xray and explicitly rejected by sing-box where they cannot be translated.
+- [x] Instance UI includes a bootstrap-aware DoH preset; Profile defaults use the same schema.
+- [ ] Run the written DNS policy unit tests and validate generated configs with the installed Xray/sing-box executables after maintainer approval.
+- [ ] Verify DNS traffic path and OS-level leak behavior on the target network.
+
 ## Remaining implementation order
 
-1. [ ] تکمیل P1-06: DNS/TLS/UDP probes، throughput/loss، fallback و recovery.
+1. [ ] تکمیل P1-06: DNS/TLS/UDP probes، packet-loss، fallback و recovery؛ Throughput محدود Auto Select اضافه شده است.
 2. [ ] تکمیل P1-05: پذیرش زندهٔ AWG 2.0/3.x با سرورهای واقعی و گسترش ماتریس فیلدهای vendor در صورت نیاز.
 3. [ ] تکمیل P1-07/P1-08: پذیرش واقعی Tor/Chain روی شبکه هدف؛ نمایش per-hop در UI پیاده‌سازی شده است.
-4. [ ] تکمیل P2: DNS policy، leak diagnostics، Kill Switch و Linux Global TUN.
+4. [~] P2-01: DNS Policy ساختاری، ترجمهٔ Xray/sing-box، Bootstrap و validation اضافه شد؛ تست Native Core و Leak Diagnostics باقی است. سپس P2-02 تا P2-05: leak diagnostics، Kill Switch و Linux Global TUN.
 5. [ ] تکمیل تست‌های integration در محیط واقعی؛ تست‌ها نوشته شده‌اند اما اجرا نشده‌اند.
 
 ## Research references
