@@ -314,6 +314,11 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
             continue;
         const auto dependencies = collectServerInstanceDependencies(
             serversByProfile.value(candidate.profileId), candidate);
+        if (!dependencies.error.isEmpty()) {
+            emit operationCompleted(false, QStringLiteral("Cannot safely remove this Instance because another Instance has an unresolved dependency graph: %1")
+                .arg(dependencies.error));
+            return;
+        }
         if (dependencies.instanceIds.contains(instanceId) && !dependentNames.contains(candidate.name))
             dependentNames.append(candidate.name);
     }
