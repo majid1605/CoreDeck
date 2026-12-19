@@ -73,6 +73,10 @@ AmneziaWG 和 XHTTP 的生成同样依赖 sing-box-lx。目前这是 sing-box �
 - 不得向官方 sing-box 或缺少所需 Build Tag 的二进制显示 Fork 专属选项。
 
 
+
+
+支持导入 WireGuard/AmneziaWG `.conf` 文件，可包含多个 Peer，并要求明确选择 Standard WireGuard、AWG 2.0 或 AWG 3.x。保存前会检查密钥、CIDR、Endpoint 和不兼容字段。文件中的 DNS 会作为警告显示，需要在 Profile 网络设置中配置。
+
 **AmneziaWG 版本：** AWG 配置必须明确选择 `2.0` 或 `3.x`。当前运行时不支持 AWG 1.x；3.x 专属字段不能用于 2.0 配置。sing-box-lx 目前是全局选择，尚不是每个 Instance 独立选择。
 
 **智能线路选择：** Auto Select 会通过该 Instance 选择的 Core 和真实 Tunnel 主动测试兼容服务器，再次测试排名前五的候选项，并根据延迟、近期成功历史和抖动评分。最近一次成功线路按 Profile 和网络 Fingerprint 保存。独立 DNS/TLS/UDP 探测、自动吞吐量测量，以及运行中隧道断开后的自动恢复仍未完成。
