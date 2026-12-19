@@ -72,9 +72,9 @@ ConfigValidationResult SingBoxAdapter::validateConfig(const QByteArray& json) co
 }
 
 QString SingBoxAdapter::findExecutable(const QString& applicationDirectory) const {
-    const QString lxOverride = QProcessEnvironment::systemEnvironment().value(QStringLiteral("COREDECK_SINGBOX_LX_PATH")).trimmed();
-    if (!lxOverride.isEmpty() && QFileInfo(lxOverride).isFile()) return QFileInfo(lxOverride).absoluteFilePath();
     if (QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+        const QString lxOverride = QProcessEnvironment::systemEnvironment().value(QStringLiteral("COREDECK_SINGBOX_LX_PATH")).trimmed();
+        if (!lxOverride.isEmpty() && QFileInfo(lxOverride).isFile()) return QFileInfo(lxOverride).absoluteFilePath();
         const QString configuredLx = QSettings().value(QStringLiteral("cores/singBoxLxPath")).toString().trimmed();
         if (!configuredLx.isEmpty() && QFileInfo(configuredLx).isFile())
             return QFileInfo(configuredLx).absoluteFilePath();
