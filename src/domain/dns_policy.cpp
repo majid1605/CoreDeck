@@ -411,6 +411,12 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         }
     }
 
+    const auto stripSelectorPrefix = [](const QStringList& values, const QString& prefix) {
+        QStringList normalized;
+        for (const QString& value : values)
+            normalized.append(value.startsWith(prefix) ? value.mid(prefix.size()) : value);
+        return normalized;
+    };
     QJsonArray singRules;
     const auto appendSingRule = [&singRules](const QStringList& values, const QString& field, const QString& tag) {
         if (values.isEmpty()) return;
@@ -440,10 +446,14 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
             if (domain.startsWith(QStringLiteral("geosite:")))
                 result.singBoxError = QStringLiteral("Xray geosite DNS selectors require a matching sing-box rule-set and cannot be translated implicitly.");
         }
-        appendSingRule(rule.domain, QStringLiteral("domain"), rule.server);
-        appendSingRule(rule.domainSuffix, QStringLiteral("domain_suffix"), rule.server);
-        appendSingRule(rule.domainKeyword, QStringLiteral("domain_keyword"), rule.server);
-        appendSingRule(rule.domainRegex, QStringLiteral("domain_regex"), rule.server);
+        appendSingRule(stripSelectorPrefix(rule.domain, QStringLiteral("full:")),
+                       QStringLiteral("domain"), rule.server);
+        appendSingRule(stripSelectorPrefix(rule.domainSuffix, QStringLiteral("domain:")),
+                       QStringLiteral("domain_suffix"), rule.server);
+        appendSingRule(stripSelectorPrefix(rule.domainKeyword, QStringLiteral("keyword:")),
+                       QStringLiteral("domain_keyword"), rule.server);
+        appendSingRule(stripSelectorPrefix(rule.domainRegex, QStringLiteral("regexp:")),
+                       QStringLiteral("domain_regex"), rule.server);
         appendSingRule(rule.ipCidr, QStringLiteral("ip_cidr"), rule.server);
     }
 
