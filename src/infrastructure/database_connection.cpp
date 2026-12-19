@@ -29,6 +29,14 @@ DatabaseConnection::DatabaseConnection(const QString& databasePath)
  for (const auto& pragma : pragmas) {
   if (!query.exec(pragma)) { lastError_ = query.lastError().text(); database_.close(); return; }
  }
+ for (const QString& path : {databasePath, databasePath + QStringLiteral("-wal"), databasePath + QStringLiteral("-shm")}) {
+  if (QFileInfo::exists(path) &&
+      !QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+   lastError_ = QStringLiteral("Cannot secure SQLite journal permissions: %1").arg(path);
+   database_.close();
+   return;
+  }
+ }
 }
 DatabaseConnection::~DatabaseConnection() {
  if (database_.isValid()) database_.close();
