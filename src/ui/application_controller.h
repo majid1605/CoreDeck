@@ -328,6 +328,7 @@ public:
     void installCore(int coreType); // 0=Xray, 1=SingBox
     QVariantMap getCoreStatus() const;
     Q_INVOKABLE void installCoreFromUi(int coreType); // 0=Xray, 1=SingBox
+    Q_INVOKABLE void setSingBoxLxEnabledFromUi(bool enabled);
     Q_INVOKABLE QVariantMap getCoreStatusFromUi() const;
     bool saveTorCoreSettingsFromUi(int socksPort, int httpPort, bool autoStart, const QString& optionsJson);
     bool saveTorRuntimeOptionsFromUi(const QString& optionsJson);
