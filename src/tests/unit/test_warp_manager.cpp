@@ -114,7 +114,7 @@ private slots:
         WarpManager manager(directory.path(), baseUrl);
         QSignalSpy finished(&manager, &WarpManager::operationFinished);
 
-        manager.registerDevice();
+        manager.registerDevice(true);
         QTRY_COMPARE(finished.count(), 1);
         QVERIFY2(finished.takeFirst().at(0).toBool(), qPrintable(manager.lastError()));
         QVERIFY(manager.isRegistered());
@@ -171,7 +171,7 @@ private slots:
         const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
         WarpManager manager(directory.path(), baseUrl);
         QSignalSpy finished(&manager, &WarpManager::operationFinished);
-        manager.registerDevice();
+        manager.registerDevice(true);
         QTRY_COMPARE(finished.count(), 1);
         QVERIFY(finished.takeFirst().at(0).at(0).toBool());
 
@@ -226,7 +226,7 @@ private slots:
         WarpManager manager(directory.path(), baseUrl);
         QSignalSpy finished(&manager, &WarpManager::operationFinished);
 
-        manager.registerDevice();
+        manager.registerDevice(true);
         QTRY_COMPARE(finished.count(), 1);
         QVERIFY(finished.takeFirst().at(0).at(0).toBool());
 
