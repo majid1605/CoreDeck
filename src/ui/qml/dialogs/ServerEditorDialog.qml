@@ -22,6 +22,7 @@ Popup {
     readonly property var instanceTargetModel: [{ id: "", label: "External SOCKS endpoint" }].concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort }))).concat(App.torServiceData.enabled ? [{ id: App.torServiceData.id, label: "Tor Service · 127.0.0.1:" + App.torServiceData.socksPort }] : [])
     readonly property bool isNew: serverId === ""
     readonly property bool warpManaged: !!values.warpManaged
+    readonly property bool singBoxLxVerified: coreDeck.getCoreStatusFromUi().singBoxLxVerified === true
     readonly property var protocols: coreDeck.supportedServerProtocolsFromUi().concat(["chain"])
     function openNew(profId) {
         profileId = profId; serverId = ""; values = {}; data_ = { protocol: "vless", settings: {} }
@@ -29,25 +30,35 @@ Popup {
         open()
     }
 
-    readonly property var stream: [
-        ["type","Transport (tcp/ws/grpc/httpupgrade/xhttp)"],["security","Security (none/tls/reality)"],
-        ["sni","SNI"],["host","Host header"],["path","Path"],["serviceName","gRPC service name"],
-        ["alpn","ALPN"],["fp","Fingerprint"],["pbk","REALITY public key"],["sid","REALITY short ID"],
-        ["realityKeyShare","REALITY key share (hybrid/classical, sing-box-lx)"],
-        ["xhttpMode","XHTTP mode (auto/packet-up/stream-up/stream-one)"],
-        ["xhttpHost","XHTTP Host"],["xhttpHeaders","XHTTP headers (JSON object)"],["xmux","XHTTP connection pool (JSON object)"],
-        ["sessionPlacement","XHTTP session placement"],["sessionKey","XHTTP session key"],
-        ["seqPlacement","XHTTP sequence placement"],["seqKey","XHTTP sequence key"],
-        ["sessionTable","XHTTP session alphabet"],["sessionLength","XHTTP session length/range"],
-        ["uplinkDataPlacement","XHTTP upload placement"],["uplinkDataKey","XHTTP upload key"],
-        ["uplinkChunkSize","XHTTP upload chunk size/range"],["uplinkHttpMethod","XHTTP upload HTTP method"],
-        ["xPaddingBytes","XHTTP padding bytes/range"],["xPaddingObfsMode","XHTTP configurable padding (true/false)"],
-        ["xPaddingPlacement","XHTTP padding placement"],["xPaddingKey","XHTTP padding key"],
-        ["xPaddingHeader","XHTTP padding header"],["xPaddingMethod","XHTTP padding method (repeat-x/tokenish)"],
-        ["noGrpcHeader","XHTTP omit gRPC content type (true/false)"],
-        ["scMaxEachPostBytes","XHTTP split upload threshold/range"],["scMinPostsIntervalMs","XHTTP upload interval/range"],
-        ["allowInsecure","Allow insecure (0/1)"]
-    ]
+    readonly property var stream: {
+        const fields = [
+            ["type", singBoxLxVerified ? "Transport (tcp/ws/grpc/httpupgrade/xhttp)" : "Transport (tcp/ws/grpc/httpupgrade)"],
+            ["security","Security (none/tls/reality)"],["sni","SNI"],["host","Host header"],["path","Path"],
+            ["serviceName","gRPC service name"],["alpn","ALPN"],["fp","Fingerprint"],["pbk","REALITY public key"],
+            ["sid","REALITY short ID"],["realityKeyShare","REALITY key share (hybrid/classical, sing-box-lx)"],
+            ["xhttpMode","XHTTP mode (auto/packet-up/stream-up/stream-one)"],
+            ["xhttpHost","XHTTP Host"],["xhttpHeaders","XHTTP headers (JSON object)"],["xmux","XHTTP connection pool (JSON object)"],
+            ["sessionPlacement","XHTTP session placement"],["sessionKey","XHTTP session key"],
+            ["seqPlacement","XHTTP sequence placement"],["seqKey","XHTTP sequence key"],
+            ["sessionTable","XHTTP session alphabet"],["sessionLength","XHTTP session length/range"],
+            ["uplinkDataPlacement","XHTTP upload placement"],["uplinkDataKey","XHTTP upload key"],
+            ["uplinkChunkSize","XHTTP upload chunk size/range"],["uplinkHttpMethod","XHTTP upload HTTP method"],
+            ["xPaddingBytes","XHTTP padding bytes/range"],["xPaddingObfsMode","XHTTP configurable padding (true/false)"],
+            ["xPaddingPlacement","XHTTP padding placement"],["xPaddingKey","XHTTP padding key"],
+            ["xPaddingHeader","XHTTP padding header"],["xPaddingMethod","XHTTP padding method (repeat-x/tokenish)"],
+            ["noGrpcHeader","XHTTP omit gRPC content type (true/false)"],
+            ["scMaxEachPostBytes","XHTTP split upload threshold/range"],["scMinPostsIntervalMs","XHTTP upload interval/range"],
+            ["allowInsecure","Allow insecure (0/1)"]
+        ]
+        if (!singBoxLxVerified) {
+            const forkOnly = ["realityKeyShare","xhttpMode","xhttpHost","xhttpHeaders","xmux","sessionPlacement","sessionKey",
+                "seqPlacement","seqKey","sessionTable","sessionLength","uplinkDataPlacement","uplinkDataKey","uplinkChunkSize",
+                "uplinkHttpMethod","xPaddingBytes","xPaddingObfsMode","xPaddingPlacement","xPaddingKey","xPaddingHeader",
+                "xPaddingMethod","noGrpcHeader","scMaxEachPostBytes","scMinPostsIntervalMs"]
+            return fields.filter(field => !forkOnly.includes(field[0]))
+        }
+        return fields
+    }
     readonly property var schema: ({
         vless: [["uuid","UUID"],["flow","Flow"],["encryption","Encryption"]].concat(stream),
         vmess: [["uuid","UUID"],["alterId","Alter ID"],["security","Cipher"]].concat(stream.filter(f => f[0] !== "security")).concat([["tls","TLS (tls / empty)"]]),
@@ -75,7 +86,7 @@ Popup {
             ["rejectAfterTime","AWG 3.x reject after time (seconds/range)"],["keepaliveTimeout","AWG 3.x keepalive timeout (seconds/range)"],
             ["maxHandshakeAttempts","AWG 3.x max handshake attempts (number/range)"],
             ["randomTrailers","AWG 3.1 random trailers (true/false)"],["disableCookies","AWG 3.1 disable cookies (true/false)"]
-        ],
+        ].filter(field => dlg.singBoxLxVerified || !["jc","jmin","jmax","s1","s2","s3","s4","h1","h2","h3","h4","i1","i2","i3","i4","i5","id","ip","ib","headerProtectionKey","contentPaddingAddition","rekeyAfterTime","rekeyTimeout","rejectAfterTime","keepaliveTimeout","maxHandshakeAttempts","randomTrailers","disableCookies"].includes(field[0])),
         masque: [
             ["privateKey","WARP P-256 private key (Base64 SEC1 DER)"],["publicKey","WARP P-256 endpoint key (Base64 PKIX DER)"],
             ["ip","Assigned IPv4/prefix"],["ipv6","Assigned IPv6/prefix"],["vhttp","MASQUE transport (auto/h3/h2)"],
