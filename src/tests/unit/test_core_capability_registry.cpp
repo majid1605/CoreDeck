@@ -59,10 +59,21 @@ private slots:
     {
         QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::Xray, QStringLiteral("vision")));
         QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("tun")));
-        QVERIFY(CoreCapabilityRegistry::supportsProtocol(CoreType::SingBox, QStringLiteral("masque")));
-        QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("masque")));
-        QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("amneziawg")));
-        QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("reality-hybrid-keyshare")));
+        // Generic sing-box must not advertise fork-only transports.
+        QVERIFY(!CoreCapabilityRegistry::supportsProtocol(CoreType::SingBox, QStringLiteral("masque")));
+        QVERIFY(!CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("masque")));
+        QVERIFY(!CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("amneziawg")));
+        QVERIFY(!CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("reality-hybrid-keyshare")));
+
+        const auto upstream = CoreCapabilityRegistry::forSingBoxRuntime(false);
+        const auto lx = CoreCapabilityRegistry::forSingBoxRuntime(true);
+        QCOMPARE(upstream.id, QStringLiteral("sing-box"));
+        QCOMPARE(lx.id, QStringLiteral("sing-box-lx"));
+        QVERIFY(!upstream.protocols.contains(QStringLiteral("masque")));
+        QVERIFY(lx.protocols.contains(QStringLiteral("masque")));
+        QVERIFY(lx.transports.contains(QStringLiteral("xhttp")));
+        QVERIFY(lx.features.contains(QStringLiteral("amneziawg")));
+        QVERIFY(lx.features.contains(QStringLiteral("reality-hybrid-keyshare")));
         QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::Tor, QStringLiteral("bridge-scanning")));
         QVERIFY(!CoreCapabilityRegistry::supportsFeature(CoreType::Xray, QStringLiteral("bridge-scanning")));
     }
