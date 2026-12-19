@@ -579,8 +579,21 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
             }
             if(!keepAlive.isEmpty()) out.insert(QStringLiteral("keep_alive_period"),keepAlive);
         }
-        if(s.contains(QStringLiteral("udpFragment")))
-            out.insert(QStringLiteral("udp_fragment"),s.value(QStringLiteral("udpFragment")).toBool(true));
+        if(s.contains(QStringLiteral("udpFragment"))) {
+            const QJsonValue fragmentValue=s.value(QStringLiteral("udpFragment"));
+            bool fragmentAllowed=true;
+            if(fragmentValue.isBool()) fragmentAllowed=fragmentValue.toBool();
+            else if(fragmentValue.isString()) {
+                const QString text=fragmentValue.toString().trimmed().toLower();
+                if(text==QStringLiteral("false") || text==QStringLiteral("0")) fragmentAllowed=false;
+                else if(text!=QStringLiteral("true") && text!=QStringLiteral("1")) {
+                    *error=QStringLiteral("MASQUE udpFragment must be true or false.");return {};
+                }
+            } else {
+                *error=QStringLiteral("MASQUE udpFragment must be true or false.");return {};
+            }
+            out.insert(QStringLiteral("udp_fragment"),fragmentAllowed);
+        }
     } else if(protocol==QStringLiteral("vless")) {
         const QString uuid=stringValue(s,QStringLiteral("uuid"),stringValue(s,QStringLiteral("user")));
         if(QUuid::fromString(uuid).isNull()){*error=QStringLiteral("VLESS requires a valid UUID.");return {};}
