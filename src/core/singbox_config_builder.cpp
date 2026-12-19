@@ -1,4 +1,5 @@
 #include "core/singbox_config_builder.h"
+#include "domain/dns_policy.h"
 #include "infrastructure/storage_paths.h"
 #include "runtime/warp_manager.h"
 #include "core/singbox_adapter.h"
@@ -1093,10 +1094,13 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
             {QStringLiteral("secret"),apiSecret}
         }}}}
     };
+    const DnsPolicyResult dnsPolicy = DnsPolicy::build(instance.dnsJson);
+    if (!dnsPolicy.ok) return {false, {}, QStringLiteral("Invalid DNS policy: %1").arg(dnsPolicy.error)};
+    config.insert(QStringLiteral("dns"), dnsPolicy.singBox);
     if(tun){
-        config.insert(QStringLiteral("dns"),QJsonObject{{QStringLiteral("servers"),QJsonArray{QJsonObject{{QStringLiteral("type"),QStringLiteral("local")},{QStringLiteral("tag"),QStringLiteral("local")}}}}});
         QJsonObject route=config.value(QStringLiteral("route")).toObject();
-        route.insert(QStringLiteral("default_domain_resolver"),QStringLiteral("local"));
+        route.insert(QStringLiteral("default_domain_resolver"),
+                     dnsPolicy.singBox.value(QStringLiteral("final")).toString());
         config.insert(QStringLiteral("route"),route);
     }
     if(isWireGuard)config.insert(QStringLiteral("endpoints"),endpoints);
