@@ -59,6 +59,10 @@ private slots:
     {
         QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::Xray, QStringLiteral("vision")));
         QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("tun")));
+        QVERIFY(CoreCapabilityRegistry::supportsProtocol(CoreType::SingBox, QStringLiteral("masque")));
+        QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("masque")));
+        QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("amneziawg")));
+        QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::SingBox, QStringLiteral("reality-hybrid-keyshare")));
         QVERIFY(CoreCapabilityRegistry::supportsFeature(CoreType::Tor, QStringLiteral("bridge-scanning")));
         QVERIFY(!CoreCapabilityRegistry::supportsFeature(CoreType::Xray, QStringLiteral("bridge-scanning")));
     }
