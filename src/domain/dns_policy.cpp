@@ -23,6 +23,7 @@ struct Server {
     QString detour;
     QString addressResolver;
     QStringList domains;
+    QJsonObject sourceObject;
     bool insecure{false};
     bool skipFallback{false};
     bool explicitTag{false};
@@ -257,6 +258,7 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
             if (!parseAddress(item.toString(), &server, &result.error)) return result;
         } else if (item.isObject()) {
             const QJsonObject object = item.toObject();
+            server.sourceObject = object;
             server.tag = object.value(QStringLiteral("tag")).toString().trimmed();
             server.explicitTag = !server.tag.isEmpty();
             if (server.tag.isEmpty()) server.tag = QStringLiteral("dns-%1").arg(index + 1);
@@ -369,7 +371,19 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
 
     QJsonArray singServers;
     QJsonArray xrayServers;
+    static const QSet<QString> supportedSourceFields{
+        QStringLiteral("tag"), QStringLiteral("address"), QStringLiteral("port"),
+        QStringLiteral("domains"), QStringLiteral("detour"), QStringLiteral("addressResolver"),
+        QStringLiteral("insecure"), QStringLiteral("skipFallback")
+    };
     for (const Server& server : servers) {
+        for (auto it = server.sourceObject.begin(); it != server.sourceObject.end(); ++it) {
+            if (!supportedSourceFields.contains(it.key())) {
+                result.singBoxError = QStringLiteral("Imported Xray DNS server field '%1' has no equivalent in the sing-box policy.")
+                    .arg(it.key());
+                break;
+            }
+        }
         QJsonObject singServer{{QStringLiteral("type"), server.type},
                                {QStringLiteral("tag"), server.tag}};
         if (!server.host.isEmpty()) singServer.insert(QStringLiteral("server"), server.host);
@@ -385,7 +399,10 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         singServers.append(singServer);
 
         if (!result.xrayError.isEmpty()) continue;
-        QJsonObject xrayServer;
+        QJsonObject xrayServer = server.sourceObject;
+        xrayServer.remove(QStringLiteral("detour"));
+        xrayServer.remove(QStringLiteral("addressResolver"));
+        xrayServer.remove(QStringLiteral("insecure"));
         if (!server.addressResolver.isEmpty()) {
             result.xrayError = QStringLiteral("DNS addressResolver is sing-box-specific; this policy requires sing-box.");
         } else if (server.detour == QStringLiteral("proxy")) {
