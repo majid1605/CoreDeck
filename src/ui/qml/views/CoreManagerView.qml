@@ -67,8 +67,8 @@ ColumnLayout {
                 { name: "sing-box", type: 1, ok: view.status.singBoxInstalled, path: view.status.singBoxPath,
                   version: view.status.singBoxVersion || "Unknown",
                   releaseUrl: "https://github.com/SagerNet/sing-box/releases/latest" },
-                { name: "sing-box-lx", type: 4, ok: view.status.singBoxLxInstalled, path: view.status.singBoxLxPath,
-                  version: view.status.singBoxLxVersion || "Unknown",
+                { name: "sing-box-lx", type: 4, ok: view.status.singBoxLxInstalled, verified: view.status.singBoxLxVerified, path: view.status.singBoxLxPath,
+                  version: view.status.singBoxLxVerified ? (view.status.singBoxLxVerifiedVersion || view.status.singBoxLxVersion || "Unknown") : "Unverified",
                   releaseUrl: "https://github.com/Leadaxe/sing-box-lx/releases/latest" },
                 { name: "Concord", type: 3, ok: view.status.concordInstalled, path: view.status.concordPath,
                   version: "Manual install",
@@ -79,8 +79,8 @@ ColumnLayout {
                 CoreBadge { coreName: modelData.name; Layout.preferredWidth: 90 }
                 Label {
                     Layout.fillWidth: true; elide: Text.ElideMiddle
-                    text: modelData.ok ? modelData.path : "Not installed"
-                    color: modelData.ok ? Theme.success : Theme.warning
+                    text: !modelData.ok ? "Not installed" : (modelData.type === 4 && !modelData.verified ? "Installed but not verified — reselect or reinstall" : modelData.path)
+                    color: modelData.ok && (modelData.type !== 4 || modelData.verified) ? Theme.success : Theme.warning
                 }
                 Label {
                     text: modelData.ok ? modelData.version : "—"
@@ -92,7 +92,8 @@ ColumnLayout {
                 ActionButton {
                     visible: modelData.type === 4
                     text: view.status.useSingBoxLx ? "Active for sing-box" : "Use as sing-box runtime"
-                    enabled: modelData.ok
+                    enabled: modelData.ok && view.status.singBoxLxVerified
+                    tooltip: view.status.singBoxLxVerified ? qsTr("Verified version and build tags") : qsTr("The selected binary must match the pinned sing-box-lx version and build-tag manifest")
                     variant: view.status.useSingBoxLx ? "success" : "secondary"
                     onClicked: coreDeck.setSingBoxLxEnabledFromUi(!view.status.useSingBoxLx)
                 }
