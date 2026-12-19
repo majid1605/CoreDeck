@@ -373,6 +373,51 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
                 merged.insert(it.key(), it.value());
             }
         }
+        if (merged.contains(QStringLiteral("headerprotectionkey")) &&
+            !validKey(merged.value(QStringLiteral("headerprotectionkey")))) {
+            result.error = QStringLiteral("[Peer %1] HeaderProtectionKey must be a valid 32-byte Base64 key.").arg(peerIndex);
+            result.servers.clear();
+            return result;
+        }
+        const bool hasId = merged.contains(QStringLiteral("id"));
+        const bool hasIp = merged.contains(QStringLiteral("ip"));
+        const bool hasIb = merged.contains(QStringLiteral("ib"));
+        if ((hasId || hasIp || hasIb) && !(hasId && hasIp && hasIb)) {
+            result.error = QStringLiteral("[Peer %1] AWG masquerade fields Id, Ip and Ib must be supplied together.").arg(peerIndex);
+            result.servers.clear();
+            return result;
+        }
+        for (const QString& key : {QStringLiteral("jc"), QStringLiteral("jmin"), QStringLiteral("jmax"),
+                                   QStringLiteral("s1"), QStringLiteral("s2"), QStringLiteral("s3"),
+                                   QStringLiteral("s4"), QStringLiteral("contentpaddingaddition"),
+                                   QStringLiteral("rekeyaftertime"), QStringLiteral("rekeytimeout"),
+                                   QStringLiteral("rejectaftertime"), QStringLiteral("keepalivetimeout"),
+                                   QStringLiteral("maxhandshakeattempts")}) {
+            if (merged.contains(key) && !validKeepalive(merged.value(key), false)) {
+                result.error = QStringLiteral("[Peer %1] AWG field '%2' must be a non-negative integer.").arg(peerIndex).arg(key);
+                result.servers.clear();
+                return result;
+            }
+        }
+        for (const QString& key : {QStringLiteral("h1"), QStringLiteral("h2"),
+                                   QStringLiteral("h3"), QStringLiteral("h4")}) {
+            if (merged.contains(key) && !validKeepalive(merged.value(key), true)) {
+                result.error = QStringLiteral("[Peer %1] AWG field '%2' must be an integer or an ordered range.").arg(peerIndex).arg(key);
+                result.servers.clear();
+                return result;
+            }
+        }
+        if (merged.contains(QStringLiteral("jmin")) || merged.contains(QStringLiteral("jmax"))) {
+            bool minOk = false;
+            bool maxOk = false;
+            const quint32 minimum = merged.value(QStringLiteral("jmin")).toUInt(&minOk);
+            const quint32 maximum = merged.value(QStringLiteral("jmax")).toUInt(&maxOk);
+            if (!minOk || !maxOk || minimum > maximum) {
+                result.error = QStringLiteral("[Peer %1] Jmin and Jmax must both be present and Jmin must not exceed Jmax.").arg(peerIndex);
+                result.servers.clear();
+                return result;
+            }
+        }
         for (const QString& key : awgKeys) {
             if (!merged.contains(key)) continue;
             const QString mapped = mappedAwgKey(key);
