@@ -269,6 +269,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         int activeCount{0};
         int completedCount{0};
         int concurrency{2};
+        bool stabilityPhase{false};
         bool useSingBoxLx{false};
         QString singBoxRuntimeVersion;
         QString singBoxBuildTags;
@@ -309,6 +310,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
                 state->candidates.size(), candidate.name);
             if (!profileRepository_->saveServerTestResult(candidate.id, QStringLiteral("real"), false,
                     QStringLiteral("Auto Select probe pending."), -1.0)) {
+                if (state->stabilityPhase) state->tested.remove(candidate.id);
                 ++state->completedCount;
                 continue;
             }
@@ -371,6 +373,22 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             testedServers, QDateTime::currentDateTimeUtc(), 60, testHistory);
         if (ranked.isEmpty()) {
             finish(false, QStringLiteral("No candidate passed the end-to-end tunnel probe. The previous server selection was kept."));
+            return;
+        }
+
+        if (!state->stabilityPhase) {
+            // Re-test the five strongest candidates. This produces a second
+            // independent end-to-end sample and lets the scorer penalize
+            // unstable links instead of selecting from a single lucky probe.
+            state->candidates.clear();
+            const int stabilityCandidates = qMin(5, ranked.size());
+            for (int i = 0; i < stabilityCandidates; ++i)
+                state->candidates.append(ranked.at(i).server);
+            state->nextIndex = 0;
+            state->stabilityPhase = true;
+            emit autoSelectionProgress(instanceKey, 0, state->candidates.size(),
+                QStringLiteral("Stability verification"));
+            QTimer::singleShot(0, this, [next] { (*next)(); });
             return;
         }
 
