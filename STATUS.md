@@ -28,7 +28,7 @@
 - [~] MASQUE H2/H3، اعتبارسنجی P-256/IP Prefix و native Core validation پیاده‌سازی شده؛ Data Plane واقعی روی شبکه‌های هدف باید تأیید شود.
 - [~] XHTTP و REALITY hybrid key-share به Build Tagهای واقعی sing-box-lx وابسته‌اند؛ ماتریس نسخه‌ای Xray و تست سرور واقعی باقی است.
 - [~] AmneziaWG 2.0/3.x با کنترل فیلدهای ناسازگار پیاده‌سازی شده؛ Import فایل `.conf` و تست سرور واقعی باقی است.
-- [~] Auto Select سرورهای سازگار را با Tunnel واقعی Probe می‌کند، با هم‌زمانی محدود، قابلیت Cancel، آزمون مجدد پنج گزینهٔ برتر، Reliability/Jitter scoring و Last-known-good به تفکیک Network fingerprint.
+- [~] Auto Select سرورهای سازگار را با Tunnel واقعی Probe می‌کند، با هم‌زمانی محدود، قابلیت Cancel، آزمون مجدد پنج گزینهٔ برتر، Throughput برای سه گزینهٔ برتر، Reliability/Jitter scoring و Last-known-good به تفکیک Network fingerprint.
 - [~] Tor Bridge/Smart Connect/Control/Chain در سورس وجود دارند؛ پذیرش زنده روی شبکه هدف باقی است.
 - [~] HTTP Data Plane برای کل Chain وجود دارد؛ گزارش مستقل هر Hop و پذیرش زنده باقی است.
 
@@ -37,7 +37,14 @@
 - پنج گزینهٔ برتر پس از مرحلهٔ اول دوباره Probe می‌شوند؛ لغو، Probe جدید را متوقف می‌کند و اجازه می‌دهد Probeهای فعال پایان/Timeout شوند.
 - Network fingerprint از نام Interface و آدرس‌های فعال Hash می‌شود؛ آدرس خام ذخیره نمی‌شود. تغییر شبکه در میانهٔ Probe باعث عدم اعمال نتیجه می‌شود.
 - Last-known-good به تفکیک Profile و Network fingerprint ذخیره می‌شود.
-- DNS/TLS/UDP probe مستقل، Throughput خودکار و Recovery خودکار بعد از قطع هنوز کامل نیست.
+- Throughput محدود در Auto Select اضافه شد؛ DNS/TLS/UDP probe مستقل، packet-loss واقعی و Recovery خودکار بعد از قطع هنوز کامل نیست.
+
+## P2 — پیشرفت DNS Policy
+- [~] مدل ساختاری DNS، ترجمهٔ جداگانه Xray/sing-box، اعتبارسنجی در Repository/Controller/Builder و preset DoH با bootstrap اضافه شد.
+- [x] جلوگیری از DNS resolver cycle و الزام bootstrap مستقیم با IP literal برای endpointهای hostname در sing-box.
+- [x] فیلدهای ناسازگار Core به‌صورت خطای صریح رد می‌شوند؛ گزینه‌های Xray بی‌صدا حذف نمی‌شوند.
+- تست‌های واحد نوشته شده‌اند اما اجرا نشده‌اند؛ اعتبارسنجی Native Core و DNS leak test باقی است.
+- مشخصات: [docs/networking/DNS_POLICY.md](docs/networking/DNS_POLICY.md).
 
 ## تأیید و محدودیت اجرا
 - هیچ Build، Test یا CI در این دور اجرا نشده است.
