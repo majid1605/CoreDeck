@@ -202,5 +202,5 @@ private slots:
     }
 };
 
-QTEST_APPLESS_MAIN(DnsPolicyTests)
+QTEST_GUILESS_MAIN(DnsPolicyTests)
 #include "test_dns_policy.moc"
