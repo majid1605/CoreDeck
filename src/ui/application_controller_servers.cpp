@@ -177,6 +177,10 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         emit operationCompleted(false, QStringLiteral("Stop the Instance before changing its selected server."));
         return {};
     }
+    if (autoSelectionInProgress_.contains(id)) {
+        emit operationCompleted(false, QStringLiteral("Automatic selection is already running for this Instance."));
+        return {};
+    }
 
     const QList<Server> profileServers = profileRepository_->servers(managed->profileId);
     if (profileServers.isEmpty()) {
@@ -184,11 +188,10 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         return {};
     }
 
+    const bool useSingBoxLx = managed->coreType == CoreType::SingBox && settings_ &&
+        settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
     SingBoxRuntimeInfo selectedSingBoxRuntime;
-    bool useSingBoxLx = false;
-    if (managed->coreType == CoreType::SingBox && settings_ &&
-        settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
-        useSingBoxLx = true;
+    if (useSingBoxLx) {
         const QString executable = SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath());
         selectedSingBoxRuntime = SingBoxRuntimeInfo::probe(executable);
         if (!selectedSingBoxRuntime.valid || !selectedSingBoxRuntime.singBoxLx) {
@@ -197,6 +200,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             return {};
         }
     }
+
     const SingBoxConfigBuilder singBoxBuilder(useSingBoxLx
         ? SingBoxConfigBuilder::RuntimeProbe([selectedSingBoxRuntime] { return selectedSingBoxRuntime; })
         : SingBoxConfigBuilder::RuntimeProbe{});
@@ -208,7 +212,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
     for (const Server& candidate : profileServers) {
         if (!candidate.enabled) continue;
         const ChainServerResolution resolution = resolveChainServers(profileServers, candidate);
-        if (!resolution.ok()) continue;
+        if (!resolution.ok() || resolution.servers.isEmpty()) continue;
 
         bool supported = true;
         for (const Server& hop : resolution.servers) {
@@ -225,14 +229,18 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         const ServerInstanceDependencies dependencies =
             collectServerInstanceDependencies(profileServers, candidateInstance);
         if (!dependencies.error.isEmpty() || dependencies.instanceIds.contains(id)) continue;
-        bool dependenciesExist = true;
+
+        bool dependenciesReady = true;
         for (const QUuid& dependencyId : dependencies.instanceIds) {
-            if (!findManagedInstance(dependencyId).has_value()) {
-                dependenciesExist = false;
+            const auto dependency = findManagedInstance(dependencyId);
+            const Instance* dependencyState = instanceRegistry_->find(dependencyId);
+            if (!dependency || !dependencyState || dependencyState->state != InstanceState::Running ||
+                (dependency->coreType == CoreType::Tor && torBootstrapPercent_.value(dependencyId, 0) < 100)) {
+                dependenciesReady = false;
                 break;
             }
         }
-        if (!dependenciesExist) continue;
+        if (!dependenciesReady) continue;
 
         const auto built = managed->coreType == CoreType::Xray
             ? XrayConfigBuilder().build(candidateInstance, resolution.servers)
@@ -241,26 +249,121 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         eligible.append(candidate);
     }
 
-    const QVector<RankedServer> ranked = ConnectionIntelligence::rankServers(eligible);
-    if (ranked.isEmpty()) {
-        emit operationCompleted(false, QStringLiteral("No compatible server has a recent successful Real Tunnel test. Run Real Test for the Profile servers first."));
+    const int maximumCandidates = qBound(1,
+        QSettings().value(QStringLiteral("deck/autoSelectMaxCandidates"), 20).toInt(), 50);
+    if (eligible.size() > maximumCandidates)
+        eligible = eligible.mid(0, maximumCandidates);
+    if (eligible.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("No enabled, compatible server has a valid configuration and ready dependencies."));
         return {};
     }
 
-    Instance updated = *managed;
-    updated.state = registered->state;
-    updated.serverId = ranked.first().server.id;
-    updated.chainServerIds.clear();
-    if (!saveManagedInstance(updated)) {
-        emit operationCompleted(false, QStringLiteral("Unable to save the automatically selected server."));
-        return {};
-    }
-    instanceRegistry_->update(updated);
-    emit operationCompleted(true, QStringLiteral("Selected %1 — %2 (score %3).")
-        .arg(ranked.first().server.name, ranked.first().explanation)
-        .arg(ranked.first().score, 0, 'f', 1));
-    emitUiDataChanged();
-    return updated.serverId.toString(QUuid::WithoutBraces);
+    struct AutoSelectionState {
+        QUuid instanceId;
+        QUuid profileId;
+        CoreType coreType{CoreType::External};
+        QList<Server> candidates;
+        QSet<QUuid> tested;
+        int nextIndex{0};
+        bool useSingBoxLx{false};
+        QString singBoxRuntimeVersion;
+        QString singBoxBuildTags;
+    };
+    auto state = QSharedPointer<AutoSelectionState>::create();
+    state->instanceId = id;
+    state->profileId = managed->profileId;
+    state->coreType = managed->coreType;
+    state->candidates = eligible;
+    state->useSingBoxLx = useSingBoxLx;
+    state->singBoxRuntimeVersion = selectedSingBoxRuntime.version;
+    state->singBoxBuildTags = selectedSingBoxRuntime.buildTags.join(QLatin1Char(','));
+
+    autoSelectionInProgress_.insert(id);
+    auto next = QSharedPointer<std::function<void()>>::create();
+    *next = [this, state, next]() {
+        if (state->nextIndex >= state->candidates.size()) {
+            autoSelectionInProgress_.remove(state->instanceId);
+            const auto current = findManagedInstance(state->instanceId);
+            const Instance* currentState = instanceRegistry_->find(state->instanceId);
+            if (!current || !currentState || current->profileId != state->profileId ||
+                current->coreType != state->coreType || currentState->state == InstanceState::Running ||
+                currentState->state == InstanceState::Starting || currentState->state == InstanceState::Stopping) {
+                emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
+                    QStringLiteral("Instance or Profile changed during testing; the selected server was not modified."), {});
+                *next = {};
+                return;
+            }
+
+            const bool currentUseSingBoxLx = current->coreType == CoreType::SingBox && settings_ &&
+                settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
+            if (currentUseSingBoxLx != state->useSingBoxLx) {
+                emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
+                    QStringLiteral("The selected sing-box runtime changed during testing; run Auto Select again."), {});
+                *next = {};
+                return;
+            }
+            if (state->useSingBoxLx) {
+                const QString executable = SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath());
+                const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
+                if (!runtime.valid || !runtime.singBoxLx || runtime.version != state->singBoxRuntimeVersion ||
+                    runtime.buildTags.join(QLatin1Char(',')) != state->singBoxBuildTags) {
+                    emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
+                        QStringLiteral("The sing-box-lx binary changed during testing; no server was selected."), {});
+                    *next = {};
+                    return;
+                }
+            }
+
+            const QList<Server> currentServers = profileRepository_->servers(state->profileId);
+            QList<Server> testedServers;
+            for (const Server& candidate : currentServers)
+                if (state->tested.contains(candidate.id)) testedServers.append(candidate);
+            const QVector<RankedServer> ranked = ConnectionIntelligence::rankServers(testedServers);
+            if (ranked.isEmpty()) {
+                emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
+                    QStringLiteral("No candidate passed the end-to-end tunnel probe. The previous server selection was kept."), {});
+                *next = {};
+                return;
+            }
+
+            Instance updated = *current;
+            updated.serverId = ranked.first().server.id;
+            updated.chainServerIds.clear();
+            if (!saveManagedInstance(updated)) {
+                emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
+                    QStringLiteral("The best tunnel was found, but CoreDeck could not save the selected server."), {});
+                *next = {};
+                return;
+            }
+            instanceRegistry_->update(updated);
+            const QString selectedId = updated.serverId.toString(QUuid::WithoutBraces);
+            const QString message = QStringLiteral("Selected %1 — %2 (score %3).")
+                .arg(ranked.first().server.name, ranked.first().explanation)
+                .arg(ranked.first().score, 0, 'f', 1);
+            emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), true, message, selectedId);
+            emitUiDataChanged();
+            *next = {};
+            return;
+        }
+
+        const Server candidate = state->candidates.at(state->nextIndex++);
+        emit autoSelectionProgress(state->instanceId.toString(QUuid::WithoutBraces),
+            state->nextIndex, state->candidates.size(), candidate.name);
+        if (!profileRepository_->saveServerTestResult(candidate.id, QStringLiteral("real"), false,
+                QStringLiteral("Auto Select probe pending."), -1.0)) {
+            state->tested.insert(candidate.id);
+            (*next)();
+            return;
+        }
+        const QString profileId = state->profileId.toString(QUuid::WithoutBraces);
+        const QString serverId = candidate.id.toString(QUuid::WithoutBraces);
+        runServerProbe(profileId, serverId, false, [state, next, serverId = candidate.id] {
+            state->tested.insert(serverId);
+            (*next)();
+        }, state->coreType);
+    };
+    (*next)();
+    return {};
 }
 
 
