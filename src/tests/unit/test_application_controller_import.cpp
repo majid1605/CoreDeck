@@ -636,6 +636,69 @@ void ApplicationControllerImportTests::rejectsServerAssignmentsOutsideTheSelecte
             serverId);
     }
 
+void ApplicationControllerImportTests::validatesInstanceRoutesAndDependencyGraphBeforePersistence() {
+        coredeck::ApplicationController controller;
+        const QString profileId = controller.createProfileFromUi(QStringLiteral("Dependency validation"));
+        QVERIFY(!profileId.isEmpty());
+
+        const QString vlessSettings = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","sni":"edge.example.net"})");
+        controller.addServerFromUi(profileId, QStringLiteral("vless"), QStringLiteral("Upstream VLESS"),
+            QStringLiteral("edge.example.net"), 443, vlessSettings);
+        const QVariantList initialServers = controller.getProfileServers(profileId);
+        QCOMPARE(initialServers.size(), 1);
+        const QString upstreamServerId = initialServers.first().toMap().value(QStringLiteral("id")).toString();
+
+        const QString upstreamId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Dependency upstream"), QStringLiteral("xray"), 0, 0,
+            profileId, upstreamServerId, 1, false);
+        QVERIFY2(!upstreamId.isEmpty(), "A valid Xray server assignment should be persisted.");
+
+        const QVariantMap upstreamDetails = controller.getInstanceDetailsFromUi(upstreamId);
+        const int upstreamSocksPort = upstreamDetails.value(QStringLiteral("socksPort")).toInt();
+        const QString dependentSettings = QStringLiteral(R"({"coreDeckInstanceId":"%1"})").arg(upstreamId);
+        controller.addServerFromUi(profileId, QStringLiteral("socks"), QStringLiteral("Dependent SOCKS"),
+            QStringLiteral("127.0.0.1"), upstreamSocksPort, dependentSettings);
+        const QVariantList servers = controller.getProfileServers(profileId);
+        QCOMPARE(servers.size(), 2);
+        const QString dependentServerId = servers.last().toMap().value(QStringLiteral("id")).toString();
+
+        const QString dependentId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Dependency consumer"), QStringLiteral("xray"), 0, 0,
+            profileId, dependentServerId, 1, false);
+        QVERIFY2(!dependentId.isEmpty(), "A dependency on a configured CoreDeck Instance should be accepted.");
+
+        const QVariantMap dependentDetails = controller.getInstanceDetailsFromUi(dependentId);
+        QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);
+        const bool detached = controller.saveInstanceSettingsAndServerFromUi(
+            upstreamId, QStringLiteral("Dependency upstream"), profileId, QStringLiteral("xray"),
+            upstreamDetails.value(QStringLiteral("socksPort")).toInt(),
+            upstreamDetails.value(QStringLiteral("httpPort")).toInt(), 1, false, QString(), false);
+        QVERIFY(!detached);
+        QVERIFY(!operationSpy.isEmpty());
+        QVERIFY(!operationSpy.last().at(0).toBool());
+        QVERIFY(operationSpy.last().at(1).toString().contains(QStringLiteral("Upstream Instance")));
+        QCOMPARE(controller.getInstanceDetailsFromUi(upstreamId).value(QStringLiteral("serverId")).toString(),
+            upstreamServerId);
+        QCOMPARE(controller.getInstanceDetailsFromUi(dependentId).value(QStringLiteral("serverId")).toString(),
+            dependentServerId);
+
+        const QString missingDependencySettings = QStringLiteral(R"({"coreDeckInstanceId":"%1"})")
+            .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+        controller.addServerFromUi(profileId, QStringLiteral("socks"), QStringLiteral("Missing upstream"),
+            QStringLiteral("127.0.0.1"), 1080, missingDependencySettings);
+        const QString missingServerId = controller.getProfileServers(profileId).last().toMap()
+            .value(QStringLiteral("id")).toString();
+        const int countBefore = controller.instances().size();
+        const QString rejected = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Missing dependency consumer"), QStringLiteral("xray"), 0, 0,
+            profileId, missingServerId, 1, false);
+        QVERIFY(rejected.isEmpty());
+        QCOMPARE(controller.instances().size(), countBefore);
+        QVERIFY(!operationSpy.last().at(0).toBool());
+        QVERIFY(operationSpy.last().at(1).toString().contains(QStringLiteral("missing CoreDeck Instance")));
+        Q_UNUSED(dependentDetails);
+    }
+
 void ApplicationControllerImportTests::fetchesConcurrentRequestsThroughTheirOwnSocks5Instances() {
         coredeck::ApplicationController controller;
         QTest::qWait(100);
