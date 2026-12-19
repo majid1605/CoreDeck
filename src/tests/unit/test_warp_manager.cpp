@@ -104,6 +104,22 @@ class WarpManagerTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void registrationRequiresExplicitTermsAcceptance()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        FakeCloudflareApi api;
+        QVERIFY(api.start());
+        const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
+        WarpManager manager(directory.path(), baseUrl);
+        QSignalSpy finished(&manager, &WarpManager::operationFinished);
+        manager.registerDevice(false);
+        QCOMPARE(finished.count(), 1);
+        QVERIFY(!finished.takeFirst().at(0).toBool());
+        QCOMPARE(api.requestCount(), 0);
+        QVERIFY(!manager.isRegistered());
+    }
+
     void registrationEnrollsP256AndPersistsOnlyEncryptedSecrets()
     {
         QTemporaryDir directory;
