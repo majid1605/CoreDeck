@@ -268,7 +268,7 @@ public:
     Q_INVOKABLE void updateServerFromUi(const QString& profileId, const QString& serverId, const QVariantMap& serverData);
     void importServersFromUi(const QString& profileId, const QVariantList& servers);
     Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
-    Q_INVOKABLE void autoSelectBestServerForInstanceFromUi(const QString& instanceId);
+    Q_INVOKABLE QString autoSelectBestServerForInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE QVariantMap serverDeletionImpactFromUi(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE void removeDuplicateServersFromUi(const QString& profileId);
     Q_INVOKABLE void removeTestedInvalidServersFromUi(const QString& profileId);
