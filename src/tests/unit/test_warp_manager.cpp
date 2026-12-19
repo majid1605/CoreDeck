@@ -298,6 +298,8 @@ private slots:
     {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
+        ScopedSecretTool secretTool(directory.path());
+        QVERIFY(secretTool.isValid());
         FakeCloudflareApi api;
         QVERIFY(api.start());
         const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
