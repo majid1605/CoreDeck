@@ -119,10 +119,6 @@ SingBoxRuntimeInfo SingBoxRuntimeInfo::probe(const QString& executablePath, int 
     process.setProgram(executable.absoluteFilePath());
     process.setArguments({QStringLiteral("version")});
     process.setProcessChannelMode(QProcess::MergedChannels);
-    if (!process.startDetached()) {
-        // startDetached is not used for probing; this branch is intentionally
-        // unreachable and kept out of the process lifecycle.
-    }
     process.start(executable.absoluteFilePath(), {QStringLiteral("version")});
     if (!process.waitForStarted(3000)) {
         info.error = QStringLiteral("Cannot start sing-box version probe: %1").arg(process.errorString());
