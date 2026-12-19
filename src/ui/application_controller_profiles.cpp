@@ -1,4 +1,5 @@
 #include "ui/application_controller.h"
+#include "domain/dns_policy.h"
 
 #include <algorithm>
 #include <QJsonArray>
@@ -193,10 +194,9 @@ bool ApplicationController::saveProfileRoutingDns(const QString& profileId, cons
     const QString dnsJson = config.value(QStringLiteral("dnsJson")).toString().trimmed();
     const QString routingJson = config.value(QStringLiteral("routingRulesJson")).toString().trimmed();
     if (!dnsJson.isEmpty()) {
-        QJsonParseError parseError;
-        const QJsonDocument document = QJsonDocument::fromJson(dnsJson.toUtf8(), &parseError);
-        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-            emit operationCompleted(false, QStringLiteral("Profile DNS defaults must be a valid JSON object."));
+        const DnsPolicyResult policy = DnsPolicy::build(dnsJson);
+        if (!policy.ok) {
+            emit operationCompleted(false, QStringLiteral("Profile DNS defaults are invalid: %1").arg(policy.error));
             return false;
         }
     }
