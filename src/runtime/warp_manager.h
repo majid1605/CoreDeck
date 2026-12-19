@@ -24,6 +24,7 @@ public:
     [[nodiscard]] QVariantMap status() const;
     [[nodiscard]] QJsonObject accountSettings() const;
     [[nodiscard]] QString lastError() const { return lastError_; }
+    [[nodiscard]] static QJsonObject loadStoredAccount(const QString& dataDirectory, QString* error = nullptr);
 
     void registerDevice(quint16 socksProxyPort = 0);
     void refreshAccount(quint16 socksProxyPort = 0);
