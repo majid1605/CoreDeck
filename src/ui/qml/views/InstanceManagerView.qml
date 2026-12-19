@@ -20,6 +20,7 @@ ColumnLayout {
     property string autoSelectingInstanceId: ""
     property string autoSelectionStatus: ""
     property bool autoSelectionCancelling: false
+    property bool networkChanged: false
     property string bridgeSourceTransport: "obfs4"
     property string bridgeSourceCategory: "Tested & Active"
     property string bridgeSourceIpVersion: "IPv4"
@@ -73,6 +74,9 @@ ColumnLayout {
     }
     Connections {
         target: coreDeck
+        function onNetworkFingerprintChanged(fingerprint) {
+            view.networkChanged = true
+        }
         function onAutoSelectionProgress(instanceId, completed, total, serverName) {
             view.autoSelecting = true
             view.autoSelectionCancelling = false
@@ -87,6 +91,7 @@ ColumnLayout {
             view.autoSelectionStatus = ""
             if (view.inst.id === instanceId && success) {
                 view.serverId = selectedServerId
+                view.networkChanged = false
                 App.revision++
             }
             App.infoRequested(qsTr("Automatic server selection"), message)
@@ -347,6 +352,13 @@ ColumnLayout {
                 ActionButton { width: 85; text: "TCP Test"; enabled: !!view.server && !view.server.hops.length && !App.isBusy(view.serverId, "tcp"); onClicked: App.testServer(view.profileId, view.serverId, "tcp") }
                 ActionButton { width: 85; text: "Real Test"; enabled: !!view.server && !App.isBusy(view.serverId, "real"); onClicked: App.testServer(view.profileId, view.serverId, "real") }
                 ActionButton { width: 90; text: "Speed Test"; enabled: !!view.server && !App.isBusy(view.serverId, "speed"); onClicked: App.testServer(view.profileId, view.serverId, "speed") }
+            }
+            Text {
+                visible: view.networkChanged
+                color: Theme.warning
+                text: qsTr("Network changed. Re-run Auto Select to verify this route on the new network.")
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
             }
         }
         Card {
