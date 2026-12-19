@@ -505,8 +505,13 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         } else if (server.detour == QStringLiteral("proxy")) {
             result.xrayError = QStringLiteral("Xray DNS cannot guarantee a per-server proxy detour; this policy requires sing-box.");
         } else if (server.type == QStringLiteral("https")) {
+            QHostAddress httpsIp;
+            QString authority = httpsIp.setAddress(server.host)
+                && server.host.contains(QLatin1Char(':'))
+                ? QStringLiteral("[%1]").arg(server.host) : server.host;
+            if (server.port != 443) authority += QStringLiteral(":%1").arg(server.port);
             xrayServer.insert(QStringLiteral("address"),
-                QStringLiteral("https://%1%2").arg(server.host, server.path));
+                QStringLiteral("https://%1%2").arg(authority, server.path));
         } else if (server.type == QStringLiteral("udp") || server.type == QStringLiteral("tcp")) {
             xrayServer.insert(QStringLiteral("address"), server.host);
             xrayServer.insert(QStringLiteral("port"), server.port);
