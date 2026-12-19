@@ -320,6 +320,170 @@ bool CoreReleaseManager::installLatest(CoreType type,const QString& destinationD
     return true;
 }
 
+bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirectory,
+                                                        QString* installedVersion, QString* error) {
+    QNetworkAccessManager manager;
+    const QByteArray metadata = requestBytes(manager,
+        QUrl(QStringLiteral("https://api.github.com/repos/Leadaxe/sing-box-lx/releases/latest")), error);
+    if (metadata.isEmpty()) return false;
+    QJsonParseError parseError;
+    const QJsonDocument release = QJsonDocument::fromJson(metadata, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !release.isObject()) {
+        if (error) *error = QStringLiteral("sing-box-lx release metadata is invalid JSON.");
+        return false;
+    }
+    const QJsonObject root = release.object();
+    if (root.value(QStringLiteral("draft")).toBool() || root.value(QStringLiteral("prerelease")).toBool()) {
+        if (error) *error = QStringLiteral("The sing-box-lx API did not return a stable release.");
+        return false;
+    }
+    const QString tag = root.value(QStringLiteral("tag_name")).toString().trimmed();
+    if (tag.isEmpty()) {
+        if (error) *error = QStringLiteral("The sing-box-lx release tag is missing.");
+        return false;
+    }
+    const QString arch = QSysInfo::currentCpuArchitecture().toLower();
+    const bool arm64 = arch.contains(QStringLiteral("aarch64")) || arch.contains(QStringLiteral("arm64"));
+    const bool x86 = arch == QStringLiteral("i386") || arch == QStringLiteral("i686") || arch == QStringLiteral("x86");
+    const bool armv7 = arch.contains(QStringLiteral("armv7")) || arch == QStringLiteral("armv8l");
+    const bool x64 = arch.contains(QStringLiteral("x86_64")) || arch == QStringLiteral("amd64");
+#ifdef Q_OS_WIN
+    const QString platform = QStringLiteral("windows");
+    const QString suffix = x64 ? QStringLiteral("windows-amd64.zip")
+        : arm64 ? QStringLiteral("windows-arm64.zip")
+        : x86 ? QStringLiteral("windows-386-legacy-windows-7.zip") : QString();
+#else
+    const QString platform = QStringLiteral("linux");
+    const QString suffix = x64 ? QStringLiteral("linux-amd64.tar.gz")
+        : arm64 ? QStringLiteral("linux-arm64.tar.gz")
+        : armv7 ? QStringLiteral("linux-armv7.tar.gz")
+        : x86 ? QStringLiteral("linux-386.tar.gz") : QString();
+#endif
+    if (suffix.isEmpty()) {
+        if (error) *error = QStringLiteral("No sing-box-lx release is published for architecture %1 on %2.")
+            .arg(arch, platform);
+        return false;
+    }
+    const QString version = tag.startsWith(QLatin1Char('v')) ? tag.mid(1) : tag;
+    const QString wanted = QStringLiteral("sing-box-%1-%2").arg(version, suffix);
+    CoreReleaseAssetInfo selected;
+    for (const QJsonValue& value : root.value(QStringLiteral("assets")).toArray()) {
+        const QJsonObject asset = value.toObject();
+        if (asset.value(QStringLiteral("name")).toString() != wanted) continue;
+        selected.name = wanted;
+        selected.downloadUrl = QUrl(asset.value(QStringLiteral("browser_download_url")).toString());
+        selected.size = static_cast<qint64>(asset.value(QStringLiteral("size")).toDouble());
+        const QString digest = asset.value(QStringLiteral("digest")).toString();
+        if (digest.startsWith(QStringLiteral("sha256:"))) selected.sha256 = digest.mid(7).toLatin1();
+        break;
+    }
+    const bool validDigest = selected.sha256.size() == 64 &&
+        std::all_of(selected.sha256.cbegin(), selected.sha256.cend(), [](char ch) {
+            return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F');
+        });
+    if (selected.name.isEmpty() || !selected.downloadUrl.isValid() ||
+        !isTrustedReleaseHost(selected.downloadUrl, false) || !validDigest ||
+        selected.size <= 0 || selected.size > 250ll * 1024 * 1024) {
+        if (error) *error = QStringLiteral("No compatible sing-box-lx HTTPS archive with a valid published SHA-256 digest was found (%1).")
+            .arg(wanted);
+        return false;
+    }
+    const QByteArray archive = downloadReleaseArchive(manager, selected.downloadUrl, selected.size, error);
+    if (archive.isEmpty()) return false;
+    if (archive.size() != selected.size ||
+        QCryptographicHash::hash(archive, QCryptographicHash::Sha256).toHex().compare(selected.sha256, Qt::CaseInsensitive) != 0) {
+        if (error) *error = QStringLiteral("sing-box-lx archive size or SHA-256 verification failed; the archive was rejected.");
+        return false;
+    }
+    if (!QDir().mkpath(destinationDirectory)) {
+        if (error) *error = QStringLiteral("Cannot create the sing-box-lx managed directory.");
+        return false;
+    }
+    QTemporaryDir staging(QDir(destinationDirectory).filePath(QStringLiteral(".coredeck-lx-stage-XXXXXX")));
+    if (!staging.isValid()) {
+        if (error) *error = QStringLiteral("Cannot create a secure sing-box-lx staging directory.");
+        return false;
+    }
+    const QString archivePath = staging.filePath(selected.name);
+    QFile archiveFile(archivePath);
+    if (!archiveFile.open(QIODevice::WriteOnly) || archiveFile.write(archive) != archive.size()) {
+        if (error) *error = QStringLiteral("Cannot write the verified sing-box-lx archive.");
+        return false;
+    }
+    archiveFile.close();
+    QProcess extractor;
+    extractor.setWorkingDirectory(staging.path());
+#ifdef Q_OS_WIN
+    extractor.start(QStringLiteral("tar"), {QStringLiteral("-xf"), archivePath});
+#else
+    extractor.start(QStringLiteral("tar"), {QStringLiteral("-xzf"), archivePath});
+#endif
+    if (!extractor.waitForStarted(5000) || !extractor.waitForFinished(120000) ||
+        extractor.exitStatus() != QProcess::NormalExit || extractor.exitCode() != 0) {
+        if (extractor.state() != QProcess::NotRunning) { extractor.kill(); extractor.waitForFinished(); }
+        if (error) *error = QStringLiteral("sing-box-lx extraction failed. Ensure the system tar utility is installed: %1")
+            .arg(QString::fromLocal8Bit(extractor.readAllStandardError()));
+        return false;
+    }
+#ifdef Q_OS_WIN
+    const QString executableName = QStringLiteral("sing-box.exe");
+#else
+    const QString executableName = QStringLiteral("sing-box");
+#endif
+    QString extracted;
+    QDirIterator iterator(staging.path(), QStringList{executableName}, QDir::Files, QDirIterator::Subdirectories);
+    if (iterator.hasNext()) extracted = iterator.next();
+    if (extracted.isEmpty()) {
+        if (error) *error = QStringLiteral("The verified sing-box-lx archive does not contain %1.").arg(executableName);
+        return false;
+    }
+#ifndef Q_OS_WIN
+    QFile::setPermissions(extracted, QFile::permissions(extracted) |
+        QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther);
+#endif
+    QProcess versionProbe;
+    versionProbe.start(extracted, {QStringLiteral("version")});
+    if (!versionProbe.waitForStarted(5000) || !versionProbe.waitForFinished(15000) ||
+        versionProbe.exitStatus() != QProcess::NormalExit || versionProbe.exitCode() != 0) {
+        if (versionProbe.state() != QProcess::NotRunning) { versionProbe.kill(); versionProbe.waitForFinished(); }
+        if (error) *error = QStringLiteral("The extracted sing-box-lx executable failed its version check: %1")
+            .arg(QString::fromLocal8Bit(versionProbe.readAllStandardOutput() + versionProbe.readAllStandardError()));
+        return false;
+    }
+    const QString target = QDir(destinationDirectory).filePath(executableName);
+    const QString backup = target + QStringLiteral(".previous");
+    if (QFileInfo::exists(backup) && !QFile::remove(backup)) {
+        if (error) *error = QStringLiteral("Cannot remove the previous sing-box-lx backup.");
+        return false;
+    }
+    const bool hadOld = QFileInfo::exists(target);
+    if (hadOld && !QFile::rename(target, backup)) {
+        if (error) *error = QStringLiteral("Cannot replace sing-box-lx; it may still be running.");
+        return false;
+    }
+    if (!QFile::copy(extracted, target)) {
+        if (hadOld) QFile::rename(backup, target);
+        if (error) *error = QStringLiteral("Cannot install the verified sing-box-lx executable.");
+        return false;
+    }
+#ifndef Q_OS_WIN
+    QFile::setPermissions(target, QFile::permissions(target) |
+        QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther);
+#endif
+    QProcess finalProbe;
+    finalProbe.start(target, {QStringLiteral("version")});
+    if (!finalProbe.waitForStarted(5000) || !finalProbe.waitForFinished(15000) ||
+        finalProbe.exitStatus() != QProcess::NormalExit || finalProbe.exitCode() != 0) {
+        QFile::remove(target);
+        if (hadOld) QFile::rename(backup, target);
+        if (error) *error = QStringLiteral("Installed sing-box-lx failed its post-install check; the previous version was restored.");
+        return false;
+    }
+    if (installedVersion) *installedVersion = QString::fromLocal8Bit(
+        finalProbe.readAllStandardOutput() + finalProbe.readAllStandardError()).trimmed();
+    return true;
+}
+
 bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirectory,
                                                  QString* installedVersion, QString* error) {
 #if !defined(Q_OS_LINUX) && !defined(Q_OS_WIN)
