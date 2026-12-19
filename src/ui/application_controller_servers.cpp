@@ -167,19 +167,19 @@ int ApplicationController::importWireGuardConfigFromUi(const QString& profileId,
     const QUuid id(profileId);
     if (!profileRepository_) {
         emit operationCompleted(false, QStringLiteral("Profile repository is unavailable."));
-        return 0;
+        return -1;
     }
     const QList<Profile> profiles = profileRepository_->profiles();
     if (id.isNull() || std::none_of(profiles.cbegin(), profiles.cend(),
             [&](const Profile& profile) { return profile.id == id; })) {
         emit operationCompleted(false, QStringLiteral("Select an existing Profile before importing a WireGuard configuration."));
-        return 0;
+        return -1;
     }
 
     WireGuardConfigImportResult parsed = WireGuardConfigImporter::parse(content, sourceName, awgVersion);
     if (!parsed.ok()) {
         emit operationCompleted(false, QStringLiteral("WireGuard import failed: %1").arg(parsed.error));
-        return 0;
+        return -1;
     }
 
     const QList<Server> existing = profileRepository_->servers(id);
@@ -206,7 +206,7 @@ int ApplicationController::importWireGuardConfigFromUi(const QString& profileId,
     }
     if (!profileRepository_->saveServersAtomically(toSave)) {
         emit operationCompleted(false, QStringLiteral("CoreDeck could not save the imported WireGuard peers. No partial import was kept."));
-        return 0;
+        return -1;
     }
 
     QString message = QStringLiteral("Imported %1 WireGuard peer(s) into the selected Profile.")
