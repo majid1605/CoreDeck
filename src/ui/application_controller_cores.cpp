@@ -32,7 +32,10 @@ bool singBoxLxVerificationMatches(QSettings* settings, const QString& executable
 {
     if (!settings) return false;
     const QFileInfo file(executablePath);
-    if (!file.isFile() || !file.isExecutable()) return false;
+    if (!file.isFile()) return false;
+#ifndef Q_OS_WIN
+    if (!file.isExecutable()) return false;
+#endif
     return settings->value(QStringLiteral("cores/singBoxLxVerifiedPath")).toString() == file.canonicalFilePath() &&
         settings->value(QStringLiteral("cores/singBoxLxVerifiedSize")).toLongLong() == file.size() &&
         settings->value(QStringLiteral("cores/singBoxLxVerifiedMtime")).toLongLong() ==
@@ -223,6 +226,9 @@ QVariantMap ApplicationController::getCoreStatus() const {
     status["singBoxLxInstalled"] = isCoreInstalled(4);
     status["singBoxLxPath"] = getManagedCorePath(4);
     status["singBoxLxVersion"] = settings_->value(QStringLiteral("cores/singBoxLxInstalledVersion"), QStringLiteral("Unknown")).toString();
+    status["singBoxLxVerified"] = singBoxLxVerificationMatches(settings_, status["singBoxLxPath"].toString());
+    status["singBoxLxVerifiedVersion"] = settings_->value(QStringLiteral("cores/singBoxLxVerifiedVersion")).toString();
+    status["singBoxLxBuildTags"] = settings_->value(QStringLiteral("cores/singBoxLxVerifiedBuildTags")).toStringList();
     status["useSingBoxLx"] = settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
     status["concordInstalled"] = isCoreInstalled(3);
     status["concordPath"] = getManagedCorePath(3);
