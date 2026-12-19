@@ -127,6 +127,7 @@ private slots:
         QSqlDatabase writer = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
         writer.setDatabaseName(databasePath);
         QVERIFY(writer.open());
+        {
         QSqlQuery insert(writer);
         insert.prepare(QStringLiteral("INSERT INTO server_test_results(server_id,mode,status,result,metric,tested_at_utc) VALUES(:id,:mode,:status,:result,:metric,:tested)"));
         const auto add = [&](const QString& mode, const QString& status, const QString& result,
@@ -145,6 +146,7 @@ private slots:
                     42.0, QStringLiteral("2026-12-19T14:58:00.000Z")));
         QVERIFY(add(QStringLiteral("speed"), QStringLiteral("success"), QStringLiteral("Download 32 Mbps"),
                     32.0, QStringLiteral("2026-12-19T14:57:00.000Z")));
+        }
         writer.close();
         writer = QSqlDatabase();
         QSqlDatabase::removeDatabase(connectionName);
