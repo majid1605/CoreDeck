@@ -186,3 +186,5 @@ The UI must distinguish “proxy active”, “TUN interface active”, “defau
 - [USENIX Security 2025: SNI-based QUIC censorship in China](https://www.usenix.org/conference/usenixsecurity25/presentation/zohaib)
 - [Paderborn research: China extended SNI censorship to QUIC](https://upb-syssec.github.io/blog/2025/quic-china/)
 - [OONI China blocking report](https://ooni.org/post/2023-china-blocks-ooni/)
+- [OONI multi-stakeholder report on Iran's 2022 internet shutdowns and blocking analysis](https://ooni.org/documents/OONI-Iran-multi-stakeholder-report.pdf)
+- [2025 IEEE S&P research on TLS-layer SNI censorship in China and Iran](https://censorbib-papers.t3.tigrisfiles.io/Niere2025a.pdf)
