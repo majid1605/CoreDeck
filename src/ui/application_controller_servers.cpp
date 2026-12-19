@@ -267,7 +267,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
     const SingBoxConfigBuilder singBoxBuilder(useSingBoxLx
         ? SingBoxConfigBuilder::RuntimeProbe([selectedSingBoxRuntime] { return selectedSingBoxRuntime; })
         : SingBoxConfigBuilder::RuntimeProbe{});
-    const CoreCapabilityRegistry capabilities = managed->coreType == CoreType::SingBox
+    const CoreCapability capabilities = managed->coreType == CoreType::SingBox
         ? CoreCapabilityRegistry::forSingBoxRuntime(useSingBoxLx && selectedSingBoxRuntime.valid && selectedSingBoxRuntime.singBoxLx)
         : CoreCapabilityRegistry::forCore(managed->coreType);
 
@@ -320,10 +320,13 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         }
         if (!dependenciesReady) continue;
 
-        const auto built = managed->coreType == CoreType::Xray
-            ? XrayConfigBuilder().build(candidateInstance, resolution.servers)
-            : singBoxBuilder.build(candidateInstance, resolution.servers);
-        if (!built.ok) continue;
+        bool configValid = false;
+        if (managed->coreType == CoreType::Xray) {
+            configValid = XrayConfigBuilder().build(candidateInstance, resolution.servers).ok;
+        } else {
+            configValid = singBoxBuilder.build(candidateInstance, resolution.servers).ok;
+        }
+        if (!configValid) continue;
         eligible.append(candidate);
         if (eligible.size() >= maximumCandidates) break;
     }
