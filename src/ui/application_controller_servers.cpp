@@ -290,7 +290,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
                 currentState->state == InstanceState::Starting || currentState->state == InstanceState::Stopping) {
                 emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
                     QStringLiteral("Instance or Profile changed during testing; the selected server was not modified."), {});
-                *next = {};
+                QTimer::singleShot(0, this, [next] { *next = {}; });
                 return;
             }
 
