@@ -41,8 +41,8 @@ QString normalizedStrategy(const QString& value)
 {
     const QString strategy = value.trimmed().toLower();
     if (strategy.isEmpty() || strategy == QStringLiteral("auto") ||
-        strategy == QStringLiteral("prefer_ipv4")) return QStringLiteral("prefer_ipv4");
-    if (strategy == QStringLiteral("as_is")) return strategy;
+        strategy == QStringLiteral("as_is")) return QStringLiteral("as_is");
+    if (strategy == QStringLiteral("prefer_ipv4")) return strategy;
     if (strategy == QStringLiteral("prefer_ipv6")) return strategy;
     if (strategy == QStringLiteral("ipv4_only")) return strategy;
     if (strategy == QStringLiteral("ipv6_only")) return strategy;
@@ -223,8 +223,8 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     QString strategyInput = root.value(QStringLiteral("strategy")).toString();
     if (strategyInput.isEmpty()) {
         const QString legacyStrategy = root.value(QStringLiteral("queryStrategy")).toString();
-        strategyInput = legacyStrategy == QStringLiteral("UseIPv4") ? QStringLiteral("prefer_ipv4")
-            : legacyStrategy == QStringLiteral("UseIPv6") ? QStringLiteral("prefer_ipv6")
+        strategyInput = legacyStrategy == QStringLiteral("UseIPv4") ? QStringLiteral("ipv4_only")
+            : legacyStrategy == QStringLiteral("UseIPv6") ? QStringLiteral("ipv6_only")
             : (legacyStrategy == QStringLiteral("UseIP") || legacyStrategy == QStringLiteral("AsIs"))
                 ? QStringLiteral("as_is") : QString();
     }
@@ -499,9 +499,10 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         }
     }
 
+    if (strategy == QStringLiteral("prefer_ipv4") || strategy == QStringLiteral("prefer_ipv6"))
+        result.xrayError = QStringLiteral("Xray supports AsIs, IPv4-only or IPv6-only DNS strategies, but not preference semantics; choose as_is, ipv4_only or ipv6_only.");
     const QString xrayStrategy = strategy == QStringLiteral("as_is") ? QStringLiteral("AsIs")
-        : (strategy == QStringLiteral("prefer_ipv4") || strategy == QStringLiteral("ipv4_only"))
-            ? QStringLiteral("UseIPv4")
+        : strategy == QStringLiteral("ipv4_only") ? QStringLiteral("UseIPv4")
         : QStringLiteral("UseIPv6");
     QJsonObject xrayDns;
     if (result.xrayError.isEmpty()) {
