@@ -340,6 +340,7 @@ void ApplicationController::removeInstance(const QUuid& instanceId) {
         torSmartConnectGeneration_.remove(instanceId);
         torSmartConnectRestartPending_.remove(instanceId);
         pendingDependencyStarts_.remove(instanceId);
+        pendingDependencyIds_.remove(instanceId);
         torBootstrapPercent_.remove(instanceId);
         torVerifiedExitIps_.remove(instanceId);
     torSocksVerificationScheduled_.remove(instanceId);
