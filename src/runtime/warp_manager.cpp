@@ -659,8 +659,8 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
     }
     QByteArray key;
     QFileInfo existingKeyInfo(keyFilePath());
-    if (existingKeyInfo.isSymLink()) {
-        if (error) *error = QStringLiteral("The WARP encryption key path must not be a symlink.");
+    if (existingKeyInfo.isSymLink() || QFileInfo(accountFilePath()).isSymLink()) {
+        if (error) *error = QStringLiteral("WARP secret paths must not be symlinks.");
         return false;
     }
     QFile existingKey(keyFilePath());
@@ -670,6 +670,10 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
             return false;
         }
         key = existingKey.readAll();
+        if (!QFile::setPermissions(keyFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+            if (error) *error = QStringLiteral("Cannot restrict the existing WARP encryption key to owner-only access.");
+            return false;
+        }
         if (key.size() != 32) {
             if (error) *error = QStringLiteral("Existing WARP encryption key is corrupt; refusing to overwrite it.");
             return false;
@@ -690,6 +694,7 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
             return false;
         }
         if (!QFile::setPermissions(keyFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+            QFile::remove(keyFilePath());
             if (error) *error = QStringLiteral("Cannot restrict the WARP encryption key to owner-only access.");
             return false;
         }
@@ -731,6 +736,7 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
     }
     if (!QFile::setPermissions(accountFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
         QFile::remove(accountFilePath());
+        QFile::remove(keyFilePath());
         if (error) *error = QStringLiteral("Cannot restrict the encrypted WARP account to owner-only access.");
         return false;
     }
