@@ -320,6 +320,29 @@ bool CoreReleaseManager::installLatest(CoreType type,const QString& destinationD
     return true;
 }
 
+QString CoreReleaseManager::expectedSingBoxLxArchiveName(const QString& tag, bool windows,
+                                                                      const QString& architecture) {
+    const QString arch = architecture.trimmed().toLower();
+    const bool arm64 = arch == QStringLiteral("aarch64") || arch == QStringLiteral("arm64");
+    const bool x86 = arch == QStringLiteral("i386") || arch == QStringLiteral("i686") || arch == QStringLiteral("x86");
+    const bool armv7 = arch == QStringLiteral("armv7") || arch == QStringLiteral("armv7l") || arch == QStringLiteral("armv8l");
+    const bool x64 = arch == QStringLiteral("x86_64") || arch == QStringLiteral("amd64") || arch == QStringLiteral("x64");
+    const QString version = tag.startsWith(QLatin1Char('v')) ? tag.mid(1) : tag;
+    if (version.isEmpty()) return {};
+    QString suffix;
+    if (windows) {
+        suffix = x64 ? QStringLiteral("windows-amd64.zip")
+            : arm64 ? QStringLiteral("windows-arm64.zip")
+            : x86 ? QStringLiteral("windows-386-legacy-windows-7.zip") : QString();
+    } else {
+        suffix = x64 ? QStringLiteral("linux-amd64.tar.gz")
+            : arm64 ? QStringLiteral("linux-arm64.tar.gz")
+            : armv7 ? QStringLiteral("linux-armv7.tar.gz")
+            : x86 ? QStringLiteral("linux-386.tar.gz") : QString();
+    }
+    return suffix.isEmpty() ? QString() : QStringLiteral("sing-box-%1-%2").arg(version, suffix);
+}
+
 bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirectory,
                                                         QString* installedVersion, QString* error) {
     QNetworkAccessManager manager;
@@ -342,30 +365,18 @@ bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirect
         if (error) *error = QStringLiteral("The sing-box-lx release tag is missing.");
         return false;
     }
-    const QString arch = QSysInfo::currentCpuArchitecture().toLower();
-    const bool arm64 = arch.contains(QStringLiteral("aarch64")) || arch.contains(QStringLiteral("arm64"));
-    const bool x86 = arch == QStringLiteral("i386") || arch == QStringLiteral("i686") || arch == QStringLiteral("x86");
-    const bool armv7 = arch.contains(QStringLiteral("armv7")) || arch == QStringLiteral("armv8l");
-    const bool x64 = arch.contains(QStringLiteral("x86_64")) || arch == QStringLiteral("amd64");
+    const QString wanted = expectedSingBoxLxArchiveName(tag,
 #ifdef Q_OS_WIN
-    const QString platform = QStringLiteral("windows");
-    const QString suffix = x64 ? QStringLiteral("windows-amd64.zip")
-        : arm64 ? QStringLiteral("windows-arm64.zip")
-        : x86 ? QStringLiteral("windows-386-legacy-windows-7.zip") : QString();
+        true,
 #else
-    const QString platform = QStringLiteral("linux");
-    const QString suffix = x64 ? QStringLiteral("linux-amd64.tar.gz")
-        : arm64 ? QStringLiteral("linux-arm64.tar.gz")
-        : armv7 ? QStringLiteral("linux-armv7.tar.gz")
-        : x86 ? QStringLiteral("linux-386.tar.gz") : QString();
+        false,
 #endif
-    if (suffix.isEmpty()) {
-        if (error) *error = QStringLiteral("No sing-box-lx release is published for architecture %1 on %2.")
-            .arg(arch, platform);
+        QSysInfo::currentCpuArchitecture());
+    if (wanted.isEmpty()) {
+        if (error) *error = QStringLiteral("No sing-box-lx release is published for this platform/architecture (%1).")
+            .arg(QSysInfo::currentCpuArchitecture());
         return false;
     }
-    const QString version = tag.startsWith(QLatin1Char('v')) ? tag.mid(1) : tag;
-    const QString wanted = QStringLiteral("sing-box-%1-%2").arg(version, suffix);
     CoreReleaseAssetInfo selected;
     for (const QJsonValue& value : root.value(QStringLiteral("assets")).toArray()) {
         const QJsonObject asset = value.toObject();
