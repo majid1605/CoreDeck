@@ -343,6 +343,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         int completedCount{0};
         int concurrency{2};
         bool stabilityPhase{false};
+        bool speedPhase{false};
         bool useSingBoxLx{false};
         QString singBoxRuntimeVersion;
         QString singBoxBuildTags;
@@ -383,8 +384,12 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             const Server candidate = state->candidates.at(state->nextIndex++);
             emit autoSelectionProgress(instanceKey, state->nextIndex,
                 static_cast<int>(state->candidates.size()), candidate.name);
-            if (!profileRepository_->saveServerTestResult(candidate.id, QStringLiteral("real"), false,
-                    QStringLiteral("Auto Select probe pending."), -1.0)) {
+            const QString probeMode = state->speedPhase ? QStringLiteral("speed") : QStringLiteral("real");
+            const QString pendingMessage = state->speedPhase
+                ? QStringLiteral("Auto Select speed probe pending.")
+                : QStringLiteral("Auto Select tunnel probe pending.");
+            if (!profileRepository_->saveServerTestResult(candidate.id, probeMode, false,
+                    pendingMessage, -1.0)) {
                 if (state->stabilityPhase) state->tested.remove(candidate.id);
                 ++state->completedCount;
                 continue;
@@ -393,7 +398,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             ++state->activeCount;
             const QString profileId = state->profileId.toString(QUuid::WithoutBraces);
             const QString serverId = candidate.id.toString(QUuid::WithoutBraces);
-            runServerProbe(profileId, serverId, false, [this, state, next, candidateId = candidate.id] {
+            runServerProbe(profileId, serverId, state->speedPhase, [this, state, next, candidateId = candidate.id] {
                 QTimer::singleShot(0, this, [this, state, next, candidateId] {
                     state->tested.insert(candidateId);
                     state->activeCount = qMax(0, state->activeCount - 1);
@@ -469,6 +474,23 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             state->stabilityPhase = true;
             emit autoSelectionProgress(instanceKey, 0, static_cast<int>(state->candidates.size()),
                 QStringLiteral("Stability verification"));
+            QTimer::singleShot(0, this, [next] { (*next)(); });
+            return;
+        }
+
+        if (!state->speedPhase) {
+            // Measure throughput only for the three strongest candidates after
+            // two successful tunnel rounds. This bounds bandwidth consumption
+            // while allowing the final score to include fresh speed samples.
+            state->speedPhase = true;
+            state->candidates.clear();
+            const int speedCandidates = qMin(3, static_cast<int>(ranked.size()));
+            for (int i = 0; i < speedCandidates; ++i)
+                state->candidates.append(ranked.at(i).server);
+            state->nextIndex = 0;
+            state->completedCount = 0;
+            emit autoSelectionProgress(instanceKey, 0, static_cast<int>(state->candidates.size()),
+                QStringLiteral("Throughput verification"));
             QTimer::singleShot(0, this, [next] { (*next)(); });
             return;
         }
