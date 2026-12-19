@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QFile>
 #include <QStandardPaths>
 #include <QSettings>
 
@@ -48,6 +49,9 @@ QString StoragePaths::dataDirectory() {
 
     const QString absolute = QDir::cleanPath(QFileInfo(root).absoluteFilePath());
     QDir().mkpath(absolute);
+#ifdef Q_OS_UNIX
+    QFile::setPermissions(absolute, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+#endif
     return absolute;
 }
 
@@ -57,6 +61,9 @@ QString StoragePaths::instanceDirectory(const QUuid& instanceId) {
     const QString path = QDir(dataDirectory()).filePath(
         QStringLiteral("instances/") + instanceId.toString(QUuid::WithoutBraces));
     QDir().mkpath(path);
+#ifdef Q_OS_UNIX
+    QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+#endif
     return path;
 }
 
