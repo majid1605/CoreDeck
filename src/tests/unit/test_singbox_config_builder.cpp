@@ -158,6 +158,32 @@ private slots:
         const auto result=SingBoxConfigBuilder().build(instance,server);
         QVERIFY(!result.ok);QVERIFY(result.error.contains(QStringLiteral("32-byte")));
     }
+    void buildsAmneziaWireGuardOnlyWithSingBoxLxSelected() {
+        QSettings settings;
+        const QString key = QStringLiteral("cores/useSingBoxLx");
+        const bool hadPrevious = settings.contains(key);
+        const QVariant previous = settings.value(key);
+        Instance instance; instance.name = QStringLiteral("AmneziaWG");
+        Server server; server.protocol = QStringLiteral("wireguard");
+        server.address = QStringLiteral("wg.example.org"); server.port = 51820;
+        server.settingsJson = QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0","jc":"10","jmin":"50","jmax":"100","s1":"20","h3":"1000-2000","id":"www.google.com","ip":"quic","ib":"chrome","headerProtectionKey":"test-key"})");
+        settings.setValue(key, false);
+        auto result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
+        settings.setValue(key, true);
+        result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const auto endpoint = result.document.object().value(QStringLiteral("endpoints")).toArray().first().toObject();
+        QCOMPARE(endpoint.value(QStringLiteral("jc")).toInt(), 10);
+        QCOMPARE(endpoint.value(QStringLiteral("jmin")).toInt(), 50);
+        QCOMPARE(endpoint.value(QStringLiteral("jmax")).toInt(), 100);
+        QCOMPARE(endpoint.value(QStringLiteral("h3")).toString(), QStringLiteral("1000-2000"));
+        QCOMPARE(endpoint.value(QStringLiteral("ip")).toString(), QStringLiteral("quic"));
+        QCOMPARE(endpoint.value(QStringLiteral("header_protection_key")).toString(), QStringLiteral("test-key"));
+        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
+    }
+
     void buildsWireGuardUserspaceEndpoint() {
         Instance instance;instance.name=QStringLiteral("WireGuard");
         Server server;server.protocol=QStringLiteral("wireguard");server.address=QStringLiteral("wg.example.org");server.port=51820;
