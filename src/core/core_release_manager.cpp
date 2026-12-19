@@ -345,6 +345,12 @@ QString CoreReleaseManager::expectedSingBoxLxArchiveName(const QString& tag, boo
 
 bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirectory,
                                                         QString* installedVersion, QString* error) {
+#if !defined(Q_OS_LINUX) && !defined(Q_OS_WIN)
+    Q_UNUSED(destinationDirectory)
+    Q_UNUSED(installedVersion)
+    if (error) *error = QStringLiteral("Automatic sing-box-lx installation is supported on Linux and Windows only.");
+    return false;
+#else
     QNetworkAccessManager manager;
     const QByteArray metadata = requestBytes(manager,
         QUrl(QStringLiteral("https://api.github.com/repos/Leadaxe/sing-box-lx/releases/latest")), error);
@@ -518,6 +524,7 @@ bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirect
     if (installedVersion) *installedVersion = QString::fromLocal8Bit(
         finalProbe.readAllStandardOutput() + finalProbe.readAllStandardError()).trimmed();
     return true;
+#endif
 }
 
 bool CoreReleaseManager::installTorExpertBundle(const QString& destinationDirectory,
