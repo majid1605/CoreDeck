@@ -235,6 +235,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             const auto dependency = findManagedInstance(dependencyId);
             const Instance* dependencyState = instanceRegistry_->find(dependencyId);
             if (!dependency || !dependencyState || dependencyState->state != InstanceState::Running ||
+                dependency->coreType == CoreType::External ||
                 (dependency->coreType == CoreType::Tor && torBootstrapPercent_.value(dependencyId, 0) < 100)) {
                 dependenciesReady = false;
                 break;
@@ -250,7 +251,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
     }
 
     const int maximumCandidates = qBound(1,
-        QSettings().value(QStringLiteral("deck/autoSelectMaxCandidates"), 8).toInt(), 12);
+        QSettings().value(QStringLiteral("deck/autoSelectMaxCandidates"), 50).toInt(), 100);
     if (eligible.size() > maximumCandidates)
         eligible = eligible.mid(0, maximumCandidates);
     if (eligible.isEmpty()) {
@@ -265,6 +266,9 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         QList<Server> candidates;
         QSet<QUuid> tested;
         int nextIndex{0};
+        int activeCount{0};
+        int completedCount{0};
+        int concurrency{2};
         bool useSingBoxLx{false};
         QString singBoxRuntimeVersion;
         QString singBoxBuildTags;
@@ -274,95 +278,122 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
     state->profileId = managed->profileId;
     state->coreType = managed->coreType;
     state->candidates = eligible;
+    state->concurrency = qBound(1, QSettings().value(QStringLiteral("deck/autoSelectConcurrency"), 2).toInt(), 3);
     state->useSingBoxLx = useSingBoxLx;
     state->singBoxRuntimeVersion = selectedSingBoxRuntime.version;
     state->singBoxBuildTags = selectedSingBoxRuntime.buildTags.join(QLatin1Char(','));
 
+    autoSelectionCancelRequested_.remove(id);
     autoSelectionInProgress_.insert(id);
     auto next = QSharedPointer<std::function<void()>>::create();
     *next = [this, state, next]() {
-        if (state->nextIndex >= state->candidates.size()) {
+        const QString instanceKey = state->instanceId.toString(QUuid::WithoutBraces);
+        const auto finish = [this, state, next, instanceKey](bool success, const QString& message,
+                                                            const QString& selectedId = QString()) {
             autoSelectionInProgress_.remove(state->instanceId);
-            const auto current = findManagedInstance(state->instanceId);
-            const Instance* currentState = instanceRegistry_->find(state->instanceId);
-            if (!current || !currentState || current->profileId != state->profileId ||
-                current->coreType != state->coreType || currentState->state == InstanceState::Running ||
-                currentState->state == InstanceState::Starting || currentState->state == InstanceState::Stopping) {
-                emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
-                    QStringLiteral("Instance or Profile changed during testing; the selected server was not modified."), {});
-                QTimer::singleShot(0, this, [next] { QTimer::singleShot(0, this, [next] { *next = {}; }); });
-                return;
-            }
-
-            const bool currentUseSingBoxLx = current->coreType == CoreType::SingBox && settings_ &&
-                settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
-            if (currentUseSingBoxLx != state->useSingBoxLx) {
-                emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
-                    QStringLiteral("The selected sing-box runtime changed during testing; run Auto Select again."), {});
-                QTimer::singleShot(0, this, [next] { *next = {}; });
-                return;
-            }
-            if (state->useSingBoxLx) {
-                const QString executable = SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath());
-                const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
-                if (!runtime.valid || !runtime.singBoxLx || runtime.version != state->singBoxRuntimeVersion ||
-                    runtime.buildTags.join(QLatin1Char(',')) != state->singBoxBuildTags) {
-                    emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
-                        QStringLiteral("The sing-box-lx binary changed during testing; no server was selected."), {});
-                    QTimer::singleShot(0, this, [next] { *next = {}; });
-                    return;
-                }
-            }
-
-            const QList<Server> currentServers = profileRepository_->servers(state->profileId);
-            QList<Server> testedServers;
-            for (const Server& candidate : currentServers)
-                if (state->tested.contains(candidate.id)) testedServers.append(candidate);
-            const QVector<RankedServer> ranked = ConnectionIntelligence::rankServers(testedServers);
-            if (ranked.isEmpty()) {
-                emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
-                    QStringLiteral("No candidate passed the end-to-end tunnel probe. The previous server selection was kept."), {});
-                QTimer::singleShot(0, this, [next] { *next = {}; });
-                return;
-            }
-
-            Instance updated = *current;
-            updated.serverId = ranked.first().server.id;
-            updated.chainServerIds.clear();
-            if (!saveManagedInstance(updated)) {
-                emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
-                    QStringLiteral("The best tunnel was found, but CoreDeck could not save the selected server."), {});
-                QTimer::singleShot(0, this, [next] { *next = {}; });
-                return;
-            }
-            instanceRegistry_->update(updated);
-            const QString selectedId = updated.serverId.toString(QUuid::WithoutBraces);
-            const QString message = QStringLiteral("Selected %1 — %2 (score %3).")
-                .arg(ranked.first().server.name, ranked.first().explanation)
-                .arg(ranked.first().score, 0, 'f', 1);
-            emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), true, message, selectedId);
-            emitUiDataChanged();
+            autoSelectionCancelRequested_.remove(state->instanceId);
+            emit autoSelectionFinished(instanceKey, success, message, selectedId);
             QTimer::singleShot(0, this, [next] { *next = {}; });
+        };
+
+        if (autoSelectionCancelRequested_.contains(state->instanceId)) {
+            if (state->activeCount == 0)
+                finish(false, QStringLiteral("Automatic selection was cancelled. The previous server selection was kept."));
             return;
         }
 
-        const Server candidate = state->candidates.at(state->nextIndex++);
-        emit autoSelectionProgress(state->instanceId.toString(QUuid::WithoutBraces),
-            state->nextIndex, state->candidates.size(), candidate.name);
-        if (!profileRepository_->saveServerTestResult(candidate.id, QStringLiteral("real"), false,
-                QStringLiteral("Auto Select probe pending."), -1.0)) {
-            (*next)();
+        while (state->activeCount < state->concurrency &&
+               state->nextIndex < state->candidates.size()) {
+            const Server candidate = state->candidates.at(state->nextIndex++);
+            emit autoSelectionProgress(instanceKey, state->nextIndex,
+                state->candidates.size(), candidate.name);
+            if (!profileRepository_->saveServerTestResult(candidate.id, QStringLiteral("real"), false,
+                    QStringLiteral("Auto Select probe pending."), -1.0)) {
+                ++state->completedCount;
+                continue;
+            }
+
+            ++state->activeCount;
+            const QString profileId = state->profileId.toString(QUuid::WithoutBraces);
+            const QString serverId = candidate.id.toString(QUuid::WithoutBraces);
+            runServerProbe(profileId, serverId, false, [this, state, next, candidateId = candidate.id] {
+                QTimer::singleShot(0, this, [this, state, next, candidateId] {
+                    state->tested.insert(candidateId);
+                    state->activeCount = qMax(0, state->activeCount - 1);
+                    ++state->completedCount;
+                    (*next)();
+                });
+            }, state->coreType);
+        }
+
+        if (state->activeCount != 0 || state->nextIndex < state->candidates.size())
+            return;
+
+        if (autoSelectionCancelRequested_.contains(state->instanceId)) {
+            finish(false, QStringLiteral("Automatic selection was cancelled. The previous server selection was kept."));
             return;
         }
-        const QString profileId = state->profileId.toString(QUuid::WithoutBraces);
-        const QString serverId = candidate.id.toString(QUuid::WithoutBraces);
-        runServerProbe(profileId, serverId, false, [state, next, serverId = candidate.id] {
-            state->tested.insert(serverId);
-            (*next)();
-        }, state->coreType);
+
+        const auto current = findManagedInstance(state->instanceId);
+        const Instance* currentState = instanceRegistry_->find(state->instanceId);
+        if (!current || !currentState || current->profileId != state->profileId ||
+            current->coreType != state->coreType || currentState->state == InstanceState::Running ||
+            currentState->state == InstanceState::Starting || currentState->state == InstanceState::Stopping) {
+            finish(false, QStringLiteral("Instance or Profile changed during testing; the selected server was not modified."));
+            return;
+        }
+
+        const bool currentUseSingBoxLx = current->coreType == CoreType::SingBox && settings_ &&
+            settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
+        if (currentUseSingBoxLx != state->useSingBoxLx) {
+            finish(false, QStringLiteral("The selected sing-box runtime changed during testing; run Auto Select again."));
+            return;
+        }
+        if (state->useSingBoxLx) {
+            const QString executable = SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath());
+            const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
+            if (!runtime.valid || !runtime.singBoxLx || runtime.version != state->singBoxRuntimeVersion ||
+                runtime.buildTags.join(QLatin1Char(',')) != state->singBoxBuildTags) {
+                finish(false, QStringLiteral("The sing-box-lx binary changed during testing; no server was selected."));
+                return;
+            }
+        }
+
+        const QList<Server> currentServers = profileRepository_->servers(state->profileId);
+        QList<Server> testedServers;
+        for (const Server& candidate : currentServers)
+            if (state->tested.contains(candidate.id)) testedServers.append(candidate);
+        const QVector<RankedServer> ranked = ConnectionIntelligence::rankServers(testedServers);
+        if (ranked.isEmpty()) {
+            finish(false, QStringLiteral("No candidate passed the end-to-end tunnel probe. The previous server selection was kept."));
+            return;
+        }
+
+        Instance updated = *current;
+        updated.serverId = ranked.first().server.id;
+        updated.chainServerIds.clear();
+        if (!saveManagedInstance(updated)) {
+            finish(false, QStringLiteral("The best tunnel was found, but CoreDeck could not save the selected server."));
+            return;
+        }
+        instanceRegistry_->update(updated);
+        const QString selectedId = updated.serverId.toString(QUuid::WithoutBraces);
+        const QString message = QStringLiteral("Selected %1 — %2 (score %3).")
+            .arg(ranked.first().server.name, ranked.first().explanation)
+            .arg(ranked.first().score, 0, 'f', 1);
+        finish(true, message, selectedId);
+        emitUiDataChanged();
     };
     (*next)();
     return {};
+}
+
+void ApplicationController::cancelAutoSelectBestServerForInstanceFromUi(const QString& instanceId)
+{
+    const QUuid id(instanceId);
+    if (id.isNull() || !autoSelectionInProgress_.contains(id)) return;
+    autoSelectionCancelRequested_.insert(id);
+    emit operationCompleted(true, QStringLiteral("Cancellation requested. Active tunnel probes will finish before selection stops."));
 }
 
 
