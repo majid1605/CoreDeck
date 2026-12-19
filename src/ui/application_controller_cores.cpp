@@ -145,7 +145,7 @@ void ApplicationController::installCore(int coreType) {
             }
             settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), runtime.version);
             settings_->setValue(QStringLiteral("cores/singBoxLxPath"), installedPath);
-            storeSingBoxLxVerification(settings_.get(), installedPath, runtime);
+            storeSingBoxLxVerification(settings_, installedPath, runtime);
         }
         if (coreType == 2) {
             settings_->setValue(QStringLiteral("cores/torInstalledVersion"), installedVersion);
