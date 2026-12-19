@@ -484,7 +484,7 @@ bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirect
     // The upstream Windows archive ships libcronet.dll beside sing-box.exe;
     // without it the Naive outbound cannot load its runtime dependency.
     const QString sourceCronet = QFileInfo(extracted).dir().filePath(QStringLiteral("libcronet.dll"));
-    if (QFileInfo::isFile(sourceCronet)) {
+    if (QFileInfo(sourceCronet).isFile()) {
         const QString targetCronet = QDir(destinationDirectory).filePath(QStringLiteral("libcronet.dll"));
         const QString backupCronet = targetCronet + QStringLiteral(".previous");
         if (QFileInfo::exists(backupCronet)) QFile::remove(backupCronet);
