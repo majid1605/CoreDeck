@@ -210,6 +210,23 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
             const QString value = stringValue(settings, key).trimmed();
             if (!value.isEmpty()) endpoint.insert(key, value);
         }
+        const bool hasMasquerade = settings.contains(QStringLiteral("id")) ||
+            settings.contains(QStringLiteral("ip")) || settings.contains(QStringLiteral("ib"));
+        const bool hasRawDecoy = settings.contains(QStringLiteral("i1")) || settings.contains(QStringLiteral("i2")) ||
+            settings.contains(QStringLiteral("i3")) || settings.contains(QStringLiteral("i4")) ||
+            settings.contains(QStringLiteral("i5"));
+        if (hasMasquerade && hasRawDecoy) {
+            *error = QStringLiteral("AmneziaWG masquerade fields id/ip/ib cannot be combined with manual I1-I5 decoys.");
+            return {};
+        }
+        if (hasMasquerade) {
+            if (stringValue(settings, QStringLiteral("id")).isEmpty() ||
+                stringValue(settings, QStringLiteral("ip")).isEmpty() ||
+                stringValue(settings, QStringLiteral("ib")).isEmpty()) {
+                *error = QStringLiteral("AmneziaWG masquerade requires all three fields: id, ip, and ib.");
+                return {};
+            }
+        }
         const QString hpKey = stringValue(settings, QStringLiteral("headerProtectionKey")).trimmed();
         if (!hpKey.isEmpty()) endpoint.insert(QStringLiteral("header_protection_key"), hpKey);
         for (const QString& key : {QStringLiteral("id"),QStringLiteral("ip"),QStringLiteral("ib")}) {
