@@ -89,21 +89,27 @@ private slots:
 
         result = DnsPolicy::build(QStringLiteral(
             R"({"servers":[{"tag":"one","address":"1.1.1.1"}],"rules":[{"ipCidr":["10.0.0.0/8"],"server":"one"}]})"));
-        QVERIFY(!result.ok);
-        QVERIFY(result.error.contains(QStringLiteral("IP-CIDR")));
+        QVERIFY(result.ok);
+        QVERIFY(!result.xrayError.isEmpty());
+        QVERIFY(result.singBox.value(QStringLiteral("rules")).toArray().first().toObject()
+                    .contains(QStringLiteral("ip_cidr")));
     }
 
     void rejectsUnsupportedCoreSpecificSemanticsInsteadOfDroppingThem()
     {
         auto result = DnsPolicy::build(QStringLiteral(
             R"({"servers":[{"tag":"one","address":"https://dns.google/dns-query","detour":"proxy"}]})"));
-        QVERIFY(!result.ok);
-        QVERIFY(result.error.contains(QStringLiteral("detour")));
+        QVERIFY(result.ok);
+        QVERIFY(!result.xrayError.isEmpty());
+        QVERIFY(result.singBox.value(QStringLiteral("servers")).toArray().first().toObject()
+                    .value(QStringLiteral("detour")).toString() == QStringLiteral("proxy"));
 
         result = DnsPolicy::build(QStringLiteral(
             R"({"servers":[{"tag":"one","address":"tls://1.1.1.1:853"}]})"));
-        QVERIFY(!result.ok);
-        QVERIFY(result.error.contains(QStringLiteral("sing-box only")));
+        QVERIFY(result.ok);
+        QVERIFY(!result.xrayError.isEmpty());
+        QCOMPARE(result.singBox.value(QStringLiteral("servers")).toArray().first().toObject()
+                     .value(QStringLiteral("type")).toString(), QStringLiteral("tls"));
     }
 };
 
