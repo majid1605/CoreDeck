@@ -6,8 +6,26 @@
 #include <QFileInfo>
 #include <QSaveFile>
 #include <QTextStream>
+#include <QRegularExpression>
 
 namespace coredeck {
+
+static QString redactLogText(QString text)
+{
+    static const QRegularExpression keyValue(
+        QStringLiteral("(?i)([\\\"']?(?:password|private[ _-]?key|client_private_key|pre[ _-]?shared[ _-]?key|presharedkey|psk|token|access_token|accesstoken|refresh_token|refreshtoken|fcm_token|fcmtoken|authorization|client_secret|clientsecret|secret|api_key|apikey|header_protection_key|headerprotectionkey|warp_token|warptoken|license[ _-]?key|license)[\\\"']?\\s*[:=]\\s*)(?:\\\"[^\\\"]*\\\"|'[^']*'|[^\\s,;}]+)"));
+    static const QRegularExpression bearer(
+        QStringLiteral("(?i)(authorization\\s*:\\s*bearer\\s+)[A-Za-z0-9._~+/-]+=*"));
+    static const QRegularExpression urlCredentials(
+        QStringLiteral("(://[^:/@\\s]+:)[^@\\s]+@"));
+    static const QRegularExpression querySecret(
+        QStringLiteral("(?i)([?&](?:token|key|password|secret|auth|license)=)[^&\\s]+"));
+    text.replace(keyValue, QStringLiteral("\\1<redacted>"));
+    text.replace(bearer, QStringLiteral("\\1<redacted>"));
+    text.replace(urlCredentials, QStringLiteral("\\1<redacted>@"));
+    text.replace(querySecret, QStringLiteral("\\1<redacted>"));
+    return text;
+}
 
 static QString readLastLinesFromFile(const QString& filePath, int maxLines) {
     QFile file(filePath);
@@ -23,7 +41,7 @@ static QString readLastLinesFromFile(const QString& filePath, int maxLines) {
             lines.removeFirst();
         }
     }
-    return lines.join("\n");
+    return redactLogText(lines.join("\n"));
 }
 
 QString ApplicationController::getInstanceLogs(const QUuid& instanceId, int maxLines) const {
