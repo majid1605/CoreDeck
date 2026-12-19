@@ -147,6 +147,18 @@ private slots:
         QVERIFY(!result.singBoxError.isEmpty());
     }
 
+    void preservesHostsOnlyLegacyXrayDns()
+    {
+        const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
+            R"({"hosts":{"internal.example":"192.0.2.10"},"tag":"legacy-dns"})"));
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.xrayError.isEmpty());
+        QVERIFY(!result.singBoxError.isEmpty());
+        QCOMPARE(result.xray.value(QStringLiteral("hosts")).toObject()
+                     .value(QStringLiteral("internal.example")).toString(), QStringLiteral("192.0.2.10"));
+        QCOMPARE(result.xray.value(QStringLiteral("tag")).toString(), QStringLiteral("legacy-dns"));
+    }
+
     void preservesLegacyXrayHostsGeositeAndAsIsStrategy()
     {
         const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
