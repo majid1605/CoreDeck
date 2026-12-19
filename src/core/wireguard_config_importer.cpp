@@ -280,6 +280,12 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
         if (interfaceFields.contains(key)) hasAwgFields = true;
         for (const Fields& peer : peers) if (peer.contains(key)) hasAwgFields = true;
     }
+    for (const Fields& peer : peers) {
+        if (peer.value(QStringLiteral("persistentkeepalive")).contains(QLatin1Char('-'))) {
+            hasAwgFields = true;
+            hasV3Fields = true;
+        }
+    }
     for (const QString& key : {QStringLiteral("headerprotectionkey"),QStringLiteral("contentpaddingaddition"),
                                QStringLiteral("rekeyaftertime"),QStringLiteral("rekeytimeout"),
                                QStringLiteral("rejectaftertime"),QStringLiteral("keepalivetimeout"),
