@@ -37,6 +37,7 @@ if(BUILD_TESTING)
     list(APPEND _coredeck_qt_components Test)
 endif()
 find_package(Qt6 6.4 REQUIRED COMPONENTS ${_coredeck_qt_components})
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 # Keep QML module resources under the stable :/qt/qml/<URI>/ prefix used by QQmlApplicationEngine.
 # qt_policy(SET QTP0001 NEW)
 # qt_policy(SET QTP0004 NEW)
