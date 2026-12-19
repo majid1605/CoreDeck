@@ -308,6 +308,7 @@ ApplicationWindow {
                         InstanceManagerView { Layout.fillWidth: true }
                         TorServiceView { Layout.fillWidth: true }
                         ProfileManagerView { Layout.fillWidth: true }
+                        WarpManagerView { Layout.fillWidth: true }
                         CoreManagerView { Layout.fillWidth: true }
                         TrafficView { Layout.fillWidth: true }
                         LogsView { Layout.fillWidth: true }
