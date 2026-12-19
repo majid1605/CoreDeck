@@ -2,6 +2,35 @@
 
 This plan is based on the source review of CoreDeck master and the upstream projects linked in the four-language guides. Checkboxes describe repository work, not promises about upstream behavior.
 
+## Implementation progress — 2026-12-19
+
+### Implemented in CoreDeck master (not yet build- or test-verified)
+
+- Added a separate sing-box-lx release provider in Core Manager; it selects a stable architecture-matched asset, verifies the published SHA-256 digest and exact archive size, stages extraction, checks the executable version, and replaces the managed binary with rollback.
+- Added Linux x86_64, ARM64, ARMv7 and 386 asset selection; Windows x64, ARM64 and legacy 386 selection.
+- Added an explicit Core Manager switch to choose sing-box-lx as the sing-box runtime. The upstream sing-box remains the default unless the user selects the fork.
+- Added capability entries and config generation for WARP/MASQUE, XHTTP and optional REALITY `key_share`; MASQUE and XHTTP generation are blocked unless sing-box-lx is selected.
+- Added AmneziaWG endpoint-field mapping for junk, padding, header, decoy and v3 header-protection settings. Those fields are rejected when the upstream sing-box runtime is selected.
+- Added unit-test cases for release asset naming, capability discovery, MASQUE, XHTTP and AmneziaWG. Tests were written but intentionally not executed.
+
+### Not complete yet
+
+- The sing-box-lx provider currently tracks the latest stable upstream release; a reviewed version pin and explicit compatibility matrix are still needed.
+- The CoreDeck capability registry currently gates fork-specific features by the selected runtime, not by probing the installed binary's exact build tags. Native `sing-box check` remains the final schema validator at Instance start; exact version/build-tag detection is still required.
+- WARP identity registration/key provisioning is not implemented. MASQUE profile creation currently requires the user to supply WARP private/public DER keys and assigned IP prefixes.
+- Aether's current published release is an Android APK set, not a Linux CLI/runtime package; it cannot be installed as a native CoreDeck Linux service from those artifacts. Its repository currently has no SPDX license declaration, so reusing its implementation also requires a separate license review.
+- A more directly integrable Linux option has been identified: the official Lantern Headless Client publishes Linux x86_64 and ARM64 archives, exposes configurable loopback HTTP/SOCKS listeners, and is GPL-3.0. Its service lifecycle, authentication/data limits, process supervision and chain-hop integration have not yet been implemented.
+- Psiphon/Conjure and Lantern should be evaluated as independent managed transports rather than copied from Aether's Android application layer.
+
+### Research references
+
+- [sing-box-lx stable release](https://github.com/Leadaxe/sing-box-lx/releases/latest)
+- [sing-box-lx feature and configuration reference](https://github.com/Leadaxe/sing-box-lx)
+- [Lantern Headless Client releases](https://github.com/getlantern/lantern-headless-client/releases/latest)
+- [Lantern Headless Client CLI and proxy listener options](https://github.com/getlantern/lantern-headless-client)
+- [IRBlock — USENIX Security 2025 measurement of Iran's filtering](https://www.usenix.org/conference/usenixsecurity25/presentation/tai)
+- [Tor Project guidance for censored regions, including Iran and China](https://support.torproject.org/tor-browser/circumvention/connecting-from-censored-regions/)
+
 ## Research baseline
 
 - [x] Review CoreDeck's current adapters, builders, share-link parser, capability registry, roadmap and dependency/license policy.
