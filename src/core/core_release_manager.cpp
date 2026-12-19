@@ -374,6 +374,12 @@ bool CoreReleaseManager::selectSingBoxLxReleaseAsset(const QByteArray& metadata,
             .arg(*tag, QStringLiteral("v") + SingBoxRuntimeInfo::supportedSingBoxLxVersion());
         return false;
     }
+    const QUrl releasePage(root.value(QStringLiteral("html_url")).toString());
+    const QString expectedReleasePage = QStringLiteral("https://github.com/Leadaxe/sing-box-lx/releases/tag/%1").arg(*tag);
+    if (releasePage.toString(QUrl::FullyEncoded) != expectedReleasePage) {
+        if (error) *error = QStringLiteral("The release metadata did not originate from the pinned sing-box-lx repository and tag.");
+        return false;
+    }
     const QString wanted = expectedSingBoxLxArchiveName(*tag, windows, architecture);
     if (wanted.isEmpty()) {
         if (error) *error = QStringLiteral("No sing-box-lx release is published for architecture %1.")
@@ -394,8 +400,11 @@ bool CoreReleaseManager::selectSingBoxLxReleaseAsset(const QByteArray& metadata,
         std::all_of(selected->sha256.cbegin(), selected->sha256.cend(), [](char ch) {
             return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F');
         });
+    const QString expectedAssetPath = QStringLiteral("/Leadaxe/sing-box-lx/releases/download/%1/%2").arg(*tag, wanted);
     if (selected->name.isEmpty() || !selected->downloadUrl.isValid() ||
-        !isTrustedReleaseHost(selected->downloadUrl, false) || !validDigest ||
+        !isTrustedReleaseHost(selected->downloadUrl, false) ||
+        selected->downloadUrl.path() != expectedAssetPath ||
+        !selected->downloadUrl.query().isEmpty() || !selected->downloadUrl.fragment().isEmpty() || !validDigest ||
         selected->size <= 0 || selected->size > 250ll * 1024 * 1024) {
         if (error) *error = QStringLiteral("No compatible sing-box-lx HTTPS archive with a valid published SHA-256 digest was found (%1).")
             .arg(wanted);
