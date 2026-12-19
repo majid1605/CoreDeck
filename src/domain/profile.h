@@ -27,6 +27,9 @@ struct Server {
     QString tcpTestStatus;
     QString realTestStatus;
     QString speedTestStatus;
+    QString tcpTestedAtUtc;
+    QString realTestedAtUtc;
+    QString speedTestedAtUtc;
 };
 struct ServerTestHistory {
     qint64 id{0};
