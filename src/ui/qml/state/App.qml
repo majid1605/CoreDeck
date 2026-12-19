@@ -14,6 +14,7 @@ QtObject {
     signal serverEditRequested(string profId, string serverId)
     signal clipboardRequested(string profId)
     signal fileRequested(string profId)
+    signal wireGuardImportRequested(string profId, string content, string sourceName)
     signal infoRequested(string title, string body)
     signal confirmRequested(string title, string body, var action)
 
@@ -459,11 +460,16 @@ QtObject {
         return id
     }
     function manualTarget(id) { return coreDeck.manualProfileTargetFromUi(id || "") }
-    function importText(text, profId) {
+    function importText(text, profId, sourceName) {
         const source = String(text || "").trim()
         if (!source) { infoRequested("Import", "Nothing to import."); return }
         const id = manualTarget(profId)
         selectedProfileManageId = id
+        const normalizedSource = source.toLowerCase()
+        if (normalizedSource.includes("[interface]") && normalizedSource.includes("[peer]")) {
+            wireGuardImportRequested(id, source, String(sourceName || "Imported WireGuard"))
+            return
+        }
 
         // The existing Profile > From File action accepts both share-link lists
         // and native Xray JSON. Preserve the full outbound objects through the
