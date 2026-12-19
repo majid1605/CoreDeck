@@ -99,6 +99,57 @@ private:
     QList<Request> requests_;
 };
 
+class ScopedSecretTool final {
+public:
+    explicit ScopedSecretTool(const QString& directory)
+        : hadTool_(qEnvironmentVariableIsSet("COREDECK_SECRET_TOOL_PATH")),
+          previousTool_(qgetenv("COREDECK_SECRET_TOOL_PATH")),
+          hadSecretPath_(qEnvironmentVariableIsSet("COREDECK_TEST_SECRET_PATH")),
+          previousSecretPath_(qgetenv("COREDECK_TEST_SECRET_PATH"))
+    {
+        scriptPath_ = QDir(directory).filePath(QStringLiteral("secret-tool-mock.sh"));
+        secretPath_ = QDir(directory).filePath(QStringLiteral("mock-system-keyring-item"));
+        QFile script(scriptPath_);
+        if (!script.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;
+        const QByteArray contents =
+            "#!/bin/sh\n"
+            "case \"$1\" in\n"
+            "  store) cat > \"$COREDECK_TEST_SECRET_PATH\" ;;\n"
+            "  lookup) [ -f \"$COREDECK_TEST_SECRET_PATH\" ] || exit 1; cat \"$COREDECK_TEST_SECRET_PATH\"; printf '\\n' ;;\n"
+            "  clear) rm -f \"$COREDECK_TEST_SECRET_PATH\" ;;\n"
+            "  *) exit 2 ;;\n"
+            "esac\n";
+        if (script.write(contents) != contents.size()) return;
+        script.close();
+        if (!QFile::setPermissions(scriptPath_, QFile::permissions(scriptPath_) |
+                QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther))
+            return;
+        qputenv("COREDECK_SECRET_TOOL_PATH", scriptPath_.toUtf8());
+        qputenv("COREDECK_TEST_SECRET_PATH", secretPath_.toUtf8());
+        valid_ = true;
+    }
+
+    ~ScopedSecretTool()
+    {
+        if (hadTool_) qputenv("COREDECK_SECRET_TOOL_PATH", previousTool_);
+        else qunsetenv("COREDECK_SECRET_TOOL_PATH");
+        if (hadSecretPath_) qputenv("COREDECK_TEST_SECRET_PATH", previousSecretPath_);
+        else qunsetenv("COREDECK_TEST_SECRET_PATH");
+    }
+
+    bool isValid() const { return valid_; }
+    QString keyPath() const { return secretPath_; }
+
+private:
+    bool hadTool_{false};
+    QByteArray previousTool_;
+    bool hadSecretPath_{false};
+    QByteArray previousSecretPath_;
+    QString scriptPath_;
+    QString secretPath_;
+    bool valid_{false};
+};
+
 } // namespace
 
 class WarpManagerTests final : public QObject {
@@ -125,6 +176,8 @@ private slots:
     {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
+        ScopedSecretTool secretTool(directory.path());
+        QVERIFY(secretTool.isValid());
         FakeCloudflareApi api;
         QVERIFY(api.start());
         const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
@@ -155,9 +208,9 @@ private slots:
 
         const QString secrets = QDir(directory.path()).filePath(QStringLiteral("secrets"));
         const QString encryptedPath = QDir(secrets).filePath(QStringLiteral("warp-account.enc"));
-        const QString keyPath = QDir(secrets).filePath(QStringLiteral("warp-account.key"));
         QVERIFY(QFileInfo::exists(encryptedPath));
-        QVERIFY(QFileInfo::exists(keyPath));
+        QVERIFY(QFileInfo::exists(secretTool.keyPath()));
+        QVERIFY(!QFileInfo::exists(QDir(secrets).filePath(QStringLiteral("warp-account.key"))));
         QFile encrypted(encryptedPath);
         QVERIFY(encrypted.open(QIODevice::ReadOnly));
         const QByteArray ciphertext = encrypted.readAll();
@@ -183,6 +236,8 @@ private slots:
     {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
+        ScopedSecretTool secretTool(directory.path());
+        QVERIFY(secretTool.isValid());
         FakeCloudflareApi api;
         QVERIFY(api.start());
         const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
@@ -268,6 +323,7 @@ private slots:
         QVERIFY(finished.takeFirst().at(0).toBool());
         QVERIFY(!manager.isRegistered());
         QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.enc"))));
+        QVERIFY(!QFileInfo::exists(secretTool.keyPath()));
         QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.key"))));
         QCOMPARE(api.requestMethod(4), QByteArrayLiteral("DELETE"));
     }
