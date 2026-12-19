@@ -87,6 +87,54 @@
       <source>Light Teal</source>
       <translation>浅青色</translation>
     </message>
+    <message>
+      <source>Import WireGuard / AmneziaWG configuration</source>
+      <translation>导入 WireGuard / AmneziaWG 配置</translation>
+    </message>
+    <message>
+      <source>Choose the exact protocol generation from the source provider. CoreDeck will reject unsupported fields instead of guessing.</source>
+      <translation>请根据来源选择准确的协议版本。CoreDeck 会拒绝不支持的字段，而不会猜测其含义。</translation>
+    </message>
+    <message>
+      <source>Configuration generation</source>
+      <translation>配置版本</translation>
+    </message>
+    <message>
+      <source>Standard WireGuard</source>
+      <translation>标准 WireGuard</translation>
+    </message>
+    <message>
+      <source>AmneziaWG 2.0</source>
+      <translation>AmneziaWG 2.0</translation>
+    </message>
+    <message>
+      <source>AmneziaWG 3.x</source>
+      <translation>AmneziaWG 3.x</translation>
+    </message>
+    <message>
+      <source>DNS from the file is reported as a warning and must be configured in Profile network settings. Shell hooks and unknown fields are rejected.</source>
+      <translation>文件中的 DNS 会显示为警告，必须在 Profile 网络设置中配置。Shell 钩子和未知字段会被拒绝。</translation>
+    </message>
+    <message>
+      <source>Import peers</source>
+      <translation>导入节点</translation>
+    </message>
+    <message>
+      <source>Network changed. Re-run Auto Select to verify this route on the new network.</source>
+      <translation>网络已更改。请重新运行 Auto Select，以验证新网络上的线路。</translation>
+    </message>
+    <message>
+      <source>Cancel Auto Select</source>
+      <translation>取消自动选择</translation>
+    </message>
+    <message>
+      <source>Cancelling…</source>
+      <translation>正在取消…</translation>
+    </message>
+    <message>
+      <source>Testing %1/%2: %3</source>
+      <translation>正在测试 %1/%2：%3</translation>
+    </message>
   </context>
   <context>
     <name>Sidebar</name>
