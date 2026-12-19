@@ -402,7 +402,56 @@ private slots:
         QVERIFY(!SingBoxAdapter().validateConfig(R"({"inbounds":[],"outbounds":[]})").valid);
         QVERIFY(!SingBoxAdapter().validateConfig(R"({"outbounds":[{"type":"direct","tag":"direct"}],"route":{"final":"missing"}})").valid);
     }
-};
+
+    void appliesStructuredDnsPolicyAndBootstrapResolver() {
+        Instance instance;
+        instance.name = QStringLiteral("Structured DNS");
+        instance.optionsJson = QStringLiteral(R"({"tun":true})");
+        instance.dnsJson = QStringLiteral(R"({
+            "strategy":"prefer_ipv4",
+            "final":"secure",
+            "servers":[
+                {"tag":"bootstrap","address":"udp://1.1.1.1:53","detour":"direct"},
+                {"tag":"secure","address":"https://cloudflare-dns.com/dns-query","addressResolver":"bootstrap","detour":"proxy"}
+            ],
+            "rules":[{"domainSuffix":["example.org"],"server":"secure"}]
+        })");
+        Server server;
+        server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("edge.example.org");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls"})");
+        const auto result = verifiedSingBoxLxBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const QJsonObject dns = result.document.object().value(QStringLiteral("dns")).toObject();
+        QCOMPARE(dns.value(QStringLiteral("final")).toString(), QStringLiteral("secure"));
+        const QJsonArray dnsServers = dns.value(QStringLiteral("servers")).toArray();
+        QCOMPARE(dnsServers.size(), 2);
+        QCOMPARE(dnsServers.at(1).toObject().value(QStringLiteral("domain_resolver")).toString(),
+                 QStringLiteral("bootstrap"));
+        QCOMPARE(dnsServers.at(1).toObject().value(QStringLiteral("detour")).toString(),
+                 QStringLiteral("proxy"));
+        const QJsonArray dnsRules = dns.value(QStringLiteral("rules")).toArray();
+        QCOMPARE(dnsRules.size(), 1);
+        QCOMPARE(dnsRules.first().toObject().value(QStringLiteral("action")).toString(),
+                 QStringLiteral("route"));
+        QCOMPARE(result.document.object().value(QStringLiteral("route")).toObject()
+                     .value(QStringLiteral("default_domain_resolver")).toString(), QStringLiteral("secure"));
+    }
+
+    void rejectsXrayOnlyDnsHostsOnSingBox() {
+        Instance instance;
+        instance.name = QStringLiteral("Xray-only DNS");
+        instance.dnsJson = QStringLiteral(R"({"servers":["1.1.1.1"],"hosts":{"example.test":"192.0.2.1"}})");
+        Server server;
+        server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("edge.example.org");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111"})");
+        const auto result = verifiedSingBoxLxBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("hosts")));
+    }
 
     void appliesPerInstanceTlsFragmentation() {
         Instance instance;
@@ -447,5 +496,7 @@ private slots:
         const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QVERIFY(!outbound.value(QStringLiteral("tls")).toObject().contains(QStringLiteral("fragment")));
     }
+};
+
 QTEST_GUILESS_MAIN(SingBoxConfigBuilderTests)
 #include "test_singbox_config_builder.moc"
