@@ -138,7 +138,6 @@ void WarpManager::setBusy(bool busy)
 
 void WarpManager::setProxyPort(quint16 port)
 {
-    proxyPort_ = port;
     if (port == 0) {
         network_.setProxy(QNetworkProxy::NoProxy);
         return;
@@ -176,14 +175,20 @@ void WarpManager::sendRequest(const QByteArray& method, const QString& path, con
 
     auto* timeout = new QTimer(reply);
     timeout->setSingleShot(true);
-    connect(timeout, &QTimer::timeout, reply, [reply] { reply->abort(); });
+    connect(timeout, &QTimer::timeout, reply, [reply, timeout] {
+        reply->setProperty("coredeckTimedOut", true);
+        timeout->stop();
+        reply->abort();
+    });
     timeout->start(kRequestTimeoutMs);
     connect(reply, &QNetworkReply::finished, this, [this, reply, timeout, handler = std::move(handler)]() mutable {
         timeout->stop();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QByteArray data = reply->readAll();
         QString error;
-        if (data.size() > kMaxResponseBytes) {
+        if (reply->property("coredeckTimedOut").toBool()) {
+            error = QStringLiteral("Cloudflare API request timed out after 20 seconds.");
+        } else if (data.size() > kMaxResponseBytes) {
             error = QStringLiteral("Cloudflare response exceeded the 1 MiB safety limit.");
         } else if (status < 200 || status >= 300) {
             error = apiError(data, status, reply->errorString());
@@ -461,6 +466,7 @@ void WarpManager::refreshAccountInternal()
                 emit operationFinished(false, lastError_);
                 return;
             }
+            lastError_.clear();
             setBusy(false);
             emit accountChanged();
             emit operationFinished(true, QStringLiteral("WARP account information refreshed."));
