@@ -297,18 +297,20 @@ void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fi
     if (coreType < 2)
         settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
                                         : QStringLiteral("cores/singBoxCustomVersion"));
+    if (coreType == 4) settings_->remove(QStringLiteral("cores/singBoxLxInstalledVersion"));
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Core binary path saved"));
     emitUiDataChanged();
 }
 
 void ApplicationController::clearCustomCorePathFromUi(int coreType) {
-    if (coreType < 0 || coreType > 3 || coreType == 2) {
-        emit operationCompleted(false, QStringLiteral("Select Xray, sing-box or Concord."));
+    if (coreType < 0 || coreType > 4 || coreType == 2) {
+        emit operationCompleted(false, QStringLiteral("Select Xray, sing-box, sing-box-lx or Concord."));
         return;
     }
     const QString key = coreType == 0 ? QStringLiteral("cores/xrayPath")
-        : coreType == 1 ? QStringLiteral("cores/singBoxPath") : QStringLiteral("cores/concordPath");
+        : coreType == 1 ? QStringLiteral("cores/singBoxPath")
+        : coreType == 4 ? QStringLiteral("cores/singBoxLxPath") : QStringLiteral("cores/concordPath");
     settings_->remove(key);
     if (coreType < 2)
         settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
