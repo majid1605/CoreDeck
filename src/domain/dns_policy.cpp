@@ -395,6 +395,10 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
             result.error = QStringLiteral("The local DNS server cannot use a proxy detour.");
             return result;
         }
+        if (server.type == QStringLiteral("local") && !server.addressResolver.isEmpty()) {
+            result.error = QStringLiteral("The local DNS server cannot declare an addressResolver.");
+            return result;
+        }
         tags.insert(server.tag);
         servers.append(server);
         ++index;
