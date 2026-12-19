@@ -90,8 +90,10 @@ bool parseEndpoint(const QString& text, QString* host, quint16* port, QString* e
 
 bool validKey(const QString& value)
 {
-    return QByteArray::fromBase64(value.trimmed().toLatin1(),
-        QByteArray::AbortOnBase64DecodingErrors).size() == 32;
+    const QByteArray decoded = QByteArray::fromBase64(value.trimmed().toLatin1(),
+        QByteArray::AbortOnBase64DecodingErrors);
+    return decoded.size() == 32 && std::any_of(decoded.cbegin(), decoded.cend(),
+        [](char byte) { return byte != 0; });
 }
 
 bool parseBoolean(const QString& value, bool* result)
