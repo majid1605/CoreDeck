@@ -82,6 +82,19 @@ private slots:
         QCOMPARE(settings.value(QStringLiteral("s1")).toString(), QStringLiteral("30"));
     }
 
+    void requiresAwgV3ForRangedPersistentKeepalive()
+    {
+        const QString ranged = config().replace(QStringLiteral("PersistentKeepalive = 25"),
+            QStringLiteral("PersistentKeepalive = 10-20"));
+        QVERIFY(!WireGuardConfigImporter::parse(ranged, QStringLiteral("range.conf"), {}).ok());
+        QVERIFY(!WireGuardConfigImporter::parse(ranged, QStringLiteral("range.conf"), QStringLiteral("2.0")).ok());
+        const auto imported = WireGuardConfigImporter::parse(ranged, QStringLiteral("range.conf"), QStringLiteral("3.x"));
+        QVERIFY2(imported.ok(), qPrintable(imported.error));
+        const QJsonObject settings = QJsonDocument::fromJson(imported.servers.first().settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("awgVersion")).toString(), QStringLiteral("3.x"));
+        QCOMPARE(settings.value(QStringLiteral("keepalive")).toString(), QStringLiteral("10-20"));
+    }
+
     void rejectsV3OnlyFieldsInV2AndMapsV3Booleans()
     {
         const QString v3 = config().replace(QStringLiteral("MTU = 1420"),
