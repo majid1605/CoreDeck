@@ -9,6 +9,7 @@
 #include <QUrl>
 #include <algorithm>
 #include <limits>
+#include <utility>
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QRegularExpression>
