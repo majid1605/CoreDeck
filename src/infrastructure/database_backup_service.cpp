@@ -56,6 +56,12 @@ bool DatabaseBackupService::createSnapshot(const QSqlDatabase& database,
         QFile::remove(targetInfo.absoluteFilePath());
         return false;
     }
+    if (!QFile::setPermissions(targetInfo.absoluteFilePath(),
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        setError(error, QStringLiteral("Cannot restrict backup database permissions to the current user."));
+        QFile::remove(targetInfo.absoluteFilePath());
+        return false;
+    }
     if (error)
         error->clear();
     return true;
@@ -113,8 +119,9 @@ bool copyDirectoryTree(const QString& sourcePath, const QString& destinationPath
     const QDir source(sourcePath);
     if (!source.exists())
         return true;
-    if (!QDir().mkpath(destinationPath)) {
-        setError(error, QStringLiteral("Cannot create companion directory: %1").arg(destinationPath));
+    if (!QDir().mkpath(destinationPath) ||
+        !QFile::setPermissions(destinationPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)) {
+        setError(error, QStringLiteral("Cannot create a private companion directory: %1").arg(destinationPath));
         return false;
     }
 
@@ -126,12 +133,16 @@ bool copyDirectoryTree(const QString& sourcePath, const QString& destinationPath
             continue;
         const QString relative = source.relativeFilePath(sourceFile);
         const QString destinationFile = QDir(destinationPath).filePath(relative);
-        if (!QDir().mkpath(QFileInfo(destinationFile).absolutePath())) {
-            setError(error, QStringLiteral("Cannot create companion file directory."));
+        const QString destinationDirectory = QFileInfo(destinationFile).absolutePath();
+        if (!QDir().mkpath(destinationDirectory) ||
+            !QFile::setPermissions(destinationDirectory, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)) {
+            setError(error, QStringLiteral("Cannot create private companion file directory."));
             return false;
         }
-        if (!QFile::copy(sourceFile, destinationFile)) {
-            setError(error, QStringLiteral("Cannot copy companion file: %1").arg(relative));
+        if (!QFile::copy(sourceFile, destinationFile) ||
+            !QFile::setPermissions(destinationFile, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+            setError(error, QStringLiteral("Cannot copy or secure companion file: %1").arg(relative));
+            QFile::remove(destinationFile);
             return false;
         }
     }
@@ -145,8 +156,10 @@ bool writeAtomically(const QString& path, const QByteArray& data, QString* error
         return false;
     }
     QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
-        setError(error, QStringLiteral("Cannot write restored settings: %1").arg(file.errorString()));
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit() ||
+        !QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        setError(error, QStringLiteral("Cannot write or secure restored settings: %1").arg(file.errorString()));
+        QFile::remove(path);
         return false;
     }
     return true;
@@ -163,8 +176,9 @@ bool DatabaseBackupService::createCompanionFiles(const QString& databaseBackupPa
         setError(error, QStringLiteral("Cannot replace existing backup companion directory."));
         return false;
     }
-    if (!QDir().mkpath(companionPath)) {
-        setError(error, QStringLiteral("Cannot create backup companion directory."));
+    if (!QDir().mkpath(companionPath) ||
+        !QFile::setPermissions(companionPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)) {
+        setError(error, QStringLiteral("Cannot create a private backup companion directory."));
         return false;
     }
 
@@ -182,8 +196,9 @@ bool DatabaseBackupService::createCompanionFiles(const QString& databaseBackupPa
 
     if (QFileInfo::exists(settingsFilePath)) {
         const QString settingsDestination = QDir(companionPath).filePath(QStringLiteral("settings.ini"));
-        if (!QFile::copy(settingsFilePath, settingsDestination)) {
-            setError(error, QStringLiteral("Cannot include application settings in the backup."));
+        if (!QFile::copy(settingsFilePath, settingsDestination) ||
+            !QFile::setPermissions(settingsDestination, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+            setError(error, QStringLiteral("Cannot include private application settings in the backup."));
             QDir(companionPath).removeRecursively();
             return false;
         }
@@ -198,7 +213,9 @@ bool DatabaseBackupService::createCompanionFiles(const QString& databaseBackupPa
     QSaveFile manifestFile(QDir(companionPath).filePath(QStringLiteral("manifest.json")));
     const QByteArray manifestBytes = QJsonDocument(manifest).toJson(QJsonDocument::Indented);
     if (!manifestFile.open(QIODevice::WriteOnly)
-        || manifestFile.write(manifestBytes) != manifestBytes.size() || !manifestFile.commit()) {
+        || manifestFile.write(manifestBytes) != manifestBytes.size() || !manifestFile.commit()
+        || !QFile::setPermissions(QDir(companionPath).filePath(QStringLiteral("manifest.json")),
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
         setError(error, QStringLiteral("Cannot write backup companion manifest."));
         QDir(companionPath).removeRecursively();
         return false;
