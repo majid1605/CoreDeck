@@ -898,4 +898,23 @@
       <translation>浅青色</translation>
     </message>
   </context>
+  <context>
+    <name>InstanceManagerView</name>
+    <message>
+      <source>Network changed. Re-run Auto Select to verify this route on the new network.</source>
+      <translation>网络已更改。请重新运行 Auto Select，以验证新网络上的线路。</translation>
+    </message>
+    <message>
+      <source>Cancel Auto Select</source>
+      <translation>取消自动选择</translation>
+    </message>
+    <message>
+      <source>Cancelling…</source>
+      <translation>正在取消…</translation>
+    </message>
+    <message>
+      <source>Testing %1/%2: %3</source>
+      <translation>正在测试 %1/%2：%3</translation>
+    </message>
+  </context>
 </TS>
