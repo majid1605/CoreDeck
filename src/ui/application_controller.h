@@ -397,6 +397,8 @@ signals:
     void instanceTrafficUpdated(const QUuid& instanceId, quint64 up, quint64 down);
     void logMessage(const QString& message, int level); // level: 0=info, 1=warning, 2=error
     void operationCompleted(bool success, const QString& message);
+    void autoSelectionProgress(const QString& instanceId, int completed, int total, const QString& serverName);
+    void autoSelectionFinished(const QString& instanceId, bool success, const QString& message, const QString& selectedServerId);
     void restoreRequested();
     void torBridgeScanProgress(int completed, int total);
     void torBridgeResult(const QVariantMap& result);
@@ -450,7 +452,7 @@ private:
     QString generateUniqueServerName(const QString& baseName, const QString& profileId) const;
 
     // Latency testing
-    void runServerProbe(const QString& profileId, const QString& serverId, bool speedTest, std::function<void()> completion = {});
+    void runServerProbe(const QString& profileId, const QString& serverId, bool speedTest, std::function<void()> completion = {}, CoreType preferredCore = CoreType::External);
     void processNextTunnelTest();
     void enqueueLatencyTest(const QString& profileId, const QString& serverId);
     void processNextLatencyTest();
