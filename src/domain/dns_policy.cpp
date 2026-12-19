@@ -281,8 +281,42 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
                 .arg(key);
     }
     const QJsonValue serverValue = root.value(QStringLiteral("servers"));
-    if (!serverValue.isArray() || serverValue.toArray().isEmpty() || serverValue.toArray().size() > 8) {
+    if (!serverValue.isUndefined() && !serverValue.isArray()) {
+        result.error = QStringLiteral("DNS servers must be an array.");
+        return result;
+    }
+    if (serverValue.toArray().isEmpty()) {
+        if (root.value(QStringLiteral("hosts")).isObject() &&
+            !root.value(QStringLiteral("hosts")).toObject().isEmpty()) {
+            if (root.contains(QStringLiteral("final")) || root.contains(QStringLiteral("rules"))) {
+                result.error = QStringLiteral("A hosts-only Xray DNS policy cannot declare final or resolver-selection rules without DNS servers.");
+                return result;
+            }
+            result.singBoxError = QStringLiteral("Xray hosts-only DNS configuration has no portable sing-box equivalent; select Xray or add explicit DNS servers.");
+            if (root.value(QStringLiteral("independentCache")).toBool(false))
+                result.xrayError = QStringLiteral("Independent DNS cache is supported by sing-box only.");
+            if (strategy == QStringLiteral("prefer_ipv4") || strategy == QStringLiteral("prefer_ipv6"))
+                result.xrayError = QStringLiteral("Xray supports AsIs, IPv4-only or IPv6-only DNS strategies, but not preference semantics.");
+            QJsonObject xrayDns = root;
+            xrayDns.remove(QStringLiteral("strategy"));
+            xrayDns.remove(QStringLiteral("final"));
+            xrayDns.remove(QStringLiteral("rules"));
+            xrayDns.remove(QStringLiteral("independentCache"));
+            if (root.contains(QStringLiteral("strategy"))) {
+                const QString queryStrategy = strategy == QStringLiteral("as_is") ? QStringLiteral("AsIs")
+                    : strategy == QStringLiteral("ipv4_only") ? QStringLiteral("UseIPv4")
+                    : QStringLiteral("UseIPv6");
+                xrayDns.insert(QStringLiteral("queryStrategy"), queryStrategy);
+            }
+            result.ok = true;
+            if (result.xrayError.isEmpty()) result.xray = xrayDns;
+            return result;
+        }
         result.error = QStringLiteral("DNS policy requires between 1 and 8 servers.");
+        return result;
+    }
+    if (serverValue.toArray().size() > 8) {
+        result.error = QStringLiteral("DNS policy supports at most 8 servers.");
         return result;
     }
 
