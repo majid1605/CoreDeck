@@ -83,6 +83,18 @@ WarpManager::WarpManager(const QString& dataDirectory, const QUrl& apiBaseUrl, Q
     // to an unexpected redirect target.
 }
 
+QJsonObject WarpManager::loadStoredAccount(const QString& dataDirectory, QString* error)
+{
+    WarpManager manager(dataDirectory, QUrl(QString::fromLatin1(kApiBase)));
+    if (manager.account_.isEmpty()) {
+        if (error) *error = manager.lastError_.isEmpty()
+            ? QStringLiteral("No WARP MASQUE device is registered in this CoreDeck data directory.")
+            : manager.lastError_;
+        return {};
+    }
+    return manager.account_;
+}
+
 QVariantMap WarpManager::status() const
 {
     if (account_.isEmpty()) return {{QStringLiteral("registered"), false}};
