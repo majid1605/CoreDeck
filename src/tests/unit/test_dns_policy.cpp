@@ -107,6 +107,11 @@ private slots:
         const QJsonArray servers = result.xray.value(QStringLiteral("servers")).toArray();
         QCOMPARE(servers.first().toObject().value(QStringLiteral("domains")).toArray().first().toString(),
                  QStringLiteral("geosite:cn"));
+        const DnsPolicyResult tagged = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"address":"223.5.5.5","tag":"direct-dns-1"}]})"));
+        QVERIFY(tagged.ok);
+        QCOMPARE(tagged.xray.value(QStringLiteral("servers")).toArray().first().toObject()
+                     .value(QStringLiteral("tag")).toString(), QStringLiteral("direct-dns-1"));
         QVERIFY(!result.singBox.contains(QStringLiteral("strategy")));
     }
 
