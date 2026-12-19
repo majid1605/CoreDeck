@@ -268,7 +268,7 @@ private slots:
         Instance instance; instance.name = QStringLiteral("AmneziaWG");
         Server server; server.protocol = QStringLiteral("wireguard");
         server.address = QStringLiteral("wg.example.org"); server.port = 51820;
-        server.settingsJson = QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0","keepalive":"25-35","jc":"10","jmin":"50","jmax":"100","s1":"20","s2":"20","s3":"20","s4":"20","h3":"1000000000-2000000000","id":"www.google.com","ip":"quic","ib":"chrome","headerProtectionKey":"ERERERERERERERERERERERERERERERERERERERERERE=","contentPaddingAddition":"10-100","rekeyAfterTime":"100-120","rekeyTimeout":"3-7","rejectAfterTime":"150-180","keepaliveTimeout":"5-15","maxHandshakeAttempts":"15-20","randomTrailers":"true","disableCookies":"false"})");
+        server.settingsJson = QStringLiteral(R"({"awgVersion":"3.x","privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0","keepalive":"25-35","jc":"10","jmin":"50","jmax":"100","s1":"20","s2":"20","s3":"20","s4":"20","h3":"1000000000-2000000000","id":"www.google.com","ip":"quic","ib":"chrome","headerProtectionKey":"ERERERERERERERERERERERERERERERERERERERERERE=","contentPaddingAddition":"10-100","rekeyAfterTime":"100-120","rekeyTimeout":"3-7","rejectAfterTime":"150-180","keepaliveTimeout":"5-15","maxHandshakeAttempts":"15-20","randomTrailers":"true","disableCookies":"false"})");
         settings.setValue(key, false);
         auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
@@ -292,11 +292,40 @@ private slots:
                      .value(QStringLiteral("persistent_keepalive_interval")).toString(), QStringLiteral("25-35"));
 
         Server overlapping = server;
-        overlapping.settingsJson = QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","h1":"100-200","h2":"150-250","s1":"20","s2":"20","s3":"20","s4":"20","headerProtectionKey":"ERERERERERERERERERERERERERERERERERERERERERE="})");
+        overlapping.settingsJson = QStringLiteral(R"({"awgVersion":"3.x","privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","h1":"100-200","h2":"150-250","s1":"20","s2":"20","s3":"20","s4":"20","headerProtectionKey":"ERERERERERERERERERERERERERERERERERERERERERE="})");
         const auto overlapResult = verifiedSingBoxLxBuilder().build(instance, overlapping);
         QVERIFY(!overlapResult.ok);
         QVERIFY(overlapResult.error.contains(QStringLiteral("overlap")));
         if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
+    }
+
+    void validatesAmneziaWireGuardGenerationBeforeBuilding() {
+        Instance instance; instance.name = QStringLiteral("AWG generation");
+        Server server; server.protocol = QStringLiteral("wireguard");
+        server.address = QStringLiteral("wg.example.org"); server.port = 51820;
+        server.settingsJson = QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0","jc":"10","jmin":"50","jmax":"100","s1":"20","s2":"20","s3":"20","s4":"20"})");
+        auto result = verifiedSingBoxLxBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("explicit awgVersion")));
+
+        QJsonObject settings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+        settings.insert(QStringLiteral("awgVersion"), QStringLiteral("2.0"));
+        server.settingsJson = QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+        result = verifiedSingBoxLxBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+
+        settings.insert(QStringLiteral("headerProtectionKey"), QStringLiteral("ERERERERERERERERERERERERERERERERERERERERERE="));
+        server.settingsJson = QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+        result = verifiedSingBoxLxBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("AWG 3.x-only")));
+
+        settings.insert(QStringLiteral("awgVersion"), QStringLiteral("1.x"));
+        settings.remove(QStringLiteral("headerProtectionKey"));
+        server.settingsJson = QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact));
+        result = verifiedSingBoxLxBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("AWG 1.x is not supported")));
     }
 
     void buildsWireGuardUserspaceEndpoint() {
