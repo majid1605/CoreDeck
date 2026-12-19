@@ -14,6 +14,7 @@
 #include "runtime/tor_bridge_scanner.h"
 #include "runtime/tor_bridge_source_client.h"
 #include "runtime/tor_control_client.h"
+#include "runtime/warp_manager.h"
 #include "application/instance_dependency_graph.h"
 #include <QDate>
 #include <QDateTime>
@@ -195,6 +196,12 @@ public:
     Q_INVOKABLE bool validateInstancePortsFromUi(const QString& instanceId, int socksPort, int httpPort);
     Q_INVOKABLE bool saveInstanceSettingsAndServerFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, const QString& serverId, bool restartAfterSave);
     Q_INVOKABLE bool importConcordProfileFromUi(const QString& instanceId, const QUrl& fileUrl);
+    Q_INVOKABLE QVariantMap warpStatusFromUi() const;
+    Q_INVOKABLE void registerWarpDeviceFromUi(const QString& proxyInstanceId, bool termsAccepted);
+    Q_INVOKABLE void refreshWarpDeviceFromUi(const QString& proxyInstanceId);
+    Q_INVOKABLE void setWarpLicenseFromUi(const QString& license, const QString& proxyInstanceId);
+    Q_INVOKABLE void removeWarpDeviceFromUi(const QString& proxyInstanceId);
+    Q_INVOKABLE QString addWarpServerToActiveProfileFromUi();
 
     // Profile management
     void addProfile();
@@ -492,6 +499,7 @@ private:
     std::unique_ptr<InstanceRegistry> instanceRegistry_;
     QHash<QUuid, QSharedPointer<QTemporaryDir>> instanceConfigDirectories_;
     std::unique_ptr<CoreProcessManager> coreProcessManager_;
+    std::unique_ptr<WarpManager> warpManager_;
     TorBridgeScanner* torBridgeScanner_{nullptr};
     QThread* torBridgeScannerThread_{nullptr};
     std::unique_ptr<TorBridgeSourceClient> torBridgeSourceClient_;
