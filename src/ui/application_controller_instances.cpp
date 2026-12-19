@@ -134,6 +134,73 @@ void ApplicationController::addInstance() {
     emitUiDataChanged();
 }
 
+bool ApplicationController::validateInstanceForPersistence(const Instance& candidate, QString* error) const
+{
+    const auto fail = [error](const QString& message) {
+        if (error) *error = message;
+        return false;
+    };
+    if (candidate.id.isNull()) return fail(QStringLiteral("Instance ID is invalid."));
+    if (candidate.serverId.isNull()) return true;
+    if (candidate.profileId.isNull()) return fail(QStringLiteral("A selected Server requires an assigned Profile."));
+    if (!profileRepository_) return fail(QStringLiteral("Profile repository is unavailable."));
+
+    const QList<Server> profileServers = profileRepository_->servers(candidate.profileId);
+    const auto selected = std::find_if(profileServers.cbegin(), profileServers.cend(),
+        [&](const Server& server) { return server.id == candidate.serverId; });
+    if (selected == profileServers.cend() || !selected->enabled)
+        return fail(QStringLiteral("The selected Server is missing, disabled, or outside the assigned Profile."));
+
+    const ChainServerResolution resolution = resolveChainServers(profileServers, *selected);
+    if (!resolution.ok() || resolution.servers.isEmpty())
+        return fail(QStringLiteral("The selected Server/Chain cannot be resolved: %1")
+            .arg(resolution.error.isEmpty() ? QStringLiteral("empty route") : resolution.error));
+
+    QString buildError;
+    if (candidate.coreType == CoreType::Xray) {
+        const auto built = XrayConfigBuilder().build(candidate, resolution.servers);
+        if (!built.ok) return fail(QStringLiteral("The selected route is not valid for Xray: %1").arg(built.error));
+    } else if (candidate.coreType == CoreType::SingBox) {
+        const auto built = SingBoxConfigBuilder().build(candidate, resolution.servers);
+        if (!built.ok) return fail(QStringLiteral("The selected route is not valid for the configured sing-box runtime: %1").arg(built.error));
+    } else {
+        return fail(QStringLiteral("This Core type cannot use CoreDeck's Profile Server picker."));
+    }
+
+    QList<Instance> graphInstances = allManagedInstances();
+    auto current = std::find_if(graphInstances.begin(), graphInstances.end(),
+        [&](const Instance& item) { return item.id == candidate.id; });
+    if (current == graphInstances.end()) graphInstances.append(candidate);
+    else *current = candidate;
+
+    QHash<QUuid, QList<QUuid>> dependencies;
+    QHash<QUuid, QString> nodeErrors;
+    for (const Instance& node : graphInstances) {
+        if (node.serverId.isNull() || node.profileId.isNull()) continue;
+        const auto resolved = collectServerInstanceDependencies(
+            profileRepository_->servers(node.profileId), node);
+        if (!resolved.error.isEmpty()) nodeErrors.insert(node.id, resolved.error);
+        else dependencies.insert(node.id, resolved.instanceIds);
+    }
+    const InstanceDependencyResult order =
+        resolveInstanceStartOrder(graphInstances, dependencies, candidate.id, nodeErrors);
+    if (!order.ok())
+        return fail(QStringLiteral("The selected route would create or retain an unresolved dependency: %1").arg(order.error));
+
+    for (const QUuid& dependencyId : order.startOrder) {
+        const auto dependency = std::find_if(graphInstances.cbegin(), graphInstances.cend(),
+            [&](const Instance& item) { return item.id == dependencyId; });
+        if (dependency == graphInstances.cend())
+            return fail(QStringLiteral("A selected route references a missing CoreDeck Instance."));
+        if (dependency->coreType == CoreType::External)
+            return fail(QStringLiteral("A CoreDeck Chain cannot depend on an External Instance that CoreDeck cannot start."));
+        if (dependency->coreType != CoreType::Tor && dependency->serverId.isNull() &&
+            dependency->rawConfig.trimmed().isEmpty())
+            return fail(QStringLiteral("Upstream Instance %1 has no selected Server or raw config.").arg(dependency->name));
+    }
+    return true;
+}
+
 QString ApplicationController::createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
     QString normalizedCore = coreType.trimmed().toLower();
     if (normalizedCore == QStringLiteral("sing-box") || normalizedCore == QStringLiteral("sing_box"))
@@ -214,6 +281,11 @@ QString ApplicationController::createInstanceWithSettings(const QString& name, c
         }
         instance.serverId = serverUuid;
         instance.chainServerIds.clear();
+        QString routeError;
+        if (!validateInstanceForPersistence(instance, &routeError)) {
+            emit operationCompleted(false, QStringLiteral("Instance route validation failed: %1").arg(routeError));
+            return {};
+        }
     }
 
     // Validate and reserve ports
@@ -579,6 +651,12 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
     if (logLevel >= static_cast<int>(LogLevel::Debug) && logLevel <= static_cast<int>(LogLevel::Error))
         instance.logLevel = static_cast<LogLevel>(logLevel);
     instance.autoStart = autoStart;
+
+    QString routeError;
+    if (!validateInstanceForPersistence(instance, &routeError)) {
+        emit operationCompleted(false, QStringLiteral("Instance update rejected: %1").arg(routeError));
+        return false;
+    }
 
     const Instance previousInstance = *instanceOpt;
     const Instance* registeredBefore = instanceRegistry_->find(id);
