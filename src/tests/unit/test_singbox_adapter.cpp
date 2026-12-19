@@ -103,7 +103,7 @@ private slots:
         settings.setValue(QStringLiteral("cores/singBoxPath"), upstream);
         settings.setValue(QStringLiteral("cores/useSingBoxLx"), true);
         settings.sync();
-        qputenv("COREDECK_SINGBOX_LX_PATH", directory.filePath(QStringLiteral("missing-lx")));
+        qputenv("COREDECK_SINGBOX_LX_PATH", QFile::encodeName(directory.filePath(QStringLiteral("missing-lx"))));
 
         QVERIFY(SingBoxAdapter().findExecutable(directory.path()).isEmpty());
     }
@@ -155,7 +155,7 @@ private slots:
 
         const QString upstream = createExecutable(directory.filePath(executableName()));
         QVERIFY(!upstream.isEmpty());
-        qputenv("COREDECK_SINGBOX_PATH", upstream);
+        qputenv("COREDECK_SINGBOX_PATH", QFile::encodeName(upstream));
 
         QSettings settings;
         settings.setValue(QStringLiteral("cores/useSingBoxLx"), false);
