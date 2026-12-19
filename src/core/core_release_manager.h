@@ -21,6 +21,9 @@ public:
         const QString& destinationDirectory,QString* installedVersion,QString* error);
     [[nodiscard]] static QString expectedSingBoxLxArchiveName(const QString& tag, bool windows,
         const QString& architecture = QStringLiteral("x86_64"));
+    [[nodiscard]] static bool selectSingBoxLxReleaseAsset(const QByteArray& metadata, bool windows,
+        QString* tag, CoreReleaseAssetInfo* asset, QString* error,
+        const QString& architecture = QStringLiteral("x86_64"));
     [[nodiscard]] static bool installLatestSingBoxLx(
         const QString& destinationDirectory, QString* installedVersion, QString* error);
     [[nodiscard]] static bool installTorExpertBundle(const QString& destinationDirectory,
