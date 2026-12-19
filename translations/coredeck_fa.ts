@@ -87,6 +87,54 @@
       <source>Light Teal</source>
       <translation>سبزآبی روشن</translation>
     </message>
+    <message>
+      <source>Import WireGuard / AmneziaWG configuration</source>
+      <translation>وارد کردن پیکربندی WireGuard / AmneziaWG</translation>
+    </message>
+    <message>
+      <source>Choose the exact protocol generation from the source provider. CoreDeck will reject unsupported fields instead of guessing.</source>
+      <translation>نسل دقیق پروتکل را مطابق منبع انتخاب کنید. CoreDeck فیلدهای ناسازگار را حدس نمی‌زند و آن‌ها را رد می‌کند.</translation>
+    </message>
+    <message>
+      <source>Configuration generation</source>
+      <translation>نسل پیکربندی</translation>
+    </message>
+    <message>
+      <source>Standard WireGuard</source>
+      <translation>WireGuard استاندارد</translation>
+    </message>
+    <message>
+      <source>AmneziaWG 2.0</source>
+      <translation>AmneziaWG 2.0</translation>
+    </message>
+    <message>
+      <source>AmneziaWG 3.x</source>
+      <translation>AmneziaWG 3.x</translation>
+    </message>
+    <message>
+      <source>DNS from the file is reported as a warning and must be configured in Profile network settings. Shell hooks and unknown fields are rejected.</source>
+      <translation>DNS موجود در فایل فقط به‌صورت هشدار گزارش می‌شود و باید در تنظیمات شبکه Profile تعیین شود. دستورات Shell و فیلدهای ناشناخته رد می‌شوند.</translation>
+    </message>
+    <message>
+      <source>Import peers</source>
+      <translation>وارد کردن Peerها</translation>
+    </message>
+    <message>
+      <source>Network changed. Re-run Auto Select to verify this route on the new network.</source>
+      <translation>شبکه تغییر کرده است. برای بررسی مسیر در شبکهٔ جدید، انتخاب خودکار را دوباره اجرا کنید.</translation>
+    </message>
+    <message>
+      <source>Cancel Auto Select</source>
+      <translation>لغو انتخاب خودکار</translation>
+    </message>
+    <message>
+      <source>Cancelling…</source>
+      <translation>در حال لغو…</translation>
+    </message>
+    <message>
+      <source>Testing %1/%2: %3</source>
+      <translation>آزمایش %1 از %2: %3</translation>
+    </message>
   </context>
   <context>
     <name>Sidebar</name>
