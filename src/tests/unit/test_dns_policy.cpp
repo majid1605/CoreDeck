@@ -63,6 +63,20 @@ private slots:
                  QStringLiteral("https://1.1.1.1/dns-query"));
     }
 
+    void mapsXrayDomainSelectorPrefixesToSingBoxRuleFields()
+    {
+        const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":["1.1.1.1"],"rules":[{"domain":["full:one.example","domain:two.example","keyword:three"],"domainSuffix":["four.example"],"domainKeyword":["five"],"domainRegex":["^six\\.example$"],"server":"dns-1"}]})"));
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.singBoxError.isEmpty());
+        const QJsonObject rule = result.singBox.value(QStringLiteral("rules")).toArray().first().toObject();
+        QCOMPARE(rule.value(QStringLiteral("domain")).toArray().size(), 1);
+        QCOMPARE(rule.value(QStringLiteral("domain")).toArray().first().toString(), QStringLiteral("one.example"));
+        QCOMPARE(rule.value(QStringLiteral("domain_suffix")).toArray().size(), 2);
+        QCOMPARE(rule.value(QStringLiteral("domain_keyword")).toArray().size(), 2);
+        QCOMPARE(rule.value(QStringLiteral("domain_regex")).toArray().first().toString(), QStringLiteral("^six\\.example$"));
+    }
+
     void mapsFinalResolverToXrayServerOrder()
     {
         const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
