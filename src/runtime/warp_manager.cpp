@@ -19,6 +19,7 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <openssl/crypto.h>
 #include <openssl/ec.h>
 #include <openssl/evp.h>
 #include <openssl/obj_mac.h>
@@ -47,6 +48,10 @@ struct EcKeyDeleter { void operator()(EC_KEY* key) const { EC_KEY_free(key); } }
 using EcKeyPtr = std::unique_ptr<EC_KEY, EcKeyDeleter>;
 struct CipherContextDeleter { void operator()(EVP_CIPHER_CTX* context) const { EVP_CIPHER_CTX_free(context); } };
 using CipherContextPtr = std::unique_ptr<EVP_CIPHER_CTX, CipherContextDeleter>;
+struct ByteArrayWiper {
+    QByteArray& value;
+    ~ByteArrayWiper() { if (!value.isEmpty()) OPENSSL_cleanse(value.data(), static_cast<size_t>(value.size())); }
+};
 
 QString endpointHost(QString endpoint)
 {
@@ -617,12 +622,13 @@ bool WarpManager::loadEncryptionKey(QByteArray* key, QString* error) const
         if (error) *error = QStringLiteral("The Linux Secret Service did not respond while retrieving the WARP encryption key.");
         return false;
     }
-    const QByteArray output = process.readAllStandardOutput().trimmed();
+    QByteArray output = process.readAllStandardOutput().trimmed();
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         if (error) *error = QStringLiteral("The WARP encryption key is unavailable in the Linux Secret Service; refusing to decrypt or replace the account.");
         return false;
     }
     *key = QByteArray::fromBase64(output, QByteArray::AbortOnBase64DecodingErrors);
+    if (!output.isEmpty()) OPENSSL_cleanse(output.data(), static_cast<size_t>(output.size()));
 #elif defined(Q_OS_WIN)
     const QFileInfo info(keyFilePath());
     if (info.isSymLink() || !info.isFile() || info.size() <= 0 || info.size() > 64 * 1024) {
@@ -682,8 +688,10 @@ bool WarpManager::storeEncryptionKey(const QByteArray& key, QString* error) cons
         if (error) *error = QStringLiteral("Cannot start the Linux Secret Service client for WARP key storage.");
         return false;
     }
-    process.write(key.toBase64());
+    QByteArray encodedKey = key.toBase64();
+    process.write(encodedKey);
     process.write("\n");
+    if (!encodedKey.isEmpty()) OPENSSL_cleanse(encodedKey.data(), static_cast<size_t>(encodedKey.size()));
     process.closeWriteChannel();
     if (!process.waitForFinished(7000) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         if (process.state() != QProcess::NotRunning) { process.kill(); process.waitForFinished(); }
@@ -761,6 +769,7 @@ QString WarpManager::decryptAccount(QString* error) const
         return {};
     }
     QByteArray key;
+    ByteArrayWiper wipeKey{key};
     if (!loadEncryptionKey(&key, error))
         return {};
     QFile encrypted(accountFilePath());
@@ -818,6 +827,7 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
         return false;
     }
     QByteArray key;
+    ByteArrayWiper wipeKey{key};
     const bool accountExists = QFileInfo::exists(accountFilePath());
     if (accountExists) {
         if (!loadEncryptionKey(&key, error))
@@ -881,7 +891,6 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
         if (error) *error = QStringLiteral("Cannot restrict the encrypted WARP account to owner-only access.");
         return false;
     }
-    key.fill('\0');
     return true;
 }
 
