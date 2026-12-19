@@ -400,6 +400,7 @@ signals:
     void operationCompleted(bool success, const QString& message);
     void autoSelectionProgress(const QString& instanceId, int completed, int total, const QString& serverName);
     void autoSelectionFinished(const QString& instanceId, bool success, const QString& message, const QString& selectedServerId);
+    void networkFingerprintChanged(const QString& fingerprint);
     void restoreRequested();
     void torBridgeScanProgress(int completed, int total);
     void torBridgeResult(const QVariantMap& result);
@@ -538,6 +539,8 @@ private:
     int nextTorSocksVerificationRequestId_{-1};
     QSet<QUuid> autoSelectionInProgress_;
     QSet<QUuid> autoSelectionCancelRequested_;
+    QTimer* networkFingerprintTimer_{nullptr};
+    QString lastNetworkFingerprint_;
     QSet<QUuid> pendingDependencyStarts_;
     QHash<QUuid, QUuid> pendingDependencyIds_;
     QHash<QUuid, QStringList> torSmartConnectCandidates_;
