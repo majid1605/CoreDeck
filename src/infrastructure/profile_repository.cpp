@@ -2,6 +2,8 @@
 #include "core/chain_server_resolver.h"
 #include <algorithm>
 #include <QSqlError>
+#include <QFile>
+#include <QFileInfo>
 #include <QSqlQuery>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -11,15 +13,36 @@
 #include <QStringList>
 #include <QUrl>
 namespace coredeck {
+namespace {
+bool restrictSqlitePermissions(const QString& databasePath, QString* error)
+{
+    for (const QString& path : {databasePath, databasePath + QStringLiteral("-wal"),
+                                databasePath + QStringLiteral("-shm")}) {
+        if (QFileInfo::exists(path) &&
+            !QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+            if (error) *error = QStringLiteral("Cannot restrict SQLite database permissions: %1").arg(path);
+            return false;
+        }
+    }
+    return true;
+}
+}
+
 ProfileRepository::ProfileRepository(const QString& databasePath)
     : connectionName_(QUuid::createUuid().toString(QUuid::WithoutBraces)) {
     database_=QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),connectionName_);
     database_.setDatabaseName(databasePath);
     if(!database_.open()){lastError_=database_.lastError().text();return;}
     QSqlQuery pragma(database_);if(!pragma.exec(QStringLiteral("PRAGMA foreign_keys = ON"))){lastError_=pragma.lastError().text();return;}
-    initializeSchema();
+    if (!initializeSchema() || !restrictSqlitePermissions(databasePath, &lastError_)) {
+        database_.close();
+        return;
+    }
 }
-ProfileRepository::ProfileRepository(const QSqlDatabase& sharedDatabase):database_(sharedDatabase),ownsConnection_(false){if(!database_.isOpen()){lastError_=QStringLiteral("Shared database connection is not open.");return;}initializeSchema();}
+ProfileRepository::ProfileRepository(const QSqlDatabase& sharedDatabase):database_(sharedDatabase),ownsConnection_(false){
+    if(!database_.isOpen()){lastError_=QStringLiteral("Shared database connection is not open.");return;}
+    if (!initializeSchema() || !restrictSqlitePermissions(database_.databaseName(), &lastError_)) return;
+}
 ProfileRepository::~ProfileRepository(){if(ownsConnection_){if(database_.isValid())database_.close();database_=QSqlDatabase();QSqlDatabase::removeDatabase(connectionName_);}}
 bool ProfileRepository::isOpen()const noexcept{return database_.isOpen();}
 QString ProfileRepository::lastError()const{return lastError_;}
