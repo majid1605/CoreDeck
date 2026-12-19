@@ -61,6 +61,7 @@ Rectangle {
 
         NavItem { route: "dashboard"; caption: qsTr("Dashboard"); glyph: "⌂" }
         NavItem { route: "profiles"; caption: qsTr("Profile"); glyph: "♙" }
+        NavItem { route: "warp"; caption: qsTr("WARP"); glyph: "◉" }
         NavItem { route: "instances"; caption: qsTr("Instance"); glyph: "▣" }
         NavItem { route: "config"; caption: qsTr("Edit Config File"); glyph: "⌁" }
         NavItem { route: "settings"; caption: qsTr("Settings"); glyph: "⚙" }
