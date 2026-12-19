@@ -1,6 +1,7 @@
 #include "core/wireguard_config_importer.h"
 
 #include <QAbstractSocket>
+#include <QHash>
 #include <QHostAddress>
 #include <QStringList>
 #include <QJsonDocument>
