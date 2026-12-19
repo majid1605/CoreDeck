@@ -1523,3 +1523,8 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 ### Important verification boundary
 - No build, test, or CI was run. The new DNS policy has not yet been checked by actual installed Xray/sing-box executables or by live DNS leak tests.
 - P1 network acceptance for MASQUE, XHTTP, REALITY, AmneziaWG, Tor and full chains remains dependent on real cores/servers and the target network.
+
+
+### Source-review correction found during DNS integration
+- The existing `test_singbox_config_builder.cpp` had a premature QObject test-class closing brace before the TLS-fragmentation test slots. Those methods were outside the test class and therefore not registered as slots. The class boundary was corrected and DNS builder integration tests were placed inside the test class.
+- This was a source-level correction only; no test runner or compiler was invoked.
