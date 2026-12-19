@@ -169,7 +169,7 @@ ColumnLayout {
         }
         ActionButton { text: "Import JSON"; enabled: !!view.selectedInstanceId; onClicked: importDialog.open() }
         ActionButton { text: "Export JSON"; enabled: !!view.selectedInstanceId; onClicked: exportDialog.open() }
-        ActionButton { text: "Validate"; enabled: !!view.selectedInstanceId; onClicked: { coreDeck.setConfigEditorTextFromUi(area.text); coreDeck.validateConfigEditorFromUi() } }
+        ActionButton { text: "Validate with Core"; enabled: !!view.selectedInstanceId; onClicked: { coreDeck.setConfigEditorTextFromUi(area.text); coreDeck.validateConfigEditorWithCoreFromUi() } }
         ActionButton { text: "Save"; enabled: !!view.selectedInstanceId && view.dirty; variant: "primary"; onClicked: view.saveOverride() }
         ActionButton {
             text: "Restore previous"
