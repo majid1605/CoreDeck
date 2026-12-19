@@ -323,7 +323,8 @@ void ApplicationControllerImportTests::savesChangedProfileAndSelectedServerAtomi
         QVERIFY(!profileId.isEmpty());
 
         controller.addServerFromUi(profileId, QStringLiteral("vless"), QStringLiteral("Assigned server"),
-            QStringLiteral("assigned.example.net"), 443, QStringLiteral("{}"));
+            QStringLiteral("assigned.example.net"), 443,
+            QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","sni":"assigned.example.net"})"));
         const auto servers = controller.getProfileServers(profileId);
         QCOMPARE(servers.size(), 1);
         const QString serverId = servers.first().toMap().value(QStringLiteral("id")).toString();
@@ -533,7 +534,8 @@ void ApplicationControllerImportTests::removingProfileDetachesStoppedInstancesAn
         const QString profileId = controller.createProfileFromUi(QStringLiteral("Temporary Profile"));
         QVERIFY(!profileId.isEmpty());
         controller.addServerFromUi(profileId, QStringLiteral("vless"), QStringLiteral("Detachment server"),
-            QStringLiteral("detach.example.net"), 443, QStringLiteral("{}"));
+            QStringLiteral("detach.example.net"), 443,
+            QStringLiteral(R"({"uuid":"22222222-2222-4222-8222-222222222222","securityType":"tls","sni":"detach.example.net"})"));
         const QVariantList profileServers = controller.getProfileServers(profileId);
         QCOMPARE(profileServers.size(), 1);
         const QString serverId = profileServers.first().toMap().value(QStringLiteral("id")).toString();
