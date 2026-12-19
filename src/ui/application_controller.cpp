@@ -1692,7 +1692,7 @@ void ApplicationController::onCoreProcessStateChanged(const QUuid& instanceId, I
 static QString redactSensitiveLogText(QString message)
 {
     static const QRegularExpression keyValue(
-        QStringLiteral("(?i)([\\\"']?(?:password|private_key|privatekey|client_private_key|pre_shared_key|presharedkey|psk|token|access_token|refresh_token|fcm_token|authorization|client_secret|secret|api_key|header_protection_key|warp_token|license)[\\\"']?\\s*[:=]\\s*)(?:\\\"[^\\\"]*\\\"|'[^']*'|[^\\s,;}]+)"));
+        QStringLiteral("(?i)([\\\"']?(?:password|private[ _-]?key|client_private_key|pre[ _-]?shared[ _-]?key|presharedkey|psk|token|access_token|accesstoken|refresh_token|refreshtoken|fcm_token|fcmtoken|authorization|client_secret|clientsecret|secret|api_key|apikey|header_protection_key|headerprotectionkey|warp_token|warptoken|license[ _-]?key|license)[\\\"']?\\s*[:=]\\s*)(?:\\\"[^\\\"]*\\\"|'[^']*'|[^\\s,;}]+)"));
     static const QRegularExpression bearer(
         QStringLiteral("(?i)(authorization\\s*:\\s*bearer\\s+)[A-Za-z0-9._~+/-]+=*"));
     static const QRegularExpression urlCredentials(
