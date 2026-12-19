@@ -361,9 +361,14 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
 
         const QList<Server> currentServers = profileRepository_->servers(state->profileId);
         QList<Server> testedServers;
-        for (const Server& candidate : currentServers)
-            if (state->tested.contains(candidate.id)) testedServers.append(candidate);
-        const QVector<RankedServer> ranked = ConnectionIntelligence::rankServers(testedServers);
+        QHash<QUuid, QList<ServerTestHistory>> testHistory;
+        for (const Server& candidate : currentServers) {
+            if (!state->tested.contains(candidate.id)) continue;
+            testedServers.append(candidate);
+            testHistory.insert(candidate.id, profileRepository_->serverTestHistory(candidate.id, 8));
+        }
+        const QVector<RankedServer> ranked = ConnectionIntelligence::rankServers(
+            testedServers, QDateTime::currentDateTimeUtc(), 60, testHistory);
         if (ranked.isEmpty()) {
             finish(false, QStringLiteral("No candidate passed the end-to-end tunnel probe. The previous server selection was kept."));
             return;
