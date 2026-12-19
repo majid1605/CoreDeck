@@ -20,6 +20,7 @@ struct Server {
     quint16 port{0};
     QString path;
     QString detour;
+    QString addressResolver;
     QStringList domains;
     bool insecure{false};
     bool skipFallback{false};
@@ -268,6 +269,7 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
             if (server.skipFallback)
                 result.singBoxError = QStringLiteral("Xray's per-server skipFallback option has no equivalent in the portable sing-box DNS policy.");
             server.detour = object.value(QStringLiteral("detour")).toString(QStringLiteral("direct")).trimmed().toLower();
+            server.addressResolver = object.value(QStringLiteral("addressResolver")).toString().trimmed();
             if (server.detour != QStringLiteral("direct") && server.detour != QStringLiteral("proxy")) {
                 result.error = QStringLiteral("DNS server detour must be direct or proxy.");
                 return result;
@@ -296,6 +298,36 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         tags.insert(server.tag);
         servers.append(server);
         ++index;
+    }
+
+    QHash<QString, QString> resolverDependencies;
+    for (const Server& server : servers) {
+        QHostAddress literalAddress;
+        const bool endpointIsIp = literalAddress.setAddress(server.host);
+        if (!server.addressResolver.isEmpty()) {
+            if (!tags.contains(server.addressResolver) || server.addressResolver == server.tag) {
+                result.error = QStringLiteral("DNS server '%1' references an unknown or self-referential addressResolver.")
+                    .arg(server.tag);
+                return result;
+            }
+            resolverDependencies.insert(server.tag, server.addressResolver);
+            result.xrayError = QStringLiteral("DNS addressResolver is sing-box-specific; this policy requires sing-box.");
+        } else if (!endpointIsIp && server.type != QStringLiteral("local")) {
+            result.singBoxError = QStringLiteral("DNS server '%1' uses a hostname without addressResolver; add a bootstrap DNS server with an IP endpoint to prevent resolver loops.")
+                .arg(server.tag);
+        }
+    }
+    for (const Server& server : servers) {
+        QSet<QString> seen;
+        QString current = server.tag;
+        while (resolverDependencies.contains(current)) {
+            if (seen.contains(current)) {
+                result.error = QStringLiteral("DNS addressResolver references contain a cycle.");
+                return result;
+            }
+            seen.insert(current);
+            current = resolverDependencies.value(current);
+        }
     }
 
     QString finalTag = root.value(QStringLiteral("final")).toString().trimmed();
@@ -329,6 +361,8 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         if (!server.host.isEmpty()) singServer.insert(QStringLiteral("server"), server.host);
         if (server.port > 0) singServer.insert(QStringLiteral("server_port"), server.port);
         if (!server.path.isEmpty()) singServer.insert(QStringLiteral("path"), server.path);
+        if (!server.addressResolver.isEmpty())
+            singServer.insert(QStringLiteral("domain_resolver"), server.addressResolver);
         if (!server.detour.isEmpty() && server.type != QStringLiteral("local"))
             singServer.insert(QStringLiteral("detour"), server.detour);
         if (server.type == QStringLiteral("tls") || server.type == QStringLiteral("https"))
@@ -338,7 +372,9 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
 
         if (!result.xrayError.isEmpty()) continue;
         QJsonObject xrayServer;
-        if (server.detour == QStringLiteral("proxy")) {
+        if (!server.addressResolver.isEmpty()) {
+            result.xrayError = QStringLiteral("DNS addressResolver is sing-box-specific; this policy requires sing-box.");
+        } else if (server.detour == QStringLiteral("proxy")) {
             result.xrayError = QStringLiteral("Xray DNS cannot guarantee a per-server proxy detour; this policy requires sing-box.");
         } else if (server.type == QStringLiteral("https")) {
             xrayServer.insert(QStringLiteral("address"),
