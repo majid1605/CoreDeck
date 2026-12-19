@@ -44,6 +44,10 @@ qt_add_executable(test_share_link_parser unit/test_share_link_parser.cpp)
 target_link_libraries(test_share_link_parser PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME share_link_parser COMMAND test_share_link_parser)
 
+qt_add_executable(test_wireguard_config_importer unit/test_wireguard_config_importer.cpp)
+target_link_libraries(test_wireguard_config_importer PRIVATE coredeck_domain Qt6::Test Qt6::Network)
+add_test(NAME wireguard_config_importer COMMAND test_wireguard_config_importer)
+
 qt_add_executable(test_xray_config_builder
     unit/test_xray_config_builder.cpp
     unit/test_xray_config_builder.h
