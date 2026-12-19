@@ -13,6 +13,33 @@
 #include <QStringList>
 
 namespace coredeck {
+namespace {
+
+void storeSingBoxLxVerification(QSettings* settings, const QString& executablePath,
+                               const SingBoxRuntimeInfo& runtime)
+{
+    if (!settings || !runtime.valid || !runtime.singBoxLx) return;
+    const QFileInfo file(executablePath);
+    settings->setValue(QStringLiteral("cores/singBoxLxVerifiedPath"), file.canonicalFilePath());
+    settings->setValue(QStringLiteral("cores/singBoxLxVerifiedSize"), file.size());
+    settings->setValue(QStringLiteral("cores/singBoxLxVerifiedMtime"),
+                       file.lastModified().toUTC().toMSecsSinceEpoch());
+    settings->setValue(QStringLiteral("cores/singBoxLxVerifiedVersion"), runtime.version);
+    settings->setValue(QStringLiteral("cores/singBoxLxVerifiedBuildTags"), runtime.buildTags);
+}
+
+bool singBoxLxVerificationMatches(QSettings* settings, const QString& executablePath)
+{
+    if (!settings) return false;
+    const QFileInfo file(executablePath);
+    if (!file.isFile() || !file.isExecutable()) return false;
+    return settings->value(QStringLiteral("cores/singBoxLxVerifiedPath")).toString() == file.canonicalFilePath() &&
+        settings->value(QStringLiteral("cores/singBoxLxVerifiedSize")).toLongLong() == file.size() &&
+        settings->value(QStringLiteral("cores/singBoxLxVerifiedMtime")).toLongLong() ==
+            file.lastModified().toUTC().toMSecsSinceEpoch();
+}
+
+} // namespace
 
 QString ApplicationController::getManagedCorePath(int coreType) const {
     const QString customKey = coreType == 0 ? QStringLiteral("cores/xrayPath")
@@ -107,8 +134,18 @@ void ApplicationController::installCore(int coreType) {
             settings_->setValue(customPath ? QStringLiteral("cores/singBoxCustomVersion")
                                            : QStringLiteral("cores/singBoxInstalledVersion"), installedVersion);
         } else if (coreType == 4) {
-            settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), installedVersion);
-            settings_->setValue(QStringLiteral("cores/singBoxLxPath"), getManagedCorePath(4));
+            const QString installedPath = getManagedCorePath(4);
+            const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(installedPath);
+            if (!runtime.valid || !runtime.singBoxLx) {
+                settings_->remove(QStringLiteral("cores/useSingBoxLx"));
+                settings_->remove(QStringLiteral("cores/singBoxLxVerifiedPath"));
+                settings_->sync();
+                emit operationCompleted(false, QStringLiteral("sing-box-lx was downloaded but failed CoreDeck's runtime verification: %1").arg(runtime.error));
+                return;
+            }
+            settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), runtime.version);
+            settings_->setValue(QStringLiteral("cores/singBoxLxPath"), installedPath);
+            storeSingBoxLxVerification(settings_.get(), installedPath, runtime);
         }
         if (coreType == 2) {
             settings_->setValue(QStringLiteral("cores/torInstalledVersion"), installedVersion);
