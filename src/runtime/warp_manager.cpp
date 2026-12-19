@@ -3,7 +3,6 @@
 #include "infrastructure/storage_paths.h"
 
 #include <QDateTime>
-#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileDevice>
