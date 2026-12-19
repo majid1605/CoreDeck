@@ -341,16 +341,65 @@ bool isValidIpPrefix(const QString& input, QAbstractSocket::NetworkLayerProtocol
 QJsonArray stringArray(const QStringList& values) {
     QJsonArray array;for(const auto& value:values)array.append(value);return array;
 }
+bool parseUint32(const QString& text, quint32* value)
+{
+    if (!value) return false;
+    bool ok = false;
+    const qulonglong parsed = text.trimmed().toULongLong(&ok);
+    if (!ok || parsed > std::numeric_limits<quint32>::max()) return false;
+    *value = static_cast<quint32>(parsed);
+    return true;
+}
+
+bool parseAwgRangeValue(const QString& text, QJsonValue* output, quint32* minimum = nullptr,
+                        quint32* maximum = nullptr)
+{
+    if (!output) return false;
+    const QString normalized = text.trimmed();
+    if (normalized.isEmpty()) return false;
+    const QStringList parts = normalized.split(QLatin1Char('-'));
+    if (parts.size() > 2) return false;
+    quint32 first = 0, last = 0;
+    if (!parseUint32(parts.first(), &first)) return false;
+    last = first;
+    if (parts.size() == 2 && !parseUint32(parts.at(1), &last)) return false;
+    if (last < first) return false;
+    if (minimum) *minimum = first;
+    if (maximum) *maximum = last;
+    if (parts.size() == 2 && first != last) *output = normalized;
+    else *output = static_cast<qint64>(first);
+    return true;
+}
+
+bool parseBooleanSetting(const QJsonValue& value, bool* result)
+{
+    if (!result) return false;
+    if (value.isBool()) { *result = value.toBool(); return true; }
+    if (!value.isString()) return false;
+    const QString text = value.toString().trimmed().toLower();
+    if (text == QStringLiteral("true") || text == QStringLiteral("1")) { *result = true; return true; }
+    if (text == QStringLiteral("false") || text == QStringLiteral("0")) { *result = false; return true; }
+    return false;
+}
+
 QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,QString* error) {
     const bool lxEnabled = QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
-    const QStringList awgKeys{QStringLiteral("jc"),QStringLiteral("jmin"),QStringLiteral("jmax"),
+    const QStringList awgKeys{
+        QStringLiteral("jc"),QStringLiteral("jmin"),QStringLiteral("jmax"),
         QStringLiteral("s1"),QStringLiteral("s2"),QStringLiteral("s3"),QStringLiteral("s4"),
         QStringLiteral("h1"),QStringLiteral("h2"),QStringLiteral("h3"),QStringLiteral("h4"),
-        QStringLiteral("i1"),QStringLiteral("i2"),QStringLiteral("i3"),QStringLiteral("i4"),
-        QStringLiteral("i5"),QStringLiteral("headerProtectionKey"),QStringLiteral("id"),
-        QStringLiteral("ip"),QStringLiteral("ib")};
+        QStringLiteral("i1"),QStringLiteral("i2"),QStringLiteral("i3"),QStringLiteral("i4"),QStringLiteral("i5"),
+        QStringLiteral("headerProtectionKey"),QStringLiteral("contentPaddingAddition"),
+        QStringLiteral("rekeyAfterTime"),QStringLiteral("rekeyTimeout"),QStringLiteral("rejectAfterTime"),
+        QStringLiteral("keepaliveTimeout"),QStringLiteral("maxHandshakeAttempts"),
+        QStringLiteral("randomTrailers"),QStringLiteral("disableCookies"),
+        QStringLiteral("id"),QStringLiteral("ip"),QStringLiteral("ib")};
     const bool hasAwgSettings = std::any_of(awgKeys.cbegin(), awgKeys.cend(),
-        [&settings](const QString& key) { return settings.contains(key) && !settings.value(key).toString().trimmed().isEmpty(); });
+        [&settings](const QString& key) {
+            if (!settings.contains(key)) return false;
+            const QJsonValue value = settings.value(key);
+            return value.isBool() ? value.toBool() : !value.toString().trimmed().isEmpty();
+        });
     if (hasAwgSettings && !lxEnabled) {
         *error = QStringLiteral("AmneziaWG parameters require the verified sing-box-lx runtime.");
         return {};
@@ -370,13 +419,19 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
     if(!psk.isEmpty()&&decodeKey(psk).size()!=32){
         *error=QStringLiteral("WireGuard pre-shared key must be empty or a valid Base64-encoded 32-byte key.");return {};
     }
-    bool keepaliveOk=false;const int keepalive=stringValue(settings,QStringLiteral("keepalive"),QStringLiteral("25")).toInt(&keepaliveOk);
-    if(!keepaliveOk||keepalive<0||keepalive>65535){*error=QStringLiteral("WireGuard keepalive must be between 0 and 65535 seconds.");return {};}
+    const QString keepaliveText=stringValue(settings,QStringLiteral("keepalive"),QStringLiteral("25")).trimmed();
+    QJsonValue keepaliveValue;
+    if(!parseAwgRangeValue(keepaliveText,&keepaliveValue)) {
+        *error=QStringLiteral("WireGuard persistent keepalive must be a non-negative uint32 or an ordered AWG 3.x range.");return {};
+    }
+    if(keepaliveValue.isString() && !lxEnabled) {
+        *error=QStringLiteral("A ranged persistent keepalive requires the sing-box-lx AmneziaWG runtime.");return {};
+    }
     bool mtuOk=false;const int mtu=stringValue(settings,QStringLiteral("mtu"),QStringLiteral("1408")).toInt(&mtuOk);
     if(!mtuOk||mtu<576||mtu>9000){*error=QStringLiteral("WireGuard MTU must be between 576 and 9000.");return {};}
     QJsonObject peer{{QStringLiteral("address"),server.address},{QStringLiteral("port"),static_cast<int>(server.port)},
         {QStringLiteral("public_key"),peerPublicKey},{QStringLiteral("allowed_ips"),stringArray(allowedIps)},
-        {QStringLiteral("persistent_keepalive_interval"),keepalive}};
+        {QStringLiteral("persistent_keepalive_interval"),keepaliveValue}};
     if(!psk.isEmpty())peer.insert(QStringLiteral("pre_shared_key"),psk);
     QJsonObject endpoint{{QStringLiteral("type"),QStringLiteral("wireguard")},{QStringLiteral("tag"),QStringLiteral("wg-endpoint")},
         {QStringLiteral("system"),false},{QStringLiteral("mtu"),mtu},{QStringLiteral("address"),stringArray(addresses)},
