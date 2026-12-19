@@ -34,6 +34,9 @@ ApplicationWindow {
     palette.placeholderText: Theme.textDim
 
     property string importTarget: ""
+    property string pendingWireGuardProfileId: ""
+    property string pendingWireGuardContent: ""
+    property string pendingWireGuardSourceName: ""
     property bool quitting: false
     readonly property int toolbarMode: Number(coreDeck.toolbarStyle)
     readonly property bool rtlUi: {
@@ -112,7 +115,63 @@ ApplicationWindow {
         id: fileDialog
         title: qsTr("Import server list or Xray JSON")
         nameFilters: ["Server lists (*.txt *.conf)", "Xray configuration (*.json)", "All files (*)"]
-        onAccepted: App.importText(fileReader.read(selectedFile), window.importTarget)
+        onAccepted: App.importText(fileReader.read(selectedFile), window.importTarget, selectedFile.toString().split("/").pop())
+    }
+    Dialog {
+        id: wireGuardImportDialog
+        title: qsTr("Import WireGuard / AmneziaWG configuration")
+        modal: true
+        width: Math.min(560, window.width - 40)
+        standardButtons: Dialog.NoButton
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 12
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.textMuted
+                text: qsTr("Choose the exact protocol generation from the source provider. CoreDeck will reject unsupported fields instead of guessing.")
+            }
+            Label { text: qsTr("Configuration generation"); color: Theme.textMain }
+            ComboBox {
+                id: wireGuardGeneration
+                Layout.fillWidth: true
+                textRole: "label"
+                valueRole: "value"
+                model: [
+                    { "label": qsTr("Standard WireGuard"), "value": "" },
+                    { "label": qsTr("AmneziaWG 2.0"), "value": "2.0" },
+                    { "label": qsTr("AmneziaWG 3.x"), "value": "3.x" }
+                ]
+                currentIndex: 0
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.warning
+                text: qsTr("DNS from the file is reported as a warning and must be configured in Profile network settings. Shell hooks and unknown fields are rejected.")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                Button { text: qsTr("Cancel"); onClicked: wireGuardImportDialog.close() }
+                Button {
+                    text: qsTr("Import peers")
+                    highlighted: true
+                    onClicked: {
+                        const imported = coreDeck.importWireGuardConfigFromUi(
+                            window.pendingWireGuardProfileId,
+                            window.pendingWireGuardContent,
+                            wireGuardGeneration.currentValue,
+                            window.pendingWireGuardSourceName)
+                        if (imported >= 0) {
+                            if (imported > 0) App.revision++
+                            wireGuardImportDialog.close()
+                        }
+                    }
+                }
+            }
+        }
     }
     FileDialog {
         id: restoreDialog
@@ -166,7 +225,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: App.revision >= 0 ? fileReader.value("shortcutCloseDialogs", "Escape") : "Escape"
-        onActivated: { if (newInstanceDialog.visible) newInstanceDialog.close(); if (serverEditor.visible) serverEditor.close(); if (newProfileDialog.visible) newProfileDialog.close(); if (chainDialog.visible) chainDialog.close(); if (apiResultDialog.visible) apiResultDialog.close() }
+        onActivated: { if (newInstanceDialog.visible) newInstanceDialog.close(); if (serverEditor.visible) serverEditor.close(); if (newProfileDialog.visible) newProfileDialog.close(); if (chainDialog.visible) chainDialog.close(); if (apiResultDialog.visible) apiResultDialog.close(); if (wireGuardImportDialog.visible) wireGuardImportDialog.close() }
     }
 
     Connections {
@@ -177,6 +236,13 @@ ApplicationWindow {
         function onConfirmRequested(title, body, action) { confirmDialog.show(title, body, action, "danger") }
         function onClipboardRequested(profId) { clip.text = ""; clip.paste(); App.importText(clip.text, profId) }
         function onFileRequested(profId) { window.importTarget = profId; fileDialog.open() }
+        function onWireGuardImportRequested(profId, content, sourceName) {
+            window.pendingWireGuardProfileId = profId
+            window.pendingWireGuardContent = content
+            window.pendingWireGuardSourceName = sourceName
+            wireGuardGeneration.currentIndex = 0
+            wireGuardImportDialog.open()
+        }
         function onNewInstanceRequested() { newInstanceDialog.open() }
         function onNewServerRequested() { serverEditor.openNew(App.manualTarget(App.targetProfileId)); App.targetProfileId = "" }
         function onNewProfileRequested() { newProfileDialog.open() }
