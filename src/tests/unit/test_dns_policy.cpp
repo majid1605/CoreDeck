@@ -21,13 +21,13 @@ private slots:
         const QJsonArray xrayServers = result.xray.value(QStringLiteral("servers")).toArray();
         QCOMPARE(xrayServers.size(), 2);
         QCOMPARE(xrayServers.at(1).toObject().value(QStringLiteral("address")).toString(), QStringLiteral("8.8.8.8"));
-        QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("UseIPv4"));
+        QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("AsIs"));
     }
 
     void buildsStructuredUdpAndHttpsPolicy()
     {
         const QString json = QStringLiteral(R"({
-            "strategy":"prefer_ipv6",
+            "strategy":"ipv6_only",
             "final":"secure",
             "disableCache":true,
             "independentCache":true,
@@ -42,7 +42,7 @@ private slots:
         })");
         const DnsPolicyResult result = DnsPolicy::build(json);
         QVERIFY2(result.ok, qPrintable(result.error));
-        QCOMPARE(result.singBox.value(QStringLiteral("strategy")).toString(), QStringLiteral("prefer_ipv6"));
+        QCOMPARE(result.singBox.value(QStringLiteral("strategy")).toString(), QStringLiteral("ipv6_only"));
         QCOMPARE(result.singBox.value(QStringLiteral("final")).toString(), QStringLiteral("secure"));
         QVERIFY(result.singBox.value(QStringLiteral("disable_cache")).toBool());
         QVERIFY(result.singBox.value(QStringLiteral("independent_cache")).toBool());
