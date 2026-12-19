@@ -1,46 +1,54 @@
 # وضعیت CoreDeck — 2026-12-19
 
-## وضعیت ممیزی
-- مخزن مرجع: https://github.com/majid1605/CoreDeck
-- شاخه فعال: `master`؛ شاخهٔ دیگری ایجاد نشود.
-- Commit مبنای آخرین ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`.
-- گزارش ممیزی و Backlog اولویت‌دار: [docs/PROJECT_AUDIT_AND_PRIORITY.md](docs/PROJECT_AUDIT_AND_PRIORITY.md).
-- این فایل فقط خلاصهٔ وضعیت است؛ ترتیب اجرای کارها در سند ممیزی/اولویت‌ها قرار دارد.
+## مخزن و مرجع وضعیت
+- Repository: https://github.com/majid1605/CoreDeck
+- Branch فعال: `master`؛ هیچ Branch دیگری ساخته نشود.
+- آخرین Commit این دور: `b17a68054829903e3c0b89103decd69628ec6d74`.
+- Backlog و معیارهای پذیرش: [docs/PROJECT_AUDIT_AND_PRIORITY.md](docs/PROJECT_AUDIT_AND_PRIORITY.md).
+- جزئیات شبکه و وضعیت P1: [docs/networking/TASKS.md](docs/networking/TASKS.md).
 
 ## معماری قطعی
 - رابط کاربری Qt Quick/QML؛ بدون Qt Widgets.
-- Coreهای اجرایی: Xray، sing-box/sing-box-lx، Tor به‌عنوان سرویس مستقل، و Concord در مسیر پروفایل Clash.
-- Lantern، Psiphon، Aether و کلاینت‌های مستقل مشابه Runtime یا Chain Hop نخواهند بود.
-- مدیریت اتصال، کشف Endpoint، تست، تصمیم‌گیری، Fallback، WARP identity، DNS، Route، TUN و Kill Switch باید در خود CoreDeck پیاده‌سازی شوند.
-- فقط Core انتخاب‌شده داده را اجرا می‌کند؛ UI نباید قابلیت‌های یک Fork را به Core عمومی نسبت دهد.
+- Coreهای اجرایی: Xray، sing-box/sing-box-lx و Tor؛ Concord در مسیر پروفایل Clash.
+- Lantern، Psiphon، Aether و کلاینت‌های مستقل مشابه Runtime یا Chain Hop نیستند.
+- مدیریت اتصال، WARP Identity، کشف Endpoint، تست، انتخاب مسیر، DNS، Route، TUN و Kill Switch در خود CoreDeck پیاده‌سازی می‌شوند.
+- قابلیت‌های Fork فقط پس از تطبیق نسخه و Build Tag باینری فعال می‌شوند.
 
-## قابلیت‌هایی که در سورس فعلی مشاهده شدند
-- Instanceهای مستقل، Profile/Server/Subscription، Import/Export و Proxy Chain.
-- Adapter/Builder برای Xray و sing-box و اعتبارسنجی بومی کانفیگ با executable انتخاب‌شده پیش از بازکردن Listener.
-- Core Manager برای Xray، sing-box، sing-box-lx و Tor؛ Concord با مسیر اجرایی دستی.
-- مسیرهای Builder وابسته به sing-box-lx برای MASQUE/WARP، XHTTP و پارامترهای AmneziaWG.
-- Tor Service جدا با مدیریت Bridge/Transport، Control Port، Smart Connect و SOCKS/HTTP.
-- تست TCP، تست واقعی تونل HTTP از مسیر Instance، تست سرعت و تاریخچهٔ تست‌ها.
-- SQLite، Backup/Restore و ساختار Portable.
+## P0 — وضعیت پیاده‌سازی در سورس
+- [x] انتخاب sing-box-lx در نبود باینری Fail-Closed است و به upstream sing-box Fall back نمی‌کند.
+- [x] Capabilityهای اختصاصی sing-box-lx از upstream جدا و به Runtime تأییدشده وابسته شده‌اند؛ گزینهٔ XHTTP در UI دیگر Concord را به‌اشتباه Core سازگار فرض نمی‌کند.
+- [x] اعتبارسنجی ساختاری از Validation بومی Core جداست؛ پیش از Start، executable انتخاب‌شده کانفیگ را بررسی می‌کند.
+- [x] ایجاد/ویرایش Instance پیش از ذخیره، Server/Chain را با Builder همان Core اعتبارسنجی و Dependency Graph را بررسی می‌کند.
+- [x] حذف/تغییر مسیر Instance در صورت باقی‌ماندن وابستگی نامعتبر رد می‌شود؛ در Crash/Exit بالادست، در صورت غیرقابل‌حل بودن Graph، Processهای دیگر نیز متوقف می‌شوند تا مسیر معیوب فعال نماند.
+- [~] حفاظت Secretها: Linux Secret Service و Windows DPAPI؛ Keychain بومی macOS هنوز پیاده‌سازی نشده است.
 
-## یافته‌های مهم ممیزی
-1. انتخاب sing-box-lx در `SingBoxAdapter::findExecutable()` در صورت نبود باینری LX می‌تواند به sing-box رسمی Fall back کند؛ باید Fail-Closed شود.
-2. Registry قابلیت‌های MASQUE، AmneziaWG و XHTTP را در Capability عمومی sing-box فهرست می‌کند؛ UI باید به نسخه/Build Tag واقعی Runtime وابسته شود.
-3. WARP identity provisioning در CoreDeck وجود ندارد؛ Builder کلید/IP از قبل موجود می‌خواهد و اعتبارسنجی کلید هنوز فقط Base64 decode اولیه است.
-4. نسخهٔ sing-box-lx به‌صورت پویا از latest گرفته می‌شود و ماتریس نسخه/Schema/Build Tag تثبیت نشده است.
-5. Rollback وابستگی `libcronet.dll` در نصب Windows sing-box-lx نیازمند بازبینی و تست است.
-6. ApplicationController و App.qml هنوز مسئولیت‌های زیادی دارند و به Refactor تدریجی نیاز است.
-7. راهنماهای شبکهٔ چهارزبانه با تصمیم CoreDeck-native همسو شدند؛ بررسی نهایی تمام مستندات هنوز در Backlog قرار دارد.
+## P1 — وضعیت پیاده‌سازی در سورس
+- [x] sing-box-lx به نسخهٔ `1.14.9-lx.56` Pin شده و نصب از Release Tag دقیق انجام می‌شود.
+- [~] WARP registration/refresh/remove در CoreDeck پیاده‌سازی شده؛ API مصرف‌کننده قرارداد پایدار عمومی ندارد و macOS Keychain باقی است.
+- [~] MASQUE H2/H3، اعتبارسنجی P-256/IP Prefix و native Core validation پیاده‌سازی شده؛ Data Plane واقعی روی شبکه‌های هدف باید تأیید شود.
+- [~] XHTTP و REALITY hybrid key-share به Build Tagهای واقعی sing-box-lx وابسته‌اند؛ ماتریس نسخه‌ای Xray و تست سرور واقعی باقی است.
+- [~] AmneziaWG 2.0/3.x با کنترل فیلدهای ناسازگار پیاده‌سازی شده؛ Import فایل `.conf` و تست سرور واقعی باقی است.
+- [~] Auto Select سرورهای سازگار را با Tunnel واقعی Probe می‌کند، با هم‌زمانی محدود، قابلیت Cancel، آزمون مجدد پنج گزینهٔ برتر، Reliability/Jitter scoring و Last-known-good به تفکیک Network fingerprint.
+- [~] Tor Bridge/Smart Connect/Control/Chain در سورس وجود دارند؛ پذیرش زنده روی شبکه هدف باقی است.
+- [~] HTTP Data Plane برای کل Chain وجود دارد؛ گزارش مستقل هر Hop و پذیرش زنده باقی است.
 
-## وضعیت تأیید
-- هیچ Build، Test یا CI در این ممیزی اجرا نشده است.
-- تست‌های موجود/جدید صرفاً از روی سورس بررسی شده‌اند؛ نتیجهٔ اجرا ادعا نمی‌شود.
-- اجرای واقعی Portable روی Arch Linux + Hyprland، تست زندهٔ Tor/Chain، تست Data Plane، Leak و UI بصری هنوز تأیید نشده است.
-- هیچ‌یک از قابلیت‌های جدید ضدسانسور تا زمان تست با Core واقعی و شبکهٔ واقعی، تضمین عبور از فیلترینگ محسوب نمی‌شود.
+## حفاظت و هوشمندی اتصال
+- Auto Select سقف پیش‌فرض ۵۰ Candidate، سقف قابل تنظیم ۱۰۰ و concurrency پیش‌فرض ۲ دارد.
+- پنج گزینهٔ برتر پس از مرحلهٔ اول دوباره Probe می‌شوند؛ لغو، Probe جدید را متوقف می‌کند و اجازه می‌دهد Probeهای فعال پایان/Timeout شوند.
+- Network fingerprint از نام Interface و آدرس‌های فعال Hash می‌شود؛ آدرس خام ذخیره نمی‌شود. تغییر شبکه در میانهٔ Probe باعث عدم اعمال نتیجه می‌شود.
+- Last-known-good به تفکیک Profile و Network fingerprint ذخیره می‌شود.
+- DNS/TLS/UDP probe مستقل، Throughput خودکار و Recovery خودکار بعد از قطع هنوز کامل نیست.
+
+## تأیید و محدودیت اجرا
+- هیچ Build، Test یا CI در این دور اجرا نشده است.
+- تست‌های واحد/Controller مرتبط نوشته یا به‌روز شده‌اند؛ نتیجهٔ اجرا ادعا نمی‌شود.
+- اجرای واقعی WARP/MASQUE، XHTTP، REALITY، AWG، Tor Bridge و Chain روی شبکه هدف تأیید نشده است.
+- Global TUN، Kill Switch و DNS leak protection هنوز در P2 باقی هستند.
+- هیچ Binary، Core یا Build Artifact وارد Git نشده است.
 
 ## محدودیت‌های توسعه
-- فقط روی `master` کار شود؛ Branch جدید ساخته نشود.
-- تست نوشته شود، اما بدون درخواست صریح اجرا نشود.
+- فقط روی `master`؛ Branch جدید نساز.
+- تست‌ها را می‌توان نوشت، اما بدون درخواست صریح اجرا نکن.
 - CI فعال یا اجرا نشود.
 - Build فقط تک‌پردازشی و با سقف سخت حافظهٔ ۴ GiB مجاز است.
-- Build artifact، Core binary و بستهٔ Portable وارد Git نشوند.
+- هیچ قابلیت ناقص یا صرفاً نمایشی Done اعلام نشود.
