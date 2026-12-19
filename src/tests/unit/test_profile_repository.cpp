@@ -2,6 +2,8 @@
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/database_connection.h"
 #include <QTemporaryDir>
+#include <QFile>
+#include <QFileDevice>
 #include <QTest>
 #include <QSqlDatabase>
 #include <QSqlQuery>
@@ -111,6 +113,25 @@ private slots:
     }
 
     void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);}
+    void databaseFileIsRestrictedToOwnerOnUnix() {
+#ifndef Q_OS_WIN
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("private-profile.sqlite"));
+        ProfileRepository repository(path);
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        const QFileDevice::Permissions permissions = QFile::permissions(path);
+        QVERIFY(permissions.testFlag(QFileDevice::ReadOwner));
+        QVERIFY(permissions.testFlag(QFileDevice::WriteOwner));
+        QVERIFY(!permissions.testFlag(QFileDevice::ReadGroup));
+        QVERIFY(!permissions.testFlag(QFileDevice::WriteGroup));
+        QVERIFY(!permissions.testFlag(QFileDevice::ReadOther));
+        QVERIFY(!permissions.testFlag(QFileDevice::WriteOther));
+#else
+        QSKIP("Unix owner-only file mode assertion is not applicable on Windows.");
+#endif
+    }
+
     void serverSummaryKeepsPerModeTestTimestampAndStatusTogether() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
