@@ -716,10 +716,15 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
 
         int mtu=1280;
         if(s.contains(QStringLiteral("mtu"))) {
+            const QJsonValue mtuValue=s.value(QStringLiteral("mtu"));
             bool mtuOk=false;
-            mtu=s.value(QStringLiteral("mtu")).isDouble()
-                ? s.value(QStringLiteral("mtu")).toInt(&mtuOk)
-                : s.value(QStringLiteral("mtu")).toString().toInt(&mtuOk);
+            if(mtuValue.isDouble()) {
+                const double numericMtu=mtuValue.toDouble();
+                mtu=mtuValue.toInt(-1);
+                mtuOk=(static_cast<double>(mtu)==numericMtu);
+            } else if(mtuValue.isString()) {
+                mtu=mtuValue.toString().trimmed().toInt(&mtuOk);
+            }
             if(!mtuOk || mtu<576 || mtu>16000) {
                 *error=QStringLiteral("MASQUE MTU must be an integer between 576 and 16000.");return {};
             }
