@@ -38,22 +38,14 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("busy"), warpManager_ && warpManager_->isBusy());
     status.insert(QStringLiteral("error"), warpManager_ ? warpManager_->lastError() : QStringLiteral("WARP manager is unavailable."));
     status.insert(QStringLiteral("termsUrl"), QStringLiteral("https://www.cloudflare.com/application/terms/"));
-    const bool runtimeSelected = settings_ &&
-        settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
+    const QVariantMap coreStatus = getCoreStatusFromUi();
+    const bool runtimeSelected = coreStatus.value(QStringLiteral("useSingBoxLx")).toBool();
+    const bool runtimeVerified = coreStatus.value(QStringLiteral("singBoxLxVerified")).toBool();
     status.insert(QStringLiteral("runtimeSelected"), runtimeSelected);
-    bool runtimeVerified = false;
-    QString runtimeVersion;
-    if (runtimeSelected) {
-        const SingBoxAdapter adapter;
-        const QString executable = adapter.findExecutable(QCoreApplication::applicationDirPath());
-        const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
-        runtimeVerified = runtime.valid && runtime.singBoxLx;
-        runtimeVersion = runtime.version;
-        if (!runtimeVerified && status.value(QStringLiteral("error")).toString().isEmpty())
-            status.insert(QStringLiteral("error"), runtime.error);
-    }
     status.insert(QStringLiteral("runtimeVerified"), runtimeVerified);
-    status.insert(QStringLiteral("runtimeVersion"), runtimeVersion);
+    status.insert(QStringLiteral("runtimeVersion"), coreStatus.value(QStringLiteral("singBoxLxVerifiedVersion")));
+    if (runtimeSelected && !runtimeVerified && status.value(QStringLiteral("error")).toString().isEmpty())
+        status.insert(QStringLiteral("error"), QStringLiteral("The selected sing-box-lx binary changed or has not been verified. Reinstall or reselect it in Core Manager."));
     return status;
 }
 
