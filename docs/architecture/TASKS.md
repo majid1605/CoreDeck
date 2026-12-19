@@ -1,10 +1,12 @@
 # CoreDeck — Master Task Tracker
 
+> **مرجع اولویت اجرا:** [ممیزی وضعیت و فهرست اولویت‌دار پروژه](../PROJECT_AUDIT_AND_PRIORITY.md). این فایل چک‌لیست تفصیلی تاریخی/عملیاتی است؛ اگر وضعیت یا اولویت آن با ممیزی جدید تعارض داشت، ابتدا سورس فعلی بررسی و سند ممیزی مبنا قرار گیرد.
+
 > **این فایل مرجع اصلی پیگیری کارهای CoreDeck است.** از این پس هر قابلیت، اصلاح، باگ یا تصمیم اجرایی جدید باید در همین فایل ثبت شود. وضعیت تسک‌ها فقط پس از پیاده‌سازی و بررسی شواهد واقعی تغییر می‌کند؛ صرف نوشتن کد یا بررسی ظاهری کد به معنی انجام‌شدن نیست.
 
 - Repository: `majid1605/CoreDeck`
 - Branch: `master`
-- Project stack: C++20, Qt 6 Quick/QML presentation, Qt 6 Widgets only where native integration requires it, CMake, SQLite
+- Project stack: C++20, Qt 6 Quick/QML only (no Qt Widgets), CMake, SQLite
 - اولویت Core: Xray؛ معماری قابل توسعه برای sing-box و Coreهای آینده
 - وضعیت‌ها:
   - [ ] انجام‌نشده
