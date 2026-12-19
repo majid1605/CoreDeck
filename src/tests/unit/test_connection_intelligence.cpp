@@ -42,6 +42,41 @@ private slots:
         QVERIFY(ranked.first().explanation.contains(QStringLiteral("100.0 Mbps")));
     }
 
+    void prefersReliableTunnelsAndIgnoresPendingProbeRows()
+    {
+        const QDateTime now = QDateTime::fromString(QStringLiteral("2026-12-19T15:00:00.000Z"), Qt::ISODateWithMs);
+        Server stable; stable.id = QUuid::createUuid(); stable.name = QStringLiteral("Stable");
+        stable.enabled = true; stable.realTestStatus = QStringLiteral("success");
+        stable.realLatencyMs = 80; stable.realTestedAtUtc = QStringLiteral("2026-12-19T14:59:00.000Z");
+        Server unstable = stable; unstable.id = QUuid::createUuid(); unstable.name = QStringLiteral("Unstable");
+        QHash<QUuid, QList<ServerTestHistory>> history;
+        for (int i = 0; i < 5; ++i) {
+            ServerTestHistory sample;
+            sample.serverId = stable.id;
+            sample.mode = QStringLiteral("real");
+            sample.status = QStringLiteral("success");
+            sample.metric = 80 + i * 2;
+            sample.testedAtUtc = QStringLiteral("2026-12-19T14:5%1:00.000Z").arg(i);
+            history[stable.id].append(sample);
+        }
+        for (int i = 0; i < 5; ++i) {
+            ServerTestHistory sample;
+            sample.serverId = unstable.id;
+            sample.mode = QStringLiteral("real");
+            sample.status = i < 2 ? QStringLiteral("success") : QStringLiteral("failed");
+            sample.metric = i < 2 ? 80 + i * 3 : -1.0;
+            sample.result = i == 4 ? QStringLiteral("Auto Select probe pending.") : QStringLiteral("probe");
+            sample.testedAtUtc = QStringLiteral("2026-12-19T14:5%1:00.000Z").arg(i);
+            history[unstable.id].append(sample);
+        }
+
+        const auto ranked = ConnectionIntelligence::rankServers({stable, unstable}, now, 60, history);
+        QCOMPARE(ranked.size(), 2);
+        QCOMPARE(ranked.first().server.id, stable.id);
+        QVERIFY(ranked.first().score > ranked.last().score);
+        QVERIFY(ranked.last().explanation.contains(QStringLiteral("reliability")));
+    }
+
     void excludesInvalidAndFutureTimestamps()
     {
         const QDateTime now = QDateTime::fromString(QStringLiteral("2026-12-19T15:00:00Z"), Qt::ISODate);
