@@ -1,5 +1,6 @@
 #include "ui/application_controller.h"
 #include "domain/dns_policy.h"
+#include "application/connection_intelligence.h"
 #include "application/instance_actions.h"
 #include "application/profile_defaults.h"
 #include "application/ui_preferences.h"
