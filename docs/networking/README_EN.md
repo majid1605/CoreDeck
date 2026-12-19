@@ -65,20 +65,19 @@ Cloudflare WARP's MASQUE mode uses CONNECT-IP. HTTP/3 runs over QUIC/UDP; HTTP/2
 An SNI value is a TLS server name, not a universal DPI bypass switch. Arbitrarily entering an unrelated domain can fail certificate validation, pinning or service routing. CoreDeck should default to the engine/provider's correct SNI and allow overrides only with clear validation and a warning.
 
 ## 4. CoreDeck-native WARP and MASQUE
+CoreDeck does not manage standalone VPN/proxy clients such as Aether, Lantern or Psiphon as runtimes or chain hops. The selected core is the only execution engine; identity provisioning, endpoint discovery, connection verification, strategy selection, secure persistence and lifecycle orchestration belong to CoreDeck.
 
-CoreDeck does not manage standalone VPN/proxy clients such as Aether, Lantern or Psiphon as runtimes or chain hops. The selected core is the only execution engine. WARP identity provisioning, endpoint discovery, connection verification, decision-making, secure persistence and lifecycle orchestration belong to CoreDeck itself.
+The builder emits a MASQUE/WARP outbound through sing-box-lx and gates it on the version-verified runtime. CoreDeck's WARP manager implements device registration, P-256 key generation, validation of the endpoint's P-256 public key, endpoint/tunnel-address acquisition, account refresh, license updates and device removal. API requests can be routed through a selected running CoreDeck Instance or Tor SOCKS listener. Registration requires explicit acceptance of Cloudflare's application terms.
 
-The current builder emits a MASQUE/WARP outbound through sing-box-lx and gates its generation on selecting that runtime. WARP identity registration/provisioning, secure key lifecycle and endpoint discovery are not complete. Base64 decoding alone does not prove that a supplied key is valid DER or matches the engine schema.
+**API stability limitation:** the implementation uses the consumer WARP endpoint at `api.cloudflareclient.com/v0a4471`. Cloudflare has acknowledged that this endpoint serves consumer WARP, but it is not published as a stable, versioned public API contract. It is not the Cloudflare One/Zero Trust device-registration API. Server-side changes may break enrollment and must be treated as an integration risk.
 
-AmneziaWG and XHTTP generation are also gated on sing-box-lx. The selection is currently global for sing-box runtime, not per Instance. Actual support must be matched to the installed binary version and build tags; the static capability registry does not establish that by itself.
+**Key protection:** the account JSON is encrypted with AES-256-GCM using a random 256-bit key. Linux stores that key in the desktop Secret Service (through `secret-tool`); Windows protects it with the current user's DPAPI. No plaintext key file is stored next to the ciphertext. The encrypted account and non-secret keyring identifier live in a private directory with restrictive permissions. If the OS secret store is unavailable, registration fails closed; there is no insecure local-key fallback. Secure WARP storage is not yet implemented for macOS.
 
-Implementation rules:
-- Do not supervise Aether/Lantern/Psiphon or expose their external SOCKS listeners as CoreDeck hops.
-- Implement WARP identity provisioning in CoreDeck with a documented protocol and secure secret handling; redact secrets from logs, backups and ordinary exports.
+- WARP account/keyring files are excluded from ordinary backups. Moving a Portable data directory to another OS user or device does not migrate the OS keyring entry; re-registration is required there.
+- The profile stores only a `warpManaged` marker. Credentials are injected into the generated MASQUE configuration at build time.
 - Generate MASQUE H2/H3 and tunnel settings against the exact supported sing-box-lx schema and validate with that same executable.
-- Until provisioning exists, a MASQUE profile requires an already valid identity and assigned IP prefix.
-- Never expose fork-only controls for upstream sing-box or a binary missing the required build tags.
-
+- AmneziaWG and XHTTP also require a compatible sing-box-lx version and build tags.
+- Do not supervise Aether/Lantern/Psiphon or expose their external SOCKS listeners as CoreDeck hops.
 ## 5. DPI-aware connection intelligence
 
 The automatic mode should be a bounded decision process, not a magic country preset:
