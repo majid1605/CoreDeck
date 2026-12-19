@@ -26,6 +26,7 @@ private slots:
     void restoresValidatedDatabaseSnapshotAndReopensRepositories();
     void rejectsServerAssignmentsOutsideTheSelectedProfile();
     void validatesInstanceRoutesAndDependencyGraphBeforePersistence();
+    void importsWireGuardPeersAtomicallyAndSkipsDuplicates();
     void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances();
     void rejectsOutboundWithNonSelectableDialerDependency();
     void importsXrayConfigWithChainDependencies();
