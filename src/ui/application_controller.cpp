@@ -711,8 +711,36 @@ void ApplicationController::stopInstance(const QUuid& instanceId) {
         return;
     }
 
+    const QList<Instance> instances = instanceRepository_->all();
+    QHash<QUuid, QList<QUuid>> dependencies;
+    QHash<QUuid, QString> dependencyErrors;
+    for (const Instance& candidate : instances) {
+        if (candidate.serverId.isNull()) continue;
+        const auto resolved = collectServerInstanceDependencies(
+            profileRepository_->servers(candidate.profileId), candidate);
+        if (!resolved.error.isEmpty()) dependencyErrors.insert(candidate.id, resolved.error);
+        else dependencies.insert(candidate.id, resolved.instanceIds);
+    }
+    for (const Instance& candidate : instances) {
+        if (candidate.id == instanceId) continue;
+        const Instance* state = instanceRegistry_->find(candidate.id);
+        if (state && instanceActions::canStop(state->state) && dependencyErrors.contains(candidate.id)) {
+            emit operationCompleted(false, QStringLiteral("Cannot safely stop this Instance while another running Instance has an unresolved dependency graph: %1")
+                .arg(dependencyErrors.value(candidate.id)));
+            return;
+        }
+    }
+
+    const QSet<QUuid> affected = collectDependentInstanceIds(instances, dependencies, instanceId);
+    const InstanceStopOrderResult order = resolveInstanceStopOrder(instances, dependencies);
+    for (const QUuid& dependentId : order.stopOrder) {
+        if (dependentId == instanceId || !affected.contains(dependentId)) continue;
+        const Instance* dependent = instanceRegistry_->find(dependentId);
+        if (dependent && instanceActions::canStop(dependent->state))
+            stopInstanceCore(dependentId);
+    }
     stopInstanceCore(instanceId);
-    emit operationCompleted(true, "Instance stopped");
+    emit operationCompleted(true, QStringLiteral("Instance stopped; dependent Instances were stopped first."));
 }
 
 void ApplicationController::restartInstance(const QUuid& instanceId) {
@@ -773,14 +801,29 @@ void ApplicationController::startAllInstancesFromUi() {
 }
 
 void ApplicationController::stopAllInstances() {
-    auto instances = instanceRepository_->all();
-    for (const auto& instance : instances) {
-        const Instance* regInstance = instanceRegistry_->find(instance.id);
-        if (regInstance && instanceActions::canStop(regInstance->state)) {
-            stopInstanceCore(instance.id);
-        }
+    const QList<Instance> instances = instanceRepository_->all();
+    QHash<QUuid, QList<QUuid>> dependencies;
+    QStringList dependencyWarnings;
+    for (const Instance& instance : instances) {
+        if (instance.serverId.isNull()) continue;
+        const auto resolved = collectServerInstanceDependencies(
+            profileRepository_->servers(instance.profileId), instance);
+        if (!resolved.error.isEmpty()) dependencyWarnings.append(
+            QStringLiteral("%1: %2").arg(instance.name, resolved.error));
+        else dependencies.insert(instance.id, resolved.instanceIds);
     }
-    emit operationCompleted(true, "Stopping all instances");
+    const InstanceStopOrderResult order = resolveInstanceStopOrder(instances, dependencies);
+    dependencyWarnings.append(order.errors);
+    for (const QUuid& instanceId : order.stopOrder) {
+        const Instance* regInstance = instanceRegistry_->find(instanceId);
+        if (regInstance && instanceActions::canStop(regInstance->state))
+            stopInstanceCore(instanceId);
+    }
+    const QString message = dependencyWarnings.isEmpty()
+        ? QStringLiteral("Stopping all Instances in dependent-first order.")
+        : QStringLiteral("Stopping all Instances in best-effort reverse order; dependency errors: %1")
+            .arg(dependencyWarnings.join(QStringLiteral("; ")));
+    emit operationCompleted(true, message);
 }
 
 
