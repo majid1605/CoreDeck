@@ -24,7 +24,7 @@ The current `master` source has:
 - per-Instance DNS/routing JSON and ordered multi-hop chains;
 - Proxy mode through local SOCKS/HTTP listeners.
 
-The current registry and builders do **not** yet provide first-class MASQUE/WARP or AmneziaWG support. Current WireGuard is a userspace sing-box endpoint; it is not a system-wide TUN. There is no global system tunnel manager or complete kill-switch lifecycle yet.
+The current builder has gated sing-box-lx paths for MASQUE/WARP, XHTTP and AmneziaWG parameters; this does not mean WARP identity provisioning or exact build-tag discovery is complete. Current WireGuard is a userspace sing-box endpoint; it is not a system-wide TUN. There is no global system tunnel manager or complete kill-switch lifecycle yet.
 
 ## 3. Protocols and their real limits
 
@@ -64,46 +64,20 @@ Cloudflare WARP's MASQUE mode uses CONNECT-IP. HTTP/3 runs over QUIC/UDP; HTTP/2
 
 An SNI value is a TLS server name, not a universal DPI bypass switch. Arbitrarily entering an unrelated domain can fail certificate validation, pinning or service routing. CoreDeck should default to the engine/provider's correct SNI and allow overrides only with clear validation and a warning.
 
-## 4. WARP: two integration paths
+## 4. CoreDeck-native WARP and MASQUE
 
-### 4.1 Aether engine as an external WARP service
+CoreDeck does not manage standalone VPN/proxy clients such as Aether, Lantern or Psiphon as runtimes or chain hops. The selected core is the only execution engine. WARP identity provisioning, endpoint discovery, connection verification, decision-making, secure persistence and lifecycle orchestration belong to CoreDeck itself.
 
-The CluvexStudio Aether project is a Rust userspace WARP engine. Its Linux releases include x86_64, ARM64 and ARMv7 builds (glibc and static musl variants). It can run without a kernel VPN driver and exposes a local SOCKS5 proxy. It supports MASQUE over HTTP/3 and HTTP/2, WireGuard, endpoint discovery, data-plane validation, optional traffic obfuscation, routing rules and upstream proxying.
+The current builder emits a MASQUE/WARP outbound through sing-box-lx and gates its generation on selecting that runtime. WARP identity registration/provisioning, secure key lifecycle and endpoint discovery are not complete. Base64 decoding alone does not prove that a supplied key is valid DER or matches the engine schema.
 
-Aether is suitable as a **separate managed WARP service**:
-1. CoreDeck locates or explicitly installs a verified external Aether executable.
-2. It creates a dedicated private data directory for the WARP identity.
-3. It starts Aether with a loopback-only SOCKS bind and user-selected options.
-4. It monitors the child process and confirms traffic with an HTTP probe through that SOCKS port.
-5. The SOCKS endpoint can be selected as a hop in an ordinary CoreDeck chain.
+AmneziaWG and XHTTP generation are also gated on sing-box-lx. The selection is currently global for sing-box runtime, not per Instance. Actual support must be matched to the installed binary version and build tags; the static capability registry does not establish that by itself.
 
-Important constraints:
-- Aether's SOCKS listener has no authentication; bind it to loopback only.
-- Persist its identity/config securely; these files contain credentials and private keys.
-- Do not expose the listener on LAN interfaces by default.
-- Its automatic endpoint scan is a provider feature; CoreDeck must display the selected mode and test result rather than inventing a “best country” guarantee.
-- Aether is AGPL-3.0-only and has a separate trademark policy. CoreDeck should use it as an optional external executable, not copy its source into the MIT application or redistribute its binary without a separate license review. Do not reuse Aether branding/assets.
-
-### 4.2 Native MASQUE outbound through sing-box-lx
-
-The LxBox Android client uses a downstream sing-box fork, **sing-box-lx**. The fork documents:
-- MASQUE/WARP as a native outbound;
-- AmneziaWG 2.0/3.x;
-- current Xray REALITY compatibility and XHTTP extensions;
-- routing, DNS groups, detours/chains and core observability.
-
-For the 1.14 line, the documented WARP outbound uses a registered ECDSA P-256 identity (private key, server public-key pin, assigned IPv4/IPv6 addresses), profile `cloudflare`, and `vhttp` set to `h3` or `h2`. The core itself does not register a WARP device in that mode; the client application must provision and store the identity. The private key must never be logged or exported by default.
-
-**Version warning:** sing-box-lx 1.14.9-lx.56 is listed as a stable release. The 1.15.0-lx.1-rc.5 release is a prerelease and documents a changed upstream `masque-client` schema: WARP parameters moved to upstream-style fields, and the old `profile/private_key/public_key` fields no longer load for that client type. Do not mix 1.14 and 1.15 schemas. Initial CoreDeck support should pin and validate one stable core line, then add a separate schema adapter for 1.15 only after it becomes stable.
-
-### 4.3 Recommended division of responsibility
-
-Use both paths only where they provide distinct value:
-- **Aether service:** WARP registration, adaptive endpoint discovery, H2/H3 selection and its own Smart Auto strategy; expose its loopback SOCKS endpoint to CoreDeck chains.
-- **sing-box-lx:** native WARP/MASQUE outbound inside a sing-box profile/chain, AmneziaWG and protocol integration with existing CoreDeck profiles.
-- **Upstream sing-box:** continue to support standard protocols, but do not advertise MASQUE/AWG unless the exact binary passes capability validation.
-
-This avoids pretending that Aether's scan engine is part of sing-box or that ordinary sing-box supports AWG.
+Implementation rules:
+- Do not supervise Aether/Lantern/Psiphon or expose their external SOCKS listeners as CoreDeck hops.
+- Implement WARP identity provisioning in CoreDeck with a documented protocol and secure secret handling; redact secrets from logs, backups and ordinary exports.
+- Generate MASQUE H2/H3 and tunnel settings against the exact supported sing-box-lx schema and validate with that same executable.
+- Until provisioning exists, a MASQUE profile requires an already valid identity and assigned IP prefix.
+- Never expose fork-only controls for upstream sing-box or a binary missing the required build tags.
 
 ## 5. DPI-aware connection intelligence
 
@@ -152,7 +126,7 @@ The UI must distinguish “proxy active”, “TUN interface active”, “defau
 - Keep protocol parsing and domain records independent of any engine.
 - Add a versioned capability profile for each executable: core name, version, build tags, supported protocols, transports, security modes and features.
 - Add a separate sing-box-lx provider in Core Manager; verify official release checksums and run the selected binary's native config checker.
-- Add an Aether service manager as an optional external runtime, with process supervision, private identity storage, loopback-only SOCKS and data-plane verification.
+- Implement WARP identity management, endpoint discovery, data-plane verification and connection selection natively in CoreDeck.
 - Add first-class WARP/MASQUE records and AWG configuration models; preserve unknown fields during import/export.
 - Keep the existing Xray adapter for Xray-specific REALITY/XHTTP features.
 - Implement a single-owner Global TUN service with explicit privilege handling and rollback.
@@ -172,8 +146,6 @@ The UI must distinguish “proxy active”, “TUN interface active”, “defau
 
 ## 10. Primary references
 
-- [Aether engine](https://github.com/CluvexStudio/Aether) and [complete guide](https://github.com/CluvexStudio/Aether/blob/main/Docs/DOCS.en.md)
-- [Aether trademark policy](https://github.com/CluvexStudio/Aether/blob/main/TRADEMARK.md)
 - [LxBox](https://github.com/Leadaxe/LxBox), [protocol catalogue](https://github.com/Leadaxe/LxBox/blob/main/docs/PROTOCOLS.md), [core notes](https://github.com/Leadaxe/LxBox/blob/main/docs/KERNEL.md)
 - [sing-box-lx](https://github.com/Leadaxe/sing-box-lx) and [AmneziaWG technical explanation](https://github.com/Leadaxe/sing-box-lx/blob/lx/docs-lx/amneziawg-explained.md)
 - [AmneziaWG official documentation](https://docs.amnezia.org/documentation/amnezia-wg/)
