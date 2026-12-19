@@ -523,6 +523,7 @@ private:
     QSet<QUuid> torSocksVerificationScheduled_;
     int nextTorSocksVerificationRequestId_{-1};
     QSet<QUuid> pendingDependencyStarts_;
+    QHash<QUuid, QUuid> pendingDependencyIds_;
     QHash<QUuid, QStringList> torSmartConnectCandidates_;
     QHash<QUuid, int> torSmartConnectIndex_;
     QHash<QUuid, int> torSmartConnectGeneration_;
