@@ -28,6 +28,10 @@
 #include <openssl/rand.h>
 #include <openssl/x509.h>
 
+#ifdef Q_OS_MACOS
+#  include <Security/Security.h>
+#endif
+
 #include <memory>
 
 #ifdef Q_OS_WIN
@@ -711,6 +715,41 @@ bool WarpManager::loadEncryptionKey(QByteArray* key, QString* error) const
     }
     *key = QByteArray::fromBase64(output, QByteArray::AbortOnBase64DecodingErrors);
     if (!output.isEmpty()) OPENSSL_cleanse(output.data(), static_cast<size_t>(output.size()));
+#elif defined(Q_OS_MACOS)
+    QString idError;
+    const QString keyId = encryptionKeyId(&idError);
+    if (keyId.isEmpty()) { if (error) *error = idError; return false; }
+    CFStringRef service = CFStringCreateWithCString(kCFAllocatorDefault,
+        "org.coredeck.CoreDeck.WARP", kCFStringEncodingUTF8);
+    CFStringRef account = CFStringCreateWithCString(kCFAllocatorDefault,
+        keyId.toUtf8().constData(), kCFStringEncodingUTF8);
+    if (!service || !account) {
+        if (service) CFRelease(service);
+        if (account) CFRelease(account);
+        if (error) *error = QStringLiteral("Cannot prepare the macOS Keychain lookup for WARP.");
+        return false;
+    }
+    CFMutableDictionaryRef query = CFDictionaryCreateMutable(kCFAllocatorDefault, 0,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
+    CFDictionarySetValue(query, kSecAttrService, service);
+    CFDictionarySetValue(query, kSecAttrAccount, account);
+    CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue);
+    CFDictionarySetValue(query, kSecMatchLimit, kSecMatchLimitOne);
+    CFTypeRef result = nullptr;
+    const OSStatus status = SecItemCopyMatching(query, &result);
+    CFRelease(query);
+    CFRelease(service);
+    CFRelease(account);
+    if (status != errSecSuccess || !result || CFGetTypeID(result) != CFDataGetTypeID()) {
+        if (result) CFRelease(result);
+        if (error) *error = QStringLiteral("The macOS Keychain does not contain the WARP encryption key for this CoreDeck profile.");
+        return false;
+    }
+    const CFDataRef data = static_cast<CFDataRef>(result);
+    *key = QByteArray(reinterpret_cast<const char*>(CFDataGetBytePtr(data)),
+                      static_cast<qsizetype>(CFDataGetLength(data)));
+    CFRelease(result);
 #elif defined(Q_OS_WIN)
     const QFileInfo info(keyFilePath());
     if (info.isSymLink() || !info.isFile() || info.size() <= 0 || info.size() > 64 * 1024) {
@@ -783,6 +822,41 @@ bool WarpManager::storeEncryptionKey(const QByteArray& key, QString* error) cons
         if (error) *error = QStringLiteral("The Linux Secret Service refused to store the WARP encryption key.");
         return false;
     }
+#elif defined(Q_OS_MACOS)
+    QString idError;
+    const QString keyId = encryptionKeyId(&idError);
+    if (keyId.isEmpty()) { if (error) *error = idError; return false; }
+    CFStringRef service = CFStringCreateWithCString(kCFAllocatorDefault,
+        "org.coredeck.CoreDeck.WARP", kCFStringEncodingUTF8);
+    CFStringRef account = CFStringCreateWithCString(kCFAllocatorDefault,
+        keyId.toUtf8().constData(), kCFStringEncodingUTF8);
+    CFDataRef secret = CFDataCreate(kCFAllocatorDefault,
+        reinterpret_cast<const UInt8*>(key.constData()), static_cast<CFIndex>(key.size()));
+    if (!service || !account || !secret) {
+        if (service) CFRelease(service);
+        if (account) CFRelease(account);
+        if (secret) CFRelease(secret);
+        if (error) *error = QStringLiteral("Cannot prepare the WARP encryption key for the macOS Keychain.");
+        return false;
+    }
+    CFMutableDictionaryRef query = CFDictionaryCreateMutable(kCFAllocatorDefault, 0,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
+    CFDictionarySetValue(query, kSecAttrService, service);
+    CFDictionarySetValue(query, kSecAttrAccount, account);
+    CFDictionarySetValue(query, kSecValueData, secret);
+    CFDictionarySetValue(query, kSecAttrAccessible, kSecAttrAccessibleWhenUnlockedThisDeviceOnly);
+    const OSStatus status = SecItemAdd(query, nullptr);
+    CFRelease(query);
+    CFRelease(service);
+    CFRelease(account);
+    CFRelease(secret);
+    if (status != errSecSuccess) {
+        if (error) *error = status == errSecDuplicateItem
+            ? QStringLiteral("A WARP Keychain item already exists for this profile; refusing to overwrite it.")
+            : QStringLiteral("macOS Keychain refused to store the WARP encryption key (status %1).").arg(status);
+        return false;
+    }
 #elif defined(Q_OS_WIN)
     DATA_BLOB input{static_cast<DWORD>(key.size()),
         reinterpret_cast<BYTE*>(const_cast<char*>(key.constData()))};
@@ -842,6 +916,33 @@ bool WarpManager::removeEncryptionKey(QString* error) const
         process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         if (process.state() != QProcess::NotRunning) { process.kill(); process.waitForFinished(); }
         if (error) *error = QStringLiteral("The WARP encryption key could not be removed from the Linux Secret Service.");
+        return false;
+    }
+#elif defined(Q_OS_MACOS)
+    QString idError;
+    const QString keyId = encryptionKeyId(&idError);
+    if (keyId.isEmpty()) { if (error) *error = idError; return false; }
+    CFStringRef service = CFStringCreateWithCString(kCFAllocatorDefault,
+        "org.coredeck.CoreDeck.WARP", kCFStringEncodingUTF8);
+    CFStringRef account = CFStringCreateWithCString(kCFAllocatorDefault,
+        keyId.toUtf8().constData(), kCFStringEncodingUTF8);
+    if (!service || !account) {
+        if (service) CFRelease(service);
+        if (account) CFRelease(account);
+        if (error) *error = QStringLiteral("Cannot prepare the WARP Keychain deletion request.");
+        return false;
+    }
+    CFMutableDictionaryRef query = CFDictionaryCreateMutable(kCFAllocatorDefault, 0,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
+    CFDictionarySetValue(query, kSecAttrService, service);
+    CFDictionarySetValue(query, kSecAttrAccount, account);
+    const OSStatus status = SecItemDelete(query);
+    CFRelease(query);
+    CFRelease(service);
+    CFRelease(account);
+    if (status != errSecSuccess && status != errSecItemNotFound) {
+        if (error) *error = QStringLiteral("macOS Keychain refused to remove the WARP encryption key (status %1).").arg(status);
         return false;
     }
 #elif defined(Q_OS_WIN)
