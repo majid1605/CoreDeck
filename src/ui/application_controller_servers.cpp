@@ -290,7 +290,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
     *next = [this, state, next]() {
         const QString instanceKey = state->instanceId.toString(QUuid::WithoutBraces);
         const auto finish = [this, state, next, instanceKey](bool success, const QString& message,
-                                                            const QString& selectedId = QString()) {
+                                                            const QString& selectedId) {
             autoSelectionInProgress_.remove(state->instanceId);
             autoSelectionCancelRequested_.remove(state->instanceId);
             emit autoSelectionFinished(instanceKey, success, message, selectedId);
@@ -299,7 +299,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
 
         if (autoSelectionCancelRequested_.contains(state->instanceId)) {
             if (state->activeCount == 0)
-                finish(false, QStringLiteral("Automatic selection was cancelled. The previous server selection was kept."));
+                finish(false, QStringLiteral("Automatic selection was cancelled. The previous server selection was kept."), QString());
             return;
         }
 
@@ -341,14 +341,14 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         if (!current || !currentState || current->profileId != state->profileId ||
             current->coreType != state->coreType || currentState->state == InstanceState::Running ||
             currentState->state == InstanceState::Starting || currentState->state == InstanceState::Stopping) {
-            finish(false, QStringLiteral("Instance or Profile changed during testing; the selected server was not modified."));
+            finish(false, QStringLiteral("Instance or Profile changed during testing; the selected server was not modified."), QString());
             return;
         }
 
         const bool currentUseSingBoxLx = current->coreType == CoreType::SingBox && settings_ &&
             settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
         if (currentUseSingBoxLx != state->useSingBoxLx) {
-            finish(false, QStringLiteral("The selected sing-box runtime changed during testing; run Auto Select again."));
+            finish(false, QStringLiteral("The selected sing-box runtime changed during testing; run Auto Select again."), QString());
             return;
         }
         if (state->useSingBoxLx) {
@@ -356,7 +356,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
             if (!runtime.valid || !runtime.singBoxLx || runtime.version != state->singBoxRuntimeVersion ||
                 runtime.buildTags.join(QLatin1Char(',')) != state->singBoxBuildTags) {
-                finish(false, QStringLiteral("The sing-box-lx binary changed during testing; no server was selected."));
+                finish(false, QStringLiteral("The sing-box-lx binary changed during testing; no server was selected."), QString());
                 return;
             }
         }
@@ -372,7 +372,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         const QVector<RankedServer> ranked = ConnectionIntelligence::rankServers(
             testedServers, QDateTime::currentDateTimeUtc(), 60, testHistory);
         if (ranked.isEmpty()) {
-            finish(false, QStringLiteral("No candidate passed the end-to-end tunnel probe. The previous server selection was kept."));
+            finish(false, QStringLiteral("No candidate passed the end-to-end tunnel probe. The previous server selection was kept."), QString());
             return;
         }
 
@@ -396,7 +396,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         updated.serverId = ranked.first().server.id;
         updated.chainServerIds.clear();
         if (!saveManagedInstance(updated)) {
-            finish(false, QStringLiteral("The best tunnel was found, but CoreDeck could not save the selected server."));
+            finish(false, QStringLiteral("The best tunnel was found, but CoreDeck could not save the selected server."), QString());
             return;
         }
         instanceRegistry_->update(updated);
