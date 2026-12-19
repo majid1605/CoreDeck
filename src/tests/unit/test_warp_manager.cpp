@@ -210,7 +210,13 @@ private slots:
         server.port = 443;
         server.settingsJson = QStringLiteral(R"({"warpManaged":true})");
 
-        const auto result = SingBoxConfigBuilder().build(instance, server);
+        const auto result = SingBoxConfigBuilder([] {
+            SingBoxRuntimeInfo runtime;
+            runtime.valid = true;
+            runtime.singBoxLx = true;
+            runtime.version = QStringLiteral("1.14.9-lx.56");
+            return runtime;
+        }).build(instance, server);
         QVERIFY2(result.ok, qPrintable(result.error));
         const QJsonArray outbounds = result.document.object().value(QStringLiteral("outbounds")).toArray();
         QJsonObject masque;
