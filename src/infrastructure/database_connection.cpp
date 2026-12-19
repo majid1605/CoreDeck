@@ -1,5 +1,7 @@
 #include "infrastructure/database_connection.h"
 #include <QSqlError>
+#include <QFile>
+#include <QFileInfo>
 #include <QSqlQuery>
 #include <QStringList>
 #include <QUuid>
@@ -9,6 +11,14 @@ DatabaseConnection::DatabaseConnection(const QString& databasePath)
  database_ = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName_);
  database_.setDatabaseName(databasePath);
  if (!database_.open()) { lastError_ = database_.lastError().text(); return; }
+ for (const QString& path : {databasePath, databasePath + QStringLiteral("-wal"), databasePath + QStringLiteral("-shm")}) {
+  if (QFileInfo::exists(path) &&
+      !QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+   lastError_ = QStringLiteral("Cannot restrict SQLite database permissions: %1").arg(path);
+   database_.close();
+   return;
+  }
+ }
  QSqlQuery query(database_);
  const QStringList pragmas{
   QStringLiteral("PRAGMA foreign_keys = ON"),
