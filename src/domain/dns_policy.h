@@ -14,6 +14,7 @@ struct DnsPolicyResult {
     QJsonObject xray;
     QString error;
     QString xrayError;
+    QString singBoxError;
 };
 
 class DnsPolicy final {
