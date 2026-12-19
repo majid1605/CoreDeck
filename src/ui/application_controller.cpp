@@ -2073,18 +2073,27 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         if (dependencyState == InstanceState::Running && !torNeedsBootstrap)
             continue;
 
-        if (pendingDependencyStarts_.contains(instanceId))
-            return;
+        if (pendingDependencyStarts_.contains(instanceId)) {
+            if (pendingDependencyIds_.value(instanceId) == dependencyId)
+                return;
+            // A previous attempt may have been waiting on a different upstream
+            // after the selected Chain changed. Invalidate its callbacks.
+            pendingDependencyStarts_.remove(instanceId);
+            pendingDependencyIds_.remove(instanceId);
+        }
         pendingDependencyStarts_.insert(instanceId);
+        pendingDependencyIds_.insert(instanceId, dependencyId);
 
         connect(this, &ApplicationController::instanceStateChanged, this,
             [this, instanceId, dependencyId](const QUuid& changedId, int stateCode) {
-                if (changedId != dependencyId || !pendingDependencyStarts_.contains(instanceId))
+                if (changedId != dependencyId ||
+                    pendingDependencyIds_.value(instanceId) != dependencyId)
                     return;
                 const auto dependencyInstance = findManagedInstance(dependencyId);
                 if (stateCode == static_cast<int>(InstanceState::Failed)
                     || stateCode == static_cast<int>(InstanceState::Stopped)) {
                     pendingDependencyStarts_.remove(instanceId);
+                    pendingDependencyIds_.remove(instanceId);
                     emit operationCompleted(false, QStringLiteral("Upstream Instance %1 failed to start; dependent Instance was not started.")
                         .arg(dependencyInstance ? dependencyInstance->name : dependencyId.toString(QUuid::WithoutBraces)));
                     return;
@@ -2095,23 +2104,42 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
                     && torBootstrapPercent_.value(dependencyId, 0) < 100)
                     return;
                 pendingDependencyStarts_.remove(instanceId);
+                pendingDependencyIds_.remove(instanceId);
                 startInstanceCore(instanceId);
             });
         connect(this, &ApplicationController::torBootstrapChanged, this,
             [this, instanceId, dependencyId](const QUuid& changedId, int percent) {
                 if (changedId != dependencyId || percent < 100
-                    || !pendingDependencyStarts_.contains(instanceId))
+                    || pendingDependencyIds_.value(instanceId) != dependencyId)
                     return;
                 pendingDependencyStarts_.remove(instanceId);
+                pendingDependencyIds_.remove(instanceId);
                 startInstanceCore(instanceId);
             });
 
         if (dependencyState != InstanceState::Starting
-            && dependencyState != InstanceState::Running)
+            && dependencyState != InstanceState::Running) {
             startInstanceCore(dependencyId);
+            const Instance* afterStart = instanceRegistry_->find(dependencyId);
+            const InstanceState afterState = afterStart ? afterStart->state : InstanceState::Stopped;
+            // A recursive dependency may itself be waiting for another hop.
+            // That is a valid pending state; a plain Stopped/Failed state with
+            // no nested wait means its preflight failed synchronously.
+            if ((afterState == InstanceState::Stopped || afterState == InstanceState::Failed)
+                && !pendingDependencyStarts_.contains(dependencyId)) {
+                pendingDependencyStarts_.remove(instanceId);
+                pendingDependencyIds_.remove(instanceId);
+                emit operationCompleted(false, QStringLiteral("Upstream Instance %1 could not enter its start lifecycle; dependent Instance was not started.")
+                    .arg(dependency->name));
+                return;
+            }
+        }
 
         QTimer::singleShot(90000, this, [this, instanceId, dependencyId] {
-            if (!pendingDependencyStarts_.remove(instanceId)) return;
+            if (pendingDependencyIds_.value(instanceId) != dependencyId)
+                return;
+            pendingDependencyStarts_.remove(instanceId);
+            pendingDependencyIds_.remove(instanceId);
             emit operationCompleted(false, QStringLiteral("Timed out waiting for upstream Instance %1. The dependent Instance was not started.")
                 .arg(dependencyId.toString(QUuid::WithoutBraces)));
         });
