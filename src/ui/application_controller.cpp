@@ -733,6 +733,11 @@ void ApplicationController::stopInstance(const QUuid& instanceId) {
 
     const QSet<QUuid> affected = collectDependentInstanceIds(instances, dependencies, instanceId);
     const InstanceStopOrderResult order = resolveInstanceStopOrder(instances, dependencies);
+    if (!order.ok() && affected.size() > 1) {
+        emit operationCompleted(false, QStringLiteral("Cannot safely stop this Instance because its dependent graph contains a cycle or missing dependency: %1")
+            .arg(order.errors.join(QStringLiteral("; "))));
+        return;
+    }
     for (const QUuid& dependentId : order.stopOrder) {
         if (dependentId == instanceId || !affected.contains(dependentId)) continue;
         const Instance* dependent = instanceRegistry_->find(dependentId);
