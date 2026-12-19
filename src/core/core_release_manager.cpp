@@ -1,4 +1,5 @@
 #include "core/core_release_manager.h"
+#include "core/singbox_runtime_info.h"
 #include <QCryptographicHash>
 #include <QCoreApplication>
 #include <QDir>
@@ -366,6 +367,11 @@ bool CoreReleaseManager::selectSingBoxLxReleaseAsset(const QByteArray& metadata,
     *tag = root.value(QStringLiteral("tag_name")).toString().trimmed();
     if (tag->isEmpty()) {
         if (error) *error = QStringLiteral("The sing-box-lx release tag is missing.");
+        return false;
+    }
+    if (*tag != QStringLiteral("v") + SingBoxRuntimeInfo::supportedSingBoxLxVersion()) {
+        if (error) *error = QStringLiteral("Unreviewed sing-box-lx release %1 was rejected. CoreDeck currently pins %2; update the compatibility manifest only after reviewing its schema and build tags.")
+            .arg(*tag, QStringLiteral("v") + SingBoxRuntimeInfo::supportedSingBoxLxVersion());
         return false;
     }
     const QString wanted = expectedSingBoxLxArchiveName(*tag, windows, architecture);
