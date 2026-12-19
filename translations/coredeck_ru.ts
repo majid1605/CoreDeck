@@ -87,6 +87,54 @@
       <source>Light Teal</source>
       <translation>Светло-бирюзовая</translation>
     </message>
+    <message>
+      <source>Import WireGuard / AmneziaWG configuration</source>
+      <translation>Импорт конфигурации WireGuard / AmneziaWG</translation>
+    </message>
+    <message>
+      <source>Choose the exact protocol generation from the source provider. CoreDeck will reject unsupported fields instead of guessing.</source>
+      <translation>Выберите точное поколение протокола из исходной конфигурации. CoreDeck отклоняет неподдерживаемые поля и не пытается их угадать.</translation>
+    </message>
+    <message>
+      <source>Configuration generation</source>
+      <translation>Поколение конфигурации</translation>
+    </message>
+    <message>
+      <source>Standard WireGuard</source>
+      <translation>Стандартный WireGuard</translation>
+    </message>
+    <message>
+      <source>AmneziaWG 2.0</source>
+      <translation>AmneziaWG 2.0</translation>
+    </message>
+    <message>
+      <source>AmneziaWG 3.x</source>
+      <translation>AmneziaWG 3.x</translation>
+    </message>
+    <message>
+      <source>DNS from the file is reported as a warning and must be configured in Profile network settings. Shell hooks and unknown fields are rejected.</source>
+      <translation>DNS из файла будет показан как предупреждение и должен быть настроен в сетевых параметрах Profile. Shell-команды и неизвестные поля отклоняются.</translation>
+    </message>
+    <message>
+      <source>Import peers</source>
+      <translation>Импортировать узлы</translation>
+    </message>
+    <message>
+      <source>Network changed. Re-run Auto Select to verify this route on the new network.</source>
+      <translation>Сеть изменилась. Запустите Auto Select повторно, чтобы проверить маршрут в новой сети.</translation>
+    </message>
+    <message>
+      <source>Cancel Auto Select</source>
+      <translation>Отменить Auto Select</translation>
+    </message>
+    <message>
+      <source>Cancelling…</source>
+      <translation>Отмена…</translation>
+    </message>
+    <message>
+      <source>Testing %1/%2: %3</source>
+      <translation>Проверка %1/%2: %3</translation>
+    </message>
   </context>
   <context>
     <name>Sidebar</name>
