@@ -529,6 +529,14 @@ QString WarpManager::keyFilePath() const { return QDir(secretDirectory()).filePa
 
 bool WarpManager::loadAccount(QString* error)
 {
+    const QFileInfo directoryInfo(secretDirectory());
+    if (directoryInfo.exists()) {
+        if (directoryInfo.isSymLink() ||
+            !QFile::setPermissions(secretDirectory(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)) {
+            if (error) *error = QStringLiteral("WARP secret directory is a symlink or cannot be restricted to owner-only access.");
+            return false;
+        }
+    }
     QFile encrypted(accountFilePath());
     if (!encrypted.exists()) return true;
     const QString plain = decryptAccount(error);
@@ -577,6 +585,18 @@ bool WarpManager::removeLocalAccount(QString* error)
 
 QString WarpManager::decryptAccount(QString* error) const
 {
+    const QFileInfo keyInfo(keyFilePath());
+    const QFileInfo accountInfo(accountFilePath());
+    if (keyInfo.isSymLink() || accountInfo.isSymLink() ||
+        accountInfo.size() > kMaxResponseBytes) {
+        if (error) *error = QStringLiteral("WARP secret files are symlinks or exceed the allowed size.");
+        return {};
+    }
+    if (!QFile::setPermissions(keyFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
+        !QFile::setPermissions(accountFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        if (error) *error = QStringLiteral("Cannot restrict WARP secret files to owner-only permissions.");
+        return {};
+    }
     QFile keyFile(keyFilePath());
     if (!keyFile.open(QIODevice::ReadOnly)) {
         if (error) *error = QStringLiteral("WARP secret key is missing or unreadable; refusing to replace it.");
@@ -632,8 +652,17 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
         if (error) *error = QStringLiteral("Cannot create WARP secret directory.");
         return false;
     }
-    QFile::setPermissions(dirPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    if (QFileInfo(dirPath).isSymLink() ||
+        !QFile::setPermissions(dirPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)) {
+        if (error) *error = QStringLiteral("Cannot secure the WARP secret directory.");
+        return false;
+    }
     QByteArray key;
+    QFileInfo existingKeyInfo(keyFilePath());
+    if (existingKeyInfo.isSymLink()) {
+        if (error) *error = QStringLiteral("The WARP encryption key path must not be a symlink.");
+        return false;
+    }
     QFile existingKey(keyFilePath());
     if (existingKey.exists()) {
         if (!existingKey.open(QIODevice::ReadOnly)) {
@@ -660,7 +689,10 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
             if (error) *error = QStringLiteral("Cannot persist the WARP local encryption key.");
             return false;
         }
-        QFile::setPermissions(keyFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        if (!QFile::setPermissions(keyFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+            if (error) *error = QStringLiteral("Cannot restrict the WARP encryption key to owner-only access.");
+            return false;
+        }
     }
     QByteArray nonce(kGcmNonceSize, Qt::Uninitialized);
     if (RAND_bytes(reinterpret_cast<unsigned char*>(nonce.data()), nonce.size()) != 1) {
@@ -697,7 +729,11 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
         if (error) *error = QStringLiteral("Cannot save the encrypted WARP account.");
         return false;
     }
-    QFile::setPermissions(accountFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    if (!QFile::setPermissions(accountFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        QFile::remove(accountFilePath());
+        if (error) *error = QStringLiteral("Cannot restrict the encrypted WARP account to owner-only access.");
+        return false;
+    }
     return true;
 }
 
