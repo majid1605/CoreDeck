@@ -70,6 +70,9 @@ QString StoragePaths::instanceDirectory(const QUuid& instanceId) {
 QString StoragePaths::torServiceDirectory() {
     const QString path = QDir(dataDirectory()).filePath(QStringLiteral("tor"));
     QDir().mkpath(path);
+#ifdef Q_OS_UNIX
+    QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+#endif
     return path;
 }
 
