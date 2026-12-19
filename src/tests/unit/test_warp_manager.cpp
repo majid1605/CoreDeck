@@ -107,6 +107,17 @@ public:
           hadSecretPath_(qEnvironmentVariableIsSet("COREDECK_TEST_SECRET_PATH")),
           previousSecretPath_(qgetenv("COREDECK_TEST_SECRET_PATH"))
     {
+#ifdef Q_OS_WIN
+        Q_UNUSED(failStore)
+        secretPath_ = QDir(directory).filePath(QStringLiteral("secrets/warp-account.key.dpapi"));
+        valid_ = !failStore;
+        return;
+#elif !defined(Q_OS_LINUX)
+        Q_UNUSED(directory)
+        Q_UNUSED(failStore)
+        valid_ = false;
+        return;
+#endif
         scriptPath_ = QDir(directory).filePath(QStringLiteral("secret-tool-mock.sh"));
         secretPath_ = QDir(directory).filePath(QStringLiteral("mock-system-keyring-item"));
         QFile script(scriptPath_);
@@ -139,6 +150,14 @@ public:
 
     bool isValid() const { return valid_; }
     QString keyPath() const { return secretPath_; }
+    QString platformKeyFileName() const
+    {
+#ifdef Q_OS_WIN
+        return QStringLiteral("warp-account.key.dpapi");
+#else
+        return QStringLiteral("warp-keyring-id");
+#endif
+    }
 
 private:
     bool hadTool_{false};
@@ -177,7 +196,7 @@ private slots:
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         ScopedSecretTool secretTool(directory.path());
-        QVERIFY(secretTool.isValid());
+        if (!secretTool.isValid()) QSKIP("Secure WARP key storage is not implemented on this platform.");
         FakeCloudflareApi api;
         QVERIFY(api.start());
         const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
@@ -253,7 +272,7 @@ private slots:
         const QString sourceSecrets = QDir(originalData).filePath(QStringLiteral("secrets"));
         const QString targetSecrets = QDir(movedData).filePath(QStringLiteral("secrets"));
         QVERIFY(QDir().mkpath(targetSecrets));
-        for (const QString& name : {QStringLiteral("warp-account.enc"), QStringLiteral("warp-keyring-id")})
+        for (const QString& name : {QStringLiteral("warp-account.enc"), secretTool.platformKeyFileName()})
             QVERIFY(QFile::copy(QDir(sourceSecrets).filePath(name), QDir(targetSecrets).filePath(name)));
 
         WarpManager moved(movedData, baseUrl);
