@@ -19,6 +19,8 @@ public:
         const QString& architecture = QStringLiteral("x86_64"));
     [[nodiscard]] static bool installLatest(CoreType type,
         const QString& destinationDirectory,QString* installedVersion,QString* error);
+    [[nodiscard]] static bool installLatestSingBoxLx(
+        const QString& destinationDirectory, QString* installedVersion, QString* error);
     [[nodiscard]] static bool installTorExpertBundle(const QString& destinationDirectory,
         QString* installedVersion, QString* error);
 };
