@@ -14,7 +14,6 @@
 #include <QNetworkProxy>
 #include <QNetworkRequest>
 #include <QProcess>
-#include <QStandardPaths>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
@@ -539,7 +538,7 @@ QString WarpManager::secretDirectory() const
     return QDir(dataDirectory_).filePath(QStringLiteral("secrets"));
 }
 QString WarpManager::accountFilePath() const { return QDir(secretDirectory()).filePath(QStringLiteral("warp-account.enc")); }
-QString WarpManager::keyFilePath() const { return QDir(secretDirectory()).filePath(QStringLiteral("warp-account.key")); }
+QString WarpManager::keyFilePath() const { return QDir(secretDirectory()).filePath(QStringLiteral("warp-account.key.dpapi")); }
 
 bool WarpManager::loadAccount(QString* error)
 {
