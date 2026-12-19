@@ -353,6 +353,14 @@ ApplicationController::ApplicationController(QObject* parent)
 
     instanceRegistry_ = std::make_unique<InstanceRegistry>();
     coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
+    warpManager_ = std::make_unique<WarpManager>();
+    connect(warpManager_.get(), &WarpManager::operationFinished, this,
+        [this](bool success, const QString& message) {
+            emit operationCompleted(success, message);
+            emitUiDataChanged();
+        });
+    connect(warpManager_.get(), &WarpManager::accountChanged, this, &ApplicationController::emitUiDataChanged);
+    connect(warpManager_.get(), &WarpManager::busyChanged, this, &ApplicationController::emitUiDataChanged);
     connect(this, &ApplicationController::proxyFetchFinished, this,
         [this](int requestId, bool ok, int status, const QString& body) {
             onTorSocksVerificationFinished(requestId, ok, status, body);
