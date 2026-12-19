@@ -101,7 +101,7 @@ private:
 
 class ScopedSecretTool final {
 public:
-    explicit ScopedSecretTool(const QString& directory)
+    explicit ScopedSecretTool(const QString& directory, bool failStore = false)
         : hadTool_(qEnvironmentVariableIsSet("COREDECK_SECRET_TOOL_PATH")),
           previousTool_(qgetenv("COREDECK_SECRET_TOOL_PATH")),
           hadSecretPath_(qEnvironmentVariableIsSet("COREDECK_TEST_SECRET_PATH")),
@@ -111,14 +111,14 @@ public:
         secretPath_ = QDir(directory).filePath(QStringLiteral("mock-system-keyring-item"));
         QFile script(scriptPath_);
         if (!script.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;
+        const QByteArray storeCommand = failStore
+            ? QByteArrayLiteral("  store) exit 3 ;;\n")
+            : QByteArrayLiteral("  store) cat > \"$COREDECK_TEST_SECRET_PATH\" ;;\n");
         const QByteArray contents =
-            "#!/bin/sh\n"
-            "case \"$1\" in\n"
-            "  store) cat > \"$COREDECK_TEST_SECRET_PATH\" ;;\n"
+            QByteArrayLiteral("#!/bin/sh\ncase \"$1\" in\n") + storeCommand +
             "  lookup) [ -f \"$COREDECK_TEST_SECRET_PATH\" ] || exit 1; cat \"$COREDECK_TEST_SECRET_PATH\"; printf '\\n' ;;\n"
             "  clear) rm -f \"$COREDECK_TEST_SECRET_PATH\" ;;\n"
-            "  *) exit 2 ;;\n"
-            "esac\n";
+            "  *) exit 2 ;;\nesac\n";
         if (script.write(contents) != contents.size()) return;
         script.close();
         if (!QFile::setPermissions(scriptPath_, QFile::permissions(scriptPath_) |
@@ -230,6 +230,28 @@ private slots:
         QVERIFY(reloaded.isRegistered());
         QCOMPARE(reloaded.status().value(QStringLiteral("deviceId")).toString(), QStringLiteral("device-1"));
         QCOMPARE(reloaded.accountSettings().value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
+    }
+
+    void registrationFailsClosedWhenOperatingSystemSecretStoreIsUnavailable()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ScopedSecretTool secretTool(directory.path(), true);
+        QVERIFY(secretTool.isValid());
+        FakeCloudflareApi api;
+        QVERIFY(api.start());
+        const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
+        WarpManager manager(directory.path(), baseUrl);
+        QSignalSpy finished(&manager, &WarpManager::operationFinished);
+
+        manager.registerDevice(true);
+        QTRY_COMPARE(finished.count(), 1);
+        QVERIFY(!finished.takeFirst().at(0).toBool());
+        QVERIFY(!manager.isRegistered());
+        QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.enc"))));
+        QVERIFY(!QFileInfo::exists(secretTool.keyPath()));
+        QCOMPARE(api.requestCount(), 3);
+        QCOMPARE(api.requestMethod(2), QByteArrayLiteral("DELETE"));
     }
 
     void managedWARPProfileServerInjectsSecretsOnlyAtBuildTime()
