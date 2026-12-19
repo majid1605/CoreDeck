@@ -184,12 +184,6 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         return {};
     }
 
-    CoreCapabilityRegistry capabilities = CoreCapabilityRegistry::forCore(managed->coreType);
-    if (managed->coreType == CoreType::SingBox) {
-        const bool lxVerified = getCoreStatusFromUi().value(QStringLiteral("singBoxLxVerified")).toBool();
-        capabilities = CoreCapabilityRegistry::forSingBoxRuntime(lxVerified);
-    }
-
     SingBoxRuntimeInfo selectedSingBoxRuntime;
     bool useSingBoxLx = false;
     if (managed->coreType == CoreType::SingBox && settings_ &&
@@ -206,6 +200,9 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
     const SingBoxConfigBuilder singBoxBuilder(useSingBoxLx
         ? SingBoxConfigBuilder::RuntimeProbe([selectedSingBoxRuntime] { return selectedSingBoxRuntime; })
         : SingBoxConfigBuilder::RuntimeProbe{});
+    const CoreCapabilityRegistry capabilities = managed->coreType == CoreType::SingBox
+        ? CoreCapabilityRegistry::forSingBoxRuntime(useSingBoxLx && selectedSingBoxRuntime.valid && selectedSingBoxRuntime.singBoxLx)
+        : CoreCapabilityRegistry::forCore(managed->coreType);
 
     QList<Server> eligible;
     for (const Server& candidate : profileServers) {
