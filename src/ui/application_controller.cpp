@@ -2655,12 +2655,8 @@ void ApplicationController::stopDependentInstances(const QUuid& upstreamInstance
     }
     // The inverted graph returns deepest dependents first, so no running child
     // is left pointing at a SOCKS listener that has already been closed.
-    for (const QUuid& dependentId : stopOrder.startOrder) {
-        coreProcessManager_->stop(dependentId);
-        singBoxApiSecrets_.remove(dependentId);
-        if (torControlClients_.contains(dependentId))
-            torControlClients_.value(dependentId)->cancel();
-    }
+    for (const QUuid& dependentId : stopOrder.startOrder)
+        stopInstanceCore(dependentId, false);
 }
 
 void ApplicationController::stopInstanceCore(const QUuid& instanceId, bool stopDependents) {
@@ -2670,7 +2666,7 @@ void ApplicationController::stopInstanceCore(const QUuid& instanceId, bool stopD
     torSmartConnectIndex_.remove(instanceId);
     torSmartConnectGeneration_.remove(instanceId);
     torSmartConnectRestartPending_.remove(instanceId);
-    stopDependentInstances(instanceId);
+    if (stopDependents) stopDependentInstances(instanceId);
     coreProcessManager_->stop(instanceId);
     singBoxApiSecrets_.remove(instanceId);
     if (torControlClients_.contains(instanceId))
