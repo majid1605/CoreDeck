@@ -33,7 +33,7 @@ private slots:
             "independentCache":false,
             "servers":[
                 {"tag":"plain","address":"udp://1.1.1.1:53","detour":"direct"},
-                {"tag":"secure","address":"https://1.1.1.1/dns-query","detour":"direct","domains":["full:example.com"]}
+                {"tag":"secure","address":"https://1.1.1.1:8443/dns-query","detour":"direct","domains":["full:example.com"]}
             ],
             "rules":[
                 {"domainSuffix":["example.org"],"server":"plain"},
@@ -50,6 +50,7 @@ private slots:
         QCOMPARE(servers.size(), 2);
         QCOMPARE(servers.at(1).toObject().value(QStringLiteral("type")).toString(), QStringLiteral("https"));
         QCOMPARE(servers.at(1).toObject().value(QStringLiteral("path")).toString(), QStringLiteral("/dns-query"));
+        QCOMPARE(servers.at(1).toObject().value(QStringLiteral("server_port")).toInt(), 8443);
         QCOMPARE(servers.at(1).toObject().value(QStringLiteral("tls")).toObject()
                      .value(QStringLiteral("enabled")).toBool(), true);
         const QJsonArray rules = result.singBox.value(QStringLiteral("rules")).toArray();
@@ -60,7 +61,7 @@ private slots:
         QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("UseIPv6"));
         QCOMPARE(result.xray.value(QStringLiteral("servers")).toArray().at(0).toObject()
                      .value(QStringLiteral("address")).toString(),
-                 QStringLiteral("https://1.1.1.1/dns-query"));
+                 QStringLiteral("https://1.1.1.1:8443/dns-query"));
     }
 
     void mapsXrayDomainSelectorPrefixesToSingBoxRuleFields()
@@ -228,7 +229,7 @@ private slots:
     void rejectsUnsupportedCoreSpecificSemanticsInsteadOfDroppingThem()
     {
         auto result = DnsPolicy::build(QStringLiteral(
-            R"({"servers":[{"tag":"one","address":"https://1.1.1.1/dns-query","detour":"proxy"}]})"));
+            R"({"servers":[{"tag":"one","address":"https://1.1.1.1:8443/dns-query","detour":"proxy"}]})"));
         QVERIFY(result.ok);
         QVERIFY(!result.xrayError.isEmpty());
         QVERIFY(result.singBox.value(QStringLiteral("servers")).toArray().first().toObject()
