@@ -1096,6 +1096,8 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
     };
     const DnsPolicyResult dnsPolicy = DnsPolicy::build(instance.dnsJson);
     if (!dnsPolicy.ok) return {false, {}, QStringLiteral("Invalid DNS policy: %1").arg(dnsPolicy.error)};
+    if (!dnsPolicy.singBoxError.isEmpty())
+        return {false, {}, QStringLiteral("DNS policy is not supported by sing-box: %1").arg(dnsPolicy.singBoxError)};
     config.insert(QStringLiteral("dns"), dnsPolicy.singBox);
     if(tun){
         QJsonObject route=config.value(QStringLiteral("route")).toObject();
