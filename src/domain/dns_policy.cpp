@@ -262,6 +262,8 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     }
     if (root.value(QStringLiteral("hosts")).isObject() && !root.value(QStringLiteral("hosts")).toObject().isEmpty())
         result.singBoxError = QStringLiteral("Static Xray DNS hosts overrides are not yet portable to sing-box; select Xray or remove the hosts map.");
+    if (root.value(QStringLiteral("independentCache")).toBool(false))
+        result.xrayError = QStringLiteral("Independent DNS cache is supported by sing-box only.");
     if (root.value(QStringLiteral("tag")).isString() && !root.value(QStringLiteral("tag")).toString().trimmed().isEmpty())
         result.singBoxError = QStringLiteral("Xray DNS module tags are not part of the sing-box DNS policy; remove the legacy tag or select Xray.");
     for (const QString& key : {QStringLiteral("disableFallback"), QStringLiteral("disableFallbackIfMatch"),
@@ -555,6 +557,12 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
             appendXrayDomains(rule.server, rule.domainRegex, QStringLiteral("regexp:"));
         }
         if (result.xrayError.isEmpty()) {
+            for (qsizetype i = 0; i < xrayServers.size(); ++i) {
+                if (xrayServers.at(i).toObject().value(QStringLiteral("_coredeck_tag")).toString() != finalTag)
+                    continue;
+                if (i > 0) xrayServers.prepend(xrayServers.takeAt(i));
+                break;
+            }
             for (qsizetype i = 0; i < xrayServers.size(); ++i) {
                 QJsonObject server = xrayServers.at(i).toObject();
                 server.remove(QStringLiteral("_coredeck_tag"));
