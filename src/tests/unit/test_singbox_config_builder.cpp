@@ -44,6 +44,53 @@ private slots:
         QCOMPARE(outbound.value(QStringLiteral("user")).toString(),QStringLiteral("root"));
     }
 
+    void buildsWarpMasqueOnlyWithSingBoxLxSelected() {
+        QSettings settings;
+        const QString key = QStringLiteral("cores/useSingBoxLx");
+        const bool hadPrevious = settings.contains(key);
+        const QVariant previous = settings.value(key);
+        settings.setValue(key, false);
+        Instance instance; instance.name = QStringLiteral("WARP MASQUE");
+        Server server; server.protocol = QStringLiteral("masque");
+        server.address = QStringLiteral("162.159.198.2"); server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"privateKey":"AQ==","publicKey":"Ag==","ip":"172.16.0.2/32","ipv6":"2606:4700:110::2/128","vhttp":"h2","sni":"www.microsoft.com"})");
+        auto result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
+        settings.setValue(key, true);
+        result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        QCOMPARE(outbound.value(QStringLiteral("type")).toString(), QStringLiteral("masque"));
+        QCOMPARE(outbound.value(QStringLiteral("profile")).toString(), QStringLiteral("cloudflare"));
+        QCOMPARE(outbound.value(QStringLiteral("vhttp")).toString(), QStringLiteral("h2"));
+        QCOMPARE(outbound.value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
+        QCOMPARE(outbound.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
+        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
+    }
+
+    void buildsXhttpOnlyWithSingBoxLxSelected() {
+        QSettings settings;
+        const QString key = QStringLiteral("cores/useSingBoxLx");
+        const bool hadPrevious = settings.contains(key);
+        const QVariant previous = settings.value(key);
+        Instance instance; instance.name = QStringLiteral("XHTTP");
+        Server server; server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("edge.example.org"); server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","transport":"xhttp","path":"/xhttp","xhttpMode":"packet-up"})");
+        settings.setValue(key, false);
+        auto result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
+        settings.setValue(key, true);
+        result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+        QCOMPARE(outbound.value(QStringLiteral("transport")).toObject().value(QStringLiteral("type")).toString(), QStringLiteral("xhttp"));
+        QCOMPARE(outbound.value(QStringLiteral("transport")).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("packet-up"));
+        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
+    }
+
     void buildsHysteria2() {
         Instance instance;instance.name=QStringLiteral("HY2");
         Server server;server.protocol=QStringLiteral("hysteria2");server.address=QStringLiteral("hy.example.org");server.port=443;
