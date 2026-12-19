@@ -137,6 +137,15 @@ private slots:
         QVERIFY(result.error.contains(QStringLiteral("cycle")));
     }
 
+    void rejectsPreferenceStrategiesForXrayWithoutChangingSingBoxPolicy()
+    {
+        const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
+            R"({"strategy":"prefer_ipv4","servers":["1.1.1.1"]})"));
+        QVERIFY(result.ok);
+        QVERIFY(result.xrayError.contains(QStringLiteral("preference")));
+        QCOMPARE(result.singBox.value(QStringLiteral("strategy")).toString(), QStringLiteral("prefer_ipv4"));
+    }
+
     void rejectsUnsupportedCoreSpecificSemanticsInsteadOfDroppingThem()
     {
         auto result = DnsPolicy::build(QStringLiteral(
