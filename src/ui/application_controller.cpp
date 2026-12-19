@@ -445,6 +445,17 @@ QStringList ApplicationController::supportedServerProtocolsFromUi() const
                 protocols.append(protocol);
         }
     }
+
+    // Server-editor options must reflect the selected sing-box runtime. Do
+    // not leak fork-only protocol entries into installations using upstream
+    // sing-box.
+    const bool useSingBoxLx = settings_ &&
+        settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
+    const auto singBoxRuntime = CoreCapabilityRegistry::forSingBoxRuntime(useSingBoxLx);
+    for (const auto& protocol : singBoxRuntime.protocols) {
+        if (!protocols.contains(protocol))
+            protocols.append(protocol);
+    }
     return protocols;
 }
 
