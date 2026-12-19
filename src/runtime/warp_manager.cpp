@@ -80,6 +80,19 @@ bool validateP256PublicKey(const QByteArray& der)
         EC_GROUP_get_curve_name(EC_KEY_get0_group(key.get())) == NID_X9_62_prime256v1;
 }
 
+bool validIpPrefix(const QString& value, QAbstractSocket::NetworkLayerProtocol expected)
+{
+    const QStringList parts = value.trimmed().split(QLatin1Char('/'));
+    if (parts.isEmpty() || parts.size() > 2 || parts.first().isEmpty()) return false;
+    QHostAddress address;
+    if (!address.setAddress(parts.first()) || address.protocol() != expected) return false;
+    if (parts.size() == 1) return true;
+    bool ok = false;
+    const int prefix = parts.at(1).toInt(&ok);
+    const int maximum = expected == QAbstractSocket::IPv4Protocol ? 32 : 128;
+    return ok && prefix >= 0 && prefix <= maximum;
+}
+
 } // namespace
 
 WarpManager::WarpManager(QObject* parent)
@@ -307,8 +320,13 @@ bool WarpManager::buildAccount(const QJsonObject& response, const QString& token
     endpointAddress.clear();
     const bool validEndpointV6 = !endpointV6.isEmpty() && endpointAddress.setAddress(endpointV6) &&
         endpointAddress.protocol() == QAbstractSocket::IPv6Protocol;
-    if ((!validEndpointV4 && !validEndpointV6) || (addressV4.isEmpty() && addressV6.isEmpty())) {
-        if (error) *error = QStringLiteral("Cloudflare did not assign a MASQUE endpoint and tunnel address.");
+    const bool validAddressV4 = addressV4.isEmpty() ||
+        validIpPrefix(addressV4, QAbstractSocket::IPv4Protocol);
+    const bool validAddressV6 = addressV6.isEmpty() ||
+        validIpPrefix(addressV6, QAbstractSocket::IPv6Protocol);
+    if ((!validEndpointV4 && !validEndpointV6) || (addressV4.isEmpty() && addressV6.isEmpty()) ||
+        !validAddressV4 || !validAddressV6) {
+        if (error) *error = QStringLiteral("Cloudflare did not assign valid IPv4/IPv6 MASQUE endpoint and tunnel prefixes.");
         return false;
     }
     QJsonObject accountInfo = response.value(QStringLiteral("account")).toObject();
