@@ -111,6 +111,7 @@ qt_add_executable(coredeck
     ui/application_controller_profiles.cpp
     ui/application_controller_models.cpp
     ui/application_controller_cores.cpp
+    ui/application_controller_warp.cpp
     ui/application_controller_logs.cpp
     ui/application_controller_settings.cpp
     ui/application_controller_traffic.cpp
