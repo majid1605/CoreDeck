@@ -95,6 +95,21 @@ private slots:
                     .contains(QStringLiteral("ip_cidr")));
     }
 
+    void preservesLegacyXrayHostsGeositeAndAsIsStrategy()
+    {
+        const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
+            R"({"queryStrategy":"AsIs","hosts":{"example.test":"192.0.2.10"},"servers":[{"address":"1.1.1.1","port":53,"domains":["geosite:cn"]}]})"));
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.singBoxError.contains(QStringLiteral("geosite")));
+        QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("AsIs"));
+        QCOMPARE(result.xray.value(QStringLiteral("hosts")).toObject()
+                     .value(QStringLiteral("example.test")).toString(), QStringLiteral("192.0.2.10"));
+        const QJsonArray servers = result.xray.value(QStringLiteral("servers")).toArray();
+        QCOMPARE(servers.first().toObject().value(QStringLiteral("domains")).toArray().first().toString(),
+                 QStringLiteral("geosite:cn"));
+        QVERIFY(!result.singBox.contains(QStringLiteral("strategy")));
+    }
+
     void requiresBootstrapResolverForHostnameEndpointsAndDetectsCycles()
     {
         auto result = DnsPolicy::build(QStringLiteral(
