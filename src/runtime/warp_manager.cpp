@@ -577,10 +577,13 @@ bool WarpManager::loadAccount(QString* error)
     }
     QFile encrypted(accountFilePath());
     if (!encrypted.exists()) return true;
-    const QString plain = decryptAccount(error);
+    QString plain = decryptAccount(error);
     if (plain.isEmpty()) return false;
+    QByteArray encodedPlain = plain.toUtf8();
+    OPENSSL_cleanse(plain.data(), static_cast<size_t>(plain.size()) * sizeof(QChar));
     QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(plain.toUtf8(), &parseError);
+    const QJsonDocument document = QJsonDocument::fromJson(encodedPlain, &parseError);
+    if (!encodedPlain.isEmpty()) OPENSSL_cleanse(encodedPlain.data(), static_cast<size_t>(encodedPlain.size()));
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
         if (error) *error = QStringLiteral("The encrypted WARP account file contains invalid JSON.");
         return false;
@@ -605,7 +608,9 @@ bool WarpManager::loadAccount(QString* error)
 bool WarpManager::saveAccount(QString* error)
 {
     if (account_.isEmpty()) return false;
-    return encryptAccount(QJsonDocument(account_).toJson(QJsonDocument::Compact), error);
+    QByteArray plaintext = QJsonDocument(account_).toJson(QJsonDocument::Compact);
+    ByteArrayWiper wipePlaintext{plaintext};
+    return encryptAccount(plaintext, error);
 }
 
 bool WarpManager::removeLocalAccount(QString* error)
