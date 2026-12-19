@@ -222,6 +222,7 @@ public:
     void addServer(const QString& profileId, const QString& protocol = "vless");
     void removeServer(const QString& profileId, const QString& serverId);
     Q_INVOKABLE void importServers(const QString& profileId, const QString& shareLinks);
+    Q_INVOKABLE int importWireGuardConfigFromUi(const QString& profileId, const QString& content, const QString& awgVersion, const QString& sourceName);
     Q_INVOKABLE void importXrayConfig(const QString& profileId, const QString& jsonText);
     Q_INVOKABLE void importXrayConfigFromFile(const QString& profileId, const QUrl& fileUrl);
     void pinServer(const QString& profileId, const QString& serverId, bool pinned);
