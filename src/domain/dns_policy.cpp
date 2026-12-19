@@ -39,6 +39,7 @@ QString normalizedStrategy(const QString& value)
     const QString strategy = value.trimmed().toLower();
     if (strategy.isEmpty() || strategy == QStringLiteral("auto") ||
         strategy == QStringLiteral("prefer_ipv4")) return QStringLiteral("prefer_ipv4");
+    if (strategy == QStringLiteral("as_is")) return strategy;
     if (strategy == QStringLiteral("prefer_ipv6")) return strategy;
     if (strategy == QStringLiteral("ipv4_only")) return strategy;
     if (strategy == QStringLiteral("ipv6_only")) return strategy;
@@ -49,6 +50,10 @@ bool validDomain(const QString& value)
 {
     if (value.isEmpty() || value.size() > 253 || value.contains(QRegularExpression(QStringLiteral("\\s"))))
         return false;
+    if (value.startsWith(QStringLiteral("geosite:"))) {
+        static const QRegularExpression geoSitePattern(QStringLiteral("^geosite:[A-Za-z0-9_-]{1,64}$"));
+        return geoSitePattern.match(value).hasMatch();
+    }
     const QString candidate = value.startsWith(QStringLiteral("full:")) ? value.mid(5)
         : value.startsWith(QStringLiteral("domain:")) ? value.mid(7)
         : value.startsWith(QStringLiteral("keyword:")) ? value.mid(8)
@@ -217,8 +222,8 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         const QString legacyStrategy = root.value(QStringLiteral("queryStrategy")).toString();
         strategyInput = legacyStrategy == QStringLiteral("UseIPv4") ? QStringLiteral("prefer_ipv4")
             : legacyStrategy == QStringLiteral("UseIPv6") ? QStringLiteral("prefer_ipv6")
-            : legacyStrategy == QStringLiteral("UseIP") ? QStringLiteral("prefer_ipv4")
-            : legacyStrategy == QStringLiteral("AsIs") ? QStringLiteral("prefer_ipv4") : QString();
+            : (legacyStrategy == QStringLiteral("UseIP") || legacyStrategy == QStringLiteral("AsIs"))
+                ? QStringLiteral("as_is") : QString();
     }
     const QString strategy = normalizedStrategy(strategyInput);
     if (strategy.isEmpty()) {
@@ -260,6 +265,8 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
                 server.port = static_cast<quint16>(port);
             }
             server.skipFallback = object.value(QStringLiteral("skipFallback")).toBool(false);
+            if (server.skipFallback)
+                result.singBoxError = QStringLiteral("Xray's per-server skipFallback option has no equivalent in the portable sing-box DNS policy.");
             server.detour = object.value(QStringLiteral("detour")).toString(QStringLiteral("direct")).trimmed().toLower();
             if (server.detour != QStringLiteral("direct") && server.detour != QStringLiteral("proxy")) {
                 result.error = QStringLiteral("DNS server detour must be direct or proxy.");
@@ -365,7 +372,9 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     for (const Server& server : servers) {
         QStringList exact, suffix, keyword, regex;
         for (const QString& domain : server.domains) {
-            if (domain.startsWith(QStringLiteral("full:"))) exact.append(domain.mid(5));
+            if (domain.startsWith(QStringLiteral("geosite:"))) {
+                result.singBoxError = QStringLiteral("Xray geosite DNS selectors require a matching sing-box rule-set and cannot be translated implicitly.");
+            } else if (domain.startsWith(QStringLiteral("full:"))) exact.append(domain.mid(5));
             else if (domain.startsWith(QStringLiteral("domain:"))) suffix.append(domain.mid(7));
             else if (domain.startsWith(QStringLiteral("keyword:"))) keyword.append(domain.mid(8));
             else if (domain.startsWith(QStringLiteral("regexp:"))) regex.append(domain.mid(7));
@@ -377,6 +386,10 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         appendSingRule(regex, QStringLiteral("domain_regex"), server.tag);
     }
     for (const Rule& rule : rules) {
+        for (const QString& domain : rule.domain) {
+            if (domain.startsWith(QStringLiteral("geosite:")))
+                result.singBoxError = QStringLiteral("Xray geosite DNS selectors require a matching sing-box rule-set and cannot be translated implicitly.");
+        }
         appendSingRule(rule.domain, QStringLiteral("domain"), rule.server);
         appendSingRule(rule.domainSuffix, QStringLiteral("domain_suffix"), rule.server);
         appendSingRule(rule.domainKeyword, QStringLiteral("domain_keyword"), rule.server);
@@ -419,9 +432,9 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         }
     }
 
-    const QString xrayStrategy = strategy == QStringLiteral("prefer_ipv4") ? QStringLiteral("UseIPv4")
-        : strategy == QStringLiteral("prefer_ipv6") ? QStringLiteral("UseIPv6")
-        : strategy == QStringLiteral("ipv4_only") ? QStringLiteral("UseIPv4")
+    const QString xrayStrategy = strategy == QStringLiteral("as_is") ? QStringLiteral("AsIs")
+        : (strategy == QStringLiteral("prefer_ipv4") || strategy == QStringLiteral("ipv4_only"))
+            ? QStringLiteral("UseIPv4")
         : QStringLiteral("UseIPv6");
     QJsonObject xrayDns;
     if (result.xrayError.isEmpty()) {
@@ -439,10 +452,12 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
 
     QJsonObject singDns{{QStringLiteral("servers"), singServers},
                         {QStringLiteral("final"), finalTag},
-                        {QStringLiteral("strategy"), strategy},
+                        {QStringLiteral("strategy"), strategy == QStringLiteral("as_is") ? QString() : strategy},
                         {QStringLiteral("rules"), singRules},
                         {QStringLiteral("disable_cache"), root.value(QStringLiteral("disableCache")).toBool(false)},
                         {QStringLiteral("independent_cache"), root.value(QStringLiteral("independentCache")).toBool(false)}};
+    if (strategy != QStringLiteral("as_is"))
+        singDns.insert(QStringLiteral("strategy"), strategy);
 
     result.ok = true;
     result.singBox = singDns;
