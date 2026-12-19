@@ -229,6 +229,14 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         result.error = QStringLiteral("DNS final must be a server tag string.");
         return result;
     }
+    if (root.contains(QStringLiteral("queryStrategy")) && !root.value(QStringLiteral("queryStrategy")).isString()) {
+        result.error = QStringLiteral("Legacy Xray queryStrategy must be a string.");
+        return result;
+    }
+    if (root.contains(QStringLiteral("tag")) && !root.value(QStringLiteral("tag")).isString()) {
+        result.error = QStringLiteral("Legacy Xray DNS module tag must be a string.");
+        return result;
+    }
     for (const QString& key : {QStringLiteral("disableCache"), QStringLiteral("independentCache")}) {
         if (root.contains(key) && !root.value(key).isBool()) {
             result.error = QStringLiteral("DNS '%1' must be a boolean.").arg(key);
