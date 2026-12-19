@@ -25,6 +25,7 @@ private slots:
     void managesCustomCorePathsWithoutAliasingExecutables();
     void restoresValidatedDatabaseSnapshotAndReopensRepositories();
     void rejectsServerAssignmentsOutsideTheSelectedProfile();
+    void validatesInstanceRoutesAndDependencyGraphBeforePersistence();
     void fetchesConcurrentRequestsThroughTheirOwnSocks5Instances();
     void rejectsOutboundWithNonSelectableDialerDependency();
     void importsXrayConfigWithChainDependencies();
