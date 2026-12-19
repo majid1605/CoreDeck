@@ -22,6 +22,7 @@ struct Server {
     QString detour;
     QStringList domains;
     bool insecure{false};
+    bool skipFallback{false};
 };
 
 struct Rule {
@@ -211,11 +212,25 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     }
 
     const QJsonObject root = document.object();
-    const QString strategy = normalizedStrategy(root.value(QStringLiteral("strategy")).toString());
+    QString strategyInput = root.value(QStringLiteral("strategy")).toString();
+    if (strategyInput.isEmpty()) {
+        const QString legacyStrategy = root.value(QStringLiteral("queryStrategy")).toString();
+        strategyInput = legacyStrategy == QStringLiteral("UseIPv4") ? QStringLiteral("prefer_ipv4")
+            : legacyStrategy == QStringLiteral("UseIPv6") ? QStringLiteral("prefer_ipv6")
+            : legacyStrategy == QStringLiteral("UseIP") ? QStringLiteral("prefer_ipv4")
+            : legacyStrategy == QStringLiteral("AsIs") ? QStringLiteral("prefer_ipv4") : QString();
+    }
+    const QString strategy = normalizedStrategy(strategyInput);
     if (strategy.isEmpty()) {
         result.error = QStringLiteral("DNS strategy must be auto, prefer_ipv4, prefer_ipv6, ipv4_only, or ipv6_only.");
         return result;
     }
+    if (root.contains(QStringLiteral("hosts")) && !root.value(QStringLiteral("hosts")).isObject()) {
+        result.error = QStringLiteral("Legacy Xray DNS hosts must be a JSON object.");
+        return result;
+    }
+    if (root.value(QStringLiteral("hosts")).isObject() && !root.value(QStringLiteral("hosts")).toObject().isEmpty())
+        result.singBoxError = QStringLiteral("Static Xray DNS hosts overrides are not yet portable to sing-box; select Xray or remove the hosts map.");
     const QJsonValue serverValue = root.value(QStringLiteral("servers"));
     if (!serverValue.isArray() || serverValue.toArray().isEmpty() || serverValue.toArray().size() > 8) {
         result.error = QStringLiteral("DNS policy requires between 1 and 8 servers.");
@@ -236,6 +251,15 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
             if (server.tag.isEmpty()) server.tag = QStringLiteral("dns-%1").arg(index + 1);
             if (!parseAddress(object.value(QStringLiteral("address")).toString(), &server, &result.error))
                 return result;
+            if (object.contains(QStringLiteral("port"))) {
+                const int port = object.value(QStringLiteral("port")).toInt(-1);
+                if (port < 1 || port > 65535) {
+                    result.error = QStringLiteral("DNS server object port must be between 1 and 65535.");
+                    return result;
+                }
+                server.port = static_cast<quint16>(port);
+            }
+            server.skipFallback = object.value(QStringLiteral("skipFallback")).toBool(false);
             server.detour = object.value(QStringLiteral("detour")).toString(QStringLiteral("direct")).trimmed().toLower();
             if (server.detour != QStringLiteral("direct") && server.detour != QStringLiteral("proxy")) {
                 result.error = QStringLiteral("DNS server detour must be direct or proxy.");
@@ -403,6 +427,12 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     if (result.xrayError.isEmpty()) {
         xrayDns = QJsonObject{{QStringLiteral("servers"), xrayServers},
                               {QStringLiteral("queryStrategy"), xrayStrategy}};
+        if (root.value(QStringLiteral("hosts")).isObject())
+            xrayDns.insert(QStringLiteral("hosts"), root.value(QStringLiteral("hosts")).toObject());
+        for (const QString& key : {QStringLiteral("disableFallback"), QStringLiteral("disableFallbackIfMatch"),
+                                   QStringLiteral("clientIp")}) {
+            if (root.contains(key)) xrayDns.insert(key, root.value(key));
+        }
     }
     if (result.xrayError.isEmpty() && root.value(QStringLiteral("disableCache")).toBool(false))
         xrayDns.insert(QStringLiteral("disableCache"), true);
