@@ -1,0 +1,347 @@
+#include "domain/dns_policy.h"
+
+#include <QHostAddress>
+#include <QJsonDocument>
+#include <QJsonParseError>
+#include <QRegularExpression>
+#include <QUrl>
+
+#include <algorithm>
+
+namespace coredeck {
+namespace {
+
+struct Server {
+    QString tag;
+    QString type;
+    QString host;
+    quint16 port{0};
+    QString path;
+    QString detour;
+    QStringList domains;
+    bool insecure{false};
+};
+
+struct Rule {
+    QStringList domain;
+    QStringList domainSuffix;
+    QStringList domainKeyword;
+    QStringList domainRegex;
+    QStringList ipCidr;
+    QString server;
+};
+
+QString normalizedStrategy(const QString& value)
+{
+    const QString strategy = value.trimmed().toLower();
+    if (strategy.isEmpty() || strategy == QStringLiteral("auto") ||
+        strategy == QStringLiteral("prefer_ipv4")) return QStringLiteral("prefer_ipv4");
+    if (strategy == QStringLiteral("prefer_ipv6")) return strategy;
+    if (strategy == QStringLiteral("ipv4_only")) return strategy;
+    if (strategy == QStringLiteral("ipv6_only")) return strategy;
+    return {};
+}
+
+bool validDomain(const QString& value)
+{
+    if (value.isEmpty() || value.size() > 253 || value.contains(QRegularExpression(QStringLiteral("\\s"))))
+        return false;
+    const QString candidate = value.startsWith(QStringLiteral("full:")) ? value.mid(5)
+        : value.startsWith(QStringLiteral("domain:")) ? value.mid(7)
+        : value.startsWith(QStringLiteral("keyword:")) ? value.mid(8)
+        : value.startsWith(QStringLiteral("regexp:")) ? value.mid(7) : value;
+    if (candidate.isEmpty()) return false;
+    if (value.startsWith(QStringLiteral("regexp:"))) {
+        QRegularExpression expression(candidate);
+        return expression.isValid();
+    }
+    if (candidate.startsWith(QLatin1Char('.')) || candidate.endsWith(QLatin1Char('.'))) return false;
+    static const QRegularExpression domainPattern(
+        QStringLiteral("^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*$"));
+    QHostAddress ip;
+    return domainPattern.match(candidate).hasMatch() || ip.setAddress(candidate);
+}
+
+bool validCidr(const QString& value)
+{
+    const QStringList parts = value.split(QLatin1Char('/'));
+    if (parts.isEmpty() || parts.size() > 2) return false;
+    QHostAddress address;
+    if (!address.setAddress(parts.first())) return false;
+    if (parts.size() == 1) return true;
+    bool ok = false;
+    const int prefix = parts.at(1).toInt(&ok);
+    const int maximum = address.protocol() == QAbstractSocket::IPv4Protocol ? 32 : 128;
+    return ok && prefix >= 0 && prefix <= maximum;
+}
+
+bool parseAddress(const QString& input, Server* server, QString* error)
+{
+    const QString value = input.trimmed();
+    if (value.compare(QStringLiteral("local"), Qt::CaseInsensitive) == 0) {
+        server->type = QStringLiteral("local");
+        return true;
+    }
+
+    QUrl url(value);
+    if (!url.isValid() || url.host().isEmpty()) {
+        // Bare IP/hostname remains the legacy UDP form.
+        if (value.contains(QStringLiteral("://"))) {
+            if (error) *error = QStringLiteral("Invalid DNS server URL: %1").arg(value);
+            return false;
+        }
+        server->type = QStringLiteral("udp");
+        server->host = value;
+        server->port = 53;
+    } else {
+        const QString scheme = url.scheme().toLower();
+        if (scheme == QStringLiteral("udp") || scheme == QStringLiteral("tcp") ||
+            scheme == QStringLiteral("tls") || scheme == QStringLiteral("https")) {
+            server->type = scheme;
+        } else {
+            if (error) *error = QStringLiteral("Unsupported DNS transport '%1'; use udp, tcp, tls, https, or local.").arg(scheme);
+            return false;
+        }
+        server->host = url.host();
+        server->port = static_cast<quint16>(url.port(
+            scheme == QStringLiteral("tls") ? 853 :
+            scheme == QStringLiteral("https") ? 443 : 53));
+        server->path = url.path();
+        if (server->type == QStringLiteral("https") && server->path.isEmpty())
+            server->path = QStringLiteral("/dns-query");
+        if (server->type != QStringLiteral("https") && !url.path().isEmpty() && url.path() != QStringLiteral("/")) {
+            if (error) *error = QStringLiteral("DNS server paths are supported only for HTTPS DNS.");
+            return false;
+        }
+    }
+
+    QHostAddress address;
+    const bool isIp = address.setAddress(server->host);
+    static const QRegularExpression hostnamePattern(
+        QStringLiteral("^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$"));
+    if (!isIp && !hostnamePattern.match(server->host).hasMatch()) {
+        if (error) *error = QStringLiteral("DNS server host is not a valid IP address or hostname: %1").arg(server->host);
+        return false;
+    }
+    if (server->port == 0) {
+        if (error) *error = QStringLiteral("DNS server port must be between 1 and 65535.");
+        return false;
+    }
+    return true;
+}
+
+bool readStringArray(const QJsonValue& value, QStringList* output, const QString& field,
+                     bool domainValues, QString* error)
+{
+    if (!value.isUndefined() && !value.isArray()) {
+        if (error) *error = QStringLiteral("DNS '%1' must be an array of strings.").arg(field);
+        return false;
+    }
+    if (value.toArray().size() > 128) {
+        if (error) *error = QStringLiteral("DNS '%1' exceeds the 128-entry limit.").arg(field);
+        return false;
+    }
+    for (const QJsonValue& item : value.toArray()) {
+        if (!item.isString()) {
+            if (error) *error = QStringLiteral("DNS '%1' contains a non-string value.").arg(field);
+            return false;
+        }
+        const QString entry = item.toString().trimmed();
+        if (entry.isEmpty() || (domainValues ? !validDomain(entry) : !validCidr(entry))) {
+            if (error) *error = QStringLiteral("DNS '%1' contains an invalid entry: %2").arg(field, entry);
+            return false;
+        }
+        output->append(entry);
+    }
+    return true;
+}
+
+bool parseRule(const QJsonValue& value, const QSet<QString>& tags, Rule* rule, QString* error)
+{
+    if (!value.isObject()) {
+        if (error) *error = QStringLiteral("Every DNS rule must be an object.");
+        return false;
+    }
+    const QJsonObject object = value.toObject();
+    if (!readStringArray(object.value(QStringLiteral("domain")), &rule->domain, QStringLiteral("domain"), true, error) ||
+        !readStringArray(object.value(QStringLiteral("domainSuffix")), &rule->domainSuffix, QStringLiteral("domainSuffix"), true, error) ||
+        !readStringArray(object.value(QStringLiteral("domainKeyword")), &rule->domainKeyword, QStringLiteral("domainKeyword"), true, error) ||
+        !readStringArray(object.value(QStringLiteral("domainRegex")), &rule->domainRegex, QStringLiteral("domainRegex"), true, error) ||
+        !readStringArray(object.value(QStringLiteral("ipCidr")), &rule->ipCidr, QStringLiteral("ipCidr"), false, error))
+        return false;
+    rule->server = object.value(QStringLiteral("server")).toString().trimmed();
+    if (rule->domain.isEmpty() && rule->domainSuffix.isEmpty() && rule->domainKeyword.isEmpty() &&
+        rule->domainRegex.isEmpty() && rule->ipCidr.isEmpty()) {
+        if (error) *error = QStringLiteral("A DNS rule must contain at least one domain or IP matcher.");
+        return false;
+    }
+    if (!tags.contains(rule->server)) {
+        if (error) *error = QStringLiteral("DNS rule references an unknown server tag: %1").arg(rule->server);
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+DnsPolicyResult DnsPolicy::build(const QString& json)
+{
+    DnsPolicyResult result;
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(
+        json.trimmed().isEmpty() ? QByteArrayLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})") : json.toUtf8(),
+        &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        result.error = QStringLiteral("DNS policy must be a valid JSON object: %1").arg(parseError.errorString());
+        return result;
+    }
+
+    const QJsonObject root = document.object();
+    const QString strategy = normalizedStrategy(root.value(QStringLiteral("strategy")).toString());
+    if (strategy.isEmpty()) {
+        result.error = QStringLiteral("DNS strategy must be auto, prefer_ipv4, prefer_ipv6, ipv4_only, or ipv6_only.");
+        return result;
+    }
+    const QJsonValue serverValue = root.value(QStringLiteral("servers"));
+    if (!serverValue.isArray() || serverValue.toArray().isEmpty() || serverValue.toArray().size() > 8) {
+        result.error = QStringLiteral("DNS policy requires between 1 and 8 servers.");
+        return result;
+    }
+
+    QVector<Server> servers;
+    QSet<QString> tags;
+    int index = 0;
+    for (const QJsonValue& item : serverValue.toArray()) {
+        Server server;
+        if (item.isString()) {
+            server.tag = QStringLiteral("dns-%1").arg(index + 1);
+            if (!parseAddress(item.toString(), &server, &result.error)) return result;
+        } else if (item.isObject()) {
+            const QJsonObject object = item.toObject();
+            server.tag = object.value(QStringLiteral("tag")).toString().trimmed();
+            if (server.tag.isEmpty()) server.tag = QStringLiteral("dns-%1").arg(index + 1);
+            if (!parseAddress(object.value(QStringLiteral("address")).toString(), &server, &result.error))
+                return result;
+            server.detour = object.value(QStringLiteral("detour")).toString(QStringLiteral("direct")).trimmed().toLower();
+            if (server.detour != QStringLiteral("direct") && server.detour != QStringLiteral("proxy")) {
+                result.error = QStringLiteral("DNS server detour must be direct or proxy.");
+                return result;
+            }
+            server.insecure = object.value(QStringLiteral("insecure")).toBool(false);
+            if (!readStringArray(object.value(QStringLiteral("domains")), &server.domains,
+                                 QStringLiteral("server.domains"), true, &result.error))
+                return result;
+        } else {
+            result.error = QStringLiteral("DNS servers must be strings or server objects.");
+            return result;
+        }
+        static const QRegularExpression tagPattern(QStringLiteral("^[A-Za-z0-9_-]{1,48}$"));
+        if (!tagPattern.match(server.tag).hasMatch() || tags.contains(server.tag)) {
+            result.error = QStringLiteral("DNS server tags must be unique and contain only letters, digits, '_' or '-'.");
+            return result;
+        }
+        if (server.type == QStringLiteral("local") && server.detour == QStringLiteral("proxy")) {
+            result.error = QStringLiteral("The local DNS server cannot use a proxy detour.");
+            return result;
+        }
+        tags.insert(server.tag);
+        servers.append(server);
+        ++index;
+    }
+
+    QString finalTag = root.value(QStringLiteral("final")).toString().trimmed();
+    if (finalTag.isEmpty()) finalTag = servers.first().tag;
+    if (!tags.contains(finalTag)) {
+        result.error = QStringLiteral("DNS final references an unknown server tag: %1").arg(finalTag);
+        return result;
+    }
+
+    QVector<Rule> rules;
+    const QJsonValue rulesValue = root.value(QStringLiteral("rules"));
+    if (!rulesValue.isUndefined() && !rulesValue.isArray()) {
+        result.error = QStringLiteral("DNS rules must be an array.");
+        return result;
+    }
+    if (rulesValue.toArray().size() > 128) {
+        result.error = QStringLiteral("DNS policy exceeds the 128-rule limit.");
+        return result;
+    }
+    for (const QJsonValue& value : rulesValue.toArray()) {
+        Rule rule;
+        if (!parseRule(value, tags, &rule, &result.error)) return result;
+        rules.append(rule);
+    }
+
+    QJsonArray singServers;
+    QJsonArray xrayServers;
+    for (const Server& server : servers) {
+        QJsonObject singServer{{QStringLiteral("type"), server.type},
+                               {QStringLiteral("tag"), server.tag}};
+        if (!server.host.isEmpty()) singServer.insert(QStringLiteral("server"), server.host);
+        if (server.port > 0) singServer.insert(QStringLiteral("server_port"), server.port);
+        if (!server.path.isEmpty()) singServer.insert(QStringLiteral("path"), server.path);
+        if (!server.detour.isEmpty() && server.type != QStringLiteral("local"))
+            singServer.insert(QStringLiteral("detour"), server.detour);
+        if (server.type == QStringLiteral("tls") || server.type == QStringLiteral("https"))
+            singServer.insert(QStringLiteral("tls"), QJsonObject{{QStringLiteral("enabled"), true},
+                {QStringLiteral("insecure"), server.insecure}});
+        singServers.append(singServer);
+
+        QJsonObject xrayServer;
+        if (server.type == QStringLiteral("https")) {
+            xrayServer.insert(QStringLiteral("address"),
+                QStringLiteral("https://%1%2").arg(server.host, server.path));
+        } else if (server.type == QStringLiteral("udp") || server.type == QStringLiteral("tcp")) {
+            xrayServer.insert(QStringLiteral("address"), server.host);
+            xrayServer.insert(QStringLiteral("port"), server.port);
+        } else if (server.type == QStringLiteral("local")) {
+            result.error = QStringLiteral("Xray does not provide a portable local DNS server type in CoreDeck's DNS policy schema.");
+            return result;
+        } else {
+            result.error = QStringLiteral("Xray DNS policy currently supports UDP, TCP and HTTPS servers; '%1' is sing-box only.")
+                .arg(server.type);
+            return result;
+        }
+        if (!server.domains.isEmpty()) {
+            QJsonArray domains;
+            for (const QString& domain : server.domains) domains.append(domain);
+            xrayServer.insert(QStringLiteral("domains"), domains);
+        }
+        xrayServers.append(xrayServer);
+    }
+
+    QJsonArray singRules;
+    for (const Rule& rule : rules) {
+        QJsonObject object;
+        if (!rule.domain.isEmpty()) { QJsonArray a; for (const auto& v : rule.domain) a.append(v); object.insert(QStringLiteral("domain"), a); }
+        if (!rule.domainSuffix.isEmpty()) { QJsonArray a; for (const auto& v : rule.domainSuffix) a.append(v); object.insert(QStringLiteral("domain_suffix"), a); }
+        if (!rule.domainKeyword.isEmpty()) { QJsonArray a; for (const auto& v : rule.domainKeyword) a.append(v); object.insert(QStringLiteral("domain_keyword"), a); }
+        if (!rule.domainRegex.isEmpty()) { QJsonArray a; for (const auto& v : rule.domainRegex) a.append(v); object.insert(QStringLiteral("domain_regex"), a); }
+        if (!rule.ipCidr.isEmpty()) { QJsonArray a; for (const auto& v : rule.ipCidr) a.append(v); object.insert(QStringLiteral("ip_cidr"), a); }
+        object.insert(QStringLiteral("server"), rule.server);
+        singRules.append(object);
+    }
+
+    const QString xrayStrategy = strategy == QStringLiteral("prefer_ipv4") ? QStringLiteral("UseIPv4")
+        : strategy == QStringLiteral("prefer_ipv6") ? QStringLiteral("UseIPv6")
+        : strategy == QStringLiteral("ipv4_only") ? QStringLiteral("UseIPv4")
+        : QStringLiteral("UseIPv6");
+    QJsonObject xrayDns{{QStringLiteral("servers"), xrayServers},
+                        {QStringLiteral("queryStrategy"), xrayStrategy}};
+    if (root.value(QStringLiteral("disableCache")).toBool(false))
+        xrayDns.insert(QStringLiteral("disableCache"), true);
+
+    QJsonObject singDns{{QStringLiteral("servers"), singServers},
+                        {QStringLiteral("final"), finalTag},
+                        {QStringLiteral("strategy"), strategy},
+                        {QStringLiteral("rules"), singRules},
+                        {QStringLiteral("disable_cache"), root.value(QStringLiteral("disableCache")).toBool(false)},
+                        {QStringLiteral("independent_cache"), root.value(QStringLiteral("independentCache")).toBool(false)}};
+
+    result.ok = true;
+    result.singBox = singDns;
+    result.xray = xrayDns;
+    return result;
+}
+
+} // namespace coredeck
