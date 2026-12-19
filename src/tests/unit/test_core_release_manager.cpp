@@ -39,6 +39,26 @@ private slots:
         QVERIFY(CoreReleaseManager::expectedSingBoxLxArchiveName(QStringLiteral("v1.14.9-lx.56"), false, QStringLiteral("riscv64")).isEmpty());
     }
 
+    void selectsSingBoxLxStableAssetAndPublishedDigest() {
+        const auto json = metadata(QStringLiteral("v1.14.9-lx.56"),
+            QStringLiteral("sing-box-1.14.9-lx.56-linux-amd64.tar.gz"));
+        QString tag, error;
+        CoreReleaseAssetInfo asset;
+        QVERIFY2(CoreReleaseManager::selectSingBoxLxReleaseAsset(json, false, &tag, &asset, &error), qPrintable(error));
+        QCOMPARE(tag, QStringLiteral("v1.14.9-lx.56"));
+        QCOMPARE(asset.name, QStringLiteral("sing-box-1.14.9-lx.56-linux-amd64.tar.gz"));
+        QCOMPARE(asset.size, 1024);
+        QCOMPARE(asset.sha256, QByteArray("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+        const auto wrongPlatform = metadata(QStringLiteral("v1.14.9-lx.56"),
+            QStringLiteral("sing-box-1.14.9-lx.56-windows-amd64.zip"));
+        QVERIFY(!CoreReleaseManager::selectSingBoxLxReleaseAsset(wrongPlatform, false, &tag, &asset, &error));
+        const auto prerelease = metadata(QStringLiteral("v1.14.9-lx.56"),
+            QStringLiteral("sing-box-1.14.9-lx.56-linux-amd64.tar.gz"),
+            QStringLiteral("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
+            false, true);
+        QVERIFY(!CoreReleaseManager::selectSingBoxLxReleaseAsset(prerelease, false, &tag, &asset, &error));
+    }
+
     void selectsReleaseAssetAndDigest(){
         const auto json=metadata(QStringLiteral("v26.11.9"),QStringLiteral("Xray-linux-64.zip"));
         QString tag,error;CoreReleaseAssetInfo asset;
