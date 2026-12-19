@@ -1,6 +1,7 @@
 #include "application/connection_intelligence.h"
 
 #include <QtTest>
+#include <QRegularExpression>
 
 using namespace coredeck;
 
