@@ -63,6 +63,17 @@ private slots:
                  QStringLiteral("https://1.1.1.1/dns-query"));
     }
 
+    void mapsFinalResolverToXrayServerOrder()
+    {
+        const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
+            R"({"final":"secondary","servers":[{"tag":"primary","address":"1.1.1.1"},{"tag":"secondary","address":"8.8.8.8"}]})"));
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.xrayError.isEmpty());
+        const QJsonArray servers = result.xray.value(QStringLiteral("servers")).toArray();
+        QCOMPARE(servers.first().toObject().value(QStringLiteral("tag")).toString(),
+                 QStringLiteral("secondary"));
+    }
+
     void mapsFinalResolverAndCacheSemanticsPerCore()
     {
         const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
