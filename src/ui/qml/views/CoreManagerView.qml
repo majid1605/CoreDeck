@@ -67,6 +67,9 @@ ColumnLayout {
                 { name: "sing-box", type: 1, ok: view.status.singBoxInstalled, path: view.status.singBoxPath,
                   version: view.status.singBoxVersion || "Unknown",
                   releaseUrl: "https://github.com/SagerNet/sing-box/releases/latest" },
+                { name: "sing-box-lx", type: 4, ok: view.status.singBoxLxInstalled, path: view.status.singBoxLxPath,
+                  version: view.status.singBoxLxVersion || "Unknown",
+                  releaseUrl: "https://github.com/Leadaxe/sing-box-lx/releases/latest" },
                 { name: "Concord", type: 3, ok: view.status.concordInstalled, path: view.status.concordPath,
                   version: "Manual install",
                   releaseUrl: "https://github.com/concord-net/concord/releases/latest" }
@@ -86,6 +89,13 @@ ColumnLayout {
                     Layout.preferredWidth: 90
                 }
                 ActionButton { visible: modelData.type !== 3; text: "Install / Update"; variant: "primary"; onClicked: coreDeck.installCoreFromUi(modelData.type) }
+                ActionButton {
+                    visible: modelData.type === 4
+                    text: view.status.useSingBoxLx ? "Active for sing-box" : "Use as sing-box runtime"
+                    enabled: modelData.ok
+                    variant: view.status.useSingBoxLx ? "success" : "secondary"
+                    onClicked: coreDeck.setSingBoxLxEnabledFromUi(!view.status.useSingBoxLx)
+                }
                 ActionButton { text: modelData.type === 3 ? "Official releases" : "Manual download"; onClicked: Qt.openUrlExternally(modelData.releaseUrl) }
                 ActionButton { text: "Choose"; onClicked: { view.pick = modelData.type; binaryPicker.open() } }
                 ActionButton { text: "Use managed"; onClicked: coreDeck.clearCustomCorePathFromUi(modelData.type) }
