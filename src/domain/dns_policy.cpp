@@ -1,6 +1,7 @@
 #include "domain/dns_policy.h"
 
 #include <QHostAddress>
+#include <QHash>
 #include <QAbstractSocket>
 #include <QSet>
 #include <QJsonDocument>
