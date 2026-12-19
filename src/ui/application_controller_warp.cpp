@@ -73,7 +73,7 @@ void ApplicationController::registerWarpDeviceFromUi(const QString& proxyInstanc
         emit operationCompleted(false, error);
         return;
     }
-    warpManager_->registerDevice(proxyPort);
+    warpManager_->registerDevice(termsAccepted, proxyPort);
 }
 
 void ApplicationController::refreshWarpDeviceFromUi(const QString& proxyInstanceId)
