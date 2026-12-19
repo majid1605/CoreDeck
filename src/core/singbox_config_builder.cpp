@@ -1,6 +1,7 @@
 #include "core/singbox_config_builder.h"
 #include "core/singbox_adapter.h"
 #include <QJsonArray>
+#include <algorithm>
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QRegularExpression>
