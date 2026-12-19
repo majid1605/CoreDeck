@@ -286,7 +286,7 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     QJsonArray xrayServers;
     for (const Server& server : servers) {
         if (server.detour == QStringLiteral("proxy")) {
-            result.error = QStringLiteral("DNS detour through a proxy is supported by sing-box only; Xray DNS cannot guarantee the same routing semantics.");
+            result.error = QStringLiteral("DNS proxy detour is not yet part of the portable CoreDeck DNS policy contract; use direct until per-core detour routing is configured explicitly.");
             return result;
         }
         QJsonObject singServer{{QStringLiteral("type"), server.type},
@@ -327,7 +327,7 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     QJsonArray singRules;
     for (const Rule& rule : rules) {
         if (!rule.ipCidr.isEmpty()) {
-            result.error = QStringLiteral("Xray DNS server selection does not support IP-CIDR DNS rules in this policy; use routing rules for IP destinations.");
+            result.error = QStringLiteral("IP-CIDR DNS resolver selection is not part of the portable v1 policy; use the existing routing rules for IP destinations.");
             return result;
         }
         QJsonObject object;
