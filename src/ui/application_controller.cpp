@@ -1775,14 +1775,19 @@ static QString redactSensitiveLogText(QString message)
 static void appendCoreLog(const QUuid& instanceId, const QString& message, bool torService = false) {
     const QString base = torService ? StoragePaths::torServiceDirectory() : StoragePaths::instanceDirectory(instanceId);
     const QString dir = base + QStringLiteral("/logs");
-    QDir().mkpath(dir);
-    QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    if (!QDir().mkpath(dir) ||
+        !QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner))
+        return;
     QFile file(dir + QStringLiteral("/core.log"));
     if (file.size() > 2 * 1024 * 1024) file.remove();
     if (file.open(QIODevice::WriteOnly | QIODevice::Append)) {
+        if (!QFile::setPermissions(file.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+            file.close();
+            return;
+        }
         const QString safeMessage = redactSensitiveLogText(message);
-        file.write(safeMessage.endsWith('\n') ? safeMessage.toUtf8() : safeMessage.toUtf8() + '\n');
-        QFile::setPermissions(file.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        const QByteArray safeBytes = safeMessage.endsWith('\n') ? safeMessage.toUtf8() : safeMessage.toUtf8() + '\n';
+        file.write(safeBytes);
     }
 }
 
