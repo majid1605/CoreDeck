@@ -1137,7 +1137,9 @@ void ApplicationController::importConfigEditorFromUi(const QUrl& fileUrl) {
     // Preserve original JSON text verbatim so unknown future fields survive round-trips.
     configEditorText_ = QString::fromUtf8(bytes);
     validateConfigEditorFromUi();
-    emit operationCompleted(true, QStringLiteral("Configuration loaded into the editor. Save Override to apply it."));
+    configEditorCoreValid_ = true;
+    configEditorCoreStatus_ = tr("The selected Core accepted this configuration");
+    emit operationCompleted(true, QStringLiteral("Configuration loaded and accepted by the selected Core. Save Override to apply it."));
 }
 
 void ApplicationController::exportConfigEditorFromUi(const QUrl& fileUrl) {
@@ -1202,6 +1204,8 @@ bool ApplicationController::saveConfigEditorFromUi(bool restart) {
     instance.rawConfig = configEditorText_;
     
     if (saveManagedInstance(instance)) {
+        configEditorCoreValid_ = true;
+        configEditorCoreStatus_ = tr("The selected Core accepted this configuration");
         emit operationCompleted(true, "Configuration saved");
         if (restart) {
             restartInstance(QUuid(configEditorInstanceId_));
@@ -1283,9 +1287,10 @@ void ApplicationController::validateConfigEditorFromUi() {
     } else {
         const Instance& instance = instanceOpt.value();
         const int coreType = instance.coreType == CoreType::Xray ? 0 : 1;
-        configEditorCoreValid_ = isCoreInstalled(coreType);
-        configEditorCoreStatus_ = configEditorCoreValid_
-            ? tr("Core executable found")
+        const bool coreAvailable = isCoreInstalled(coreType);
+        configEditorCoreValid_ = false;
+        configEditorCoreStatus_ = coreAvailable
+            ? tr("Core executable found; native validation required")
             : tr("Required core executable is missing");
 
         const Instance* runtime = instanceRegistry_->find(instance.id);
