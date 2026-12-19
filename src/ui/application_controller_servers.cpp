@@ -17,6 +17,7 @@
 #include "core/subscription_payload_decoder.h"
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
+#include "core/wireguard_config_importer.h"
 #include "core/xray_config_importer.h"
 #include "core/tor_config_builder.h"
 #include "infrastructure/database_connection.h"
@@ -157,6 +158,60 @@ void ApplicationController::removeServer(const QString& profileId, const QString
     emitUiDataChanged();
 }
 
+
+int ApplicationController::importWireGuardConfigFromUi(const QString& profileId,
+                                                                      const QString& content,
+                                                                      const QString& awgVersion,
+                                                                      const QString& sourceName)
+{
+    const QUuid id(profileId);
+    if (id.isNull() || std::none_of(profileRepository_->profiles().cbegin(), profileRepository_->profiles().cend(),
+            [&](const Profile& profile) { return profile.id == id; })) {
+        emit operationCompleted(false, QStringLiteral("Select an existing Profile before importing a WireGuard configuration."));
+        return 0;
+    }
+
+    WireGuardConfigImportResult parsed = WireGuardConfigImporter::parse(content, sourceName, awgVersion);
+    if (!parsed.ok()) {
+        emit operationCompleted(false, QStringLiteral("WireGuard import failed: %1").arg(parsed.error));
+        return 0;
+    }
+
+    const QList<Server> existing = profileRepository_->servers(id);
+    QSet<QString> fingerprints;
+    for (const Server& server : existing) {
+        fingerprints.insert(server.protocol + QLatin1Char('|') + server.address + QLatin1Char('|') +
+            QString::number(server.port) + QLatin1Char('|') + server.settingsJson);
+    }
+
+    QList<Server> toSave;
+    int nextOrder = existing.size();
+    for (Server& server : parsed.servers) {
+        server.profileId = id;
+        server.sortOrder = nextOrder++;
+        const QString fingerprint = server.protocol + QLatin1Char('|') + server.address + QLatin1Char('|') +
+            QString::number(server.port) + QLatin1Char('|') + server.settingsJson;
+        if (fingerprints.contains(fingerprint)) continue;
+        fingerprints.insert(fingerprint);
+        toSave.append(server);
+    }
+    if (toSave.isEmpty()) {
+        emit operationCompleted(true, QStringLiteral("All WireGuard peers from this file already exist in the selected Profile."));
+        return 0;
+    }
+    if (!profileRepository_->saveServersAtomically(toSave)) {
+        emit operationCompleted(false, QStringLiteral("CoreDeck could not save the imported WireGuard peers. No partial import was kept."));
+        return 0;
+    }
+
+    QString message = QStringLiteral("Imported %1 WireGuard peer(s) into the selected Profile.")
+        .arg(toSave.size());
+    if (!parsed.warnings.isEmpty())
+        message += QStringLiteral(" Warnings: %1").arg(parsed.warnings.join(QStringLiteral(" ")));
+    emit operationCompleted(true, message);
+    emitUiDataChanged();
+    return toSave.size();
+}
 
 QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QString& instanceId)
 {
