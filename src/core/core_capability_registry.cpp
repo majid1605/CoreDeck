@@ -51,8 +51,7 @@ CoreCapability singBox(bool singBoxLx = false)
         transports.append(QStringLiteral("xhttp"));
         features.append({
             QStringLiteral("masque"), QStringLiteral("amneziawg"),
-            QStringLiteral("xhttp"), QStringLiteral("reality-hybrid-keyshare"),
-            QStringLiteral("trusttunnel")
+            QStringLiteral("xhttp"), QStringLiteral("reality-hybrid-keyshare")
         });
     }
 
