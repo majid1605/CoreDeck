@@ -1,0 +1,196 @@
+#include "runtime/warp_manager.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace coredeck;
+
+namespace {
+
+class FakeCloudflareApi final : public QObject {
+    Q_OBJECT
+public:
+    explicit FakeCloudflareApi(QObject* parent = nullptr) : QObject(parent)
+    {
+        connect(&server_, &QTcpServer::newConnection, this, [this] {
+            while (server_.hasPendingConnections()) {
+                QTcpSocket* socket = server_.nextPendingConnection();
+                connect(socket, &QTcpSocket::readyRead, this, [this, socket] {
+                    buffers_[socket] += socket->readAll();
+                    const qsizetype headerEnd = buffers_[socket].indexOf("\r\n\r\n");
+                    if (headerEnd < 0) return;
+                    const QByteArray header = buffers_[socket].left(headerEnd);
+                    const QRegularExpression lengthPattern(QStringLiteral("(?im)^Content-Length:\\s*(\\d+)"));
+                    const auto match = lengthPattern.match(QString::fromLatin1(header));
+                    const qsizetype bodyLength = match.hasMatch() ? match.captured(1).toLongLong() : 0;
+                    if (buffers_[socket].size() < headerEnd + 4 + bodyLength) return;
+                    const QByteArray requestBody = buffers_[socket].mid(headerEnd + 4, bodyLength);
+                    const QList<QByteArray> firstLine = header.split('\n').value(0).trimmed().split(' ');
+                    const QByteArray method = firstLine.value(0);
+                    const QByteArray path = firstLine.value(1);
+                    requests_.append({method, path, requestBody, header});
+                    respond(socket, method, path);
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+    }
+
+    bool start()
+    {
+        return server_.listen(QHostAddress::LocalHost, 0);
+    }
+    quint16 port() const { return server_.serverPort(); }
+    int requestCount() const { return requests_.size(); }
+    QByteArray requestBody(int index) const { return requests_.at(index).body; }
+    QByteArray requestHeader(int index) const { return requests_.at(index).header; }
+    QByteArray requestMethod(int index) const { return requests_.at(index).method; }
+    QByteArray requestPath(int index) const { return requests_.at(index).path; }
+
+private:
+    struct Request { QByteArray method; QByteArray path; QByteArray body; QByteArray header; };
+
+    void respond(QTcpSocket* socket, const QByteArray& method, const QByteArray& path)
+    {
+        int status = 200;
+        QByteArray body;
+        if (method == "POST" && path.endsWith("/reg")) {
+            body = R"({"id":"device-1","token":"token-1"})";
+        } else if (method == "PATCH" && path.endsWith("/reg/device-1")) {
+            body = R"({"id":"device-1","config":{"peers":[{"public_key":"-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==\n-----END PUBLIC KEY-----","endpoint":{"v4":"162.159.198.2:443","v6":"[2606:4700:103::2]:443"}}],"interface":{"addresses":{"v4":"172.16.0.2/32","v6":"2606:4700:110::2/128"}}},"account":{"id":"account-1","account_type":"free","license":"","premium_data":0}})";
+        } else if (method == "GET" && path.endsWith("/reg/device-1/account")) {
+            body = R"({"id":"account-1","account_type":"unlimited","license":"AAAA-BBBB-CCCC","premium_data":987654})";
+        } else if (method == "PUT" && path.endsWith("/reg/device-1/account")) {
+            body = R"({"success":true})";
+        } else if (method == "DELETE" && path.endsWith("/reg/device-1")) {
+            status = 204;
+        } else {
+            status = 404;
+            body = R"({"errors":[{"message":"unknown test endpoint"}]})";
+        }
+        const QByteArray reason = status == 204 ? "No Content" : (status == 200 ? "OK" : "Not Found");
+        QByteArray response = "HTTP/1.1 " + QByteArray::number(status) + " " + reason + "\r\n";
+        response += "Content-Type: application/json\r\n";
+        response += "Content-Length: " + QByteArray::number(body.size()) + "\r\n";
+        response += "Connection: close\r\n\r\n";
+        response += body;
+        socket->write(response);
+        socket->flush();
+        socket->disconnectFromHost();
+    }
+
+    QTcpServer server_;
+    QHash<QTcpSocket*, QByteArray> buffers_;
+    QList<Request> requests_;
+};
+
+} // namespace
+
+class WarpManagerTests final : public QObject {
+    Q_OBJECT
+
+private slots:
+    void registrationEnrollsP256AndPersistsOnlyEncryptedSecrets()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        FakeCloudflareApi api;
+        QVERIFY(api.start());
+        const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
+        WarpManager manager(directory.path(), baseUrl);
+        QSignalSpy finished(&manager, &WarpManager::operationFinished);
+
+        manager.registerDevice();
+        QTRY_COMPARE(finished.count(), 1);
+        QVERIFY2(finished.takeFirst().at(0).toBool(), qPrintable(manager.lastError()));
+        QVERIFY(manager.isRegistered());
+        const QVariantMap status = manager.status();
+        QCOMPARE(status.value(QStringLiteral("deviceId")).toString(), QStringLiteral("device-1"));
+        QCOMPARE(status.value(QStringLiteral("endpointV4")).toString(), QStringLiteral("162.159.198.2"));
+        QCOMPARE(status.value(QStringLiteral("endpointV6")).toString(), QStringLiteral("2606:4700:103::2"));
+        QCOMPARE(status.value(QStringLiteral("addressV4")).toString(), QStringLiteral("172.16.0.2/32"));
+        QCOMPARE(status.value(QStringLiteral("addressV6")).toString(), QStringLiteral("2606:4700:110::2/128"));
+        QVERIFY(!manager.accountSettings().value(QStringLiteral("privateKey")).toString().isEmpty());
+        QVERIFY(!manager.accountSettings().value(QStringLiteral("publicKey")).toString().isEmpty());
+
+        QCOMPARE(api.requestCount(), 2);
+        QCOMPARE(api.requestMethod(0), QByteArrayLiteral("POST"));
+        QCOMPARE(api.requestMethod(1), QByteArrayLiteral("PATCH"));
+        QVERIFY(api.requestHeader(0).contains("User-Agent: WARP for Android"));
+        QVERIFY(api.requestHeader(0).contains("CF-Client-Version: a-6.35-4471"));
+        const QJsonObject enroll = QJsonDocument::fromJson(api.requestBody(1)).object();
+        QCOMPARE(enroll.value(QStringLiteral("key_type")).toString(), QStringLiteral("secp256r1"));
+        QCOMPARE(enroll.value(QStringLiteral("tunnel_type")).toString(), QStringLiteral("masque"));
+
+        const QString secrets = QDir(directory.path()).filePath(QStringLiteral("secrets"));
+        const QString encryptedPath = QDir(secrets).filePath(QStringLiteral("warp-account.enc"));
+        const QString keyPath = QDir(secrets).filePath(QStringLiteral("warp-account.key"));
+        QVERIFY(QFileInfo::exists(encryptedPath));
+        QVERIFY(QFileInfo::exists(keyPath));
+        QFile encrypted(encryptedPath);
+        QVERIFY(encrypted.open(QIODevice::ReadOnly));
+        const QByteArray ciphertext = encrypted.readAll();
+        QVERIFY(ciphertext.startsWith("CDW1"));
+        QVERIFY(!ciphertext.contains("token-1"));
+        QVERIFY(!ciphertext.contains("privateKey"));
+        QVERIFY(!ciphertext.contains("device-1"));
+#ifndef Q_OS_WIN
+        const auto permissions = QFile::permissions(encryptedPath);
+        QVERIFY(!(permissions & QFileDevice::ReadGroup));
+        QVERIFY(!(permissions & QFileDevice::ReadOther));
+        const auto directoryPermissions = QFile::permissions(secrets);
+        QVERIFY(!(directoryPermissions & QFileDevice::ExeOther));
+#endif
+
+        WarpManager reloaded(directory.path(), baseUrl);
+        QVERIFY(reloaded.isRegistered());
+        QCOMPARE(reloaded.status().value(QStringLiteral("deviceId")).toString(), QStringLiteral("device-1"));
+        QCOMPARE(reloaded.accountSettings().value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
+    }
+
+    void refreshesLicenseAndRemovesDevice()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        FakeCloudflareApi api;
+        QVERIFY(api.start());
+        const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
+        WarpManager manager(directory.path(), baseUrl);
+        QSignalSpy finished(&manager, &WarpManager::operationFinished);
+
+        manager.registerDevice();
+        QTRY_COMPARE(finished.count(), 1);
+        QVERIFY(finished.takeFirst().at(0).at(0).toBool());
+
+        manager.setLicense(QStringLiteral("AAAA-BBBB-CCCC"));
+        QTRY_COMPARE(finished.count(), 1);
+        QVERIFY(finished.takeFirst().at(0).at(0).toBool());
+        QCOMPARE(manager.status().value(QStringLiteral("accountType")).toString(), QStringLiteral("unlimited"));
+        QCOMPARE(manager.status().value(QStringLiteral("premiumData")).toLongLong(), qint64(987654));
+        QCOMPARE(api.requestMethod(2), QByteArrayLiteral("PUT"));
+        const QJsonObject licenseBody = QJsonDocument::fromJson(api.requestBody(2)).object();
+        QCOMPARE(licenseBody.value(QStringLiteral("license")).toString(), QStringLiteral("AAAA-BBBB-CCCC"));
+        QCOMPARE(api.requestMethod(3), QByteArrayLiteral("GET"));
+
+        manager.removeDevice();
+        QTRY_COMPARE(finished.count(), 1);
+        QVERIFY(finished.takeFirst().at(0).toBool());
+        QVERIFY(!manager.isRegistered());
+        QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.enc"))));
+        QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.key"))));
+        QCOMPARE(api.requestMethod(4), QByteArrayLiteral("DELETE"));
+    }
+};
+
+QTEST_GUILESS_MAIN(WarpManagerTests)
+#include "test_warp_manager.moc"
