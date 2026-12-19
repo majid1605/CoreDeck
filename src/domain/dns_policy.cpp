@@ -609,6 +609,22 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
                                    QStringLiteral("clientIp")}) {
             if (root.contains(key)) xrayDns.insert(key, root.value(key));
         }
+        static const QSet<QString> compiledRootFields{
+            QStringLiteral("servers"), QStringLiteral("strategy"), QStringLiteral("queryStrategy"),
+            QStringLiteral("final"), QStringLiteral("rules"), QStringLiteral("disableCache"),
+            QStringLiteral("independentCache")
+        };
+        for (auto it = root.begin(); it != root.end(); ++it) {
+            if (compiledRootFields.contains(it.key())) continue;
+            xrayDns.insert(it.key(), it.value());
+            if (it.key() != QStringLiteral("hosts") && it.key() != QStringLiteral("tag") &&
+                it.key() != QStringLiteral("disableFallback") &&
+                it.key() != QStringLiteral("disableFallbackIfMatch") &&
+                it.key() != QStringLiteral("clientIp")) {
+                result.singBoxError = QStringLiteral("Imported Xray DNS root field '%1' is preserved for Xray but has no verified sing-box mapping.")
+                    .arg(it.key());
+            }
+        }
     }
     if (result.xrayError.isEmpty() && root.value(QStringLiteral("disableCache")).toBool(false))
         xrayDns.insert(QStringLiteral("disableCache"), true);
