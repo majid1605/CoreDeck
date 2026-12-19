@@ -181,6 +181,10 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         emit operationCompleted(false, QStringLiteral("Automatic selection is already running for this Instance."));
         return {};
     }
+    if (!autoSelectionInProgress_.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Another automatic server-selection job is already running. Wait for it to finish or cancel it first."));
+        return {};
+    }
 
     const QList<Server> profileServers = profileRepository_->servers(managed->profileId);
     if (profileServers.isEmpty()) {
