@@ -784,6 +784,17 @@ bool WarpManager::storeEncryptionKey(const QByteArray& key, QString* error) cons
     if (error) *error = QStringLiteral("Secure WARP key storage is not implemented for this platform; account registration is disabled.");
     return false;
 #endif
+    QByteArray storedKey;
+    ByteArrayWiper wipeStoredKey{storedKey};
+    QString verifyError;
+    if (!loadEncryptionKey(&storedKey, &verifyError) || storedKey.size() != key.size() ||
+        CRYPTO_memcmp(storedKey.constData(), key.constData(), static_cast<size_t>(key.size())) != 0) {
+        QString ignored;
+        removeEncryptionKey(&ignored);
+        if (error) *error = QStringLiteral("The operating-system secret store did not return the WARP key that CoreDeck just saved: %1")
+            .arg(verifyError);
+        return false;
+    }
     return true;
 }
 
