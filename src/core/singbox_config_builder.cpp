@@ -437,49 +437,51 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
         {QStringLiteral("system"),false},{QStringLiteral("mtu"),mtu},{QStringLiteral("address"),stringArray(addresses)},
         {QStringLiteral("private_key"),privateKey},{QStringLiteral("peers"),QJsonArray{peer}}};
     if (hasAwgSettings) {
-        auto addInteger = [&](const QString& key, int minimum, int maximum) -> bool {
+        auto addUInt32 = [&](const QString& key) -> bool {
             if (!settings.contains(key) || settings.value(key).toString().trimmed().isEmpty()) return true;
-            bool ok = false;
-            const int value = settings.value(key).toString().toInt(&ok);
-            if (!ok || value < minimum || value > maximum) {
-                *error = QStringLiteral("AmneziaWG %1 must be an integer between %2 and %3.").arg(key).arg(minimum).arg(maximum);
+            quint32 value = 0;
+            if (!parseUint32(settings.value(key).toString(), &value)) {
+                *error = QStringLiteral("AmneziaWG %1 must be an unsigned 32-bit integer.").arg(key);
                 return false;
             }
-            endpoint.insert(key, value);
+            endpoint.insert(key, static_cast<qint64>(value));
             return true;
         };
         for (const QString& key : {QStringLiteral("jc"),QStringLiteral("jmin"),QStringLiteral("jmax"),
                                    QStringLiteral("s1"),QStringLiteral("s2"),QStringLiteral("s3"),QStringLiteral("s4")}) {
-            if (!addInteger(key, 0, 65535)) return {};
+            if (!addUInt32(key)) return {};
         }
         if (endpoint.contains(QStringLiteral("jmin")) && endpoint.contains(QStringLiteral("jmax")) &&
-            endpoint.value(QStringLiteral("jmin")).toInt() > endpoint.value(QStringLiteral("jmax")).toInt()) {
+            endpoint.value(QStringLiteral("jmin")).toDouble() > endpoint.value(QStringLiteral("jmax")).toDouble()) {
             *error = QStringLiteral("AmneziaWG jmin cannot exceed jmax.");
             return {};
         }
-        const QRegularExpression range(QStringLiteral("^\\d{1,5}-\\d{1,5}$"));
+
+        struct HeaderRange { QString key; quint32 minimum; quint32 maximum; };
+        QList<HeaderRange> headerRanges;
         for (const QString& key : {QStringLiteral("h1"),QStringLiteral("h2"),QStringLiteral("h3"),QStringLiteral("h4")}) {
             const QString raw = stringValue(settings, key).trimmed();
             if (raw.isEmpty()) continue;
-            if (range.match(raw).hasMatch()) {
-                const QStringList bounds = raw.split(QLatin1Char('-'));
-                bool firstOk = false, lastOk = false;
-                const int first = bounds.value(0).toInt(&firstOk), last = bounds.value(1).toInt(&lastOk);
-                if (!firstOk || !lastOk || first > last || last > 65535) {
-                    *error = QStringLiteral("AmneziaWG %1 range is invalid.").arg(key);
+            QJsonValue value;
+            quint32 minimum = 0, maximum = 0;
+            if (!parseAwgRangeValue(raw, &value, &minimum, &maximum)) {
+                *error = QStringLiteral("AmneziaWG %1 must be a uint32 value or an ordered uint32 range.").arg(key);
+                return {};
+            }
+            endpoint.insert(key, value);
+            headerRanges.append({key, minimum, maximum});
+        }
+        for (qsizetype i = 0; i < headerRanges.size(); ++i) {
+            for (qsizetype j = i + 1; j < headerRanges.size(); ++j) {
+                if (headerRanges.at(i).minimum <= headerRanges.at(j).maximum &&
+                    headerRanges.at(j).minimum <= headerRanges.at(i).maximum) {
+                    *error = QStringLiteral("AmneziaWG magic-header ranges %1 and %2 overlap.")
+                        .arg(headerRanges.at(i).key, headerRanges.at(j).key);
                     return {};
                 }
-                endpoint.insert(key, raw);
-            } else {
-                bool ok = false;
-                const int value = raw.toInt(&ok);
-                if (!ok || value < 0 || value > 65535) {
-                    *error = QStringLiteral("AmneziaWG %1 must be a value or an ordered range.").arg(key);
-                    return {};
-                }
-                endpoint.insert(key, value);
             }
         }
+
         for (const QString& key : {QStringLiteral("i1"),QStringLiteral("i2"),QStringLiteral("i3"),
                                    QStringLiteral("i4"),QStringLiteral("i5")}) {
             const QString value = stringValue(settings, key).trimmed();
@@ -495,20 +497,83 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
             return {};
         }
         if (hasMasquerade) {
-            if (stringValue(settings, QStringLiteral("id")).isEmpty() ||
-                stringValue(settings, QStringLiteral("ip")).isEmpty() ||
-                stringValue(settings, QStringLiteral("ib")).isEmpty()) {
-                *error = QStringLiteral("AmneziaWG masquerade requires all three fields: id, ip, and ib.");
+            const QString masqueradeProtocol = stringValue(settings, QStringLiteral("ip")).trimmed().toLower();
+            const QString masqueradeId = stringValue(settings, QStringLiteral("id")).trimmed();
+            const QString browser = stringValue(settings, QStringLiteral("ib")).trimmed().toLower();
+            if (!QStringList{QStringLiteral("quic"),QStringLiteral("dns"),QStringLiteral("stun"),QStringLiteral("sip")}
+                    .contains(masqueradeProtocol)) {
+                *error = QStringLiteral("AmneziaWG masquerade ip must be quic, dns, stun, or sip.");
                 return {};
             }
+            if (masqueradeProtocol == QStringLiteral("quic") && masqueradeId.isEmpty()) {
+                *error = QStringLiteral("AmneziaWG quic masquerade requires a valid id domain.");
+                return {};
+            }
+            if (!masqueradeId.isEmpty()) {
+                static const QRegularExpression domainPattern(
+                    QStringLiteral("^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"));
+                if (!domainPattern.match(masqueradeId).hasMatch()) {
+                    *error = QStringLiteral("AmneziaWG masquerade id must be a valid DNS hostname.");
+                    return {};
+                }
+            }
+            if (!browser.isEmpty() && (masqueradeProtocol != QStringLiteral("quic") ||
+                !QStringList{QStringLiteral("chrome"),QStringLiteral("firefox"),QStringLiteral("curl")}.contains(browser))) {
+                *error = QStringLiteral("AmneziaWG ib supports chrome, firefox, or curl only with ip=quic.");
+                return {};
+            }
+            endpoint.insert(QStringLiteral("ip"), masqueradeProtocol);
+            if (!masqueradeId.isEmpty()) endpoint.insert(QStringLiteral("id"), masqueradeId);
+            if (!browser.isEmpty()) endpoint.insert(QStringLiteral("ib"), browser);
         }
+
         const QString hpKey = stringValue(settings, QStringLiteral("headerProtectionKey")).trimmed();
-        if (!hpKey.isEmpty()) endpoint.insert(QStringLiteral("header_protection_key"), hpKey);
-        for (const QString& key : {QStringLiteral("id"),QStringLiteral("ip"),QStringLiteral("ib")}) {
-            const QString value = stringValue(settings, key).trimmed();
-            if (!value.isEmpty()) endpoint.insert(key, value);
+        if (!hpKey.isEmpty()) {
+            const QByteArray keyBytes = QByteArray::fromBase64(hpKey.toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+            if (keyBytes.size() != 32) {
+                *error = QStringLiteral("AmneziaWG 3.x headerProtectionKey must be Base64-encoded 32-byte key material.");
+                return {};
+            }
+            for (const QString& key : {QStringLiteral("s1"),QStringLiteral("s2"),QStringLiteral("s3"),QStringLiteral("s4")}) {
+                if (!endpoint.contains(key) || endpoint.value(key).toDouble() < 12) {
+                    *error = QStringLiteral("AmneziaWG 3.x headerProtectionKey requires %1 to be at least 12.").arg(key);
+                    return {};
+                }
+            }
+            endpoint.insert(QStringLiteral("header_protection_key"), hpKey);
+        }
+
+        const QList<QPair<QString,QString>> rangedFields{
+            {QStringLiteral("contentPaddingAddition"),QStringLiteral("content_padding_addition")},
+            {QStringLiteral("rekeyAfterTime"),QStringLiteral("rekey_after_time")},
+            {QStringLiteral("rekeyTimeout"),QStringLiteral("rekey_timeout")},
+            {QStringLiteral("rejectAfterTime"),QStringLiteral("reject_after_time")},
+            {QStringLiteral("keepaliveTimeout"),QStringLiteral("keepalive_timeout")},
+            {QStringLiteral("maxHandshakeAttempts"),QStringLiteral("max_handshake_attempts")}
+        };
+        for (const auto& field : rangedFields) {
+            const QString raw = stringValue(settings, field.first).trimmed();
+            if (raw.isEmpty()) continue;
+            QJsonValue value;
+            if (!parseAwgRangeValue(raw, &value)) {
+                *error = QStringLiteral("AmneziaWG 3.x %1 must be a uint32 value or ordered uint32 range.").arg(field.first);
+                return {};
+            }
+            endpoint.insert(field.second, value);
+        }
+
+        for (const auto& field : {qMakePair(QStringLiteral("randomTrailers"),QStringLiteral("random_trailers")),
+                                  qMakePair(QStringLiteral("disableCookies"),QStringLiteral("disable_cookies"))}) {
+            if (!settings.contains(field.first)) continue;
+            bool value = false;
+            if (!parseBooleanSetting(settings.value(field.first), &value)) {
+                *error = QStringLiteral("AmneziaWG %1 must be true or false.").arg(field.first);
+                return {};
+            }
+            endpoint.insert(field.second, value);
         }
     }
+
     const QString reserved=stringValue(settings,QStringLiteral("reserved"));
     if(!reserved.isEmpty()){
         const QStringList bytes=csvValues(reserved);
