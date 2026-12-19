@@ -80,7 +80,12 @@ QVector<RankedServer> ConnectionIntelligence::rankServers(const QList<Server>& s
         }
         const double speedScore = speedMbps > 0.0 ? 12.0 * qLn(1.0 + speedMbps) / qLn(2.0) : 0.0;
         const double freshnessPenalty = 10.0 * ageMinutes / static_cast<double>(maximumAgeMinutes);
-        const double tcpBonus = server.tcpTestStatus.compare(QStringLiteral("success"), Qt::CaseInsensitive) == 0 ? 3.0 : 0.0;
+        const QDateTime tcpAt = parseUtc(server.tcpTestedAtUtc);
+        const qint64 tcpAgeSeconds = tcpAt.isValid() ? tcpAt.secsTo(nowUtc.toUTC()) : -1;
+        const bool tcpIsFresh = tcpAt.isValid() && tcpAgeSeconds >= -300 &&
+            tcpAgeSeconds <= static_cast<qint64>(maximumAgeMinutes) * 60;
+        const double tcpBonus = tcpIsFresh &&
+            server.tcpTestStatus.compare(QStringLiteral("success"), Qt::CaseInsensitive) == 0 ? 3.0 : 0.0;
 
         int sampleCount = 0;
         int successfulSamples = 0;
