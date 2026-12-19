@@ -164,7 +164,13 @@ ColumnLayout {
                 color: Theme.textMuted
                 text: "These settings are inherited by new Instances using this Profile. Leave either field empty to use the application-wide default for that section."
             }
-            Label { text: "DNS JSON object"; color: Theme.textMain; font.bold: true }
+            Label { text: "DNS Policy JSON"; color: Theme.textMain; font.bold: true }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.textMuted
+                text: "Use the CoreDeck DNS policy schema. Legacy Xray hosts/queryStrategy fields are preserved where possible; sing-box-specific TLS, detour and bootstrap fields are validated against the selected core. See docs/networking/DNS_POLICY.md."
+            }
             TextArea {
                 id: dnsDefaultsArea
                 Layout.fillWidth: true
