@@ -330,7 +330,7 @@ private slots:
         QSignalSpy finished(&manager, &WarpManager::operationFinished);
         manager.registerDevice(true);
         QTRY_COMPARE(finished.count(), 1);
-        QVERIFY(finished.takeFirst().at(0).at(0).toBool());
+        QVERIFY(finished.takeFirst().at(0).toBool());
 
         qputenv("COREDECK_PORTABLE_DATA_DIR", directory.path().toUtf8());
         QSettings settings;
@@ -397,11 +397,11 @@ private slots:
 
         manager.registerDevice(true);
         QTRY_COMPARE(finished.count(), 1);
-        QVERIFY(finished.takeFirst().at(0).at(0).toBool());
+        QVERIFY(finished.takeFirst().at(0).toBool());
 
         manager.setLicense(QStringLiteral("AAAA-BBBB-CCCC"));
         QTRY_COMPARE(finished.count(), 1);
-        QVERIFY(finished.takeFirst().at(0).at(0).toBool());
+        QVERIFY(finished.takeFirst().at(0).toBool());
         QCOMPARE(manager.status().value(QStringLiteral("accountType")).toString(), QStringLiteral("unlimited"));
         QCOMPARE(manager.status().value(QStringLiteral("premiumData")).toLongLong(), qint64(987654));
         QCOMPARE(api.requestMethod(2), QByteArrayLiteral("PUT"));
