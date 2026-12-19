@@ -1,4 +1,5 @@
 #include "core/core_release_manager.h"
+#include "core/singbox_runtime_info.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -10,11 +11,19 @@ class CoreReleaseManagerTest final:public QObject{
     Q_OBJECT
 private:
     static QByteArray metadata(const QString& tag,const QString& assetName,const QString& digest=QStringLiteral("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),bool draft=false,bool prerelease=false,qint64 size=1024){
+        const bool singBoxLx = assetName.startsWith(QStringLiteral("sing-box-"));
+        const QString releaseUrl = singBoxLx
+            ? QStringLiteral("https://github.com/Leadaxe/sing-box-lx/releases/tag/%1").arg(tag)
+            : QStringLiteral("https://github.com/example/core/releases/tag/%1").arg(tag);
+        const QString assetUrl = singBoxLx
+            ? QStringLiteral("https://github.com/Leadaxe/sing-box-lx/releases/download/%1/%2").arg(tag, assetName)
+            : QStringLiteral("https://github.com/example/core/releases/download/v1/archive.zip");
         QJsonObject asset{{QStringLiteral("name"),assetName},
-            {QStringLiteral("browser_download_url"),QStringLiteral("https://github.com/example/core/releases/download/v1/archive.zip")},
+            {QStringLiteral("browser_download_url"),assetUrl},
             {QStringLiteral("digest"),digest},{QStringLiteral("size"),static_cast<double>(size)}};
-        QJsonObject root{{QStringLiteral("tag_name"),tag},{QStringLiteral("draft"),draft},
-            {QStringLiteral("prerelease"),prerelease},{QStringLiteral("assets"),QJsonArray{asset}}};
+        QJsonObject root{{QStringLiteral("tag_name"),tag},{QStringLiteral("html_url"),releaseUrl},
+            {QStringLiteral("draft"),draft},{QStringLiteral("prerelease"),prerelease},
+            {QStringLiteral("assets"),QJsonArray{asset}}};
         return QJsonDocument(root).toJson(QJsonDocument::Compact);
     }
 private slots:
@@ -37,6 +46,17 @@ private slots:
         QCOMPARE(CoreReleaseManager::expectedSingBoxLxArchiveName(QStringLiteral("v1.14.9-lx.56"), true, QStringLiteral("arm64")),
                  QStringLiteral("sing-box-1.14.9-lx.56-windows-arm64.zip"));
         QVERIFY(CoreReleaseManager::expectedSingBoxLxArchiveName(QStringLiteral("v1.14.9-lx.56"), false, QStringLiteral("riscv64")).isEmpty());
+    }
+
+    void rejectsUnreviewedSingBoxLxReleaseVersion() {
+        const auto json = metadata(QStringLiteral("v1.15.0-lx.1"),
+            QStringLiteral("sing-box-1.15.0-lx.1-linux-amd64.tar.gz"));
+        QString tag, error;
+        CoreReleaseAssetInfo asset;
+        QVERIFY(!CoreReleaseManager::selectSingBoxLxReleaseAsset(
+            json, false, &tag, &asset, &error));
+        QVERIFY(error.contains(QStringLiteral("Unreviewed sing-box-lx release")));
+        QCOMPARE(SingBoxRuntimeInfo::supportedSingBoxLxVersion(), QStringLiteral("1.14.9-lx.56"));
     }
 
     void selectsSingBoxLxStableAssetAndPublishedDigest() {
