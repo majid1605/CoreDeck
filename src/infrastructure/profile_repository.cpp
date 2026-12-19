@@ -1,4 +1,5 @@
 #include "infrastructure/profile_repository.h"
+#include "domain/dns_policy.h"
 #include "core/chain_server_resolver.h"
 #include <algorithm>
 #include <QSqlError>
@@ -382,6 +383,11 @@ QHash<QString, int> ProfileRepository::subscriptionServerCounts(const QUuid& pro
 
 bool ProfileRepository::saveProfile(const Profile& x){
     if(!database_.isOpen()||x.id.isNull()||x.name.trimmed().isEmpty()){lastError_=QStringLiteral("Profile requires a valid ID and non-empty name.");return false;}
+    const DnsPolicyResult dnsPolicy = DnsPolicy::build(x.dnsJson);
+    if (!dnsPolicy.ok) {
+        lastError_ = QStringLiteral("Invalid Profile DNS policy: %1").arg(dnsPolicy.error);
+        return false;
+    }
     QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO profiles(id,name,dns_json,routing_rules_json) VALUES(:id,:name,:dns,:routing) ON CONFLICT(id) DO UPDATE SET name=excluded.name,dns_json=excluded.dns_json,routing_rules_json=excluded.routing_rules_json,updated_at=CURRENT_TIMESTAMP"));
     q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));
     q.bindValue(QStringLiteral(":name"),x.name.trimmed());
