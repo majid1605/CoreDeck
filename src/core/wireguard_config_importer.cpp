@@ -116,8 +116,8 @@ bool parseSectionKey(const QString& key, const QString& section, QString* error)
         QStringLiteral("s1"), QStringLiteral("s2"), QStringLiteral("s3"), QStringLiteral("s4"),
         QStringLiteral("h1"), QStringLiteral("h2"), QStringLiteral("h3"), QStringLiteral("h4"),
         QStringLiteral("i1"), QStringLiteral("i2"), QStringLiteral("i3"), QStringLiteral("i4"),
-        QStringLiteral("i5"), QStringLiteral("headerprotectionkey"),
-        QStringLiteral("contentpaddingaddition"), QStringLiteral("rekeyaftertime"),
+        QStringLiteral("i5"), QStringLiteral("id"), QStringLiteral("ip"), QStringLiteral("ib"),
+        QStringLiteral("headerprotectionkey"), QStringLiteral("contentpaddingaddition"), QStringLiteral("rekeyaftertime"),
         QStringLiteral("rekeytimeout"), QStringLiteral("rejectaftertime"),
         QStringLiteral("keepalivetimeout"), QStringLiteral("maxhandshakeattempts"),
         QStringLiteral("randomtrailers"), QStringLiteral("disablecookies")
@@ -125,6 +125,14 @@ bool parseSectionKey(const QString& key, const QString& section, QString* error)
     static const QSet<QString> peerKeys{
         QStringLiteral("publickey"), QStringLiteral("presharedkey"), QStringLiteral("endpoint"),
         QStringLiteral("allowedips"), QStringLiteral("persistentkeepalive"),
+        QStringLiteral("jc"), QStringLiteral("jmin"), QStringLiteral("jmax"),
+        QStringLiteral("s1"), QStringLiteral("s2"), QStringLiteral("s3"), QStringLiteral("s4"),
+        QStringLiteral("h1"), QStringLiteral("h2"), QStringLiteral("h3"), QStringLiteral("h4"),
+        QStringLiteral("i1"), QStringLiteral("i2"), QStringLiteral("i3"), QStringLiteral("i4"), QStringLiteral("i5"),
+        QStringLiteral("headerprotectionkey"), QStringLiteral("contentpaddingaddition"),
+        QStringLiteral("rekeyaftertime"), QStringLiteral("rekeytimeout"), QStringLiteral("rejectaftertime"),
+        QStringLiteral("keepalivetimeout"), QStringLiteral("maxhandshakeattempts"),
+        QStringLiteral("randomtrailers"), QStringLiteral("disablecookies"),
         QStringLiteral("id"), QStringLiteral("ip"), QStringLiteral("ib")
     };
     const bool known = section == QStringLiteral("interface")
@@ -319,7 +327,7 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
             {QStringLiteral("peerPublicKey"), publicKey},
             {QStringLiteral("localAddress"), addresses.join(QStringLiteral(", "))},
             {QStringLiteral("allowedIPs"), allowed.join(QStringLiteral(", "))},
-            {QStringLiteral("keepalive"), peer.value(QStringLiteral("persistentkeepalive"), QStringLiteral("25"))},
+            {QStringLiteral("keepalive"), peer.value(QStringLiteral("persistentkeepalive"), QStringLiteral("0"))},
             {QStringLiteral("mtu"), interfaceFields.value(QStringLiteral("mtu"), QStringLiteral("1408"))}
         };
         if (!psk.isEmpty()) settings.insert(QStringLiteral("preSharedKey"), psk);
