@@ -398,11 +398,9 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
             result.servers.clear();
             return result;
         }
-        const bool hasRawDecoys = std::any_of({QStringLiteral("i1"), QStringLiteral("i2"),
-            QStringLiteral("i3"), QStringLiteral("i4"), QStringLiteral("i5")}.cbegin(),
-            {QStringLiteral("i1"), QStringLiteral("i2"), QStringLiteral("i3"),
-            QStringLiteral("i4"), QStringLiteral("i5")}.cend(),
-            [&](const QString& key) { return merged.contains(key); });
+        const bool hasRawDecoys = merged.contains(QStringLiteral("i1")) ||
+            merged.contains(QStringLiteral("i2")) || merged.contains(QStringLiteral("i3")) ||
+            merged.contains(QStringLiteral("i4")) || merged.contains(QStringLiteral("i5"));
         if (hasId && hasRawDecoys) {
             result.error = QStringLiteral("[Peer %1] AWG Id/Ip/Ib masquerade fields cannot be mixed with raw I1-I5 decoys.").arg(peerIndex);
             result.servers.clear();
