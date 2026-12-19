@@ -89,6 +89,8 @@ target_sources(coredeck_domain PRIVATE
     runtime/tor_bridge_source_client.h
     runtime/tor_control_client.cpp
     runtime/tor_control_client.h
+    runtime/warp_manager.cpp
+    runtime/warp_manager.h
 )
 
 target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network OpenSSL::Crypto)
