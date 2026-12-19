@@ -556,8 +556,11 @@ void ApplicationController::startTorServiceFromUi() {
 void ApplicationController::stopTorServiceFromUi() {
     const auto service = torServiceRepository_->load();
     if (!service) return;
-    stopInstanceCore(service->id);
-    emit operationCompleted(true, QStringLiteral("Tor service stopped."));
+    if (!stopInstanceCore(service->id)) {
+        emit operationCompleted(false, QStringLiteral("Tor shutdown was refused because a dependent Instance graph could not be resolved safely. Stop all dependent Instances or use Stop All."));
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("Tor service and dependent Instances are stopping."));
     emitUiDataChanged();
 }
 
