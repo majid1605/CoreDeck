@@ -397,6 +397,25 @@ ApplicationController::ApplicationController(QObject* parent)
     // Load settings
     loadSettings();
 
+    // Detect network changes using a privacy-preserving hash of active
+    // interface names and address prefixes. Raw local addresses are never
+    // persisted; the fingerprint only namespaces last-known-good routes.
+    lastNetworkFingerprint_ = ConnectionIntelligence::networkFingerprint();
+    networkFingerprintTimer_ = new QTimer(this);
+    connect(networkFingerprintTimer_, &QTimer::timeout, this, [this] {
+        const QString currentFingerprint = ConnectionIntelligence::networkFingerprint();
+        if (currentFingerprint.isEmpty()) return;
+        if (lastNetworkFingerprint_.isEmpty()) {
+            lastNetworkFingerprint_ = currentFingerprint;
+            return;
+        }
+        if (currentFingerprint != lastNetworkFingerprint_) {
+            lastNetworkFingerprint_ = currentFingerprint;
+            emit networkFingerprintChanged(currentFingerprint);
+        }
+    });
+    networkFingerprintTimer_->start(15000);
+
     // Refresh initial models
     refreshModels();
 
