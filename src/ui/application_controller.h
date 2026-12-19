@@ -319,6 +319,7 @@ public:
     Q_INVOKABLE bool saveConfigEditorFromUi(bool restart);
     Q_INVOKABLE void discardConfigOverrideFromUi();
     Q_INVOKABLE void validateConfigEditorFromUi();
+    Q_INVOKABLE void validateConfigEditorWithCoreFromUi();
 
     // Profile routing/DNS
     Q_INVOKABLE QVariantMap getProfileRoutingDns(const QString& profileId) const;
