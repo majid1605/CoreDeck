@@ -85,7 +85,7 @@ private slots:
     void rejectsV3OnlyFieldsInV2AndMapsV3Booleans()
     {
         const QString v3 = config().replace(QStringLiteral("MTU = 1420"),
-            QStringLiteral("MTU = 1420\nHeaderProtectionKey = %1\nRandomTrailers = true\nDisableCookies = false").arg(key()));
+            QStringLiteral("MTU = 1420\nS1 = 12\nS2 = 12\nS3 = 12\nS4 = 12\nHeaderProtectionKey = %1\nRandomTrailers = true\nDisableCookies = false").arg(key()));
         const auto wrongGeneration = WireGuardConfigImporter::parse(v3, QStringLiteral("awg3.conf"), QStringLiteral("2.0"));
         QVERIFY(!wrongGeneration.ok());
         QVERIFY(wrongGeneration.error.contains(QStringLiteral("3.x-only")));
