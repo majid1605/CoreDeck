@@ -19,9 +19,9 @@ Rectangle {
         anchors.fill: parent
         anchors.leftMargin: root.collapsed ? 7 : 16
         anchors.rightMargin: root.collapsed ? 7 : 16
-        anchors.topMargin: 17
-        anchors.bottomMargin: 14
-        spacing: 10
+        anchors.topMargin: 10
+        anchors.bottomMargin: 10
+        spacing: 4
 
         RowLayout {
             Layout.fillWidth: true
@@ -42,25 +42,26 @@ Rectangle {
             property string caption: ""
             property string glyph: ""
             Layout.fillWidth: true
-            implicitHeight: 48
-            radius: 10
+            implicitHeight: 36
+            radius: 7
             color: root.selected(route) ? Qt.tint(Theme.primary, Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.35))
                                         : (navMouse.containsMouse ? Theme.bgHover : "transparent")
             border.width: root.selected(route) ? 1 : 0
             border.color: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32)
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 13
-                anchors.rightMargin: 10
-                spacing: 13
-                Text { text: glyph; color: root.selected(route) ? Theme.textMain : Theme.textMuted; font.pixelSize: 21; Layout.preferredWidth: 22; horizontalAlignment: Text.AlignHCenter }
-                Text { visible: !root.collapsed; text: caption; color: root.selected(route) ? Theme.textMain : Theme.textMuted; font.pixelSize: 14; font.weight: root.selected(route) ? Font.DemiBold : Font.Normal; Layout.fillWidth: true }
+                anchors.leftMargin: 10
+                anchors.rightMargin: 8
+                spacing: 9
+                Text { text: glyph; color: root.selected(route) ? Theme.textMain : Theme.textMuted; font.pixelSize: 18; Layout.preferredWidth: 20; horizontalAlignment: Text.AlignHCenter }
+                Text { visible: !root.collapsed; text: caption; color: root.selected(route) ? Theme.textMain : Theme.textMuted; font.pixelSize: 13; font.weight: root.selected(route) ? Font.DemiBold : Font.Normal; Layout.fillWidth: true }
             }
             MouseArea { id: navMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.navigate(route) }
         }
 
         NavItem { route: "dashboard"; caption: qsTr("Dashboard"); glyph: "⌂" }
         NavItem { route: "profiles"; caption: qsTr("Profile"); glyph: "♙" }
+        NavItem { route: "tor"; caption: qsTr("Tor"); glyph: "◉" }
         NavItem { route: "warp"; caption: qsTr("WARP"); glyph: "◉" }
         NavItem { route: "instances"; caption: qsTr("Instance"); glyph: "▣" }
         NavItem { route: "config"; caption: qsTr("Edit Config File"); glyph: "⌁" }
@@ -73,14 +74,14 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.collapsed ? 74 : 205
+            Layout.preferredHeight: root.collapsed ? 62 : 150
             radius: 12
             color: Theme.bgElevated
             border.color: Theme.border
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: root.collapsed ? 7 : 14
-                spacing: 8
+                anchors.margins: root.collapsed ? 6 : 10
+                spacing: 5
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
