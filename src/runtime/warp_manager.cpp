@@ -17,6 +17,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUuid>
 #include <QUrl>
 
 #include <openssl/crypto.h>
@@ -594,13 +595,66 @@ bool WarpManager::removeLocalAccount(QString* error)
         if (error) *error = QStringLiteral("Cannot remove the encrypted WARP account file.");
         return false;
     }
-    return removeEncryptionKey(error);
+    if (!removeEncryptionKey(error))
+        return false;
+    if (QFileInfo::exists(keyringIdFilePath()) && !QFile::remove(keyringIdFilePath())) {
+        if (error) *error = QStringLiteral("WARP secrets were removed, but the non-secret keyring identifier file could not be deleted.");
+        return false;
+    }
+    return true;
 }
 
-QString WarpManager::encryptionKeyId() const
+QString WarpManager::keyringIdFilePath() const
 {
-    const QString identity = QDir::cleanPath(QFileInfo(dataDirectory_).absoluteFilePath());
-    return QString::fromLatin1(QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex());
+    return QDir(secretDirectory()).filePath(QStringLiteral("warp-keyring-id"));
+}
+
+QString WarpManager::encryptionKeyId(QString* error) const
+{
+    const QFileInfo info(keyringIdFilePath());
+    if (info.isSymLink()) {
+        if (error) *error = QStringLiteral("The WARP keyring identifier must not be a symlink.");
+        return {};
+    }
+    if (info.exists()) {
+        if (!info.isFile() || info.size() > 128) {
+            if (error) *error = QStringLiteral("The WARP keyring identifier file is invalid.");
+            return {};
+        }
+        QFile file(keyringIdFilePath());
+        if (!file.open(QIODevice::ReadOnly)) {
+            if (error) *error = QStringLiteral("Cannot read the WARP keyring identifier.");
+            return {};
+        }
+        const QString id = QString::fromUtf8(file.readAll()).trimmed();
+        if (QUuid(id).isNull()) {
+            if (error) *error = QStringLiteral("The WARP keyring identifier is malformed.");
+            return {};
+        }
+        return QUuid(id).toString(QUuid::WithoutBraces);
+    }
+
+    // A moved Portable data directory keeps this non-secret UUID, so the
+    // system-keyring entry remains addressable on the same OS user account.
+    // Never invent a new identifier when ciphertext already exists: doing so
+    // would orphan the old key and could make the account appear replaceable.
+    if (QFileInfo::exists(accountFilePath())) {
+        if (error) *error = QStringLiteral("WARP ciphertext exists but its keyring identifier is missing; refusing to replace or re-enroll the account.");
+        return {};
+    }
+    if (!QDir().mkpath(secretDirectory())) {
+        if (error) *error = QStringLiteral("Cannot create the WARP secret directory for its keyring identifier.");
+        return {};
+    }
+    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    QSaveFile file(keyringIdFilePath());
+    if (!file.open(QIODevice::WriteOnly) || file.write(id.toUtf8()) != id.toUtf8().size() ||
+        !file.commit() || !QFile::setPermissions(keyringIdFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        QFile::remove(keyringIdFilePath());
+        if (error) *error = QStringLiteral("Cannot securely persist the WARP keyring identifier.");
+        return {};
+    }
+    return id;
 }
 
 bool WarpManager::loadEncryptionKey(QByteArray* key, QString* error) const
@@ -615,8 +669,11 @@ bool WarpManager::loadEncryptionKey(QByteArray* key, QString* error) const
         return false;
     }
     QProcess process;
+    QString idError;
+    const QString keyId = encryptionKeyId(&idError);
+    if (keyId.isEmpty()) { if (error) *error = idError; return false; }
     process.start(executable, {QStringLiteral("lookup"), QStringLiteral("application"),
-        QStringLiteral("org.coredeck.CoreDeck"), QStringLiteral("account"), encryptionKeyId()});
+        QStringLiteral("org.coredeck.CoreDeck"), QStringLiteral("account"), keyId});
     if (!process.waitForStarted(3000) || !process.waitForFinished(7000)) {
         if (process.state() != QProcess::NotRunning) { process.kill(); process.waitForFinished(); }
         if (error) *error = QStringLiteral("The Linux Secret Service did not respond while retrieving the WARP encryption key.");
@@ -682,9 +739,12 @@ bool WarpManager::storeEncryptionKey(const QByteArray& key, QString* error) cons
         return false;
     }
     QProcess process;
+    QString idError;
+    const QString keyId = encryptionKeyId(&idError);
+    if (keyId.isEmpty()) { if (error) *error = idError; return false; }
     process.start(executable, {QStringLiteral("store"), QStringLiteral("--label=CoreDeck WARP account key"),
         QStringLiteral("application"), QStringLiteral("org.coredeck.CoreDeck"),
-        QStringLiteral("account"), encryptionKeyId()});
+        QStringLiteral("account"), keyId});
     if (!process.waitForStarted(3000)) {
         if (error) *error = QStringLiteral("Cannot start the Linux Secret Service client for WARP key storage.");
         return false;
@@ -738,8 +798,11 @@ bool WarpManager::removeEncryptionKey(QString* error) const
         return false;
     }
     QProcess process;
+    QString idError;
+    const QString keyId = encryptionKeyId(&idError);
+    if (keyId.isEmpty()) { if (error) *error = idError; return false; }
     process.start(executable, {QStringLiteral("clear"), QStringLiteral("application"),
-        QStringLiteral("org.coredeck.CoreDeck"), QStringLiteral("account"), encryptionKeyId()});
+        QStringLiteral("org.coredeck.CoreDeck"), QStringLiteral("account"), keyId});
     if (!process.waitForStarted(3000) || !process.waitForFinished(7000) ||
         process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         if (process.state() != QProcess::NotRunning) { process.kill(); process.waitForFinished(); }
