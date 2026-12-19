@@ -56,13 +56,15 @@ struct ServerInstanceDependencies {
     }
 
     QSet<QUuid> visitedServers;
+    QSet<QUuid> visitingServers;
     QSet<QUuid> dependencies;
     std::function<bool(const QUuid&)> visitServer;
     visitServer = [&](const QUuid& serverId) -> bool {
         if (visitedServers.contains(serverId)) return true;
+        if (visitingServers.contains(serverId)) return false;
         const Server* server = findServer(serverId);
         if (!server) return false;
-        visitedServers.insert(serverId);
+        visitingServers.insert(serverId);
 
         QJsonParseError parseError;
         const QJsonDocument settings = QJsonDocument::fromJson(
@@ -86,6 +88,8 @@ struct ServerInstanceDependencies {
                 if (dialerId.isNull() || !visitServer(dialerId)) return false;
             }
         }
+        visitingServers.remove(serverId);
+        visitedServers.insert(serverId);
         return true;
     };
 
@@ -96,6 +100,10 @@ struct ServerInstanceDependencies {
 
     ServerInstanceDependencies result;
     result.instanceIds = dependencies.values();
+    std::sort(result.instanceIds.begin(), result.instanceIds.end(),
+        [](const QUuid& left, const QUuid& right) {
+            return left.toString(QUuid::WithoutBraces) < right.toString(QUuid::WithoutBraces);
+        });
     return result;
 }
 
@@ -150,6 +158,68 @@ struct ServerInstanceDependencies {
 
     if (!visit(root)) return {{}, error};
     return {order, {}};
+}
+
+struct InstanceStopOrderResult {
+    QList<QUuid> stopOrder; // dependents first; upstream dependencies last
+    QStringList errors;
+    [[nodiscard]] bool ok() const noexcept { return errors.isEmpty(); }
+};
+
+[[nodiscard]] inline InstanceStopOrderResult resolveInstanceStopOrder(
+    const QList<Instance>& instances,
+    const QHash<QUuid, QList<QUuid>>& dependencies)
+{
+    InstanceStopOrderResult result;
+    QList<QUuid> upstreamFirst;
+    QSet<QUuid> appended;
+    for (const Instance& instance : instances) {
+        const InstanceDependencyResult start = resolveInstanceStartOrder(instances, dependencies, instance.id);
+        if (!start.ok()) {
+            result.errors.append(start.error);
+            if (!appended.contains(instance.id)) {
+                upstreamFirst.append(instance.id);
+                appended.insert(instance.id);
+            }
+            continue;
+        }
+        for (const QUuid& dependency : start.startOrder) {
+            if (!appended.contains(dependency)) {
+                upstreamFirst.append(dependency);
+                appended.insert(dependency);
+            }
+        }
+        if (!appended.contains(instance.id)) {
+            upstreamFirst.append(instance.id);
+            appended.insert(instance.id);
+        }
+    }
+    std::reverse(upstreamFirst.begin(), upstreamFirst.end());
+    result.stopOrder = upstreamFirst;
+    return result;
+}
+
+[[nodiscard]] inline QSet<QUuid> collectDependentInstanceIds(
+    const QList<Instance>& instances,
+    const QHash<QUuid, QList<QUuid>>& dependencies,
+    const QUuid& root)
+{
+    QSet<QUuid> affected{root};
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (const Instance& instance : instances) {
+            if (affected.contains(instance.id)) continue;
+            for (const QUuid& dependency : dependencies.value(instance.id)) {
+                if (affected.contains(dependency)) {
+                    affected.insert(instance.id);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+    }
+    return affected;
 }
 
 } // namespace coredeck
