@@ -11,7 +11,7 @@ add_library(coredeck_domain
 )
 
 target_include_directories(coredeck_domain PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(coredeck_domain PUBLIC Qt6::Core)
+target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Network)
 
 # Application layer
 target_sources(coredeck_domain PRIVATE
