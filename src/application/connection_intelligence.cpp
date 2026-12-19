@@ -16,7 +16,8 @@ QDateTime parseUtc(const QString& value)
 
 QVector<RankedServer> ConnectionIntelligence::rankServers(const QList<Server>& servers,
                                                            const QDateTime& nowUtc,
-                                                           int maximumAgeMinutes)
+                                                           int maximumAgeMinutes,
+                                                           const QHash<QUuid, QList<ServerTestHistory>>& history)
 {
     QVector<RankedServer> ranked;
     if (!nowUtc.isValid() || maximumAgeMinutes <= 0) return ranked;
@@ -48,12 +49,53 @@ QVector<RankedServer> ConnectionIntelligence::rankServers(const QList<Server>& s
         const double speedScore = speedMbps > 0.0 ? 12.0 * qLn(1.0 + speedMbps) / qLn(2.0) : 0.0;
         const double freshnessPenalty = 10.0 * ageMinutes / static_cast<double>(maximumAgeMinutes);
         const double tcpBonus = server.tcpTestStatus.compare(QStringLiteral("success"), Qt::CaseInsensitive) == 0 ? 3.0 : 0.0;
-        const double score = 30.0 + latencyScore + speedScore + tcpBonus - freshnessPenalty;
+
+        int sampleCount = 0;
+        int successfulSamples = 0;
+        QVector<double> successfulLatencies;
+        for (const ServerTestHistory& sample : history.value(server.id)) {
+            if (sample.mode.compare(QStringLiteral("real"), Qt::CaseInsensitive) != 0 ||
+                sample.result.startsWith(QStringLiteral("Auto Select probe pending"), Qt::CaseInsensitive))
+                continue;
+            const QDateTime sampleAt = parseUtc(sample.testedAtUtc);
+            if (!sampleAt.isValid()) continue;
+            const qint64 sampleAge = sampleAt.secsTo(nowUtc.toUTC());
+            if (sampleAge < -300 || sampleAge > static_cast<qint64>(maximumAgeMinutes) * 60)
+                continue;
+            ++sampleCount;
+            if (sample.status.compare(QStringLiteral("success"), Qt::CaseInsensitive) == 0) {
+                ++successfulSamples;
+                if (sample.metric >= 0.0) successfulLatencies.append(sample.metric);
+            }
+            if (sampleCount >= 8) break;
+        }
+        const double successRate = sampleCount > 0
+            ? static_cast<double>(successfulSamples) / static_cast<double>(sampleCount) : 1.0;
+        double jitterMs = 0.0;
+        if (successfulLatencies.size() > 1) {
+            double mean = 0.0;
+            for (double value : successfulLatencies) mean += value;
+            mean /= static_cast<double>(successfulLatencies.size());
+            double variance = 0.0;
+            for (double value : successfulLatencies) {
+                const double delta = value - mean;
+                variance += delta * delta;
+            }
+            jitterMs = qSqrt(variance / static_cast<double>(successfulLatencies.size()));
+        }
+        const double reliabilityBonus = 12.0 * successRate;
+        const double lossPenalty = 30.0 * (1.0 - successRate);
+        const double jitterPenalty = qMin(18.0, jitterMs / 10.0);
+        const double score = 30.0 + latencyScore + speedScore + tcpBonus +
+            reliabilityBonus - freshnessPenalty - lossPenalty - jitterPenalty;
 
         QString explanation = QStringLiteral("Verified tunnel · %1 ms · tested %2 min ago")
             .arg(server.realLatencyMs).arg(qRound(ageMinutes));
         if (speedMbps > 0.0)
             explanation += QStringLiteral(" · %1 Mbps").arg(speedMbps, 0, 'f', 1);
+        if (sampleCount > 0)
+            explanation += QStringLiteral(" · reliability %1% · jitter %2 ms")
+                .arg(qRound(successRate * 100.0)).arg(qRound(jitterMs));
         ranked.append({server, score, explanation});
     }
 
