@@ -375,6 +375,8 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
     };
     const DnsPolicyResult dnsPolicy = DnsPolicy::build(instance.dnsJson);
     if (!dnsPolicy.ok) return {false, {}, QStringLiteral("Invalid DNS policy: %1").arg(dnsPolicy.error)};
+    if (!dnsPolicy.xrayError.isEmpty())
+        return {false, {}, QStringLiteral("DNS policy is not supported by Xray: %1").arg(dnsPolicy.xrayError)};
     QJsonParseError routingError;const auto customRules=QJsonDocument::fromJson(instance.routingRulesJson.toUtf8(),&routingError);
     if(routingError.error!=QJsonParseError::NoError||!customRules.isArray())return {false,{},QStringLiteral("Instance routing rules must be a JSON array.")};
     QJsonArray routingRules;
