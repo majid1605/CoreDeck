@@ -44,7 +44,8 @@ bool parseEndpoint(const QString& text, QString* host, quint16* port, QString* e
     const QString value = text.trimmed();
     QString address;
     QString portText;
-    if (value.startsWith(QLatin1Char('['))) {
+    const bool bracketed = value.startsWith(QLatin1Char('['));
+    if (bracketed) {
         const qsizetype close = value.indexOf(QLatin1Char(']'));
         if (close <= 1 || close + 2 >= value.size() || value.at(close + 1) != QLatin1Char(':')) {
             if (error) *error = QStringLiteral("IPv6 Endpoint must use [address]:port.");
@@ -68,7 +69,12 @@ bool parseEndpoint(const QString& text, QString* host, quint16* port, QString* e
         return false;
     }
     QHostAddress ip;
-    if (!ip.setAddress(address)) {
+    const bool isIpAddress = ip.setAddress(address);
+    if (bracketed && (!isIpAddress || ip.protocol() != QAbstractSocket::IPv6Protocol)) {
+        if (error) *error = QStringLiteral("Bracketed Endpoint hosts must be valid IPv6 addresses.");
+        return false;
+    }
+    if (!isIpAddress) {
         static const QRegularExpression hostname(
             QStringLiteral("^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$"));
         if (!hostname.match(address).hasMatch() || address.contains(QStringLiteral(".."))) {
