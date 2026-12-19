@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStringList>
 namespace coredeck {
 namespace {
@@ -31,7 +32,8 @@ bool applySingBoxTlsFragment(QJsonObject* outbound, const QJsonObject& options, 
     if (!outbound || !options.value(QStringLiteral("fragmentEnabled")).toBool(false)) return true;
     const QString outboundType = outbound->value(QStringLiteral("type")).toString();
     // sing-box documents that QUIC supports ECH only; TLS fragmentation is TCP-only.
-    if (outboundType == QStringLiteral("hysteria2") || outboundType == QStringLiteral("tuic"))
+    if (outboundType == QStringLiteral("hysteria2") || outboundType == QStringLiteral("tuic") ||
+        outboundType == QStringLiteral("masque"))
         return true;
     QJsonObject tls = outbound->value(QStringLiteral("tls")).toObject();
     if (tls.isEmpty()) return true;
@@ -75,6 +77,12 @@ QJsonObject transportSettings(const QJsonObject& s) {
         result={{QStringLiteral("type"),QStringLiteral("httpupgrade")},
                 {QStringLiteral("path"),stringValue(s,QStringLiteral("path"),stringValue(s,QStringLiteral("h2Path"),QStringLiteral("/")))},
                 {QStringLiteral("host"),stringValue(s,QStringLiteral("host"),stringValue(s,QStringLiteral("h2Host")))}};
+    } else if(transport==QStringLiteral("xhttp")) {
+        result={{QStringLiteral("type"),QStringLiteral("xhttp")},
+                {QStringLiteral("path"),stringValue(s,QStringLiteral("path"),QStringLiteral("/"))},
+                {QStringLiteral("mode"),stringValue(s,QStringLiteral("xhttpMode"),QStringLiteral("auto"))}};
+        const QString host=stringValue(s,QStringLiteral("host"));
+        if(!host.isEmpty()) result.insert(QStringLiteral("host"),host);
     }
     return result;
 }
@@ -155,9 +163,44 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
                     {QStringLiteral("server_port"),static_cast<int>(server.port)}};
     if(protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")) {
         const QString transport=stringValue(s,QStringLiteral("transport"),stringValue(s,QStringLiteral("net"),QStringLiteral("tcp"))).toLower();
-        if(transport==QStringLiteral("xhttp")){*error=QStringLiteral("XHTTP transport is currently supported by Xray only.");return {};}
+        if(transport==QStringLiteral("xhttp") &&
+           !QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+            *error=QStringLiteral("XHTTP requires the verified sing-box-lx runtime. Install it and select it in Core Manager.");return {};
+        }
     }
-    if(protocol==QStringLiteral("vless")) {
+    if(protocol==QStringLiteral("masque")) {
+        if(!QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+            *error=QStringLiteral("MASQUE/WARP requires the verified sing-box-lx runtime. Install it and select it in Core Manager.");return {};
+        }
+        const QString privateKey=stringValue(s,QStringLiteral("privateKey"));
+        const QString publicKey=stringValue(s,QStringLiteral("publicKey"));
+        const auto decode=[](const QString& value) {
+            return QByteArray::fromBase64(value.toLatin1(),QByteArray::AbortOnBase64DecodingErrors);
+        };
+        if(decode(privateKey).isEmpty() || decode(publicKey).isEmpty()) {
+            *error=QStringLiteral("WARP MASQUE requires valid Base64 DER private_key and public_key values.");return {};
+        }
+        const QString ip=stringValue(s,QStringLiteral("ip"));
+        if(ip.isEmpty()) {*error=QStringLiteral("WARP MASQUE requires the assigned IPv4 address/prefix.");return {};}
+        const QString vhttp=stringValue(s,QStringLiteral("vhttp"),QStringLiteral("auto")).toLower();
+        if(vhttp!=QStringLiteral("auto") && vhttp!=QStringLiteral("h3") && vhttp!=QStringLiteral("h2")) {
+            *error=QStringLiteral("MASQUE transport must be auto, h3, or h2.");return {};
+        }
+        const QString profile=stringValue(s,QStringLiteral("profile"),QStringLiteral("cloudflare"));
+        if(profile!=QStringLiteral("cloudflare")) {
+            *error=QStringLiteral("Only the Cloudflare WARP MASQUE profile is currently supported.");return {};
+        }
+        const QString sni=stringValue(s,QStringLiteral("sni"),QStringLiteral("www.microsoft.com"));
+        out.insert(QStringLiteral("type"),QStringLiteral("masque"));
+        out.insert(QStringLiteral("profile"),profile);
+        out.insert(QStringLiteral("vhttp"),vhttp);
+        out.insert(QStringLiteral("private_key"),privateKey);
+        out.insert(QStringLiteral("public_key"),publicKey);
+        out.insert(QStringLiteral("ip"),ip);
+        const QString ipv6=stringValue(s,QStringLiteral("ipv6"));
+        if(!ipv6.isEmpty()) out.insert(QStringLiteral("ipv6"),ipv6);
+        out.insert(QStringLiteral("tls"),QJsonObject{{QStringLiteral("server_name"),sni}});
+    } else if(protocol==QStringLiteral("vless")) {
         const QString uuid=stringValue(s,QStringLiteral("uuid"),stringValue(s,QStringLiteral("user")));
         if(QUuid::fromString(uuid).isNull()){*error=QStringLiteral("VLESS requires a valid UUID.");return {};}
         out.insert(QStringLiteral("type"),QStringLiteral("vless"));
@@ -169,11 +212,22 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
             out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
             if(security==QStringLiteral("reality")) {
                 QJsonObject reality=out.value(QStringLiteral("tls")).toObject();
-                reality.insert(QStringLiteral("reality"),QJsonObject{
+                QJsonObject realitySettings{
                     {QStringLiteral("enabled"),true},
                     {QStringLiteral("public_key"),stringValue(s,QStringLiteral("publicKey"),stringValue(s,QStringLiteral("pbk")))},
                     {QStringLiteral("short_id"),stringValue(s,QStringLiteral("shortId"),stringValue(s,QStringLiteral("sid")))}
-                });
+                };
+                const QString keyShare=stringValue(s,QStringLiteral("realityKeyShare"));
+                if(!keyShare.isEmpty()) {
+                    if(!QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+                        *error=QStringLiteral("REALITY key-share selection requires the sing-box-lx runtime.");return {};
+                    }
+                    if(keyShare!=QStringLiteral("hybrid") && keyShare!=QStringLiteral("classical")) {
+                        *error=QStringLiteral("REALITY key share must be hybrid or classical.");return {};
+                    }
+                    realitySettings.insert(QStringLiteral("key_share"),keyShare);
+                }
+                reality.insert(QStringLiteral("reality"),realitySettings);
                 out.insert(QStringLiteral("tls"),reality);
             }
         }
