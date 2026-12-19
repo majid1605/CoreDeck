@@ -33,7 +33,7 @@ private slots:
             "independentCache":true,
             "servers":[
                 {"tag":"plain","address":"udp://1.1.1.1:53","detour":"direct"},
-                {"tag":"secure","address":"https://dns.google/dns-query","detour":"direct","domains":["full:example.com"]}
+                {"tag":"secure","address":"https://1.1.1.1/dns-query","detour":"direct","domains":["full:example.com"]}
             ],
             "rules":[
                 {"domainSuffix":["example.org"],"server":"plain"},
@@ -60,7 +60,7 @@ private slots:
         QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("UseIPv6"));
         QCOMPARE(result.xray.value(QStringLiteral("servers")).toArray().at(1).toObject()
                      .value(QStringLiteral("address")).toString(),
-                 QStringLiteral("https://dns.google/dns-query"));
+                 QStringLiteral("https://1.1.1.1/dns-query"));
     }
 
     void rejectsUnknownFinalAndDuplicateTags()
@@ -131,7 +131,7 @@ private slots:
     void requiresBootstrapResolverForHostnameEndpointsAndDetectsCycles()
     {
         auto result = DnsPolicy::build(QStringLiteral(
-            R"({"servers":[{"tag":"bootstrap","address":"udp://1.1.1.1:53"},{"tag":"secure","address":"https://dns.google/dns-query","addressResolver":"bootstrap"}],"final":"secure"})"));
+            R"({"servers":[{"tag":"bootstrap","address":"udp://1.1.1.1:53"},{"tag":"secure","address":"https://1.1.1.1/dns-query","addressResolver":"bootstrap"}],"final":"secure"})"));
         QVERIFY2(result.ok, qPrintable(result.error));
         QVERIFY(result.xrayError.contains(QStringLiteral("addressResolver")));
         QVERIFY(result.singBoxError.isEmpty());
@@ -162,7 +162,7 @@ private slots:
     void rejectsUnsupportedCoreSpecificSemanticsInsteadOfDroppingThem()
     {
         auto result = DnsPolicy::build(QStringLiteral(
-            R"({"servers":[{"tag":"one","address":"https://dns.google/dns-query","detour":"proxy"}]})"));
+            R"({"servers":[{"tag":"one","address":"https://1.1.1.1/dns-query","detour":"proxy"}]})"));
         QVERIFY(result.ok);
         QVERIFY(!result.xrayError.isEmpty());
         QVERIFY(result.singBox.value(QStringLiteral("servers")).toArray().first().toObject()
