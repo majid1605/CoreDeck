@@ -2,6 +2,8 @@
 
 #include <QtMath>
 #include <QCryptographicHash>
+#include <QAbstractSocket>
+#include <QHostAddress>
 #include <QNetworkInterface>
 #include <QNetworkAddressEntry>
 #include <algorithm>
