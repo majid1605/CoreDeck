@@ -312,8 +312,12 @@ bool WarpManager::buildAccount(const QJsonObject& response, const QString& token
     return true;
 }
 
-void WarpManager::registerDevice(quint16 socksProxyPort)
+void WarpManager::registerDevice(bool termsAccepted, quint16 socksProxyPort)
 {
+    if (!termsAccepted) {
+        emit operationFinished(false, QStringLiteral("Cloudflare application terms must be accepted before registration."));
+        return;
+    }
     if (busy_) { emit operationFinished(false, QStringLiteral("A WARP operation is already in progress.")); return; }
     if (!account_.isEmpty()) { emit operationFinished(false, QStringLiteral("A WARP device is already registered. Remove it before registering another.")); return; }
     setBusy(true);
