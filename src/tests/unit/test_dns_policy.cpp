@@ -58,7 +58,7 @@ private slots:
         QCOMPARE(rules.at(0).toObject().value(QStringLiteral("domain_suffix")).toArray().first().toString(),
                  QStringLiteral("example.org"));
         QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("UseIPv6"));
-        QCOMPARE(result.xray.value(QStringLiteral("servers")).toArray().at(1).toObject()
+        QCOMPARE(result.xray.value(QStringLiteral("servers")).toArray().at(0).toObject()
                      .value(QStringLiteral("address")).toString(),
                  QStringLiteral("https://1.1.1.1/dns-query"));
     }
