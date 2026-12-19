@@ -11,6 +11,7 @@ namespace {
 const QSet<QString>& requiredReleaseTags()
 {
     static const QSet<QString> tags{
+        QStringLiteral("with_gvisor"),
         QStringLiteral("with_quic"),
         QStringLiteral("with_wireguard"),
         QStringLiteral("with_utls"),
@@ -44,8 +45,10 @@ bool SingBoxRuntimeInfo::supportsFeature(const QString& feature) const
         return singBoxLx && buildTags.contains(QStringLiteral("with_trusttunnel"));
     if (normalized == QStringLiteral("clash-api"))
         return buildTags.contains(QStringLiteral("with_clash_api"));
-    if (normalized == QStringLiteral("masque") ||
-        normalized == QStringLiteral("reality-hybrid-keyshare"))
+    if (normalized == QStringLiteral("masque"))
+        return singBoxLx && buildTags.contains(QStringLiteral("with_gvisor")) &&
+            buildTags.contains(QStringLiteral("with_quic"));
+    if (normalized == QStringLiteral("reality-hybrid-keyshare"))
         return singBoxLx;
     return false;
 }
