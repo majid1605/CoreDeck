@@ -19,7 +19,7 @@
 - 每个 Instance 独立 DNS/路由 JSON 和多跳链；
 - 本地 SOCKS/HTTP 代理模式。
 
-目前 Registry 和 Builder 尚未提供完整的一等 MASQUE/WARP 或 AmneziaWG 支持。现有 WireGuard 是用户态 Endpoint，不是系统级 TUN。全局 TUN 管理器和完整 Kill Switch 生命周期也尚未实现。
+当前 Builder 已包含受 sing-box-lx 限制的 MASQUE/WARP、XHTTP 和 AmneziaWG 参数路径；但 WARP identity 注册和精确 Build Tag 检测尚未完成。现有 WireGuard 是用户态 Endpoint，不是系统级 TUN。全局 TUN 管理器和完整 Kill Switch 生命周期也尚未实现。
 
 ## 3. 协议及实际限制
 
@@ -57,43 +57,20 @@ Cloudflare WARP 的 MASQUE 模式使用 CONNECT-IP。HTTP/3 运行在 QUIC/UDP �
 
 SNI 是 TLS 服务器名称，不是通用的 DPI 绕过开关。随意填写无关域名可能导致证书验证、pinning 或服务路由失败。默认应使用核心/服务提供方指定的 SNI，手动覆盖必须验证并提示风险。
 
-## 4. WARP 的两种集成方式
+## 4. 由 CoreDeck 原生实现 WARP 与 MASQUE
 
-### Aether 作为独立 WARP 服务
+CoreDeck 不会把 Aether、Lantern 或 Psiphon 等独立 VPN/代理客户端作为运行时或链式代理节点来管理。唯一的数据平面执行引擎是用户选择的核心；WARP 身份注册、Endpoint 发现、连接验证、策略决策、安全持久化和生命周期管理都由 CoreDeck 自己实现。
 
-CluvexStudio Aether 是 Rust 用户态 WARP 引擎。Linux 提供 x86_64、ARM64 和 ARMv7 版本，包括 glibc 和静态 musl 构建。它不需要内核 VPN 驱动，并提供本地 SOCKS5。支持 HTTP/3 和 HTTP/2 上的 MASQUE、WireGuard、Endpoint 扫描、数据平面验证、可选流量混淆、路由规则和上游代理。
+当前 Builder 可以通过 sing-box-lx 生成 MASQUE/WARP outbound，并且只有选择该运行时才允许生成。WARP identity 注册/配置、安全密钥生命周期和 Endpoint 发现尚未完成。仅仅成功解码 Base64 并不能证明密钥是有效 DER，也不能证明它符合核心版本的配置 Schema。
 
-建议将其作为 CoreDeck 管理的独立 WARP 服务：
-1. 查找外部 Aether 可执行文件，或由用户明确确认后安装校验过的版本。
-2. 为 WARP identity 创建独立的私有数据目录。
-3. 使用仅绑定 loopback 的 SOCKS 地址启动。
-4. 监控子进程，并通过该 SOCKS 端口验证真实 HTTP 流量。
-5. 允许把本地 SOCKS 作为普通 CoreDeck 链路中的一个 hop。
+AmneziaWG 和 XHTTP 的生成同样依赖 sing-box-lx。目前这是 sing-box 运行时的全局选择，而不是每个 Instance 单独选择。实际能力必须与已安装二进制的版本和 Build Tag 对照；静态 Capability Registry 本身不能证明支持。
 
-限制：
-- Aether 的 SOCKS 没有身份验证，必须只监听 loopback。
-- identity/config 文件包含密钥和凭据，必须限制文件权限。
-- 默认不能向局域网开放监听端口。
-- Endpoint 自动扫描属于引擎自身能力；CoreDeck 应显示实际结果，而不能承诺某个国家或永远最优的线路。
-- Aether 使用 AGPL-3.0-only，并有独立商标政策。应作为可选外部程序使用，不要把源码复制进 MIT 应用，也不要在未审核许可证前重新分发二进制；不要复制其商标和视觉资产。
-
-### sing-box-lx 原生 MASQUE outbound
-
-Android 客户端 L×Box 使用 sing-box 的下游 fork：**sing-box-lx**。该 fork 文档列出：
-- 原生 MASQUE/WARP outbound；
-- AmneziaWG 2.0/3.x；
-- 新版 Xray REALITY 和 XHTTP 扩展兼容性；
-- DNS groups、routing、detours/chains 和核心状态观测。
-
-在 1.14 系列中，WARP outbound 使用已注册的 ECDSA P-256 identity，包括私钥、服务端公钥 pin 和分配的 IPv4/IPv6 地址。配置使用 `cloudflare` profile，以及 `vhttp=h3` 或 `h2`。此模式下核心本身不会注册 WARP 设备，客户端应用必须完成注册并安全保存 identity。私钥默认不能写入日志或普通导出文件。
-
-**版本警告：**当前列出的稳定版本是 sing-box-lx 1.14.9-lx.56。1.15.0-lx.1-rc.5 是预发布版本，并更改了 `masque-client` schema：WARP 参数迁移到新的上游字段，旧的 `profile/private_key/public_key` 不再适用于该 client 类型。不能混用 1.14 和 1.15 schema。CoreDeck 初始支持应固定到一个稳定版本系列；待 1.15 稳定后再单独增加适配器。
-
-### 推荐职责划分
-
-- Aether：WARP 注册、Endpoint 自动发现、H2/H3 选择和 Smart Auto；通过本地 SOCKS 接入 CoreDeck 链路。
-- sing-box-lx：在 sing-box 配置/链路中使用原生 WARP/MASQUE outbound，并支持 AmneziaWG。
-- 官方 sing-box：继续处理标准协议；只有在实际二进制通过能力验证后才显示 MASQUE/AWG。
+实现规则：
+- 不集成 Aether/Lantern/Psiphon 进程，也不把它们的外部 SOCKS 作为 CoreDeck 链式节点。
+- CoreDeck 必须基于经过审查的协议自行实现 WARP identity 注册和安全密钥管理，并从日志、备份及普通导出中排除 Secret。
+- MASQUE H2/H3 和隧道参数必须匹配指定 sing-box-lx 版本的 Schema，并由同一个二进制验证。
+- 在身份注册功能完成前，MASQUE 配置必须使用已存在且有效的 identity 与分配的 IP 前缀。
+- 不得向官方 sing-box 或缺少所需 Build Tag 的二进制显示 Fork 专属选项。
 
 ## 5. DPI 感知的连接选择
 
@@ -130,7 +107,7 @@ Global TUN 需要独立 Linux 网络服务，负责创建接口、routes、polic
 - 域模型和协议解析不依赖具体引擎。
 - 为每个可执行文件维护带版本的 capabilities：版本、build tags、协议、transport、安全模式和功能。
 - 在 Core Manager 中增加独立 sing-box-lx provider，验证 SHA-256 并调用原生配置检查器。
-- 增加可选 Aether Service Manager，负责进程、私有 identity、loopback SOCKS 和数据平面验证。
+- 在 CoreDeck 内实现 WARP identity 管理、Endpoint 发现、数据平面验证和连接选择。
 - 增加 WARP/MASQUE 与 AWG 数据模型，并在导入/导出时保留未知字段。
 - 保留 Xray adapter 处理 Xray 专属功能。
 - 将 Global TUN 实现为只有一个 owner 的独立服务，并支持权限管理和回滚。
@@ -142,8 +119,6 @@ Global TUN 需要独立 Linux 网络服务，负责创建接口、routes、polic
 
 ## 10. 主要资料
 
-- [Aether 引擎](https://github.com/CluvexStudio/Aether) 与[完整指南](https://github.com/CluvexStudio/Aether/blob/main/Docs/DOCS.en.md)
-- [Aether 商标政策](https://github.com/CluvexStudio/Aether/blob/main/TRADEMARK.md)
 - [L×Box](https://github.com/Leadaxe/LxBox)、[协议目录](https://github.com/Leadaxe/LxBox/blob/main/docs/PROTOCOLS.md)、[核心说明](https://github.com/Leadaxe/LxBox/blob/main/docs/KERNEL.md)
 - [sing-box-lx](https://github.com/Leadaxe/sing-box-lx) 与[AmneziaWG 技术说明](https://github.com/Leadaxe/sing-box-lx/blob/lx/docs-lx/amneziawg-explained.md)
 - [AmneziaWG 官方文档](https://docs.amnezia.org/documentation/amnezia-wg/)
