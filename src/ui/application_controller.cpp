@@ -2072,6 +2072,11 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             && torBootstrapPercent_.value(dependencyId, 0) < 100;
         if (dependencyState == InstanceState::Running && !torNeedsBootstrap)
             continue;
+        if (dependencyState == InstanceState::Stopping) {
+            emit operationCompleted(false, QStringLiteral("Upstream Instance %1 is stopping; start the dependent Instance again after the upstream has stopped.")
+                .arg(dependency->name));
+            return;
+        }
 
         if (pendingDependencyStarts_.contains(instanceId)) {
             if (pendingDependencyIds_.value(instanceId) == dependencyId)
@@ -2581,6 +2586,7 @@ void ApplicationController::stopDependentInstances(const QUuid& upstreamInstance
 
 void ApplicationController::stopInstanceCore(const QUuid& instanceId) {
     pendingDependencyStarts_.remove(instanceId);
+    pendingDependencyIds_.remove(instanceId);
     torSmartConnectCandidates_.remove(instanceId);
     torSmartConnectIndex_.remove(instanceId);
     torSmartConnectGeneration_.remove(instanceId);
