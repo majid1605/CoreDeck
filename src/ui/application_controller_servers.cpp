@@ -190,6 +190,23 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         capabilities = CoreCapabilityRegistry::forSingBoxRuntime(lxVerified);
     }
 
+    SingBoxRuntimeInfo selectedSingBoxRuntime;
+    bool useSingBoxLx = false;
+    if (managed->coreType == CoreType::SingBox && settings_ &&
+        settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+        useSingBoxLx = true;
+        const QString executable = SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath());
+        selectedSingBoxRuntime = SingBoxRuntimeInfo::probe(executable);
+        if (!selectedSingBoxRuntime.valid || !selectedSingBoxRuntime.singBoxLx) {
+            emit operationCompleted(false, QStringLiteral("The selected sing-box-lx runtime is not verified: %1")
+                .arg(selectedSingBoxRuntime.error));
+            return {};
+        }
+    }
+    const SingBoxConfigBuilder singBoxBuilder(useSingBoxLx
+        ? SingBoxConfigBuilder::RuntimeProbe([selectedSingBoxRuntime] { return selectedSingBoxRuntime; })
+        : SingBoxConfigBuilder::RuntimeProbe{});
+
     QList<Server> eligible;
     for (const Server& candidate : profileServers) {
         if (!candidate.enabled) continue;
@@ -210,7 +227,20 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         candidateInstance.chainServerIds.clear();
         const ServerInstanceDependencies dependencies =
             collectServerInstanceDependencies(profileServers, candidateInstance);
-        if (!dependencies.error.isEmpty()) continue;
+        if (!dependencies.error.isEmpty() || dependencies.instanceIds.contains(id)) continue;
+        bool dependenciesExist = true;
+        for (const QUuid& dependencyId : dependencies.instanceIds) {
+            if (!findManagedInstance(dependencyId).has_value()) {
+                dependenciesExist = false;
+                break;
+            }
+        }
+        if (!dependenciesExist) continue;
+
+        const auto built = managed->coreType == CoreType::Xray
+            ? XrayConfigBuilder().build(candidateInstance, resolution.servers)
+            : singBoxBuilder.build(candidateInstance, resolution.servers);
+        if (!built.ok) continue;
         eligible.append(candidate);
     }
 
