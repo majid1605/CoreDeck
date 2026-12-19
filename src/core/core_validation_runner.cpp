@@ -49,7 +49,7 @@ CoreValidationResult CoreValidationRunner::validateFile(CoreType coreType, const
     if (!executable.isExecutable())
         return {false, -1, {}, QStringLiteral("Selected Core file is not executable: %1").arg(executablePath)};
 #endif
-    if (!QFileInfo::isFile(configPath))
+    if (!QFileInfo(configPath).isFile())
         return {false, -1, {}, QStringLiteral("Core validation config file does not exist: %1").arg(configPath)};
 
     const QStringList arguments = coreValidationArguments(coreType, configPath, workingDirectory);
@@ -58,8 +58,7 @@ CoreValidationResult CoreValidationRunner::validateFile(CoreType coreType, const
 
     QProcess process;
     process.setProcessChannelMode(QProcess::MergedChannels);
-    process.setWorkingDirectory(workingDirectory.trimmed().isEmpty()
-        ? QFileInfo(configPath).absolutePath() : workingDirectory);
+    process.setWorkingDirectory(QFileInfo(configPath).absolutePath());
     process.setProcessEnvironment(CoreProcess::buildProcessEnvironment(executablePath));
     QByteArray output;
     bool outputExceeded = false;
@@ -81,6 +80,7 @@ CoreValidationResult CoreValidationRunner::validateFile(CoreType coreType, const
                 QStringLiteral("Core configuration validation timed out after 15 seconds.")};
     }
     output += process.readAll();
+    if (output.size() > kMaxOutputBytes) outputExceeded = true;
     if (outputExceeded)
         return {false, process.exitCode(), QString::fromUtf8(output.left(kMaxOutputBytes)).trimmed(),
                 QStringLiteral("Core validator output exceeded the 1 MiB safety limit.")};
