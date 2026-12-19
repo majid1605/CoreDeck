@@ -198,7 +198,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
 
         bool supported = true;
         for (const Server& hop : resolution.servers) {
-            if (!capabilities.supportsProtocol(hop.protocol)) {
+            if (!capabilities.protocols.contains(CoreCapabilityRegistry::normalizeProtocol(hop.protocol))) {
                 supported = false;
                 break;
             }
