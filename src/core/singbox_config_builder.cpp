@@ -4,6 +4,7 @@
 #include <QHostAddress>
 #include <QUrl>
 #include <algorithm>
+#include <limits>
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QRegularExpression>
