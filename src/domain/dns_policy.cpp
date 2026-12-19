@@ -138,7 +138,7 @@ bool parseAddress(const QString& input, Server* server, QString* error)
     QHostAddress address;
     const bool isIp = address.setAddress(server->host);
     static const QRegularExpression hostnamePattern(
-        QStringLiteral("^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$"));
+        QStringLiteral("^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*\\.?$"));
     if (!isIp && !hostnamePattern.match(server->host).hasMatch()) {
         if (error) *error = QStringLiteral("DNS server host is not a valid IP address or hostname: %1").arg(server->host);
         return false;
@@ -306,6 +306,8 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     }
 
     QHash<QString, QString> resolverDependencies;
+    QHash<QString, Server> serversByTag;
+    for (const Server& server : servers) serversByTag.insert(server.tag, server);
     for (const Server& server : servers) {
         QHostAddress literalAddress;
         const bool endpointIsIp = literalAddress.setAddress(server.host);
@@ -315,10 +317,17 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
                     .arg(server.tag);
                 return result;
             }
+            const Server resolver = serversByTag.value(server.addressResolver);
+            QHostAddress resolverAddress;
+            if (resolver.detour != QStringLiteral("direct") ||
+                !resolverAddress.setAddress(resolver.host)) {
+                result.singBoxError = QStringLiteral("DNS addressResolver '%1' must be a direct server with a literal IP endpoint to prevent recursive DNS lookups.")
+                    .arg(server.addressResolver);
+            }
             resolverDependencies.insert(server.tag, server.addressResolver);
             result.xrayError = QStringLiteral("DNS addressResolver is sing-box-specific; this policy requires sing-box.");
         } else if (!endpointIsIp && server.type != QStringLiteral("local")) {
-            result.singBoxError = QStringLiteral("DNS server '%1' uses a hostname without addressResolver; add a bootstrap DNS server with an IP endpoint to prevent resolver loops.")
+            result.singBoxError = QStringLiteral("DNS server '%1' uses a hostname without addressResolver; add a direct bootstrap DNS server with a literal IP endpoint to prevent resolver loops.")
                 .arg(server.tag);
         }
     }
