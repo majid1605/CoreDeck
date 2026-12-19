@@ -11,6 +11,7 @@
 #include "core/core_validation_command.h"
 #include "core/share_link_parser.h"
 #include "core/singbox_adapter.h"
+#include "core/singbox_runtime_info.h"
 #include "core/singbox_config_builder.h"
 #include "core/singbox_traffic_parser.h"
 #include "core/subscription_payload_decoder.h"
@@ -2407,8 +2408,19 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         static SingBoxAdapter adapter;
         executablePath = adapter.findExecutable(QCoreApplication::applicationDirPath());
         if (executablePath.isEmpty() || !QFileInfo::exists(executablePath)) {
-            emit operationCompleted(false, QStringLiteral("sing-box executable not found"));
+            const bool lxSelected = settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
+            emit operationCompleted(false, lxSelected
+                ? QStringLiteral("sing-box-lx is selected but its verified executable is unavailable. Upstream sing-box fallback is disabled.")
+                : QStringLiteral("sing-box executable not found"));
             return;
+        }
+        if (settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+            const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executablePath);
+            if (!runtime.valid || !runtime.singBoxLx) {
+                emit operationCompleted(false, QStringLiteral("Selected sing-box-lx executable failed its pinned version/build-tag check: %1")
+                    .arg(runtime.error));
+                return;
+            }
         }
     }
 
