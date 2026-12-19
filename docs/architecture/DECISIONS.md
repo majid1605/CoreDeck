@@ -24,3 +24,8 @@ Core-specific protocol, transport, security-mode, and runtime-feature support is
 
 ## DEC-008 — Resource-bounded developer builds
 Documented Linux build commands must use `scripts/build-limited.sh`, which enforces a 4 GiB memory ceiling, single-job compilation, and low CPU/I/O priority. Unbounded parallel build instructions are not permitted.
+
+
+## CoreDeck-owned transport orchestration
+
+Standalone VPN/proxy client applications are not runtime dependencies, managed services, or chain-hop providers. CoreDeck may use supported protocol cores (Xray, sing-box/sing-box-lx, Tor and supported core integrations), but all product behavior around endpoint discovery, connection testing, strategy selection, fallback, WARP identity lifecycle, DNS, routing, TUN and Kill Switch is owned by CoreDeck. Fork-specific features must be gated by the actual selected executable's version and build capabilities, not by a generic core-family label.
