@@ -25,6 +25,7 @@ struct Server {
     QStringList domains;
     bool insecure{false};
     bool skipFallback{false};
+    bool explicitTag{false};
 };
 
 struct Rule {
@@ -257,6 +258,7 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         } else if (item.isObject()) {
             const QJsonObject object = item.toObject();
             server.tag = object.value(QStringLiteral("tag")).toString().trimmed();
+            server.explicitTag = !server.tag.isEmpty();
             if (server.tag.isEmpty()) server.tag = QStringLiteral("dns-%1").arg(index + 1);
             if (!parseAddress(object.value(QStringLiteral("address")).toString(), &server, &result.error))
                 return result;
