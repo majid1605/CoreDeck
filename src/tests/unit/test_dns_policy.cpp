@@ -95,6 +95,28 @@ private slots:
                     .contains(QStringLiteral("ip_cidr")));
     }
 
+    void requiresBootstrapResolverForHostnameEndpointsAndDetectsCycles()
+    {
+        auto result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"bootstrap","address":"udp://1.1.1.1:53"},{"tag":"secure","address":"https://dns.google/dns-query","addressResolver":"bootstrap"}],"final":"secure"})"));
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.xrayError.contains(QStringLiteral("addressResolver")));
+        QVERIFY(result.singBoxError.isEmpty());
+        const QJsonArray servers = result.singBox.value(QStringLiteral("servers")).toArray();
+        QCOMPARE(servers.at(1).toObject().value(QStringLiteral("domain_resolver")).toString(),
+                 QStringLiteral("bootstrap"));
+
+        result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"one","address":"https://dns.one/dns-query"},{"tag":"two","address":"https://dns.two/dns-query"}]})"));
+        QVERIFY(result.ok);
+        QVERIFY(result.singBoxError.contains(QStringLiteral("addressResolver")));
+
+        result = DnsPolicy::build(QStringLiteral(
+            R"({"servers":[{"tag":"one","address":"udp://1.1.1.1:53","addressResolver":"two"},{"tag":"two","address":"udp://8.8.8.8:53","addressResolver":"one"}]})"));
+        QVERIFY(!result.ok);
+        QVERIFY(result.error.contains(QStringLiteral("cycle")));
+    }
+
     void rejectsUnsupportedCoreSpecificSemanticsInsteadOfDroppingThem()
     {
         auto result = DnsPolicy::build(QStringLiteral(
