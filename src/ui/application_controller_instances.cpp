@@ -135,7 +135,9 @@ void ApplicationController::addInstance() {
 }
 
 QString ApplicationController::createInstanceWithSettings(const QString& name, const QString& coreType, int socksPort, int httpPort, const QString& profileId, const QString& serverId, int logLevel, bool autoStart) {
-    const QString normalizedCore = coreType.trimmed().toLower();
+    QString normalizedCore = coreType.trimmed().toLower();
+    if (normalizedCore == QStringLiteral("sing-box") || normalizedCore == QStringLiteral("sing_box"))
+        normalizedCore = QStringLiteral("singbox");
     if (normalizedCore == QStringLiteral("tor")) {
         emit operationCompleted(false, QStringLiteral("Tor is a standalone service. Open the Tor page to configure it."));
         return {};
