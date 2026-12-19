@@ -2,8 +2,10 @@
 #include "infrastructure/storage_paths.h"
 #include "runtime/warp_manager.h"
 #include "core/singbox_adapter.h"
+#include "core/singbox_runtime_info.h"
 #include <QJsonArray>
 #include <QHostAddress>
+#include <QCoreApplication>
 #include <QUrl>
 #include <algorithm>
 #include <limits>
@@ -16,6 +18,21 @@ namespace coredeck {
 namespace {
 QString stringValue(const QJsonObject& o,const QString& k,const QString& fallback={}) {
     const auto v=o.value(k); return v.isString()?v.toString():fallback;
+}
+bool requireVerifiedSingBoxLx(QString* error)
+{
+    if (!QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+        if (error) *error = QStringLiteral("This feature requires the sing-box-lx runtime to be selected in Core Manager.");
+        return false;
+    }
+    const SingBoxAdapter adapter;
+    const QString executable = adapter.findExecutable(QCoreApplication::applicationDirPath());
+    const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
+    if (!runtime.valid || !runtime.singBoxLx) {
+        if (error) *error = QStringLiteral("The selected sing-box-lx executable is not verified: %1").arg(runtime.error);
+        return false;
+    }
+    return true;
 }
 QJsonObject tlsSettings(const QJsonObject& s,const QString& host) {
     QJsonObject tls{{QStringLiteral("enabled"),true}};
@@ -396,7 +413,6 @@ bool parseBooleanSetting(const QJsonValue& value, bool* result)
 }
 
 QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,QString* error) {
-    const bool lxEnabled = QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
     const QStringList awgKeys{
         QStringLiteral("jc"),QStringLiteral("jmin"),QStringLiteral("jmax"),
         QStringLiteral("s1"),QStringLiteral("s2"),QStringLiteral("s3"),QStringLiteral("s4"),
@@ -413,10 +429,8 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
             const QJsonValue value = settings.value(key);
             return value.isBool() ? value.toBool() : !value.toString().trimmed().isEmpty();
         });
-    if (hasAwgSettings && !lxEnabled) {
-        *error = QStringLiteral("AmneziaWG parameters require the verified sing-box-lx runtime.");
+    if (hasAwgSettings && !requireVerifiedSingBoxLx(error))
         return {};
-    }
     const QString privateKey=stringValue(settings,QStringLiteral("privateKey"));
     const QString peerPublicKey=stringValue(settings,QStringLiteral("peerPublicKey"),stringValue(settings,QStringLiteral("publicKey")));
     const QStringList addresses=csvValues(stringValue(settings,QStringLiteral("localAddress")));
@@ -626,10 +640,8 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
                     {QStringLiteral("server_port"),endpointPort}};
     if(protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")) {
         const QString transport=stringValue(s,QStringLiteral("transport"),stringValue(s,QStringLiteral("net"),stringValue(s,QStringLiteral("type"),QStringLiteral("tcp")))).toLower();
-        if(transport==QStringLiteral("xhttp") &&
-           !QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
-            *error=QStringLiteral("XHTTP requires the verified sing-box-lx runtime. Install it and select it in Core Manager.");return {};
-        }
+        if(transport==QStringLiteral("xhttp") && !requireVerifiedSingBoxLx(error))
+            return {};
         if(transport==QStringLiteral("xhttp") &&
            stringValue(s,QStringLiteral("flow")).contains(QStringLiteral("vision"),Qt::CaseInsensitive)) {
             *error=QStringLiteral("XHTTP transport is incompatible with XTLS-Vision flow.");
@@ -637,9 +649,8 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
         }
     }
     if(protocol==QStringLiteral("masque")) {
-        if(!QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
-            *error=QStringLiteral("MASQUE/WARP requires the verified sing-box-lx runtime. Install it and select it in Core Manager.");return {};
-        }
+        if(!requireVerifiedSingBoxLx(error))
+            return {};
         const auto decodeKey=[](const QString& value) {
             return QByteArray::fromBase64(value.toLatin1(),QByteArray::AbortOnBase64DecodingErrors);
         };
@@ -774,9 +785,8 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
                 };
                 const QString keyShare=stringValue(s,QStringLiteral("realityKeyShare"));
                 if(!keyShare.isEmpty()) {
-                    if(!QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
-                        *error=QStringLiteral("REALITY key-share selection requires the sing-box-lx runtime.");return {};
-                    }
+                    if(!requireVerifiedSingBoxLx(error))
+                        return {};
                     if(keyShare!=QStringLiteral("hybrid") && keyShare!=QStringLiteral("classical")) {
                         *error=QStringLiteral("REALITY key share must be hybrid or classical.");return {};
                     }
