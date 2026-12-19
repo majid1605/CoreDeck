@@ -221,6 +221,20 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     }
 
     const QJsonObject root = document.object();
+    if (root.contains(QStringLiteral("strategy")) && !root.value(QStringLiteral("strategy")).isString()) {
+        result.error = QStringLiteral("DNS strategy must be a string.");
+        return result;
+    }
+    if (root.contains(QStringLiteral("final")) && !root.value(QStringLiteral("final")).isString()) {
+        result.error = QStringLiteral("DNS final must be a server tag string.");
+        return result;
+    }
+    for (const QString& key : {QStringLiteral("disableCache"), QStringLiteral("independentCache")}) {
+        if (root.contains(key) && !root.value(key).isBool()) {
+            result.error = QStringLiteral("DNS '%1' must be a boolean.").arg(key);
+            return result;
+        }
+    }
     QString strategyInput = root.value(QStringLiteral("strategy")).toString();
     if (strategyInput.isEmpty()) {
         const QString legacyStrategy = root.value(QStringLiteral("queryStrategy")).toString();
@@ -265,12 +279,33 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         } else if (item.isObject()) {
             const QJsonObject object = item.toObject();
             server.sourceObject = object;
+            for (const QString& key : {QStringLiteral("tag"), QStringLiteral("address"),
+                                       QStringLiteral("detour"), QStringLiteral("addressResolver")}) {
+                if (object.contains(key) && !object.value(key).isString()) {
+                    result.error = QStringLiteral("DNS server '%1' must be a string.").arg(key);
+                    return result;
+                }
+            }
+            for (const QString& key : {QStringLiteral("skipFallback"), QStringLiteral("insecure")}) {
+                if (object.contains(key) && !object.value(key).isBool()) {
+                    result.error = QStringLiteral("DNS server '%1' must be a boolean.").arg(key);
+                    return result;
+                }
+            }
             server.tag = object.value(QStringLiteral("tag")).toString().trimmed();
             server.explicitTag = !server.tag.isEmpty();
             if (server.tag.isEmpty()) server.tag = QStringLiteral("dns-%1").arg(index + 1);
             if (!parseAddress(object.value(QStringLiteral("address")).toString(), &server, &result.error))
                 return result;
             if (object.contains(QStringLiteral("port"))) {
+                if (server.type == QStringLiteral("local")) {
+                    result.error = QStringLiteral("The local DNS server does not accept a port.");
+                    return result;
+                }
+                if (!object.value(QStringLiteral("port")).isDouble()) {
+                    result.error = QStringLiteral("DNS server port must be an integer.");
+                    return result;
+                }
                 const int port = object.value(QStringLiteral("port")).toInt(-1);
                 if (port < 1 || port > 65535) {
                     result.error = QStringLiteral("DNS server object port must be between 1 and 65535.");
