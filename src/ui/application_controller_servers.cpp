@@ -254,6 +254,17 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         eligible.append(candidate);
     }
 
+    const QString networkFingerprint = ConnectionIntelligence::networkFingerprint();
+    if (!networkFingerprint.isEmpty() && settings_) {
+        const QString key = QStringLiteral("connection/lastKnownGood/%1/%2")
+            .arg(networkFingerprint, managed->profileId.toString(QUuid::WithoutBraces));
+        const QString lastKnownGoodId = settings_->value(key).toString();
+        const auto knownGood = std::find_if(eligible.begin(), eligible.end(),
+            [&](const Server& server) { return server.id.toString(QUuid::WithoutBraces) == lastKnownGoodId; });
+        if (knownGood != eligible.end() && knownGood != eligible.begin())
+            std::rotate(eligible.begin(), knownGood, knownGood + 1);
+    }
+
     const int maximumCandidates = qBound(1,
         QSettings().value(QStringLiteral("deck/autoSelectMaxCandidates"), 50).toInt(), 100);
     if (eligible.size() > maximumCandidates)
@@ -277,6 +288,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         bool useSingBoxLx{false};
         QString singBoxRuntimeVersion;
         QString singBoxBuildTags;
+        QString networkFingerprint;
     };
     auto state = QSharedPointer<AutoSelectionState>::create();
     state->instanceId = id;
@@ -287,6 +299,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
     state->useSingBoxLx = useSingBoxLx;
     state->singBoxRuntimeVersion = selectedSingBoxRuntime.version;
     state->singBoxBuildTags = selectedSingBoxRuntime.buildTags.join(QLatin1Char(','));
+    state->networkFingerprint = networkFingerprint;
 
     autoSelectionCancelRequested_.remove(id);
     autoSelectionInProgress_.insert(id);
@@ -337,6 +350,12 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
 
         if (autoSelectionCancelRequested_.contains(state->instanceId)) {
             finish(false, QStringLiteral("Automatic selection was cancelled. The previous server selection was kept."), QString());
+            return;
+        }
+
+        if (!state->networkFingerprint.isEmpty() &&
+            ConnectionIntelligence::networkFingerprint() != state->networkFingerprint) {
+            finish(false, QStringLiteral("The active network changed during probing; no result was applied. Run Auto Select again on the current network."), QString());
             return;
         }
 
@@ -405,6 +424,12 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         }
         instanceRegistry_->update(updated);
         const QString selectedId = updated.serverId.toString(QUuid::WithoutBraces);
+        if (!state->networkFingerprint.isEmpty() && settings_) {
+            const QString key = QStringLiteral("connection/lastKnownGood/%1/%2")
+                .arg(state->networkFingerprint, state->profileId.toString(QUuid::WithoutBraces));
+            settings_->setValue(key, selectedId);
+            settings_->sync();
+        }
         const QString message = QStringLiteral("Selected %1 — %2 (score %3).")
             .arg(ranked.first().server.name, ranked.first().explanation)
             .arg(ranked.first().score, 0, 'f', 1);
