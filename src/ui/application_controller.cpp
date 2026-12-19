@@ -1362,17 +1362,38 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         return;
     }
 
-    QFile configFile(tempDir->filePath(QStringLiteral("config.json")));
-    if (!configFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+    const QString testConfigPath = tempDir->filePath(QStringLiteral("config.json"));
+    QFile configFile(testConfigPath);
+    const QByteArray configBytes = configJson.toUtf8();
+    if (!configFile.open(QIODevice::WriteOnly | QIODevice::Text) ||
+        configFile.write(configBytes) != configBytes.size() || !configFile.flush()) {
         PortAllocator::release(testInstance.socksPort);
         PortAllocator::release(testInstance.httpPort);
         PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
-        emit operationCompleted(false, QStringLiteral("Unable to write temporary core config"));
+        emit operationCompleted(false, QStringLiteral("Unable to write temporary core config: %1").arg(configFile.errorString()));
         if (completion) completion();
         return;
     }
-    configFile.write(configJson.toUtf8());
     configFile.close();
+    if (!QFile::setPermissions(testConfigPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        PortAllocator::release(testInstance.socksPort);
+        PortAllocator::release(testInstance.httpPort);
+        PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
+        emit operationCompleted(false, QStringLiteral("Unable to secure temporary test configuration permissions."));
+        if (completion) completion();
+        return;
+    }
+
+    const CoreValidationResult nativeValidation = CoreValidationRunner::validateFile(
+        testInstance.coreType, executable, testConfigPath, tempDir->path());
+    if (!nativeValidation.valid) {
+        PortAllocator::release(testInstance.socksPort);
+        PortAllocator::release(testInstance.httpPort);
+        PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
+        emit operationCompleted(false, QStringLiteral("Core rejected the test configuration: %1").arg(nativeValidation.error));
+        if (completion) completion();
+        return;
+    }
 
     auto* network = new QNetworkAccessManager(this);
     network->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), testInstance.socksPort));
