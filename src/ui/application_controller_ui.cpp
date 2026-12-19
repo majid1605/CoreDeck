@@ -9,6 +9,8 @@
 #include "core/core_release_manager.h"
 #include "core/core_capability_registry.h"
 #include "core/core_validation_command.h"
+#include "core/core_validation_runner.h"
+#include "core/singbox_runtime_info.h"
 #include "core/share_link_parser.h"
 #include "core/singbox_adapter.h"
 #include "core/singbox_config_builder.h"
@@ -102,6 +104,34 @@
 #include <optional>
 
 namespace coredeck {
+
+namespace {
+bool resolveNativeValidationExecutable(CoreType coreType, QSettings* settings,
+                                       QString* executablePath, QString* error)
+{
+    if (!executablePath) return false;
+    if (coreType == CoreType::Xray) {
+        *executablePath = XrayAdapter().findExecutable(QCoreApplication::applicationDirPath());
+    } else if (coreType == CoreType::SingBox) {
+        *executablePath = SingBoxAdapter().findExecutable(QCoreApplication::applicationDirPath());
+        if (settings && settings->value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+            const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(*executablePath);
+            if (!runtime.valid || !runtime.singBoxLx) {
+                if (error) *error = QStringLiteral("Selected sing-box-lx failed its pinned version/build-tag check: %1").arg(runtime.error);
+                return false;
+            }
+        }
+    } else {
+        if (error) *error = QStringLiteral("Native JSON validation is available only for Xray and sing-box Instances.");
+        return false;
+    }
+    if (executablePath->isEmpty() || !QFileInfo::exists(*executablePath)) {
+        if (error) *error = QStringLiteral("The selected Core executable is unavailable.");
+        return false;
+    }
+    return true;
+}
+} // namespace
 
 // Instance management (UI variants)
 // ========================================================================
@@ -1079,7 +1109,7 @@ void ApplicationController::importConfigEditorFromUi(const QUrl& fileUrl) {
     const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : QString();
     if (path.isEmpty()) { emit operationCompleted(false, QStringLiteral("Choose a local JSON file")); return; }
     const auto instance = findManagedInstance(QUuid(configEditorInstanceId_));
-    if (!instance.has_value() || instance->coreType == CoreType::Tor) {
+    if (!instance.has_value() || (instance->coreType != CoreType::Xray && instance->coreType != CoreType::SingBox)) {
         emit operationCompleted(false, QStringLiteral("Select an Xray or sing-box Instance before importing JSON."));
         return;
     }
@@ -1092,6 +1122,17 @@ void ApplicationController::importConfigEditorFromUi(const QUrl& fileUrl) {
         ? XrayAdapter().validateConfig(bytes) : SingBoxAdapter().validateConfig(bytes);
     if (!validation.valid) {
         emit operationCompleted(false, QStringLiteral("The selected Core rejected this JSON: %1").arg(validation.error)); return;
+    }
+    QString executablePath, executableError;
+    if (!resolveNativeValidationExecutable(instance->coreType, settings_, &executablePath, &executableError)) {
+        emit operationCompleted(false, executableError);
+        return;
+    }
+    const CoreValidationResult nativeValidation = CoreValidationRunner::validate(
+        instance->coreType, executablePath, bytes);
+    if (!nativeValidation.valid) {
+        emit operationCompleted(false, QStringLiteral("The selected Core rejected this configuration: %1").arg(nativeValidation.error));
+        return;
     }
     // Preserve original JSON text verbatim so unknown future fields survive round-trips.
     configEditorText_ = QString::fromUtf8(bytes);
@@ -1135,8 +1176,8 @@ bool ApplicationController::saveConfigEditorFromUi(bool restart) {
         return false;
     }
     auto instance = instanceOpt.value();
-    if (instance.coreType == CoreType::Tor) {
-        emit operationCompleted(false, QStringLiteral("Tor configuration is managed through Tor settings."));
+    if (instance.coreType != CoreType::Xray && instance.coreType != CoreType::SingBox) {
+        emit operationCompleted(false, QStringLiteral("The Config Editor supports Xray and sing-box JSON only. Concord YAML is managed through its Profile."));
         return false;
     }
     
@@ -1145,6 +1186,17 @@ bool ApplicationController::saveConfigEditorFromUi(bool restart) {
         ? XrayAdapter().validateConfig(configBytes) : SingBoxAdapter().validateConfig(configBytes);
     if (!validation.valid) {
         emit operationCompleted(false, QStringLiteral("The selected Core rejected this configuration: %1").arg(validation.error));
+        return false;
+    }
+    QString executablePath, executableError;
+    if (!resolveNativeValidationExecutable(instance.coreType, settings_, &executablePath, &executableError)) {
+        emit operationCompleted(false, executableError);
+        return false;
+    }
+    const CoreValidationResult nativeValidation = CoreValidationRunner::validate(
+        instance.coreType, executablePath, configBytes);
+    if (!nativeValidation.valid) {
+        emit operationCompleted(false, QStringLiteral("The selected Core rejected this configuration: %1").arg(nativeValidation.error));
         return false;
     }
     instance.rawConfig = configEditorText_;
@@ -1158,6 +1210,41 @@ bool ApplicationController::saveConfigEditorFromUi(bool restart) {
     }
     emit operationCompleted(false, "Failed to save configuration");
     return false;
+}
+
+void ApplicationController::validateConfigEditorWithCoreFromUi()
+{
+    validateConfigEditorFromUi();
+    if (!configEditorValid_) {
+        emit operationCompleted(false, configEditorStatus_);
+        return;
+    }
+    const auto instance = findManagedInstance(QUuid(configEditorInstanceId_));
+    if (!instance.has_value() || (instance->coreType != CoreType::Xray && instance->coreType != CoreType::SingBox)) {
+        configEditorCoreValid_ = false;
+        configEditorCoreStatus_ = tr("Select an Xray or sing-box Instance");
+        emitUiDataChanged();
+        emit operationCompleted(false, configEditorCoreStatus_);
+        return;
+    }
+    QString executablePath, executableError;
+    if (!resolveNativeValidationExecutable(instance->coreType, settings_, &executablePath, &executableError)) {
+        configEditorCoreValid_ = false;
+        configEditorCoreStatus_ = executableError;
+        emitUiDataChanged();
+        emit operationCompleted(false, executableError);
+        return;
+    }
+    const CoreValidationResult result = CoreValidationRunner::validate(
+        instance->coreType, executablePath, configEditorText_.toUtf8());
+    configEditorCoreValid_ = result.valid;
+    configEditorCoreStatus_ = result.valid
+        ? tr("The selected Core accepted this configuration")
+        : result.error;
+    emitUiDataChanged();
+    emit operationCompleted(result.valid, result.valid
+        ? tr("Native Core validation passed")
+        : tr("Native Core validation failed: %1").arg(result.error));
 }
 
 void ApplicationController::discardConfigOverrideFromUi() {
