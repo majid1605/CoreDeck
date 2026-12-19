@@ -113,7 +113,12 @@ void ApplicationController::exportLogsFromUi(const QString& instanceId, const QS
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) { emit operationCompleted(false, QStringLiteral("Unable to export logs: %1").arg(file.errorString())); return; }
     const QByteArray data = contents.toUtf8();
-    if (file.write(data) != data.size() || !file.commit()) { emit operationCompleted(false, QStringLiteral("Unable to finish log export: %1").arg(file.errorString())); return; }
+    if (file.write(data) != data.size() || !file.commit() ||
+        !QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        emit operationCompleted(false, QStringLiteral("Unable to finish or secure log export: %1").arg(file.errorString()));
+        QFile::remove(path);
+        return;
+    }
     emit operationCompleted(true, QStringLiteral("Logs exported"));
 }
 
