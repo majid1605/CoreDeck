@@ -290,7 +290,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
                 currentState->state == InstanceState::Starting || currentState->state == InstanceState::Stopping) {
                 emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
                     QStringLiteral("Instance or Profile changed during testing; the selected server was not modified."), {});
-                QTimer::singleShot(0, this, [next] { *next = {}; });
+                QTimer::singleShot(0, this, [next] { QTimer::singleShot(0, this, [next] { *next = {}; }); });
                 return;
             }
 
@@ -299,7 +299,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             if (currentUseSingBoxLx != state->useSingBoxLx) {
                 emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
                     QStringLiteral("The selected sing-box runtime changed during testing; run Auto Select again."), {});
-                *next = {};
+                QTimer::singleShot(0, this, [next] { *next = {}; });
                 return;
             }
             if (state->useSingBoxLx) {
@@ -309,7 +309,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
                     runtime.buildTags.join(QLatin1Char(',')) != state->singBoxBuildTags) {
                     emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
                         QStringLiteral("The sing-box-lx binary changed during testing; no server was selected."), {});
-                    *next = {};
+                    QTimer::singleShot(0, this, [next] { *next = {}; });
                     return;
                 }
             }
@@ -322,7 +322,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             if (ranked.isEmpty()) {
                 emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
                     QStringLiteral("No candidate passed the end-to-end tunnel probe. The previous server selection was kept."), {});
-                *next = {};
+                QTimer::singleShot(0, this, [next] { *next = {}; });
                 return;
             }
 
@@ -332,7 +332,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             if (!saveManagedInstance(updated)) {
                 emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), false,
                     QStringLiteral("The best tunnel was found, but CoreDeck could not save the selected server."), {});
-                *next = {};
+                QTimer::singleShot(0, this, [next] { *next = {}; });
                 return;
             }
             instanceRegistry_->update(updated);
@@ -342,7 +342,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
                 .arg(ranked.first().score, 0, 'f', 1);
             emit autoSelectionFinished(state->instanceId.toString(QUuid::WithoutBraces), true, message, selectedId);
             emitUiDataChanged();
-            *next = {};
+            QTimer::singleShot(0, this, [next] { *next = {}; });
             return;
         }
 
