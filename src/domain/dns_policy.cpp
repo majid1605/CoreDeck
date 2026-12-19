@@ -361,13 +361,13 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
         xrayServers.replace(i, server);
     }
 
+    QJsonArray singRules;
     const auto appendSingRule = [&singRules](const QStringList& values, const QString& field, const QString& tag) {
         if (values.isEmpty()) return;
         QJsonArray array;
         for (const QString& value : values) array.append(value);
         singRules.append(QJsonObject{{field, array}, {QStringLiteral("server"), tag}});
     };
-    QJsonArray singRules;
     for (const Server& server : servers) {
         QStringList exact, suffix, keyword, regex;
         for (const QString& domain : server.domains) {
