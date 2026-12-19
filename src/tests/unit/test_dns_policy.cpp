@@ -63,6 +63,20 @@ private slots:
                  QStringLiteral("https://1.1.1.1/dns-query"));
     }
 
+    void mapsFinalResolverAndCacheSemanticsPerCore()
+    {
+        const DnsPolicyResult result = DnsPolicy::build(QStringLiteral(
+            R"({"final":"secondary","independentCache":true,"servers":[{"tag":"primary","address":"1.1.1.1"},{"tag":"secondary","address":"8.8.8.8"}]})"));
+        QVERIFY(result.ok);
+        QVERIFY(result.xrayError.contains(QStringLiteral("Independent DNS cache")));
+        const QJsonArray xrayServers = result.xray.value(QStringLiteral("servers")).toArray();
+        QVERIFY(xrayServers.isEmpty());
+        const QJsonArray singServers = result.singBox.value(QStringLiteral("servers")).toArray();
+        QCOMPARE(singServers.size(), 2);
+        QCOMPARE(result.singBox.value(QStringLiteral("final")).toString(), QStringLiteral("secondary"));
+        QVERIFY(result.singBox.value(QStringLiteral("independent_cache")).toBool());
+    }
+
     void rejectsUnknownFinalAndDuplicateTags()
     {
         auto result = DnsPolicy::build(QStringLiteral(
