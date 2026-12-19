@@ -94,12 +94,14 @@ private slots:
         const QString logPath = QDir(logDirectory).filePath(QStringLiteral("app.log"));
         const QString settingsPath = directory.filePath(QStringLiteral("settings.ini"));
         const QString torBinaryPath = QDir(torDirectory).filePath(QStringLiteral("tor"));
+        const QString torCookiePath = QDir(torDirectory).filePath(QStringLiteral("control_auth_cookie"));
         const QString warpSecretPath = QDir(secretsDirectory).filePath(QStringLiteral("warp-account.enc"));
         const QString backupPath = directory.filePath(QStringLiteral("bundle.sqlite"));
         QVERIFY(writeText(configPath, QByteArrayLiteral("{\"version\":1}")));
         QVERIFY(writeText(logPath, QByteArrayLiteral("before backup")));
         QVERIFY(writeText(torBinaryPath, QByteArrayLiteral("tor binary placeholder")));
         QVERIFY(QFile::setPermissions(torBinaryPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        QVERIFY(writeText(torCookiePath, QByteArrayLiteral("ephemeral Tor control cookie")));
         QVERIFY(writeText(warpSecretPath, QByteArrayLiteral("encrypted WARP credentials")));
         QVERIFY(writeText(settingsPath, QByteArrayLiteral("[ui]\ntheme=dark")));
 
@@ -107,6 +109,7 @@ private slots:
         QVERIFY2(DatabaseBackupService::createCompanionFiles(backupPath, dataDirectory, settingsPath, &error),
                  qPrintable(error));
         QVERIFY(!QFileInfo::exists(backupPath + QStringLiteral(".files/secrets")));
+        QVERIFY(!QFileInfo::exists(backupPath + QStringLiteral(".files/tor/control_auth_cookie")));
 #ifndef Q_OS_WIN
         QVERIFY(QFileInfo(backupPath + QStringLiteral(".files/tor/tor")).isExecutable());
 #endif
