@@ -442,7 +442,14 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
                 QJsonObject server = xrayServers.at(i).toObject();
                 if (server.value(QStringLiteral("_coredeck_tag")).toString() != tag) continue;
                 QJsonArray domains = server.value(QStringLiteral("domains")).toArray();
-                for (const QString& value : values) domains.append(prefix + value);
+                for (const QString& value : values) {
+                    const bool alreadyPrefixed = value.startsWith(QStringLiteral("full:")) ||
+                        value.startsWith(QStringLiteral("domain:")) ||
+                        value.startsWith(QStringLiteral("keyword:")) ||
+                        value.startsWith(QStringLiteral("regexp:")) ||
+                        value.startsWith(QStringLiteral("geosite:"));
+                    domains.append(alreadyPrefixed ? value : prefix + value);
+                }
                 server.insert(QStringLiteral("domains"), domains);
                 xrayServers.replace(i, server);
                 return;
