@@ -112,6 +112,13 @@ public:
         secretPath_ = QDir(directory).filePath(QStringLiteral("secrets/warp-account.key.dpapi"));
         valid_ = !failStore;
         return;
+#elif defined(Q_OS_MACOS)
+        Q_UNUSED(directory)
+        // The integration tests use a unique temporary keyring identifier, so
+        // the real macOS Keychain entry is isolated from normal CoreDeck data.
+        // Failure injection is not possible without replacing the OS Keychain.
+        valid_ = !failStore;
+        return;
 #elif !defined(Q_OS_LINUX)
         Q_UNUSED(directory)
         Q_UNUSED(failStore)
@@ -228,7 +235,7 @@ private slots:
         const QString secrets = QDir(directory.path()).filePath(QStringLiteral("secrets"));
         const QString encryptedPath = QDir(secrets).filePath(QStringLiteral("warp-account.enc"));
         QVERIFY(QFileInfo::exists(encryptedPath));
-        QVERIFY(QFileInfo::exists(secretTool.keyPath()));
+        if (!secretTool.keyPath().isEmpty()) QVERIFY(QFileInfo::exists(secretTool.keyPath()));
         QVERIFY(!QFileInfo::exists(QDir(secrets).filePath(QStringLiteral("warp-account.key"))));
         QFile encrypted(encryptedPath);
         QVERIFY(encrypted.open(QIODevice::ReadOnly));
@@ -297,7 +304,7 @@ private slots:
         QVERIFY(!finished.takeFirst().at(0).toBool());
         QVERIFY(!manager.isRegistered());
         QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.enc"))));
-        QVERIFY(!QFileInfo::exists(secretTool.keyPath()));
+        if (!secretTool.keyPath().isEmpty()) QVERIFY(!QFileInfo::exists(secretTool.keyPath()));
         QCOMPARE(api.requestCount(), 3);
         QCOMPARE(api.requestMethod(2), QByteArrayLiteral("DELETE"));
     }
