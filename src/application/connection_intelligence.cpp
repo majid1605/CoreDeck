@@ -6,6 +6,7 @@
 #include <QHostAddress>
 #include <QNetworkInterface>
 #include <QNetworkAddressEntry>
+#include <QStringList>
 #include <algorithm>
 
 namespace coredeck {
