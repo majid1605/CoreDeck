@@ -42,8 +42,8 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
 4. **Import فایل AmneziaWG کامل نیست — اولویت P1.**  
    Builder و Editor نسل‌های AWG 2.0 و 3.x را صریحاً تفکیک می‌کنند؛ Import فایل `.conf` با انتخاب نسل، چند Peer، اعتبارسنجی کلید/CIDR/Endpoint و ذخیره اتمیک اضافه شده است. پذیرش با سرور واقعی و ماتریس کامل تمام فیلدهای vendor باقی است. AWG 1.x در Runtime فعلی پشتیبانی نمی‌شود.
 
-5. **گزارش مستقل هر Hop در Chain نیازمند تکمیل/بازبینی است — اولویت P1.**  
-   تست HTTP Data Plane برای کل Chain وجود دارد و dependency failure نباید به Direct fallback منجر شود؛ اما نتیجهٔ هر عضو Chain باید مستقل از نتیجهٔ کل مسیر در UI قابل مشاهده باشد.
+5. **پذیرش زندهٔ Chain هنوز لازم است — اولویت P1.**  
+   تست TCP/Real/Speed برای هر Hop و کل Chain در `ChainDialog.qml` وجود دارد و HTTP Data Plane برای مسیر کامل اجرا می‌شود؛ اما نتیجهٔ زنده روی شبکه هدف و رفتار Crash هر Hop باید تأیید شود.
 
 6. **انتخاب sing-box-lx سراسری است — اولویت P2.**  
    `cores/useSingBoxLx` برای کل برنامه اعمال می‌شود، نه برای هر Instance. باید انتخاب Runtime هر Instance از تنظیم پیش‌فرض برنامه جدا شود.
