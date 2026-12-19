@@ -487,13 +487,10 @@ bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirect
     QFile::setPermissions(extracted, QFile::permissions(extracted) |
         QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther);
 #endif
-    QProcess versionProbe;
-    versionProbe.start(extracted, {QStringLiteral("version")});
-    if (!versionProbe.waitForStarted(5000) || !versionProbe.waitForFinished(15000) ||
-        versionProbe.exitStatus() != QProcess::NormalExit || versionProbe.exitCode() != 0) {
-        if (versionProbe.state() != QProcess::NotRunning) { versionProbe.kill(); versionProbe.waitForFinished(); }
-        if (error) *error = QStringLiteral("The extracted sing-box-lx executable failed its version check: %1")
-            .arg(QString::fromLocal8Bit(versionProbe.readAllStandardOutput() + versionProbe.readAllStandardError()));
+    const SingBoxRuntimeInfo stagedRuntime = SingBoxRuntimeInfo::probe(extracted, 15000);
+    if (!stagedRuntime.valid || !stagedRuntime.singBoxLx) {
+        if (error) *error = QStringLiteral("The extracted executable is not the pinned, build-tag-verified sing-box-lx runtime: %1")
+            .arg(stagedRuntime.error);
         return false;
     }
     const QString target = QDir(destinationDirectory).filePath(executableName);
@@ -516,42 +513,56 @@ bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirect
     QFile::setPermissions(target, QFile::permissions(target) |
         QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther);
 #else
-    // The upstream Windows archive ships libcronet.dll beside sing-box.exe;
-    // without it the Naive outbound cannot load its runtime dependency.
+    // Treat the executable and libcronet.dll as one installation transaction.
+    // Even legacy archives without Naive support must not inherit a stale DLL
+    // from a previous install.
     const QString sourceCronet = QFileInfo(extracted).dir().filePath(QStringLiteral("libcronet.dll"));
-    if (QFileInfo(sourceCronet).isFile()) {
-        const QString targetCronet = QDir(destinationDirectory).filePath(QStringLiteral("libcronet.dll"));
-        const QString backupCronet = targetCronet + QStringLiteral(".previous");
-        if (QFileInfo::exists(backupCronet)) QFile::remove(backupCronet);
-        const bool hadCronet = QFileInfo::exists(targetCronet);
-        if ((hadCronet && !QFile::rename(targetCronet, backupCronet)) || !QFile::copy(sourceCronet, targetCronet)) {
+    const QString targetCronet = QDir(destinationDirectory).filePath(QStringLiteral("libcronet.dll"));
+    const QString backupCronet = targetCronet + QStringLiteral(".previous");
+    bool cronetBackupCreated = false;
+    if (QFileInfo::exists(backupCronet) && !QFile::remove(backupCronet)) {
+        QFile::remove(target);
+        if (hadOld) QFile::rename(backup, target);
+        if (error) *error = QStringLiteral("Cannot clear the previous libcronet.dll backup.");
+        return false;
+    }
+    if (QFileInfo::exists(targetCronet)) {
+        if (!QFile::rename(targetCronet, backupCronet)) {
             QFile::remove(target);
             if (hadOld) QFile::rename(backup, target);
-            if (hadCronet && QFileInfo::exists(backupCronet)) QFile::rename(backupCronet, targetCronet);
-            if (error) *error = QStringLiteral("Cannot install the sing-box-lx libcronet.dll runtime dependency.");
+            if (error) *error = QStringLiteral("Cannot stage the existing libcronet.dll for replacement.");
             return false;
         }
+        cronetBackupCreated = true;
+    }
+    if (QFileInfo(sourceCronet).isFile() && !QFile::copy(sourceCronet, targetCronet)) {
+        QFile::remove(targetCronet);
+        if (cronetBackupCreated) QFile::rename(backupCronet, targetCronet);
+        QFile::remove(target);
+        if (hadOld) QFile::rename(backup, target);
+        if (error) *error = QStringLiteral("Cannot install the sing-box-lx libcronet.dll runtime dependency.");
+        return false;
     }
 #endif
-    QProcess finalProbe;
-    finalProbe.start(target, {QStringLiteral("version")});
-    if (!finalProbe.waitForStarted(5000) || !finalProbe.waitForFinished(15000) ||
-        finalProbe.exitStatus() != QProcess::NormalExit || finalProbe.exitCode() != 0) {
+    const SingBoxRuntimeInfo installedRuntime = SingBoxRuntimeInfo::probe(target, 15000);
+    if (!installedRuntime.valid || !installedRuntime.singBoxLx) {
         QFile::remove(target);
         if (hadOld) QFile::rename(backup, target);
 #ifdef Q_OS_WIN
-        const QString targetCronet = QDir(destinationDirectory).filePath(QStringLiteral("libcronet.dll"));
-        const QString backupCronet = targetCronet + QStringLiteral(".previous");
-        if (QFileInfo::exists(backupCronet)) {
-            QFile::remove(targetCronet);
-            QFile::rename(backupCronet, targetCronet);
-        }
+        QFile::remove(targetCronet);
+        if (cronetBackupCreated) QFile::rename(backupCronet, targetCronet);
 #endif
-        if (error) *error = QStringLiteral("Installed sing-box-lx failed its post-install check; the previous version was restored.");
+        if (error) *error = QStringLiteral("Installed sing-box-lx failed its pinned version/build-tag check; the previous installation was restored: %1")
+            .arg(installedRuntime.error);
         return false;
     }
-    if (installedVersion) *installedVersion = QString::fromLocal8Bit(
-        finalProbe.readAllStandardOutput() + finalProbe.readAllStandardError()).trimmed();
+#ifdef Q_OS_WIN
+    if (cronetBackupCreated)
+        QFile::remove(backupCronet);
+#endif
+    if (hadOld)
+        QFile::remove(backup);
+    if (installedVersion) *installedVersion = installedRuntime.version;
     return true;
 #endif
 }
