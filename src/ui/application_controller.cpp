@@ -1895,7 +1895,12 @@ void ApplicationController::onCoreProcessError(const QUuid& instanceId, const QS
     const auto instance = findManagedInstance(instanceId);
     appendCoreLog(instanceId, QStringLiteral("error: ") + error, instance && instance->coreType == CoreType::Tor);
     emit logMessage(QString("Core error [%1]: %2").arg(instanceId.toString(QUuid::WithoutBraces).left(8), error), 2);
-    stopDependentInstances(instanceId);
+    if (!stopDependentInstances(instanceId)) {
+        appendCoreLog(instanceId, QStringLiteral("Dependency graph could not be resolved after a Core failure; stopping every other managed process to prevent stale upstream routes."),
+            instance && instance->coreType == CoreType::Tor);
+        for (const Instance& candidate : allManagedInstances())
+            if (candidate.id != instanceId) stopInstanceCore(candidate.id, false);
+    }
     if (torSmartConnectCandidates_.contains(instanceId))
         return; // Smart Connect advances to the next candidate after process exit.
 
@@ -1912,7 +1917,13 @@ void ApplicationController::onCoreProcessError(const QUuid& instanceId, const QS
 void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int exitCode, QProcess::ExitStatus exitStatus) {
     Q_UNUSED(exitCode);
     Q_UNUSED(exitStatus);
-    stopDependentInstances(instanceId);
+    if (!stopDependentInstances(instanceId)) {
+        appendCoreLog(instanceId, QStringLiteral("Dependency graph could not be resolved after a Core exit; stopping every other managed process to prevent stale upstream routes."),
+            findManagedInstance(instanceId).has_value() &&
+                findManagedInstance(instanceId)->coreType == CoreType::Tor);
+        for (const Instance& candidate : allManagedInstances())
+            if (candidate.id != instanceId) stopInstanceCore(candidate.id, false);
+    }
     if (const auto finishedInstance = findManagedInstance(instanceId);
         finishedInstance && finishedInstance->coreType == CoreType::Tor) {
         QStringList transportPaths;
@@ -2939,7 +2950,11 @@ void ApplicationController::smartConnectTorFromUi(const QString& instanceId, con
         return;
     }
 
-    stopDependentInstances(id);
+    if (!stopDependentInstances(id)) {
+        emit torSmartConnectFinished(instanceId, false,
+            QStringLiteral("Smart Connect was cancelled because dependent Instances could not be stopped safely."));
+        return;
+    }
     torSmartConnectCandidates_.insert(id, clean);
     torSmartConnectIndex_.insert(id, 0);
     torSmartConnectGeneration_[id] = torSmartConnectGeneration_.value(id, 0) + 1;
