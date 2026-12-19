@@ -1,6 +1,8 @@
 #include "domain/dns_policy.h"
 
 #include <QHostAddress>
+#include <QAbstractSocket>
+#include <QSet>
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QRegularExpression>
@@ -103,9 +105,14 @@ bool parseAddress(const QString& input, Server* server, QString* error)
             return false;
         }
         server->host = url.host();
-        server->port = static_cast<quint16>(url.port(
+        const int parsedPort = url.port(
             scheme == QStringLiteral("tls") ? 853 :
-            scheme == QStringLiteral("https") ? 443 : 53));
+            scheme == QStringLiteral("https") ? 443 : 53);
+        if (parsedPort < 1 || parsedPort > 65535) {
+            if (error) *error = QStringLiteral("DNS server port must be between 1 and 65535.");
+            return false;
+        }
+        server->port = static_cast<quint16>(parsedPort);
         server->path = url.path();
         if (server->type == QStringLiteral("https") && server->path.isEmpty())
             server->path = QStringLiteral("/dns-query");
@@ -147,7 +154,10 @@ bool readStringArray(const QJsonValue& value, QStringList* output, const QString
             return false;
         }
         const QString entry = item.toString().trimmed();
-        if (entry.isEmpty() || (domainValues ? !validDomain(entry) : !validCidr(entry))) {
+        const bool validEntry = field == QStringLiteral("domainRegex")
+            ? QRegularExpression(entry).isValid()
+            : (domainValues ? validDomain(entry) : validCidr(entry));
+        if (entry.isEmpty() || !validEntry) {
             if (error) *error = QStringLiteral("DNS '%1' contains an invalid entry: %2").arg(field, entry);
             return false;
         }
@@ -275,6 +285,10 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
     QJsonArray singServers;
     QJsonArray xrayServers;
     for (const Server& server : servers) {
+        if (server.detour == QStringLiteral("proxy")) {
+            result.error = QStringLiteral("DNS detour through a proxy is supported by sing-box only; Xray DNS cannot guarantee the same routing semantics.");
+            return result;
+        }
         QJsonObject singServer{{QStringLiteral("type"), server.type},
                                {QStringLiteral("tag"), server.tag}};
         if (!server.host.isEmpty()) singServer.insert(QStringLiteral("server"), server.host);
@@ -312,6 +326,10 @@ DnsPolicyResult DnsPolicy::build(const QString& json)
 
     QJsonArray singRules;
     for (const Rule& rule : rules) {
+        if (!rule.ipCidr.isEmpty()) {
+            result.error = QStringLiteral("Xray DNS server selection does not support IP-CIDR DNS rules in this policy; use routing rules for IP destinations.");
+            return result;
+        }
         QJsonObject object;
         if (!rule.domain.isEmpty()) { QJsonArray a; for (const auto& v : rule.domain) a.append(v); object.insert(QStringLiteral("domain"), a); }
         if (!rule.domainSuffix.isEmpty()) { QJsonArray a; for (const auto& v : rule.domainSuffix) a.append(v); object.insert(QStringLiteral("domain_suffix"), a); }
