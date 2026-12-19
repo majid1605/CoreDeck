@@ -311,9 +311,9 @@ bool WarpManager::buildAccount(const QJsonObject& response, const QString& token
         {QStringLiteral("addressV6"), addressV6},
         {QStringLiteral("accountId"), jsonString(accountInfo, QStringLiteral("id"))},
         {QStringLiteral("accountType"), jsonString(accountInfo, QStringLiteral("account_type"))},
-        {QStringLiteral("license"), jsonString(accountInfo, QStringLiteral("license"))},
-        {QStringLiteral("premiumData"), accountInfo.value(QStringLiteral("premium_data")).toVariant()}
+        {QStringLiteral("license"), jsonString(accountInfo, QStringLiteral("license"))}
     };
+    account->insert(QStringLiteral("premiumData"), accountInfo.value(QStringLiteral("premium_data")));
     return true;
 }
 
@@ -330,14 +330,14 @@ void WarpManager::registerDevice(bool termsAccepted, quint16 socksProxyPort)
     setProxyPort(socksProxyPort);
 
     QByteArray placeholder(32, Qt::Uninitialized);
-    if (RAND_bytes(reinterpret_cast<unsigned char*>(placeholder.data()), placeholder.size()) != 1) {
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(placeholder.data()), static_cast<int>(placeholder.size())) != 1) {
         setBusy(false);
         lastError_ = QStringLiteral("Unable to create the temporary WARP registration key.");
         emit operationFinished(false, lastError_);
         return;
     }
     QByteArray serial(8, Qt::Uninitialized);
-    if (RAND_bytes(reinterpret_cast<unsigned char*>(serial.data()), serial.size()) != 1) {
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(serial.data()), static_cast<int>(serial.size())) != 1) {
         setBusy(false);
         lastError_ = QStringLiteral("Unable to create the temporary WARP device serial.");
         emit operationFinished(false, lastError_);
@@ -639,7 +639,7 @@ QString WarpManager::decryptAccount(QString* error) const
     QByteArray plain(ciphertext.size() + 16, Qt::Uninitialized);
     int written = 0, finalWritten = 0;
     if (EVP_DecryptUpdate(context.get(), reinterpret_cast<unsigned char*>(plain.data()), &written,
-            reinterpret_cast<const unsigned char*>(ciphertext.constData()), ciphertext.size()) != 1 ||
+            reinterpret_cast<const unsigned char*>(ciphertext.constData()), static_cast<int>(ciphertext.size())) != 1 ||
         EVP_CIPHER_CTX_ctrl(context.get(), EVP_CTRL_GCM_SET_TAG, tag.size(),
             const_cast<char*>(tag.constData())) != 1 ||
         EVP_DecryptFinal_ex(context.get(), reinterpret_cast<unsigned char*>(plain.data()) + written, &finalWritten) != 1) {
@@ -706,7 +706,7 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
         }
     }
     QByteArray nonce(kGcmNonceSize, Qt::Uninitialized);
-    if (RAND_bytes(reinterpret_cast<unsigned char*>(nonce.data()), nonce.size()) != 1) {
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(nonce.data()), static_cast<int>(nonce.size())) != 1) {
         if (error) *error = QStringLiteral("Cannot generate a WARP encryption nonce.");
         return false;
     }
@@ -723,7 +723,7 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
     QByteArray ciphertext(plainText.size() + 16, Qt::Uninitialized);
     int written = 0, finalWritten = 0;
     if (EVP_EncryptUpdate(context.get(), reinterpret_cast<unsigned char*>(ciphertext.data()), &written,
-            reinterpret_cast<const unsigned char*>(plainText.constData()), plainText.size()) != 1 ||
+            reinterpret_cast<const unsigned char*>(plainText.constData()), static_cast<int>(plainText.size())) != 1 ||
         EVP_EncryptFinal_ex(context.get(), reinterpret_cast<unsigned char*>(ciphertext.data()) + written, &finalWritten) != 1) {
         if (error) *error = QStringLiteral("WARP secret encryption failed.");
         return false;
