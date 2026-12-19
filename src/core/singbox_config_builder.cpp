@@ -769,6 +769,9 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
             if(!keepAlive.isEmpty() && !duration.match(keepAlive).hasMatch()) {
                 *error=QStringLiteral("MASQUE keepAlivePeriod must be a Go duration such as 30s or -1s.");return {};
             }
+            if(!keepAlive.isEmpty() && vhttp==QStringLiteral("h2")) {
+                *error=QStringLiteral("MASQUE keepAlivePeriod is a QUIC setting and cannot be used with vhttp=h2.");return {};
+            }
             if(!keepAlive.isEmpty()) out.insert(QStringLiteral("keep_alive_period"),keepAlive);
         }
         if(s.contains(QStringLiteral("udpFragment"))) {
