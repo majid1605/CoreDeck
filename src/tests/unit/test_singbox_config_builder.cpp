@@ -2,6 +2,7 @@
 #include "core/singbox_config_builder.h"
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSettings>
 #include <QtTest>
 using namespace coredeck;
 class SingBoxConfigBuilderTests final : public QObject {
