@@ -1,6 +1,8 @@
 #include "core/wireguard_config_importer.h"
 
+#include <QAbstractSocket>
 #include <QHostAddress>
+#include <QStringList>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -108,15 +110,22 @@ bool parseBoolean(const QString& value, bool* result)
 bool parseSectionKey(const QString& key, const QString& section, QString* error)
 {
     static const QSet<QString> interfaceKeys{
-        "privatekey", "address", "dns", "mtu", "listenport", "saveconfig",
-        "jc", "jmin", "jmax", "s1", "s2", "s3", "s4", "h1", "h2", "h3", "h4",
-        "i1", "i2", "i3", "i4", "i5", "headerprotectionkey",
-        "contentpaddingaddition", "rekeyaftertime", "rekeytimeout", "rejectaftertime",
-        "keepalivetimeout", "maxhandshakeattempts", "randomtrailers", "disablecookies"
+        QStringLiteral("privatekey"), QStringLiteral("address"), QStringLiteral("dns"),
+        QStringLiteral("mtu"), QStringLiteral("listenport"), QStringLiteral("saveconfig"),
+        QStringLiteral("jc"), QStringLiteral("jmin"), QStringLiteral("jmax"),
+        QStringLiteral("s1"), QStringLiteral("s2"), QStringLiteral("s3"), QStringLiteral("s4"),
+        QStringLiteral("h1"), QStringLiteral("h2"), QStringLiteral("h3"), QStringLiteral("h4"),
+        QStringLiteral("i1"), QStringLiteral("i2"), QStringLiteral("i3"), QStringLiteral("i4"),
+        QStringLiteral("i5"), QStringLiteral("headerprotectionkey"),
+        QStringLiteral("contentpaddingaddition"), QStringLiteral("rekeyaftertime"),
+        QStringLiteral("rekeytimeout"), QStringLiteral("rejectaftertime"),
+        QStringLiteral("keepalivetimeout"), QStringLiteral("maxhandshakeattempts"),
+        QStringLiteral("randomtrailers"), QStringLiteral("disablecookies")
     };
     static const QSet<QString> peerKeys{
-        "publickey", "presharedkey", "endpoint", "allowedips", "persistentkeepalive",
-        "id", "ip", "ib"
+        QStringLiteral("publickey"), QStringLiteral("presharedkey"), QStringLiteral("endpoint"),
+        QStringLiteral("allowedips"), QStringLiteral("persistentkeepalive"),
+        QStringLiteral("id"), QStringLiteral("ip"), QStringLiteral("ib")
     };
     const bool known = section == QStringLiteral("interface")
         ? interfaceKeys.contains(key) : peerKeys.contains(key);
@@ -129,15 +138,15 @@ bool parseSectionKey(const QString& key, const QString& section, QString* error)
 QString mappedAwgKey(const QString& key)
 {
     static const QHash<QString, QString> mapping{
-        {"headerprotectionkey", "headerProtectionKey"},
-        {"contentpaddingaddition", "contentPaddingAddition"},
-        {"rekeyaftertime", "rekeyAfterTime"},
-        {"rekeytimeout", "rekeyTimeout"},
-        {"rejectaftertime", "rejectAfterTime"},
-        {"keepalivetimeout", "keepaliveTimeout"},
-        {"maxhandshakeattempts", "maxHandshakeAttempts"},
-        {"randomtrailers", "randomTrailers"},
-        {"disablecookies", "disableCookies"}
+        {QStringLiteral("headerprotectionkey"), QStringLiteral("headerProtectionKey")},
+        {QStringLiteral("contentpaddingaddition"), QStringLiteral("contentPaddingAddition")},
+        {QStringLiteral("rekeyaftertime"), QStringLiteral("rekeyAfterTime")},
+        {QStringLiteral("rekeytimeout"), QStringLiteral("rekeyTimeout")},
+        {QStringLiteral("rejectaftertime"), QStringLiteral("rejectAfterTime")},
+        {QStringLiteral("keepalivetimeout"), QStringLiteral("keepaliveTimeout")},
+        {QStringLiteral("maxhandshakeattempts"), QStringLiteral("maxHandshakeAttempts")},
+        {QStringLiteral("randomtrailers"), QStringLiteral("randomTrailers")},
+        {QStringLiteral("disablecookies"), QStringLiteral("disableCookies")}
     };
     return mapping.value(key, key);
 }
@@ -231,9 +240,15 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
     }
 
     const QStringList awgKeys{
-        "jc","jmin","jmax","s1","s2","s3","s4","h1","h2","h3","h4","i1","i2","i3","i4","i5",
-        "headerprotectionkey","contentpaddingaddition","rekeyaftertime","rekeytimeout","rejectaftertime",
-        "keepalivetimeout","maxhandshakeattempts","randomtrailers","disablecookies","id","ip","ib"
+        QStringLiteral("jc"),QStringLiteral("jmin"),QStringLiteral("jmax"),
+        QStringLiteral("s1"),QStringLiteral("s2"),QStringLiteral("s3"),QStringLiteral("s4"),
+        QStringLiteral("h1"),QStringLiteral("h2"),QStringLiteral("h3"),QStringLiteral("h4"),
+        QStringLiteral("i1"),QStringLiteral("i2"),QStringLiteral("i3"),QStringLiteral("i4"),QStringLiteral("i5"),
+        QStringLiteral("headerprotectionkey"),QStringLiteral("contentpaddingaddition"),
+        QStringLiteral("rekeyaftertime"),QStringLiteral("rekeytimeout"),QStringLiteral("rejectaftertime"),
+        QStringLiteral("keepalivetimeout"),QStringLiteral("maxhandshakeattempts"),
+        QStringLiteral("randomtrailers"),QStringLiteral("disablecookies"),
+        QStringLiteral("id"),QStringLiteral("ip"),QStringLiteral("ib")
     };
     bool hasAwgFields = false;
     bool hasV3Fields = false;
@@ -241,9 +256,11 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
         if (interfaceFields.contains(key)) hasAwgFields = true;
         for (const Fields& peer : peers) if (peer.contains(key)) hasAwgFields = true;
     }
-    for (const QString& key : {"headerprotectionkey","contentpaddingaddition","rekeyaftertime",
-                               "rekeytimeout","rejectaftertime","keepalivetimeout",
-                               "maxhandshakeattempts","randomtrailers","disablecookies"}) {
+    for (const QString& key : {QStringLiteral("headerprotectionkey"),QStringLiteral("contentpaddingaddition"),
+                               QStringLiteral("rekeyaftertime"),QStringLiteral("rekeytimeout"),
+                               QStringLiteral("rejectaftertime"),QStringLiteral("keepalivetimeout"),
+                               QStringLiteral("maxhandshakeattempts"),QStringLiteral("randomtrailers"),
+                               QStringLiteral("disablecookies")}) {
         if (interfaceFields.contains(key)) hasV3Fields = true;
         for (const Fields& peer : peers) if (peer.contains(key)) hasV3Fields = true;
     }
@@ -255,6 +272,9 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
         result.error = QStringLiteral("The file contains AWG 3.x-only fields but 2.0 was selected.");
         return result;
     }
+
+    if (!generation.isEmpty() && !hasAwgFields)
+        result.warnings.append(QStringLiteral("No AmneziaWG-specific fields were found; this file was imported as standard WireGuard."));
 
     const QString baseName = sourceName.trimmed().isEmpty()
         ? QStringLiteral("Imported WireGuard") : sourceName.trimmed();
