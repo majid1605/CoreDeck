@@ -311,7 +311,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             autoSelectionInProgress_.remove(state->instanceId);
             autoSelectionCancelRequested_.remove(state->instanceId);
             emit autoSelectionFinished(instanceKey, success, message, selectedId);
-            QTimer::singleShot(0, this, [next] { *next = {}; });
+            QTimer::singleShot(0, this, [next] { *next = std::function<void()>{}; });
         };
 
         if (autoSelectionCancelRequested_.contains(state->instanceId)) {
@@ -324,7 +324,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
                state->nextIndex < state->candidates.size()) {
             const Server candidate = state->candidates.at(state->nextIndex++);
             emit autoSelectionProgress(instanceKey, state->nextIndex,
-                state->candidates.size(), candidate.name);
+                static_cast<int>(state->candidates.size()), candidate.name);
             if (!profileRepository_->saveServerTestResult(candidate.id, QStringLiteral("real"), false,
                     QStringLiteral("Auto Select probe pending."), -1.0)) {
                 if (state->stabilityPhase) state->tested.remove(candidate.id);
@@ -404,12 +404,12 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             // independent end-to-end sample and lets the scorer penalize
             // unstable links instead of selecting from a single lucky probe.
             state->candidates.clear();
-            const int stabilityCandidates = qMin(5, ranked.size());
+            const int stabilityCandidates = qMin(5, static_cast<int>(ranked.size()));
             for (int i = 0; i < stabilityCandidates; ++i)
                 state->candidates.append(ranked.at(i).server);
             state->nextIndex = 0;
             state->stabilityPhase = true;
-            emit autoSelectionProgress(instanceKey, 0, state->candidates.size(),
+            emit autoSelectionProgress(instanceKey, 0, static_cast<int>(state->candidates.size()),
                 QStringLiteral("Stability verification"));
             QTimer::singleShot(0, this, [next] { (*next)(); });
             return;
