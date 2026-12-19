@@ -5,6 +5,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QVariantMap>
+#include <QUrl>
 #include <functional>
 
 namespace coredeck {
@@ -16,6 +17,7 @@ class WarpManager final : public QObject {
 
 public:
     explicit WarpManager(QObject* parent = nullptr);
+    WarpManager(const QString& dataDirectory, const QUrl& apiBaseUrl, QObject* parent = nullptr);
 
     [[nodiscard]] bool isBusy() const noexcept { return busy_; }
     [[nodiscard]] bool isRegistered() const noexcept { return !account_.isEmpty(); }
@@ -60,6 +62,8 @@ private:
     QString lastError_;
     quint16 proxyPort_{0};
     bool busy_{false};
+    QString dataDirectory_;
+    QUrl apiBaseUrl_;
 };
 
 } // namespace coredeck
