@@ -1,4 +1,6 @@
 #include "core/singbox_config_builder.h"
+#include "infrastructure/storage_paths.h"
+#include "runtime/warp_manager.h"
 #include "core/singbox_adapter.h"
 #include <QJsonArray>
 #include <QHostAddress>
@@ -594,11 +596,34 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
     }
     return endpoint;
 }
-QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* error,const QString& tag) {
+QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings,QString* error,const QString& tag) {
     const QString protocol=server.protocol.toLower();
+    QJsonObject s=sourceSettings;
+    QString endpointAddress=server.address;
+    int endpointPort=static_cast<int>(server.port);
+    if(protocol==QStringLiteral("masque") && s.value(QStringLiteral("warpManaged")).toBool()) {
+        QString accountError;
+        const QJsonObject account=WarpManager::loadStoredAccount(StoragePaths::dataDirectory(),&accountError);
+        if(account.isEmpty()) {*error=accountError;return {};}
+        endpointAddress=stringValue(account,QStringLiteral("endpointV4"));
+        if(endpointAddress.isEmpty()) endpointAddress=stringValue(account,QStringLiteral("endpointV6"));
+        QHostAddress endpoint;
+        if(endpointAddress.isEmpty() || !endpoint.setAddress(endpointAddress)) {
+            *error=QStringLiteral("The saved WARP account has no valid MASQUE endpoint address.");return {};
+        }
+        endpointPort=443;
+        s.insert(QStringLiteral("privateKey"),account.value(QStringLiteral("privateKey")));
+        s.insert(QStringLiteral("publicKey"),account.value(QStringLiteral("endpointPublicKey")));
+        s.insert(QStringLiteral("ip"),account.value(QStringLiteral("addressV4")));
+        s.insert(QStringLiteral("ipv6"),account.value(QStringLiteral("addressV6")));
+        s.insert(QStringLiteral("vhttp"),QStringLiteral("auto"));
+        s.insert(QStringLiteral("sni"),QStringLiteral("consumer-masque.cloudflareclient.com"));
+        s.insert(QStringLiteral("uri"),QStringLiteral("https://cloudflareaccess.com"));
+        s.insert(QStringLiteral("mtu"),1280);
+    }
     QJsonObject out{{QStringLiteral("tag"),tag},
-                    {QStringLiteral("server"),server.address},
-                    {QStringLiteral("server_port"),static_cast<int>(server.port)}};
+                    {QStringLiteral("server"),endpointAddress},
+                    {QStringLiteral("server_port"),endpointPort}};
     if(protocol==QStringLiteral("vless")||protocol==QStringLiteral("vmess")||protocol==QStringLiteral("trojan")) {
         const QString transport=stringValue(s,QStringLiteral("transport"),stringValue(s,QStringLiteral("net"),stringValue(s,QStringLiteral("type"),QStringLiteral("tcp")))).toLower();
         if(transport==QStringLiteral("xhttp") &&
