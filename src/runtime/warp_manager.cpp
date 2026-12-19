@@ -731,6 +731,12 @@ bool WarpManager::loadEncryptionKey(QByteArray* key, QString* error) const
     }
     CFMutableDictionaryRef query = CFDictionaryCreateMutable(kCFAllocatorDefault, 0,
         &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (!query) {
+        CFRelease(service);
+        CFRelease(account);
+        if (error) *error = QStringLiteral("Cannot allocate the macOS Keychain lookup query.");
+        return false;
+    }
     CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
     CFDictionarySetValue(query, kSecAttrService, service);
     CFDictionarySetValue(query, kSecAttrAccount, account);
@@ -841,6 +847,13 @@ bool WarpManager::storeEncryptionKey(const QByteArray& key, QString* error) cons
     }
     CFMutableDictionaryRef query = CFDictionaryCreateMutable(kCFAllocatorDefault, 0,
         &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (!query) {
+        CFRelease(service);
+        CFRelease(account);
+        CFRelease(secret);
+        if (error) *error = QStringLiteral("Cannot allocate the macOS Keychain store query.");
+        return false;
+    }
     CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
     CFDictionarySetValue(query, kSecAttrService, service);
     CFDictionarySetValue(query, kSecAttrAccount, account);
@@ -934,6 +947,12 @@ bool WarpManager::removeEncryptionKey(QString* error) const
     }
     CFMutableDictionaryRef query = CFDictionaryCreateMutable(kCFAllocatorDefault, 0,
         &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    if (!query) {
+        CFRelease(service);
+        CFRelease(account);
+        if (error) *error = QStringLiteral("Cannot allocate the macOS Keychain deletion query.");
+        return false;
+    }
     CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
     CFDictionarySetValue(query, kSecAttrService, service);
     CFDictionarySetValue(query, kSecAttrAccount, account);
