@@ -712,7 +712,7 @@ void ApplicationController::stopInstance(const QUuid& instanceId) {
         return;
     }
 
-    const QList<Instance> instances = instanceRepository_->all();
+    const QList<Instance> instances = allManagedInstances();
     QHash<QUuid, QList<QUuid>> dependencies;
     QHash<QUuid, QString> dependencyErrors;
     for (const Instance& candidate : instances) {
@@ -807,7 +807,7 @@ void ApplicationController::startAllInstancesFromUi() {
 }
 
 void ApplicationController::stopAllInstances() {
-    const QList<Instance> instances = instanceRepository_->all();
+    const QList<Instance> instances = allManagedInstances();
     QHash<QUuid, QList<QUuid>> dependencies;
     QStringList dependencyWarnings;
     for (const Instance& instance : instances) {
