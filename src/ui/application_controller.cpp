@@ -1237,7 +1237,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
     const auto found = std::find_if(servers.cbegin(), servers.cend(),
         [&](const Server& item) { return item.id.toString(QUuid::WithoutBraces) == serverId; });
     if (found == servers.cend()) {
-        emit operationCompleted(false, QStringLiteral("Server not found"));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Server not found"));
         if (completion) completion();
         return;
     }
@@ -1268,7 +1268,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
     };
     const ChainServerResolution resolution = resolveChainServers(servers, server, materializeInstanceSocks);
     if (!resolution.ok()) {
-        emit operationCompleted(false, QStringLiteral("Unable to resolve server for testing: %1").arg(resolution.error));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Unable to resolve server for testing: %1").arg(resolution.error));
         if (completion) completion();
         return;
     }
@@ -1295,7 +1295,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
     PortAllocator allocator;
     const auto testPorts = allocator.findAvailable(allManagedInstances());
     if (!testPorts.has_value()) {
-        emit operationCompleted(false, QStringLiteral("Unable to allocate temporary proxy ports"));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Unable to allocate temporary proxy ports"));
         if (completion) completion();
         return;
     }
@@ -1309,7 +1309,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         PortAllocator::release(testInstance.socksPort);
         PortAllocator::release(testInstance.httpPort);
         PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
-        emit operationCompleted(false, QStringLiteral("Unable to create a temporary config directory"));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Unable to create a temporary config directory"));
         if (completion) completion();
         return;
     }
@@ -1322,7 +1322,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
             PortAllocator::release(testInstance.socksPort);
             PortAllocator::release(testInstance.httpPort);
         PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
-            emit operationCompleted(false, QStringLiteral("Sing-box config error: %1").arg(result.error));
+            if (!quiet) emit operationCompleted(false, QStringLiteral("Sing-box config error: %1").arg(result.error));
             if (completion) completion();
             return;
         }
@@ -1337,7 +1337,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
             PortAllocator::release(testInstance.socksPort);
             PortAllocator::release(testInstance.httpPort);
         PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
-            emit operationCompleted(false, QStringLiteral("Xray config error: %1").arg(result.error));
+            if (!quiet) emit operationCompleted(false, QStringLiteral("Xray config error: %1").arg(result.error));
             if (completion) completion();
             return;
         }
@@ -1351,7 +1351,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         PortAllocator::release(testInstance.socksPort);
         PortAllocator::release(testInstance.httpPort);
         PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
-        emit operationCompleted(false, QStringLiteral("Required core executable is missing or not executable"));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Required core executable is missing or not executable"));
         if (completion) completion();
         return;
     }
@@ -1364,7 +1364,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         PortAllocator::release(testInstance.socksPort);
         PortAllocator::release(testInstance.httpPort);
         PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
-        emit operationCompleted(false, QStringLiteral("Unable to write temporary core config: %1").arg(configFile.errorString()));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Unable to write temporary core config: %1").arg(configFile.errorString()));
         if (completion) completion();
         return;
     }
@@ -1373,7 +1373,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         PortAllocator::release(testInstance.socksPort);
         PortAllocator::release(testInstance.httpPort);
         PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
-        emit operationCompleted(false, QStringLiteral("Unable to secure temporary test configuration permissions."));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Unable to secure temporary test configuration permissions."));
         if (completion) completion();
         return;
     }
@@ -1384,7 +1384,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         PortAllocator::release(testInstance.socksPort);
         PortAllocator::release(testInstance.httpPort);
         PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
-        emit operationCompleted(false, QStringLiteral("Core rejected the test configuration: %1").arg(nativeValidation.error));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Core rejected the test configuration: %1").arg(nativeValidation.error));
         if (completion) completion();
         return;
     }
@@ -1472,7 +1472,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         PortAllocator::release(testInstance.httpPort);
         PortAllocator::release(static_cast<quint16>(testInstance.socksPort + 20000));
         network->deleteLater();
-        emit operationCompleted(false, QStringLiteral("Unable to start temporary core process"));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Unable to start temporary core process"));
         if (completion) completion();
         return;
     }
