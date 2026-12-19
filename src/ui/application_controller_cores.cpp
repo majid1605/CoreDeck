@@ -1,6 +1,7 @@
 #include "ui/application_controller.h"
 
 #include "core/core_release_manager.h"
+#include "core/singbox_runtime_info.h"
 #include "infrastructure/storage_paths.h"
 
 #include <QCoreApplication>
@@ -282,6 +283,14 @@ void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fi
 #endif
     const QString canonicalPath = binary.canonicalFilePath();
     if (canonicalPath.isEmpty()) { emit operationCompleted(false, QStringLiteral("Cannot resolve the selected core file path")); return; }
+    if (coreType == 4) {
+        const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(canonicalPath);
+        if (!runtime.valid || !runtime.singBoxLx) {
+            emit operationCompleted(false, QStringLiteral("Selected binary is not the pinned, build-tag-verified sing-box-lx runtime: %1")
+                .arg(runtime.error));
+            return;
+        }
+    }
     const QString otherCoreKey = coreType == 0 ? QStringLiteral("cores/singBoxPath")
         : coreType == 1 ? QStringLiteral("cores/xrayPath")
         : coreType == 4 ? QStringLiteral("cores/singBoxPath") : QString();
@@ -297,7 +306,10 @@ void ApplicationController::setCustomCorePathFromUi(int coreType, const QUrl& fi
     if (coreType < 2)
         settings_->remove(coreType == 0 ? QStringLiteral("cores/xrayCustomVersion")
                                         : QStringLiteral("cores/singBoxCustomVersion"));
-    if (coreType == 4) settings_->remove(QStringLiteral("cores/singBoxLxInstalledVersion"));
+    if (coreType == 4) {
+        const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(canonicalPath);
+        settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), runtime.version);
+    }
     settings_->sync();
     emit operationCompleted(true, QStringLiteral("Core binary path saved"));
     emitUiDataChanged();
@@ -322,9 +334,15 @@ void ApplicationController::clearCustomCorePathFromUi(int coreType) {
 
 
 void ApplicationController::setSingBoxLxEnabledFromUi(bool enabled) {
-    if (enabled && !isCoreInstalled(4)) {
-        emit operationCompleted(false, QStringLiteral("Install and verify sing-box-lx before selecting it as the runtime."));
-        return;
+    if (enabled) {
+        const QString executable = getManagedCorePath(4);
+        const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
+        if (!runtime.valid || !runtime.singBoxLx) {
+            emit operationCompleted(false, QStringLiteral("Cannot select sing-box-lx: the configured binary does not match the pinned version and required build tags. %1")
+                .arg(runtime.error));
+            return;
+        }
+        settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), runtime.version);
     }
     settings_->setValue(QStringLiteral("cores/useSingBoxLx"), enabled);
     settings_->sync();
