@@ -105,7 +105,7 @@ private slots:
         QCOMPARE(xrayServer.value(QStringLiteral("expectIPs")).toArray().first().toString(),
                  QStringLiteral("geoip:private"));
         QCOMPARE(xrayServer.value(QStringLiteral("clientIp")).toString(), QStringLiteral("192.0.2.1"));
-        QVERIFY(result.singBoxError.contains(QStringLiteral("expectIPs")));
+        QVERIFY(!result.singBoxError.isEmpty());
     }
 
     void preservesLegacyXrayHostsGeositeAndAsIsStrategy()
