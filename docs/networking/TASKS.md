@@ -67,13 +67,13 @@
 - [x] در صورت نامعتبر بودن Dependency Graph، Stop All به حالت توقف امن همهٔ Processها می‌رود؛ در Crash/Exit بالادست، اگر Graph قابل حل نباشد سایر Processهای مدیریت‌شده نیز متوقف می‌شوند تا Route معیوب باقی نماند.
 - [x] Auto Select برای Chain، کل زنجیره را با HTTP Data Plane probe می‌کند؛ وابستگی‌های Instance/Tor باید Running و آماده باشند.
 - [ ] Bootstrap، هر Pluggable Transport نصب‌شده، Exit IP، New Identity و Chain باید روی شبکهٔ واقعی کاربر تأیید شوند؛ این کار از راه دور بدون شبکهٔ هدف قابل اثبات نیست.
-- [ ] گزارش مستقل نتیجهٔ هر Hop در برابر نتیجهٔ کل Chain هنوز نیازمند تکمیل/بازبینی UI است.
+- [x] گزارش مستقل TCP/Real/Speed هر Hop در کنار نتیجهٔ کل Chain در `ChainDialog.qml` نمایش داده می‌شود.
 
 ## Remaining implementation order
 
 1. [ ] تکمیل P1-06: DNS/TLS/UDP probes، throughput/loss، fallback و recovery.
 2. [ ] تکمیل P1-05: پذیرش زندهٔ AWG 2.0/3.x با سرورهای واقعی و گسترش ماتریس فیلدهای vendor در صورت نیاز.
-3. [ ] تکمیل P1-07/P1-08: گزارش per-hop و پذیرش واقعی Tor/Chain.
+3. [ ] تکمیل P1-07/P1-08: پذیرش واقعی Tor/Chain روی شبکه هدف؛ نمایش per-hop در UI پیاده‌سازی شده است.
 4. [ ] تکمیل P2: DNS policy، leak diagnostics، Kill Switch و Linux Global TUN.
 5. [ ] تکمیل تست‌های integration در محیط واقعی؛ تست‌ها نوشته شده‌اند اما اجرا نشده‌اند.
 
