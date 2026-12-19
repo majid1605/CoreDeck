@@ -3,6 +3,7 @@
 #include "domain/profile.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QVector>
 
 namespace coredeck {
@@ -18,7 +19,8 @@ public:
     // Only recent, successful end-to-end tunnel tests are eligible.
     static QVector<RankedServer> rankServers(const QList<Server>& servers,
                                              const QDateTime& nowUtc = QDateTime::currentDateTimeUtc(),
-                                             int maximumAgeMinutes = 60);
+                                             int maximumAgeMinutes = 60,
+                                             const QHash<QUuid, QList<ServerTestHistory>>& history = {});
 };
 
 } // namespace coredeck
