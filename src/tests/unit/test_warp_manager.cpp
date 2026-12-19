@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -22,7 +23,6 @@ using namespace coredeck;
 namespace {
 
 class FakeCloudflareApi final : public QObject {
-    Q_OBJECT
 public:
     explicit FakeCloudflareApi(QObject* parent = nullptr) : QObject(parent)
     {
