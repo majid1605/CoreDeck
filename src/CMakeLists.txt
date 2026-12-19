@@ -91,7 +91,7 @@ target_sources(coredeck_domain PRIVATE
     runtime/tor_control_client.h
 )
 
-target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network)
+target_link_libraries(coredeck_domain PUBLIC Qt6::Core Qt6::Sql Qt6::Network OpenSSL::Crypto)
 if(WIN32)
     target_link_libraries(coredeck_domain PRIVATE Psapi)
 endif()
