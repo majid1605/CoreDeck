@@ -66,6 +66,7 @@ function(coredeck_add_unit_test target source)
 endfunction()
 
 coredeck_add_unit_test(test_xray_adapter unit/test_xray_adapter.cpp)
+coredeck_add_unit_test(test_singbox_adapter unit/test_singbox_adapter.cpp)
 coredeck_add_unit_test(test_core_validation_command unit/test_core_validation_command.cpp)
 coredeck_add_unit_test(test_dashboard_layout unit/test_dashboard_layout.cpp)
 coredeck_add_unit_test(test_database_connection unit/test_database_connection.cpp)
