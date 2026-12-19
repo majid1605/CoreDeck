@@ -28,46 +28,45 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
 - CoreDeck دارای Parser/Builder، مدیریت Profile/Server/Subscription، زنجیرهٔ چندمرحله‌ای، وابستگی SOCKS به Instance/Tor، Backup/Restore، تست TCP، تست تونل HTTP و آمار ترافیک است.
 - برای Tor، صفحه و سرویس جدا، تنظیمات Bridge/Transport، اسکنر، Control Port و بررسی خروجی پیاده‌سازی شده‌اند؛ کارکرد زندهٔ همهٔ این مسیرها روی شبکهٔ واقعی هنوز تأیید نشده است.
 
-### 2.2 ایرادها و ریسک‌های تأییدشده در کد
+### 2.2 ریسک‌های باقی‌مانده پس از اصلاحات
 
-1. **انتخاب sing-box-lx Fail-Closed نیست — اولویت P0.**  
-   در `SingBoxAdapter::findExecutable()` اگر `cores/useSingBoxLx=true` باشد ولی باینری LX پیدا نشود، تابع می‌تواند به مسیر sing-box معمولی ادامه دهد. این رفتار باید متوقف شود و خطای صریح «Runtime انتخاب‌شده نصب/قابل دسترس نیست» بدهد؛ نباید به Core دیگری برگردد.
+1. **API ثبت WARP مصرف‌کننده قرارداد پایدار عمومی ندارد — اولویت P1.**  
+   Provisioning در CoreDeck پیاده‌سازی شده، اما از `api.cloudflareclient.com/v0a4471` استفاده می‌کند. این API نسخه‌بندی و تضمین سازگاری عمومی ندارد؛ تغییر سمت Cloudflare می‌تواند ثبت/Refresh را مختل کند. این API با Cloudflare One/Zero Trust متفاوت است.
 
-2. **Registry قابلیت‌های Fork را به نام عمومی sing-box نسبت می‌دهد — اولویت P0.**  
-   `CoreCapabilityRegistry::singBox()` قابلیت‌هایی مانند MASQUE، AmneziaWG و XHTTP را در Capability عمومی `CoreType::SingBox` فهرست می‌کند. در حالی که Builder بعضی از آن‌ها را با QSettings محدود کرده است، UI از `supportedServerProtocolsFromUi()` فهرست عمومی Registry را می‌گیرد. نتیجه این است که UI ممکن است گزینه‌ای را عرضه کند که Runtime واقعی آن را ندارد. Capability باید از باینری فعال، نسخه و Build Tag استخراج شود.
+2. **Keychain بومی macOS هنوز پشتیبانی نشده — اولویت P1.**  
+   Linux از Secret Service/`secret-tool` و Windows از DPAPI استفاده می‌کنند. نبود Secret Store باعث توقف امن می‌شود؛ هیچ فایل کلید خام fallback وجود ندارد.
 
-3. **Provisioning هویت WARP وجود ندارد — اولویت P1.**  
-   Builder فعلی کلید و IP از قبل ثبت‌شده می‌خواهد. اعتبارسنجی کلید فقط Base64 decode غیرخالی را بررسی می‌کند؛ اعتبار DER، نوع کلید، منحنی و سازگاری آن با Schema دقیق موتور اثبات نمی‌شود. ساخت پروفایل WARP به‌تنهایی چرخهٔ ثبت و دریافت هویت نیست.
+3. **Connection Intelligence هنوز تمام لایه‌های تشخیصی را ندارد — اولویت P1.**  
+   Auto Select اکنون Tunnel واقعی را آزمایش می‌کند، با هم‌زمانی محدود پیش می‌رود، پنج گزینهٔ برتر را دوباره Probe می‌کند، Reliability/Jitter را در امتیاز لحاظ می‌کند و Last-known-good را به تفکیک Network fingerprint ذخیره می‌کند. Probe مستقل DNS/TLS/UDP، Throughput خودکار و Recovery خودکار بعد از قطع هنوز باقی است.
 
-4. **نسخهٔ sing-box-lx Pin نشده — اولویت P1.**  
-   Provider از `releases/latest` استفاده می‌کند. Digest بررسی می‌شود، اما نسخهٔ تأییدشده و ماتریس سازگاری نسخه/Schema/Build Tag در محصول تعریف نشده است.
+4. **Import فایل AmneziaWG کامل نیست — اولویت P1.**  
+   Builder و Editor نسل‌های AWG 2.0 و 3.x را صریحاً تفکیک و اختلاط فیلدهای ناسازگار را رد می‌کنند؛ Parser/Importer فایل‌های `.conf` و ماتریس کامل تمام فیلدهای vendor باقی است. AWG 1.x در Runtime فعلی پشتیبانی نمی‌شود.
 
-5. **Rollback وابستگی Windows در نصب sing-box-lx نیازمند اصلاح است — اولویت P1.**  
-   مسیر جایگزینی `libcronet.dll` در سناریوهای نبود Backup قبلی و شکست Post-install Probe باید کامل بازبینی شود تا DLL جدید/ناسازگار باقی نماند و فایل قبلی دقیقاً بازیابی شود.
+5. **گزارش مستقل هر Hop در Chain نیازمند تکمیل/بازبینی است — اولویت P1.**  
+   تست HTTP Data Plane برای کل Chain وجود دارد و dependency failure نباید به Direct fallback منجر شود؛ اما نتیجهٔ هر عضو Chain باید مستقل از نتیجهٔ کل مسیر در UI قابل مشاهده باشد.
 
-6. **انتخاب Runtime sing-box-lx سراسری است — اولویت P2.**  
-   `cores/useSingBoxLx` برای کل برنامه اعمال می‌شود، نه برای هر Instance. باید تصمیم محصولی و مدل دادهٔ روشن داشته باشد؛ انتخاب Core هر Instance نباید با تغییر تنظیم سراسری به‌صورت مبهم عوض شود.
+6. **انتخاب sing-box-lx سراسری است — اولویت P2.**  
+   `cores/useSingBoxLx` برای کل برنامه اعمال می‌شود، نه برای هر Instance. باید انتخاب Runtime هر Instance از تنظیم پیش‌فرض برنامه جدا شود.
 
 7. **ApplicationController هنوز بیش از حد بزرگ است — اولویت P2.**  
-   فایل `application_controller.cpp` حدود ۳۵۰۰ خط و Header حدود ۵۵۰ خط است؛ Header نزدیک به ۱۰۰ اعلان Q_INVOKABLE و تعداد زیادی API با پسوند `FromUi` دارد. این حجم، تغییرات و تست‌پذیری را دشوار می‌کند.
+   فایل `application_controller.cpp` و Header همچنان مسئولیت‌های زیادی دارند. Refactor باید تدریجی و با API سازگار QML انجام شود.
 
 8. **QML هنوز داده‌سازی و منطق Presentation سنگین دارد — اولویت P2.**  
-   `App.qml` مدل‌های نمایشی Instance/Tor/Server را تبدیل و Map می‌کند و برخی محاسبات/Navigation را نگه می‌دارد. باید مرز ViewModel/Model با C++ روشن شود. وضعیت دقیق N+1 و بازسازی‌های پرتکرار باید با Profiling تأیید شود، نه با فرض گزارش‌های قدیمی.
+   `App.qml` مدل‌های نمایشی Instance/Tor/Server را تبدیل و Map می‌کند. وضعیت دقیق N+1 و بازسازی‌های پرتکرار باید با Profiling تأیید شود.
 
-9. **مستندات شبکه قبلاً با تصمیم معماری مغایر بودند — اصلاح شد.**  
-   راهنماهای چهارزبانه پیشنهاد Aether به‌عنوان Runtime مستقل داشتند و وضعیت MASQUE/AWG را قدیمی توصیف می‌کردند. بخش ادغام WARP در چهار زبان با معماری CoreDeck-native همسو شد؛ همچنان باید همهٔ مستندات و تاریخچه‌های وضعیت یک‌دست شوند.
+### 2.3 مواردی که فقط با اجرای واقعی قابل تأییدند
 
-### 2.3 مواردی که هنوز تأیید نشده‌اند
-
-- ایجاد، ویرایش، حذف و Duplicate کردن Instance در اجرای تعاملی روی سیستم هدف، به‌ویژه مشکل گزارش‌شدهٔ Confirm در ساخت Instance.
-- اجرای واقعی Xray، sing-box و sing-box-lx با همهٔ ترکیب‌های ادعاشده؛ به‌خصوص XHTTP، REALITY hybrid key-share، MASQUE H2/H3 و AmneziaWG.
-- Bootstrap کامل Tor با Bridge و Pluggable Transportهای موجود، Exit IP، New Identity و اتصال Chain وابسته به Tor.
-- صحت انتهابه‌انتها و ترتیب Hopها برای همهٔ ترکیب‌های Instance-to-Instance، Tor-to-Instance و چند Core.
-- عدم نشت DNS/IPv4/IPv6، رفتار Crash/Restart و Kill Switch؛ قابلیت Global TUN هنوز تکمیل نشده است.
-- صحت کامل Backup/Restore در Portable، حفظ Permission فایل‌های محرمانه و مهاجرت نسخه‌های قدیمی.
-- UI در ابعاد مختلف پنجره، High-DPI، RTL، تمام ترجمه‌ها و هر دو تم.
+- ایجاد، ویرایش، حذف و Duplicate کردن Instance، به‌ویژه Confirm در New Instance، روی Arch Linux + Hyprland.
+- اجرای واقعی Xray، sing-box و sing-box-lx با ترکیب‌های XHTTP، REALITY hybrid key-share، MASQUE H2/H3 و AmneziaWG.
+- ثبت/Refresh واقعی WARP، خروجی IPv4/IPv6 و دسترسی از شبکه‌های محدود.
+- Bootstrap کامل Tor با هر Pluggable Transport نصب‌شده، Exit IP، New Identity و Chain وابسته.
+- صحت Data Plane برای هر Hop و کل Chain در سناریوهای Instance-to-Instance و Tor-to-Instance.
+- نشت DNS/IPv4/IPv6، رفتار Crash/Restart، Kill Switch و Global TUN؛ این بخش‌های P2 هنوز پیاده‌سازی کامل نشده‌اند.
+- صحت Backup/Restore و Portable روی چند سیستم‌عامل/حساب؛ فایل WARP عمداً در Backup عادی نیست.
+- UI در ابعاد مختلف، High-DPI، RTL، همهٔ ترجمه‌ها و هر دو تم.
 - مصرف RAM/CPU، تعداد زیاد Instance/Profile/Server و پایداری طولانی‌مدت.
-- ساخت و اجرای Portable نهایی روی Arch Linux + Hyprland و سیستم‌های هدف دیگر.
+- ساخت و اجرای Portable نهایی روی سیستم هدف.
+
 
 ## 3. برنامهٔ پیاده‌سازی بر اساس اولویت
 
