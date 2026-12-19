@@ -212,8 +212,22 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
         ? CoreCapabilityRegistry::forSingBoxRuntime(useSingBoxLx && selectedSingBoxRuntime.valid && selectedSingBoxRuntime.singBoxLx)
         : CoreCapabilityRegistry::forCore(managed->coreType);
 
+    const QString networkFingerprint = ConnectionIntelligence::networkFingerprint();
+    QList<Server> orderedServers = profileServers;
+    const int maximumCandidates = qBound(1,
+        QSettings().value(QStringLiteral("deck/autoSelectMaxCandidates"), 50).toInt(), 100);
+    if (!networkFingerprint.isEmpty() && settings_) {
+        const QString key = QStringLiteral("connection/lastKnownGood/%1/%2")
+            .arg(networkFingerprint, managed->profileId.toString(QUuid::WithoutBraces));
+        const QString lastKnownGoodId = settings_->value(key).toString();
+        const auto knownGood = std::find_if(orderedServers.begin(), orderedServers.end(),
+            [&](const Server& server) { return server.id.toString(QUuid::WithoutBraces) == lastKnownGoodId; });
+        if (knownGood != orderedServers.end() && knownGood != orderedServers.begin())
+            std::rotate(orderedServers.begin(), knownGood, knownGood + 1);
+    }
+
     QList<Server> eligible;
-    for (const Server& candidate : profileServers) {
+    for (const Server& candidate : orderedServers) {
         if (!candidate.enabled) continue;
         const ChainServerResolution resolution = resolveChainServers(profileServers, candidate);
         if (!resolution.ok() || resolution.servers.isEmpty()) continue;
@@ -252,23 +266,8 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             : singBoxBuilder.build(candidateInstance, resolution.servers);
         if (!built.ok) continue;
         eligible.append(candidate);
+        if (eligible.size() >= maximumCandidates) break;
     }
-
-    const QString networkFingerprint = ConnectionIntelligence::networkFingerprint();
-    if (!networkFingerprint.isEmpty() && settings_) {
-        const QString key = QStringLiteral("connection/lastKnownGood/%1/%2")
-            .arg(networkFingerprint, managed->profileId.toString(QUuid::WithoutBraces));
-        const QString lastKnownGoodId = settings_->value(key).toString();
-        const auto knownGood = std::find_if(eligible.begin(), eligible.end(),
-            [&](const Server& server) { return server.id.toString(QUuid::WithoutBraces) == lastKnownGoodId; });
-        if (knownGood != eligible.end() && knownGood != eligible.begin())
-            std::rotate(eligible.begin(), knownGood, knownGood + 1);
-    }
-
-    const int maximumCandidates = qBound(1,
-        QSettings().value(QStringLiteral("deck/autoSelectMaxCandidates"), 50).toInt(), 100);
-    if (eligible.size() > maximumCandidates)
-        eligible = eligible.mid(0, maximumCandidates);
     if (eligible.isEmpty()) {
         emit operationCompleted(false, QStringLiteral("No enabled, compatible server has a valid configuration and ready dependencies."));
         return {};
