@@ -69,6 +69,7 @@ function(coredeck_add_unit_test target source)
     add_test(NAME ${target} COMMAND ${target})
 endfunction()
 
+coredeck_add_unit_test(test_dns_policy unit/test_dns_policy.cpp)
 coredeck_add_unit_test(test_xray_adapter unit/test_xray_adapter.cpp)
 coredeck_add_unit_test(test_singbox_adapter unit/test_singbox_adapter.cpp)
 coredeck_add_unit_test(test_singbox_runtime_info unit/test_singbox_runtime_info.cpp)
