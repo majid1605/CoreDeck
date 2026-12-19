@@ -154,4 +154,4 @@ Global TUN 需要独立 Linux 网络服务，负责创建接口、routes、polic
 - [OONI 俄罗斯研究](https://ooni.org/post/2024-russia-report/)
 - [USENIX Security 2025 中国 QUIC 研究](https://www.usenix.org/conference/usenixsecurity25/presentation/zohaib)
 - [帕德博恩大学 SNI/QUIC 研究](https://upb-syssec.github.io/blog/2025/quic-china/)
-- [OONI 中国报告](https://ooni.org/post/2023-china-blocks-ooni/)
+- [OONI 中国报告](https://ooni.org/post/2023-china-blocks-ooni/)，[OONI 伊朗 2022 年互联网中断与封锁分析报告](https://ooni.org/documents/OONI-Iran-multi-stakeholder-report.pdf)，[IEEE S&P 2025：伊朗和中国的 TLS 层 SNI 审查研究](https://censorbib-papers.t3.tigrisfiles.io/Niere2025a.pdf)
