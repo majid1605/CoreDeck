@@ -1,0 +1,223 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import CoreDeck
+
+ColumnLayout {
+    id: root
+    visible: App.activeView === "warp"
+    spacing: 14
+
+    readonly property var status: { App.revision; return coreDeck.warpStatusFromUi() }
+    property string proxyInstanceId: ""
+    property bool termsAccepted: false
+    property string licenseDraft: ""
+    readonly property var proxyOptions: {
+        const options = [{ id: "", text: qsTr("Direct connection") }]
+        for (const instance of App.instancesData) {
+            if (instance.running)
+                options.push({ id: String(instance.id), text: instance.name + " · SOCKS " + instance.socksPort })
+        }
+        const tor = App.torServiceData
+        if (tor.running)
+            options.push({ id: String(tor.id), text: "Tor · SOCKS " + tor.socksPort })
+        return options
+    }
+
+    Label {
+        text: qsTr("Cloudflare WARP · MASQUE")
+        color: Theme.textMain
+        font.pixelSize: 23
+        font.bold: true
+    }
+    Label {
+        Layout.fillWidth: true
+        text: qsTr("CoreDeck manages WARP enrollment, identity, endpoint data and lifecycle. Traffic is carried by the selected sing-box-lx Core; no separate VPN client is installed.")
+        color: Theme.textMuted
+        wrapMode: Text.WordWrap
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        radius: 12
+        color: Theme.bgSurface
+        border.color: Theme.border
+        implicitHeight: setupColumn.implicitHeight + 28
+        ColumnLayout {
+            id: setupColumn
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 12
+
+            Label { text: qsTr("API connection"); color: Theme.textMain; font.pixelSize: 16; font.bold: true }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Cloudflare's enrollment API may be unreachable on a filtered network. Select a running CoreDeck Instance or Tor service to send registration requests through its local SOCKS5 port.")
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Label { text: qsTr("Route requests through"); color: Theme.textMain }
+                ComboBox {
+                    id: proxyPicker
+                    Layout.fillWidth: true
+                    model: root.proxyOptions
+                    textRole: "text"
+                    onActivated: root.proxyInstanceId = root.proxyOptions[currentIndex].id
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 1
+                color: Theme.border
+            }
+
+            Label { text: qsTr("WARP device"); color: Theme.textMain; font.pixelSize: 16; font.bold: true }
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    text: root.status.registered
+                        ? qsTr("Registered · %1").arg(root.status.accountType || qsTr("Unknown plan"))
+                        : qsTr("No WARP device registered")
+                    color: root.status.registered ? Theme.success : Theme.textMuted
+                    font.bold: true
+                }
+                Label {
+                    visible: root.status.busy
+                    text: qsTr("Working…")
+                    color: Theme.primary
+                }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                visible: root.status.registered
+                columnSpacing: 12
+                rowSpacing: 7
+                Label { text: qsTr("Device ID"); color: Theme.textMuted }
+                Label { text: root.status.deviceId || "—"; color: Theme.textMain; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+                Label { text: qsTr("IPv4"); color: Theme.textMuted }
+                Label { text: root.status.addressV4 || "—"; color: Theme.textMain }
+                Label { text: qsTr("IPv6"); color: Theme.textMuted }
+                Label { text: root.status.addressV6 || "—"; color: Theme.textMain; wrapMode: Text.WrapAnywhere }
+                Label { text: qsTr("MASQUE endpoint"); color: Theme.textMuted }
+                Label {
+                    text: root.status.endpointV4 || root.status.endpointV6 || "—"
+                    color: Theme.textMain
+                    wrapMode: Text.WrapAnywhere
+                }
+                Label { text: qsTr("WARP+ data"); color: Theme.textMuted }
+                Label { text: root.status.premiumData !== undefined ? Number(root.status.premiumData).toLocaleString(Qt.locale()) + " bytes" : "—"; color: Theme.textMain }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.status.registered
+                TextField {
+                    id: licenseField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("WARP+ license key (optional)")
+                    text: root.licenseDraft
+                    onTextEdited: root.licenseDraft = text
+                }
+                Button {
+                    text: qsTr("Apply license")
+                    enabled: root.status.registered && !root.status.busy && licenseField.text.trim().length > 0
+                    onClicked: coreDeck.setWarpLicenseFromUi(licenseField.text, root.proxyInstanceId)
+                }
+            }
+
+            CheckBox {
+                id: termsCheck
+                visible: !root.status.registered
+                checked: root.termsAccepted
+                onToggled: root.termsAccepted = checked
+                text: qsTr("I have read and accept Cloudflare's application terms.")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: !root.status.registered
+                Button {
+                    text: qsTr("Open Cloudflare terms")
+                    onClicked: Qt.openUrlExternally(root.status.termsUrl)
+                }
+                Item { Layout.fillWidth: true }
+                Button {
+                    text: qsTr("Register WARP device")
+                    enabled: !root.status.busy && root.termsAccepted
+                    onClicked: coreDeck.registerWarpDeviceFromUi(root.proxyInstanceId, root.termsAccepted)
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.status.registered
+                Button {
+                    text: qsTr("Refresh account")
+                    enabled: !root.status.busy
+                    onClicked: coreDeck.refreshWarpDeviceFromUi(root.proxyInstanceId)
+                }
+                Button {
+                    text: qsTr("Add WARP to selected Profile")
+                    enabled: !root.status.busy && root.status.runtimeSelected
+                    onClicked: coreDeck.addWarpServerToActiveProfileFromUi()
+                }
+                Item { Layout.fillWidth: true }
+                Button {
+                    text: qsTr("Remove device")
+                    enabled: !root.status.busy
+                    onClicked: App.confirmRequested(
+                        qsTr("Remove WARP device"),
+                        qsTr("Delete this device from Cloudflare and remove its encrypted local credentials? Existing Profile entries will remain but cannot connect."),
+                        () => coreDeck.removeWarpDeviceFromUi(root.proxyInstanceId))
+                }
+            }
+
+            Label {
+                visible: !root.status.runtimeSelected
+                Layout.fillWidth: true
+                text: qsTr("Install and select the verified sing-box-lx runtime in Core Manager before adding WARP as a server.")
+                color: Theme.warning
+                wrapMode: Text.WordWrap
+            }
+            Label {
+                visible: root.status.error && root.status.error.length > 0
+                Layout.fillWidth: true
+                text: root.status.error
+                color: Theme.danger
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        radius: 12
+        color: Theme.bgSurface
+        border.color: Theme.border
+        implicitHeight: infoColumn.implicitHeight + 24
+        ColumnLayout {
+            id: infoColumn
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 6
+            Label { text: qsTr("Security and routing"); color: Theme.textMain; font.bold: true }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("The WARP private key and Cloudflare access token are stored in an AES-256-GCM encrypted file under CoreDeck's private data directory (0700 directory, 0600 files). They are not written into the Profile database. A managed WARP server stores only a reference; the key is injected into the temporary Core configuration at start.")
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("A registered device is not proof that the tunnel works on this network. Verify the resulting tunnel and exit IP with the connection tests after adding it to a Profile.")
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+}
