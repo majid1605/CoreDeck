@@ -1078,8 +1078,10 @@ bool ApplicationController::saveChainFromUi(const QString& profileId, const QStr
 
 void ApplicationController::editRawConfigFromUi(const QString& instanceId) {
     const auto selected = findManagedInstance(QUuid(instanceId));
-    if (selected && selected->coreType == CoreType::Tor) {
-        emit operationCompleted(false, QStringLiteral("Tor uses its dedicated managed settings and does not accept Xray/sing-box raw JSON."));
+    if (selected && (selected->coreType == CoreType::Tor || selected->coreType == CoreType::Concord)) {
+        emit operationCompleted(false, selected->coreType == CoreType::Tor
+            ? QStringLiteral("Tor uses its dedicated managed settings and does not accept Xray/sing-box raw JSON.")
+            : QStringLiteral("Concord uses Clash YAML Profiles; edit or import its Profile instead of using the JSON Config Editor."));
         return;
     }
 
@@ -1286,12 +1288,21 @@ void ApplicationController::validateConfigEditorFromUi() {
         configEditorChainStatus_ = tr("No instance selected");
     } else {
         const Instance& instance = instanceOpt.value();
-        const int coreType = instance.coreType == CoreType::Xray ? 0 : 1;
-        const bool coreAvailable = isCoreInstalled(coreType);
-        configEditorCoreValid_ = false;
-        configEditorCoreStatus_ = coreAvailable
-            ? tr("Core executable found; native validation required")
-            : tr("Required core executable is missing");
+        if (instance.coreType != CoreType::Xray && instance.coreType != CoreType::SingBox) {
+            configEditorValid_ = false;
+            configEditorStatus_ = instance.coreType == CoreType::Concord
+                ? tr("Concord uses Clash YAML Profiles; this editor accepts JSON only")
+                : tr("This Core does not expose a JSON Config Editor");
+            configEditorCoreValid_ = false;
+            configEditorCoreStatus_ = configEditorStatus_;
+        } else {
+            const int coreType = instance.coreType == CoreType::Xray ? 0 : 1;
+            const bool coreAvailable = isCoreInstalled(coreType);
+            configEditorCoreValid_ = false;
+            configEditorCoreStatus_ = coreAvailable
+                ? tr("Core executable found; native validation required")
+                : tr("Required core executable is missing");
+        }
 
         const Instance* runtime = instanceRegistry_->find(instance.id);
         if (runtime && runtime->state == InstanceState::Running) {
