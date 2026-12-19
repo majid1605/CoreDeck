@@ -194,6 +194,13 @@ struct InstanceStopOrderResult {
             appended.insert(instance.id);
         }
     }
+    // A partial order is not a safe shutdown plan. If any node has a
+    // missing dependency or cycle, callers must choose an explicit all-stop
+    // fallback instead of stopping only the prefix we happened to resolve.
+    if (!result.errors.isEmpty()) {
+        result.stopOrder.clear();
+        return result;
+    }
     std::reverse(upstreamFirst.begin(), upstreamFirst.end());
     result.stopOrder = upstreamFirst;
     return result;
