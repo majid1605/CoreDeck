@@ -336,7 +336,16 @@ QtObject {
     function createInstance(name, core, port, profileId, serverId) {
         // Keep backend invocation isolated: a QML exception must never hide a
         // successful database insert or leave the dialog silently open.
-        const coreType = core === "Xray" ? "xray" : "singbox"
+        const coreNames = {
+            "Xray": "xray",
+            "sing-box": "singbox",
+            "Concord": "concord"
+        }
+        const coreType = coreNames[String(core)] || ""
+        if (!coreType) {
+            infoRequested("Instance creation failed", "Select a supported Core: Xray, sing-box, or Concord.")
+            return false
+        }
         const requestedPort = Number(port) > 0 ? Number(port) : 0
         let id = ""
         try {
