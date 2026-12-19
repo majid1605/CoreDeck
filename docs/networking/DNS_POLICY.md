@@ -50,7 +50,7 @@ Bare IP addresses and hostnames are interpreted as UDP DNS on port 53. Existing 
 
 ### Supported fields
 
-- `strategy`: `auto`, `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only`, or `as_is`.
+- `strategy`: `auto`, `prefer_ipv4`, `prefer_ipv6`, `ipv4_only`, `ipv6_only`, or `as_is`. `auto` defaults to `as_is`; Xray supports only `as_is`, `ipv4_only` and `ipv6_only`, so preference strategies are rejected for Xray rather than approximated.
 - `final`: tag of the default DNS server; defaults to the first server.
 - `servers`: 1–8 server strings or objects.
 - `address`: bare UDP host/IP, or `udp://`, `tcp://`, `tls://`, `https://`, or `local`.
