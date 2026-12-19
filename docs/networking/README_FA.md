@@ -24,7 +24,7 @@ CoreDeck باید:
 - DNS و Routing اختصاصی هر Instance و زنجیره چندمرحله‌ای؛
 - حالت Proxy از طریق Listener محلی SOCKS/HTTP.
 
-اما MASQUE/WARP و AmneziaWG هنوز در Registry و Builder به‌صورت قابلیت مستقل و کامل پشتیبانی نمی‌شوند. WireGuard فعلی یک Endpoint در فضای کاربر است و TUN سراسری سیستم نیست. مدیر TUN سراسری و چرخه کامل Kill Switch نیز هنوز وجود ندارد.
+Builder فعلی برای MASQUE/WARP، XHTTP و پارامترهای AmneziaWG مسیرهای محدود و وابسته به sing-box-lx دارد؛ این به معنی تکمیل Provisioning هویت WARP یا تشخیص دقیق Build Tag نیست. WireGuard فعلی یک Endpoint در فضای کاربر است و TUN سراسری سیستم نیست. مدیر TUN سراسری و چرخه کامل Kill Switch نیز هنوز وجود ندارد.
 
 ## ۳. پروتکل‌ها و محدودیت‌های واقعی
 
@@ -64,46 +64,20 @@ AmneziaWG شکل قابل‌مشاهده بسته‌های WireGuard را تغی
 
 SNI نام سرور در TLS است، نه کلید جادویی دورزدن DPI. واردکردن دامنه‌ای نامرتبط می‌تواند اعتبارسنجی گواهی، Pinning یا مسیریابی سرویس را خراب کند. مقدار پیش‌فرض باید از موتور/ارائه‌دهنده گرفته شود و تغییر دستی فقط همراه اعتبارسنجی و هشدار مجاز باشد.
 
-## ۴. WARP و دو روش ادغام
+## ۴. WARP و MASQUE با معماری بومی CoreDeck
 
-### ۴.۱ اجرای Aether به‌عنوان سرویس مستقل WARP
+CoreDeck هیچ کلاینت مستقل VPN/Proxy مانند Aether، Lantern یا Psiphon را به‌عنوان Runtime یا Hop مدیریت نمی‌کند. موتور اجرا فقط Core انتخاب‌شده است؛ ثبت هویت، کشف Endpoint، بررسی اتصال، تصمیم‌گیری، ذخیره امن و مدیریت چرخه اتصال در خود CoreDeck پیاده‌سازی می‌شوند.
 
-پروژه CluvexStudio Aether یک موتور WARP در فضای کاربر با زبان Rust است. نسخه‌های Linux آن برای x86_64، ARM64 و ARMv7 (با glibc و نسخه‌های Static musl) منتشر می‌شوند. به Driver کرنل VPN نیاز ندارد و یک SOCKS5 محلی ارائه می‌کند. قابلیت‌هایش شامل MASQUE روی HTTP/3 و HTTP/2، WireGuard، کشف Endpoint، اعتبارسنجی Data Plane، Obfuscation اختیاری، Routing و Upstream Proxy است.
+در وضعیت فعلی، Builder برای MASQUE/WARP از Outbound فورک sing-box-lx استفاده می‌کند و آن را فقط هنگام انتخاب این Runtime می‌سازد. پارامترهای هویت WARP باید از قبل موجود باشند؛ ثبت‌نام و Provisioning هویت، مدیریت امن کلیدها و کشف Endpoint هنوز کامل نیست. Base64 بودن مقدار کلید به‌تنهایی اثبات DER معتبر یا سازگاری آن با Schema موتور نیست.
 
-Aether برای یک **سرویس مستقل WARP تحت مدیریت CoreDeck** مناسب است:
-1. CoreDeck باینری خارجی Aether را پیدا می‌کند یا با تأیید کاربر نسخه معتبر آن را نصب می‌کند.
-2. پوشه داده خصوصی و جداگانه‌ای برای هویت WARP می‌سازد.
-3. Aether را با Bind فقط روی Loopback و تنظیمات انتخابی اجرا می‌کند.
-4. پردازش فرزند را مدیریت و ترافیک واقعی را از طریق SOCKS آزمایش می‌کند.
-5. آدرس SOCKS را می‌توان به‌عنوان یک Hop در زنجیره‌های عادی CoreDeck انتخاب کرد.
+AmneziaWG و XHTTP نیز در مسیر Builder به انتخاب sing-box-lx وابسته شده‌اند. این انتخاب فعلاً یک تنظیم سراسری برای Runtime sing-box است، نه انتخاب جداگانه برای هر Instance. قابلیت واقعی باید با نسخه و Build Tag باینری تطبیق داده شود؛ Registry فعلی به‌تنهایی این موضوع را اثبات نمی‌کند.
 
-محدودیت‌ها:
-- SOCKS در Aether احراز هویت ندارد؛ فقط روی Loopback گوش کند.
-- فایل هویت و تنظیمات آن محرمانه‌اند و باید با Permission محدود نگهداری شوند.
-- Listener نباید به‌صورت پیش‌فرض روی LAN باز شود.
-- اسکن خودکار Endpoint قابلیت خود موتور است؛ CoreDeck باید نتیجه واقعی را نشان دهد و وعده انتخاب کشور یا بهترین مسیر همیشگی ندهد.
-- مجوز Aether از نوع AGPL-3.0-only است و سیاست علامت تجاری جداگانه دارد. آن را به‌صورت باینری خارجی اختیاری استفاده می‌کنیم؛ سورسش را داخل برنامه MIT کپی نمی‌کنیم و بدون بررسی مجوز باینری‌اش را بازتوزیع نمی‌کنیم. لوگو و هویت بصری Aether نیز نباید کپی شود.
-
-### ۴.۲ Outbound بومی MASQUE با sing-box-lx
-
-کلاینت اندرویدی L×Box از فورک اختصاصی sing-box با نام **sing-box-lx** استفاده می‌کند. این فورک مستند کرده است:
-- Outbound بومی MASQUE/WARP؛
-- AmneziaWG نسخه‌های 2.0 و 3.x؛
-- سازگاری REALITY با Xrayهای جدید و توسعه‌های XHTTP؛
-- Routing، گروه‌های DNS، Detour/Chain و مشاهده وضعیت موتور.
-
-در خط نسخه 1.14، Outbound مربوط به WARP از هویت ECDSA P-256 ثبت‌شده استفاده می‌کند: کلید خصوصی، Pin کلید عمومی سرور و آدرس‌های IPv4/IPv6 اختصاص‌یافته. پروفایل `cloudflare` و مقدار `vhttp` برابر `h3` یا `h2` است. در این حالت خود Core دستگاه WARP را Register نمی‌کند؛ برنامه کلاینت باید هویت را ایجاد و نگهداری کند. کلید خصوصی نباید در Log یا Export عادی قرار بگیرد.
-
-**هشدار نسخه:** نسخه پایدار فهرست‌شده sing-box-lx برابر 1.14.9-lx.56 است. نسخه 1.15.0-lx.1-rc.5 پیش‌انتشار است و Schema مربوط به `masque-client` را تغییر داده: پارامترهای WARP به فیلدهای جدید منتقل شده‌اند و فیلدهای قدیمی `profile/private_key/public_key` برای آن نوع دیگر Load نمی‌شوند. Schema نسخه‌های 1.14 و 1.15 را نباید مخلوط کرد. شروع پشتیبانی CoreDeck باید روی یک خط پایدار و مشخص باشد و Schema نسخه 1.15 پس از پایدارشدن جداگانه اضافه شود.
-
-### ۴.۳ تقسیم مسئولیت پیشنهادی
-
-هر دو مسیر فقط در صورت داشتن ارزش متفاوت استفاده شوند:
-- **Aether:** ثبت WARP، کشف تطبیقی Endpoint، انتخاب H2/H3 و Smart Auto؛ SOCKS محلی آن در زنجیره CoreDeck قابل استفاده باشد.
-- **sing-box-lx:** Outbound بومی WARP/MASQUE داخل پروفایل و زنجیره sing-box، پشتیبانی AmneziaWG و یکپارچگی با پروفایل‌های فعلی.
-- **sing-box رسمی:** برای پروتکل‌های استاندارد باقی بماند؛ تا وقتی باینری دقیق Capability را تأیید نکرده، MASQUE/AWG را پشتیبانی‌شده نشان ندهد.
-
-به این ترتیب Smart Scan مربوط به Aether را با قابلیت sing-box اشتباه نمی‌گیریم و ادعا نمی‌کنیم sing-box معمولی AWG دارد.
+قواعد اجرایی:
+- هیچ سرویس مستقل Aether/Lantern/Psiphon یا SOCKS خارجی از این برنامه مدیریت نمی‌شود.
+- CoreDeck باید WARP identity را با فرایند امن و مستند خودش تهیه کند و Secret را از Log، Backup و Export عمومی حذف کند.
+- MASQUE H2/H3 و نوع تونل باید مطابق Schema نسخه دقیق sing-box-lx تولید و با همان باینری بررسی شوند.
+- تا پیش از Provisioning، پروفایل MASQUE فقط با هویت و IP تخصیص‌یافته معتبر قابل استفاده است.
+- قابلیت‌های مخصوص Fork نباید برای sing-box رسمی یا نسخه فاقد Build Tag نمایش داده شوند.
 
 ## ۵. هوشمندی اتصال متناسب با DPI
 
@@ -152,7 +126,7 @@ WireGuard فعلی CoreDeck یک Endpoint در فضای کاربر است و TUN
 - مدل دامنه و Parser از موتور مستقل بماند.
 - برای هر باینری، Capability نسخه‌دار شامل نام Core، نسخه، Build Tag، پروتکل‌ها، Transportها، Security Modeها و Featureها نگهداری شود.
 - Provider جداگانه sing-box-lx در Core Manager اضافه شود؛ Checksum انتشار رسمی بررسی و کانفیگ با Checker بومی همان باینری اعتبارسنجی شود.
-- Aether Service Manager به‌عنوان Runtime خارجی اختیاری اضافه شود؛ با مدیریت Process، ذخیره خصوصی Identity، SOCKS فقط روی Loopback و بررسی Data Plane.
+- مدیریت هویت WARP، کشف Endpoint، بررسی Data Plane و انتخاب اتصال به‌صورت بومی در CoreDeck پیاده‌سازی شود.
 - مدل‌های مستقل WARP/MASQUE و AWG اضافه شوند و فیلدهای ناشناخته هنگام Import/Export حفظ شوند.
 - Adapter فعلی Xray برای ویژگی‌های اختصاصی Xray مانند REALITY/XHTTP باقی بماند.
 - Global TUN یک مالک انحصاری و سرویس مستقل با مدیریت مجوز و Rollback داشته باشد.
@@ -172,8 +146,6 @@ WireGuard فعلی CoreDeck یک Endpoint در فضای کاربر است و TUN
 
 ## ۱۰. منابع اصلی
 
-- [Aether Engine](https://github.com/CluvexStudio/Aether) و [راهنمای کامل انگلیسی](https://github.com/CluvexStudio/Aether/blob/main/Docs/DOCS.en.md)
-- [سیاست علامت تجاری Aether](https://github.com/CluvexStudio/Aether/blob/main/TRADEMARK.md)
 - [L×Box](https://github.com/Leadaxe/LxBox)، [فهرست پروتکل‌ها](https://github.com/Leadaxe/LxBox/blob/main/docs/PROTOCOLS.md)، [مستند هسته](https://github.com/Leadaxe/LxBox/blob/main/docs/KERNEL.md)
 - [sing-box-lx](https://github.com/Leadaxe/sing-box-lx) و [شرح فنی AmneziaWG](https://github.com/Leadaxe/sing-box-lx/blob/lx/docs-lx/amneziawg-explained.md)
 - [مستند رسمی AmneziaWG](https://docs.amnezia.org/documentation/amnezia-wg/)
