@@ -163,7 +163,7 @@ ColumnLayout {
                 }
                 Button {
                     text: qsTr("Add WARP to selected Profile")
-                    enabled: !root.status.busy && root.status.runtimeSelected
+                    enabled: !root.status.busy && root.status.runtimeVerified
                     onClicked: coreDeck.addWarpServerToActiveProfileFromUi()
                 }
                 Item { Layout.fillWidth: true }
@@ -178,7 +178,7 @@ ColumnLayout {
             }
 
             Label {
-                visible: !root.status.runtimeSelected
+                visible: !root.status.runtimeVerified
                 Layout.fillWidth: true
                 text: qsTr("Install and select the verified sing-box-lx runtime in Core Manager before adding WARP as a server.")
                 color: Theme.warning
