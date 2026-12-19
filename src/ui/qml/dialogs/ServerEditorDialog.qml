@@ -73,6 +73,7 @@ Popup {
         socks: [["user","Username"],["password","Password"]],
         http: [["user","Username"],["password","Password"]],
         wireguard: [
+            ["awgVersion","AmneziaWG generation (2.0 or 3.x; required when AWG fields are used)"],
             ["privateKey","Private key"],["peerPublicKey","Peer public key"],["preSharedKey","Pre-shared key"],
             ["localAddress","Local addresses (comma)"],["allowedIPs","Allowed IPs"],["reserved","Reserved (3 bytes)"],
             ["mtu","MTU"],["keepalive","Persistent keepalive (seconds or AWG 3.x range)"],
@@ -88,7 +89,7 @@ Popup {
             ["rejectAfterTime","AWG 3.x reject after time (seconds/range)"],["keepaliveTimeout","AWG 3.x keepalive timeout (seconds/range)"],
             ["maxHandshakeAttempts","AWG 3.x max handshake attempts (number/range)"],
             ["randomTrailers","AWG 3.1 random trailers (true/false)"],["disableCookies","AWG 3.1 disable cookies (true/false)"]
-        ].filter(field => dlg.singBoxLxVerified || !["jc","jmin","jmax","s1","s2","s3","s4","h1","h2","h3","h4","i1","i2","i3","i4","i5","id","ip","ib","headerProtectionKey","contentPaddingAddition","rekeyAfterTime","rekeyTimeout","rejectAfterTime","keepaliveTimeout","maxHandshakeAttempts","randomTrailers","disableCookies"].includes(field[0])),
+        ].filter(field => dlg.singBoxLxVerified || !["awgVersion","jc","jmin","jmax","s1","s2","s3","s4","h1","h2","h3","h4","i1","i2","i3","i4","i5","id","ip","ib","headerProtectionKey","contentPaddingAddition","rekeyAfterTime","rekeyTimeout","rejectAfterTime","keepaliveTimeout","maxHandshakeAttempts","randomTrailers","disableCookies"].includes(field[0])),
         masque: [
             ["privateKey","WARP P-256 private key (Base64 SEC1 DER)"],["publicKey","WARP P-256 endpoint key (Base64 PKIX DER)"],
             ["ip","Assigned IPv4/prefix"],["ipv6","Assigned IPv6/prefix"],["vhttp","MASQUE transport (auto/h3/h2)"],
