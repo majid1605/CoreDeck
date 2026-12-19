@@ -705,7 +705,7 @@ void ApplicationControllerImportTests::importsWireGuardPeersAtomicallyAndSkipsDu
         coredeck::ApplicationController controller;
         const QString profileId = controller.createProfileFromUi(QStringLiteral("WireGuard import"));
         QVERIFY(!profileId.isEmpty());
-        const QString key = QStringLiteral("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        const QString key = QStringLiteral("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=");
         const QString config = QStringLiteral(
             "[Interface]\nPrivateKey = %1\nAddress = 10.0.0.2/32\nMTU = 1420\n"
             "[Peer]\nPublicKey = %1\nEndpoint = wg.example.net:51820\nAllowedIPs = 0.0.0.0/0\n"
