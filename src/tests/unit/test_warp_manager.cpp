@@ -1,4 +1,7 @@
 #include "runtime/warp_manager.h"
+#include "core/singbox_config_builder.h"
+#include "domain/instance.h"
+#include "domain/profile.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -8,6 +11,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSignalSpy>
+#include <QSettings>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -156,6 +160,60 @@ private slots:
         QVERIFY(reloaded.isRegistered());
         QCOMPARE(reloaded.status().value(QStringLiteral("deviceId")).toString(), QStringLiteral("device-1"));
         QCOMPARE(reloaded.accountSettings().value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
+    }
+
+    void managedWARPProfileServerInjectsSecretsOnlyAtBuildTime()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        FakeCloudflareApi api;
+        QVERIFY(api.start());
+        const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
+        WarpManager manager(directory.path(), baseUrl);
+        QSignalSpy finished(&manager, &WarpManager::operationFinished);
+        manager.registerDevice();
+        QTRY_COMPARE(finished.count(), 1);
+        QVERIFY(finished.takeFirst().at(0).at(0).toBool());
+
+        qputenv("COREDECK_PORTABLE_DATA_DIR", directory.path().toUtf8());
+        QSettings settings;
+        const QString key = QStringLiteral("cores/useSingBoxLx");
+        const bool hadPrevious = settings.contains(key);
+        const QVariant previous = settings.value(key);
+        settings.setValue(key, true);
+
+        Instance instance;
+        instance.name = QStringLiteral("WARP test");
+        instance.socksPort = 18080;
+        instance.httpPort = 18081;
+        Server server;
+        server.name = QStringLiteral("Managed WARP");
+        server.protocol = QStringLiteral("masque");
+        server.address = QStringLiteral("managed-warp");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"warpManaged":true})");
+
+        const auto result = SingBoxConfigBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const QJsonArray outbounds = result.document.object().value(QStringLiteral("outbounds")).toArray();
+        QJsonObject masque;
+        for (const QJsonValue& value : outbounds) {
+            if (value.toObject().value(QStringLiteral("type")).toString() == QStringLiteral("masque")) {
+                masque = value.toObject();
+                break;
+            }
+        }
+        QVERIFY(!masque.isEmpty());
+        QCOMPARE(masque.value(QStringLiteral("server")).toString(), QStringLiteral("162.159.198.2"));
+        QCOMPARE(masque.value(QStringLiteral("server_port")).toInt(), 443);
+        QCOMPARE(masque.value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
+        QCOMPARE(masque.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
+        QVERIFY(!masque.value(QStringLiteral("private_key")).toString().isEmpty());
+        QVERIFY(!masque.value(QStringLiteral("public_key")).toString().isEmpty());
+        QCOMPARE(server.settingsJson, QStringLiteral(R"({"warpManaged":true})"));
+
+        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
+        qunsetenv("COREDECK_PORTABLE_DATA_DIR");
     }
 
     void refreshesLicenseAndRemovesDevice()
