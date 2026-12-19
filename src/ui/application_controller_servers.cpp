@@ -1,5 +1,6 @@
 #include "ui/application_controller.h"
 #include "application/instance_actions.h"
+#include "application/connection_intelligence.h"
 #include "application/profile_defaults.h"
 #include "application/ui_preferences.h"
 #include "application/instance_registry.h"
@@ -153,6 +154,83 @@ void ApplicationController::removeServer(const QString& profileId, const QString
     }
 
     emit operationCompleted(true, QStringLiteral("Server removed"));
+    emitUiDataChanged();
+}
+
+
+void ApplicationController::autoSelectBestServerForInstanceFromUi(const QString& instanceId)
+{
+    const QUuid id(instanceId);
+    if (id.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Select a valid Instance first."));
+        return;
+    }
+    const auto managed = findManagedInstance(id);
+    const Instance* registered = instanceRegistry_ ? instanceRegistry_->find(id) : nullptr;
+    if (!managed || !registered || managed->coreType == CoreType::Tor ||
+        (managed->coreType != CoreType::Xray && managed->coreType != CoreType::SingBox)) {
+        emit operationCompleted(false, QStringLiteral("Automatic selection is available for Xray and sing-box Instances only."));
+        return;
+    }
+    if (registered->state == InstanceState::Running || registered->state == InstanceState::Starting ||
+        registered->state == InstanceState::Stopping) {
+        emit operationCompleted(false, QStringLiteral("Stop the Instance before changing its selected server."));
+        return;
+    }
+
+    const QList<Server> profileServers = profileRepository_->servers(managed->profileId);
+    if (profileServers.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("The selected Profile has no servers."));
+        return;
+    }
+
+    CoreCapabilityRegistry capabilities = CoreCapabilityRegistry::forCore(managed->coreType);
+    if (managed->coreType == CoreType::SingBox) {
+        const bool lxVerified = getCoreStatusFromUi().value(QStringLiteral("singBoxLxVerified")).toBool();
+        capabilities = CoreCapabilityRegistry::forSingBoxRuntime(lxVerified);
+    }
+
+    QList<Server> eligible;
+    for (const Server& candidate : profileServers) {
+        if (!candidate.enabled) continue;
+        const ChainServerResolution resolution = resolveChainServers(profileServers, candidate);
+        if (!resolution.ok()) continue;
+
+        bool supported = true;
+        for (const Server& hop : resolution.servers) {
+            if (!capabilities.supportsProtocol(hop.protocol)) {
+                supported = false;
+                break;
+            }
+        }
+        if (!supported) continue;
+
+        Instance candidateInstance = *managed;
+        candidateInstance.serverId = candidate.id;
+        candidateInstance.chainServerIds.clear();
+        const ServerInstanceDependencies dependencies =
+            collectServerInstanceDependencies(profileServers, candidateInstance);
+        if (!dependencies.error.isEmpty()) continue;
+        eligible.append(candidate);
+    }
+
+    const QVector<RankedServer> ranked = ConnectionIntelligence::rankServers(eligible);
+    if (ranked.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("No compatible server has a recent successful Real Tunnel test. Run Real Test for the Profile servers first."));
+        return;
+    }
+
+    Instance updated = *managed;
+    updated.serverId = ranked.first().server.id;
+    updated.chainServerIds.clear();
+    if (!saveManagedInstance(updated)) {
+        emit operationCompleted(false, QStringLiteral("Unable to save the automatically selected server."));
+        return;
+    }
+    instanceRegistry_->update(updated);
+    emit operationCompleted(true, QStringLiteral("Selected %1 — %2 (score %3).")
+        .arg(ranked.first().server.name, ranked.first().explanation)
+        .arg(ranked.first().score, 0, 'f', 1));
     emitUiDataChanged();
 }
 
