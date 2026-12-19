@@ -44,7 +44,7 @@
 - [x] AmneziaWG پارامترهای J/S/H/I، masquerade و header protection را تولید می‌کند.
 - [x] AWG generation باید صریحاً `2.0` یا `3.x` باشد؛ AWG 1.x در این Runtime پشتیبانی نمی‌شود. پارامترهای مختص 3.x در پروفایل 2.0 رد می‌شوند.
 - [x] تست‌های Builder برای MASQUE H2/H3، XHTTP، REALITY و AWG generation نوشته شده‌اند.
-- [ ] Import مستقیم فایل‌های AmneziaWG `.conf` و نگاشت نسخه‌دار همهٔ فیلدهای vendor هنوز کامل نیست.
+- [x] Import فایل‌های WireGuard/AmneziaWG `.conf` با انتخاب صریح نسل، پشتیبانی چند Peer، اعتبارسنجی کلید/CIDR/Endpoint، نگاشت فیلدهای AWG و ذخیرهٔ اتمیک اضافه شد.
 - [ ] هر ترکیب XHTTP/REALITY/AWG باید با سرور واقعی و همان نسخهٔ Core آزمایش شود؛ تست Builder به‌تنهایی سازگاری سرور را اثبات نمی‌کند.
 
 ### Connection intelligence
@@ -72,7 +72,7 @@
 ## Remaining implementation order
 
 1. [ ] تکمیل P1-06: DNS/TLS/UDP probes، throughput/loss، fallback و recovery.
-2. [ ] تکمیل P1-05: AmneziaWG `.conf` importer و ماتریس دقیق فیلدهای 2.0/3.x.
+2. [ ] تکمیل P1-05: پذیرش زندهٔ AWG 2.0/3.x با سرورهای واقعی و گسترش ماتریس فیلدهای vendor در صورت نیاز.
 3. [ ] تکمیل P1-07/P1-08: گزارش per-hop و پذیرش واقعی Tor/Chain.
 4. [ ] تکمیل P2: DNS policy، leak diagnostics، Kill Switch و Linux Global TUN.
 5. [ ] تکمیل تست‌های integration در محیط واقعی؛ تست‌ها نوشته شده‌اند اما اجرا نشده‌اند.
