@@ -898,4 +898,23 @@
       <translation>Светло-бирюзовая</translation>
     </message>
   </context>
+  <context>
+    <name>InstanceManagerView</name>
+    <message>
+      <source>Network changed. Re-run Auto Select to verify this route on the new network.</source>
+      <translation>Сеть изменилась. Запустите Auto Select повторно, чтобы проверить маршрут в новой сети.</translation>
+    </message>
+    <message>
+      <source>Cancel Auto Select</source>
+      <translation>Отменить Auto Select</translation>
+    </message>
+    <message>
+      <source>Cancelling…</source>
+      <translation>Отмена…</translation>
+    </message>
+    <message>
+      <source>Testing %1/%2: %3</source>
+      <translation>Проверка %1/%2: %3</translation>
+    </message>
+  </context>
 </TS>
