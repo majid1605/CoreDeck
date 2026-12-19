@@ -332,7 +332,7 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
             return;
 
         if (autoSelectionCancelRequested_.contains(state->instanceId)) {
-            finish(false, QStringLiteral("Automatic selection was cancelled. The previous server selection was kept."));
+            finish(false, QStringLiteral("Automatic selection was cancelled. The previous server selection was kept."), QString());
             return;
         }
 
