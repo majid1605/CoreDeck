@@ -101,7 +101,7 @@ private slots:
         Instance instance; instance.name = QStringLiteral("XHTTP");
         Server server; server.protocol = QStringLiteral("vless");
         server.address = QStringLiteral("edge.example.org"); server.port = 443;
-        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","transport":"xhttp","path":"/xhttp","xhttpMode":"packet-up"})");
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","transport":"xhttp","path":"/xhttp","xhttpMode":"packet-up","xhttpHost":"cdn.example.org","xhttpHeaders":"{\\"X-Test\\":\\"1\\"}","xmux":"{\\"max_connections\\":\\"3-3\\"}","sessionPlacement":"header","sessionKey":"X-Session","seqPlacement":"query","seqKey":"seq","sessionTable":"abcdef0123456789","sessionLength":"24-32","uplinkDataPlacement":"header","uplinkDataKey":"X-Data","uplinkChunkSize":"500-1000","uplinkHttpMethod":"POST","xPaddingBytes":"100-1000","xPaddingObfsMode":"true","xPaddingPlacement":"queryInHeader","xPaddingKey":"x_padding","xPaddingHeader":"X-Padding","xPaddingMethod":"repeat-x","noGrpcHeader":"true","scMaxEachPostBytes":"1000000-1000000","scMinPostsIntervalMs":"30-30"})");
         settings.setValue(key, false);
         auto result = SingBoxConfigBuilder().build(instance, server);
         QVERIFY(!result.ok);
@@ -111,7 +111,17 @@ private slots:
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QCOMPARE(outbound.value(QStringLiteral("transport")).toObject().value(QStringLiteral("type")).toString(), QStringLiteral("xhttp"));
-        QCOMPARE(outbound.value(QStringLiteral("transport")).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("packet-up"));
+        const QJsonObject transport = outbound.value(QStringLiteral("transport")).toObject();
+        QCOMPARE(transport.value(QStringLiteral("mode")).toString(), QStringLiteral("packet-up"));
+        QCOMPARE(transport.value(QStringLiteral("host")).toString(), QStringLiteral("cdn.example.org"));
+        QCOMPARE(transport.value(QStringLiteral("headers")).toObject().value(QStringLiteral("X-Test")).toString(), QStringLiteral("1"));
+        QCOMPARE(transport.value(QStringLiteral("session_placement")).toString(), QStringLiteral("header"));
+        QCOMPARE(transport.value(QStringLiteral("seq_placement")).toString(), QStringLiteral("query"));
+        QCOMPARE(transport.value(QStringLiteral("uplink_data_placement")).toString(), QStringLiteral("header"));
+        QCOMPARE(transport.value(QStringLiteral("uplink_http_method")).toString(), QStringLiteral("POST"));
+        QCOMPARE(transport.value(QStringLiteral("x_padding_obfs_mode")).toBool(), true);
+        QCOMPARE(transport.value(QStringLiteral("no_grpc_header")).toBool(), true);
+        QVERIFY(transport.value(QStringLiteral("xmux")).isObject());
         if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
     }
 
