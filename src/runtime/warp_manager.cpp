@@ -623,6 +623,7 @@ bool WarpManager::loadEncryptionKey(QByteArray* key, QString* error) const
         return false;
     }
     QByteArray output = process.readAllStandardOutput().trimmed();
+    ByteArrayWiper wipeOutput{output};
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         if (error) *error = QStringLiteral("The WARP encryption key is unavailable in the Linux Secret Service; refusing to decrypt or replace the account.");
         return false;
@@ -802,11 +803,14 @@ QString WarpManager::decryptAccount(QString* error) const
         EVP_CIPHER_CTX_ctrl(context.get(), EVP_CTRL_GCM_SET_TAG, tag.size(),
             const_cast<char*>(tag.constData())) != 1 ||
         EVP_DecryptFinal_ex(context.get(), reinterpret_cast<unsigned char*>(plain.data()) + written, &finalWritten) != 1) {
+        OPENSSL_cleanse(plain.data(), static_cast<size_t>(plain.size()));
         if (error) *error = QStringLiteral("WARP secret authentication failed; the encrypted account was not modified.");
         return {};
     }
     plain.resize(written + finalWritten);
-    return QString::fromUtf8(plain);
+    const QString decoded = QString::fromUtf8(plain);
+    OPENSSL_cleanse(plain.data(), static_cast<size_t>(plain.size()));
+    return decoded;
 }
 
 bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) const
