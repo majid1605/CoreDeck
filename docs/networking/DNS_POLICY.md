@@ -61,7 +61,7 @@ Bare IP addresses and hostnames are interpreted as UDP DNS on port 53. Existing 
 - Xray's DNS module `tag` and explicit per-server `tag` values are preserved for imported Xray profiles; these tags are not emitted as generic sing-box DNS fields.
 - The policy's `final` resolver is represented by reordering the Xray server list because Xray uses ordered server fallback rather than a sing-box-style final tag.
 - `insecure`: intentionally unsupported. CoreDeck does not permit disabling DNS TLS certificate verification through this portable policy.
-- `rules`: up to 128 resolver-selection rules with `domain`, `domainSuffix`, `domainKeyword`, `domainRegex`, or `ipCidr`, plus a required `server` tag.
+- `rules`: up to 128 resolver-selection rules with `domain`, `domainSuffix`, `domainKeyword`, `domainRegex`, or `ipCidr`, plus a required `server` tag. Selector values across these fields are alternatives (OR); CoreDeck emits equivalent per-selector sing-box rules so no implicit AND semantics are introduced.
 - `disableCache`, `independentCache`: cache controls. `independentCache` is sing-box-specific.
 
 ### Core compatibility
