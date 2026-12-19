@@ -440,12 +440,34 @@ ColumnLayout {
         Card {
             visible: view.coreName !== "Concord"
             title: "DNS (hosts and servers)"
-            helpText: "Edit DNS servers and host overrides used by this instance."
-                        RowLayout {
+            helpText: "Structured DNS policy: UDP/TCP/DoT/DoH, resolver selection and cache strategy. sing-box hostname endpoints require an explicit bootstrap addressResolver. Unsupported core-specific fields are rejected, not silently dropped."
+            ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 8
-                ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
-                ActionButton { text: "Preset: simple"; onClicked: dns.text = JSON.stringify({ servers: ["1.1.1.1", "8.8.8.8"] }, null, 2) }
+                spacing: 6
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    ActionButton { text: "Preset: v2rayN DNS"; onClicked: dns.text = JSON.stringify(App.v2rayDns, null, 2) }
+                    ActionButton { text: "Preset: simple"; onClicked: dns.text = JSON.stringify({ servers: ["1.1.1.1", "8.8.8.8"] }, null, 2) }
+                    ActionButton {
+                        visible: view.coreName === "sing-box"
+                        text: "Preset: DoH + bootstrap"
+                        onClicked: dns.text = JSON.stringify({
+                            strategy: "prefer_ipv4",
+                            final: "cloudflare",
+                            servers: [
+                                { tag: "bootstrap", address: "udp://1.1.1.1:53", detour: "direct" },
+                                { tag: "cloudflare", address: "https://cloudflare-dns.com/dns-query", addressResolver: "bootstrap", detour: "proxy" }
+                            ]
+                        }, null, 2)
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: Theme.textMuted
+                    text: "Schema and core compatibility: docs/networking/DNS_POLICY.md"
+                }
             }
             TextArea {
                 id: dns
