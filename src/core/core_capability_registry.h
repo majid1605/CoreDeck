@@ -23,6 +23,7 @@ class CoreCapabilityRegistry final {
 public:
     [[nodiscard]] static QVector<CoreCapability> all();
     [[nodiscard]] static CoreCapability forCore(CoreType type);
+    [[nodiscard]] static CoreCapability forSingBoxRuntime(bool useSingBoxLx);
     [[nodiscard]] static QString normalizeProtocol(const QString& protocol);
     [[nodiscard]] static QString normalizeTransport(const QString& transport);
     [[nodiscard]] static bool supportsProtocol(CoreType core, const QString& protocol);
