@@ -1445,7 +1445,7 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - MASQUE Builder now rejects QUIC-only `keep_alive_period` when `vhttp=h2`; H3 accepts the setting. Added H2/H3 regression coverage.
 - WARP registration validates assigned IPv4/IPv6 address families and CIDR prefix lengths before persisting the account.
 - WARP account serialization buffers are cleansed after encryption/decryption processing. The OS Secret Store write is read back and verified before account encryption is accepted.
-- WARP encryption key storage uses Linux Secret Service/`secret-tool` and Windows DPAPI. Unsupported platforms fail closed; tests skip platforms without an implementation. The UI now accurately describes the OS-backed key storage.
+- WARP encryption key storage uses Linux Secret Service/`secret-tool`, Windows DPAPI and native macOS Keychain (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`). Unsupported platforms fail closed; platform-specific tests cover the supported storage paths.
 - XHTTP UI capability no longer treats Concord as an XHTTP-capable core.
 - Auto Select now performs real end-to-end tunnel probes for compatible candidates, with a default cap of 50 (configurable up to 100) and at most two concurrent probes by default.
 - Auto Select can be cancelled; cancellation stops scheduling additional probes and lets in-flight probes finish or timeout.
@@ -1461,7 +1461,7 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Updated the P0/P1 audit statuses and refreshed `STATUS.md`.
 
 ### Remaining P1 work — do not mark complete yet
-1. WARP API stability/compatibility handling and macOS Keychain.
+1. WARP API stability/compatibility handling.
 2. Live network acceptance for MASQUE H2/H3, XHTTP, REALITY and AWG; version-aware AWG `.conf` import is implemented.
 3. Independent DNS/TLS/UDP diagnostics, automatic throughput/loss measurement and running-tunnel fallback/recovery.
 4. Live Tor bridge/transport and Tor-in-chain acceptance.
