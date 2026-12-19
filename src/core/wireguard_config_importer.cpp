@@ -196,7 +196,7 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
                     return result;
                 }
                 section = nextSection;
-                peers.append({});
+                peers.append(Fields{});
             } else {
                 result.error = QStringLiteral("Line %1: unsupported section [%2].").arg(lineNumber + 1).arg(nextSection);
                 return result;
