@@ -121,6 +121,19 @@ QJsonArray stringArray(const QStringList& values) {
     QJsonArray array;for(const auto& value:values)array.append(value);return array;
 }
 QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,QString* error) {
+    const bool lxEnabled = QSettings().value(QStringLiteral("cores/useSingBoxLx"), false).toBool();
+    const QStringList awgKeys{QStringLiteral("jc"),QStringLiteral("jmin"),QStringLiteral("jmax"),
+        QStringLiteral("s1"),QStringLiteral("s2"),QStringLiteral("s3"),QStringLiteral("s4"),
+        QStringLiteral("h1"),QStringLiteral("h2"),QStringLiteral("h3"),QStringLiteral("h4"),
+        QStringLiteral("i1"),QStringLiteral("i2"),QStringLiteral("i3"),QStringLiteral("i4"),
+        QStringLiteral("i5"),QStringLiteral("headerProtectionKey"),QStringLiteral("id"),
+        QStringLiteral("ip"),QStringLiteral("ib")};
+    const bool hasAwgSettings = std::any_of(awgKeys.cbegin(), awgKeys.cend(),
+        [&settings](const QString& key) { return settings.contains(key) && !settings.value(key).toString().trimmed().isEmpty(); });
+    if (hasAwgSettings && !lxEnabled) {
+        *error = QStringLiteral("AmneziaWG parameters require the verified sing-box-lx runtime.");
+        return {};
+    }
     const QString privateKey=stringValue(settings,QStringLiteral("privateKey"));
     const QString peerPublicKey=stringValue(settings,QStringLiteral("peerPublicKey"),stringValue(settings,QStringLiteral("publicKey")));
     const QStringList addresses=csvValues(stringValue(settings,QStringLiteral("localAddress")));
@@ -147,6 +160,62 @@ QJsonObject wireGuardEndpoint(const Server& server,const QJsonObject& settings,Q
     QJsonObject endpoint{{QStringLiteral("type"),QStringLiteral("wireguard")},{QStringLiteral("tag"),QStringLiteral("wg-endpoint")},
         {QStringLiteral("system"),false},{QStringLiteral("mtu"),mtu},{QStringLiteral("address"),stringArray(addresses)},
         {QStringLiteral("private_key"),privateKey},{QStringLiteral("peers"),QJsonArray{peer}}};
+    if (hasAwgSettings) {
+        auto addInteger = [&](const QString& key, int minimum, int maximum) -> bool {
+            if (!settings.contains(key) || settings.value(key).toString().trimmed().isEmpty()) return true;
+            bool ok = false;
+            const int value = settings.value(key).toString().toInt(&ok);
+            if (!ok || value < minimum || value > maximum) {
+                *error = QStringLiteral("AmneziaWG %1 must be an integer between %2 and %3.").arg(key).arg(minimum).arg(maximum);
+                return false;
+            }
+            endpoint.insert(key, value);
+            return true;
+        };
+        for (const QString& key : {QStringLiteral("jc"),QStringLiteral("jmin"),QStringLiteral("jmax"),
+                                   QStringLiteral("s1"),QStringLiteral("s2"),QStringLiteral("s3"),QStringLiteral("s4")}) {
+            if (!addInteger(key, 0, 65535)) return {};
+        }
+        if (endpoint.contains(QStringLiteral("jmin")) && endpoint.contains(QStringLiteral("jmax")) &&
+            endpoint.value(QStringLiteral("jmin")).toInt() > endpoint.value(QStringLiteral("jmax")).toInt()) {
+            *error = QStringLiteral("AmneziaWG jmin cannot exceed jmax.");
+            return {};
+        }
+        const QRegularExpression range(QStringLiteral("^\\d{1,5}-\\d{1,5}$"));
+        for (const QString& key : {QStringLiteral("h1"),QStringLiteral("h2"),QStringLiteral("h3"),QStringLiteral("h4")}) {
+            const QString raw = stringValue(settings, key).trimmed();
+            if (raw.isEmpty()) continue;
+            if (range.match(raw).hasMatch()) {
+                const QStringList bounds = raw.split(QLatin1Char('-'));
+                bool firstOk = false, lastOk = false;
+                const int first = bounds.value(0).toInt(&firstOk), last = bounds.value(1).toInt(&lastOk);
+                if (!firstOk || !lastOk || first > last || last > 65535) {
+                    *error = QStringLiteral("AmneziaWG %1 range is invalid.").arg(key);
+                    return {};
+                }
+                endpoint.insert(key, raw);
+            } else {
+                bool ok = false;
+                const int value = raw.toInt(&ok);
+                if (!ok || value < 0 || value > 65535) {
+                    *error = QStringLiteral("AmneziaWG %1 must be a value or an ordered range.").arg(key);
+                    return {};
+                }
+                endpoint.insert(key, value);
+            }
+        }
+        for (const QString& key : {QStringLiteral("i1"),QStringLiteral("i2"),QStringLiteral("i3"),
+                                   QStringLiteral("i4"),QStringLiteral("i5")}) {
+            const QString value = stringValue(settings, key).trimmed();
+            if (!value.isEmpty()) endpoint.insert(key, value);
+        }
+        const QString hpKey = stringValue(settings, QStringLiteral("headerProtectionKey")).trimmed();
+        if (!hpKey.isEmpty()) endpoint.insert(QStringLiteral("header_protection_key"), hpKey);
+        for (const QString& key : {QStringLiteral("id"),QStringLiteral("ip"),QStringLiteral("ib")}) {
+            const QString value = stringValue(settings, key).trimmed();
+            if (!value.isEmpty()) endpoint.insert(key, value);
+        }
+    }
     const QString reserved=stringValue(settings,QStringLiteral("reserved"));
     if(!reserved.isEmpty()){
         const QStringList bytes=csvValues(reserved);
