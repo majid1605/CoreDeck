@@ -3,6 +3,7 @@
 #include "infrastructure/storage_paths.h"
 
 #include <QDateTime>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileDevice>
@@ -12,6 +13,8 @@
 #include <QJsonDocument>
 #include <QNetworkProxy>
 #include <QNetworkRequest>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
@@ -24,6 +27,11 @@
 #include <openssl/x509.h>
 
 #include <memory>
+
+#ifdef Q_OS_WIN
+#  include <windows.h>
+#  include <wincrypt.h>
+#endif
 
 namespace coredeck {
 namespace {
@@ -582,37 +590,180 @@ bool WarpManager::removeLocalAccount(QString* error)
         if (error) *error = QStringLiteral("Cannot remove the encrypted WARP account file.");
         return false;
     }
-    if (QFileInfo::exists(keyFilePath()) && !QFile::remove(keyFilePath())) {
-        if (error) *error = QStringLiteral("The WARP account was removed, but its local encryption key could not be removed.");
+    return removeEncryptionKey(error);
+}
+
+QString WarpManager::encryptionKeyId() const
+{
+    const QString identity = QDir::cleanPath(QFileInfo(dataDirectory_).absoluteFilePath());
+    return QString::fromLatin1(QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex());
+}
+
+bool WarpManager::loadEncryptionKey(QByteArray* key, QString* error) const
+{
+    if (!key) return false;
+    key->clear();
+#ifdef Q_OS_LINUX
+    QString executable = qEnvironmentVariable("COREDECK_SECRET_TOOL_PATH").trimmed();
+    if (executable.isEmpty()) executable = QStandardPaths::findExecutable(QStringLiteral("secret-tool"));
+    if (executable.isEmpty()) {
+        if (error) *error = QStringLiteral("WARP secrets require the Linux Secret Service (install libsecret and unlock a Secret Service provider). No local key-file fallback is permitted.");
+        return false;
+    }
+    QProcess process;
+    process.start(executable, {QStringLiteral("lookup"), QStringLiteral("application"),
+        QStringLiteral("org.coredeck.CoreDeck"), QStringLiteral("account"), encryptionKeyId()});
+    if (!process.waitForStarted(3000) || !process.waitForFinished(7000)) {
+        if (process.state() != QProcess::NotRunning) { process.kill(); process.waitForFinished(); }
+        if (error) *error = QStringLiteral("The Linux Secret Service did not respond while retrieving the WARP encryption key.");
+        return false;
+    }
+    const QByteArray output = process.readAllStandardOutput().trimmed();
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        if (error) *error = QStringLiteral("The WARP encryption key is unavailable in the Linux Secret Service; refusing to decrypt or replace the account.");
+        return false;
+    }
+    *key = QByteArray::fromBase64(output, QByteArray::AbortOnBase64DecodingErrors);
+#elif defined(Q_OS_WIN)
+    const QFileInfo info(keyFilePath());
+    if (info.isSymLink() || !info.isFile() || info.size() <= 0 || info.size() > 64 * 1024) {
+        if (error) *error = QStringLiteral("The DPAPI-protected WARP key file is missing, invalid, or a symlink.");
+        return false;
+    }
+    QFile file(keyFilePath());
+    if (!file.open(QIODevice::ReadOnly)) {
+        if (error) *error = QStringLiteral("Cannot read the DPAPI-protected WARP key.");
+        return false;
+    }
+    const QByteArray protectedBytes = file.readAll();
+    DATA_BLOB input{static_cast<DWORD>(protectedBytes.size()),
+        reinterpret_cast<BYTE*>(const_cast<char*>(protectedBytes.constData()))};
+    static const BYTE entropyBytes[] = {'C','o','r','e','D','e','c','k','-','W','A','R','P','-','v','1'};
+    DATA_BLOB entropy{static_cast<DWORD>(sizeof(entropyBytes)), const_cast<BYTE*>(entropyBytes)};
+    DATA_BLOB output{};
+    if (!CryptUnprotectData(&input, nullptr, &entropy, nullptr, nullptr,
+                            CRYPTPROTECT_UI_FORBIDDEN, &output)) {
+        if (error) *error = QStringLiteral("Windows DPAPI could not unlock the WARP account key for this user.");
+        return false;
+    }
+    *key = QByteArray(reinterpret_cast<const char*>(output.pbData), static_cast<qsizetype>(output.cbData));
+    SecureZeroMemory(output.pbData, output.cbData);
+    LocalFree(output.pbData);
+#else
+    if (error) *error = QStringLiteral("Secure WARP key storage is not implemented for this platform; account registration is disabled rather than storing a plaintext key.");
+    return false;
+#endif
+    if (key->size() != 32) {
+        key->fill('\0');
+        key->clear();
+        if (error) *error = QStringLiteral("The operating-system WARP key store returned invalid key material.");
         return false;
     }
     return true;
 }
 
+bool WarpManager::storeEncryptionKey(const QByteArray& key, QString* error) const
+{
+    if (key.size() != 32) {
+        if (error) *error = QStringLiteral("Refusing to store an invalid WARP encryption key.");
+        return false;
+    }
+#ifdef Q_OS_LINUX
+    QString executable = qEnvironmentVariable("COREDECK_SECRET_TOOL_PATH").trimmed();
+    if (executable.isEmpty()) executable = QStandardPaths::findExecutable(QStringLiteral("secret-tool"));
+    if (executable.isEmpty()) {
+        if (error) *error = QStringLiteral("WARP secrets require the Linux Secret Service (install libsecret and unlock a Secret Service provider). No local key-file fallback is permitted.");
+        return false;
+    }
+    QProcess process;
+    process.start(executable, {QStringLiteral("store"), QStringLiteral("--label=CoreDeck WARP account key"),
+        QStringLiteral("application"), QStringLiteral("org.coredeck.CoreDeck"),
+        QStringLiteral("account"), encryptionKeyId()});
+    if (!process.waitForStarted(3000)) {
+        if (error) *error = QStringLiteral("Cannot start the Linux Secret Service client for WARP key storage.");
+        return false;
+    }
+    process.write(key.toBase64());
+    process.write("\n");
+    process.closeWriteChannel();
+    if (!process.waitForFinished(7000) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        if (process.state() != QProcess::NotRunning) { process.kill(); process.waitForFinished(); }
+        if (error) *error = QStringLiteral("The Linux Secret Service refused to store the WARP encryption key.");
+        return false;
+    }
+#elif defined(Q_OS_WIN)
+    DATA_BLOB input{static_cast<DWORD>(key.size()),
+        reinterpret_cast<BYTE*>(const_cast<char*>(key.constData()))};
+    static const BYTE entropyBytes[] = {'C','o','r','e','D','e','c','k','-','W','A','R','P','-','v','1'};
+    DATA_BLOB entropy{static_cast<DWORD>(sizeof(entropyBytes)), const_cast<BYTE*>(entropyBytes)};
+    DATA_BLOB output{};
+    if (!CryptProtectData(&input, L"CoreDeck WARP account key", &entropy, nullptr, nullptr,
+                          CRYPTPROTECT_UI_FORBIDDEN, &output)) {
+        if (error) *error = QStringLiteral("Windows DPAPI could not protect the WARP account key.");
+        return false;
+    }
+    const QByteArray protectedBytes(reinterpret_cast<const char*>(output.pbData),
+                                    static_cast<qsizetype>(output.cbData));
+    SecureZeroMemory(output.pbData, output.cbData);
+    LocalFree(output.pbData);
+    QSaveFile file(keyFilePath());
+    if (!file.open(QIODevice::WriteOnly) || file.write(protectedBytes) != protectedBytes.size() || !file.commit() ||
+        !QFile::setPermissions(keyFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        QFile::remove(keyFilePath());
+        if (error) *error = QStringLiteral("Cannot persist the DPAPI-protected WARP key.");
+        return false;
+    }
+#else
+    if (error) *error = QStringLiteral("Secure WARP key storage is not implemented for this platform; account registration is disabled.");
+    return false;
+#endif
+    return true;
+}
+
+bool WarpManager::removeEncryptionKey(QString* error) const
+{
+#ifdef Q_OS_LINUX
+    QString executable = qEnvironmentVariable("COREDECK_SECRET_TOOL_PATH").trimmed();
+    if (executable.isEmpty()) executable = QStandardPaths::findExecutable(QStringLiteral("secret-tool"));
+    if (executable.isEmpty()) {
+        if (error) *error = QStringLiteral("The WARP account file was removed, but the Linux Secret Service client is unavailable; remove the CoreDeck WARP key from the system keyring.");
+        return false;
+    }
+    QProcess process;
+    process.start(executable, {QStringLiteral("clear"), QStringLiteral("application"),
+        QStringLiteral("org.coredeck.CoreDeck"), QStringLiteral("account"), encryptionKeyId()});
+    if (!process.waitForStarted(3000) || !process.waitForFinished(7000) ||
+        process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        if (process.state() != QProcess::NotRunning) { process.kill(); process.waitForFinished(); }
+        if (error) *error = QStringLiteral("The WARP encryption key could not be removed from the Linux Secret Service.");
+        return false;
+    }
+#elif defined(Q_OS_WIN)
+    if (QFileInfo::exists(keyFilePath()) && !QFile::remove(keyFilePath())) {
+        if (error) *error = QStringLiteral("Cannot remove the DPAPI-protected WARP key file.");
+        return false;
+    }
+#else
+    if (error) *error = QStringLiteral("Secure WARP key storage is not implemented for this platform.");
+    return false;
+#endif
+    return true;
+}
+
 QString WarpManager::decryptAccount(QString* error) const
 {
-    const QFileInfo keyInfo(keyFilePath());
     const QFileInfo accountInfo(accountFilePath());
-    if (keyInfo.isSymLink() || accountInfo.isSymLink() ||
-        accountInfo.size() > kMaxResponseBytes) {
-        if (error) *error = QStringLiteral("WARP secret files are symlinks or exceed the allowed size.");
+    if (accountInfo.isSymLink() || accountInfo.size() > kMaxResponseBytes) {
+        if (error) *error = QStringLiteral("WARP account file is a symlink or exceeds the allowed size.");
         return {};
     }
-    if (!QFile::setPermissions(keyFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
-        !QFile::setPermissions(accountFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
-        if (error) *error = QStringLiteral("Cannot restrict WARP secret files to owner-only permissions.");
+    if (!QFile::setPermissions(accountFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        if (error) *error = QStringLiteral("Cannot restrict the WARP account file to owner-only permissions.");
         return {};
     }
-    QFile keyFile(keyFilePath());
-    if (!keyFile.open(QIODevice::ReadOnly)) {
-        if (error) *error = QStringLiteral("WARP secret key is missing or unreadable; refusing to replace it.");
+    QByteArray key;
+    if (!loadEncryptionKey(&key, error))
         return {};
-    }
-    const QByteArray key = keyFile.readAll();
-    if (key.size() != 32) {
-        if (error) *error = QStringLiteral("WARP secret key has an invalid length.");
-        return {};
-    }
     QFile encrypted(accountFilePath());
     if (!encrypted.open(QIODevice::ReadOnly)) {
         if (error) *error = QStringLiteral("WARP encrypted account file is unreadable.");
@@ -663,45 +814,23 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
         if (error) *error = QStringLiteral("Cannot secure the WARP secret directory.");
         return false;
     }
-    QByteArray key;
-    QFileInfo existingKeyInfo(keyFilePath());
-    if (existingKeyInfo.isSymLink() || QFileInfo(accountFilePath()).isSymLink()) {
-        if (error) *error = QStringLiteral("WARP secret paths must not be symlinks.");
+    if (QFileInfo(accountFilePath()).isSymLink()) {
+        if (error) *error = QStringLiteral("WARP encrypted account path must not be a symlink.");
         return false;
     }
-    QFile existingKey(keyFilePath());
-    if (existingKey.exists()) {
-        if (!existingKey.open(QIODevice::ReadOnly)) {
-            if (error) *error = QStringLiteral("Cannot read the existing WARP encryption key.");
+    QByteArray key;
+    const bool accountExists = QFileInfo::exists(accountFilePath());
+    if (accountExists) {
+        if (!loadEncryptionKey(&key, error))
             return false;
-        }
-        key = existingKey.readAll();
-        if (!QFile::setPermissions(keyFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
-            if (error) *error = QStringLiteral("Cannot restrict the existing WARP encryption key to owner-only access.");
-            return false;
-        }
-        if (key.size() != 32) {
-            if (error) *error = QStringLiteral("Existing WARP encryption key is corrupt; refusing to overwrite it.");
-            return false;
-        }
     } else {
-        if (QFileInfo::exists(accountFilePath())) {
-            if (error) *error = QStringLiteral("WARP ciphertext exists but its key is missing; refusing to replace the account.");
-            return false;
-        }
         key.resize(32);
         if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), key.size()) != 1) {
-            if (error) *error = QStringLiteral("Cannot generate the WARP local encryption key.");
+            if (error) *error = QStringLiteral("Cannot generate the WARP account encryption key.");
             return false;
         }
-        QSaveFile keyOutput(keyFilePath());
-        if (!keyOutput.open(QIODevice::WriteOnly) || keyOutput.write(key) != key.size() || !keyOutput.commit()) {
-            if (error) *error = QStringLiteral("Cannot persist the WARP local encryption key.");
-            return false;
-        }
-        if (!QFile::setPermissions(keyFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
-            QFile::remove(keyFilePath());
-            if (error) *error = QStringLiteral("Cannot restrict the WARP encryption key to owner-only access.");
+        if (!storeEncryptionKey(key, error)) {
+            key.fill('\0');
             return false;
         }
     }
@@ -737,15 +866,23 @@ bool WarpManager::encryptAccount(const QByteArray& plainText, QString* error) co
     const QByteArray blob = QByteArrayLiteral("CDW1") + nonce + tag + ciphertext;
     QSaveFile output(accountFilePath());
     if (!output.open(QIODevice::WriteOnly) || output.write(blob) != blob.size() || !output.commit()) {
+        if (!accountExists) {
+            QString ignored;
+            removeEncryptionKey(&ignored);
+        }
         if (error) *error = QStringLiteral("Cannot save the encrypted WARP account.");
         return false;
     }
     if (!QFile::setPermissions(accountFilePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
         QFile::remove(accountFilePath());
-        QFile::remove(keyFilePath());
+        if (!accountExists) {
+            QString ignored;
+            removeEncryptionKey(&ignored);
+        }
         if (error) *error = QStringLiteral("Cannot restrict the encrypted WARP account to owner-only access.");
         return false;
     }
+    key.fill('\0');
     return true;
 }
 
