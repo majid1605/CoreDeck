@@ -200,7 +200,7 @@ private slots:
         Instance instance; instance.name = QStringLiteral("AmneziaWG");
         Server server; server.protocol = QStringLiteral("wireguard");
         server.address = QStringLiteral("wg.example.org"); server.port = 51820;
-        server.settingsJson = QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0","jc":"10","jmin":"50","jmax":"100","s1":"20","h3":"1000-2000","id":"www.google.com","ip":"quic","ib":"chrome","headerProtectionKey":"test-key"})");
+        server.settingsJson = QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0","keepalive":"25-35","jc":"10","jmin":"50","jmax":"100","s1":"20","s2":"20","s3":"20","s4":"20","h3":"1000000000-2000000000","id":"www.google.com","ip":"quic","ib":"chrome","headerProtectionKey":"ERERERERERERERERERERERERERERERERERERERERERE=","contentPaddingAddition":"10-100","rekeyAfterTime":"100-120","rekeyTimeout":"3-7","rejectAfterTime":"150-180","keepaliveTimeout":"5-15","maxHandshakeAttempts":"15-20","randomTrailers":"true","disableCookies":"false"})");
         settings.setValue(key, false);
         auto result = SingBoxConfigBuilder().build(instance, server);
         QVERIFY(!result.ok);
@@ -212,9 +212,22 @@ private slots:
         QCOMPARE(endpoint.value(QStringLiteral("jc")).toInt(), 10);
         QCOMPARE(endpoint.value(QStringLiteral("jmin")).toInt(), 50);
         QCOMPARE(endpoint.value(QStringLiteral("jmax")).toInt(), 100);
-        QCOMPARE(endpoint.value(QStringLiteral("h3")).toString(), QStringLiteral("1000-2000"));
+        QCOMPARE(endpoint.value(QStringLiteral("h3")).toString(), QStringLiteral("1000000000-2000000000"));
         QCOMPARE(endpoint.value(QStringLiteral("ip")).toString(), QStringLiteral("quic"));
-        QCOMPARE(endpoint.value(QStringLiteral("header_protection_key")).toString(), QStringLiteral("test-key"));
+        QCOMPARE(endpoint.value(QStringLiteral("header_protection_key")).toString(), QStringLiteral("ERERERERERERERERERERERERERERERERERERERERERE="));
+        QCOMPARE(endpoint.value(QStringLiteral("content_padding_addition")).toString(), QStringLiteral("10-100"));
+        QCOMPARE(endpoint.value(QStringLiteral("rekey_after_time")).toString(), QStringLiteral("100-120"));
+        QCOMPARE(endpoint.value(QStringLiteral("keepalive_timeout")).toString(), QStringLiteral("5-15"));
+        QVERIFY(endpoint.value(QStringLiteral("random_trailers")).toBool());
+        QVERIFY(!endpoint.value(QStringLiteral("disable_cookies")).toBool());
+        QCOMPARE(endpoint.value(QStringLiteral("peers")).toArray().first().toObject()
+                     .value(QStringLiteral("persistent_keepalive_interval")).toString(), QStringLiteral("25-35"));
+
+        Server overlapping = server;
+        overlapping.settingsJson = QStringLiteral(R"({"privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","h1":"100-200","h2":"150-250","s1":"20","s2":"20","s3":"20","s4":"20","headerProtectionKey":"ERERERERERERERERERERERERERERERERERERERERERE="})");
+        const auto overlapResult = SingBoxConfigBuilder().build(instance, overlapping);
+        QVERIFY(!overlapResult.ok);
+        QVERIFY(overlapResult.error.contains(QStringLiteral("overlap")));
         if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
     }
 
