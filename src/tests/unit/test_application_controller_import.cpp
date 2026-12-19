@@ -93,6 +93,24 @@ void ApplicationControllerImportTests::createsInstancesWithAutomaticPortsAndRetu
         QVERIFY(!operationSpy.last().at(0).toBool());
 }
 
+void ApplicationControllerImportTests::createsInstancesWithTheRequestedCoreType() {
+        coredeck::ApplicationController controller;
+
+        const QString singBoxId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Requested sing-box"), QStringLiteral("sing-box"),
+            0, 0, QString(), QString(), 1, false);
+        QVERIFY(!singBoxId.isEmpty());
+        QCOMPARE(controller.getInstanceDetailsFromUi(singBoxId).value(QStringLiteral("core")).toString(),
+                 QStringLiteral("singbox"));
+
+        const QString concordId = controller.createInstanceWithSettingsFromUi(
+            QStringLiteral("Requested Concord"), QStringLiteral("concord"),
+            0, 0, QString(), QString(), 1, false);
+        QVERIFY(!concordId.isEmpty());
+        QCOMPARE(controller.getInstanceDetailsFromUi(concordId).value(QStringLiteral("core")).toString(),
+                 QStringLiteral("concord"));
+}
+ 
 void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActiveProfile() {
         coredeck::ApplicationController controller;
         const QString profileId = controller.createProfileFromUi(QStringLiteral("Shared profile"));
