@@ -135,7 +135,8 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
         "COALESCE(t.real_result,'—'),COALESCE(t.real_metric,-1),"
         "COALESCE(t.speed_result,'—'),COALESCE(t.speed_metric,-1),"
         "COALESCE(t.last_tested_at,''),COALESCE(t.tcp_status,''),"
-        "COALESCE(t.real_status,''),COALESCE(t.speed_status,'') "
+        "COALESCE(t.real_status,''),COALESCE(t.speed_status,''),"
+        "COALESCE(t.tcp_tested_at,''),COALESCE(t.real_tested_at,''),COALESCE(t.speed_tested_at,'') "
         "FROM servers s "
         "LEFT JOIN ("
         " SELECT server_id,"
@@ -148,7 +149,10 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
         " MAX(CASE WHEN mode='speed' THEN result END) AS speed_result,"
         " MAX(CASE WHEN mode='speed' THEN metric END) AS speed_metric,"
         " MAX(CASE WHEN mode='speed' THEN status END) AS speed_status,"
-        " MAX(tested_at_utc) AS last_tested_at"
+        " MAX(tested_at_utc) AS last_tested_at,"
+        " MAX(CASE WHEN mode='tcp' THEN tested_at_utc END) AS tcp_tested_at,"
+        " MAX(CASE WHEN mode='real' THEN tested_at_utc END) AS real_tested_at,"
+        " MAX(CASE WHEN mode='speed' THEN tested_at_utc END) AS speed_tested_at"
         " FROM server_test_results GROUP BY server_id"
         ") t ON t.server_id=s.id "
         "WHERE s.profile_id=:profile "
@@ -183,6 +187,9 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
         server.tcpTestStatus = query.value(19).toString();
         server.realTestStatus = query.value(20).toString();
         server.speedTestStatus = query.value(21).toString();
+        server.tcpTestedAtUtc = query.value(22).toString();
+        server.realTestedAtUtc = query.value(23).toString();
+        server.speedTestedAtUtc = query.value(24).toString();
         result.append(server);
     }
 
