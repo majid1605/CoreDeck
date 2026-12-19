@@ -54,6 +54,7 @@ private slots:
                      .value(QStringLiteral("enabled")).toBool(), true);
         const QJsonArray rules = result.singBox.value(QStringLiteral("rules")).toArray();
         QCOMPARE(rules.size(), 2);
+        QCOMPARE(rules.at(0).toObject().value(QStringLiteral("action")).toString(), QStringLiteral("route"));
         QCOMPARE(rules.at(0).toObject().value(QStringLiteral("domain_suffix")).toArray().first().toString(),
                  QStringLiteral("example.org"));
         QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("UseIPv6"));
