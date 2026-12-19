@@ -423,7 +423,7 @@ bool CoreReleaseManager::installLatestSingBoxLx(const QString& destinationDirect
 #else
     QNetworkAccessManager manager;
     const QByteArray metadata = requestBytes(manager,
-        QUrl(QStringLiteral("https://api.github.com/repos/Leadaxe/sing-box-lx/releases/latest")), error);
+        QUrl(QStringLiteral("https://api.github.com/repos/Leadaxe/sing-box-lx/releases/tags/v%1").arg(SingBoxRuntimeInfo::supportedSingBoxLxVersion())), error);
     if (metadata.isEmpty()) return false;
     QString tag;
     CoreReleaseAssetInfo selected;
