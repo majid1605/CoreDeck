@@ -118,14 +118,19 @@ The product roadmap is organized around independent runtime engines, protocol/tr
 - [ ] Xray XHTTP combinations and REALITY/Vision regression coverage.
 - [ ] Advanced routing, DNS policy, and TUN lifecycle management.
 
-### Phase 5 — Research and complementary tools
-- [ ] Evaluate zapret2, Conjure, MASQUE, and new Tor pluggable transports independently.
-- [ ] Require an implementation, dependency/licensing review, threat model, and end-to-end tests before exposing any tool in the UI.
+### Phase 5 — CoreDeck-native transport and network intelligence
+- [ ] Implement endpoint discovery, active probes, connection scoring and compatible fallback inside CoreDeck.
+- [ ] Complete WARP identity provisioning and native MASQUE through the selected sing-box-lx core.
+- [ ] Complete version/build-tag-aware AmneziaWG, XHTTP and REALITY compatibility.
+- [ ] Keep Tor pluggable transports within the Tor core integration; do not add standalone VPN/proxy client runtimes.
+- [ ] Implement DNS leak protection, Kill Switch and Linux Global TUN in CoreDeck.
 
 ### Registry policy
 The registry is descriptive metadata, not a substitute for runtime validation. Core version/build tags can remove or change features; before launch, CoreDeck must validate generated configuration with the selected executable. Unknown external cores must not be presented as supporting a feature until capabilities are explicitly discovered or configured.
 
 ## M7 — General stability and maintainability
+
+> For the current verified audit, P0–P4 priorities and acceptance criteria, see [PROJECT_AUDIT_AND_PRIORITY.md](../PROJECT_AUDIT_AND_PRIORITY.md).
 - [x] Keep Linux/Windows CI and Portable workflow definitions available for future manual dispatch; automatic push/pull-request triggers remain disabled.
 - [x] Split Instance, Profile, Server, backup UI, view-state properties, settings, preferences, model, logs, traffic, and Core Manager controller responsibilities into dedicated translation units.
 - [x] Remove unused placeholder/no-op QML facade methods and legacy invokable exposure while retaining C++ APIs; move default Profile target resolution and Profile/initial Subscription creation into C++, and consolidate duplicate Instance settings persistence behind one atomic API.
