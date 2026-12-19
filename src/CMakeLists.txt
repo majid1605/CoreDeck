@@ -63,6 +63,8 @@ target_sources(coredeck_domain PRIVATE
     core/subscription_payload_decoder.h
     core/chain_server_resolver.h
     core/core_validation_command.h
+    core/core_validation_runner.cpp
+    core/core_validation_runner.h
     core/tor_config_builder.cpp
     core/tor_config_builder.h
 )
