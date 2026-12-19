@@ -1485,3 +1485,12 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Added QML import dialog with explicit generation selection and Persian/Russian/Chinese translations.
 - Added parser tests and controller-level atomic-import/duplicate tests. Tests were written but not run.
 
+
+
+### WireGuard importer hardening follow-up
+- Tightened endpoint parsing so bracketed hosts must be IPv6 literals; ordinary hostnames must use `host:port`.
+- Rejects all-zero key material, malformed CIDR prefixes, invalid MTU/keepalive, incomplete AWG masquerade triples, conflicting raw decoys, invalid HeaderProtectionKey/S1-S4 combinations and inconsistent Jmin/Jmax.
+- Ranged persistent keepalive is explicitly treated as an AWG 3.x-only feature and requires the user to select that generation.
+- Imported server sort order remains contiguous when duplicate peers are skipped.
+- Latest implementation commit for this batch: `c2519b09af376aa41344b2042ebf780eef53358b`.
+- No build or test was run.
