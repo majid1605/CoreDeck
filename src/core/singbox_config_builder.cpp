@@ -60,7 +60,7 @@ bool applySingBoxTlsFragment(QJsonObject* outbound, const QJsonObject& options, 
     outbound->insert(QStringLiteral("tls"), tls);
     return true;
 }
-QJsonObject transportSettings(const QJsonObject& s) {
+QJsonObject transportSettings(const QJsonObject& s, QString* error) {
     const QString transport=stringValue(s,QStringLiteral("transport"),
         stringValue(s,QStringLiteral("net"),stringValue(s,QStringLiteral("type"),QStringLiteral("tcp")))).toLower();
     QJsonObject result;
@@ -81,14 +81,135 @@ QJsonObject transportSettings(const QJsonObject& s) {
                 {QStringLiteral("path"),stringValue(s,QStringLiteral("path"),stringValue(s,QStringLiteral("h2Path"),QStringLiteral("/")))},
                 {QStringLiteral("host"),stringValue(s,QStringLiteral("host"),stringValue(s,QStringLiteral("h2Host")))}};
     } else if(transport==QStringLiteral("xhttp")) {
-        result={{QStringLiteral("type"),QStringLiteral("xhttp")},
-                {QStringLiteral("path"),stringValue(s,QStringLiteral("path"),QStringLiteral("/"))},
-                {QStringLiteral("mode"),stringValue(s,QStringLiteral("xhttpMode"),QStringLiteral("auto"))}};
-        const QString host=stringValue(s,QStringLiteral("host"));
+        const QString mode=stringValue(s,QStringLiteral("xhttpMode"),stringValue(s,QStringLiteral("mode"),QStringLiteral("auto"))).trimmed();
+        if(mode!=QStringLiteral("auto") && mode!=QStringLiteral("packet-up") &&
+           mode!=QStringLiteral("stream-up") && mode!=QStringLiteral("stream-one")) {
+            if(error) *error=QStringLiteral("XHTTP mode must be auto, packet-up, stream-up, or stream-one.");
+            return {};
+        }
+        result={{QStringLiteral("type"),QStringLiteral("xhttp")},{QStringLiteral("mode"),mode}};
+        const QString path=stringValue(s,QStringLiteral("path"));
+        if(!path.isEmpty()) result.insert(QStringLiteral("path"),path);
+        const QString host=stringValue(s,QStringLiteral("xhttpHost"),stringValue(s,QStringLiteral("host")));
         if(!host.isEmpty()) result.insert(QStringLiteral("host"),host);
+
+        auto objectField=[&](const QString& uiKey,const QString& jsonKey)->bool {
+            if(!s.contains(uiKey)) return true;
+            const QJsonValue value=s.value(uiKey);
+            QJsonObject object;
+            if(value.isObject()) object=value.toObject();
+            else if(value.isString()) {
+                const QJsonDocument document=QJsonDocument::fromJson(value.toString().toUtf8());
+                if(!document.isObject()) {
+                    if(error) *error=QStringLiteral("XHTTP %1 must contain a valid JSON object.").arg(uiKey);
+                    return false;
+                }
+                object=document.object();
+            } else {
+                if(error) *error=QStringLiteral("XHTTP %1 must be a JSON object.").arg(uiKey);
+                return false;
+            }
+            result.insert(jsonKey,object);
+            return true;
+        };
+        if(!objectField(QStringLiteral("xhttpHeaders"),QStringLiteral("headers")) ||
+           !objectField(QStringLiteral("xmux"),QStringLiteral("xmux")))
+            return {};
+
+        const QList<QPair<QString,QString>> stringFields{
+            {QStringLiteral("sessionPlacement"),QStringLiteral("session_placement")},
+            {QStringLiteral("sessionKey"),QStringLiteral("session_key")},
+            {QStringLiteral("seqPlacement"),QStringLiteral("seq_placement")},
+            {QStringLiteral("seqKey"),QStringLiteral("seq_key")},
+            {QStringLiteral("sessionTable"),QStringLiteral("session_table")},
+            {QStringLiteral("sessionLength"),QStringLiteral("session_length")},
+            {QStringLiteral("uplinkDataPlacement"),QStringLiteral("uplink_data_placement")},
+            {QStringLiteral("uplinkDataKey"),QStringLiteral("uplink_data_key")},
+            {QStringLiteral("uplinkChunkSize"),QStringLiteral("uplink_chunk_size")},
+            {QStringLiteral("uplinkHttpMethod"),QStringLiteral("uplink_http_method")},
+            {QStringLiteral("xPaddingBytes"),QStringLiteral("x_padding_bytes")},
+            {QStringLiteral("xPaddingPlacement"),QStringLiteral("x_padding_placement")},
+            {QStringLiteral("xPaddingKey"),QStringLiteral("x_padding_key")},
+            {QStringLiteral("xPaddingHeader"),QStringLiteral("x_padding_header")},
+            {QStringLiteral("xPaddingMethod"),QStringLiteral("x_padding_method")},
+            {QStringLiteral("scMaxEachPostBytes"),QStringLiteral("sc_max_each_post_bytes")},
+            {QStringLiteral("scMinPostsIntervalMs"),QStringLiteral("sc_min_posts_interval_ms")}
+        };
+        for(const auto& field:stringFields) {
+            const QString value=stringValue(s,field.first).trimmed();
+            if(!value.isEmpty()) result.insert(field.second,value);
+        }
+
+        auto booleanField=[&](const QString& uiKey,const QString& jsonKey)->bool {
+            if(!s.contains(uiKey)) return true;
+            const QJsonValue value=s.value(uiKey);
+            bool parsed=false;
+            bool boolean=false;
+            if(value.isBool()) { boolean=value.toBool(); parsed=true; }
+            else if(value.isString()) {
+                const QString text=value.toString().trimmed().toLower();
+                if(text==QStringLiteral("true") || text==QStringLiteral("1")) { boolean=true; parsed=true; }
+                else if(text==QStringLiteral("false") || text==QStringLiteral("0")) { boolean=false; parsed=true; }
+            }
+            if(!parsed) {
+                if(error) *error=QStringLiteral("XHTTP %1 must be true/false or 1/0.").arg(uiKey);
+                return false;
+            }
+            result.insert(jsonKey,boolean);
+            return true;
+        };
+        if(!booleanField(QStringLiteral("noGrpcHeader"),QStringLiteral("no_grpc_header")) ||
+           !booleanField(QStringLiteral("xPaddingObfsMode"),QStringLiteral("x_padding_obfs_mode")))
+            return {};
+
+        const auto validRange=[](const QString& value)->bool {
+            static const QRegularExpression pattern(QStringLiteral("^(\\d{1,10})(?:-(\\d{1,10}))?$"));
+            const auto match=pattern.match(value);
+            if(!match.hasMatch()) return false;
+            bool firstOk=false,secondOk=true;
+            const qlonglong first=match.captured(1).toLongLong(&firstOk);
+            const qlonglong last=match.captured(2).isEmpty()?first:match.captured(2).toLongLong(&secondOk);
+            return firstOk && secondOk && first>0 && last>=first;
+        };
+        for(const QString& key:{QStringLiteral("x_padding_bytes"),QStringLiteral("session_length"),
+                                QStringLiteral("uplink_chunk_size"),QStringLiteral("sc_max_each_post_bytes"),
+                                QStringLiteral("sc_min_posts_interval_ms")}) {
+            if(result.contains(key) && !validRange(result.value(key).toString())) {
+                if(error) *error=QStringLiteral("XHTTP %1 must be a positive integer or ordered min-max range.").arg(key);
+                return {};
+            }
+        }
+        const QString sessionPlacement=stringValue(s,QStringLiteral("sessionPlacement"));
+        const QString seqPlacement=stringValue(s,QStringLiteral("seqPlacement"));
+        const QString uplinkPlacement=stringValue(s,QStringLiteral("uplinkDataPlacement"));
+        const QString paddingPlacement=stringValue(s,QStringLiteral("xPaddingPlacement"));
+        const QString method=stringValue(s,QStringLiteral("uplinkHttpMethod")).toUpper();
+        const QString paddingMethod=stringValue(s,QStringLiteral("xPaddingMethod"));
+        const auto allowed=[](const QString& value,const QStringList& values) {
+            return value.isEmpty() || values.contains(value,Qt::CaseInsensitive);
+        };
+        if(!allowed(sessionPlacement,{QStringLiteral("path"),QStringLiteral("query"),QStringLiteral("header"),QStringLiteral("cookie")}) ||
+           !allowed(seqPlacement,{QStringLiteral("path"),QStringLiteral("query"),QStringLiteral("header"),QStringLiteral("cookie")}) ||
+           !allowed(uplinkPlacement,{QStringLiteral("auto"),QStringLiteral("body"),QStringLiteral("header"),QStringLiteral("cookie")}) ||
+           !allowed(paddingPlacement,{QStringLiteral("cookie"),QStringLiteral("header"),QStringLiteral("query"),QStringLiteral("queryInHeader")}) ||
+           !allowed(method,{QStringLiteral("GET"),QStringLiteral("POST")}) ||
+           !allowed(paddingMethod,{QStringLiteral("repeat-x"),QStringLiteral("tokenish")})) {
+            if(error) *error=QStringLiteral("XHTTP placement, upload method, or padding method contains an unsupported value.");
+            return {};
+        }
+        if(method==QStringLiteral("GET") && mode!=QStringLiteral("packet-up")) {
+            if(error) *error=QStringLiteral("XHTTP GET upload method is supported only with packet-up mode.");
+            return {};
+        }
+        if((uplinkPlacement==QStringLiteral("header") || uplinkPlacement==QStringLiteral("cookie")) &&
+           mode!=QStringLiteral("packet-up")) {
+            if(error) *error=QStringLiteral("XHTTP header/cookie upload placement is supported only with packet-up mode.");
+            return {};
+        }
     }
     return result;
 }
+
 QStringList csvValues(const QString& value) {
     QStringList values;
     for(const auto& item:value.split(QRegularExpression(QStringLiteral("[,;\\r\\n]+")),Qt::SkipEmptyParts)){
@@ -491,7 +612,9 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
                 out.insert(QStringLiteral("tls"),reality);
             }
         }
-        const QJsonObject transport=transportSettings(s);
+        QString transportError;
+        const QJsonObject transport=transportSettings(s,&transportError);
+        if(!transportError.isEmpty()) {*error=transportError;return {};}
         if(!transport.isEmpty())out.insert(QStringLiteral("transport"),transport);
     } else if(protocol==QStringLiteral("vmess")) {
         const QString uuid=stringValue(s,QStringLiteral("uuid"),stringValue(s,QStringLiteral("id")));
@@ -506,7 +629,9 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
         const QString security=stringValue(s,QStringLiteral("securityType"),QStringLiteral("tls"));
         if(security==QStringLiteral("tls")||security==QStringLiteral("reality"))
             out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
-        const QJsonObject transport=transportSettings(s);
+        QString transportError;
+        const QJsonObject transport=transportSettings(s,&transportError);
+        if(!transportError.isEmpty()) {*error=transportError;return {};}
         if(!transport.isEmpty())out.insert(QStringLiteral("transport"),transport);
     } else if(protocol==QStringLiteral("trojan")) {
         const QString password=stringValue(s,QStringLiteral("password"),stringValue(s,QStringLiteral("user")));
@@ -514,7 +639,9 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& s,QString* err
         out.insert(QStringLiteral("type"),QStringLiteral("trojan"));
         out.insert(QStringLiteral("password"),password);
         out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));
-        const QJsonObject transport=transportSettings(s);
+        QString transportError;
+        const QJsonObject transport=transportSettings(s,&transportError);
+        if(!transportError.isEmpty()) {*error=transportError;return {};}
         if(!transport.isEmpty())out.insert(QStringLiteral("transport"),transport);
     } else if(protocol==QStringLiteral("shadowsocks")) {
         const QString method=stringValue(s,QStringLiteral("method"));
