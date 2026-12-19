@@ -65,3 +65,5 @@ Portable mode stores the SQLite database, QSettings preferences, and per-Instanc
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [Roadmap](docs/architecture/ROADMAP.md)
 - [Dependency and license notes](docs/architecture/DEPENDENCIES_AND_LICENSES.md)
+- [Advanced networking guide (FA/EN/RU/ZH)](docs/networking/README.md)
+- [Advanced networking implementation tasks](docs/networking/TASKS.md)
