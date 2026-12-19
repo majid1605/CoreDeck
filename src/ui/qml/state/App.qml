@@ -361,7 +361,15 @@ QtObject {
         if (!id || String(id).length === 0) return false
 
         revision++
-        selectInstance(String(id))
+        try {
+            selectInstance(String(id))
+        } catch (selectionError) {
+            // The database insert has already succeeded. A post-create
+            // selection/UI refresh failure must never report that creation
+            // failed or leave the Create dialog open as if nothing happened.
+            console.error("[InstanceCreate] Instance created, but selection failed:", selectionError)
+            infoRequested("Instance created", "The Instance was saved, but CoreDeck could not select it automatically. Select it from the Instance list.")
+        }
 
         // C++ applies Profile defaults. Fill only sections not defined by the
         // Profile with application defaults; this is post-create best effort.
