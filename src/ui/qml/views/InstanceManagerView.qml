@@ -320,7 +320,7 @@ ColumnLayout {
                         ? (view.autoSelectionCancelling ? qsTr("Cancelling…") : qsTr("Cancel Auto Select"))
                         : qsTr("Auto Select Best")
                     enabled: !!view.inst.id && !view.inst.running &&
-                        !(view.autoSelecting && view.autoSelectingInstanceId === view.inst.id && view.autoSelectionCancelling)
+                        (!view.autoSelecting || (view.autoSelectingInstanceId === view.inst.id && !view.autoSelectionCancelling))
                     tooltip: qsTr("Actively test all compatible servers (up to the configured safety limit) through this Instance's selected Core, then choose the best verified tunnel. Cancel stops scheduling new probes.")
                     onClicked: {
                         if (view.autoSelecting && view.autoSelectingInstanceId === view.inst.id) {
