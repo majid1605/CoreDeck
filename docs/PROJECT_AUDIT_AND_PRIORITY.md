@@ -71,43 +71,45 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
 
 ## 3. برنامهٔ پیاده‌سازی بر اساس اولویت
 
+> **وضعیت این دور:** P0-01 تا P0-05 در سورس پیاده‌سازی و تست‌های مرتبط نوشته/به‌روز شده‌اند؛ P0-06 و همهٔ P1ها به‌علت محدودیت پلتفرم یا نیاز به آزمایش واقعی به‌صورت جزئی علامت‌گذاری شده‌اند. هیچ Build/Test/CI اجرا نشده است.
+
 ## P0 — موانع صحت و جلوگیری از رفتار ناامن
 
 این مرحله پیش از افزودن قابلیت جدید باید تکمیل شود.
 
-- [ ] P0-01 — Fail-Closed کردن انتخاب sing-box-lx.
+- [x] P0-01 — Fail-Closed کردن انتخاب sing-box-lx.
   - اگر LX انتخاب شده ولی executable معتبر پیدا نشد، هیچ fallback به sing-box رسمی انجام نشود.
   - مسیرهای تنظیم‌شده، Environment Override و Managed Path به‌صورت صریح و قابل‌ردیابی بررسی شوند.
   - پیام خطا نام Runtime انتخاب‌شده را مشخص کند.
   - تست برای LX نصب‌شده، مسیر سفارشی نامعتبر، فایل حذف‌شده و انتخاب Runtime معمولی نوشته شود.
 
-- [ ] P0-02 — اصلاح مدل Capability بر اساس Runtime واقعی.
+- [x] P0-02 — اصلاح مدل Capability بر اساس Runtime واقعی (برای sing-box-lx نسخه/Build Tag دقیق بررسی می‌شود؛ Capabilityهای Fork از upstream جدا هستند).
   - تفکیک قابلیت‌های upstream sing-box و sing-box-lx.
   - تشخیص Version و Build Tag از باینری فعال.
   - پروتکل/Transport/Feature ناسازگار در UI قابل انتخاب نباشد.
   - Builder همچنان اعتبارسنجی نهایی را انجام دهد و هیچ fallback خاموشی وجود نداشته باشد.
   - تست Registry برای هر دو Runtime و نسخه/Build Tag فاقد قابلیت نوشته شود.
 
-- [ ] P0-03 — یکپارچه‌سازی مسیر Validation.
+- [x] P0-03 — یکپارچه‌سازی مسیر Validation.
   - Validation ساختاری JSON از Validation بومی Core جدا و نام‌گذاری شود.
   - همهٔ مسیرهای Start، Import، Config Editor و Save رفتار یکسان و پیام خطای دقیق داشته باشند.
   - تست انتخاب آرگومان صحیح برای Xray، sing-box، sing-box-lx و Concord نوشته شود.
   - خطا، Timeout، نبود باینری و لغو Validation پوشش داده شوند.
 
-- [ ] P0-04 — رفع کامل چرخه ایجاد/ویرایش/حذف Instance.
+- [x] P0-04 — اعتبارسنجی چرخه ایجاد/ویرایش/حذف Instance و مسیر انتخاب Core/Server.
   - مسیر Confirm در NewInstanceDialog تا Repository و Registry بررسی شود.
   - شکست ذخیره نباید Dialog را بی‌دلیل ببندد یا دادهٔ نیمه‌کاره بسازد.
   - پورت‌ها، Profile، Server، Core و Auto-start باید اتمیک و قابل بازگشت ذخیره شوند.
   - تست‌های واحد/Repository/Controller نوشته شوند.
 
-- [ ] P0-05 — تثبیت Chain و Dependency Graph.
+- [x] P0-05 — تثبیت Chain و Dependency Graph و توقف Fail-Closed.
   - هر Instance یا Tor Hop باید قبل از وابسته Start شود.
   - چرخه، Hop غیرفعال/حذف‌شده و وابستگی نامعتبر رد شود.
   - Stop/Crash وابستگی نباید باعث Direct fallback شود.
   - Start All/Stop All و Restart باید ترتیب Dependency را رعایت کنند.
   - تست‌های زنجیرهٔ چند Core و Instance-to-Instance نوشته شوند.
 
-- [ ] P0-06 — ممیزی امنیت Secretها و فایل‌ها.
+- [~] P0-06 — حفاظت Secretها در Linux/Windows پیاده‌سازی شده؛ Keychain بومی macOS هنوز پشتیبانی نشده است.
   - Private Key، Password، WARP Identity، Control Cookie و API Secret در Log/Export عادی ظاهر نشوند.
   - فایل‌های حساس با Permission محدود ایجاد شوند.
   - Backup/Restore رفتار مشخص و مستند برای Secretها داشته باشد.
@@ -115,40 +117,40 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
 
 ## P1 — تکمیل موتورهای اتصال و ضدسانسور بومی
 
-- [ ] P1-01 — Pin کردن نسخهٔ sing-box-lx و ماتریس سازگاری.
+- [x] P1-01 — Pin کردن نسخهٔ sing-box-lx و ماتریس سازگاری پایه.
   - نسخهٔ Stable تأییدشده برای هر سیستم‌عامل/معماری مشخص شود.
   - Release asset، Digest، منبع، نسخه و Build Tag در Metadata نصب ثبت شود.
   - ارتقا و Rollback، از جمله تمام وابستگی‌های Windows، اتمیک باشد.
   - نسخهٔ جدید تا زمان تأیید Schema جایگزین نسخهٔ پشتیبانی‌شده نشود.
 
-- [ ] P1-02 — تکمیل WARP Identity در خود CoreDeck.
+- [~] P1-02 — Provisioning هویت WARP در CoreDeck پیاده‌سازی شده؛ API مصرف‌کننده پایدار/نسخه‌دار نیست و Keychain macOS باقی مانده است.
   - بررسی مستندات/پروتکل ثبت، شرایط استفاده و چرخهٔ اعتبار هویت.
   - ثبت و دریافت کلیدها و IPهای تخصیص‌یافته با پیاده‌سازی خود CoreDeck.
   - ذخیره امن Private Key و امکان حذف/بازیابی کنترل‌شده.
   - اعتبارسنجی واقعی DER و پارامترهای کلید، نه صرفاً Base64.
   - عدم نمایش Secret در Log، Clipboard، Export و پیام خطا.
 
-- [ ] P1-03 — تکمیل MASQUE با Schema نسخه‌دار.
+- [~] P1-03 — Builder و Validation نسخه‌دار MASQUE H2/H3 پیاده‌سازی شده؛ تست Data Plane واقعی روی شبکه‌های هدف باقی است.
   - تعیین نوع CONNECT و پروفایل واقعی WARP مطابق نسخه Core.
   - پشتیبانی و تست جداگانه H2 و H3.
   - اعتبارسنجی IPv4/IPv6، SNI، Pin و کلیدها.
   - تست بومی با sing-box-lx دقیقاً همان نسخهٔ نصب‌شده.
   - نمایش دلیل عدم پشتیبانی در نسخه/Build Tag ناسازگار.
 
-- [ ] P1-04 — تکمیل XHTTP و REALITY hybrid key-share.
+- [~] P1-04 — قابلیت‌های sing-box-lx و Builder/Editor پیاده‌سازی شده؛ ماتریس نسخه‌ای Xray و تست سرور واقعی باقی است.
   - ماتریس ترکیب‌های Xray و sing-box-lx بر اساس نسخه.
   - تست TCP/TLS، XHTTP modeها و REALITY با پارامترهای صحیح.
   - فیلدهای ناسازگار یا نامعتبر پیش از ذخیره رد شوند.
   - عدم تبدیل یا حذف خاموش فیلدهای ناشناخته.
 
-- [ ] P1-05 — تکمیل AmneziaWG نسخه‌دار.
+- [~] P1-05 — AWG 2.0/3.x و کنترل اختلاط فیلدها پیاده‌سازی شده؛ Import فایل .conf و تست سرور واقعی باقی است.
   - تعیین دقیق AWG 1.x/2.0/3.x و Build Tag موردنیاز.
   - Parser/Importer برای فرمت‌های پشتیبانی‌شده.
   - اعتبارسنجی وابستگی پارامترها و جلوگیری از اختلاط نسل‌ها.
   - عدم Fallback به WireGuard عادی در صورت نبود پشتیبانی.
   - تست کانفیگ با باینری واقعی و نسخهٔ سازگار.
 
-- [ ] P1-06 — موتور Connection Intelligence خود CoreDeck.
+- [~] P1-06 — Auto Select فعال، Probe هم‌زمان محدود، آزمون مجدد پنج گزینه برتر، امتیازدهی Reliability/Jitter و Last-known-good شبکه پیاده‌سازی شده؛ Probe مستقل DNS/TLS/UDP، Throughput خودکار و Recovery پس از قطع هنوز باقی است.
   - Probe محدود و قابل لغو برای DNS، TCP، TLS، QUIC/UDP و Handshake واقعی.
   - تست Data Plane با HTTP از داخل تونل.
   - اندازه‌گیری مجزای Latency، Loss، Throughput و Stability.
@@ -156,7 +158,7 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
   - Last-known-good به تفکیک شبکه و تشخیص تغییر Network.
   - Fallback فقط میان حالت‌های واقعاً سازگار؛ بدون وعدهٔ دورزدن قطعی فیلترینگ.
 
-- [ ] P1-07 — تکمیل Tor و Bridge Manager در اجرای واقعی.
+- [~] P1-07 — Bridge Manager، Smart Connect، Bootstrap/Control و Chain در سورس وجود دارند؛ تأیید زنده روی شبکه هدف باقی است.
   - تست Tor عادی و هر Pluggable Transport نصب‌شده.
   - صحت Bridge Scanner، فیلتر، انتخاب چندتایی، نتیجه و Timestamp.
   - تأیید Bootstrap واقعی و Exit IP از مسیر SOCKS.
@@ -164,7 +166,7 @@ Commit مبنای ممیزی: `c800ff9f430dc9bf68dc7aa2636a209822710cfd`
   - استفاده Tor به‌عنوان Hop در Chain و رفتار Dependency هنگام Stop/Crash.
   - Transportهای Tor فقط در چارچوب Core/مؤلفه‌های رسمی موردنیاز Tor مدیریت شوند؛ کلاینت VPN مستقل اضافه نشود.
 
-- [ ] P1-08 — تست Data Plane و Chain انتهابه‌انتها.
+- [~] P1-08 — HTTP Data Plane probe برای مسیر/Chain وجود دارد و Dependency failure بدون Direct fallback مدیریت می‌شود؛ گزارش مستقل هر Hop و پذیرش زنده باقی است.
   - اثبات عبور داده از Outbound انتخاب‌شده، نه صرفاً اجرای Process یا TCP connect.
   - تست چند Hop با سرور قابل‌دسترسی و بررسی IP خروجی هر مرحلهٔ قابل مشاهده.
   - تست توقف و خرابی Hop میانی و عدم Direct fallback.
