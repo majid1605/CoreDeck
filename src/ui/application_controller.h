@@ -443,7 +443,7 @@ private:
     bool validateInstanceConfig(const Instance& instance, QString* error) const;
     void applyInstanceProfile(const QUuid& instanceId, const QString& profileId);
     void startInstanceCore(const QUuid& instanceId);
-    void stopInstanceCore(const QUuid& instanceId);
+    void stopInstanceCore(const QUuid& instanceId, bool stopDependents = true);
 
     // Profile/Server/Subscription operations
     QString generateUniqueProfileName(const QString& baseName) const;
