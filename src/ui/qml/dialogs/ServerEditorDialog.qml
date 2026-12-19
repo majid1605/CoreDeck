@@ -21,6 +21,7 @@ Popup {
     property var values: ({})
     readonly property var instanceTargetModel: [{ id: "", label: "External SOCKS endpoint" }].concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort }))).concat(App.torServiceData.enabled ? [{ id: App.torServiceData.id, label: "Tor Service · 127.0.0.1:" + App.torServiceData.socksPort }] : [])
     readonly property bool isNew: serverId === ""
+    readonly property bool warpManaged: !!values.warpManaged
     readonly property var protocols: coreDeck.supportedServerProtocolsFromUi().concat(["chain"])
     function openNew(profId) {
         profileId = profId; serverId = ""; values = {}; data_ = { protocol: "vless", settings: {} }
@@ -133,8 +134,18 @@ Popup {
                 width: scroll.availableWidth
                 columns: 2
                 Label { text: "Name" } TextField { id: name; Layout.fillWidth: true }
-                Label { text: "Address / IP" } TextField { id: addr; Layout.fillWidth: true }
-                Label { text: "Port" } TextField { id: port; Layout.fillWidth: true }
+                Label { visible: !dlg.warpManaged; text: "Address / IP" }
+                TextField { id: addr; visible: !dlg.warpManaged; enabled: !dlg.warpManaged; Layout.fillWidth: true }
+                Label { visible: !dlg.warpManaged; text: "Port" }
+                TextField { id: port; visible: !dlg.warpManaged; enabled: !dlg.warpManaged; Layout.fillWidth: true }
+                Label {
+                    visible: dlg.warpManaged
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    text: qsTr("This WARP server is managed by CoreDeck. Its private key and endpoint pin are stored in encrypted local storage and injected only into the temporary Core configuration.")
+                    color: Theme.textMuted
+                    wrapMode: Text.WordWrap
+                }
                 Label { visible: dlg.data_.protocol === "socks"; text: "Upstream source" }
                 ComboBox {
                     visible: dlg.data_.protocol === "socks"
@@ -166,7 +177,7 @@ Popup {
                     }
                 }
                 Repeater {
-                    model: dlg.fields.length * 2
+                    model: dlg.warpManaged ? 0 : dlg.fields.length * 2
                     delegate: Loader {
                         required property int index
                         readonly property var field: dlg.fields[Math.floor(index / 2)]
