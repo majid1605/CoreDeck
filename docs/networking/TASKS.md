@@ -28,13 +28,13 @@
 - [x] WARP registration، refresh، license update و device removal در `WarpManager` پیاده‌سازی شده‌اند.
 - [x] کلید P-256 تولید و کلید عمومی Endpoint بررسی می‌شود؛ Endpoint و tunnel address دریافت و خانواده/طول Prefixهای IPv4/IPv6 اعتبارسنجی می‌شوند.
 - [x] درخواست‌های WARP API می‌توانند از SOCKS یک Instance یا Tor عبور کنند؛ ثبت نیازمند پذیرش صریح شرایط سرویس است.
-- [x] حساب با AES-256-GCM رمز می‌شود؛ کلید تصادفی ۲۵۶ بیتی در Linux Secret Service از طریق `secret-tool` و در Windows با DPAPI نگهداری می‌شود.
+- [x] حساب با AES-256-GCM رمز می‌شود؛ کلید تصادفی ۲۵۶ بیتی در Linux Secret Service از طریق `secret-tool`، در Windows با DPAPI و در macOS با Keychain بومی نگهداری می‌شود.
 - [x] نوشتن Secret Store پس از ذخیره دوباره خوانده و تطبیق داده می‌شود؛ نبود Secret Store باعث توقف امن می‌شود و فایل کلید خام جایگزین نمی‌شود.
 - [x] فایل حساب و کلید آن در Backup معمولی قرار نمی‌گیرند؛ شناسهٔ غیرمحرمانهٔ Keyring برای جابه‌جایی پوشهٔ Portable در همان حساب سیستم‌عامل حفظ می‌شود.
 - [x] Builder برای MASQUE پارامترهای P-256، IP، TLS SNI، URI، H2/H3، MTU، network list، idle timeout و UDP fragmentation را تولید و بررسی می‌کند.
 - [x] `keep_alive_period` برای H2 رد می‌شود؛ این پارامتر فقط در مسیر QUIC/H3 پذیرفته می‌شود.
 - [ ] **محدودیت API:** ثبت WARP مصرف‌کننده از `api.cloudflareclient.com/v0a4471` استفاده می‌کند. این API قرارداد عمومی پایدار و نسخه‌دار نیست؛ تغییر سمت Cloudflare می‌تواند Enrollment را بشکند. این API با Cloudflare One/Zero Trust متفاوت است.
-- [ ] Secret Service در Linux و DPAPI در Windows پیاده‌سازی شده‌اند؛ Keychain بومی macOS هنوز پشتیبانی نشده است.
+- [x] Linux Secret Service، Windows DPAPI و macOS Keychain پیاده‌سازی شده‌اند؛ macOS Keychain از `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` استفاده می‌کند و کلید را Sync نمی‌کند.
 - [ ] اجرای واقعی MASQUE H2 و H3 با حساب ثبت‌شده، شبکه‌های محدود و IPv4/IPv6 باید روی سیستم هدف تأیید شود.
 
 ### XHTTP, REALITY and AmneziaWG
