@@ -20,6 +20,8 @@ target_sources(coredeck_domain PRIVATE
     application/profile_defaults.h
     application/ui_preferences.h
     application/instance_dependency_graph.h
+    application/connection_intelligence.cpp
+    application/connection_intelligence.h
     application/port_allocator.cpp
     application/port_allocator.h
 )
