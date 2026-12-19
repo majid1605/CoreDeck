@@ -12,16 +12,16 @@ class WireGuardConfigImporterTests final : public QObject {
 private:
     static QString key()
     {
-        return QStringLiteral("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        return QStringLiteral("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=");
     }
 
     static QString config(const QString& peerBlocks = QStringLiteral(
-        "[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+        "[Peer]\nPublicKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n"
         "Endpoint = vpn.example.net:51820\nAllowedIPs = 0.0.0.0/0, ::/0\n"
         "PersistentKeepalive = 25\n"))
     {
         return QStringLiteral(
-            "[Interface]\nPrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+            "[Interface]\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n"
             "Address = 10.0.0.2/32, fd00::2/128\nDNS = 1.1.1.1, 2606:4700:4700::1111\n"
             "MTU = 1420\n") + peerBlocks;
     }
@@ -52,9 +52,9 @@ private slots:
     void importsMultiplePeersAndIpv6Endpoints()
     {
         const QString peers =
-            "[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+            "[Peer]\nPublicKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n"
             "Endpoint = vpn-one.example.net:51820\nAllowedIPs = 10.0.0.0/8\n"
-            "[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+            "[Peer]\nPublicKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n"
             "Endpoint = [2001:db8::1]:443\nAllowedIPs = ::/0\n";
         const auto result = WireGuardConfigImporter::parse(config(peers), QStringLiteral("multi.conf"), {});
         QVERIFY2(result.ok(), qPrintable(result.error));
