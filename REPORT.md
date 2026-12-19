@@ -1494,3 +1494,32 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Imported server sort order remains contiguous when duplicate peers are skipped.
 - Latest implementation commit for this batch: `c2519b09af376aa41344b2042ebf780eef53358b`.
 - No build or test was run.
+
+
+---
+
+## 2026-12-19 — P0 Security Completion, Auto-Select Throughput, and P2 DNS Policy
+
+### P0 security
+- Added native macOS Keychain storage for the WARP encryption key using the generic-password class, a non-syncing accessibility class, and an opaque per-profile account identifier.
+- Added cleanup of temporary Keychain entries to the WARP manager tests and linked the macOS Security framework.
+- Existing Linux Secret Service and Windows DPAPI paths remain unchanged. No plaintext fallback is introduced.
+
+### P1 connection intelligence
+- Auto Select now performs its existing first tunnel-probe round and five-candidate stability round, then runs a bounded throughput test for the three strongest candidates.
+- Speed results are stored in the existing server-test history and participate in the final score. This is capped to three downloads per Auto Select run.
+- Independent DNS/TLS/UDP probes, packet-loss measurement and automatic reconnect/recovery are still open.
+
+### P2-01 structured DNS policy
+- Added `src/domain/dns_policy.h/.cpp` as a shared policy parser/validator and per-core config compiler.
+- Xray and sing-box builders now consume the same validated policy but produce different native schemas.
+- Supports UDP/TCP/DoT/DoH/local server forms where the selected core supports them; per-server detour and bootstrap resolver are sing-box-specific and rejected for Xray.
+- sing-box hostname DNS endpoints require a direct bootstrap resolver with a literal IP; missing resolver references, self-reference and cycles are rejected.
+- Domain, suffix, keyword, regex and IP-CIDR DNS rules are validated and mapped where supported.
+- Legacy Xray hosts, module/server tags, geosite selectors and server-specific fields are preserved for Xray; unsupported translation to sing-box returns explicit compatibility errors.
+- Instance/Profile UI and Repository/Controller persistence paths now validate DNS policy. Added a sing-box DoH + bootstrap preset and `docs/networking/DNS_POLICY.md`.
+- Added unit coverage for legacy compatibility, structured mapping, bootstrap, resolver cycles, per-core incompatibilities and final resolver behavior. Tests were not executed.
+
+### Important verification boundary
+- No build, test, or CI was run. The new DNS policy has not yet been checked by actual installed Xray/sing-box executables or by live DNS leak tests.
+- P1 network acceptance for MASQUE, XHTTP, REALITY, AmneziaWG, Tor and full chains remains dependent on real cores/servers and the target network.
