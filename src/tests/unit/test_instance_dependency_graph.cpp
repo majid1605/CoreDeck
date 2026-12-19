@@ -35,6 +35,37 @@ private slots:
         QVERIFY(result.error.contains("missing"));
     }
 
+    void stopsDependentsBeforeTheirUpstreamDependencies() {
+        Instance a; a.id = QUuid::createUuid();
+        Instance b; b.id = QUuid::createUuid();
+        Instance c; c.id = QUuid::createUuid();
+        Instance d; d.id = QUuid::createUuid();
+        const QList<Instance> instances{a, b, c, d};
+        const QHash<QUuid, QList<QUuid>> dependencies{
+            {a.id, {b.id}}, {b.id, {c.id}}, {d.id, {b.id}}
+        };
+        const auto result = resolveInstanceStopOrder(instances, dependencies);
+        QVERIFY2(result.ok(), qPrintable(result.errors.join(QStringLiteral("; "))));
+        QCOMPARE(result.stopOrder, QList<QUuid>({d.id, a.id, b.id, c.id}));
+        const QSet<QUuid> dependents = collectDependentInstanceIds(instances, dependencies, b.id);
+        QCOMPARE(dependents, QSet<QUuid>({a.id, b.id, d.id}));
+    }
+
+    void rejectsDialThroughServerCycles() {
+        Instance instance; instance.id = QUuid::createUuid();
+        Server first; first.id = QUuid::createUuid();
+        Server second; second.id = QUuid::createUuid();
+        first.protocol = QStringLiteral("socks");
+        second.protocol = QStringLiteral("socks");
+        first.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("dialerServerIds"), QJsonArray{second.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
+        second.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {QStringLiteral("dialerServerIds"), QJsonArray{first.id.toString(QUuid::WithoutBraces)}}}).toJson(QJsonDocument::Compact));
+        instance.serverId = first.id;
+        const auto result = collectServerInstanceDependencies({first, second}, instance);
+        QVERIFY(!result.error.isEmpty());
+    }
+
     void collectsCoreDeckSocksReferencesFromChainAndDialers() {
         Instance instance; instance.id = QUuid::createUuid();
         Profile profile;
