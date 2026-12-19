@@ -31,6 +31,11 @@ private slots:
         QVERIFY2(DatabaseBackupService::createSnapshot(source.database(), backupPath, &error),
                  qPrintable(error));
         QVERIFY2(DatabaseBackupService::verifySnapshot(backupPath, &error), qPrintable(error));
+#ifndef Q_OS_WIN
+        const auto backupPermissions = QFile::permissions(backupPath);
+        QVERIFY(!(backupPermissions & QFileDevice::ReadGroup));
+        QVERIFY(!(backupPermissions & QFileDevice::ReadOther));
+#endif
 
         const QString connectionName = QStringLiteral("backup-test-reader");
         {
@@ -72,8 +77,12 @@ private slots:
         const QString dataDirectory = directory.filePath(QStringLiteral("data"));
         const QString instanceDirectory = QDir(dataDirectory).filePath(QStringLiteral("instances/instance-1"));
         const QString logDirectory = QDir(dataDirectory).filePath(QStringLiteral("logs"));
+        const QString torDirectory = QDir(dataDirectory).filePath(QStringLiteral("tor"));
+        const QString secretsDirectory = QDir(dataDirectory).filePath(QStringLiteral("secrets"));
         QVERIFY(QDir().mkpath(instanceDirectory));
         QVERIFY(QDir().mkpath(logDirectory));
+        QVERIFY(QDir().mkpath(torDirectory));
+        QVERIFY(QDir().mkpath(secretsDirectory));
 
         const auto writeText = [](const QString& path, const QByteArray& value) {
             QFile file(path);
@@ -84,14 +93,21 @@ private slots:
         const QString configPath = QDir(instanceDirectory).filePath(QStringLiteral("config.json"));
         const QString logPath = QDir(logDirectory).filePath(QStringLiteral("app.log"));
         const QString settingsPath = directory.filePath(QStringLiteral("settings.ini"));
+        const QString torBinaryPath = QDir(torDirectory).filePath(QStringLiteral("tor"));
+        const QString warpSecretPath = QDir(secretsDirectory).filePath(QStringLiteral("warp-account.enc"));
         const QString backupPath = directory.filePath(QStringLiteral("bundle.sqlite"));
         QVERIFY(writeText(configPath, QByteArrayLiteral("{\"version\":1}")));
         QVERIFY(writeText(logPath, QByteArrayLiteral("before backup")));
+        QVERIFY(writeText(torBinaryPath, QByteArrayLiteral("tor binary placeholder")));
+        QVERIFY(QFile::setPermissions(torBinaryPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        QVERIFY(writeText(warpSecretPath, QByteArrayLiteral("encrypted WARP credentials")));
         QVERIFY(writeText(settingsPath, QByteArrayLiteral("[ui]\ntheme=dark")));
 
         QString error;
         QVERIFY2(DatabaseBackupService::createCompanionFiles(backupPath, dataDirectory, settingsPath, &error),
                  qPrintable(error));
+        QVERIFY(!QFileInfo::exists(backupPath + QStringLiteral(".files/secrets")));
+        QVERIFY(QFileInfo(backupPath + QStringLiteral(".files/tor/tor")).isExecutable());
         QVERIFY(writeText(configPath, QByteArrayLiteral("{\"version\":2}")));
         QVERIFY(writeText(logPath, QByteArrayLiteral("changed after backup")));
         QVERIFY(writeText(settingsPath, QByteArrayLiteral("[ui]\ntheme=light")));
