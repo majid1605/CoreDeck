@@ -59,27 +59,25 @@ SNI 是 TLS 服务器名称，不是通用的 DPI 绕过开关。随意填写无
 
 ## 4. 由 CoreDeck 原生实现 WARP 与 MASQUE
 
-CoreDeck 不会把 Aether、Lantern 或 Psiphon 等独立 VPN/代理客户端作为运行时或链式代理节点来管理。唯一的数据平面执行引擎是用户选择的核心；WARP 身份注册、Endpoint 发现、连接验证、策略决策、安全持久化和生命周期管理都由 CoreDeck 自己实现。
+CoreDeck 不会把 Aether、Lantern 或 Psiphon 等独立 VPN/代理客户端作为运行时或链式代理节点。数据平面只由选定的 Core 执行；WARP identity 注册、Endpoint 发现、连接验证、线路选择、安全存储和生命周期管理均由 CoreDeck 自行实现。
 
-当前 Builder 可以通过 sing-box-lx 生成 MASQUE/WARP outbound，并且只有选择该运行时才允许生成。WARP identity 注册/配置、安全密钥生命周期和 Endpoint 发现尚未完成。仅仅成功解码 Base64 并不能证明密钥是有效 DER，也不能证明它符合核心版本的配置 Schema。
+WARP Manager 已实现设备注册、P-256 密钥生成、Endpoint 公钥验证、Endpoint 与隧道 IP 前缀获取、账户刷新、License 更新和设备删除。API 请求可以通过指定 Instance 的 SOCKS 或 Tor 转发；注册前必须明确接受 Cloudflare 服务条款。
 
-AmneziaWG 和 XHTTP 的生成同样依赖 sing-box-lx。目前这是 sing-box 运行时的全局选择，而不是每个 Instance 单独选择。实际能力必须与已安装二进制的版本和 Build Tag 对照；静态 Capability Registry 本身不能证明支持。
+**API 限制：** 当前使用消费版接口 \`api.cloudflareclient.com/v0a4471\`。该接口不是具有稳定版本契约的公开 API，Cloudflare 服务端变更可能导致注册流程失效。它不同于 Cloudflare One/Zero Trust API。
 
-实现规则：
-- 不集成 Aether/Lantern/Psiphon 进程，也不把它们的外部 SOCKS 作为 CoreDeck 链式节点。
-- CoreDeck 必须基于经过审查的协议自行实现 WARP identity 注册和安全密钥管理，并从日志、备份及普通导出中排除 Secret。
-- MASQUE H2/H3 和隧道参数必须匹配指定 sing-box-lx 版本的 Schema，并由同一个二进制验证。
-- 在身份注册功能完成前，MASQUE 配置必须使用已存在且有效的 identity 与分配的 IP 前缀。
-- 不得向官方 sing-box 或缺少所需 Build Tag 的二进制显示 Fork 专属选项。
+**密钥保护：** 账户使用 AES-256-GCM 加密。密钥存储在 Linux Secret Service（通过 \`secret-tool\`）、Windows 当前用户 DPAPI，以及 macOS 原生 Keychain（\`kSecAttrAccessibleWhenUnlockedThisDeviceOnly\`）。macOS 密钥不会通过 iCloud Keychain 同步。系统密钥存储不可用时注册会安全失败，不会回退到明文密钥文件。账户和密钥文件不会进入普通 Backup。
 
+- Profile 只保存 \`warpManaged\` 标记；生成临时 MASQUE 配置时才向 Builder 注入密钥。
+- MASQUE H2/H3 必须匹配所选 sing-box-lx Core 的精确 Schema，并由同一 Core 验证。
+- AmneziaWG 和 XHTTP 需要兼容的 sing-box-lx 版本及 Build Tag。
+- 不得将 Aether/Lantern/Psiphon 添加为 Runtime 或外部 Chain Hop。
 
+支持导入 WireGuard/AmneziaWG \`.conf\` 文件，可包含多个 Peer，并要求明确选择 Standard WireGuard、AWG 2.0 或 AWG 3.x。保存前会检查密钥、CIDR、Endpoint 和不兼容字段。文件中的 DNS 会作为警告显示，需要在 Profile 网络设置中配置。
 
-
-支持导入 WireGuard/AmneziaWG `.conf` 文件，可包含多个 Peer，并要求明确选择 Standard WireGuard、AWG 2.0 或 AWG 3.x。保存前会检查密钥、CIDR、Endpoint 和不兼容字段。文件中的 DNS 会作为警告显示，需要在 Profile 网络设置中配置。
-
-**AmneziaWG 版本：** AWG 配置必须明确选择 `2.0` 或 `3.x`。当前运行时不支持 AWG 1.x；3.x 专属字段不能用于 2.0 配置。sing-box-lx 目前是全局选择，尚不是每个 Instance 独立选择。
+**AmneziaWG 版本：** 当前 Runtime 不支持 AWG 1.x；3.x 专属字段不能用于 2.0 配置。sing-box-lx 目前是全局选择，尚不是每个 Instance 独立选择。
 
 **智能线路选择：** Auto Select 会通过该 Instance 选择的 Core 和真实 Tunnel 主动测试兼容服务器，再次测试排名前五的候选项，并根据延迟、近期成功历史和抖动评分。最近一次成功线路按 Profile 和网络 Fingerprint 保存。独立 DNS/TLS/UDP 探测、自动吞吐量测量，以及运行中隧道断开后的自动恢复仍未完成。
+
 ## 5. DPI 感知的连接选择
 
 自动模式应执行可测量的流程：
