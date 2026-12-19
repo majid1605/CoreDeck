@@ -59,6 +59,7 @@ Bare IP addresses and hostnames are interpreted as UDP DNS on port 53. Existing 
 - `addressResolver`: sing-box-only bootstrap resolver tag. Required for sing-box DNS endpoints addressed by hostname. Resolver dependencies must be valid and acyclic.
 - `domains`: per-server domain selectors. Supported prefixes: `full:`, `domain:`, `keyword:`, `regexp:`; Xray's `geosite:` is preserved but cannot be translated to sing-box without a matching rule-set.
 - Xray's DNS module `tag` and explicit per-server `tag` values are preserved for imported Xray profiles; these tags are not emitted as generic sing-box DNS fields.
+- The policy's `final` resolver is represented by reordering the Xray server list because Xray uses ordered server fallback rather than a sing-box-style final tag.
 - `insecure`: intentionally unsupported. CoreDeck does not permit disabling DNS TLS certificate verification through this portable policy.
 - `rules`: up to 128 resolver-selection rules with `domain`, `domainSuffix`, `domainKeyword`, `domainRegex`, or `ipCidr`, plus a required `server` tag.
 - `disableCache`, `independentCache`: cache controls. `independentCache` is sing-box-specific.
@@ -73,6 +74,8 @@ Bare IP addresses and hostnames are interpreted as UDP DNS on port 53. Existing 
 | Local resolver | No (rejected) | Yes |
 | Per-server proxy detour | No (rejected) | Yes |
 | `addressResolver` bootstrap | No (rejected) | Yes |
+| Explicit final resolver | First server is reordered to the front | Native `final` tag |
+| Independent DNS cache | No (rejected when enabled) | Yes |
 | Domain / suffix / keyword / regex selection | Yes, mapped to server domains | Yes, mapped to DNS route rules |
 | IP-CIDR DNS resolver selection | No (rejected) | Yes |
 | Static Xray `hosts` map | Yes | No (rejected) |
