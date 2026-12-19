@@ -1,144 +1,92 @@
 # Advanced Networking — Implementation Tasks
 
-This plan follows the CoreDeck architecture rule: CoreDeck manages supported protocol engines (Xray, sing-box/sing-box-lx and Tor where applicable). All orchestration, diagnostics, discovery, connection strategy, persistence, UI and Linux networking integration are implemented in CoreDeck itself.
+این سند جزئیات شبکه را نگه می‌دارد. اولویت کل پروژه و معیار Done در [ممیزی و Backlog اصلی](../PROJECT_AUDIT_AND_PRIORITY.md) است.
 
-CoreDeck must not embed or supervise third-party VPN/client applications as additional transports. Lantern, Psiphon, Aether and similar standalone clients are not runtime dependencies, managed services, or chain-hop providers. Reuse of protocol specifications and interoperable core capabilities is allowed; importing another application's service layer is not.
+## Architecture decision
 
-## Architecture decision — 2026-12-19
+- [x] CoreDeck فقط Coreهای اجرایی را مدیریت می‌کند: Xray، sing-box/sing-box-lx و Tor.
+- [x] Lantern، Psiphon، Aether و کلاینت‌های مستقل مشابه Runtime، سرویس تحت مدیریت یا Chain Hop نیستند.
+- [x] کشف، تست، انتخاب مسیر، ذخیره هویت، DNS، Route، TUN و Kill Switch مسئولیت خود CoreDeck است.
+- [x] قابلیت‌های Fork فقط پس از تطبیق نسخه و Build Tag باینری فعال می‌شوند.
+- [x] Listenerهای داخلی فقط روی Loopback ساخته می‌شوند مگر کاربر صریحاً خلاف آن را تنظیم کند.
 
-- [x] Use protocol cores as execution engines only; keep product behavior and service management in CoreDeck.
-- [x] Exclude Lantern Headless, Psiphon CLI, Aether and similar standalone clients from the runtime architecture.
-- [ ] Keep a clear adapter boundary for Xray, upstream sing-box, sing-box-lx and Tor; do not make a fork-specific feature appear available on an incompatible engine.
-- [ ] Implement CoreDeck-owned transport orchestration, endpoint discovery, active probing, connection scoring, fallback and last-known-good selection.
-- [ ] Implement CoreDeck-owned WARP identity provisioning only after its protocol, API terms and secure credential flow have been reviewed; use native sing-box-lx MASQUE/WireGuard capabilities for data plane execution where supported.
-- [ ] Implement CoreDeck-owned Linux TUN, DNS, route, firewall and Kill Switch management; do not delegate these responsibilities to another desktop client.
-- [ ] Keep every local proxy listener loopback-only unless the user explicitly configures otherwise.
+## Verified implementation in master — 2026-12-19
 
-## Implementation progress — 2026-12-19
+موارد زیر از روی سورس بررسی شده‌اند؛ هیچ Build یا Test اجرا نشده است.
 
-### Implemented in CoreDeck master (not yet build- or test-verified)
+### Core/runtime compatibility
 
-- Added a separate sing-box-lx release provider in Core Manager; it selects a stable architecture-matched asset, verifies the published SHA-256 digest and exact archive size, stages extraction, checks the executable version, and replaces the managed binary with rollback.
-- Added Linux x86_64, ARM64, ARMv7 and 386 asset selection; Windows x64, ARM64 and legacy 386 selection.
-- Added an explicit Core Manager switch to choose sing-box-lx as the sing-box runtime. The upstream sing-box remains the default unless the user selects the fork.
-- Added capability entries and config generation for WARP/MASQUE, XHTTP and optional REALITY `key_share`; MASQUE and XHTTP generation are blocked unless sing-box-lx is selected.
-- Added AmneziaWG endpoint-field mapping for junk, padding, header, decoy and v3 header-protection settings. Those fields are rejected when the upstream sing-box runtime is selected.
-- Added unit-test cases for release asset naming, capability discovery, MASQUE, XHTTP and AmneziaWG. Tests were written but intentionally not executed.
+- [x] sing-box-lx به نسخهٔ تأییدشدهٔ `1.14.9-lx.56` Pin شده است؛ نصب از Tag دقیق Release انجام می‌شود، نه `releases/latest`.
+- [x] Asset بر اساس OS/Architecture انتخاب و Digest منتشرشده بررسی می‌شود؛ استخراج مرحله‌ای، Version Probe و Rollback وجود دارد.
+- [x] Runtime Probe نسخه و Build Tagها را بررسی می‌کند؛ Fork ناشناخته یا Tag ناقص رد می‌شود.
+- [x] قابلیت‌های MASQUE، AmneziaWG و XHTTP در Registry عمومی sing-box قرار ندارند و برای sing-box-lx جدا هستند.
+- [x] انتخاب sing-box-lx Fail-Closed است؛ نبود باینری منتخب نباید به sing-box رسمی Fall back کند.
+- [x] اعتبارسنجی بومی کانفیگ پیش از Start با executable منتخب انجام می‌شود: Xray `run -test -config`، sing-box `check -c` و Concord test mode.
 
-### Not complete yet
+### WARP identity and MASQUE
 
-- The sing-box-lx provider currently tracks the latest stable upstream release; a reviewed version pin and explicit compatibility matrix are still needed.
-- The CoreDeck capability registry currently gates fork-specific features by the selected runtime, not by probing the installed binary's exact build tags. Native `sing-box check` must validate generated configs before launch; exact version/build-tag detection is still required.
-- WARP identity registration/key provisioning is not implemented. MASQUE profile creation currently requires the user to supply WARP private/public DER keys and assigned IP prefixes.
-- CoreDeck-native endpoint discovery, network fingerprinting, active DPI/connectivity diagnostics, transport selection, fallback and connection recovery are not implemented.
-- CoreDeck-native DNS policy, leak prevention, IPv4/IPv6 routing, Kill Switch and Global TUN transaction management are not implemented.
-- Tor remains a separately managed CoreDeck subsystem, not an ordinary removable Instance; its bridge acquisition, transport lifecycle, diagnostics and chain integration must remain implemented in CoreDeck around the Tor core.
-- No standalone third-party client (including Lantern, Psiphon or Aether) is to be integrated as a managed runtime or chain hop.
+- [x] WARP registration، refresh، license update و device removal در `WarpManager` پیاده‌سازی شده‌اند.
+- [x] کلید P-256 تولید و کلید عمومی Endpoint بررسی می‌شود؛ Endpoint و tunnel address دریافت و خانواده/طول Prefixهای IPv4/IPv6 اعتبارسنجی می‌شوند.
+- [x] درخواست‌های WARP API می‌توانند از SOCKS یک Instance یا Tor عبور کنند؛ ثبت نیازمند پذیرش صریح شرایط سرویس است.
+- [x] حساب با AES-256-GCM رمز می‌شود؛ کلید تصادفی ۲۵۶ بیتی در Linux Secret Service از طریق `secret-tool` و در Windows با DPAPI نگهداری می‌شود.
+- [x] نوشتن Secret Store پس از ذخیره دوباره خوانده و تطبیق داده می‌شود؛ نبود Secret Store باعث توقف امن می‌شود و فایل کلید خام جایگزین نمی‌شود.
+- [x] فایل حساب و کلید آن در Backup معمولی قرار نمی‌گیرند؛ شناسهٔ غیرمحرمانهٔ Keyring برای جابه‌جایی پوشهٔ Portable در همان حساب سیستم‌عامل حفظ می‌شود.
+- [x] Builder برای MASQUE پارامترهای P-256، IP، TLS SNI، URI، H2/H3، MTU، network list، idle timeout و UDP fragmentation را تولید و بررسی می‌کند.
+- [x] `keep_alive_period` برای H2 رد می‌شود؛ این پارامتر فقط در مسیر QUIC/H3 پذیرفته می‌شود.
+- [ ] **محدودیت API:** ثبت WARP مصرف‌کننده از `api.cloudflareclient.com/v0a4471` استفاده می‌کند. این API قرارداد عمومی پایدار و نسخه‌دار نیست؛ تغییر سمت Cloudflare می‌تواند Enrollment را بشکند. این API با Cloudflare One/Zero Trust متفاوت است.
+- [ ] Secret Service در Linux و DPAPI در Windows پیاده‌سازی شده‌اند؛ Keychain بومی macOS هنوز پشتیبانی نشده است.
+- [ ] اجرای واقعی MASQUE H2 و H3 با حساب ثبت‌شده، شبکه‌های محدود و IPv4/IPv6 باید روی سیستم هدف تأیید شود.
 
-### Research references
+### XHTTP, REALITY and AmneziaWG
 
-- [sing-box-lx stable release](https://github.com/Leadaxe/sing-box-lx/releases/latest)
-- [sing-box-lx feature and configuration reference](https://github.com/Leadaxe/sing-box-lx)
-- [IRBlock — USENIX Security 2025 measurement of Iran's filtering](https://www.usenix.org/conference/usenixsecurity25/presentation/tai)
-- [Tor Project guidance for censored regions, including Iran and China](https://support.torproject.org/tor-browser/circumvention/connecting-from-censored-regions/)
+- [x] XHTTP mode و transport options در Builder و Server Editor اضافه شده‌اند و برای sing-box-lx به Build Tag `with_xhttp` وابسته‌اند.
+- [x] REALITY hybrid `key_share` فقط برای sing-box-lx تأییدشده و دارای Tag لازم قابل تولید است.
+- [x] AmneziaWG پارامترهای J/S/H/I، masquerade و header protection را تولید می‌کند.
+- [x] AWG generation باید صریحاً `2.0` یا `3.x` باشد؛ AWG 1.x در این Runtime پشتیبانی نمی‌شود. پارامترهای مختص 3.x در پروفایل 2.0 رد می‌شوند.
+- [x] تست‌های Builder برای MASQUE H2/H3، XHTTP، REALITY و AWG generation نوشته شده‌اند.
+- [ ] Import مستقیم فایل‌های AmneziaWG `.conf` و نگاشت نسخه‌دار همهٔ فیلدهای vendor هنوز کامل نیست.
+- [ ] هر ترکیب XHTTP/REALITY/AWG باید با سرور واقعی و همان نسخهٔ Core آزمایش شود؛ تست Builder به‌تنهایی سازگاری سرور را اثبات نمی‌کند.
 
-## Research baseline
+### Connection intelligence
 
-- [x] Review CoreDeck's current adapters, builders, share-link parser, capability registry, roadmap and dependency/license policy.
-- [x] Review sing-box-lx feature and configuration surface.
-- [x] Review sing-box-lx stable and prerelease schema differences for MASQUE.
-- [x] Review AmneziaWG 1.x/2.0/3.x differences and build-tag requirements.
-- [x] Review Hysteria 2 obfuscation and UDP limitations.
-- [x] Distinguish MASQUE CONNECT-UDP (RFC 9298) from CONNECT-IP (RFC 9484).
-- [x] Review Cloudflare WARP behavior and privacy limitations.
-- [x] Review censorship measurement research for Iran, Russia and China.
-- [x] Publish guides in Persian, English, Russian and Simplified Chinese.
+- [x] Auto Select دیگر صرفاً از آخرین نتیجهٔ ذخیره‌شده انتخاب نمی‌کند؛ سرورهای سازگار را با Core انتخاب‌شده و مسیر واقعی Tunnel آزمایش می‌کند.
+- [x] Probeها با هم‌زمانی محدود اجرا می‌شوند؛ سقف پیش‌فرض ۵۰ Candidate، سقف قابل تنظیم ۱۰۰ و concurrency پیش‌فرض ۲ است.
+- [x] پنج Candidate برتر یک بار دیگر برای سنجش پایداری بررسی می‌شوند؛ تاریخچهٔ موفقیت/شکست و jitter در امتیازدهی لحاظ می‌شود.
+- [x] کاربر می‌تواند انتخاب خودکار را لغو کند؛ لغو، Probeهای در حال اجرا را تا پایان/Timeout منتظر می‌گذارد و Probe جدیدی زمان‌بندی نمی‌کند.
+- [x] Network fingerprint از نام Interface و آدرس‌های فعال Hash می‌شود؛ آدرس خام ذخیره نمی‌شود. تغییر شبکه هنگام Probe باعث عدم اعمال نتیجه می‌شود.
+- [x] Last-known-good به تفکیک Profile و Network fingerprint ذخیره و در Probe بعدی در ابتدای صف قرار می‌گیرد.
+- [ ] Probe مستقل DNS، TCP، TLS و QUIC/UDP با طبقه‌بندی خطاها هنوز کامل نیست.
+- [ ] Throughput فعال، packet loss واقعی، fallback خودکار پس از قطع اتصال و reconnect policy هنوز کامل نیست؛ Auto Select فعلی دستی و کاربرمحور است.
+- [ ] Network fingerprint بر پایهٔ Interface/IP است و ممکن است با تغییر DHCP یا IPv6 privacy address عوض شود؛ تطبیق پایدار SSID/Gateway برای همهٔ OSها هنوز وجود ندارد.
 
-## Phase 0 — Core and version policy
+### Tor and chains
 
-- [ ] Define a supported sing-box-lx stable release pin for each supported OS/architecture.
-- [ ] Verify release assets and SHA-256 files; never install an unverified binary.
-- [ ] Keep upstream sing-box and sing-box-lx as distinct providers; do not silently replace upstream sing-box.
-- [ ] Record core version, build tags, architecture, checksum and source in installed-core metadata.
-- [ ] Probe exact engine version, build tags and native schema support before enabling protocol controls.
-- [ ] Preserve license notices and source obligations for every distributed core.
+- [x] Tor یک سرویس مستقل CoreDeck است، نه Instance عادی قابل حذف.
+- [x] Bridge/Transport scanner، Smart Connect، Control Port، Bootstrap status، New Identity و SOCKS/HTTP endpoint در سورس وجود دارند.
+- [x] Tor به‌عنوان dependency یک Instance و Chain قابل استفاده است؛ Start order و Stop order از Dependency Graph استخراج می‌شوند.
+- [x] در صورت نامعتبر بودن Dependency Graph، Stop All به حالت توقف امن همهٔ Processها می‌رود؛ در Crash/Exit بالادست، اگر Graph قابل حل نباشد سایر Processهای مدیریت‌شده نیز متوقف می‌شوند تا Route معیوب باقی نماند.
+- [x] Auto Select برای Chain، کل زنجیره را با HTTP Data Plane probe می‌کند؛ وابستگی‌های Instance/Tor باید Running و آماده باشند.
+- [ ] Bootstrap، هر Pluggable Transport نصب‌شده، Exit IP، New Identity و Chain باید روی شبکهٔ واقعی کاربر تأیید شوند؛ این کار از راه دور بدون شبکهٔ هدف قابل اثبات نیست.
+- [ ] گزارش مستقل نتیجهٔ هر Hop در برابر نتیجهٔ کل Chain هنوز نیازمند تکمیل/بازبینی UI است.
 
-## Phase 1 — Capability discovery and protocol models
+## Remaining implementation order
 
-- [ ] Extend the capability registry with build-tag-aware MASQUE, AmneziaWG, XHTTP and REALITY key-share capabilities.
-- [ ] Detect exact engine version and native schema/checker support before showing protocol controls.
-- [ ] Add first-class WARP/MASQUE profile data with secret-aware persistence.
-- [ ] Add AmneziaWG configuration model and import support for supported .conf formats.
-- [ ] Add MASQUE URI import/export only after the selected schema is pinned.
-- [ ] Preserve unknown JSON fields during import/edit/export.
-- [ ] Add version-aware Hysteria2 Salamander/Gecko capability handling; never infer Gecko support from generic Hysteria2 support.
-- [ ] Add VLESS/REALITY validation for UUID, SNI, public key, short ID, fingerprint, flow, transport and hybrid key-share mode.
-- [ ] Add explicit unsupported-version/build-tag diagnostics.
+1. [ ] تکمیل P1-06: DNS/TLS/UDP probes، throughput/loss، fallback و recovery.
+2. [ ] تکمیل P1-05: AmneziaWG `.conf` importer و ماتریس دقیق فیلدهای 2.0/3.x.
+3. [ ] تکمیل P1-07/P1-08: گزارش per-hop و پذیرش واقعی Tor/Chain.
+4. [ ] تکمیل P2: DNS policy، leak diagnostics، Kill Switch و Linux Global TUN.
+5. [ ] تکمیل تست‌های integration در محیط واقعی؛ تست‌ها نوشته شده‌اند اما اجرا نشده‌اند.
 
-## Phase 2 — CoreDeck-native WARP and MASQUE
+## Research references
 
-- [ ] Implement WARP identity provisioning in CoreDeck only after reviewing the registration protocol, service terms and secure credential lifecycle.
-- [ ] Persist WARP identity with restrictive filesystem permissions; never expose private keys in UI/logs/export.
-- [ ] Add WARP profile settings for supported transport, H2/H3, IP family, endpoint override, reconnect and MTU/keepalive.
-- [ ] Implement native sing-box-lx MASQUE outbound and its version-specific config schema.
-- [ ] Add real data-plane verification through the selected CoreDeck Instance and exit-IP lookup.
-- [ ] Expose eligible CoreDeck-managed local proxy endpoints as selectable chain hops.
-- [ ] Do not assume arbitrary SNI or a generic detour makes WARP reachable.
+- [sing-box-lx pinned release](https://github.com/Leadaxe/sing-box-lx/releases/tag/v1.14.9-lx.56)
+- [sing-box-lx configuration reference](https://github.com/Leadaxe/sing-box-lx/blob/lx/docs-lx/lx-config.md)
+- [IRBlock — USENIX Security 2025](https://www.usenix.org/conference/usenixsecurity25/presentation/tai)
+- [Tor Project guidance for censored regions](https://support.torproject.org/tor-browser/circumvention/connecting-from-censored-regions/)
 
-## Phase 3 — CoreDeck-native anti-DPI and connection strategy
+## Verification policy
 
-- [ ] Add AWG 1.x/2.0/3.x settings only where the selected engine implements the matching version.
-- [ ] Validate interdependent parameters and reject invalid ranges before launch.
-- [ ] Ensure AWG never silently falls back to plain WireGuard.
-- [ ] Add current Xray REALITY hybrid-key-share compatibility when supported by the selected core.
-- [ ] Keep TCP TLS fragmentation separate from QUIC and UDP obfuscation.
-- [ ] Implement bounded endpoint discovery and active probes for DNS, TCP, TLS, QUIC/UDP and actual tunnel handshakes.
-- [ ] Add HTTP data-plane verification, latency, throughput, loss and stability measurements.
-- [ ] Build a transparent connection-scoring and fallback strategy with user-visible reasons.
-- [ ] Persist per-network last-known-good state and revalidate after network changes.
-- [ ] Clearly distinguish TCP connect, TLS handshake, tunnel verification and speed-test results.
-- [ ] Do not claim a transport can bypass a network until the real data plane is verified.
-
-## Phase 4 — DNS routing and leak protection
-
-- [ ] Introduce typed DNS policies with per-rule resolver, transport, detour and bootstrap behavior.
-- [ ] Prevent DNS bootstrap loops and resolver leakage outside the selected tunnel.
-- [ ] Add IPv4 and IPv6 route-policy handling.
-- [ ] Add DNS, IPv4 and IPv6 leak diagnostics.
-- [ ] Implement firewall/route state transactions with rollback on startup failure or crash.
-- [ ] Add normal and strict Kill Switch modes with explicit fail-open/fail-closed behavior.
-- [ ] Verify route cleanup after forced termination and application restart.
-
-## Phase 5 — Proxy and Global TUN
-
-- [ ] Keep Proxy mode separate from Global TUN in domain state and UI.
-- [ ] Implement a dedicated Linux TUN/network service with explicit privilege handling.
-- [ ] Enforce a single Global TUN owner across all CoreDeck Instances.
-- [ ] Implement route, policy-routing, DNS and nftables setup/restore as one transaction.
-- [ ] Ensure other Instances remain usable in Proxy mode and chain hops.
-- [ ] Add startup, reconnect, crash, shutdown and rollback integration tests.
-- [ ] Do not mark Global mode active until the interface, routes, DNS and data plane are verified.
-
-## Phase 6 — Documentation and verification
-
-- [x] Document protocol distinctions and known limitations.
-- [ ] Add screenshots and step-by-step UI instructions after the UI is implemented.
-- [ ] Add import/export round-trip tests for each supported format.
-- [ ] Add config validation tests against supported core versions.
-- [ ] Add tests for secret redaction, file permissions and loopback-only listeners.
-- [ ] Add integration tests for WARP, MASQUE H2/H3, AWG, DNS and Global TUN.
-- [ ] Update the guides with actual UI field names and tested compatibility matrix.
-- [ ] Do not execute tests or builds unless explicitly requested by the maintainer; never report tests as passed without captured output.
-
-## Implementation order
-
-1. Audit and harden the already-added sing-box-lx provider and native config validation.
-2. Complete exact core version/build-tag capability detection.
-3. Implement CoreDeck-native WARP identity provisioning and MASQUE profile lifecycle.
-4. Implement CoreDeck-native endpoint discovery, diagnostics, scoring and fallback.
-5. Complete AmneziaWG and REALITY version compatibility.
-6. Implement DNS policy, leak protection, Kill Switch and Global TUN.
-
-## Acceptance rule
-
-A feature is complete only when its UI, CoreDeck-owned backend operation, persistence, native core validation, error handling, documentation and tests all exist. A visual control or generated config that has not passed the selected core's native checker is not a completed feature. Standalone third-party client applications are not accepted as substitutes for CoreDeck implementation.
+- Tests may be written or updated, but must not be executed without explicit maintainer approval.
+- No build or CI was run for this implementation batch.
+- A feature is not runtime-verified until the selected Core's native checker and the real data plane have both been validated on the target network.
+- No standalone VPN/proxy client application may be added as a managed runtime or Chain Hop.
