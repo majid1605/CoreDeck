@@ -30,7 +30,7 @@ private slots:
             "strategy":"ipv6_only",
             "final":"secure",
             "disableCache":true,
-            "independentCache":true,
+            "independentCache":false,
             "servers":[
                 {"tag":"plain","address":"udp://1.1.1.1:53","detour":"direct"},
                 {"tag":"secure","address":"https://1.1.1.1/dns-query","detour":"direct","domains":["full:example.com"]}
@@ -45,7 +45,7 @@ private slots:
         QCOMPARE(result.singBox.value(QStringLiteral("strategy")).toString(), QStringLiteral("ipv6_only"));
         QCOMPARE(result.singBox.value(QStringLiteral("final")).toString(), QStringLiteral("secure"));
         QVERIFY(result.singBox.value(QStringLiteral("disable_cache")).toBool());
-        QVERIFY(result.singBox.value(QStringLiteral("independent_cache")).toBool());
+        QVERIFY(!result.singBox.value(QStringLiteral("independent_cache")).toBool());
         const QJsonArray servers = result.singBox.value(QStringLiteral("servers")).toArray();
         QCOMPARE(servers.size(), 2);
         QCOMPARE(servers.at(1).toObject().value(QStringLiteral("type")).toString(), QStringLiteral("https"));
@@ -170,7 +170,7 @@ private slots:
     void requiresBootstrapResolverForHostnameEndpointsAndDetectsCycles()
     {
         auto result = DnsPolicy::build(QStringLiteral(
-            R"({"servers":[{"tag":"bootstrap","address":"udp://1.1.1.1:53"},{"tag":"secure","address":"https://1.1.1.1/dns-query","addressResolver":"bootstrap"}],"final":"secure"})"));
+            R"({"servers":[{"tag":"bootstrap","address":"udp://1.1.1.1:53"},{"tag":"secure","address":"https://dns.google/dns-query","addressResolver":"bootstrap"}],"final":"secure"})"));
         QVERIFY2(result.ok, qPrintable(result.error));
         QVERIFY(result.xrayError.contains(QStringLiteral("addressResolver")));
         QVERIFY(result.singBoxError.isEmpty());
