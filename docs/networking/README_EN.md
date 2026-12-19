@@ -78,6 +78,10 @@ The builder emits a MASQUE/WARP outbound through sing-box-lx and gates it on the
 - Generate MASQUE H2/H3 and tunnel settings against the exact supported sing-box-lx schema and validate with that same executable.
 - AmneziaWG and XHTTP also require a compatible sing-box-lx version and build tags.
 - Do not supervise Aether/Lantern/Psiphon or expose their external SOCKS listeners as CoreDeck hops.
+
+**AmneziaWG generations:** AWG settings must explicitly select generation `2.0` or `3.x`. AWG 1.x is not supported by the current runtime, and 3.x-only fields are rejected in a 2.0 profile. sing-box-lx selection is global; per-Instance runtime selection is not yet modeled.
+
+**Connection selection:** Auto Select actively probes compatible servers through the selected Instance Core and a real tunnel, re-tests the five strongest candidates, and scores latency, recent success history and jitter. Last-known-good is stored per Profile and network fingerprint. Independent DNS/TLS/UDP probes, automatic throughput measurement and automatic recovery after a running tunnel fails are still outstanding.
 ## 5. DPI-aware connection intelligence
 
 The automatic mode should be a bounded decision process, not a magic country preset:
