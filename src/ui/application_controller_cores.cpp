@@ -321,8 +321,6 @@ void ApplicationController::clearCustomCorePathFromUi(int coreType) {
 }
 
 
-} // namespace coredeck
-
 void ApplicationController::setSingBoxLxEnabledFromUi(bool enabled) {
     if (enabled && !isCoreInstalled(4)) {
         emit operationCompleted(false, QStringLiteral("Install and verify sing-box-lx before selecting it as the runtime."));
@@ -336,3 +334,5 @@ void ApplicationController::setSingBoxLxEnabledFromUi(bool enabled) {
     emitUiDataChanged();
 }
 
+
+} // namespace coredeck
