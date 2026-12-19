@@ -111,6 +111,57 @@ private slots:
     }
 
     void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);}
+    void serverSummaryKeepsPerModeTestTimestampAndStatusTogether() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString databasePath = directory.filePath(QStringLiteral("test-results.sqlite"));
+        ProfileRepository repository(databasePath);
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        Profile profile; profile.name = QStringLiteral("Connection tests");
+        QVERIFY(repository.saveProfile(profile));
+        Server server; server.profileId = profile.id; server.name = QStringLiteral("Test endpoint");
+        server.protocol = QStringLiteral("vless"); server.address = QStringLiteral("edge.example.net"); server.port = 443;
+        QVERIFY(repository.saveServer(server));
+
+        const QString connectionName = QStringLiteral("test-results-writer");
+        QSqlDatabase writer = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+        writer.setDatabaseName(databasePath);
+        QVERIFY(writer.open());
+        QSqlQuery insert(writer);
+        insert.prepare(QStringLiteral("INSERT INTO server_test_results(server_id,mode,status,result,metric,tested_at_utc) VALUES(:id,:mode,:status,:result,:metric,:tested)"));
+        const auto add = [&](const QString& mode, const QString& status, const QString& result,
+                             double metric, const QString& testedAt) {
+            insert.bindValue(QStringLiteral(":id"), server.id.toString(QUuid::WithoutBraces));
+            insert.bindValue(QStringLiteral(":mode"), mode);
+            insert.bindValue(QStringLiteral(":status"), status);
+            insert.bindValue(QStringLiteral(":result"), result);
+            insert.bindValue(QStringLiteral(":metric"), metric);
+            insert.bindValue(QStringLiteral(":tested"), testedAt);
+            return insert.exec();
+        };
+        QVERIFY(add(QStringLiteral("tcp"), QStringLiteral("success"), QStringLiteral("TCP 18 ms"),
+                    18.0, QStringLiteral("2026-12-19T14:59:00.000Z")));
+        QVERIFY(add(QStringLiteral("real"), QStringLiteral("success"), QStringLiteral("Tunnel 42 ms"),
+                    42.0, QStringLiteral("2026-12-19T14:58:00.000Z")));
+        QVERIFY(add(QStringLiteral("speed"), QStringLiteral("success"), QStringLiteral("Download 32 Mbps"),
+                    32.0, QStringLiteral("2026-12-19T14:57:00.000Z")));
+        writer.close();
+        writer = QSqlDatabase();
+        QSqlDatabase::removeDatabase(connectionName);
+
+        const QList<Server> servers = repository.servers(profile.id);
+        QCOMPARE(servers.size(), 1);
+        const Server summary = servers.first();
+        QCOMPARE(summary.tcpTestStatus, QStringLiteral("success"));
+        QCOMPARE(summary.realTestStatus, QStringLiteral("success"));
+        QCOMPARE(summary.speedTestStatus, QStringLiteral("success"));
+        QCOMPARE(summary.realLatencyMs, qint64(42));
+        QCOMPARE(summary.downloadSpeedMbps, 32.0);
+        QCOMPARE(summary.tcpTestedAtUtc, QStringLiteral("2026-12-19T14:59:00.000Z"));
+        QCOMPARE(summary.realTestedAtUtc, QStringLiteral("2026-12-19T14:58:00.000Z"));
+        QCOMPARE(summary.speedTestedAtUtc, QStringLiteral("2026-12-19T14:57:00.000Z"));
+    }
+
     void persistsProfileDnsAndRoutingJson(){
         QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("profile-dns-routing.sqlite")));
         QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
