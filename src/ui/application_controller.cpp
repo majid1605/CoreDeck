@@ -1218,7 +1218,8 @@ QVariantList ApplicationController::serverTestHistoryFromUi(const QString& serve
     return rows;
 }
 
-void ApplicationController::runServerProbe(const QString& profileId, const QString& serverId, bool speedTest, std::function<void()> completion) {
+void ApplicationController::runServerProbe(const QString& profileId, const QString& serverId, bool speedTest, std::function<void()> completion, CoreType preferredCore) {
+    const bool quiet = static_cast<bool>(completion);
     const QSettings prefs;
     const QString configuredUrl = prefs.value(speedTest ? QStringLiteral("deck/speedTestUrl")
                                                         : QStringLiteral("deck/realTestUrl"),
@@ -1227,7 +1228,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
     const QUrl configuredTarget(configuredUrl);
     if (!configuredTarget.isValid() || configuredTarget.host().isEmpty()
         || (configuredTarget.scheme() != QStringLiteral("http") && configuredTarget.scheme() != QStringLiteral("https"))) {
-        emit operationCompleted(false, QStringLiteral("Configured test URL must be a valid HTTP or HTTPS URL."));
+        if (!quiet) emit operationCompleted(false, QStringLiteral("Configured test URL must be a valid HTTP or HTTPS URL."));
         if (completion) completion();
         return;
     }
@@ -1280,11 +1281,17 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
     };
     const bool requiresSingBox = std::any_of(chain.cbegin(), chain.cend(),
         [&](const Server& hop) { return !xraySupports(hop.protocol); });
+    if (preferredCore == CoreType::Xray && requiresSingBox) {
+        if (!quiet) emit operationCompleted(false, QStringLiteral("This server or Chain contains a protocol unsupported by the selected Xray Instance."));
+        if (completion) completion();
+        return;
+    }
     Instance testInstance;
     testInstance.id = QUuid::createUuid();
     testInstance.name = QStringLiteral("Server test · %1").arg(server.name);
     testInstance.profileId = profileUuid;
-    testInstance.coreType = requiresSingBox ? CoreType::SingBox : CoreType::Xray;
+    testInstance.coreType = (preferredCore == CoreType::Xray || preferredCore == CoreType::SingBox)
+        ? preferredCore : (requiresSingBox ? CoreType::SingBox : CoreType::Xray);
     PortAllocator allocator;
     const auto testPorts = allocator.findAvailable(allManagedInstances());
     if (!testPorts.has_value()) {
@@ -1386,7 +1393,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
     network->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), testInstance.socksPort));
     const auto cleanupState = QSharedPointer<bool>::create(false);
     const auto requestState = QSharedPointer<bool>::create(false);
-    const auto saveResult = [this, server, speedTest](bool success, const QString& result, qint64 elapsedMs, qint64 bytes) {
+    const auto saveResult = [this, server, speedTest, quiet](bool success, const QString& result, qint64 elapsedMs, qint64 bytes) {
         QString storedResult = result;
         double metric = success ? static_cast<double>(elapsedMs) : -1.0;
         QString mode = QStringLiteral("real");
@@ -1400,7 +1407,7 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
         }
         profileRepository_->saveServerTestResult(server.id, mode, success, storedResult, metric);
         emitUiDataChanged();
-        emit operationCompleted(success, storedResult);
+        if (!quiet) emit operationCompleted(success, storedResult);
     };
     const auto finalize = [this, testInstance, tempDir, network, completion]() {
         coreProcessManager_->remove(testInstance.id);
