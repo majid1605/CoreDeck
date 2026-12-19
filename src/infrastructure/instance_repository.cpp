@@ -1,4 +1,5 @@
 #include "infrastructure/instance_repository.h"
+#include "domain/dns_policy.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSqlError>
@@ -78,6 +79,19 @@ bool InstanceRepository::save(const Instance& x){
         return false;
     }
     if(!database_.isOpen()||!x.hasValidIdentity()||x.socksPort==0||x.httpPort==0||x.socksPort==x.httpPort||x.socksPort>45535||static_cast<quint32>(x.socksPort)+20000==x.httpPort){lastError_=QStringLiteral("Invalid Instance identity or ports.");return false;}
+    const DnsPolicyResult dnsPolicy = DnsPolicy::build(x.dnsJson);
+    if (!dnsPolicy.ok) {
+        lastError_ = QStringLiteral("Invalid Instance DNS policy: %1").arg(dnsPolicy.error);
+        return false;
+    }
+    if (x.coreType == CoreType::Xray && !dnsPolicy.xrayError.isEmpty()) {
+        lastError_ = QStringLiteral("DNS policy is not supported by Xray: %1").arg(dnsPolicy.xrayError);
+        return false;
+    }
+    if (x.coreType == CoreType::SingBox && !dnsPolicy.singBoxError.isEmpty()) {
+        lastError_ = QStringLiteral("DNS policy is not supported by sing-box: %1").arg(dnsPolicy.singBoxError);
+        return false;
+    }
     // When the Profile/Server tables are present (the normal application database),
     // validate references here as well as enforcing the unique Profile index in SQLite.
     // Standalone legacy InstanceRepository databases remain readable for migration tools.
