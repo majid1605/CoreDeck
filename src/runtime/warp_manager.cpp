@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileDevice>
+#include <QFileInfo>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -72,7 +73,8 @@ bool validateP256PublicKey(const QByteArray& der)
 WarpManager::WarpManager(QObject* parent) : QObject(parent)
 {
     loadAccount(&lastError_);
-    network_.setRedirectPolicy(QNetworkRequest::ManualRedirectPolicy);
+    // Redirects are disabled per request so a bearer token cannot be forwarded
+    // to an unexpected redirect target.
 }
 
 QVariantMap WarpManager::status() const
@@ -123,12 +125,7 @@ void WarpManager::setProxyPort(quint16 port)
         network_.setProxy(QNetworkProxy::NoProxy);
         return;
     }
-    QNetworkProxy proxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), port);
-    proxy.setCapabilities(QNetworkProxy::HostNameLookupCapability |
-                          QNetworkProxy::TunnelingCapability |
-                          QNetworkProxy::ListeningCapability |
-                          QNetworkProxy::UdpTunnelingCapability);
-    network_.setProxy(proxy);
+    network_.setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), port));
 }
 
 void WarpManager::sendRequest(const QByteArray& method, const QString& path, const QJsonObject& body,
@@ -137,6 +134,7 @@ void WarpManager::sendRequest(const QByteArray& method, const QString& path, con
     QNetworkRequest request(QUrl(QString::fromLatin1(kApiBase) + QLatin1Char('/') + path));
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json; charset=UTF-8"));
     request.setRawHeader("Accept", "application/json");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setRawHeader("User-Agent", kUserAgent);
     request.setRawHeader("CF-Client-Version", kClientVersion);
     if (!token.isEmpty())
@@ -263,7 +261,13 @@ bool WarpManager::buildAccount(const QJsonObject& response, const QString& token
     const QString endpointV6 = endpointHost(jsonString(endpoint, QStringLiteral("v6")));
     const QString addressV4 = jsonString(addresses, QStringLiteral("v4"));
     const QString addressV6 = jsonString(addresses, QStringLiteral("v6"));
-    if ((endpointV4.isEmpty() && endpointV6.isEmpty()) || (addressV4.isEmpty() && addressV6.isEmpty())) {
+    QHostAddress endpointAddress;
+    const bool validEndpointV4 = !endpointV4.isEmpty() && endpointAddress.setAddress(endpointV4) &&
+        endpointAddress.protocol() == QAbstractSocket::IPv4Protocol;
+    endpointAddress.clear();
+    const bool validEndpointV6 = !endpointV6.isEmpty() && endpointAddress.setAddress(endpointV6) &&
+        endpointAddress.protocol() == QAbstractSocket::IPv6Protocol;
+    if ((!validEndpointV4 && !validEndpointV6) || (addressV4.isEmpty() && addressV6.isEmpty())) {
         if (error) *error = QStringLiteral("Cloudflare did not assign a MASQUE endpoint and tunnel address.");
         return false;
     }
@@ -533,14 +537,15 @@ bool WarpManager::saveAccount(QString* error)
 
 bool WarpManager::removeLocalAccount(QString* error)
 {
-    bool ok = true;
-    for (const QString& path : {accountFilePath(), keyFilePath()}) {
-        if (QFileInfo::exists(path) && !QFile::remove(path)) {
-            ok = false;
-            if (error) *error = QStringLiteral("Cannot remove %1").arg(path);
-        }
+    if (QFileInfo::exists(accountFilePath()) && !QFile::remove(accountFilePath())) {
+        if (error) *error = QStringLiteral("Cannot remove the encrypted WARP account file.");
+        return false;
     }
-    return ok;
+    if (QFileInfo::exists(keyFilePath()) && !QFile::remove(keyFilePath())) {
+        if (error) *error = QStringLiteral("The WARP account was removed, but its local encryption key could not be removed.");
+        return false;
+    }
+    return true;
 }
 
 QString WarpManager::decryptAccount(QString* error) const
