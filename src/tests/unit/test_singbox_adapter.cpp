@@ -111,9 +111,9 @@ private slots:
     void parsesPinnedLxVersionAndBuildTags()
     {
         const QString output = QStringLiteral(
-            "sing-box version 1.14.9-lx.56\\n\\n"
-            "Environment: go1.26.0 linux/amd64\\n"
-            "Tags: with_gvisor,with_quic,with_wireguard,with_utls,with_xhttp,with_awg,with_trusttunnel,with_clash_api\\n");
+            "sing-box version 1.14.9-lx.56\n\n"
+            "Environment: go1.26.0 linux/amd64\n"
+            "Tags: with_gvisor,with_quic,with_wireguard,with_utls,with_xhttp,with_awg,with_trusttunnel,with_clash_api\n");
         const auto info = SingBoxRuntimeInfo::fromVersionOutput(output);
         QVERIFY2(info.valid, qPrintable(info.error));
         QVERIFY(info.singBoxLx);
@@ -126,11 +126,11 @@ private slots:
     void rejectsLxVersionWithMissingRequiredBuildTags()
     {
         const QString output = QStringLiteral(
-            "sing-box version 1.14.9-lx.56\\n"
-            "Tags: with_quic,with_wireguard,with_utls\\n");
+            "sing-box version 1.14.9-lx.56\n"
+            "Tags: with_quic,with_wireguard,with_utls\n");
         const auto info = SingBoxRuntimeInfo::fromVersionOutput(output);
         QVERIFY(!info.valid);
-        QVERIFY(info.singBoxLx == false);
+        QVERIFY(!info.singBoxLx);
         QVERIFY(info.error.contains(QStringLiteral("with_awg")));
         QVERIFY(info.error.contains(QStringLiteral("with_xhttp")));
     }
@@ -138,8 +138,8 @@ private slots:
     void recognizesUpstreamWithoutForkCapabilities()
     {
         const QString output = QStringLiteral(
-            "sing-box version 1.14.9\\n"
-            "Tags: with_quic,with_wireguard,with_utls\\n");
+            "sing-box version 1.14.9\n"
+            "Tags: with_quic,with_wireguard,with_utls\n");
         const auto info = SingBoxRuntimeInfo::fromVersionOutput(output);
         QVERIFY(info.valid);
         QVERIFY(!info.singBoxLx);
