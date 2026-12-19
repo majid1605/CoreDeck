@@ -816,16 +816,17 @@ void ApplicationController::stopAllInstances() {
     }
     const InstanceStopOrderResult order = resolveInstanceStopOrder(instances, dependencies);
     dependencyWarnings.append(order.errors);
+    if (!dependencyWarnings.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Stop All was cancelled because the dependency graph could not be verified. Fix these errors first: %1")
+            .arg(dependencyWarnings.join(QStringLiteral("; "))));
+        return;
+    }
     for (const QUuid& instanceId : order.stopOrder) {
         const Instance* regInstance = instanceRegistry_->find(instanceId);
         if (regInstance && instanceActions::canStop(regInstance->state))
             stopInstanceCore(instanceId, false);
     }
-    const QString message = dependencyWarnings.isEmpty()
-        ? QStringLiteral("Stopping all Instances in dependent-first order.")
-        : QStringLiteral("Stopping all Instances in best-effort reverse order; dependency errors: %1")
-            .arg(dependencyWarnings.join(QStringLiteral("; ")));
-    emit operationCompleted(true, message);
+    emit operationCompleted(true, QStringLiteral("Stopping all Instances and Tor in dependent-first order."));
 }
 
 
