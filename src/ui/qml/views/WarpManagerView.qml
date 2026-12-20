@@ -48,7 +48,7 @@ ColumnLayout {
     }
     Label {
         Layout.fillWidth: true
-        text: qsTr("CoreDeck manages WARP enrollment, identity, endpoint data and lifecycle. Traffic is carried by the selected sing-box-lx Core; no separate VPN client is installed.")
+        text: qsTr("CoreDeck keeps WARP identity separate from proxy Instances. A dedicated sing-box-lx process exposes local SOCKS5 and HTTP ports; use it directly or as the first hop in a WARP → exit-server Chain. No separate VPN client is installed.")
         color: Theme.textMuted
         wrapMode: Text.WordWrap
     }
