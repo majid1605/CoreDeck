@@ -9,7 +9,7 @@ ColumnLayout {
     visible: App.activeView === "dashboard"
     spacing: 12
 
-    readonly property var all: [App.dashboardTorData].concat(App.instancesData)
+    readonly property var all: [App.dashboardTorData].concat(App.warpServiceData.enabled ? [App.dashboardWarpData] : []).concat(App.instancesData)
     readonly property var filteredCards: {
         const query = String(App.globalSearchText || "").trim().toLowerCase()
         if (!query) return all
@@ -39,10 +39,11 @@ ColumnLayout {
         const saved = item.dashboardColor || ""
         const palette = ["#8B5CF6", "#26B9E8", "#20C997", "#269EE8", "#F5A623", "#A855F7", "#06B6D4", "#22C55E"]
         if (saved.length) return Qt.color(saved)
-        return Qt.color(String(item.core).toLowerCase() === "tor" ? "#8B5CF6" : palette[index % palette.length])
+        return Qt.color(String(item.core).toLowerCase() === "tor" ? "#8B5CF6" : (String(item.core).toLowerCase() === "warp" ? "#7C3AED" : palette[index % palette.length]))
     }
     function cardIcon(item, index) {
         if (String(item.core).toLowerCase() === "tor") return "◉"
+        if (String(item.core).toLowerCase() === "warp") return "☁"
         const icons = ["➤", "⬡", "◎", "▣", "ϟ", "☁", "⌁", "◇"]
         return icons[(index - 1 + icons.length) % icons.length]
     }
@@ -52,11 +53,17 @@ ColumnLayout {
             if (!item.running) return qsTr("Stopped")
             return item.torBootstrapped ? qsTr("Connected · Always On") : qsTr("Connecting · ") + item.torBootstrapPercent + "%"
         }
+        if (String(item.core).toLowerCase() === "warp") {
+            if (!item.enabled) return qsTr("Not registered")
+            return item.running ? qsTr("Connected · WARP MASQUE") : qsTr("Stopped")
+        }
         return item.running ? qsTr("Connected") : qsTr("Disconnected")
     }
     function cardAddress(item) {
         if (String(item.core).toLowerCase() === "tor")
             return item.enabled ? "127.0.0.1:" + item.socksPort : qsTr("Configure Tor service")
+        if (String(item.core).toLowerCase() === "warp")
+            return "SOCKS5 127.0.0.1:" + item.socksPort + (item.exitIp ? " · " + item.exitIp : "")
         const profile = App.profilesData[item.profileId]
         const server = profile ? profile.servers.find(s => s.id === item.activeServerId) : null
         return server ? (server.host || server.addr || "127.0.0.1") + ":" + server.port : "127.0.0.1:" + item.socksPort
@@ -144,6 +151,7 @@ ColumnLayout {
                 required property var modelData
                 required property int index
                 readonly property bool tor: String(modelData.core).toLowerCase() === "tor"
+                readonly property bool warp: String(modelData.core).toLowerCase() === "warp"
                 readonly property color accent: view.cardColor(modelData, index)
                 Layout.fillWidth: true
                 Layout.preferredWidth: view.cardWidth
@@ -151,7 +159,7 @@ ColumnLayout {
                 Layout.maximumWidth: 342
                 Layout.preferredHeight: 126
                 radius: 13
-                color: Qt.tint(Theme.bgSurface, Qt.rgba(accent.r, accent.g, accent.b, tor ? 0.30 : 0.10))
+                color: Qt.tint(Theme.bgSurface, Qt.rgba(accent.r, accent.g, accent.b, (tor || warp) ? 0.30 : 0.10))
                 border.width: 1
                 border.color: Qt.tint(Theme.border, Qt.rgba(accent.r, accent.g, accent.b, 0.35))
                 clip: true
@@ -178,7 +186,7 @@ ColumnLayout {
                         spacing: 6
                         Text {
                             text: "⠿"
-                            visible: !tile.tor
+                            visible: !tile.tor && !tile.warp
                             color: Theme.textDim
                             font.pixelSize: 17
                         }
@@ -215,10 +223,14 @@ ColumnLayout {
                                 }
                             }
                             MenuItem {
-                                text: qsTr("Instance settings")
-                                onTriggered: App.instanceSettingsRequested(tile.modelData.id)
+                                text: tile.warp ? qsTr("WARP settings") : qsTr("Instance settings")
+                                onTriggered: {
+                                    if (tile.warp) App.activeView = "warp"
+                                    else App.instanceSettingsRequested(tile.modelData.id)
+                                }
                             }
                             MenuItem {
+                                visible: !tile.warp
                                 text: qsTr("Restart")
                                 onTriggered: App.restartInstance(tile.modelData.id)
                             }
@@ -284,7 +296,15 @@ ColumnLayout {
                             onClicked: App.activeView = "tor"
                         }
                         ActionButton {
-                            visible: !tile.tor
+                            visible: tile.warp
+                            text: "⚙"
+                            iconOnly: true
+                            implicitWidth: 36
+                            implicitHeight: 29
+                            onClicked: App.activeView = "warp"
+                        }
+                        ActionButton {
+                            visible: !tile.tor && !tile.warp
                             text: "⚙"
                             iconOnly: true
                             implicitWidth: 36
