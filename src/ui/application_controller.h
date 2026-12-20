@@ -199,6 +199,7 @@ public:
     Q_INVOKABLE QVariantMap warpStatusFromUi() const;
     Q_INVOKABLE void startWarpServiceFromUi();
     Q_INVOKABLE void stopWarpServiceFromUi();
+    Q_INVOKABLE void checkWarpExitFromUi();
     Q_INVOKABLE bool saveWarpServiceSettingsFromUi(int socksPort, int httpPort, bool autoStart);
     Q_INVOKABLE void registerWarpDeviceFromUi(const QString& proxyInstanceId, bool termsAccepted);
     Q_INVOKABLE void refreshWarpDeviceFromUi(const QString& proxyInstanceId);
@@ -513,6 +514,10 @@ private:
     QHash<QUuid, QSharedPointer<QTemporaryDir>> instanceConfigDirectories_;
     std::unique_ptr<CoreProcessManager> coreProcessManager_;
     std::unique_ptr<WarpManager> warpManager_;
+    QString warpExitIp_;
+    QString warpExitCountry_;
+    QString warpExitError_;
+    bool warpExitCheckBusy_{false};
     TorBridgeScanner* torBridgeScanner_{nullptr};
     QThread* torBridgeScannerThread_{nullptr};
     std::unique_ptr<TorBridgeSourceClient> torBridgeSourceClient_;

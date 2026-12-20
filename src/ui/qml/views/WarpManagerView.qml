@@ -191,6 +191,16 @@ ColumnLayout {
                     onClicked: coreDeck.stopWarpServiceFromUi()
                 }
                 Label { text: qsTr("SOCKS %1 · HTTP %2").arg(root.status.serviceSocksPort || "—").arg(root.status.serviceHttpPort || "—"); color: Theme.textMuted }
+                Label {
+                    text: root.status.exitIp ? qsTr("Exit: %1 · %2").arg(root.status.exitIp).arg(root.status.exitCountry || "—")
+                        : (root.status.exitCheckBusy ? qsTr("Checking exit IP…") : qsTr("Exit IP not checked"))
+                    color: root.status.exitIp ? Theme.success : Theme.textMuted
+                }
+                Button {
+                    text: qsTr("Check exit IP")
+                    enabled: root.status.serviceRunning && !root.status.exitCheckBusy
+                    onClicked: coreDeck.checkWarpExitFromUi()
+                }
             }
 
             RowLayout {
@@ -217,6 +227,13 @@ ColumnLayout {
                 }
             }
 
+            Label {
+                visible: root.status.exitError && root.status.exitError.length > 0
+                Layout.fillWidth: true
+                text: root.status.exitError
+                color: Theme.warning
+                wrapMode: Text.WordWrap
+            }
             Label {
                 visible: !root.status.runtimeVerified
                 Layout.fillWidth: true

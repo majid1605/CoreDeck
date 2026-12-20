@@ -14,6 +14,12 @@
 #include <QSettings>
 #include <QSharedPointer>
 #include <QTemporaryDir>
+#include <QNetworkAccessManager>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QJsonParseError>
+#include <QTimer>
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -66,6 +72,10 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("serviceSocksPort"), service.socksPort);
     status.insert(QStringLiteral("serviceHttpPort"), service.httpPort);
     status.insert(QStringLiteral("serviceAutoStart"), service.autoStart);
+    status.insert(QStringLiteral("exitIp"), warpExitIp_);
+    status.insert(QStringLiteral("exitCountry"), warpExitCountry_);
+    status.insert(QStringLiteral("exitCheckBusy"), warpExitCheckBusy_);
+    status.insert(QStringLiteral("exitError"), warpExitError_);
     if (runtimeSelected && !runtimeVerified && status.value(QStringLiteral("error")).toString().isEmpty())
         status.insert(QStringLiteral("error"), QStringLiteral("The selected sing-box-lx binary changed or has not been verified. Reinstall or reselect it in Core Manager."));
     return status;
@@ -327,8 +337,13 @@ void ApplicationController::startWarpServiceCore()
         return;
     }
     instanceConfigDirectories_.insert(instance.id, configDirectory);
+    singBoxApiSecrets_.insert(instance.id, apiSecret);
     connect(process, &CoreProcess::stateChanged, this,
-        [this, id = instance.id](InstanceState state) { onCoreProcessStateChanged(id, state); });
+        [this, id = instance.id](InstanceState state) {
+            onCoreProcessStateChanged(id, state);
+            if (state == InstanceState::Running)
+                QTimer::singleShot(700, this, [this] { checkWarpExitFromUi(); });
+        });
     connect(process, &CoreProcess::logMessage, this,
         [this, id = instance.id](const QString& message) { onCoreProcessLog(id, message); });
     connect(process, &CoreProcess::processError, this,
@@ -379,6 +394,72 @@ bool ApplicationController::saveWarpServiceSettingsFromUi(int socksPort, int htt
         : QStringLiteral("WARP settings saved; automatic startup applies on the next CoreDeck launch."));
     emitUiDataChanged();
     return true;
+}
+
+
+void ApplicationController::checkWarpExitFromUi()
+{
+    const Instance service = warpRuntimeAdapter();
+    if (service.id.isNull()) {
+        warpExitError_ = QStringLiteral("Register a WARP device first.");
+        emitUiDataChanged();
+        return;
+    }
+    const CoreProcess* process = coreProcessManager_ ? coreProcessManager_->find(service.id) : nullptr;
+    if (!process || !process->isRunning()) {
+        warpExitError_ = QStringLiteral("Start the WARP service before checking its exit IP.");
+        emitUiDataChanged();
+        return;
+    }
+    if (warpExitCheckBusy_) return;
+    warpExitCheckBusy_ = true;
+    warpExitError_.clear();
+    emitUiDataChanged();
+
+    auto* network = new QNetworkAccessManager(this);
+    network->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, QStringLiteral("127.0.0.1"), service.socksPort));
+    QNetworkRequest request(QUrl(QStringLiteral("https://ipinfo.io/json")));
+    request.setTransferTimeout(15000);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    QNetworkReply* reply = network->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, network, reply, id = service.id] {
+        const QByteArray payload = reply->read(64 * 1024 + 1);
+        QString error;
+        QString ip;
+        QString country;
+        if (payload.size() > 64 * 1024) {
+            error = QStringLiteral("WARP exit-check response exceeded the 64 KiB safety limit.");
+        } else if (reply->error() != QNetworkReply::NoError) {
+            error = QStringLiteral("Exit-IP request through the WARP SOCKS proxy failed: %1").arg(reply->errorString());
+        } else {
+            QJsonParseError parseError;
+            const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
+            if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+                error = QStringLiteral("Exit-IP provider returned invalid JSON.");
+            } else {
+                const QJsonObject object = document.object();
+                ip = object.value(QStringLiteral("ip")).toString().trimmed();
+                country = object.value(QStringLiteral("country")).toString().trimmed();
+                if (ip.isEmpty()) error = QStringLiteral("Exit-IP provider did not return an IP address.");
+            }
+        }
+        if (id == warpRuntimeAdapter().id) {
+            if (error.isEmpty()) {
+                warpExitIp_ = ip;
+                warpExitCountry_ = country;
+                warpExitError_.clear();
+            } else {
+                warpExitError_ = error;
+            }
+        }
+        warpExitCheckBusy_ = false;
+        reply->deleteLater();
+        network->deleteLater();
+        emit operationCompleted(error.isEmpty(), error.isEmpty()
+            ? QStringLiteral("WARP exit verified: %1%2").arg(ip, country.isEmpty() ? QString() : QStringLiteral(" · ") + country)
+            : error);
+        emitUiDataChanged();
+    });
 }
 
 } // namespace coredeck
