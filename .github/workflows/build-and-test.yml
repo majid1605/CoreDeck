@@ -1,0 +1,41 @@
+name: Build and test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coredeck-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-qt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Qt and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ pkg-config libssl-dev libsqlite3-dev \
+            qt6-base-dev qt6-base-dev-tools qt6-declarative-dev \
+            qt6-tools-dev libqt6sql6-sqlite
+
+      - name: Configure
+        run: cmake --preset release -DCOREDECK_BUILD_PORTABLE=OFF
+
+      - name: Build application and tests
+        run: cmake --build --preset release --parallel 2
+
+      - name: Run unit and integration tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --preset release --parallel 2
