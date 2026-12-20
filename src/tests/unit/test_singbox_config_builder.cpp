@@ -1,6 +1,5 @@
 #include "test_singbox_config_builder.h"
 
-namespace {
 SingBoxConfigBuilder verifiedSingBoxLxBuilder()
 {
     return SingBoxConfigBuilder([] {
@@ -14,7 +13,5 @@ SingBoxConfigBuilder verifiedSingBoxLxBuilder()
         return runtime;
     });
 }
-} // namespace
-
 
 QTEST_GUILESS_MAIN(SingBoxConfigBuilderTests)

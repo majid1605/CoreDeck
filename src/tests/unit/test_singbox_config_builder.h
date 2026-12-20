@@ -8,6 +8,10 @@
 #include <QtTest>
 using namespace coredeck;
 
+// Shared declaration for the inline QtTest slots below. The definition lives in
+// the test translation unit so AUTOMOC only has to process the QObject class.
+SingBoxConfigBuilder verifiedSingBoxLxBuilder();
+
 class SingBoxConfigBuilderTests final : public QObject {
     Q_OBJECT
 private slots:
