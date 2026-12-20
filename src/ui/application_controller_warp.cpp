@@ -6,6 +6,8 @@
 #include "core/core_validation_runner.h"
 #include "application/port_allocator.h"
 
+#include <algorithm>
+
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileDevice>
