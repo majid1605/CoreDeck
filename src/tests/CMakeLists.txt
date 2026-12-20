@@ -57,6 +57,7 @@ add_test(NAME xray_config_builder COMMAND test_xray_config_builder)
 
 qt_add_executable(test_singbox_config_builder
     unit/test_singbox_config_builder.cpp
+    unit/test_singbox_config_builder.h
 )
 target_link_libraries(test_singbox_config_builder PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME singbox_config_builder COMMAND test_singbox_config_builder)
@@ -71,7 +72,7 @@ function(coredeck_add_unit_test target source)
     add_test(NAME ${target} COMMAND ${target})
 endfunction()
 
-coredeck_add_unit_test(test_dns_policy unit/test_dns_policy.cpp)
+coredeck_add_unit_test(test_dns_policy unit/test_dns_policy.cpp unit/test_dns_policy.h)
 coredeck_add_unit_test(test_xray_adapter unit/test_xray_adapter.cpp)
 coredeck_add_unit_test(test_singbox_adapter unit/test_singbox_adapter.cpp)
 coredeck_add_unit_test(test_singbox_runtime_info unit/test_singbox_runtime_info.cpp)

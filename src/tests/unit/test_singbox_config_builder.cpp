@@ -1,16 +1,9 @@
-#include "core/singbox_adapter.h"
-#include "core/singbox_config_builder.h"
+#include "test_singbox_config_builder.h"
 
-#include <QObject>
-#include <QJsonArray>
-#include <QJsonObject>
-#include <QSettings>
 #include <QtTest>
 
 using namespace coredeck;
 
-// Keep the QObject test class in this translation unit. AUTOMOC then scans
-// the Q_OBJECT declaration directly and emits its meta-object implementation.
 SingBoxConfigBuilder verifiedSingBoxLxBuilder();
 
 class SingBoxConfigBuilderTests final : public QObject {
@@ -506,4 +499,3 @@ SingBoxConfigBuilder verifiedSingBoxLxBuilder()
 
 QTEST_GUILESS_MAIN(SingBoxConfigBuilderTests)
 
-#include "test_singbox_config_builder.moc"
