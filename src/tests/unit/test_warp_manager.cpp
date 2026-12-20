@@ -61,7 +61,7 @@ public:
     QByteArray requestHeader(int index) const { return requests_.at(index).header; }
     QByteArray requestMethod(int index) const { return requests_.at(index).method; }
     QByteArray requestPath(int index) const { return requests_.at(index).path; }
-    void setPeerPublicKey(QByteArray value) { peerPublicKey_ = std::move(value); }
+    void setPeerPublicKey(const QByteArray& value) { peerPublicKey_ = value; }
 
 private:
     struct Request { QByteArray method; QByteArray path; QByteArray body; QByteArray header; };
