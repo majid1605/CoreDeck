@@ -86,6 +86,8 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("sni"), warpPrefs.value(QStringLiteral("warp/sni"), QStringLiteral("www.cloudflare.com")).toString());
     status.insert(QStringLiteral("uri"), warpPrefs.value(QStringLiteral("warp/uri"), QStringLiteral("https://cloudflareaccess.com")).toString());
     status.insert(QStringLiteral("mtu"), warpPrefs.value(QStringLiteral("warp/mtu"), 1280).toInt());
+    status.insert(QStringLiteral("endpointScanBusy"), warpEndpointScanner_ && warpEndpointScanner_->isBusy());
+    status.insert(QStringLiteral("endpointScanResults"), warpEndpointScanner_ ? warpEndpointScanner_->results() : QVariantList{});
     status.insert(QStringLiteral("exitIp"), warpExitIp_);
     status.insert(QStringLiteral("exitCountry"), warpExitCountry_);
     status.insert(QStringLiteral("exitCheckBusy"), warpExitCheckBusy_);
@@ -96,6 +98,52 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     if (runtimeSelected && !runtimeVerified && status.value(QStringLiteral("error")).toString().isEmpty())
         status.insert(QStringLiteral("error"), QStringLiteral("The selected sing-box-lx binary changed or has not been verified. Reinstall or reselect it in Core Manager."));
     return status;
+}
+
+
+void ApplicationController::scanWarpEndpointsFromUi(const QString& candidateText)
+{
+    if (!warpManager_ || !warpManager_->isRegistered() || !warpEndpointScanner_) {
+        emit operationCompleted(false, QStringLiteral("Register a WARP device before scanning MASQUE endpoints."));
+        return;
+    }
+    QStringList candidates;
+    const QVariantMap account = warpManager_->status();
+    const QString endpointV4 = account.value(QStringLiteral("endpointV4")).toString().trimmed();
+    const QString endpointV6 = account.value(QStringLiteral("endpointV6")).toString().trimmed();
+    if (!endpointV4.isEmpty()) candidates.append(endpointV4 + QStringLiteral(":443"));
+    if (!endpointV6.isEmpty()) candidates.append(QLatin1Char('[') + endpointV6 + QStringLiteral("]:443"));
+    const QSettings prefs;
+    if (prefs.value(QStringLiteral("warp/endpointMode"), QStringLiteral("auto")).toString() == QStringLiteral("manual")) {
+        const QString manual = prefs.value(QStringLiteral("warp/manualEndpoint")).toString().trimmed();
+        const int manualPort = prefs.value(QStringLiteral("warp/manualEndpointPort"), 443).toInt();
+        if (!manual.isEmpty()) candidates.append(manual.contains(QLatin1Char(':'))
+            ? QLatin1Char('[') + manual + QStringLiteral("]:%1").arg(manualPort)
+            : manual + QStringLiteral(":%1").arg(manualPort));
+    }
+    candidates.append(candidateText.split(QRegularExpression(QStringLiteral("[\\r\\n,;]+")), Qt::SkipEmptyParts));
+    if (candidates.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Cloudflare did not provide an endpoint. Enter one or more IP addresses to scan."));
+        return;
+    }
+    warpEndpointScanner_->scan(candidates, 443, 1800);
+    emitUiDataChanged();
+}
+
+void ApplicationController::cancelWarpEndpointScanFromUi()
+{
+    if (warpEndpointScanner_) warpEndpointScanner_->cancel();
+}
+
+bool ApplicationController::applyWarpScannedEndpointFromUi(const QString& host, int port)
+{
+    const QSettings prefs;
+    return saveWarpEndpointSettingsFromUi(
+        QStringLiteral("manual"), host, port,
+        prefs.value(QStringLiteral("warp/vhttp"), QStringLiteral("auto")).toString(),
+        prefs.value(QStringLiteral("warp/sni"), QStringLiteral("www.cloudflare.com")).toString(),
+        prefs.value(QStringLiteral("warp/uri"), QStringLiteral("https://cloudflareaccess.com")).toString(),
+        prefs.value(QStringLiteral("warp/mtu"), 1280).toInt());
 }
 
 void ApplicationController::registerWarpDeviceFromUi(const QString& proxyInstanceId, bool termsAccepted)

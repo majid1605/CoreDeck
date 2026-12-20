@@ -357,6 +357,17 @@ ApplicationController::ApplicationController(QObject* parent)
     instanceRegistry_ = std::make_unique<InstanceRegistry>();
     coreProcessManager_ = std::make_unique<CoreProcessManager>(this);
     warpManager_ = std::make_unique<WarpManager>();
+    warpEndpointScanner_ = std::make_unique<WarpEndpointScanner>();
+    connect(warpEndpointScanner_.get(), &WarpEndpointScanner::resultsChanged, this, &ApplicationController::emitUiDataChanged);
+    connect(warpEndpointScanner_.get(), &WarpEndpointScanner::scanFinished, this, [this](const QVariantList& results) {
+        const bool reachable = std::any_of(results.cbegin(), results.cend(), [](const QVariant& value) {
+            return value.toMap().value(QStringLiteral("reachable")).toBool();
+        });
+        emit operationCompleted(reachable, reachable
+            ? QStringLiteral("WARP endpoint TCP scan completed. Select a reachable endpoint, then verify the actual MASQUE tunnel with Check exit IP.")
+            : QStringLiteral("No endpoint completed a TCP connection. TCP reachability alone is not a MASQUE tunnel test."));
+        emitUiDataChanged();
+    });
     connect(warpManager_.get(), &WarpManager::operationFinished, this,
         [this](bool success, const QString& message) {
             emit operationCompleted(success, message);

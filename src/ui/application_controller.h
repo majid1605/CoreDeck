@@ -15,6 +15,7 @@
 #include "runtime/tor_bridge_source_client.h"
 #include "runtime/tor_control_client.h"
 #include "runtime/warp_manager.h"
+#include "runtime/warp_endpoint_scanner.h"
 #include "application/instance_dependency_graph.h"
 #include <QDate>
 #include <QDateTime>
@@ -197,6 +198,9 @@ public:
     Q_INVOKABLE bool saveInstanceSettingsAndServerFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, const QString& serverId, bool restartAfterSave);
     Q_INVOKABLE bool importConcordProfileFromUi(const QString& instanceId, const QUrl& fileUrl);
     Q_INVOKABLE QVariantMap warpStatusFromUi() const;
+    Q_INVOKABLE void scanWarpEndpointsFromUi(const QString& candidateText);
+    Q_INVOKABLE void cancelWarpEndpointScanFromUi();
+    Q_INVOKABLE bool applyWarpScannedEndpointFromUi(const QString& host, int port);
     Q_INVOKABLE void startWarpServiceFromUi();
     Q_INVOKABLE void stopWarpServiceFromUi();
     Q_INVOKABLE void checkWarpExitFromUi();
@@ -519,6 +523,7 @@ private:
     QHash<QUuid, QSharedPointer<QTemporaryDir>> instanceConfigDirectories_;
     std::unique_ptr<CoreProcessManager> coreProcessManager_;
     std::unique_ptr<WarpManager> warpManager_;
+    std::unique_ptr<WarpEndpointScanner> warpEndpointScanner_;
     QString warpExitIp_;
     QString warpExitCountry_;
     QString warpExitError_;

@@ -190,6 +190,46 @@ ColumnLayout {
                     anchors.margins: 10
                     Label { text: qsTr("MASQUE endpoint"); color: Theme.textMain; font.bold: true }
                     RowLayout {
+                        Layout.fillWidth: true
+                        TextField { id: endpointCandidates; Layout.fillWidth: true
+                            placeholderText: qsTr("Additional endpoint IPs, one per line (optional)") }
+                        Button {
+                            text: root.status.endpointScanBusy ? qsTr("Scanning…") : qsTr("Scan endpoints")
+                            enabled: !root.status.endpointScanBusy && !root.status.serviceRunning && !root.status.serviceStarting
+                            onClicked: coreDeck.scanWarpEndpointsFromUi(endpointCandidates.text)
+                        }
+                        Button { visible: root.status.endpointScanBusy; text: qsTr("Cancel")
+                            onClicked: coreDeck.cancelWarpEndpointScanFromUi() }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("The scan checks TCP reachability only. It does not prove MASQUE authentication or tunnel traffic; start WARP and use Check exit IP for end-to-end verification.")
+                        color: Theme.textMuted
+                        wrapMode: Text.WordWrap
+                    }
+                    Repeater {
+                        model: root.status.endpointScanResults || []
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Label {
+                                Layout.fillWidth: true
+                                text: modelData.host
+                                    ? modelData.host + ":" + modelData.port + " · "
+                                        + (modelData.reachable ? modelData.latencyMs + " ms" : modelData.message)
+                                    : modelData.input + " · " + modelData.message
+                                color: modelData.reachable ? Theme.success : Theme.textMuted
+                                elide: Text.ElideRight
+                            }
+                            Button {
+                                visible: !!modelData.reachable && !!modelData.host
+                                text: qsTr("Use")
+                                enabled: !root.status.serviceRunning && !root.status.serviceStarting
+                                onClicked: coreDeck.applyWarpScannedEndpointFromUi(modelData.host, modelData.port)
+                            }
+                        }
+                    }
+                    RowLayout {
                         Label { text: qsTr("Mode"); color: Theme.textMuted }
                         ComboBox {
                             Layout.preferredWidth: 120
