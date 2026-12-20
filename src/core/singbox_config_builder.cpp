@@ -1082,7 +1082,7 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
                 const QString endpointKey = address.toString() + QLatin1Char(':') + QString::number(port);
                 if (seenEndpoints.contains(endpointKey)) continue;
                 seenEndpoints.insert(endpointKey);
-                const QString candidateTag = QStringLiteral("warp-candidate-%1").arg(candidateIndex++);
+                const QString candidateTag = QStringLiteral("%1-candidate-%2").arg(tag).arg(candidateIndex++);
                 QJsonObject candidateOutbound = outbound;
                 candidateOutbound.insert(QStringLiteral("tag"), candidateTag);
                 candidateOutbound.insert(QStringLiteral("server"), address.toString());

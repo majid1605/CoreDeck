@@ -917,4 +917,32 @@
       <translation>آزمایش %1 از %2: %3</translation>
     </message>
   </context>
+
+  <context>
+    <name>WarpManagerView</name>
+    <message>
+      <source>Use fastest + failover</source>
+      <translation>استفاده از سریع‌ترین و جابه‌جایی خودکار</translation>
+    </message>
+    <message>
+      <source>Automatic failover pool: %1 endpoints · lowest TCP latency: %2:%3</source>
+      <translation>مجموعهٔ جابه‌جایی خودکار: %1 نقطهٔ پایانی · کمترین تأخیر TCP: %2:%3</translation>
+    </message>
+    <message>
+      <source>TCP scan is preliminary only. Auto mode saves up to 16 reachable endpoints; sing-box-lx then checks real HTTPS traffic through each MASQUE tunnel and switches automatically when an endpoint fails. Check exit IP to verify the WARP tunnel.</source>
+      <translation>اسکن TCP فقط بررسی اولیه است. حالت خودکار تا ۱۶ نقطهٔ پایانی قابل‌دسترسی را ذخیره می‌کند؛ سپس sing-box-lx ترافیک واقعی HTTPS را از هر تونل MASQUE بررسی می‌کند و هنگام شکست یک نقطهٔ پایانی، خودکار به مورد دیگری می‌رود. برای اطمینان از تونل WARP، IP خروجی را بررسی کنید.</translation>
+    </message>
+    <message>
+      <source>Selected endpoint: %1</source>
+      <translation>نقطهٔ پایانی انتخاب‌شده: %1</translation>
+    </message>
+    <message>
+      <source>Awaiting HTTPS check</source>
+      <translation>در انتظار بررسی HTTPS</translation>
+    </message>
+    <message>
+      <source>Selected</source>
+      <translation>انتخاب‌شده</translation>
+    </message>
+  </context>
 </TS>

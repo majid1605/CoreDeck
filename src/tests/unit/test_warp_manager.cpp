@@ -442,7 +442,8 @@ private slots:
         settings.setValue(endpointModeKey, QStringLiteral("auto"));
         settings.setValue(autoEndpointKey, QStringLiteral("162.159.198.55"));
         settings.setValue(autoEndpointPortKey, 8443);
-        settings.setValue(autoEndpointsKey, QStringLiteral(R"([{"host":"162.159.198.55","port":8443,"latencyMs":12},{"host":"162.159.198.56","port":443,"latencyMs":19}])"));
+        const QString validAutoEndpoints = QStringLiteral(R"([{"host":"162.159.198.55","port":8443,"latencyMs":12},{"host":"162.159.198.56","port":443,"latencyMs":19}])");
+        settings.setValue(autoEndpointsKey, validAutoEndpoints);
 
         Instance instance;
         instance.name = QStringLiteral("WARP test");
@@ -483,9 +484,26 @@ private slots:
         QCOMPARE(masque.value(QStringLiteral("server_port")).toInt(), 8443);
         QCOMPARE(masqueCandidates.at(1).toObject().value(QStringLiteral("server")).toString(), QStringLiteral("162.159.198.56"));
         QCOMPARE(masqueCandidates.at(1).toObject().value(QStringLiteral("server_port")).toInt(), 443);
-        QCOMPARE(failover.value(QStringLiteral("outbounds")).toArray().size(), 2);
+        QCOMPARE(masqueCandidates.at(0).toObject().value(QStringLiteral("tag")).toString(), QStringLiteral("proxy-candidate-0"));
+        QCOMPARE(masqueCandidates.at(1).toObject().value(QStringLiteral("tag")).toString(), QStringLiteral("proxy-candidate-1"));
+        const QJsonArray failoverMembers = failover.value(QStringLiteral("outbounds")).toArray();
+        QCOMPARE(failoverMembers.size(), 2);
+        QCOMPARE(failoverMembers.at(0).toString(), QStringLiteral("proxy-candidate-0"));
+        QCOMPARE(failoverMembers.at(1).toString(), QStringLiteral("proxy-candidate-1"));
         QCOMPARE(failover.value(QStringLiteral("interval")).toString(), QStringLiteral("30s"));
         QVERIFY(failover.value(QStringLiteral("interrupt_exist_connections")).toBool());
+        settings.setValue(autoEndpointsKey,
+            QStringLiteral(R"([{"host":"127.0.0.1","port":443,"latencyMs":1},{"host":"162.159.198.56","port":443,"latencyMs":19}])"));
+        const auto rejectedEndpointPool = SingBoxConfigBuilder([] {
+            SingBoxRuntimeInfo runtime;
+            runtime.valid = true;
+            runtime.singBoxLx = true;
+            runtime.version = QStringLiteral("1.14.9-lx.56");
+            return runtime;
+        }).build(instance, server);
+        QVERIFY(!rejectedEndpointPool.ok);
+        QVERIFY(rejectedEndpointPool.error.contains(QStringLiteral("valid unicast IP")));
+        settings.setValue(autoEndpointsKey, validAutoEndpoints);
         QCOMPARE(masque.value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
         QCOMPARE(masque.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
         QVERIFY(!masque.value(QStringLiteral("private_key")).toString().isEmpty());

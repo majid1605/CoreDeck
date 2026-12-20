@@ -530,6 +530,7 @@ private:
     QString warpExitCountry_;
     QString warpExitError_;
     QString warpActiveEndpoint_;
+    QVariantList warpEndpointHealth_;
     bool warpExitCheckBusy_{false};
     bool warpEndpointStatusBusy_{false};
     QTimer* warpEndpointStatusTimer_{nullptr};

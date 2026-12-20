@@ -100,6 +100,7 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("exitCheckBusy"), warpExitCheckBusy_);
     status.insert(QStringLiteral("exitError"), warpExitError_);
     status.insert(QStringLiteral("activeEndpoint"), warpActiveEndpoint_);
+    status.insert(QStringLiteral("endpointHealth"), warpEndpointHealth_);
     const auto traffic = trafficCounters_.value(service.id, qMakePair<quint64, quint64>(0, 0));
     status.insert(QStringLiteral("uploadTotal"), QVariant::fromValue<qulonglong>(traffic.first));
     status.insert(QStringLiteral("downloadTotal"), QVariant::fromValue<qulonglong>(traffic.second));
@@ -477,6 +478,9 @@ void ApplicationController::startWarpServiceCore()
         return;
     }
 
+    warpActiveEndpoint_.clear();
+    warpEndpointHealth_.clear();
+    emitUiDataChanged();
     CoreProcess* process = coreProcessManager_->start(instance.id, executable,
         adapter.argumentsForConfig(configPath), configDirectory->path());
     if (!process) {
@@ -559,8 +563,9 @@ void ApplicationController::refreshWarpActiveEndpointFromUi()
     if (!process || !process->isRunning()) {
         if (warpEndpointStatusTimer_) warpEndpointStatusTimer_->stop();
         warpEndpointStatusBusy_ = false;
-        if (!warpActiveEndpoint_.isEmpty()) {
+        if (!warpActiveEndpoint_.isEmpty() || !warpEndpointHealth_.isEmpty()) {
             warpActiveEndpoint_.clear();
+            warpEndpointHealth_.clear();
             emitUiDataChanged();
         }
         return;
@@ -581,42 +586,60 @@ void ApplicationController::refreshWarpActiveEndpointFromUi()
     warpEndpointStatusBusy_ = true;
     auto* manager = new QNetworkAccessManager(this);
     manager->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
-    QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/proxies/proxy").arg(apiPort)));
+    QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/proxies").arg(apiPort)));
     request.setRawHeader(QByteArrayLiteral("Authorization"), QByteArrayLiteral("Bearer ") + secret.toUtf8());
     request.setTransferTimeout(4000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     QNetworkReply* reply = manager->get(request);
     connect(reply, &QNetworkReply::finished, this, [this, manager, reply, id = service.id] {
         QString selectedEndpoint;
-        if (reply->error() == QNetworkReply::NoError && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200) {
-            const QByteArray payload = reply->read(32 * 1024 + 1);
-            if (payload.size() <= 32 * 1024) {
+        QVariantList endpointHealth;
+        bool responseValid = false;
+        if (reply->error() == QNetworkReply::NoError
+            && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200) {
+            const QByteArray payload = reply->read(64 * 1024 + 1);
+            if (payload.size() <= 64 * 1024) {
                 QJsonParseError parseError;
                 const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
                 if (parseError.error == QJsonParseError::NoError && document.isObject()) {
-                    const QString selectedTag = document.object().value(QStringLiteral("now")).toString().trimmed();
-                    static const QRegularExpression candidateTag(QStringLiteral("^warp-candidate-(\\d+)$"));
-                    const auto match = candidateTag.match(selectedTag);
-                    if (match.hasMatch()) {
-                        bool indexOk = false;
-                        const int index = match.captured(1).toInt(&indexOk);
-                        const QJsonArray candidates = QJsonDocument::fromJson(
-                            QSettings().value(QStringLiteral("warp/autoEndpoints")).toString().toUtf8()).array();
-                        if (indexOk && index >= 0 && index < candidates.size()) {
-                            const QJsonObject candidate = candidates.at(index).toObject();
+                    responseValid = true;
+                    const QJsonObject proxies = document.object().value(QStringLiteral("proxies")).toObject();
+                    const QString selectedTag = proxies.value(QStringLiteral("proxy")).toObject()
+                        .value(QStringLiteral("now")).toString().trimmed();
+                    const QJsonArray candidates = QJsonDocument::fromJson(
+                        QSettings().value(QStringLiteral("warp/autoEndpoints")).toString().toUtf8()).array();
+                    for (int i = 0; i < candidates.size(); ++i) {
+                        const QJsonObject candidate = candidates.at(i).toObject();
+                        const QString tag = QStringLiteral("proxy-candidate-%1").arg(i);
+                        const QJsonObject proxy = proxies.value(tag).toObject();
+                        const QJsonArray history = proxy.value(QStringLiteral("history")).toArray();
+                        const bool tested = !history.isEmpty();
+                        const int latency = tested
+                            ? history.first().toObject().value(QStringLiteral("delay")).toInt(-1) : -1;
+                        const bool active = selectedTag == tag;
+                        endpointHealth.append(QVariantMap{
+                            {QStringLiteral("host"), candidate.value(QStringLiteral("host")).toString()},
+                            {QStringLiteral("port"), candidate.value(QStringLiteral("port")).toInt()},
+                            {QStringLiteral("tested"), tested},
+                            {QStringLiteral("latencyMs"), latency},
+                            {QStringLiteral("active"), active}
+                        });
+                        if (active) {
                             selectedEndpoint = QStringLiteral("%1:%2")
                                 .arg(candidate.value(QStringLiteral("host")).toString())
                                 .arg(candidate.value(QStringLiteral("port")).toInt());
                         }
-                    } else {
-                        selectedEndpoint = selectedTag;
                     }
+                    if (selectedEndpoint.isEmpty() && !selectedTag.isEmpty())
+                        selectedEndpoint = selectedTag;
                 }
             }
         }
-        if (id == warpRuntimeAdapter().id && !selectedEndpoint.isEmpty()
-            && warpActiveEndpoint_ != selectedEndpoint) {
+        const CoreProcess* current = coreProcessManager_ ? coreProcessManager_->find(id) : nullptr;
+        if (responseValid && id == warpRuntimeAdapter().id && current && current->isRunning()
+            && (warpActiveEndpoint_ != selectedEndpoint || warpEndpointHealth_ != endpointHealth)) {
             warpActiveEndpoint_ = selectedEndpoint;
+            warpEndpointHealth_ = endpointHealth;
             emitUiDataChanged();
         }
         warpEndpointStatusBusy_ = false;

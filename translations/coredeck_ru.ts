@@ -917,4 +917,32 @@
       <translation>Проверка %1/%2: %3</translation>
     </message>
   </context>
+
+  <context>
+    <name>WarpManagerView</name>
+    <message>
+      <source>Use fastest + failover</source>
+      <translation>Выбрать самый быстрый и включить переключение</translation>
+    </message>
+    <message>
+      <source>Automatic failover pool: %1 endpoints · lowest TCP latency: %2:%3</source>
+      <translation>Пул автопереключения: %1 адресов · минимальная задержка TCP: %2:%3</translation>
+    </message>
+    <message>
+      <source>TCP scan is preliminary only. Auto mode saves up to 16 reachable endpoints; sing-box-lx then checks real HTTPS traffic through each MASQUE tunnel and switches automatically when an endpoint fails. Check exit IP to verify the WARP tunnel.</source>
+      <translation>Проверка TCP является предварительной. Режим Auto сохраняет до 16 доступных адресов; затем sing-box-lx проверяет реальный HTTPS-трафик через каждый туннель MASQUE и автоматически переключается при отказе адреса. Проверьте внешний IP, чтобы подтвердить работу WARP.</translation>
+    </message>
+    <message>
+      <source>Selected endpoint: %1</source>
+      <translation>Выбранный адрес: %1</translation>
+    </message>
+    <message>
+      <source>Awaiting HTTPS check</source>
+      <translation>Ожидание проверки HTTPS</translation>
+    </message>
+    <message>
+      <source>Selected</source>
+      <translation>Выбран</translation>
+    </message>
+  </context>
 </TS>

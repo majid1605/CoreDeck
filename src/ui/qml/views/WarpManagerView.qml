@@ -213,7 +213,7 @@ ColumnLayout {
                     Label {
                         Layout.fillWidth: true
                         visible: root.status.endpointMode === "auto" && root.status.autoEndpointCount > 0
-                        text: qsTr("Automatic failover pool: %1 endpoints · initial fastest: %2:%3")
+                        text: qsTr("Automatic failover pool: %1 endpoints · lowest TCP latency: %2:%3")
                             .arg(root.status.autoEndpointCount).arg(root.status.autoEndpoint).arg(root.status.autoEndpointPort)
                         color: Theme.success
                     }
@@ -222,6 +222,21 @@ ColumnLayout {
                         text: qsTr("TCP scan is preliminary only. Auto mode saves up to 16 reachable endpoints; sing-box-lx then checks real HTTPS traffic through each MASQUE tunnel and switches automatically when an endpoint fails. Check exit IP to verify the WARP tunnel.")
                         color: Theme.textMuted
                         wrapMode: Text.WordWrap
+                    }
+                    Repeater {
+                        model: root.status.endpointHealth || []
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Label {
+                                Layout.fillWidth: true
+                                text: modelData.host + ":" + modelData.port + " · "
+                                    + (modelData.tested ? modelData.latencyMs + " ms" : qsTr("Awaiting HTTPS check"))
+                                    + (modelData.active ? " · " + qsTr("Selected") : "")
+                                color: modelData.active ? Theme.success : modelData.tested ? Theme.textMain : Theme.textMuted
+                                elide: Text.ElideRight
+                            }
+                        }
                     }
                     Repeater {
                         model: root.status.endpointScanResults || []
@@ -325,7 +340,7 @@ ColumnLayout {
                 Label {
                     visible: !!root.status.activeEndpoint
                     Layout.fillWidth: true
-                    text: qsTr("Active endpoint: %1").arg(root.status.activeEndpoint)
+                    text: qsTr("Selected endpoint: %1").arg(root.status.activeEndpoint)
                     elide: Text.ElideRight
                     color: Theme.textMuted
                 }

@@ -917,4 +917,32 @@
       <translation>正在测试 %1/%2：%3</translation>
     </message>
   </context>
+
+  <context>
+    <name>WarpManagerView</name>
+    <message>
+      <source>Use fastest + failover</source>
+      <translation>使用最快节点并启用故障切换</translation>
+    </message>
+    <message>
+      <source>Automatic failover pool: %1 endpoints · lowest TCP latency: %2:%3</source>
+      <translation>自动故障切换池：%1 个端点 · TCP 延迟最低：%2:%3</translation>
+    </message>
+    <message>
+      <source>TCP scan is preliminary only. Auto mode saves up to 16 reachable endpoints; sing-box-lx then checks real HTTPS traffic through each MASQUE tunnel and switches automatically when an endpoint fails. Check exit IP to verify the WARP tunnel.</source>
+      <translation>TCP 扫描仅用于初步筛选。自动模式最多保存 16 个可连接端点；随后 sing-box-lx 会通过每条 MASQUE 隧道进行真实 HTTPS 检测，并在端点故障时自动切换。请检查出口 IP 以确认 WARP 隧道正常。</translation>
+    </message>
+    <message>
+      <source>Selected endpoint: %1</source>
+      <translation>当前选定端点：%1</translation>
+    </message>
+    <message>
+      <source>Awaiting HTTPS check</source>
+      <translation>等待 HTTPS 检测</translation>
+    </message>
+    <message>
+      <source>Selected</source>
+      <translation>已选中</translation>
+    </message>
+  </context>
 </TS>
