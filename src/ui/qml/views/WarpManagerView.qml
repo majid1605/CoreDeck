@@ -157,6 +157,23 @@ ColumnLayout {
                 Layout.fillWidth: true
                 visible: root.status.registered
                 Button {
+                    text: root.status.serviceRunning ? qsTr("WARP service running") : (root.status.serviceStarting ? qsTr("Starting WARP…") : qsTr("Start WARP service"))
+                    enabled: !root.status.serviceRunning && !root.status.serviceStarting && !root.status.busy && root.status.runtimeVerified
+                    onClicked: coreDeck.startWarpServiceFromUi()
+                }
+                Button {
+                    text: qsTr("Stop WARP service")
+                    visible: root.status.serviceRunning || root.status.serviceStarting
+                    enabled: !root.status.busy
+                    onClicked: coreDeck.stopWarpServiceFromUi()
+                }
+                Label { text: qsTr("SOCKS %1 · HTTP %2").arg(root.status.serviceSocksPort || "—").arg(root.status.serviceHttpPort || "—"); color: Theme.textMuted }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.status.registered
+                Button {
                     text: qsTr("Refresh account")
                     enabled: !root.status.busy
                     onClicked: coreDeck.refreshWarpDeviceFromUi(root.proxyInstanceId)

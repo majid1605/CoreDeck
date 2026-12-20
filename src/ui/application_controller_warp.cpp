@@ -2,6 +2,18 @@
 
 #include "core/singbox_adapter.h"
 #include "core/singbox_runtime_info.h"
+#include "core/singbox_config_builder.h"
+#include "core/core_validation_runner.h"
+#include "application/port_allocator.h"
+
+#include <QCoreApplication>
+#include <QFile>
+#include <QFileDevice>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QSettings>
+#include <QSharedPointer>
+#include <QTemporaryDir>
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -44,6 +56,15 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("runtimeSelected"), runtimeSelected);
     status.insert(QStringLiteral("runtimeVerified"), runtimeVerified);
     status.insert(QStringLiteral("runtimeVersion"), coreStatus.value(QStringLiteral("singBoxLxVerifiedVersion")));
+    const Instance service = warpRuntimeAdapter();
+    const Instance* runtimeInstance = !service.id.isNull() && instanceRegistry_ ? instanceRegistry_->find(service.id) : nullptr;
+    status.insert(QStringLiteral("serviceEnabled"), !service.id.isNull());
+    status.insert(QStringLiteral("serviceRunning"), runtimeInstance && runtimeInstance->state == InstanceState::Running);
+    status.insert(QStringLiteral("serviceStarting"), runtimeInstance && runtimeInstance->state == InstanceState::Starting);
+    status.insert(QStringLiteral("serviceState"), runtimeInstance ? instanceStateName(runtimeInstance->state) : QStringLiteral("Stopped"));
+    status.insert(QStringLiteral("serviceSocksPort"), service.socksPort);
+    status.insert(QStringLiteral("serviceHttpPort"), service.httpPort);
+    status.insert(QStringLiteral("serviceAutoStart"), service.autoStart);
     if (runtimeSelected && !runtimeVerified && status.value(QStringLiteral("error")).toString().isEmpty())
         status.insert(QStringLiteral("error"), QStringLiteral("The selected sing-box-lx binary changed or has not been verified. Reinstall or reselect it in Core Manager."));
     return status;
@@ -164,6 +185,158 @@ QString ApplicationController::addWarpServerToActiveProfileFromUi()
     emit operationCompleted(true, QStringLiteral("Managed Cloudflare WARP server added to the selected Profile. Its private key and token remain in encrypted local storage."));
     emitUiDataChanged();
     return server.id.toString(QUuid::WithoutBraces);
+}
+
+
+Instance ApplicationController::warpRuntimeAdapter() const
+{
+    if (!warpManager_ || !warpManager_->isRegistered()) {
+        Instance empty;
+        empty.id = QUuid();
+        return empty;
+    }
+    const QString deviceId = warpManager_->status().value(QStringLiteral("deviceId")).toString();
+    if (deviceId.isEmpty()) {
+        Instance empty;
+        empty.id = QUuid();
+        return empty;
+    }
+    Instance instance;
+    instance.id = QUuid::createUuidV5(QUuid(), QByteArrayLiteral("CoreDeck.WARP.") + deviceId.toUtf8());
+    instance.name = QStringLiteral("WARP Service");
+    instance.coreType = CoreType::SingBox;
+    const QSettings prefs;
+    instance.socksPort = static_cast<quint16>(prefs.value(QStringLiteral("warp/serviceSocksPort"), 17890).toUInt());
+    instance.httpPort = static_cast<quint16>(prefs.value(QStringLiteral("warp/serviceHttpPort"), 17891).toUInt());
+    instance.autoStart = prefs.value(QStringLiteral("warp/serviceAutoStart"), false).toBool();
+    instance.logLevel = LogLevel::Info;
+    instance.optionsJson = QStringLiteral("{}");
+    return instance;
+}
+
+void ApplicationController::startWarpServiceFromUi()
+{
+    const Instance service = warpRuntimeAdapter();
+    if (service.id.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Register a WARP device before starting the standalone WARP service."));
+        return;
+    }
+    startInstanceCore(service.id);
+}
+
+void ApplicationController::stopWarpServiceFromUi()
+{
+    const Instance service = warpRuntimeAdapter();
+    if (service.id.isNull()) return;
+    if (!stopInstanceCore(service.id)) {
+        emit operationCompleted(false, QStringLiteral("WARP cannot be stopped safely while dependent Instances are active."));
+        return;
+    }
+    emit operationCompleted(true, QStringLiteral("WARP service is stopping."));
+    emitUiDataChanged();
+}
+
+void ApplicationController::startWarpServiceCore()
+{
+    const Instance instance = warpRuntimeAdapter();
+    if (instance.id.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Register a WARP device before starting the standalone WARP service."));
+        return;
+    }
+    if (instance.socksPort == 0 || instance.socksPort > 45535 || instance.httpPort == 0
+        || instance.httpPort == instance.socksPort
+        || static_cast<quint32>(instance.socksPort) + 20000 == instance.httpPort) {
+        emit operationCompleted(false, QStringLiteral("WARP SOCKS/HTTP ports are invalid."));
+        return;
+    }
+    const Instance* registered = instanceRegistry_ ? instanceRegistry_->find(instance.id) : nullptr;
+    if (registered && (registered->state == InstanceState::Starting || registered->state == InstanceState::Running))
+        return;
+
+    QSettings prefs;
+    if (!prefs.value(QStringLiteral("cores/useSingBoxLx"), false).toBool()) {
+        emit operationCompleted(false, QStringLiteral("WARP requires the verified sing-box-lx runtime. Select it in Core Manager first."));
+        return;
+    }
+    SingBoxAdapter adapter;
+    const QString executable = adapter.findExecutable(QCoreApplication::applicationDirPath());
+    const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
+    if (!runtime.valid || !runtime.singBoxLx) {
+        emit operationCompleted(false, QStringLiteral("The selected sing-box-lx runtime is not verified: %1").arg(runtime.error));
+        return;
+    }
+
+    PortAllocator allocator;
+    if (!allocator.reserveSpecific({instance.socksPort, instance.httpPort,
+            static_cast<quint16>(instance.socksPort + 20000)}, allManagedInstances(), instance.id)) {
+        emit operationCompleted(false, QStringLiteral("One or more WARP local proxy ports are already in use."));
+        return;
+    }
+
+    Server server;
+    server.name = QStringLiteral("Cloudflare WARP (managed service)");
+    server.protocol = QStringLiteral("masque");
+    server.address = QStringLiteral("managed-warp");
+    server.port = 443;
+    server.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+        {QStringLiteral("warpManaged"), true}
+    }).toJson(QJsonDocument::Compact));
+
+    const QString apiSecret = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const SingBoxConfigBuildResult built = SingBoxConfigBuilder().build(instance, server, apiSecret);
+    if (!built.ok) {
+        emit operationCompleted(false, QStringLiteral("Unable to build standalone WARP configuration: %1").arg(built.error));
+        return;
+    }
+
+    const auto configDirectory = QSharedPointer<QTemporaryDir>::create();
+    if (!configDirectory->isValid()) {
+        emit operationCompleted(false, QStringLiteral("Unable to create the private WARP runtime directory."));
+        return;
+    }
+    const QString configPath = configDirectory->filePath(QStringLiteral("config.json"));
+    QSaveFile configFile(configPath);
+    const QByteArray configBytes = built.document.toJson(QJsonDocument::Compact);
+    if (!configFile.open(QIODevice::WriteOnly) || configFile.write(configBytes) != configBytes.size()
+        || !configFile.commit() ||
+        !QFile::setPermissions(configPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        emit operationCompleted(false, QStringLiteral("Unable to write a private WARP runtime configuration: %1").arg(configFile.errorString()));
+        return;
+    }
+
+    const CoreValidationResult validation = CoreValidationRunner::validateFile(
+        CoreType::SingBox, executable, configPath, configDirectory->path());
+    if (!validation.valid) {
+        emit operationCompleted(false, QStringLiteral("sing-box-lx rejected the WARP service configuration: %1").arg(validation.error));
+        return;
+    }
+
+    Instance runtimeInstance = instance;
+    runtimeInstance.state = InstanceState::Stopped;
+    if (instanceRegistry_->find(instance.id)) instanceRegistry_->update(runtimeInstance);
+    else if (!instanceRegistry_->add(runtimeInstance)) {
+        emit operationCompleted(false, QStringLiteral("Unable to register the standalone WARP runtime."));
+        return;
+    }
+
+    CoreProcess* process = coreProcessManager_->start(instance.id, executable,
+        adapter.argumentsForConfig(configPath), configDirectory->path());
+    if (!process) {
+        emit operationCompleted(false, QStringLiteral("Unable to start the standalone WARP sing-box-lx process."));
+        return;
+    }
+    instanceConfigDirectories_.insert(instance.id, configDirectory);
+    connect(process, &CoreProcess::stateChanged, this,
+        [this, id = instance.id](InstanceState state) { onCoreProcessStateChanged(id, state); });
+    connect(process, &CoreProcess::logMessage, this,
+        [this, id = instance.id](const QString& message) { onCoreProcessLog(id, message); });
+    connect(process, &CoreProcess::processError, this,
+        [this, id = instance.id](const QString& error) { onCoreProcessError(id, error); });
+    connect(process, &CoreProcess::finished, this,
+        [this, id = instance.id](int code, QProcess::ExitStatus status) { onCoreProcessFinished(id, code, status); });
+    emit operationCompleted(true, QStringLiteral("Standalone WARP service is starting on SOCKS5 %1 and HTTP %2.")
+        .arg(instance.socksPort).arg(instance.httpPort));
+    emitUiDataChanged();
 }
 
 } // namespace coredeck

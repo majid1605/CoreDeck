@@ -197,6 +197,8 @@ public:
     Q_INVOKABLE bool saveInstanceSettingsAndServerFromUi(const QString& instanceId, const QString& name, const QString& profileId, const QString& coreType, int socksPort, int httpPort, int logLevel, bool autoStart, const QString& serverId, bool restartAfterSave);
     Q_INVOKABLE bool importConcordProfileFromUi(const QString& instanceId, const QUrl& fileUrl);
     Q_INVOKABLE QVariantMap warpStatusFromUi() const;
+    Q_INVOKABLE void startWarpServiceFromUi();
+    Q_INVOKABLE void stopWarpServiceFromUi();
     Q_INVOKABLE void registerWarpDeviceFromUi(const QString& proxyInstanceId, bool termsAccepted);
     Q_INVOKABLE void refreshWarpDeviceFromUi(const QString& proxyInstanceId);
     Q_INVOKABLE void setWarpLicenseFromUi(const QString& license, const QString& proxyInstanceId);
@@ -494,6 +496,8 @@ private:
     QString configEditorChainStatus_;
 
     // Helpers
+    [[nodiscard]] Instance warpRuntimeAdapter() const;
+    void startWarpServiceCore();
     void loadSettings();
     void saveSettings();
     void emitUiDataChanged();

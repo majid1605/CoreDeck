@@ -418,6 +418,11 @@ ApplicationController::ApplicationController(QObject* parent)
     });
     networkFingerprintTimer_->start(15000);
 
+    // Restore the standalone WARP runtime only when explicitly enabled.
+    if (warpManager_ && warpManager_->isRegistered()
+        && settings_->value(QStringLiteral("warp/serviceAutoStart"), false).toBool())
+        startWarpServiceCore();
+
     // Refresh initial models
     refreshModels();
 
@@ -1997,6 +2002,8 @@ void ApplicationController::onCoreProcessFinished(const QUuid& instanceId, int e
 // Private methods
 
 std::optional<Instance> ApplicationController::findManagedInstance(const QUuid& instanceId) const {
+    const Instance warp = warpRuntimeAdapter();
+    if (!warp.id.isNull() && warp.id == instanceId) return warp;
     if (torServiceRepository_) {
         const auto service = torServiceRepository_->load();
         if (service && service->id == instanceId) return torRuntimeAdapter(*service);
@@ -2006,6 +2013,8 @@ std::optional<Instance> ApplicationController::findManagedInstance(const QUuid& 
 
 QList<Instance> ApplicationController::allManagedInstances() const {
     QList<Instance> result = instanceRepository_ ? instanceRepository_->all() : QList<Instance>{};
+    const Instance warp = warpRuntimeAdapter();
+    if (!warp.id.isNull()) result.append(warp);
     if (torServiceRepository_) {
         const auto service = torServiceRepository_->load();
         if (service) result.append(torRuntimeAdapter(*service));
@@ -2149,6 +2158,11 @@ void ApplicationController::applyInstanceProfile(const QUuid& instanceId, const 
 }
 
 void ApplicationController::startInstanceCore(const QUuid& instanceId) {
+    const Instance warp = warpRuntimeAdapter();
+    if (!warp.id.isNull() && instanceId == warp.id) {
+        startWarpServiceCore();
+        return;
+    }
     const auto instanceOpt = findManagedInstance(instanceId);
     if (!instanceOpt.has_value()) {
         emit operationCompleted(false, QStringLiteral("Instance not found"));
