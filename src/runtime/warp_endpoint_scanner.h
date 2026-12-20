@@ -23,7 +23,7 @@ signals:
     void resultsChanged();
     void scanFinished(const QVariantList& results);
 private:
-    struct Candidate { QHostAddress address; QString host; quint16 port{443}; };
+    struct Candidate { QHostAddress address; QString host; quint16 port{443}; int resultIndex{-1}; };
     static bool parseCandidate(const QString& input, quint16 defaultPort, Candidate* candidate, QString* error);
     void beginNext();
     void completeCurrent(bool reachable, const QString& error = {});
