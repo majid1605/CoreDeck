@@ -27,6 +27,7 @@
 #include <QUrl>
 
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QFileInfo>
 #include <QCoreApplication>
@@ -652,8 +653,12 @@ QString ApplicationController::createWarpExitChainFromUi(const QString& exitServ
 
     const QList<QUuid> chainIds{hopId, exitIt->id};
     for (const Server& existing : servers) {
-        if (existing.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
-            && existing.serverIds == chainIds) {
+        if (existing.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0) continue;
+        const QJsonObject existingSettings = QJsonDocument::fromJson(existing.settingsJson.toUtf8()).object();
+        const QJsonArray existingHops = existingSettings.value(QStringLiteral("serverIds")).toArray();
+        if (existingHops.size() == chainIds.size()
+            && existingHops.at(0).toString() == hopId.toString(QUuid::WithoutBraces)
+            && existingHops.at(1).toString() == exitIt->id.toString(QUuid::WithoutBraces)) {
             emit operationCompleted(true, QStringLiteral("This WARP-first Chain already exists."));
             return existing.id.toString(QUuid::WithoutBraces);
         }
@@ -661,14 +666,18 @@ QString ApplicationController::createWarpExitChainFromUi(const QString& exitServ
 
     int nextOrder = 0;
     for (const Server& server : servers) nextOrder = qMax(nextOrder, server.sortOrder + 1);
+    QJsonArray hopArray;
+    hopArray.append(hopId.toString(QUuid::WithoutBraces));
+    hopArray.append(exitIt->id.toString(QUuid::WithoutBraces));
     Server chain;
     chain.profileId = profileId;
     chain.name = QStringLiteral("WARP → %1").arg(exitIt->name);
     chain.protocol = QStringLiteral("chain");
     chain.address = QStringLiteral("chain");
-    chain.serverIds = chainIds;
     chain.sortOrder = nextOrder;
-    chain.settingsJson = QStringLiteral("{}");
+    chain.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+        {QStringLiteral("serverIds"), hopArray}
+    }).toJson(QJsonDocument::Compact));
     if (!profileRepository_->saveServer(chain)) {
         emit operationCompleted(false, QStringLiteral("Unable to save the WARP-first Chain: %1").arg(profileRepository_->lastError()));
         return {};
