@@ -23,6 +23,7 @@ ColumnLayout {
     property string uriDraft: "https://cloudflareaccess.com"
     property string mtuDraft: "1280"
     property string selectedExitServerId: ""
+    property string serviceLogText: ""
     readonly property var exitServerOptions: App.getActiveProfile().servers.filter(s => s.proto !== "chain" && s.proto !== "masque" && s.upstreamId !== App.warpServiceData.id)
     onVisibleChanged: if (visible && status.registered) { socksPortDraft = String(status.serviceSocksPort || 17890); httpPortDraft = String(status.serviceHttpPort || 17891); autoStartDraft = !!status.serviceAutoStart; endpointModeDraft = status.endpointMode || "auto"; endpointDraft = status.manualEndpoint || ""; endpointPortDraft = String(status.manualEndpointPort || 443); vhttpDraft = status.vhttp || "auto"; sniDraft = status.sni || "www.cloudflare.com"; uriDraft = status.uri || "https://cloudflareaccess.com"; mtuDraft = String(status.mtu || 1280) }
     readonly property var proxyOptions: {
@@ -38,6 +39,13 @@ ColumnLayout {
         if (warp.running)
             options.push({ id: String(warp.id), text: "WARP · SOCKS " + warp.socksPort })
         return options
+    }
+
+    Timer {
+        interval: 1500
+        repeat: true
+        running: root.visible && root.status.serviceEnabled
+        onTriggered: root.serviceLogText = coreDeck.getInstanceLogsFromUi(root.status.serviceId, 120)
     }
 
     Label {
@@ -354,6 +362,44 @@ ColumnLayout {
                 color: Theme.warning
                 wrapMode: Text.WordWrap
             }
+            Rectangle {
+                Layout.fillWidth: true
+                visible: root.status.serviceEnabled
+                radius: 10
+                color: Theme.bgSurface
+                border.color: Theme.border
+                implicitHeight: serviceLogsColumn.implicitHeight + 20
+                ColumnLayout {
+                    id: serviceLogsColumn
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: qsTr("WARP service logs"); color: Theme.textMain; font.bold: true }
+                        Item { Layout.fillWidth: true }
+                        Button {
+                            text: qsTr("Refresh")
+                            onClicked: root.serviceLogText = coreDeck.getInstanceLogsFromUi(root.status.serviceId, 120)
+                        }
+                    }
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 180
+                        clip: true
+                        TextArea {
+                            width: parent.width
+                            readOnly: true
+                            selectByMouse: true
+                            wrapMode: TextEdit.NoWrap
+                            font.family: "monospace"
+                            font.pixelSize: 11
+                            color: Theme.textMuted
+                            text: root.serviceLogText
+                        }
+                    }
+                }
+            }
+
             Label {
                 visible: !root.status.runtimeVerified
                 Layout.fillWidth: true
