@@ -1,7 +1,11 @@
 #include "core/singbox_config_builder.h"
+#include "core/singbox_runtime_info.h"
 #include "domain/profile.h"
 
 #include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QFile>
 #include <QProcess>
 #include <QTemporaryDir>
@@ -117,6 +121,92 @@ private slots:
                 QVERIFY2(validate(binary.second, node, filePath, &diagnostic), qPrintable(diagnostic));
             }
         }
+    }
+
+
+    void validatesWarpMasqueUrlTestFailoverAgainstPinnedSingBoxLx() {
+        const QString executable = qEnvironmentVariable("COREDECK_SINGBOX_LX_EXECUTABLE");
+        const QString privateKey = qEnvironmentVariable("COREDECK_WARP_TEST_PRIVATE_KEY");
+        const QString publicKey = qEnvironmentVariable("COREDECK_WARP_TEST_PUBLIC_KEY");
+        if (executable.isEmpty() || privateKey.isEmpty() || publicKey.isEmpty())
+            QSKIP("Set the pinned sing-box-lx executable and generated WARP test keys to validate MASQUE failover.");
+
+        const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
+        QVERIFY2(runtime.valid && runtime.singBoxLx, qPrintable(runtime.error));
+
+        const QJsonObject settings{
+            {QStringLiteral("privateKey"), privateKey},
+            {QStringLiteral("publicKey"), publicKey},
+            {QStringLiteral("ip"), QStringLiteral("172.16.0.2/32")},
+            {QStringLiteral("ipv6"), QStringLiteral("2606:4700:110::2/128")},
+            {QStringLiteral("vhttp"), QStringLiteral("auto")},
+            {QStringLiteral("sni"), QStringLiteral("www.cloudflare.com")},
+            {QStringLiteral("uri"), QStringLiteral("https://cloudflareaccess.com")},
+            {QStringLiteral("mtu"), 1280}
+        };
+        const Server warp = server(QStringLiteral("masque"), QStringLiteral("162.159.198.55"),
+            QString::fromUtf8(QJsonDocument(settings).toJson(QJsonDocument::Compact)));
+        Instance instance;
+        instance.id = QUuid::createUuid();
+        instance.profileId = warp.profileId;
+        instance.serverId = warp.id;
+        instance.name = QStringLiteral("Real sing-box-lx WARP failover validation");
+        instance.socksPort = 26280;
+        instance.httpPort = 26281;
+
+        const auto built = SingBoxConfigBuilder([runtime] { return runtime; }).build(instance, warp);
+        QVERIFY2(built.ok, qPrintable(built.error));
+        QJsonObject config = built.document.object();
+        const QJsonArray originalOutbounds = config.value(QStringLiteral("outbounds")).toArray();
+        QJsonObject masque;
+        QJsonArray outbounds;
+        for (const QJsonValue& value : originalOutbounds) {
+            const QJsonObject outbound = value.toObject();
+            if (outbound.value(QStringLiteral("type")).toString() == QStringLiteral("masque"))
+                masque = outbound;
+            else
+                outbounds.append(outbound);
+        }
+        QVERIFY(!masque.isEmpty());
+
+        QJsonObject first = masque;
+        first.insert(QStringLiteral("tag"), QStringLiteral("proxy-candidate-0"));
+        first.insert(QStringLiteral("server"), QStringLiteral("162.159.198.55"));
+        QJsonObject second = masque;
+        second.insert(QStringLiteral("tag"), QStringLiteral("proxy-candidate-1"));
+        second.insert(QStringLiteral("server"), QStringLiteral("162.159.198.56"));
+        outbounds.prepend(second);
+        outbounds.prepend(first);
+        outbounds.append(QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("urltest")},
+            {QStringLiteral("tag"), QStringLiteral("proxy")},
+            {QStringLiteral("outbounds"), QJsonArray{QStringLiteral("proxy-candidate-0"), QStringLiteral("proxy-candidate-1")}},
+            {QStringLiteral("url"), QStringLiteral("https://www.gstatic.com/generate_204")},
+            {QStringLiteral("interval"), QStringLiteral("30s")},
+            {QStringLiteral("tolerance"), 50},
+            {QStringLiteral("idle_timeout"), QStringLiteral("5m")},
+            {QStringLiteral("interrupt_exist_connections"), true}
+        });
+        config.insert(QStringLiteral("outbounds"), outbounds);
+
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString filePath = directory.filePath(QStringLiteral("warp-masque-urltest.json"));
+        QFile file(filePath);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray json = QJsonDocument(config).toJson(QJsonDocument::Indented);
+        QCOMPARE(file.write(json), static_cast<qint64>(json.size()));
+        file.close();
+
+        QProcess process;
+        process.setProcessChannelMode(QProcess::MergedChannels);
+        process.start(executable, {QStringLiteral("check"), QStringLiteral("-c"), filePath});
+        QVERIFY2(process.waitForStarted(5000), qPrintable(process.errorString()));
+        QVERIFY2(process.waitForFinished(15000), "sing-box-lx MASQUE failover config validation timed out.");
+        const QByteArray output = process.readAll();
+        QVERIFY2(process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0,
+            qPrintable(QStringLiteral("sing-box-lx rejected MASQUE URLTest failover config: %1")
+                .arg(QString::fromUtf8(output))));
     }
 
     void validatesExtendedProtocolsAndOrderedChainAgainstLatestRelease() {
