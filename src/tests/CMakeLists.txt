@@ -57,9 +57,18 @@ add_test(NAME xray_config_builder COMMAND test_xray_config_builder)
 
 qt_add_executable(test_singbox_config_builder
     unit/test_singbox_config_builder.cpp
-    unit/test_singbox_config_builder.h
 )
 target_link_libraries(test_singbox_config_builder PRIVATE coredeck_domain Qt6::Test)
+
+# Keep this test's moc generation explicit. The class uses a large set of
+# inline QtTest slots; explicit moc avoids an empty AUTOMOC aggregation unit
+# on toolchains where the header scan misses the test class.
+set_target_properties(test_singbox_config_builder PROPERTIES AUTOMOC OFF)
+qt6_wrap_cpp(test_singbox_config_builder_moc
+    unit/test_singbox_config_builder.h
+    TARGET test_singbox_config_builder
+)
+target_sources(test_singbox_config_builder PRIVATE ${test_singbox_config_builder_moc})
 add_test(NAME singbox_config_builder COMMAND test_singbox_config_builder)
 
 qt_add_executable(test_chain_server_resolver unit/test_chain_server_resolver.cpp)

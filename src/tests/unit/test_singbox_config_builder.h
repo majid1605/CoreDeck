@@ -8,21 +8,6 @@
 #include <QtTest>
 using namespace coredeck;
 
-namespace {
-SingBoxConfigBuilder verifiedSingBoxLxBuilder()
-{
-    return SingBoxConfigBuilder([] {
-        SingBoxRuntimeInfo runtime;
-        runtime.valid = true;
-        runtime.singBoxLx = true;
-        runtime.version = QStringLiteral("1.14.9-lx.56");
-        runtime.buildTags = {QStringLiteral("with_gvisor"),QStringLiteral("with_quic"),
-            QStringLiteral("with_wireguard"),QStringLiteral("with_utls"),QStringLiteral("with_xhttp"),
-            QStringLiteral("with_awg"),QStringLiteral("with_trusttunnel"),QStringLiteral("with_clash_api")};
-        return runtime;
-    });
-}
-} // namespace
 class SingBoxConfigBuilderTests final : public QObject {
     Q_OBJECT
 private slots:
