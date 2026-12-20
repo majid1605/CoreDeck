@@ -64,7 +64,7 @@ bool WarpEndpointScanner::parseCandidate(const QString& raw, quint16 defaultPort
 }
 void WarpEndpointScanner::scan(const QStringList& endpoints, quint16 defaultPort, int timeoutMs)
 {
-    if (busy_) { emit scanFinished(results_); return; }
+    if (busy_) return;
     timeout_.stop(); socket_.abort(); candidates_.clear(); results_.clear(); nextCandidate_ = 0;
     timeoutMs_ = qBound(250, timeoutMs, 10000);
     QSet<QString> seen;

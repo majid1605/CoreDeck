@@ -3,6 +3,8 @@
 #include <QElapsedTimer>
 #include <QHostAddress>
 #include <QList>
+#include <QStringList>
+#include <QVariantMap>
 #include <QTcpSocket>
 #include <QTimer>
 #include <QVariantList>
