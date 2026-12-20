@@ -2,6 +2,7 @@
 
 #include "core/singbox_adapter.h"
 #include "core/singbox_config_builder.h"
+#include <QObject>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSettings>
