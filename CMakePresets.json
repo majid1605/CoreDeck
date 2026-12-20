@@ -87,6 +87,14 @@
       "output": {
         "outputOnFailure": true
       }
+    },
+    {
+      "name": "release-portable",
+      "configurePreset": "release-portable",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }
