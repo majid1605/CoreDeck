@@ -61,6 +61,7 @@ public:
     QByteArray requestHeader(int index) const { return requests_.at(index).header; }
     QByteArray requestMethod(int index) const { return requests_.at(index).method; }
     QByteArray requestPath(int index) const { return requests_.at(index).path; }
+    void setPeerPublicKey(QByteArray value) { peerPublicKey_ = std::move(value); }
 
 private:
     struct Request { QByteArray method; QByteArray path; QByteArray body; QByteArray header; };
@@ -72,7 +73,32 @@ private:
         if (method == "POST" && path.endsWith("/reg")) {
             body = R"({"id":"device-1","token":"token-1"})";
         } else if (method == "PATCH" && path.endsWith("/reg/device-1")) {
-            body = R"({"id":"device-1","config":{"peers":[{"public_key":"-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==\n-----END PUBLIC KEY-----","endpoint":{"v4":"162.159.198.2:443","v6":"[2606:4700:103::2]:443"}}],"interface":{"addresses":{"v4":"172.16.0.2/32","v6":"2606:4700:110::2/128"}}},"account":{"id":"account-1","account_type":"free","license":"","premium_data":0}})";
+            const QJsonObject peer{
+                {QStringLiteral("public_key"), QString::fromLatin1(peerPublicKey_)},
+                {QStringLiteral("endpoint"), QJsonObject{
+                    {QStringLiteral("v4"), QStringLiteral("162.159.198.2:443")},
+                    {QStringLiteral("v6"), QStringLiteral("[2606:4700:103::2]:443")}
+                }}
+            };
+            const QJsonObject response{
+                {QStringLiteral("id"), QStringLiteral("device-1")},
+                {QStringLiteral("config"), QJsonObject{
+                    {QStringLiteral("peers"), QJsonArray{peer}},
+                    {QStringLiteral("interface"), QJsonObject{
+                        {QStringLiteral("addresses"), QJsonObject{
+                            {QStringLiteral("v4"), QStringLiteral("172.16.0.2/32")},
+                            {QStringLiteral("v6"), QStringLiteral("2606:4700:110::2/128")}
+                        }}
+                    }}
+                }},
+                {QStringLiteral("account"), QJsonObject{
+                    {QStringLiteral("id"), QStringLiteral("account-1")},
+                    {QStringLiteral("account_type"), QStringLiteral("free")},
+                    {QStringLiteral("license"), QString()},
+                    {QStringLiteral("premium_data"), 0}
+                }}
+            };
+            body = QJsonDocument(response).toJson(QJsonDocument::Compact);
         } else if (method == "GET" && path.endsWith("/reg/device-1/account")) {
             body = R"({"id":"account-1","account_type":"unlimited","license":"AAAA-BBBB-CCCC","premium_data":987654})";
         } else if (method == "PUT" && path.endsWith("/reg/device-1/account")) {
@@ -97,6 +123,7 @@ private:
     QTcpServer server_;
     QHash<QTcpSocket*, QByteArray> buffers_;
     QList<Request> requests_;
+    QByteArray peerPublicKey_ = QByteArrayLiteral("-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==\n-----END PUBLIC KEY-----");
 };
 
 class ScopedSecretTool final {
@@ -196,6 +223,47 @@ private slots:
         QVERIFY(!finished.takeFirst().at(0).toBool());
         QCOMPARE(api.requestCount(), 0);
         QVERIFY(!manager.isRegistered());
+    }
+
+    void registrationRejectsP256PublicPointOutsideCurve()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ScopedSecretTool secretTool(directory.path());
+        if (!secretTool.isValid()) QSKIP("Secure WARP key storage is not implemented on this platform.");
+
+        // SubjectPublicKeyInfo for id-ecPublicKey / prime256v1 with an
+        // uncompressed all-zero point. The DER is structurally valid, but the
+        // point is not on P-256 and must not be accepted.
+        const QByteArray algorithm = QByteArray::fromHex(
+            "301306072a8648ce3d020106082a8648ce3d030107");
+        QByteArray point(65, '\\0');
+        point[0] = char(0x04);
+        QByteArray bitString;
+        bitString.append(char(0x03));
+        bitString.append(char(66));
+        bitString.append(char(0x00));
+        bitString.append(point);
+        const QByteArray content = algorithm + bitString;
+        QByteArray invalidPointDer;
+        invalidPointDer.append(char(0x30));
+        invalidPointDer.append(char(content.size()));
+        invalidPointDer.append(content);
+
+        FakeCloudflareApi api;
+        QVERIFY(api.start());
+        api.setPeerPublicKey(invalidPointDer.toBase64());
+        const QUrl baseUrl(QStringLiteral("http://127.0.0.1:%1/v0a4471").arg(api.port()));
+        WarpManager manager(directory.path(), baseUrl);
+        QSignalSpy finished(&manager, &WarpManager::operationFinished);
+
+        manager.registerDevice(true);
+        QTRY_COMPARE(finished.count(), 1);
+        const auto result = finished.takeFirst();
+        QVERIFY(!result.at(0).toBool());
+        QVERIFY(manager.lastError().contains(QStringLiteral("invalid P-256")));
+        QVERIFY(!manager.isRegistered());
+        QCOMPARE(api.requestCount(), 2);
     }
 
     void registrationEnrollsP256AndPersistsOnlyEncryptedSecrets()

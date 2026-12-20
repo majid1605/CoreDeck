@@ -80,10 +80,20 @@ QString jsonString(const QJsonObject& object, const QString& key)
 
 bool validateP256PublicKey(const QByteArray& der)
 {
-    const unsigned char* cursor = reinterpret_cast<const unsigned char*>(der.constData());
+    if (der.isEmpty()) return false;
+    const unsigned char* const begin = reinterpret_cast<const unsigned char*>(der.constData());
+    const unsigned char* cursor = begin;
     EcKeyPtr key(d2i_EC_PUBKEY(nullptr, &cursor, der.size()));
-    return key && cursor == reinterpret_cast<const unsigned char*>(der.constData()) + der.size() &&
-        EC_GROUP_get_curve_name(EC_KEY_get0_group(key.get())) == NID_X9_62_prime256v1;
+    if (!key || cursor != begin + der.size()) return false;
+
+    const EC_GROUP* group = EC_KEY_get0_group(key.get());
+    if (!group || EC_GROUP_get_curve_name(group) != NID_X9_62_prime256v1)
+        return false;
+
+    // d2i_EC_PUBKEY verifies the DER structure, not that the decoded point is
+    // a valid point on the selected curve. Reject malformed/off-curve points
+    // before persisting or passing the peer key to the MASQUE runtime.
+    return EC_KEY_check_key(key.get()) == 1;
 }
 
 bool validIpPrefix(const QString& value, QAbstractSocket::NetworkLayerProtocol expected)
