@@ -76,6 +76,9 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("exitCountry"), warpExitCountry_);
     status.insert(QStringLiteral("exitCheckBusy"), warpExitCheckBusy_);
     status.insert(QStringLiteral("exitError"), warpExitError_);
+    const auto traffic = trafficCounters_.value(service.id, qMakePair<quint64, quint64>(0, 0));
+    status.insert(QStringLiteral("uploadTotal"), QVariant::fromValue<qulonglong>(traffic.first));
+    status.insert(QStringLiteral("downloadTotal"), QVariant::fromValue<qulonglong>(traffic.second));
     if (runtimeSelected && !runtimeVerified && status.value(QStringLiteral("error")).toString().isEmpty())
         status.insert(QStringLiteral("error"), QStringLiteral("The selected sing-box-lx binary changed or has not been verified. Reinstall or reselect it in Core Manager."));
     return status;

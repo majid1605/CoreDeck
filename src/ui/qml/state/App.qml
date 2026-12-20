@@ -63,7 +63,7 @@ QtObject {
         } catch (e) { return "" }
     }
 
-    function coreName(c) { return c === "xray" ? "Xray" : (c === "singbox" ? "sing-box" : (c === "concord" ? "Concord" : (c === "tor" ? "Tor" : "External"))) }
+    function coreName(c) { return c === "xray" ? "Xray" : (c === "singbox" ? "sing-box" : (c === "concord" ? "Concord" : (c === "tor" ? "Tor" : (c === "warp" ? "WARP" : "External")))) }
     function gb(bytes) { return (Number(bytes || 0) / 1073741824).toFixed(2) + " GB" }
 
     readonly property var instancesData: {
@@ -88,6 +88,17 @@ QtObject {
         return Object.assign({}, t, { id: "tor-service", name: "Tor", core: "Tor",
             dashboardColor: t.dashboardColor || "#8B5CF6" })
     }
+    readonly property var warpServiceData: {
+        revision; statsTick
+        const w = coreDeck.warpStatusFromUi()
+        return { id: String(w.serviceId || ""), name: "WARP", core: "warp", enabled: !!w.serviceEnabled,
+            socksPort: Number(w.serviceSocksPort || 0), httpPort: Number(w.serviceHttpPort || 0),
+            running: !!w.serviceRunning, state: w.serviceState || "Stopped", autoStart: !!w.serviceAutoStart,
+            exitIp: String(w.exitIp || ""), exitCountry: String(w.exitCountry || ""),
+            up: Number(w.uploadTotal || 0), down: Number(w.downloadTotal || 0),
+            dashboardColor: instanceCardColor("warp-service") || "#7C3AED" }
+    }
+    readonly property var dashboardWarpData: warpServiceData
 
     // Server lists are loaded only when a screen actually reads them.
     function mapServerRows(rows) {
@@ -96,7 +107,7 @@ QtObject {
             try { settings = JSON.parse(s.settingsJson || "{}") } catch (e) {}
             const upstreamId = String(settings.coreDeckInstanceId || "")
             const warpManaged = settings.warpManaged === true
-            const upstream = upstreamId ? (coreDeck.instances.find(i => String(i.id) === upstreamId) || (String(coreDeck.torService.id || "") === upstreamId ? coreDeck.torService : null)) : null
+            const upstream = upstreamId ? (coreDeck.instances.find(i => String(i.id) === upstreamId) || (String(coreDeck.torService.id || "") === upstreamId ? coreDeck.torService : null) || (warpServiceData.enabled && warpServiceData.id === upstreamId ? warpServiceData : null)) : null
             return {
                 id: s.id, name: s.name, proto: s.type,
                 addr: warpManaged ? "Cloudflare WARP · managed" : (upstreamId ? (upstream ? "Instance SOCKS · " + upstream.name + ":" + upstream.socksPort : "Missing Instance reference") : s.endpoint),
@@ -153,7 +164,7 @@ QtObject {
     readonly property var emptyInstance: ({ id: "", name: "No instance", core: "—", socksPort: 0, httpPort: 0, running: false, profileId: "", activeServerId: "", totalUpGb: "0 GB", totalDownGb: "0 GB", up: 0, down: 0 })
     readonly property var emptyProfile: ({ type: "manual", name: "No profile", servers: [], subUrl: "", usedGb: 0, totalGb: 0, expireDate: "—", autoUpdateHours: 0, lastUpdated: "" })
 
-    function getInstanceById(id) { return id === "tor-service" || torServiceData.id === id ? torServiceData : (instancesData.find(i => i.id === id) || emptyInstance) }
+    function getInstanceById(id) { return id === "tor-service" || torServiceData.id === id ? torServiceData : (warpServiceData.enabled && warpServiceData.id === id ? warpServiceData : (instancesData.find(i => i.id === id) || emptyInstance)) }
     function getActiveInstance() { return instancesData.find(i => i.id === activeInstanceId) || instancesData[0] || emptyInstance }
     function getProfileKeys() { return Object.keys(profilesData) }
     function getActiveProfile() { return profilesData[getActiveInstance().profileId] || profilesData[getProfileKeys()[0]] || emptyProfile }
@@ -282,7 +293,7 @@ QtObject {
         interval: 20000; running: true; repeat: true
         onTriggered: {
             const every = Math.max(1, Number(fileReader.value("ipCheckMinutes", "5")) || 5) * 60000
-            for (const i of app.instancesData.concat(app.torServiceData.id ? [app.torServiceData] : [])) {
+            for (const i of app.instancesData.concat(app.torServiceData.id ? [app.torServiceData] : []).concat(app.warpServiceData.enabled ? [app.warpServiceData] : [])) {
                 const info = app.exitInfo[i.id]
                 if (i.running && (i.core !== "tor" || i.torBootstrapped) && !(info && info.busy) && (!info || !info.at || Date.now() - info.at.getTime() >= every)) app.checkExit(i.id)
             }
@@ -310,6 +321,11 @@ QtObject {
             else startTorService()
             return
         }
+        if (String(instance.core).toLowerCase() === "warp") {
+            if (instance.running) coreDeck.stopWarpServiceFromUi()
+            else coreDeck.startWarpServiceFromUi()
+            return
+        }
         if (instance.running) coreDeck.stopInstanceFromUi(id)
         else coreDeck.startInstanceFromUi(id)
     }
@@ -318,6 +334,11 @@ QtObject {
         if (String(instance.core).toLowerCase() === "tor") {
             if (instance.running) { stopTorService(); Qt.callLater(startTorService) }
             else if (instance.enabled) startTorService()
+            return
+        }
+        if (String(instance.core).toLowerCase() === "warp") {
+            if (instance.running) { coreDeck.stopWarpServiceFromUi(); Qt.callLater(() => coreDeck.startWarpServiceFromUi()) }
+            else if (instance.enabled) coreDeck.startWarpServiceFromUi()
             return
         }
         coreDeck.restartInstanceFromUi(id)
@@ -329,10 +350,14 @@ QtObject {
             if (run && !torServiceData.running) startTorService()
             else if (!run && torServiceData.running) stopTorService()
         }
+        if (warpServiceData.enabled) {
+            if (run && !warpServiceData.running) coreDeck.startWarpServiceFromUi()
+            else if (!run && warpServiceData.running) coreDeck.stopWarpServiceFromUi()
+        }
     }
     function deleteInstance(id) {
         const instance = getInstanceById(id)
-        if (String(instance.core).toLowerCase() === "tor") return
+        if (String(instance.core).toLowerCase() === "tor" || String(instance.core).toLowerCase() === "warp") return
         confirmRequested("Delete Instance", "Delete " + instance.name + "?", () => coreDeck.removeInstanceFromUi(id))
     }
     function createInstance(name, core, port, profileId, serverId) {
@@ -539,7 +564,7 @@ QtObject {
         onTriggered: {
             const next = {}
             let up = 0, down = 0
-            for (const inst of app.instancesData.concat([app.dashboardTorData])) {
+            for (const inst of app.instancesData.concat([app.dashboardTorData]).concat(app.warpServiceData.enabled ? [app.dashboardWarpData] : [])) {
                 const old = app.speeds[inst.id]
                 const u = old ? Math.max(0, inst.up - old.upTotal) / 1048576 : 0
                 const d = old ? Math.max(0, inst.down - old.downTotal) / 1048576 : 0
