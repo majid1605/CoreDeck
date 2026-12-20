@@ -28,7 +28,7 @@ private slots:
     {
         WarpEndpointScanner scanner;
         QSignalSpy finished(&scanner, &WarpEndpointScanner::scanFinished);
-        scanner.scan({QStringLiteral("not-an-ip"), QStringLiteral("192.0.2.1:70000"), QStringLiteral("[2001:db8::1]:443")});
+        scanner.scan({QStringLiteral("not-an-ip"), QStringLiteral("192.0.2.1:70000"), QStringLiteral("[2001:db8::zz]:443")});
         QCOMPARE(finished.count(), 1);
         const QVariantList results = finished.takeFirst().at(0).toList();
         QCOMPARE(results.size(), 3);
