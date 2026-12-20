@@ -323,6 +323,11 @@ ColumnLayout {
                 }
                 Label { text: qsTr("SOCKS %1 · HTTP %2").arg(root.status.serviceSocksPort || "—").arg(root.status.serviceHttpPort || "—"); color: Theme.textMuted }
                 Label {
+                    visible: !!root.status.activeEndpoint
+                    text: qsTr("Active endpoint: %1").arg(root.status.activeEndpoint)
+                    color: Theme.textMuted
+                }
+                Label {
                     text: root.status.exitIp ? qsTr("Exit: %1 · %2").arg(root.status.exitIp).arg(root.status.exitCountry || "—")
                         : (root.status.exitCheckBusy ? qsTr("Checking exit IP…") : qsTr("Exit IP not checked"))
                     color: root.status.exitIp ? Theme.success : Theme.textMuted

@@ -510,6 +510,7 @@ private:
     [[nodiscard]] Instance warpRuntimeAdapter() const;
     QString autoSelectBestServerForInstance(const QString& instanceId, bool warpOnly);
     void startWarpServiceCore();
+    void refreshWarpActiveEndpointFromUi();
     void loadSettings();
     void saveSettings();
     void emitUiDataChanged();
@@ -528,7 +529,10 @@ private:
     QString warpExitIp_;
     QString warpExitCountry_;
     QString warpExitError_;
+    QString warpActiveEndpoint_;
     bool warpExitCheckBusy_{false};
+    bool warpEndpointStatusBusy_{false};
+    QTimer* warpEndpointStatusTimer_{nullptr};
     TorBridgeScanner* torBridgeScanner_{nullptr};
     QThread* torBridgeScannerThread_{nullptr};
     std::unique_ptr<TorBridgeSourceClient> torBridgeSourceClient_;

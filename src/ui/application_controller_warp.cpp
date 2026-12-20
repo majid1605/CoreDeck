@@ -99,6 +99,7 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("exitCountry"), warpExitCountry_);
     status.insert(QStringLiteral("exitCheckBusy"), warpExitCheckBusy_);
     status.insert(QStringLiteral("exitError"), warpExitError_);
+    status.insert(QStringLiteral("activeEndpoint"), warpActiveEndpoint_);
     const auto traffic = trafficCounters_.value(service.id, qMakePair<quint64, quint64>(0, 0));
     status.insert(QStringLiteral("uploadTotal"), QVariant::fromValue<qulonglong>(traffic.first));
     status.insert(QStringLiteral("downloadTotal"), QVariant::fromValue<qulonglong>(traffic.second));
@@ -488,7 +489,10 @@ void ApplicationController::startWarpServiceCore()
         [this, id = instance.id](InstanceState state) {
             onCoreProcessStateChanged(id, state);
             if (state == InstanceState::Running)
-                QTimer::singleShot(700, this, [this] { checkWarpExitFromUi(); });
+                QTimer::singleShot(700, this, [this] {
+                    refreshWarpActiveEndpointFromUi();
+                    checkWarpExitFromUi();
+                });
         });
     connect(process, &CoreProcess::logMessage, this,
         [this, id = instance.id](const QString& message) { onCoreProcessLog(id, message); });
@@ -545,6 +549,81 @@ bool ApplicationController::saveWarpServiceSettingsFromUi(int socksPort, int htt
     return true;
 }
 
+
+
+void ApplicationController::refreshWarpActiveEndpointFromUi()
+{
+    const Instance service = warpRuntimeAdapter();
+    const CoreProcess* process = !service.id.isNull() && coreProcessManager_
+        ? coreProcessManager_->find(service.id) : nullptr;
+    if (!process || !process->isRunning()) {
+        if (warpEndpointStatusTimer_) warpEndpointStatusTimer_->stop();
+        warpEndpointStatusBusy_ = false;
+        if (!warpActiveEndpoint_.isEmpty()) {
+            warpActiveEndpoint_.clear();
+            emitUiDataChanged();
+        }
+        return;
+    }
+    if (!warpEndpointStatusTimer_) {
+        warpEndpointStatusTimer_ = new QTimer(this);
+        warpEndpointStatusTimer_->setInterval(10000);
+        connect(warpEndpointStatusTimer_, &QTimer::timeout,
+                this, &ApplicationController::refreshWarpActiveEndpointFromUi);
+    }
+    if (!warpEndpointStatusTimer_->isActive()) warpEndpointStatusTimer_->start();
+    if (warpEndpointStatusBusy_) return;
+
+    const QString secret = singBoxApiSecrets_.value(service.id);
+    const int apiPort = static_cast<int>(service.socksPort) + 20000;
+    if (secret.isEmpty() || apiPort < 1 || apiPort > 65535) return;
+
+    warpEndpointStatusBusy_ = true;
+    auto* manager = new QNetworkAccessManager(this);
+    manager->setProxy(QNetworkProxy::NoProxy);
+    QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/proxies/proxy").arg(apiPort)));
+    request.setRawHeader(QByteArrayLiteral("Authorization"), QByteArrayLiteral("Bearer ") + secret.toUtf8());
+    request.setTransferTimeout(4000);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    QNetworkReply* reply = manager->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, manager, reply, id = service.id] {
+        QString selectedEndpoint;
+        if (reply->error() == QNetworkReply::NoError && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200) {
+            const QByteArray payload = reply->read(32 * 1024 + 1);
+            if (payload.size() <= 32 * 1024) {
+                QJsonParseError parseError;
+                const QJsonDocument document = QJsonDocument::fromJson(payload, &parseError);
+                if (parseError.error == QJsonParseError::NoError && document.isObject()) {
+                    const QString selectedTag = document.object().value(QStringLiteral("now")).toString().trimmed();
+                    static const QRegularExpression candidateTag(QStringLiteral("^warp-candidate-(\\d+)$"));
+                    const auto match = candidateTag.match(selectedTag);
+                    if (match.hasMatch()) {
+                        bool indexOk = false;
+                        const int index = match.captured(1).toInt(&indexOk);
+                        const QJsonArray candidates = QJsonDocument::fromJson(
+                            QSettings().value(QStringLiteral("warp/autoEndpoints")).toString().toUtf8()).array();
+                        if (indexOk && index >= 0 && index < candidates.size()) {
+                            const QJsonObject candidate = candidates.at(index).toObject();
+                            selectedEndpoint = QStringLiteral("%1:%2")
+                                .arg(candidate.value(QStringLiteral("host")).toString())
+                                .arg(candidate.value(QStringLiteral("port")).toInt());
+                        }
+                    } else {
+                        selectedEndpoint = selectedTag;
+                    }
+                }
+            }
+        }
+        if (id == warpRuntimeAdapter().id && !selectedEndpoint.isEmpty()
+            && warpActiveEndpoint_ != selectedEndpoint) {
+            warpActiveEndpoint_ = selectedEndpoint;
+            emitUiDataChanged();
+        }
+        warpEndpointStatusBusy_ = false;
+        reply->deleteLater();
+        manager->deleteLater();
+    });
+}
 
 void ApplicationController::checkWarpExitFromUi()
 {
