@@ -7,6 +7,7 @@
 #include "application/port_allocator.h"
 
 #include <algorithm>
+#include <limits>
 
 #include <QCoreApplication>
 #include <QFile>
@@ -82,6 +83,8 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("endpointMode"), warpPrefs.value(QStringLiteral("warp/endpointMode"), QStringLiteral("auto")).toString());
     status.insert(QStringLiteral("manualEndpoint"), warpPrefs.value(QStringLiteral("warp/manualEndpoint")).toString());
     status.insert(QStringLiteral("manualEndpointPort"), warpPrefs.value(QStringLiteral("warp/manualEndpointPort"), 443).toInt());
+    status.insert(QStringLiteral("autoEndpoint"), warpPrefs.value(QStringLiteral("warp/autoEndpoint")).toString());
+    status.insert(QStringLiteral("autoEndpointPort"), warpPrefs.value(QStringLiteral("warp/autoEndpointPort"), 443).toInt());
     status.insert(QStringLiteral("vhttp"), warpPrefs.value(QStringLiteral("warp/vhttp"), QStringLiteral("auto")).toString());
     status.insert(QStringLiteral("sni"), warpPrefs.value(QStringLiteral("warp/sni"), QStringLiteral("www.cloudflare.com")).toString());
     status.insert(QStringLiteral("uri"), warpPrefs.value(QStringLiteral("warp/uri"), QStringLiteral("https://cloudflareaccess.com")).toString());
@@ -132,6 +135,53 @@ void ApplicationController::scanWarpEndpointsFromUi(const QString& candidateText
     }
     warpEndpointScanner_->scan(candidates, 443, 1800);
     emitUiDataChanged();
+}
+
+
+bool ApplicationController::autoSelectFastestWarpEndpointFromUi()
+{
+    if (!warpManager_ || !warpManager_->isRegistered() || !warpEndpointScanner_ || warpEndpointScanner_->isBusy()) {
+        emit operationCompleted(false, QStringLiteral("Register WARP and finish the endpoint scan first."));
+        return false;
+    }
+    const Instance service = warpRuntimeAdapter();
+    const Instance* runtime = !service.id.isNull() && instanceRegistry_ ? instanceRegistry_->find(service.id) : nullptr;
+    if (runtime && runtime->state != InstanceState::Stopped && runtime->state != InstanceState::Failed) {
+        emit operationCompleted(false, QStringLiteral("Stop the WARP service before changing its automatic endpoint."));
+        return false;
+    }
+    QVariantMap best;
+    qint64 bestLatency = std::numeric_limits<qint64>::max();
+    for (const QVariant& value : warpEndpointScanner_->results()) {
+        const QVariantMap candidate = value.toMap();
+        if (!candidate.value(QStringLiteral("reachable")).toBool()
+            || !candidate.value(QStringLiteral("usable")).toBool())
+            continue;
+        const qint64 latency = candidate.value(QStringLiteral("latencyMs")).toLongLong();
+        if (latency >= 0 && latency < bestLatency) {
+            best = candidate;
+            bestLatency = latency;
+        }
+    }
+    if (best.isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("No usable endpoint completed a TCP connection. Scan endpoints first."));
+        return false;
+    }
+    QSettings prefs;
+    prefs.setValue(QStringLiteral("warp/endpointMode"), QStringLiteral("auto"));
+    prefs.setValue(QStringLiteral("warp/autoEndpoint"), best.value(QStringLiteral("host")).toString());
+    prefs.setValue(QStringLiteral("warp/autoEndpointPort"), best.value(QStringLiteral("port")).toInt());
+    prefs.sync();
+    if (prefs.status() != QSettings::NoError) {
+        emit operationCompleted(false, QStringLiteral("Unable to persist the automatic WARP endpoint selection."));
+        return false;
+    }
+    emit operationCompleted(true, QStringLiteral("Fastest TCP-reachable endpoint selected for automatic mode: %1:%2 (%3 ms). Verify the MASQUE tunnel with Check exit IP after starting WARP.")
+        .arg(best.value(QStringLiteral("host")).toString())
+        .arg(best.value(QStringLiteral("port")).toInt())
+        .arg(bestLatency));
+    emitUiDataChanged();
+    return true;
 }
 
 void ApplicationController::cancelWarpEndpointScanFromUi()

@@ -426,7 +426,19 @@ private slots:
         const QString key = QStringLiteral("cores/useSingBoxLx");
         const bool hadPrevious = settings.contains(key);
         const QVariant previous = settings.value(key);
+        const QString endpointModeKey = QStringLiteral("warp/endpointMode");
+        const QString autoEndpointKey = QStringLiteral("warp/autoEndpoint");
+        const QString autoEndpointPortKey = QStringLiteral("warp/autoEndpointPort");
+        const bool hadEndpointMode = settings.contains(endpointModeKey);
+        const bool hadAutoEndpoint = settings.contains(autoEndpointKey);
+        const bool hadAutoEndpointPort = settings.contains(autoEndpointPortKey);
+        const QVariant previousEndpointMode = settings.value(endpointModeKey);
+        const QVariant previousAutoEndpoint = settings.value(autoEndpointKey);
+        const QVariant previousAutoEndpointPort = settings.value(autoEndpointPortKey);
         settings.setValue(key, true);
+        settings.setValue(endpointModeKey, QStringLiteral("auto"));
+        settings.setValue(autoEndpointKey, QStringLiteral("162.159.198.55"));
+        settings.setValue(autoEndpointPortKey, 8443);
 
         Instance instance;
         instance.name = QStringLiteral("WARP test");
@@ -456,8 +468,8 @@ private slots:
             }
         }
         QVERIFY(!masque.isEmpty());
-        QCOMPARE(masque.value(QStringLiteral("server")).toString(), QStringLiteral("162.159.198.2"));
-        QCOMPARE(masque.value(QStringLiteral("server_port")).toInt(), 443);
+        QCOMPARE(masque.value(QStringLiteral("server")).toString(), QStringLiteral("162.159.198.55"));
+        QCOMPARE(masque.value(QStringLiteral("server_port")).toInt(), 8443);
         QCOMPARE(masque.value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
         QCOMPARE(masque.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
         QVERIFY(!masque.value(QStringLiteral("private_key")).toString().isEmpty());
@@ -467,6 +479,9 @@ private slots:
         QCOMPARE(server.settingsJson, QStringLiteral(R"({"warpManaged":true})"));
 
         if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
+        if (hadEndpointMode) settings.setValue(endpointModeKey, previousEndpointMode); else settings.remove(endpointModeKey);
+        if (hadAutoEndpoint) settings.setValue(autoEndpointKey, previousAutoEndpoint); else settings.remove(autoEndpointKey);
+        if (hadAutoEndpointPort) settings.setValue(autoEndpointPortKey, previousAutoEndpointPort); else settings.remove(autoEndpointPortKey);
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
         QSignalSpy removed(&manager, &WarpManager::operationFinished);
         manager.removeDevice();

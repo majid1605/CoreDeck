@@ -192,14 +192,29 @@ ColumnLayout {
                     RowLayout {
                         Layout.fillWidth: true
                         TextField { id: endpointCandidates; Layout.fillWidth: true
-                            placeholderText: qsTr("Additional endpoint IPs, one per line (optional)") }
+                            placeholderText: qsTr("Additional endpoint IPs (comma or semicolon separated)") }
                         Button {
                             text: root.status.endpointScanBusy ? qsTr("Scanning…") : qsTr("Scan endpoints")
                             enabled: !root.status.endpointScanBusy && !root.status.serviceRunning && !root.status.serviceStarting
                             onClicked: coreDeck.scanWarpEndpointsFromUi(endpointCandidates.text)
                         }
+                        Button {
+                            text: qsTr("Use fastest")
+                            enabled: !root.status.endpointScanBusy && !root.status.serviceRunning && !root.status.serviceStarting
+                                && (root.status.endpointScanResults || []).some(r => r.reachable && r.usable)
+                            onClicked: {
+                                if (coreDeck.autoSelectFastestWarpEndpointFromUi())
+                                    root.endpointModeDraft = "auto"
+                            }
+                        }
                         Button { visible: root.status.endpointScanBusy; text: qsTr("Cancel")
                             onClicked: coreDeck.cancelWarpEndpointScanFromUi() }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: root.status.endpointMode === "auto" && !!root.status.autoEndpoint
+                        text: qsTr("Automatic endpoint: %1:%2").arg(root.status.autoEndpoint).arg(root.status.autoEndpointPort)
+                        color: Theme.success
                     }
                     Label {
                         Layout.fillWidth: true

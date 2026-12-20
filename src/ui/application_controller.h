@@ -199,6 +199,7 @@ public:
     Q_INVOKABLE bool importConcordProfileFromUi(const QString& instanceId, const QUrl& fileUrl);
     Q_INVOKABLE QVariantMap warpStatusFromUi() const;
     Q_INVOKABLE void scanWarpEndpointsFromUi(const QString& candidateText);
+    Q_INVOKABLE bool autoSelectFastestWarpEndpointFromUi();
     Q_INVOKABLE void cancelWarpEndpointScanFromUi();
     Q_INVOKABLE bool applyWarpScannedEndpointFromUi(const QString& host, int port);
     Q_INVOKABLE void startWarpServiceFromUi();

@@ -646,9 +646,14 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
             endpointAddress=warpPrefs.value(QStringLiteral("warp/manualEndpoint")).toString().trimmed();
             endpointPort=warpPrefs.value(QStringLiteral("warp/manualEndpointPort"),443).toInt();
         } else if(endpointMode==QStringLiteral("auto")) {
-            endpointAddress=stringValue(account,QStringLiteral("endpointV4"));
-            if(endpointAddress.isEmpty()) endpointAddress=stringValue(account,QStringLiteral("endpointV6"));
-            endpointPort=443;
+            endpointAddress=warpPrefs.value(QStringLiteral("warp/autoEndpoint")).toString().trimmed();
+            if(!endpointAddress.isEmpty()) {
+                endpointPort=warpPrefs.value(QStringLiteral("warp/autoEndpointPort"),443).toInt();
+            } else {
+                endpointAddress=stringValue(account,QStringLiteral("endpointV4"));
+                if(endpointAddress.isEmpty()) endpointAddress=stringValue(account,QStringLiteral("endpointV6"));
+                endpointPort=443;
+            }
         } else {
             *error=QStringLiteral("WARP endpoint mode must be auto or manual.");return {};
         }
