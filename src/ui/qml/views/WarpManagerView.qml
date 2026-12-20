@@ -32,6 +32,9 @@ ColumnLayout {
         const tor = App.torServiceData
         if (tor.running)
             options.push({ id: String(tor.id), text: "Tor · SOCKS " + tor.socksPort })
+        const warp = App.warpServiceData
+        if (warp.running)
+            options.push({ id: String(warp.id), text: "WARP · SOCKS " + warp.socksPort })
         return options
     }
 

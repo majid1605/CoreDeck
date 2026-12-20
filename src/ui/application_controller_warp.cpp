@@ -20,6 +20,9 @@
 #include <QNetworkRequest>
 #include <QJsonParseError>
 #include <QTimer>
+#include <QHostAddress>
+#include <QRegularExpression>
+#include <QUrl>
 
 #include <QJsonDocument>
 #include <QJsonObject>
