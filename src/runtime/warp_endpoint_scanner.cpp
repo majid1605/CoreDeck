@@ -52,7 +52,11 @@ bool WarpEndpointScanner::parseCandidate(const QString& raw, quint16 defaultPort
         }
     }
     QHostAddress address;
-    if (!address.setAddress(host) || address.isNull() || address.isMulticast() || address.isLinkLocal()
+    if (!address.setAddress(host)) {
+        if (error) *error = QStringLiteral("Endpoint must be an IP address; hostnames are not accepted.");
+        return false;
+    }
+    if (address.isNull() || address.isMulticast() || address.isBroadcast() || address.isLinkLocal()
         || port < 1 || port > 65535) {
         if (error) *error = QStringLiteral("Endpoint must be a valid unicast IP address and port 1–65535.");
         return false;

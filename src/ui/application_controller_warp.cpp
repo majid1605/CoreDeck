@@ -107,10 +107,6 @@ void ApplicationController::scanWarpEndpointsFromUi(const QString& candidateText
         emit operationCompleted(false, QStringLiteral("Register a WARP device before scanning MASQUE endpoints."));
         return;
     }
-    if (warpEndpointScanner_->isBusy()) {
-        emit operationCompleted(false, QStringLiteral("A WARP endpoint scan is already in progress."));
-        return;
-    }
     QStringList candidates;
     const QVariantMap account = warpManager_->status();
     const QString endpointV4 = account.value(QStringLiteral("endpointV4")).toString().trimmed();
