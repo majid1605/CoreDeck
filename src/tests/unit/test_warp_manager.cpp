@@ -237,7 +237,7 @@ private slots:
         // point is not on P-256 and must not be accepted.
         const QByteArray algorithm = QByteArray::fromHex(
             "301306072a8648ce3d020106082a8648ce3d030107");
-        QByteArray point(65, '\\0');
+        QByteArray point(65, char(0));
         point[0] = char(0x04);
         QByteArray bitString;
         bitString.append(char(0x03));
