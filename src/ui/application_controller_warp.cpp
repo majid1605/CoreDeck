@@ -72,6 +72,14 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("serviceSocksPort"), service.socksPort);
     status.insert(QStringLiteral("serviceHttpPort"), service.httpPort);
     status.insert(QStringLiteral("serviceAutoStart"), service.autoStart);
+    const QSettings warpPrefs;
+    status.insert(QStringLiteral("endpointMode"), warpPrefs.value(QStringLiteral("warp/endpointMode"), QStringLiteral("auto")).toString());
+    status.insert(QStringLiteral("manualEndpoint"), warpPrefs.value(QStringLiteral("warp/manualEndpoint")).toString());
+    status.insert(QStringLiteral("manualEndpointPort"), warpPrefs.value(QStringLiteral("warp/manualEndpointPort"), 443).toInt());
+    status.insert(QStringLiteral("vhttp"), warpPrefs.value(QStringLiteral("warp/vhttp"), QStringLiteral("auto")).toString());
+    status.insert(QStringLiteral("sni"), warpPrefs.value(QStringLiteral("warp/sni"), QStringLiteral("www.cloudflare.com")).toString());
+    status.insert(QStringLiteral("uri"), warpPrefs.value(QStringLiteral("warp/uri"), QStringLiteral("https://cloudflareaccess.com")).toString());
+    status.insert(QStringLiteral("mtu"), warpPrefs.value(QStringLiteral("warp/mtu"), 1280).toInt());
     status.insert(QStringLiteral("exitIp"), warpExitIp_);
     status.insert(QStringLiteral("exitCountry"), warpExitCountry_);
     status.insert(QStringLiteral("exitCheckBusy"), warpExitCheckBusy_);
@@ -132,8 +140,18 @@ void ApplicationController::removeWarpDeviceFromUi(const QString& proxyInstanceI
     if (!warpManager_) { emit operationCompleted(false, QStringLiteral("WARP manager is unavailable.")); return; }
     quint16 proxyPort = 0;
     QString error;
+    const Instance service = warpRuntimeAdapter();
+    if (!service.id.isNull() && proxyInstanceId.trimmed() == service.id.toString(QUuid::WithoutBraces)) {
+        emit operationCompleted(false, QStringLiteral("Use a different proxy to remove the WARP device; the service being removed cannot proxy its own deletion."));
+        return;
+    }
     if (!resolveWarpProxyPort(proxyInstanceId, instanceRegistry_.get(), &proxyPort, &error)) {
         emit operationCompleted(false, error);
+        return;
+    }
+    const Instance* runtime = !service.id.isNull() && instanceRegistry_ ? instanceRegistry_->find(service.id) : nullptr;
+    if (runtime && runtime->state != InstanceState::Stopped && runtime->state != InstanceState::Failed) {
+        emit operationCompleted(false, QStringLiteral("Stop the WARP service first. Its dependent Instances are stopped with it."));
         return;
     }
     warpManager_->removeDevice(proxyPort);
@@ -466,6 +484,73 @@ void ApplicationController::checkWarpExitFromUi()
             : error);
         emitUiDataChanged();
     });
+}
+
+
+bool ApplicationController::saveWarpEndpointSettingsFromUi(const QString& mode, const QString& endpoint, int port,
+                                                              const QString& vhttp, const QString& sni,
+                                                              const QString& uri, int mtu)
+{
+    if (!warpManager_ || !warpManager_->isRegistered()) {
+        emit operationCompleted(false, QStringLiteral("Register a WARP device before configuring its MASQUE endpoint."));
+        return false;
+    }
+    const QString normalizedMode = mode.trimmed().toLower();
+    const QString normalizedVhttp = vhttp.trimmed().toLower();
+    if (normalizedMode != QStringLiteral("auto") && normalizedMode != QStringLiteral("manual")) {
+        emit operationCompleted(false, QStringLiteral("Endpoint mode must be Auto or Manual."));
+        return false;
+    }
+    if (normalizedVhttp != QStringLiteral("auto") && normalizedVhttp != QStringLiteral("h2")
+        && normalizedVhttp != QStringLiteral("h3")) {
+        emit operationCompleted(false, QStringLiteral("MASQUE transport must be Auto, HTTP/2, or HTTP/3."));
+        return false;
+    }
+    if (port < 1 || port > 65535 || mtu < 576 || mtu > 16000) {
+        emit operationCompleted(false, QStringLiteral("Endpoint port must be 1–65535 and MTU 576–16000."));
+        return false;
+    }
+    if (normalizedMode == QStringLiteral("manual")) {
+        QHostAddress address;
+        if (!address.setAddress(endpoint.trimmed()) || address.isNull() || address.isMulticast()
+            || address.isLoopback() || address.isLinkLocal()) {
+            emit operationCompleted(false, QStringLiteral("Manual MASQUE endpoint must be a public or private unicast IP address, not a hostname, loopback, link-local, or multicast address."));
+            return false;
+        }
+    }
+    static const QRegularExpression hostname(
+        QStringLiteral("^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"));
+    if (!hostname.match(sni.trimmed()).hasMatch()) {
+        emit operationCompleted(false, QStringLiteral("TLS SNI must be a valid DNS hostname."));
+        return false;
+    }
+    const QUrl connectUri(uri.trimmed());
+    if (!connectUri.isValid() || connectUri.scheme().compare(QStringLiteral("https"), Qt::CaseInsensitive) != 0
+        || connectUri.host().isEmpty() || !connectUri.userInfo().isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("MASQUE CONNECT-IP URI must be a valid HTTPS URL without user information."));
+        return false;
+    }
+    const Instance service = warpRuntimeAdapter();
+    const Instance* runtime = !service.id.isNull() && instanceRegistry_ ? instanceRegistry_->find(service.id) : nullptr;
+    if (runtime && runtime->state != InstanceState::Stopped && runtime->state != InstanceState::Failed) {
+        emit operationCompleted(false, QStringLiteral("Stop the WARP service before changing its MASQUE endpoint."));
+        return false;
+    }
+    settings_->setValue(QStringLiteral("warp/endpointMode"), normalizedMode);
+    settings_->setValue(QStringLiteral("warp/manualEndpoint"), endpoint.trimmed());
+    settings_->setValue(QStringLiteral("warp/manualEndpointPort"), port);
+    settings_->setValue(QStringLiteral("warp/vhttp"), normalizedVhttp);
+    settings_->setValue(QStringLiteral("warp/sni"), sni.trimmed());
+    settings_->setValue(QStringLiteral("warp/uri"), connectUri.toString(QUrl::FullyEncoded));
+    settings_->setValue(QStringLiteral("warp/mtu"), mtu);
+    settings_->sync();
+    if (settings_->status() != QSettings::NoError) {
+        emit operationCompleted(false, QStringLiteral("Unable to persist WARP endpoint settings."));
+        return false;
+    }
+    emit operationCompleted(true, QStringLiteral("WARP MASQUE endpoint settings saved. Restart the service to apply them."));
+    emitUiDataChanged();
+    return true;
 }
 
 } // namespace coredeck

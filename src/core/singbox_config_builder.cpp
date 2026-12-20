@@ -640,22 +640,30 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
         QString accountError;
         const QJsonObject account=WarpManager::loadStoredAccount(StoragePaths::dataDirectory(),&accountError);
         if(account.isEmpty()) {*error=accountError;return {};}
-        endpointAddress=stringValue(account,QStringLiteral("endpointV4"));
-        if(endpointAddress.isEmpty()) endpointAddress=stringValue(account,QStringLiteral("endpointV6"));
-        QHostAddress endpoint;
-        if(endpointAddress.isEmpty() || !endpoint.setAddress(endpointAddress)) {
-            *error=QStringLiteral("The saved WARP account has no valid MASQUE endpoint address.");return {};
+        QSettings warpPrefs;
+        const QString endpointMode=warpPrefs.value(QStringLiteral("warp/endpointMode"),QStringLiteral("auto")).toString().trimmed().toLower();
+        if(endpointMode==QStringLiteral("manual")) {
+            endpointAddress=warpPrefs.value(QStringLiteral("warp/manualEndpoint")).toString().trimmed();
+            endpointPort=warpPrefs.value(QStringLiteral("warp/manualEndpointPort"),443).toInt();
+        } else if(endpointMode==QStringLiteral("auto")) {
+            endpointAddress=stringValue(account,QStringLiteral("endpointV4"));
+            if(endpointAddress.isEmpty()) endpointAddress=stringValue(account,QStringLiteral("endpointV6"));
+            endpointPort=443;
+        } else {
+            *error=QStringLiteral("WARP endpoint mode must be auto or manual.");return {};
         }
-        endpointPort=443;
+        QHostAddress endpoint;
+        if(endpointAddress.isEmpty() || !endpoint.setAddress(endpointAddress) || endpointPort<1 || endpointPort>65535) {
+            *error=QStringLiteral("The selected WARP MASQUE endpoint must be a valid IP address and port.");return {};
+        }
         s.insert(QStringLiteral("privateKey"),account.value(QStringLiteral("privateKey")));
         s.insert(QStringLiteral("publicKey"),account.value(QStringLiteral("endpointPublicKey")));
         s.insert(QStringLiteral("ip"),account.value(QStringLiteral("addressV4")));
         s.insert(QStringLiteral("ipv6"),account.value(QStringLiteral("addressV6")));
-        s.insert(QStringLiteral("vhttp"),QStringLiteral("auto"));
-        // Keep the TLS SNI neutral; the MASQUE endpoint hostname is easy to fingerprint and block.
-        s.insert(QStringLiteral("sni"),QStringLiteral("www.cloudflare.com"));
-        s.insert(QStringLiteral("uri"),QStringLiteral("https://cloudflareaccess.com"));
-        s.insert(QStringLiteral("mtu"),1280);
+        s.insert(QStringLiteral("vhttp"),warpPrefs.value(QStringLiteral("warp/vhttp"),QStringLiteral("auto")).toString());
+        s.insert(QStringLiteral("sni"),warpPrefs.value(QStringLiteral("warp/sni"),QStringLiteral("www.cloudflare.com")).toString());
+        s.insert(QStringLiteral("uri"),warpPrefs.value(QStringLiteral("warp/uri"),QStringLiteral("https://cloudflareaccess.com")).toString());
+        s.insert(QStringLiteral("mtu"),warpPrefs.value(QStringLiteral("warp/mtu"),1280).toInt());
     }
     QJsonObject out{{QStringLiteral("tag"),tag},
                     {QStringLiteral("server"),endpointAddress},

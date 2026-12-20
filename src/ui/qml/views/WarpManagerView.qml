@@ -15,7 +15,14 @@ ColumnLayout {
     property string socksPortDraft: "17890"
     property string httpPortDraft: "17891"
     property bool autoStartDraft: false
-    onVisibleChanged: if (visible && status.registered) { socksPortDraft = String(status.serviceSocksPort || 17890); httpPortDraft = String(status.serviceHttpPort || 17891); autoStartDraft = !!status.serviceAutoStart }
+    property string endpointModeDraft: "auto"
+    property string endpointDraft: ""
+    property string endpointPortDraft: "443"
+    property string vhttpDraft: "auto"
+    property string sniDraft: "www.cloudflare.com"
+    property string uriDraft: "https://cloudflareaccess.com"
+    property string mtuDraft: "1280"
+    onVisibleChanged: if (visible && status.registered) { socksPortDraft = String(status.serviceSocksPort || 17890); httpPortDraft = String(status.serviceHttpPort || 17891); autoStartDraft = !!status.serviceAutoStart; endpointModeDraft = status.endpointMode || "auto"; endpointDraft = status.manualEndpoint || ""; endpointPortDraft = String(status.manualEndpointPort || 443); vhttpDraft = status.vhttp || "auto"; sniDraft = status.sni || "www.cloudflare.com"; uriDraft = status.uri || "https://cloudflareaccess.com"; mtuDraft = String(status.mtu || 1280) }
     readonly property var proxyOptions: {
         const options = [{ id: "", text: qsTr("Direct connection") }]
         for (const instance of App.instancesData) {
@@ -154,6 +161,61 @@ ColumnLayout {
                     text: qsTr("Register WARP device")
                     enabled: !root.status.busy && root.termsAccepted
                     onClicked: coreDeck.registerWarpDeviceFromUi(root.proxyInstanceId, root.termsAccepted)
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                visible: root.status.registered
+                radius: 10
+                color: Theme.bgSurface
+                border.color: Theme.border
+                implicitHeight: endpointSettings.implicitHeight + 20
+                ColumnLayout {
+                    id: endpointSettings
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    Label { text: qsTr("MASQUE endpoint"); color: Theme.textMain; font.bold: true }
+                    RowLayout {
+                        Label { text: qsTr("Mode"); color: Theme.textMuted }
+                        ComboBox {
+                            Layout.preferredWidth: 120
+                            model: [qsTr("Auto"), qsTr("Manual")]
+                            currentIndex: root.endpointModeDraft === "manual" ? 1 : 0
+                            onActivated: root.endpointModeDraft = currentIndex === 1 ? "manual" : "auto"
+                        }
+                        Label { text: qsTr("Transport"); color: Theme.textMuted }
+                        ComboBox {
+                            Layout.preferredWidth: 120
+                            model: ["auto", "h2", "h3"]
+                            currentIndex: Math.max(0, model.indexOf(root.vhttpDraft))
+                            onActivated: root.vhttpDraft = model[currentIndex]
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    RowLayout {
+                        visible: root.endpointModeDraft === "manual"
+                        Label { text: qsTr("Endpoint IP"); color: Theme.textMuted }
+                        TextField { Layout.fillWidth: true; text: root.endpointDraft; placeholderText: "IPv4 or IPv6"; onTextEdited: root.endpointDraft = text }
+                        Label { text: qsTr("Port"); color: Theme.textMuted }
+                        TextField { Layout.preferredWidth: 90; text: root.endpointPortDraft; inputMethodHints: Qt.ImhDigitsOnly; onTextEdited: root.endpointPortDraft = text }
+                    }
+                    RowLayout {
+                        Label { text: qsTr("TLS SNI"); color: Theme.textMuted }
+                        TextField { Layout.fillWidth: true; text: root.sniDraft; onTextEdited: root.sniDraft = text }
+                        Label { text: qsTr("MTU"); color: Theme.textMuted }
+                        TextField { Layout.preferredWidth: 90; text: root.mtuDraft; inputMethodHints: Qt.ImhDigitsOnly; onTextEdited: root.mtuDraft = text }
+                    }
+                    RowLayout {
+                        Label { text: qsTr("CONNECT-IP URI"); color: Theme.textMuted }
+                        TextField { Layout.fillWidth: true; text: root.uriDraft; onTextEdited: root.uriDraft = text }
+                        Button {
+                            text: qsTr("Save endpoint")
+                            enabled: !root.status.serviceRunning && !root.status.serviceStarting && !root.status.busy
+                            onClicked: coreDeck.saveWarpEndpointSettingsFromUi(root.endpointModeDraft, root.endpointDraft,
+                                Number(root.endpointPortDraft), root.vhttpDraft, root.sniDraft, root.uriDraft, Number(root.mtuDraft))
+                        }
+                    }
                 }
             }
 
