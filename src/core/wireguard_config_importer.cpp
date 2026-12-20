@@ -260,7 +260,11 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
         result.error = QStringLiteral("[Interface] PrivateKey must be a valid Base64-encoded 32-byte key.");
         return result;
     }
-    const QStringList addresses = interfaceFields.value(QStringLiteral("address")).split(QLatin1Char(','), Qt::SkipEmptyParts);
+    QStringList addresses;
+    for (const QString& address : interfaceFields.value(QStringLiteral("address")).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+        const QString normalized = address.trimmed();
+        if (!normalized.isEmpty()) addresses.append(normalized);
+    }
     if (addresses.isEmpty()) {
         result.error = QStringLiteral("[Interface] Address is required.");
         return result;
@@ -330,7 +334,11 @@ WireGuardConfigImportResult WireGuardConfigImporter::parse(const QString& conten
             result.servers.clear();
             return result;
         }
-        const QStringList allowed = peer.value(QStringLiteral("allowedips")).split(QLatin1Char(','), Qt::SkipEmptyParts);
+        QStringList allowed;
+        for (const QString& range : peer.value(QStringLiteral("allowedips")).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            const QString normalized = range.trimmed();
+            if (!normalized.isEmpty()) allowed.append(normalized);
+        }
         if (allowed.isEmpty()) {
             result.error = QStringLiteral("[Peer %1] AllowedIPs is required.").arg(peerIndex);
             result.servers.clear();

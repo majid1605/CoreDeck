@@ -53,9 +53,9 @@ void DnsPolicyTests::buildsStructuredUdpAndHttpsPolicy() {
         QCOMPARE(servers.at(1).toObject().value(QStringLiteral("tls")).toObject()
                      .value(QStringLiteral("enabled")).toBool(), true);
         const QJsonArray rules = result.singBox.value(QStringLiteral("rules")).toArray();
-        QCOMPARE(rules.size(), 2);
+        QCOMPARE(rules.size(), 3);
         QCOMPARE(rules.at(0).toObject().value(QStringLiteral("action")).toString(), QStringLiteral("route"));
-        QCOMPARE(rules.at(0).toObject().value(QStringLiteral("domain_suffix")).toArray().first().toString(),
+        QCOMPARE(rules.at(1).toObject().value(QStringLiteral("domain_suffix")).toArray().first().toString(),
                  QStringLiteral("example.org"));
         QCOMPARE(result.xray.value(QStringLiteral("queryStrategy")).toString(), QStringLiteral("UseIPv6"));
         QCOMPARE(result.xray.value(QStringLiteral("servers")).toArray().at(0).toObject()
