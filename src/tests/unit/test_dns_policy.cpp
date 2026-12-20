@@ -2,7 +2,10 @@
 
 #include "domain/dns_policy.h"
 
-#include <QJs
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QtTest>
 
 using namespace coredeck;
 
@@ -210,13 +213,5 @@ void DnsPolicyTests::rejectsUnsupportedCoreSpecificSemanticsInsteadOfDroppingThe
         QCOMPARE(result.singBox.value(QStringLiteral("servers")).toArray().first().toObject()
                      .value(QStringLiteral("type")).toString(), QStringLiteral("tls"));
     }
-onArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QtTest>
-
-#include <QtTest>
-
-using namespace coredeck;
 
 QTEST_GUILESS_MAIN(DnsPolicyTests)
