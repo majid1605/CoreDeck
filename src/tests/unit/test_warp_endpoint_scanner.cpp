@@ -18,6 +18,7 @@ private slots:
         const QVariantList results = finished.takeFirst().at(0).toList();
         QCOMPARE(results.size(), 2);
         QVERIFY(results.at(0).toMap().value(QStringLiteral("reachable")).toBool());
+        QVERIFY(!results.at(0).toMap().value(QStringLiteral("usable")).toBool()); // Loopback cannot be saved as a WARP endpoint.
         QCOMPARE(results.at(0).toMap().value(QStringLiteral("host")).toString(), QStringLiteral("127.0.0.1"));
         QVERIFY(results.at(0).toMap().value(QStringLiteral("latencyMs")).toLongLong() >= 0);
         QVERIFY(!results.at(1).toMap().value(QStringLiteral("reachable")).toBool());
@@ -42,7 +43,9 @@ private slots:
         scanner.cancel();
         QVERIFY(!scanner.isBusy());
         QCOMPARE(finished.count(), 1);
-        QVERIFY(finished.takeFirst().at(0).toList().last().toMap().value(QStringLiteral("message")).toString().contains(QStringLiteral("cancelled")));
+        const QVariantList results = finished.takeFirst().at(0).toList();
+        QVERIFY(results.last().toMap().value(QStringLiteral("message")).toString().contains(QStringLiteral("cancelled")));
+        QVERIFY(results.first().toMap().value(QStringLiteral("message")).toString().contains(QStringLiteral("Cancelled")));
     }
 };
 QTEST_GUILESS_MAIN(WarpEndpointScannerTests)

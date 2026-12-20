@@ -222,7 +222,7 @@ ColumnLayout {
                                 elide: Text.ElideRight
                             }
                             Button {
-                                visible: !!modelData.reachable && !!modelData.host
+                                visible: !!modelData.reachable && !!modelData.usable && !!modelData.host
                                 text: qsTr("Use")
                                 enabled: !root.status.serviceRunning && !root.status.serviceStarting
                                 onClicked: coreDeck.applyWarpScannedEndpointFromUi(modelData.host, modelData.port)

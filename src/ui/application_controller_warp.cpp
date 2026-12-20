@@ -107,6 +107,10 @@ void ApplicationController::scanWarpEndpointsFromUi(const QString& candidateText
         emit operationCompleted(false, QStringLiteral("Register a WARP device before scanning MASQUE endpoints."));
         return;
     }
+    if (warpEndpointScanner_->isBusy()) {
+        emit operationCompleted(false, QStringLiteral("A WARP endpoint scan is already in progress."));
+        return;
+    }
     QStringList candidates;
     const QVariantMap account = warpManager_->status();
     const QString endpointV4 = account.value(QStringLiteral("endpointV4")).toString().trimmed();
@@ -567,6 +571,7 @@ bool ApplicationController::saveWarpEndpointSettingsFromUi(const QString& mode, 
     if (normalizedMode == QStringLiteral("manual")) {
         QHostAddress address;
         if (!address.setAddress(endpoint.trimmed()) || address.isNull() || address.isMulticast()
+            || address.isBroadcast() || address == QHostAddress::AnyIPv4 || address == QHostAddress::AnyIPv6
             || address.isLoopback() || address.isLinkLocal()) {
             emit operationCompleted(false, QStringLiteral("Manual MASQUE endpoint must be a public or private unicast IP address, not a hostname, loopback, link-local, or multicast address."));
             return false;
