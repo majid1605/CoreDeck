@@ -35,7 +35,8 @@ ProfileRepository::ProfileRepository(const QString& databasePath)
     database_.setDatabaseName(databasePath);
     if(!database_.open()){lastError_=database_.lastError().text();return;}
     QSqlQuery pragma(database_);if(!pragma.exec(QStringLiteral("PRAGMA foreign_keys = ON"))){lastError_=pragma.lastError().text();return;}
-    if (!initializeSchema() || !restrictSqlitePermissions(databasePath, &lastError_)) {
+    if (!initializeSchema()) return;
+    if (!restrictSqlitePermissions(databasePath, &lastError_)) {
         database_.close();
         return;
     }

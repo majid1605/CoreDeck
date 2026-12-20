@@ -108,8 +108,8 @@ QVariantMap ApplicationController::prepareInstanceMap(const Instance& instance,
     map["id"] = instance.id.toString(QUuid::WithoutBraces);
     map["name"] = instance.name;
     map["coreType"] = static_cast<int>(instance.coreType);
-    map["profileId"] = instance.profileId.toString(QUuid::WithoutBraces);
-    map["serverId"] = instance.serverId.toString(QUuid::WithoutBraces);
+    map["profileId"] = instance.profileId.isNull() ? QString() : instance.profileId.toString(QUuid::WithoutBraces);
+    map["serverId"] = instance.serverId.isNull() ? QString() : instance.serverId.toString(QUuid::WithoutBraces);
     QVariantList legacyChainIds;
     for (const QUuid& id : instance.chainServerIds)
         legacyChainIds.append(id.toString(QUuid::WithoutBraces));

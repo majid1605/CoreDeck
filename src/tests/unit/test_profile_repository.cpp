@@ -742,8 +742,9 @@ private slots:
         for(qsizetype i=servers.size()-1;i>=0;--i){if(servers.at(i).toObject().value(QStringLiteral("sourceId")).toString()==first.id.toString(QUuid::WithoutBraces)){servers.removeAt(i);break;}}
         archive.insert(QStringLiteral("servers"),servers);
         Profile imported;QVERIFY(!repository.importProfile(QJsonDocument(archive),&imported));
+        const QString importError = repository.lastError();
         QVERIFY(imported.id.isNull());QCOMPARE(repository.profiles().size(),1);QCOMPARE(repository.servers(source.id).size(),3);
-        QVERIFY(repository.lastError().contains(QStringLiteral("missing")));
+        QVERIFY(importError.contains(QStringLiteral("missing")));
     }
 
     void protectsDialThroughDependenciesWhenDisablingOrRemovingServers() {
@@ -778,8 +779,9 @@ private slots:
             }}}
         });
         QUuid importedId;QVERIFY(!repository.importChain(target.id,invalid,&importedId));
+        const QString importError = repository.lastError();
         QVERIFY(importedId.isNull());QVERIFY(repository.servers(target.id).isEmpty());
-        QVERIFY(repository.lastError().contains(QStringLiteral("incomplete")));
+        QVERIFY(importError.contains(QStringLiteral("incomplete")));
     }
 
         void rejectsProxyChainArchiveWithMissingDialThroughDependency() {
@@ -797,8 +799,9 @@ private slots:
         archive.insert(QStringLiteral("hops"),hops);
         Profile target;target.name=QStringLiteral("Target");QVERIFY(repository.saveProfile(target));
         QUuid importedId;QVERIFY(!repository.importChain(target.id,QJsonDocument(archive),&importedId));
+        const QString importError = repository.lastError();
         QVERIFY(importedId.isNull());QVERIFY(repository.servers(target.id).isEmpty());
-        QVERIFY(repository.lastError().contains(QStringLiteral("missing")));
+        QVERIFY(importError.contains(QStringLiteral("missing")));
     }
 
     void removesChainsAndTheirHopsAtomicallyOrRejectsBrokenDependencies(){

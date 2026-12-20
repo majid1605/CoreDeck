@@ -245,7 +245,7 @@ void ApplicationControllerImportTests::editsAndDeletesInstancesWithoutLeavingSta
             firstBefore.value(QStringLiteral("socksPort")).toInt(),
             firstBefore.value(QStringLiteral("httpPort")).toInt(), 2, false,
             firstBefore.value(QStringLiteral("serverId")).toString(), false);
-        QVERIFY(operationSpy.last().at(0).toBool());
+        QVERIFY2(operationSpy.last().at(0).toBool(), qPrintable(operationSpy.last().at(1).toString()));
         const QVariantMap edited = controller.getInstanceDetailsFromUi(firstId);
         QCOMPARE(edited.value(QStringLiteral("name")).toString(), QStringLiteral("CRUD renamed"));
         QCOMPARE(edited.value(QStringLiteral("coreType")).toInt(),
