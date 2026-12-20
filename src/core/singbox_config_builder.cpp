@@ -14,6 +14,7 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QRegularExpression>
+#include <QSet>
 #include <QSettings>
 #include <QStringList>
 namespace coredeck {
@@ -1041,6 +1042,72 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         if(!error.isEmpty())return {false,{},QStringLiteral("Chain node %1: %2").arg(i+1).arg(error)};
         if (!applySingBoxTlsFragment(&outbound, options, &error))
             return {false, {}, QStringLiteral("Chain node %1: %2").arg(i + 1).arg(error)};
+
+        // Multiple managed WARP endpoints become independent MASQUE outbounds
+        // behind URLTest. The core probes real HTTPS through each tunnel and
+        // changes members after a failed connection; TCP scanning is only a
+        // preliminary filter and never claims tunnel health.
+        const bool managedWarp = server.protocol.compare(QStringLiteral("masque"), Qt::CaseInsensitive) == 0
+            && parsed.object().value(QStringLiteral("warpManaged")).toBool();
+        const QSettings warpSettings;
+        const QJsonArray autoCandidates = QJsonDocument::fromJson(
+            warpSettings.value(QStringLiteral("warp/autoEndpoints")).toString().toUtf8()).array();
+        const bool useWarpFailover = managedWarp
+            && warpSettings.value(QStringLiteral("warp/endpointMode"), QStringLiteral("auto")).toString().compare(
+                QStringLiteral("auto"), Qt::CaseInsensitive) == 0
+            && autoCandidates.size() >= 2;
+        if (useWarpFailover) {
+            QJsonArray candidateTags;
+            QSet<QString> seenEndpoints;
+            int candidateIndex = 0;
+            for (const QJsonValue& value : autoCandidates) {
+                if (!value.isObject()) {
+                    *error = QStringLiteral("Saved automatic WARP endpoint list contains a non-object entry.");
+                    return {false, {}, *error};
+                }
+                const QJsonObject candidate = value.toObject();
+                const QString host = candidate.value(QStringLiteral("host")).toString().trimmed();
+                const QJsonValue portValue = candidate.value(QStringLiteral("port"));
+                bool portOk = false;
+                const int port = portValue.toVariant().toInt(&portOk);
+                QHostAddress address;
+                if (!address.setAddress(host) || address.isNull() || address.isMulticast()
+                    || address.isBroadcast() || address.isLinkLocal() || address.isLoopback()
+                    || address == QHostAddress::AnyIPv4 || address == QHostAddress::AnyIPv6
+                    || !portOk || port < 1 || port > 65535) {
+                    *error = QStringLiteral("Saved automatic WARP endpoint %1 is not a valid unicast IP and port.")
+                        .arg(candidateIndex + 1);
+                    return {false, {}, *error};
+                }
+                const QString endpointKey = address.toString() + QLatin1Char(':') + QString::number(port);
+                if (seenEndpoints.contains(endpointKey)) continue;
+                seenEndpoints.insert(endpointKey);
+                const QString candidateTag = QStringLiteral("warp-candidate-%1").arg(candidateIndex++);
+                QJsonObject candidateOutbound = outbound;
+                candidateOutbound.insert(QStringLiteral("tag"), candidateTag);
+                candidateOutbound.insert(QStringLiteral("server"), address.toString());
+                candidateOutbound.insert(QStringLiteral("server_port"), port);
+                if (i > 0) candidateOutbound.insert(QStringLiteral("detour"), QStringLiteral("chain-%1").arg(i - 1));
+                outbounds.append(candidateOutbound);
+                candidateTags.append(candidateTag);
+            }
+            if (candidateTags.size() < 2) {
+                *error = QStringLiteral("Automatic WARP failover requires at least two distinct valid endpoints.");
+                return {false, {}, *error};
+            }
+            outbounds.append(QJsonObject{
+                {QStringLiteral("type"), QStringLiteral("urltest")},
+                {QStringLiteral("tag"), tag},
+                {QStringLiteral("outbounds"), candidateTags},
+                {QStringLiteral("url"), QStringLiteral("https://www.gstatic.com/generate_204")},
+                {QStringLiteral("interval"), QStringLiteral("30s")},
+                {QStringLiteral("tolerance"), 50},
+                {QStringLiteral("idle_timeout"), QStringLiteral("5m")},
+                {QStringLiteral("interrupt_exist_connections"), true}
+            });
+            continue;
+        }
+
         // The current node is the exit hop; it dials through the previous entry hop.
         if(server.protocol.compare(QStringLiteral("shadowtls"),Qt::CaseInsensitive)==0){
             QJsonObject tls{{QStringLiteral("enabled"),true},{QStringLiteral("server_name"),stringValue(parsed.object(),QStringLiteral("sni"),server.address)},

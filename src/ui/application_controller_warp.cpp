@@ -85,6 +85,10 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     status.insert(QStringLiteral("manualEndpointPort"), warpPrefs.value(QStringLiteral("warp/manualEndpointPort"), 443).toInt());
     status.insert(QStringLiteral("autoEndpoint"), warpPrefs.value(QStringLiteral("warp/autoEndpoint")).toString());
     status.insert(QStringLiteral("autoEndpointPort"), warpPrefs.value(QStringLiteral("warp/autoEndpointPort"), 443).toInt());
+    const QJsonArray autoEndpoints = QJsonDocument::fromJson(
+        warpPrefs.value(QStringLiteral("warp/autoEndpoints")).toString().toUtf8()).array();
+    status.insert(QStringLiteral("autoEndpointCount"), autoEndpoints.size());
+    status.insert(QStringLiteral("autoEndpoints"), autoEndpoints.toVariantList());
     status.insert(QStringLiteral("vhttp"), warpPrefs.value(QStringLiteral("warp/vhttp"), QStringLiteral("auto")).toString());
     status.insert(QStringLiteral("sni"), warpPrefs.value(QStringLiteral("warp/sni"), QStringLiteral("www.cloudflare.com")).toString());
     status.insert(QStringLiteral("uri"), warpPrefs.value(QStringLiteral("warp/uri"), QStringLiteral("https://cloudflareaccess.com")).toString());
@@ -150,36 +154,49 @@ bool ApplicationController::autoSelectFastestWarpEndpointFromUi()
         emit operationCompleted(false, QStringLiteral("Stop the WARP service before changing its automatic endpoint."));
         return false;
     }
-    QVariantMap best;
-    qint64 bestLatency = std::numeric_limits<qint64>::max();
+
+    QVariantList candidates;
     for (const QVariant& value : warpEndpointScanner_->results()) {
         const QVariantMap candidate = value.toMap();
         if (!candidate.value(QStringLiteral("reachable")).toBool()
             || !candidate.value(QStringLiteral("usable")).toBool())
             continue;
         const qint64 latency = candidate.value(QStringLiteral("latencyMs")).toLongLong();
-        if (latency >= 0 && latency < bestLatency) {
-            best = candidate;
-            bestLatency = latency;
-        }
+        if (latency < 0) continue;
+        candidates.append(QVariantMap{
+            {QStringLiteral("host"), candidate.value(QStringLiteral("host")).toString()},
+            {QStringLiteral("port"), candidate.value(QStringLiteral("port")).toInt()},
+            {QStringLiteral("latencyMs"), latency}
+        });
     }
-    if (best.isEmpty()) {
+    std::sort(candidates.begin(), candidates.end(), [](const QVariant& left, const QVariant& right) {
+        return left.toMap().value(QStringLiteral("latencyMs")).toLongLong()
+            < right.toMap().value(QStringLiteral("latencyMs")).toLongLong();
+    });
+    if (candidates.isEmpty()) {
         emit operationCompleted(false, QStringLiteral("No usable endpoint completed a TCP connection. Scan endpoints first."));
         return false;
     }
+    if (candidates.size() > 16) candidates = candidates.mid(0, 16);
+
+    const QVariantMap best = candidates.first().toMap();
+    QJsonArray persistedCandidates;
+    for (const QVariant& candidate : candidates)
+        persistedCandidates.append(QJsonObject::fromVariantMap(candidate.toMap()));
+
     QSettings prefs;
     prefs.setValue(QStringLiteral("warp/endpointMode"), QStringLiteral("auto"));
     prefs.setValue(QStringLiteral("warp/autoEndpoint"), best.value(QStringLiteral("host")).toString());
     prefs.setValue(QStringLiteral("warp/autoEndpointPort"), best.value(QStringLiteral("port")).toInt());
+    prefs.setValue(QStringLiteral("warp/autoEndpoints"),
+        QString::fromUtf8(QJsonDocument(persistedCandidates).toJson(QJsonDocument::Compact)));
     prefs.sync();
     if (prefs.status() != QSettings::NoError) {
-        emit operationCompleted(false, QStringLiteral("Unable to persist the automatic WARP endpoint selection."));
+        emit operationCompleted(false, QStringLiteral("Unable to persist the automatic WARP endpoint candidates."));
         return false;
     }
-    emit operationCompleted(true, QStringLiteral("Fastest TCP-reachable endpoint selected for automatic mode: %1:%2 (%3 ms). Verify the MASQUE tunnel with Check exit IP after starting WARP.")
-        .arg(best.value(QStringLiteral("host")).toString())
-        .arg(best.value(QStringLiteral("port")).toInt())
-        .arg(bestLatency));
+    emit operationCompleted(true, QStringLiteral("Saved %1 TCP-reachable WARP endpoints. sing-box-lx will health-check the MASQUE tunnels and switch away from failed endpoints automatically; the TCP latency order is only the initial preference.")
+        .arg(candidates.size()));
     emitUiDataChanged();
     return true;
 }

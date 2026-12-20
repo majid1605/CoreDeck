@@ -429,16 +429,20 @@ private slots:
         const QString endpointModeKey = QStringLiteral("warp/endpointMode");
         const QString autoEndpointKey = QStringLiteral("warp/autoEndpoint");
         const QString autoEndpointPortKey = QStringLiteral("warp/autoEndpointPort");
+        const QString autoEndpointsKey = QStringLiteral("warp/autoEndpoints");
         const bool hadEndpointMode = settings.contains(endpointModeKey);
         const bool hadAutoEndpoint = settings.contains(autoEndpointKey);
         const bool hadAutoEndpointPort = settings.contains(autoEndpointPortKey);
+        const bool hadAutoEndpoints = settings.contains(autoEndpointsKey);
         const QVariant previousEndpointMode = settings.value(endpointModeKey);
         const QVariant previousAutoEndpoint = settings.value(autoEndpointKey);
         const QVariant previousAutoEndpointPort = settings.value(autoEndpointPortKey);
+        const QVariant previousAutoEndpoints = settings.value(autoEndpointsKey);
         settings.setValue(key, true);
         settings.setValue(endpointModeKey, QStringLiteral("auto"));
         settings.setValue(autoEndpointKey, QStringLiteral("162.159.198.55"));
         settings.setValue(autoEndpointPortKey, 8443);
+        settings.setValue(autoEndpointsKey, QStringLiteral(R"([{"host":"162.159.198.55","port":8443,"latencyMs":12},{"host":"162.159.198.56","port":443,"latencyMs":19}])"));
 
         Instance instance;
         instance.name = QStringLiteral("WARP test");
@@ -461,15 +465,27 @@ private slots:
         QVERIFY2(result.ok, qPrintable(result.error));
         const QJsonArray outbounds = result.document.object().value(QStringLiteral("outbounds")).toArray();
         QJsonObject masque;
+        QJsonObject failover;
+        QJsonArray masqueCandidates;
         for (const QJsonValue& value : outbounds) {
-            if (value.toObject().value(QStringLiteral("type")).toString() == QStringLiteral("masque")) {
-                masque = value.toObject();
-                break;
+            const QJsonObject item = value.toObject();
+            if (item.value(QStringLiteral("type")).toString() == QStringLiteral("masque")) {
+                masqueCandidates.append(item);
+                if (masque.isEmpty()) masque = item;
             }
+            if (item.value(QStringLiteral("type")).toString() == QStringLiteral("urltest")
+                && item.value(QStringLiteral("tag")).toString() == QStringLiteral("proxy"))
+                failover = item;
         }
+        QCOMPARE(masqueCandidates.size(), 2);
         QVERIFY(!masque.isEmpty());
         QCOMPARE(masque.value(QStringLiteral("server")).toString(), QStringLiteral("162.159.198.55"));
         QCOMPARE(masque.value(QStringLiteral("server_port")).toInt(), 8443);
+        QCOMPARE(masqueCandidates.at(1).toObject().value(QStringLiteral("server")).toString(), QStringLiteral("162.159.198.56"));
+        QCOMPARE(masqueCandidates.at(1).toObject().value(QStringLiteral("server_port")).toInt(), 443);
+        QCOMPARE(failover.value(QStringLiteral("outbounds")).toArray().size(), 2);
+        QCOMPARE(failover.value(QStringLiteral("interval")).toString(), QStringLiteral("30s"));
+        QVERIFY(failover.value(QStringLiteral("interrupt_exist_connections")).toBool());
         QCOMPARE(masque.value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
         QCOMPARE(masque.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
         QVERIFY(!masque.value(QStringLiteral("private_key")).toString().isEmpty());
@@ -482,6 +498,7 @@ private slots:
         if (hadEndpointMode) settings.setValue(endpointModeKey, previousEndpointMode); else settings.remove(endpointModeKey);
         if (hadAutoEndpoint) settings.setValue(autoEndpointKey, previousAutoEndpoint); else settings.remove(autoEndpointKey);
         if (hadAutoEndpointPort) settings.setValue(autoEndpointPortKey, previousAutoEndpointPort); else settings.remove(autoEndpointPortKey);
+        if (hadAutoEndpoints) settings.setValue(autoEndpointsKey, previousAutoEndpoints); else settings.remove(autoEndpointsKey);
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
         QSignalSpy removed(&manager, &WarpManager::operationFinished);
         manager.removeDevice();
