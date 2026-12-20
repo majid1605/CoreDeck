@@ -270,13 +270,15 @@ install(FILES
 
 # Deploy Qt runtime libraries, platform plugins, and imported QML modules
 # (including QtQuick.Controls).
-qt_generate_deploy_qml_app_script(
-    TARGET coredeck
-    OUTPUT_SCRIPT coredeck_qml_deploy_script
-    NO_UNSUPPORTED_PLATFORM_ERROR
-    DEPLOY_USER_QML_MODULES_ON_UNSUPPORTED_PLATFORM
-)
-install(SCRIPT "${coredeck_qml_deploy_script}")
+if(COREDECK_BUILD_PORTABLE)
+    qt_generate_deploy_qml_app_script(
+        TARGET coredeck
+        OUTPUT_SCRIPT coredeck_qml_deploy_script
+        NO_UNSUPPORTED_PLATFORM_ERROR
+        DEPLOY_USER_QML_MODULES_ON_UNSUPPORTED_PLATFORM
+    )
+    install(SCRIPT "${coredeck_qml_deploy_script}")
+endif()
 
 # Add the portable launcher and isolated data directories after Qt deployment.
 # Qt6_DIR is typically <prefix>/lib/cmake/Qt6.
