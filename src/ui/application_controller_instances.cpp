@@ -216,7 +216,9 @@ bool ApplicationController::validateInstanceForPersistence(const Instance& candi
                 return fail(QStringLiteral("A selected route references a missing CoreDeck Instance."));
             if (dependency->coreType == CoreType::External)
                 return fail(QStringLiteral("A CoreDeck Chain cannot depend on an External Instance that CoreDeck cannot start."));
-            if (dependency->coreType != CoreType::Tor && dependency->serverId.isNull() &&
+            const Instance warpService = warpRuntimeAdapter();
+            const bool isWarpService = !warpService.id.isNull() && dependency->id == warpService.id;
+            if (dependency->coreType != CoreType::Tor && !isWarpService && dependency->serverId.isNull() &&
                 dependency->rawConfig.trimmed().isEmpty())
                 return fail(QStringLiteral("Upstream Instance %1 has no selected Server or raw config.").arg(dependency->name));
         }

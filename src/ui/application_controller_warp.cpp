@@ -313,7 +313,7 @@ void ApplicationController::startWarpServiceCore()
     }
 
     Instance runtimeInstance = instance;
-    runtimeInstance.state = InstanceState::Stopped;
+    runtimeInstance.state = InstanceState::Starting;
     if (instanceRegistry_->find(instance.id)) instanceRegistry_->update(runtimeInstance);
     else if (!instanceRegistry_->add(runtimeInstance)) {
         emit operationCompleted(false, QStringLiteral("Unable to register the standalone WARP runtime."));

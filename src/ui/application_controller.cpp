@@ -2203,7 +2203,9 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
             emit operationCompleted(false, QStringLiteral("A Chain dependency points to an External Instance that CoreDeck cannot start."));
             return;
         }
-        if (dependency->coreType != CoreType::Tor && dependency->rawConfig.trimmed().isEmpty()
+        const Instance warpService = warpRuntimeAdapter();
+        const bool isWarpService = !warpService.id.isNull() && dependency->id == warpService.id;
+        if (dependency->coreType != CoreType::Tor && !isWarpService && dependency->rawConfig.trimmed().isEmpty()
             && (dependency->profileId.isNull() || dependency->serverId.isNull())) {
             emit operationCompleted(false, QStringLiteral("Upstream Instance %1 has no selected Profile server or raw config.")
                 .arg(dependency->name));
