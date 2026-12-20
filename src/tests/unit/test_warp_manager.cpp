@@ -280,7 +280,10 @@ private slots:
         QVERIFY(!result.at(0).toBool());
         QVERIFY(manager.lastError().contains(QStringLiteral("invalid P-256")));
         QVERIFY(!manager.isRegistered());
-        QCOMPARE(api.requestCount(), 2);
+        // The manager must revoke the just-created device after rejecting
+        // Cloudflare's invalid MASQUE public key, rather than leave an orphan.
+        QCOMPARE(api.requestCount(), 3);
+        QCOMPARE(api.requestMethod(2), QByteArrayLiteral("DELETE"));
     }
 
     void registrationEnrollsP256AndPersistsOnlyEncryptedSecrets()

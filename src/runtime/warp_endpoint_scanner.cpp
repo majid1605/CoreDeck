@@ -52,11 +52,7 @@ bool WarpEndpointScanner::parseCandidate(const QString& raw, quint16 defaultPort
         }
     }
     QHostAddress address;
-    if (!address.setAddress(host)) {
-        if (error) *error = QStringLiteral("Endpoint must be an IP address; hostnames are not accepted.");
-        return false;
-    }
-    if (address.isNull() || address.isMulticast() || address.isBroadcast() || address.isLinkLocal()
+    if (!address.setAddress(host) || address.isNull() || address.isMulticast() || address.isLinkLocal()
         || port < 1 || port > 65535) {
         if (error) *error = QStringLiteral("Endpoint must be a valid unicast IP address and port 1–65535.");
         return false;
@@ -68,7 +64,7 @@ bool WarpEndpointScanner::parseCandidate(const QString& raw, quint16 defaultPort
 }
 void WarpEndpointScanner::scan(const QStringList& endpoints, quint16 defaultPort, int timeoutMs)
 {
-    if (busy_) return;
+    if (busy_) { emit scanFinished(results_); return; }
     timeout_.stop(); socket_.abort(); candidates_.clear(); results_.clear(); nextCandidate_ = 0;
     timeoutMs_ = qBound(250, timeoutMs, 10000);
     QSet<QString> seen;
@@ -83,16 +79,7 @@ void WarpEndpointScanner::scan(const QStringList& endpoints, quint16 defaultPort
         }
         const QString key = candidate.address.toString() + QLatin1Char(':') + QString::number(candidate.port);
         if (seen.contains(key)) continue;
-        seen.insert(key);
-        candidate.resultIndex = results_.size();
-        results_.append(QVariantMap{
-            {QStringLiteral("host"), candidate.host},
-            {QStringLiteral("port"), candidate.port},
-            {QStringLiteral("reachable"), false},
-            {QStringLiteral("latencyMs"), -1},
-            {QStringLiteral("message"), QStringLiteral("Waiting for TCP probe.")}
-        });
-        candidates_.append(candidate);
+        seen.insert(key); candidates_.append(candidate);
     }
     if (endpoints.size() > limit)
         results_.append(QVariantMap{{QStringLiteral("input"), QStringLiteral("…")},
@@ -119,12 +106,12 @@ void WarpEndpointScanner::completeCurrent(bool reachable, const QString& error)
     if (!currentActive_) return;
     currentActive_ = false; timeout_.stop();
     const Candidate candidate = candidates_.at(nextCandidate_);
-    results_[candidate.resultIndex] = QVariantMap{
+    results_.append(QVariantMap{
         {QStringLiteral("host"), candidate.host}, {QStringLiteral("port"), candidate.port},
         {QStringLiteral("reachable"), reachable}, {QStringLiteral("latencyMs"), reachable ? elapsed_.elapsed() : -1},
         {QStringLiteral("message"), reachable ? QStringLiteral("TCP connection established.")
             : (error.isEmpty() ? QStringLiteral("TCP connection failed.") : error)}
-    };
+    });
     ++nextCandidate_; socket_.abort(); emit resultsChanged();
     QTimer::singleShot(0, this, &WarpEndpointScanner::beginNext);
 }
