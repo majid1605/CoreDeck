@@ -156,7 +156,7 @@ private slots:
         }
         QSqlDatabase::removeDatabase(connection);
         InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),6);
-        const auto migrated=repository.find(QUuid(id));QVERIFY(migrated.has_value());QCOMPARE(migrated->name,QStringLiteral("Legacy"));
+        const auto migrated=repository.find(QUuid(id));QVERIFY(migrated.has_value());QCOMPARE(migrated->name,QStringLiteral("Legacy"));QCOMPARE(migrated->logLevel,LogLevel::Info);
         QVERIFY(migrated->dnsJson.contains(QStringLiteral("1.1.1.1")));QCOMPARE(migrated->routingRulesJson,QStringLiteral("[]"));
     }
     void allowsMultipleInstancesPerProfile(){

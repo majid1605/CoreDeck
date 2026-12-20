@@ -93,6 +93,7 @@ Commit مبنای ممیزی: `36bc19bffd9fa0ee3127723030e85fba461d525d`
   - خطا، Timeout، نبود باینری و لغو Validation پوشش داده شوند.
 
 - [x] P0-04 — اعتبارسنجی چرخه ایجاد/ویرایش/حذف Instance و مسیر انتخاب Core/Server.
+  - Migration 6: سطح Log هر Instance در SQLite ذخیره و پس از Restart بازیابی می‌شود؛ مقادیر خارج از محدوده رد می‌شوند. تست Repository برای Restart و Migration قدیمی اضافه شده است (هنوز اجرا نشده).
   - مسیر Confirm در NewInstanceDialog تا Repository و Registry بررسی شود.
   - شکست ذخیره نباید Dialog را بی‌دلیل ببندد یا دادهٔ نیمه‌کاره بسازد.
   - پورت‌ها، Profile، Server، Core و Auto-start باید اتمیک و قابل بازگشت ذخیره شوند.
