@@ -607,4 +607,73 @@ QString ApplicationController::addWarpSocksHopToActiveProfileFromUi()
     return server.id.toString(QUuid::WithoutBraces);
 }
 
+
+QString ApplicationController::createWarpExitChainFromUi(const QString& exitServerId)
+{
+    const Instance service = warpRuntimeAdapter();
+    if (service.id.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Register a WARP device before creating a WARP-first Chain."));
+        return {};
+    }
+    const QUuid selectedExitId = QUuid::fromString(exitServerId);
+    if (selectedExitId.isNull() || !profileRepository_) {
+        emit operationCompleted(false, QStringLiteral("Select a valid exit server from the active Profile."));
+        return {};
+    }
+    QUuid profileId = QUuid::fromString(activeProfileId_);
+    if (profileId.isNull()) {
+        const QList<Profile> profiles = profileRepository_->profiles();
+        if (!profiles.isEmpty()) profileId = profiles.first().id;
+    }
+    if (profileId.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Create or select a Profile before creating a WARP-first Chain."));
+        return {};
+    }
+
+    const QString hopIdText = addWarpSocksHopToActiveProfileFromUi();
+    const QUuid hopId = QUuid::fromString(hopIdText);
+    if (hopId.isNull()) return {};
+
+    const QList<Server> servers = profileRepository_->servers(profileId);
+    const auto exitIt = std::find_if(servers.cbegin(), servers.cend(),
+        [&selectedExitId](const Server& server) { return server.id == selectedExitId; });
+    if (exitIt == servers.cend()) {
+        emit operationCompleted(false, QStringLiteral("The selected exit server does not belong to the active Profile."));
+        return {};
+    }
+    if (exitIt->protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
+        || exitIt->protocol.compare(QStringLiteral("masque"), Qt::CaseInsensitive) == 0
+        || exitIt->id == hopId) {
+        emit operationCompleted(false, QStringLiteral("Choose a non-Chain exit server; WARP itself is already the first hop."));
+        return {};
+    }
+
+    const QList<QUuid> chainIds{hopId, exitIt->id};
+    for (const Server& existing : servers) {
+        if (existing.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) == 0
+            && existing.serverIds == chainIds) {
+            emit operationCompleted(true, QStringLiteral("This WARP-first Chain already exists."));
+            return existing.id.toString(QUuid::WithoutBraces);
+        }
+    }
+
+    int nextOrder = 0;
+    for (const Server& server : servers) nextOrder = qMax(nextOrder, server.sortOrder + 1);
+    Server chain;
+    chain.profileId = profileId;
+    chain.name = QStringLiteral("WARP → %1").arg(exitIt->name);
+    chain.protocol = QStringLiteral("chain");
+    chain.address = QStringLiteral("chain");
+    chain.serverIds = chainIds;
+    chain.sortOrder = nextOrder;
+    chain.settingsJson = QStringLiteral("{}");
+    if (!profileRepository_->saveServer(chain)) {
+        emit operationCompleted(false, QStringLiteral("Unable to save the WARP-first Chain: %1").arg(profileRepository_->lastError()));
+        return {};
+    }
+    emit operationCompleted(true, QStringLiteral("WARP-first Chain created. The WARP SOCKS5 service is the ingress hop and %1 is the exit server.").arg(exitIt->name));
+    emitUiDataChanged();
+    return chain.id.toString(QUuid::WithoutBraces);
+}
+
 } // namespace coredeck

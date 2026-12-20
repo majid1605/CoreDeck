@@ -22,6 +22,8 @@ ColumnLayout {
     property string sniDraft: "www.cloudflare.com"
     property string uriDraft: "https://cloudflareaccess.com"
     property string mtuDraft: "1280"
+    property string selectedExitServerId: ""
+    readonly property var exitServerOptions: App.getActiveProfile().servers.filter(s => s.proto !== "chain" && s.proto !== "masque" && s.upstreamId !== App.warpServiceData.id)
     onVisibleChanged: if (visible && status.registered) { socksPortDraft = String(status.serviceSocksPort || 17890); httpPortDraft = String(status.serviceHttpPort || 17891); autoStartDraft = !!status.serviceAutoStart; endpointModeDraft = status.endpointMode || "auto"; endpointDraft = status.manualEndpoint || ""; endpointPortDraft = String(status.manualEndpointPort || 443); vhttpDraft = status.vhttp || "auto"; sniDraft = status.sni || "www.cloudflare.com"; uriDraft = status.uri || "https://cloudflareaccess.com"; mtuDraft = String(status.mtu || 1280) }
     readonly property var proxyOptions: {
         const options = [{ id: "", text: qsTr("Direct connection") }]
@@ -265,6 +267,44 @@ ColumnLayout {
                     text: qsTr("Check exit IP")
                     enabled: root.status.serviceRunning && !root.status.exitCheckBusy
                     onClicked: coreDeck.checkWarpExitFromUi()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                visible: root.status.registered
+                radius: 10
+                color: Theme.bgSurface
+                border.color: Theme.border
+                implicitHeight: warpChainColumn.implicitHeight + 20
+                ColumnLayout {
+                    id: warpChainColumn
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    Label { text: qsTr("WARP-first exit Chain"); color: Theme.textMain; font.bold: true }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Select one exit server. CoreDeck creates a Chain with WARP SOCKS5 first and that server second.")
+                        color: Theme.textMuted
+                        wrapMode: Text.WordWrap
+                    }
+                    RowLayout {
+                        ComboBox {
+                            Layout.fillWidth: true
+                            model: root.exitServerOptions
+                            textRole: "name"
+                            valueRole: "id"
+                            onActivated: root.selectedExitServerId = root.exitServerOptions[index].id
+                        }
+                        Button {
+                            text: qsTr("Create Chain")
+                            enabled: root.exitServerOptions.length > 0 && !root.status.busy
+                            onClicked: {
+                                const selected = root.selectedExitServerId || (root.exitServerOptions.length ? root.exitServerOptions[0].id : "")
+                                if (selected) coreDeck.createWarpExitChainFromUi(selected)
+                            }
+                        }
+                    }
                 }
             }
 

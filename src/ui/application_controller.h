@@ -208,6 +208,7 @@ public:
     Q_INVOKABLE void removeWarpDeviceFromUi(const QString& proxyInstanceId);
     Q_INVOKABLE QString addWarpServerToActiveProfileFromUi();
     Q_INVOKABLE QString addWarpSocksHopToActiveProfileFromUi();
+    Q_INVOKABLE QString createWarpExitChainFromUi(const QString& exitServerId);
 
     // Profile management
     void addProfile();
