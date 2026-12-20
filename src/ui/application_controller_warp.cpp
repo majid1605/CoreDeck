@@ -374,12 +374,15 @@ bool ApplicationController::saveWarpServiceSettingsFromUi(int socksPort, int htt
         emit operationCompleted(false, QStringLiteral("Stop the WARP service before changing its proxy ports."));
         return false;
     }
-    const PortPair requested{static_cast<quint16>(socksPort), static_cast<quint16>(httpPort),
-        static_cast<quint16>(socksPort + 20000)};
-    PortAllocator allocator;
-    if (!allocator.reserveSpecific(requested, allManagedInstances(), service.id)) {
-        emit operationCompleted(false, QStringLiteral("One or more requested WARP ports are already in use."));
-        return false;
+    const bool portsUnchanged = service.socksPort == socksPort && service.httpPort == httpPort;
+    if (!running || !portsUnchanged) {
+        const PortPair requested{static_cast<quint16>(socksPort), static_cast<quint16>(httpPort),
+            static_cast<quint16>(socksPort + 20000)};
+        PortAllocator allocator;
+        if (!allocator.reserveSpecific(requested, allManagedInstances(), service.id)) {
+            emit operationCompleted(false, QStringLiteral("One or more requested WARP ports are already in use."));
+            return false;
+        }
     }
     settings_->setValue(QStringLiteral("warp/serviceSocksPort"), socksPort);
     settings_->setValue(QStringLiteral("warp/serviceHttpPort"), httpPort);
