@@ -199,6 +199,7 @@ public:
     Q_INVOKABLE QVariantMap warpStatusFromUi() const;
     Q_INVOKABLE void startWarpServiceFromUi();
     Q_INVOKABLE void stopWarpServiceFromUi();
+    Q_INVOKABLE bool saveWarpServiceSettingsFromUi(int socksPort, int httpPort, bool autoStart);
     Q_INVOKABLE void registerWarpDeviceFromUi(const QString& proxyInstanceId, bool termsAccepted);
     Q_INVOKABLE void refreshWarpDeviceFromUi(const QString& proxyInstanceId);
     Q_INVOKABLE void setWarpLicenseFromUi(const QString& license, const QString& proxyInstanceId);

@@ -12,6 +12,10 @@ ColumnLayout {
     property string proxyInstanceId: ""
     property bool termsAccepted: false
     property string licenseDraft: ""
+    property string socksPortDraft: "17890"
+    property string httpPortDraft: "17891"
+    property bool autoStartDraft: false
+    onVisibleChanged: if (visible && status.registered) { socksPortDraft = String(status.serviceSocksPort || 17890); httpPortDraft = String(status.serviceHttpPort || 17891); autoStartDraft = !!status.serviceAutoStart }
     readonly property var proxyOptions: {
         const options = [{ id: "", text: qsTr("Direct connection") }]
         for (const instance of App.instancesData) {
@@ -150,6 +154,25 @@ ColumnLayout {
                     text: qsTr("Register WARP device")
                     enabled: !root.status.busy && root.termsAccepted
                     onClicked: coreDeck.registerWarpDeviceFromUi(root.proxyInstanceId, root.termsAccepted)
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.status.registered
+                Label { text: qsTr("Service SOCKS port"); color: Theme.textMuted }
+                TextField { Layout.preferredWidth: 100; text: root.socksPortDraft; inputMethodHints: Qt.ImhDigitsOnly; onTextEdited: root.socksPortDraft = text }
+                Label { text: qsTr("HTTP port"); color: Theme.textMuted }
+                TextField { Layout.preferredWidth: 100; text: root.httpPortDraft; inputMethodHints: Qt.ImhDigitsOnly; onTextEdited: root.httpPortDraft = text }
+                Switch { text: qsTr("Auto-start"); checked: root.autoStartDraft; onToggled: root.autoStartDraft = checked }
+                Button {
+                    text: qsTr("Save")
+                    onClicked: {
+                        const socks = Number(root.socksPortDraft)
+                        const http = Number(root.httpPortDraft)
+                        if (!Number.isInteger(socks) || !Number.isInteger(http)) return
+                        if (coreDeck.saveWarpServiceSettingsFromUi(socks, http, root.autoStartDraft)) App.revision++
+                    }
                 }
             }
 

@@ -59,6 +59,7 @@ QVariantMap ApplicationController::warpStatusFromUi() const
     const Instance service = warpRuntimeAdapter();
     const Instance* runtimeInstance = !service.id.isNull() && instanceRegistry_ ? instanceRegistry_->find(service.id) : nullptr;
     status.insert(QStringLiteral("serviceEnabled"), !service.id.isNull());
+    status.insert(QStringLiteral("serviceId"), service.id.toString(QUuid::WithoutBraces));
     status.insert(QStringLiteral("serviceRunning"), runtimeInstance && runtimeInstance->state == InstanceState::Running);
     status.insert(QStringLiteral("serviceStarting"), runtimeInstance && runtimeInstance->state == InstanceState::Starting);
     status.insert(QStringLiteral("serviceState"), runtimeInstance ? instanceStateName(runtimeInstance->state) : QStringLiteral("Stopped"));
@@ -337,6 +338,47 @@ void ApplicationController::startWarpServiceCore()
     emit operationCompleted(true, QStringLiteral("Standalone WARP service is starting on SOCKS5 %1 and HTTP %2.")
         .arg(instance.socksPort).arg(instance.httpPort));
     emitUiDataChanged();
+}
+
+
+bool ApplicationController::saveWarpServiceSettingsFromUi(int socksPort, int httpPort, bool autoStart)
+{
+    const Instance service = warpRuntimeAdapter();
+    if (service.id.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Register a WARP device before configuring its service."));
+        return false;
+    }
+    if (socksPort < 1 || socksPort > 45535 || httpPort < 1 || httpPort > 65535
+        || socksPort == httpPort || socksPort + 20000 == httpPort) {
+        emit operationCompleted(false, QStringLiteral("WARP SOCKS/HTTP ports must be valid, distinct, and leave room for the local API port."));
+        return false;
+    }
+    const Instance* runtime = instanceRegistry_ ? instanceRegistry_->find(service.id) : nullptr;
+    const bool running = runtime && runtime->state != InstanceState::Stopped && runtime->state != InstanceState::Failed;
+    if (running && (service.socksPort != socksPort || service.httpPort != httpPort)) {
+        emit operationCompleted(false, QStringLiteral("Stop the WARP service before changing its proxy ports."));
+        return false;
+    }
+    const PortPair requested{static_cast<quint16>(socksPort), static_cast<quint16>(httpPort),
+        static_cast<quint16>(socksPort + 20000)};
+    PortAllocator allocator;
+    if (!allocator.reserveSpecific(requested, allManagedInstances(), service.id)) {
+        emit operationCompleted(false, QStringLiteral("One or more requested WARP ports are already in use."));
+        return false;
+    }
+    settings_->setValue(QStringLiteral("warp/serviceSocksPort"), socksPort);
+    settings_->setValue(QStringLiteral("warp/serviceHttpPort"), httpPort);
+    settings_->setValue(QStringLiteral("warp/serviceAutoStart"), autoStart);
+    settings_->sync();
+    if (settings_->status() != QSettings::NoError) {
+        emit operationCompleted(false, QStringLiteral("Unable to persist WARP service settings."));
+        return false;
+    }
+    emit operationCompleted(true, running
+        ? QStringLiteral("WARP settings saved.")
+        : QStringLiteral("WARP settings saved; automatic startup applies on the next CoreDeck launch."));
+    emitUiDataChanged();
+    return true;
 }
 
 } // namespace coredeck

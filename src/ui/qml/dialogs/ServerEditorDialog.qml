@@ -19,7 +19,11 @@ Popup {
     property string serverId: ""
     property var data_: ({ protocol: "", settings: {} })
     property var values: ({})
-    readonly property var instanceTargetModel: [{ id: "", label: "External SOCKS endpoint" }].concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort }))).concat(App.torServiceData.enabled ? [{ id: App.torServiceData.id, label: "Tor Service · 127.0.0.1:" + App.torServiceData.socksPort }] : [])
+    readonly property var warpServiceStatus: coreDeck.warpStatusFromUi()
+    readonly property var instanceTargetModel: [{ id: "", label: "External SOCKS endpoint" }]
+        .concat(App.instancesData.map(i => ({ id: i.id, label: i.name + " · 127.0.0.1:" + i.socksPort })))
+        .concat(App.torServiceData.enabled ? [{ id: App.torServiceData.id, label: "Tor Service · 127.0.0.1:" + App.torServiceData.socksPort }] : [])
+        .concat(warpServiceStatus.serviceEnabled ? [{ id: warpServiceStatus.serviceId, label: "WARP Service · 127.0.0.1:" + warpServiceStatus.serviceSocksPort }] : [])
     readonly property bool isNew: serverId === ""
     readonly property bool warpManaged: !!values.warpManaged
     readonly property bool singBoxLxVerified: coreDeck.getCoreStatusFromUi().singBoxLxVerified === true
@@ -172,7 +176,10 @@ Popup {
                         const targetId = dlg.instanceTargetModel[currentIndex].id
                         const next = Object.assign({}, dlg.values)
                         if (targetId) {
-                            const target = App.getInstanceById(targetId)
+                            const target = targetId === String(dlg.warpServiceStatus.serviceId || "")
+                                ? { socksPort: dlg.warpServiceStatus.serviceSocksPort }
+                                : App.getInstanceById(targetId)
+                            if (!target || !target.socksPort) { error.text = "The selected CoreDeck SOCKS service is unavailable."; return }
                             if (!next.coreDeckInstanceId) {
                                 next.externalAddress = addr.text
                                 next.externalPort = port.text
