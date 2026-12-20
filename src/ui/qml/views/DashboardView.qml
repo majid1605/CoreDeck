@@ -63,7 +63,7 @@ ColumnLayout {
         if (String(item.core).toLowerCase() === "tor")
             return item.enabled ? "127.0.0.1:" + item.socksPort : qsTr("Configure Tor service")
         if (String(item.core).toLowerCase() === "warp")
-            return "SOCKS5 127.0.0.1:" + item.socksPort + (item.exitIp ? " · " + item.exitIp : "")
+            return "SOCKS5 127.0.0.1:" + item.socksPort + " · " + (item.exitIp || qsTr("Exit IP pending")) + (item.exitCountry ? " · " + item.exitCountry : "")
         const profile = App.profilesData[item.profileId]
         const server = profile ? profile.servers.find(s => s.id === item.activeServerId) : null
         return server ? (server.host || server.addr || "127.0.0.1") + ":" + server.port : "127.0.0.1:" + item.socksPort

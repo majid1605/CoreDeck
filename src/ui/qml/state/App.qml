@@ -574,7 +574,7 @@ QtObject {
             app.speeds = next
             app.upHistory = app.upHistory.concat([up]).slice(-60)
             app.downHistory = app.downHistory.concat([down]).slice(-60)
-            if (app.instancesData.some(x => x.running)) { app.statsTick++; app.logTick++ }
+            if (app.instancesData.some(x => x.running) || app.torServiceData.running || app.warpServiceData.running) { app.statsTick++; app.logTick++ }
             if (app.progress) app.progress = coreDeck.testProgressFromUi()
             const i = app.getActiveInstance()
             const same = app.last && app.last.id === i.id
