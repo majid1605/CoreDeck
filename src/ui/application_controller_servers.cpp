@@ -219,6 +219,16 @@ int ApplicationController::importWireGuardConfigFromUi(const QString& profileId,
 
 QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QString& instanceId)
 {
+    return autoSelectBestServerForInstance(instanceId, false);
+}
+
+QString ApplicationController::autoSelectBestWarpExitForInstanceFromUi(const QString& instanceId)
+{
+    return autoSelectBestServerForInstance(instanceId, true);
+}
+
+QString ApplicationController::autoSelectBestServerForInstance(const QString& instanceId, bool warpOnly)
+{
     const QUuid id(instanceId);
     if (id.isNull()) {
         emit operationCompleted(false, QStringLiteral("Select a valid Instance first."));
@@ -273,6 +283,37 @@ QString ApplicationController::autoSelectBestServerForInstanceFromUi(const QStri
 
     const QString networkFingerprint = ConnectionIntelligence::networkFingerprint();
     QList<Server> orderedServers = profileServers;
+    if (warpOnly) {
+        const Instance warp = warpRuntimeAdapter();
+        const Instance* warpRuntime = !warp.id.isNull() && instanceRegistry_ ? instanceRegistry_->find(warp.id) : nullptr;
+        if (warp.id.isNull() || !warpRuntime || warpRuntime->state != InstanceState::Running) {
+            emit operationCompleted(false, QStringLiteral("Start the WARP service before automatically selecting a WARP exit."));
+            return {};
+        }
+        QList<QUuid> warpHopIds;
+        for (const Server& server : profileServers) {
+            if (server.protocol.compare(QStringLiteral("socks"), Qt::CaseInsensitive) != 0) continue;
+            const QJsonObject settings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+            if (settings.value(QStringLiteral("coreDeckInstanceId")).toString()
+                == warp.id.toString(QUuid::WithoutBraces))
+                warpHopIds.append(server.id);
+        }
+        if (warpHopIds.isEmpty()) {
+            emit operationCompleted(false, QStringLiteral("Add the WARP SOCKS5 hop to this Profile first."));
+            return {};
+        }
+        orderedServers.erase(std::remove_if(orderedServers.begin(), orderedServers.end(),
+            [&warpHopIds](const Server& candidate) {
+                if (candidate.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0) return true;
+                const QJsonArray hops = QJsonDocument::fromJson(candidate.settingsJson.toUtf8())
+                    .object().value(QStringLiteral("serverIds")).toArray();
+                return hops.size() < 2 || !warpHopIds.contains(QUuid(hops.first().toString()));
+            }), orderedServers.end());
+        if (orderedServers.isEmpty()) {
+            emit operationCompleted(false, QStringLiteral("Create at least one WARP-first Chain with an exit server in this Profile."));
+            return {};
+        }
+    }
     const int maximumCandidates = qBound(1,
         QSettings().value(QStringLiteral("deck/autoSelectMaxCandidates"), 50).toInt(), 100);
     if (!networkFingerprint.isEmpty() && settings_) {

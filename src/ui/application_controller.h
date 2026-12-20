@@ -277,6 +277,7 @@ public:
     void importServersFromUi(const QString& profileId, const QVariantList& servers);
     Q_INVOKABLE void removeServerFromUi(const QString& profileId, const QString& serverId);
     Q_INVOKABLE QString autoSelectBestServerForInstanceFromUi(const QString& instanceId);
+    Q_INVOKABLE QString autoSelectBestWarpExitForInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE void cancelAutoSelectBestServerForInstanceFromUi(const QString& instanceId);
     Q_INVOKABLE QVariantMap serverDeletionImpactFromUi(const QString& profileId, const QString& serverId) const;
     Q_INVOKABLE void removeDuplicateServersFromUi(const QString& profileId);
@@ -502,6 +503,7 @@ private:
 
     // Helpers
     [[nodiscard]] Instance warpRuntimeAdapter() const;
+    QString autoSelectBestServerForInstance(const QString& instanceId, bool warpOnly);
     void startWarpServiceCore();
     void loadSettings();
     void saveSettings();

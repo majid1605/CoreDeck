@@ -305,6 +305,16 @@ ColumnLayout {
                             }
                         }
                     }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Button {
+                            text: qsTr("Auto-select best WARP exit for active Instance")
+                            enabled: root.status.serviceRunning && App.getActiveInstance().id
+                                && !App.getActiveInstance().running
+                                && ["xray", "sing-box"].includes(String(App.getActiveInstance().core).toLowerCase())
+                            onClicked: coreDeck.autoSelectBestWarpExitForInstanceFromUi(App.getActiveInstance().id)
+                        }
+                    }
                 }
             }
 
