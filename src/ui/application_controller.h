@@ -207,6 +207,7 @@ public:
     Q_INVOKABLE void setWarpLicenseFromUi(const QString& license, const QString& proxyInstanceId);
     Q_INVOKABLE void removeWarpDeviceFromUi(const QString& proxyInstanceId);
     Q_INVOKABLE QString addWarpServerToActiveProfileFromUi();
+    Q_INVOKABLE QString addWarpSocksHopToActiveProfileFromUi();
 
     // Profile management
     void addProfile();

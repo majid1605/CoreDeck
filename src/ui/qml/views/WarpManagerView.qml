@@ -278,6 +278,11 @@ ColumnLayout {
                     enabled: !root.status.busy && root.status.runtimeVerified
                     onClicked: coreDeck.addWarpServerToActiveProfileFromUi()
                 }
+                Button {
+                    text: qsTr("Add WARP SOCKS5 hop")
+                    enabled: !root.status.busy
+                    onClicked: coreDeck.addWarpSocksHopToActiveProfileFromUi()
+                }
                 Item { Layout.fillWidth: true }
                 Button {
                     text: qsTr("Remove device")

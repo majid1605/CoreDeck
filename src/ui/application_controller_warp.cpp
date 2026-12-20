@@ -553,4 +553,55 @@ bool ApplicationController::saveWarpEndpointSettingsFromUi(const QString& mode, 
     return true;
 }
 
+
+QString ApplicationController::addWarpSocksHopToActiveProfileFromUi()
+{
+    const Instance service = warpRuntimeAdapter();
+    if (service.id.isNull()) {
+        emit operationCompleted(false, QStringLiteral("Register a WARP device before adding its SOCKS hop."));
+        return {};
+    }
+    QUuid profileId = QUuid::fromString(activeProfileId_);
+    if (profileId.isNull()) {
+        const QList<Profile> profiles = profileRepository_ ? profileRepository_->profiles() : QList<Profile>{};
+        if (!profiles.isEmpty()) profileId = profiles.first().id;
+    }
+    if (profileId.isNull() || !profileRepository_) {
+        emit operationCompleted(false, QStringLiteral("Create or select a Profile before adding the WARP SOCKS hop."));
+        return {};
+    }
+    const QList<Server> existing = profileRepository_->servers(profileId);
+    int nextOrder = 0;
+    for (const Server& server : existing) {
+        nextOrder = qMax(nextOrder, server.sortOrder + 1);
+        if (server.protocol.compare(QStringLiteral("socks"), Qt::CaseInsensitive) != 0) continue;
+        const QJsonObject settings = QJsonDocument::fromJson(server.settingsJson.toUtf8()).object();
+        if (settings.value(QStringLiteral("coreDeckInstanceId")).toString()
+            == service.id.toString(QUuid::WithoutBraces)) {
+            emit operationCompleted(true, QStringLiteral("This Profile already contains the WARP SOCKS5 hop."));
+            return server.id.toString(QUuid::WithoutBraces);
+        }
+    }
+
+    Server server;
+    server.profileId = profileId;
+    server.name = QStringLiteral("WARP MASQUE SOCKS5 Hop");
+    server.protocol = QStringLiteral("socks");
+    server.address = QStringLiteral("127.0.0.1");
+    server.port = service.socksPort;
+    server.sortOrder = nextOrder;
+    server.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+        {QStringLiteral("version"), QStringLiteral("5")},
+        {QStringLiteral("coreDeckInstanceId"), service.id.toString(QUuid::WithoutBraces)},
+        {QStringLiteral("coreDeckInstanceName"), QStringLiteral("WARP Service")}
+    }).toJson(QJsonDocument::Compact));
+    if (!profileRepository_->saveServer(server)) {
+        emit operationCompleted(false, QStringLiteral("Unable to add the WARP SOCKS5 hop: %1").arg(profileRepository_->lastError()));
+        return {};
+    }
+    emit operationCompleted(true, QStringLiteral("WARP SOCKS5 hop added. Place it before your exit server in a Chain to route that exit through WARP."));
+    emitUiDataChanged();
+    return server.id.toString(QUuid::WithoutBraces);
+}
+
 } // namespace coredeck
