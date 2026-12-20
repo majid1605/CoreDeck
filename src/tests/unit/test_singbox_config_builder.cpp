@@ -1,5 +1,12 @@
 #include "test_singbox_config_builder.h"
 
+#include "core/singbox_adapter.h"
+#include "core/singbox_config_builder.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSettings>
 #include <QtTest>
 
 using namespace coredeck;
