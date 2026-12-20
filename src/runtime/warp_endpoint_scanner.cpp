@@ -146,7 +146,7 @@ void WarpEndpointScanner::cancel()
     }
     results_.append(QVariantMap{{QStringLiteral("input"), QStringLiteral("Scan cancelled")},
         {QStringLiteral("reachable"), false}, {QStringLiteral("latencyMs"), -1},
-        {QStringLiteral("message"), QStringLiteral("Remaining endpoints were not tested.")}});
+        {QStringLiteral("message"), QStringLiteral("Scan cancelled; remaining endpoints were not tested.")}});
     emit resultsChanged(); emit scanFinished(results_);
 }
 } // namespace coredeck
