@@ -162,16 +162,16 @@ private slots:
         QCoreApplication::setApplicationName(QStringLiteral("WarpMasqueValidation"));
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory.path());
-        QSettings settings;
+        QSettings preferences;
         const QString useLxKey = QStringLiteral("cores/useSingBoxLx");
-        const bool hadUseLx = settings.contains(useLxKey);
-        const QVariant previousUseLx = settings.value(useLxKey);
-        settings.setValue(useLxKey, true);
-        settings.sync();
+        const bool hadUseLx = preferences.contains(useLxKey);
+        const QVariant previousUseLx = preferences.value(useLxKey);
+        preferences.setValue(useLxKey, true);
+        preferences.sync();
 
         const auto built = SingBoxConfigBuilder([runtime] { return runtime; }).build(instance, warp);
-        if (hadUseLx) settings.setValue(useLxKey, previousUseLx); else settings.remove(useLxKey);
-        settings.sync();
+        if (hadUseLx) preferences.setValue(useLxKey, previousUseLx); else preferences.remove(useLxKey);
+        preferences.sync();
         QVERIFY2(built.ok, qPrintable(built.error));
         QJsonObject config = built.document.object();
         const QJsonArray originalOutbounds = config.value(QStringLiteral("outbounds")).toArray();
