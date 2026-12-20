@@ -11,6 +11,29 @@
 
 using namespace coredeck;
 
+namespace {
+class ScopedSingBoxLxPreference final {
+public:
+    ScopedSingBoxLxPreference()
+        : hadPrevious_(settings_.contains(QStringLiteral("cores/useSingBoxLx"))),
+          previous_(settings_.value(QStringLiteral("cores/useSingBoxLx")))
+    {
+        settings_.setValue(QStringLiteral("cores/useSingBoxLx"), true);
+        settings_.sync();
+    }
+    ~ScopedSingBoxLxPreference()
+    {
+        if (hadPrevious_) settings_.setValue(QStringLiteral("cores/useSingBoxLx"), previous_);
+        else settings_.remove(QStringLiteral("cores/useSingBoxLx"));
+        settings_.sync();
+    }
+private:
+    QSettings settings_;
+    bool hadPrevious_{false};
+    QVariant previous_;
+};
+}
+
 SingBoxConfigBuilder verifiedSingBoxLxBuilder();
 
 SingBoxConfigBuilder verifiedSingBoxLxBuilder()
@@ -326,6 +349,7 @@ void SingBoxConfigBuilderTests::buildsAmneziaWireGuardOnlyWithSingBoxLxSelected(
     }
 
 void SingBoxConfigBuilderTests::validatesAmneziaWireGuardGenerationBeforeBuilding() {
+    ScopedSingBoxLxPreference selectedRuntime;
         Instance instance; instance.name = QStringLiteral("AWG generation");
         Server server; server.protocol = QStringLiteral("wireguard");
         server.address = QStringLiteral("wg.example.org"); server.port = 51820;
