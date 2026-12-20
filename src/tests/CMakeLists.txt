@@ -57,11 +57,8 @@ add_test(NAME xray_config_builder COMMAND test_xray_config_builder)
 
 qt_add_executable(test_singbox_config_builder
     unit/test_singbox_config_builder.cpp
-    unit/test_singbox_config_builder.h
 )
 target_link_libraries(test_singbox_config_builder PRIVATE coredeck_domain Qt6::Test)
-# Use CMake AUTOMOC for this header-based QObject test class. The header is
-# listed as a target source so AUTOMOC generates and links its meta-object code.
 add_test(NAME singbox_config_builder COMMAND test_singbox_config_builder)
 
 qt_add_executable(test_chain_server_resolver unit/test_chain_server_resolver.cpp)
