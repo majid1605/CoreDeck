@@ -42,11 +42,7 @@ Windows builds require Visual Studio 2022 C++ tools, CMake and Qt 6.4+ for MSVC.
 
 ## Portable packages
 
-The GitHub Actions workflows in .github/workflows/portable-linux.yml and .github/workflows/portable-windows.yml use the same CMake portable staging target as local builds:
-- Linux x86_64 `CoreDeck-Portable.tar.gz`.
-- Windows x64 portable ZIP.
-
-The CMake install/deployment step uses Qt's QML deployment tooling to collect Qt libraries, platform plugins, and imported QML modules such as QtQuick.Controls. The package layout contains `bin/`, `qml/`, `plugins/`, `cores/`, `data/`, `licenses/`, a portable marker, and a platform launcher. Per-Instance JSON configurations and process logs live inside `data/instances/<id>/`. The workflows build the project, run CTest (including portable-layout and QML startup checks), and package the portable directory. Xray and sing-box binaries are intentionally not downloaded or bundled by CI. Artifacts are available under the corresponding successful GitHub Actions run. A workflow definition is not proof that a particular run or artifact succeeded; check the Actions run status before using a package. Both workflows run on pushes and pull requests targeting `master`, and can also be started manually from the Actions page.
+The repository currently has no checked-in GitHub Actions workflow under `.github/workflows/`; automated Linux/Windows CI runs and downloadable workflow artifacts must therefore not be assumed to exist. Build and test the project locally using the commands above. The CMake install/deployment step uses Qt's QML deployment tooling to collect Qt libraries, platform plugins, and imported QML modules such as QtQuick.Controls. The portable layout is assembled under the selected build directory and contains `bin/`, `qml/`, `plugins/`, `cores/`, `data/`, `licenses/`, and a platform launcher. Per-Instance JSON configurations and process logs live inside `data/instances/<id>/`. Xray and sing-box binaries are intentionally not downloaded or bundled by the default build.
 
 Portable mode stores the SQLite database, QSettings preferences, and per-Instance JSON/log files under `data/` beside the launcher. Keep the entire `data/` directory when backing up or moving a portable installation.
 
