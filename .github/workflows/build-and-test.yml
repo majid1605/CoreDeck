@@ -48,7 +48,9 @@ jobs:
           openssl ecparam -name prime256v1 -genkey -noout -out "$work/warp-key.pem"
           openssl ec -in "$work/warp-key.pem" -outform DER -out "$work/warp-private.der" 2>/dev/null
           openssl ec -in "$work/warp-key.pem" -pubout -outform DER -out "$work/warp-public.der" 2>/dev/null
-          echo "COREDECK_WARP_TEST_PRIVATE_KEY=$(base64 -w0 "$work/warp-private.der")" >> "$GITHUB_ENV"
+          private_key="$(base64 -w0 "$work/warp-private.der")"
+          echo "::add-mask::$private_key"
+          echo "COREDECK_WARP_TEST_PRIVATE_KEY=$private_key" >> "$GITHUB_ENV"
           echo "COREDECK_WARP_TEST_PUBLIC_KEY=$(base64 -w0 "$work/warp-public.der")" >> "$GITHUB_ENV"
 
       - name: Configure

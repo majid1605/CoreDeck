@@ -2,12 +2,14 @@
 #include "core/singbox_runtime_info.h"
 #include "domain/profile.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QFile>
 #include <QProcess>
+#include <QSettings>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -154,7 +156,22 @@ private slots:
         instance.socksPort = 26280;
         instance.httpPort = 26281;
 
+        QTemporaryDir settingsDirectory;
+        QVERIFY(settingsDirectory.isValid());
+        QCoreApplication::setOrganizationName(QStringLiteral("CoreDeckIntegrationTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("WarpMasqueValidation"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory.path());
+        QSettings settings;
+        const QString useLxKey = QStringLiteral("cores/useSingBoxLx");
+        const bool hadUseLx = settings.contains(useLxKey);
+        const QVariant previousUseLx = settings.value(useLxKey);
+        settings.setValue(useLxKey, true);
+        settings.sync();
+
         const auto built = SingBoxConfigBuilder([runtime] { return runtime; }).build(instance, warp);
+        if (hadUseLx) settings.setValue(useLxKey, previousUseLx); else settings.remove(useLxKey);
+        settings.sync();
         QVERIFY2(built.ok, qPrintable(built.error));
         QJsonObject config = built.document.object();
         const QJsonArray originalOutbounds = config.value(QStringLiteral("outbounds")).toArray();
