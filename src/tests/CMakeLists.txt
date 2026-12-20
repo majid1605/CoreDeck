@@ -55,7 +55,10 @@ qt_add_executable(test_xray_config_builder
 target_link_libraries(test_xray_config_builder PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME xray_config_builder COMMAND test_xray_config_builder)
 
-qt_add_executable(test_singbox_config_builder unit/test_singbox_config_builder.cpp)
+qt_add_executable(test_singbox_config_builder
+    unit/test_singbox_config_builder.cpp
+    unit/test_singbox_config_builder.h
+)
 target_link_libraries(test_singbox_config_builder PRIVATE coredeck_domain Qt6::Test)
 add_test(NAME singbox_config_builder COMMAND test_singbox_config_builder)
 

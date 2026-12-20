@@ -123,7 +123,8 @@ void XrayConfigBuilderTests::buildsImportedNativeOutboundsAndRemapsDialerProxy()
             .value(QStringLiteral("publicKey")).toString(), QStringLiteral("public-key"));
         QCOMPARE(proxy.value(QStringLiteral("streamSettings")).toObject().value(QStringLiteral("sockopt")).toObject()
             .value(QStringLiteral("dialerProxy")).toString(), QStringLiteral("chain-0"));
-        const QJsonObject futureField = proxy.value(QStringLiteral("futureField")).toObject();
+        const QJsonObject futureField = proxy.value(QStringLiteral("streamSettings")).toObject()
+            .value(QStringLiteral("futureField")).toObject();
         QVERIFY(futureField.value(QStringLiteral("nullable")).isNull());
         const QJsonArray futureValues = futureField.value(QStringLiteral("values")).toArray();
         QCOMPARE(futureValues.size(), 3);

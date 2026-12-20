@@ -30,7 +30,9 @@ private slots:
         QCOMPARE(clamped.themeMode, 2);
         QCOMPARE(clamped.toolbarStyle, 0);
         settings.setValue(QStringLiteral("appearance/followSystem"), true);
-        QVERIFY(UiPreferences::load(settings).followSystem);
+        // Legacy keys are migrated once. After schema version 2 is recorded,
+        // changing an obsolete key must not override the current preference.
+        QVERIFY(!UiPreferences::load(settings).followSystem);
     }
 
     void migratesLegacyKeysAndRecordsSchemaVersion()

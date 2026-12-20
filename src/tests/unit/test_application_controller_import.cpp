@@ -26,17 +26,27 @@
 #include <algorithm>
 
 void ApplicationControllerImportTests::initTestCase() {
-        // Set up a temporary data directory for testing
-        temporary_.reset(new QTemporaryDir());
-        QVERIFY(temporary_->isValid());
-        qputenv("COREDECK_PORTABLE_DATA_DIR", temporary_->path().toUtf8());
         QCoreApplication::setOrganizationName("CoreDeckTest");
         QCoreApplication::setApplicationName("ApplicationControllerImportTest");
     }
 
-void ApplicationControllerImportTests::cleanupTestCase() {
+void ApplicationControllerImportTests::init() {
+        // Every test gets a fresh database and QSettings location. Sharing one
+        // data directory made test order affect profile IDs, Instance references,
+        // import counts, and removal behavior.
+        temporary_.reset(new QTemporaryDir());
+        QVERIFY(temporary_->isValid());
+        qputenv("COREDECK_PORTABLE_DATA_DIR", temporary_->path().toUtf8());
+        coredeck::StoragePaths::configureSettings();
+    }
+
+void ApplicationControllerImportTests::cleanup() {
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
         temporary_.reset();
+    }
+
+void ApplicationControllerImportTests::cleanupTestCase() {
+        qunsetenv("COREDECK_PORTABLE_DATA_DIR");
     }
 
 void ApplicationControllerImportTests::reportsCurrentProcessResidentMemory() {
@@ -141,8 +151,11 @@ void ApplicationControllerImportTests::allowsMultipleQuickInstancesToShareActive
                 continue;
             ++assignedCount;
             QCOMPARE(instance.value(QStringLiteral("dns")).toString(), dnsJson);
-            QCOMPARE(instance.value(QStringLiteral("routingRules")).toString(),
-                     QStringLiteral(R"([{"type":"field","domain":["domain:example.org"],"outboundTag":"direct"}])"));
+            const QJsonDocument actualRules = QJsonDocument::fromJson(
+                instance.value(QStringLiteral("routingRules")).toString().toUtf8());
+            const QJsonDocument expectedRules = QJsonDocument::fromJson(
+                R"([{"type":"field","domain":["domain:example.org"],"outboundTag":"direct"}])");
+            QCOMPARE(actualRules.array(), expectedRules.array());
             QVERIFY(instance.value(QStringLiteral("options")).toString().contains(QStringLiteral("IPIfNonMatch")));
         }
         QCOMPARE(assignedCount, 2);
@@ -257,7 +270,7 @@ void ApplicationControllerImportTests::managesCustomCorePathsWithoutAliasingExec
         const QString executablePath = directory.filePath(QStringLiteral("custom-core"));
         QFile executable(executablePath);
         QVERIFY(executable.open(QIODevice::WriteOnly));
-        QCOMPARE(executable.write("#!/bin/sh\\nexit 0\\n"), qint64(17));
+        QCOMPARE(executable.write("#!/bin/sh\nexit 0\n"), qint64(17));
         executable.close();
 #ifndef Q_OS_WIN
         QVERIFY(executable.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
