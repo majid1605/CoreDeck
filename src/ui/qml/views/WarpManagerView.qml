@@ -199,7 +199,8 @@ ColumnLayout {
                             onClicked: coreDeck.scanWarpEndpointsFromUi(endpointCandidates.text)
                         }
                         Button {
-                            text: qsTr("Use fastest + failover")
+                            text: (root.status.endpointScanResults || []).filter(r => r.reachable && r.usable).length > 1
+                            ? qsTr("Use fastest + failover") : qsTr("Use fastest")
                             enabled: !root.status.endpointScanBusy && !root.status.serviceRunning && !root.status.serviceStarting
                                 && (root.status.endpointScanResults || []).some(r => r.reachable && r.usable)
                             onClicked: {
@@ -213,13 +214,16 @@ ColumnLayout {
                     Label {
                         Layout.fillWidth: true
                         visible: root.status.endpointMode === "auto" && root.status.autoEndpointCount > 0
-                        text: qsTr("Automatic failover pool: %1 endpoints · lowest TCP latency: %2:%3")
-                            .arg(root.status.autoEndpointCount).arg(root.status.autoEndpoint).arg(root.status.autoEndpointPort)
+                        text: root.status.autoEndpointCount > 1
+                            ? qsTr("Automatic failover pool: %1 endpoints · lowest TCP latency: %2:%3")
+                                .arg(root.status.autoEndpointCount).arg(root.status.autoEndpoint).arg(root.status.autoEndpointPort)
+                            : qsTr("Automatic endpoint: %1:%2")
+                                .arg(root.status.autoEndpoint).arg(root.status.autoEndpointPort)
                         color: Theme.success
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: qsTr("TCP scan is preliminary only. Auto mode saves up to 16 reachable endpoints; sing-box-lx then checks real HTTPS traffic through each MASQUE tunnel and switches automatically when an endpoint fails. Check exit IP to verify the WARP tunnel.")
+                        text: qsTr("TCP scan is preliminary only. When at least two endpoints are reachable, Auto saves up to 16 candidates; sing-box-lx checks real HTTPS traffic through each MASQUE tunnel and switches automatically when an endpoint fails. With one candidate, no endpoint failover is possible. Check exit IP to verify the WARP tunnel.")
                         color: Theme.textMuted
                         wrapMode: Text.WordWrap
                     }

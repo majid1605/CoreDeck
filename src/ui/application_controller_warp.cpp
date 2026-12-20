@@ -497,6 +497,8 @@ void ApplicationController::startWarpServiceCore()
                     refreshWarpActiveEndpointFromUi();
                     checkWarpExitFromUi();
                 });
+            else if (state == InstanceState::Stopped || state == InstanceState::Failed)
+                refreshWarpActiveEndpointFromUi();
         });
     connect(process, &CoreProcess::logMessage, this,
         [this, id = instance.id](const QString& message) { onCoreProcessLog(id, message); });
@@ -606,8 +608,12 @@ void ApplicationController::refreshWarpActiveEndpointFromUi()
                     const QJsonObject proxies = document.object().value(QStringLiteral("proxies")).toObject();
                     const QString selectedTag = proxies.value(QStringLiteral("proxy")).toObject()
                         .value(QStringLiteral("now")).toString().trimmed();
-                    const QJsonArray candidates = QJsonDocument::fromJson(
-                        QSettings().value(QStringLiteral("warp/autoEndpoints")).toString().toUtf8()).array();
+                    const QSettings warpPrefs;
+                    const bool autoMode = warpPrefs.value(QStringLiteral("warp/endpointMode"), QStringLiteral("auto"))
+                        .toString().compare(QStringLiteral("auto"), Qt::CaseInsensitive) == 0;
+                    QJsonArray candidates = autoMode ? QJsonDocument::fromJson(
+                        warpPrefs.value(QStringLiteral("warp/autoEndpoints")).toString().toUtf8()).array() : QJsonArray{};
+                    if (candidates.size() < 2) candidates = QJsonArray{};
                     for (int i = 0; i < candidates.size(); ++i) {
                         const QJsonObject candidate = candidates.at(i).toObject();
                         const QString tag = QStringLiteral("proxy-candidate-%1").arg(i);
@@ -765,6 +771,13 @@ bool ApplicationController::saveWarpEndpointSettingsFromUi(const QString& mode, 
         return false;
     }
     settings_->setValue(QStringLiteral("warp/endpointMode"), normalizedMode);
+    if (normalizedMode == QStringLiteral("manual")) {
+        settings_->remove(QStringLiteral("warp/autoEndpoints"));
+        settings_->remove(QStringLiteral("warp/autoEndpoint"));
+        settings_->remove(QStringLiteral("warp/autoEndpointPort"));
+        warpActiveEndpoint_.clear();
+        warpEndpointHealth_.clear();
+    }
     settings_->setValue(QStringLiteral("warp/manualEndpoint"), endpoint.trimmed());
     settings_->setValue(QStringLiteral("warp/manualEndpointPort"), port);
     settings_->setValue(QStringLiteral("warp/vhttp"), normalizedVhttp);

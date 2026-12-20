@@ -945,4 +945,20 @@
       <translation>已选中</translation>
     </message>
   </context>
+
+  <context>
+    <name>WarpManagerView</name>
+    <message>
+      <source>Use fastest</source>
+      <translation>使用最快节点</translation>
+    </message>
+    <message>
+      <source>Automatic endpoint: %1:%2</source>
+      <translation>自动端点：%1:%2</translation>
+    </message>
+    <message>
+      <source>TCP scan is preliminary only. When at least two endpoints are reachable, Auto saves up to 16 candidates; sing-box-lx checks real HTTPS traffic through each MASQUE tunnel and switches automatically when an endpoint fails. With one candidate, no endpoint failover is possible. Check exit IP to verify the WARP tunnel.</source>
+      <translation>TCP 扫描仅用于初步筛选。至少有两个端点可连接时，自动模式最多保存 16 个候选端点；sing-box-lx 会通过每条 MASQUE 隧道进行真实 HTTPS 检测，并在端点故障时自动切换。只有一个候选端点时无法故障切换。请检查出口 IP 以确认 WARP 隧道正常。</translation>
+    </message>
+  </context>
 </TS>
