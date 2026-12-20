@@ -43,7 +43,7 @@
       "displayName": "Release Build with Portable Assembly",
       "description": "Release build that assembles the portable directory (no automatic core download)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/release",
+      "binaryDir": "${sourceDir}/build/release-portable",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "BUILD_TESTING": "ON"
