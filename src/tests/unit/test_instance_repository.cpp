@@ -107,7 +107,45 @@ private slots:
         QCOMPARE(repository.all().size(),1);
     }
 
-    void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),5);}
+    void persistsInstanceLogLevelAcrossRepositoryRestart()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("instance-log-level.sqlite"));
+        const QUuid id = QUuid::createUuid();
+        {
+            InstanceRepository repository(path);
+            QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+            Instance instance;
+            instance.id = id;
+            instance.name = QStringLiteral("Debug logging");
+            instance.logLevel = LogLevel::Debug;
+            QVERIFY2(repository.save(instance), qPrintable(repository.lastError()));
+        }
+        {
+            InstanceRepository repository(path);
+            QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+            const auto restored = repository.find(id);
+            QVERIFY(restored.has_value());
+            QCOMPARE(restored->logLevel, LogLevel::Debug);
+        }
+    }
+
+    void rejectsOutOfRangeInstanceLogLevel()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        InstanceRepository repository(directory.filePath(QStringLiteral("invalid-log-level.sqlite")));
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        Instance instance;
+        instance.name = QStringLiteral("Invalid logging");
+        instance.logLevel = static_cast<LogLevel>(99);
+        QVERIFY(!repository.save(instance));
+        QVERIFY(repository.lastError().contains(QStringLiteral("log level")));
+        QVERIFY(repository.all().isEmpty());
+    }
+
+    void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),6);}
     void upgradesLegacyInstanceSchema(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("legacy.sqlite"));
         const QString connection=QUuid::createUuid().toString(QUuid::WithoutBraces);const QString id=QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -117,7 +155,7 @@ private slots:
             q.prepare(QStringLiteral("INSERT INTO instances(id,name,socks_port,http_port) VALUES(:id,'Legacy',10808,10809)"));q.bindValue(QStringLiteral(":id"),id);QVERIFY(q.exec());db.close();
         }
         QSqlDatabase::removeDatabase(connection);
-        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),5);
+        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),6);
         const auto migrated=repository.find(QUuid(id));QVERIFY(migrated.has_value());QCOMPARE(migrated->name,QStringLiteral("Legacy"));
         QVERIFY(migrated->dnsJson.contains(QStringLiteral("1.1.1.1")));QCOMPARE(migrated->routingRulesJson,QStringLiteral("[]"));
     }
@@ -147,8 +185,8 @@ private slots:
         }
         QSqlDatabase::removeDatabase(connection);
         InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
-        // Schema version should be 5 (new migration drops unique index)
-        QCOMPARE(repository.schemaVersion(),5);
+        // Schema version 6 also persists the per-Instance log level.
+        QCOMPARE(repository.schemaVersion(),6);
         QCOMPARE(repository.all().size(),2);
         // Both instances should retain their profile assignments
         for(const auto& instance:repository.all()){
@@ -180,7 +218,7 @@ private slots:
         DatabaseConnection connection(directory.filePath(QStringLiteral("shared.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
         InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
         ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
-        QCOMPARE(instances.schemaVersion(),5);QCOMPARE(profiles.schemaVersion(),7);
+        QCOMPARE(instances.schemaVersion(),6);QCOMPARE(profiles.schemaVersion(),7);
         QSqlQuery query(connection.database());
         QVERIFY(query.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('instance_schema_migrations','profile_schema_migrations') ORDER BY name")));
         QStringList tables;while(query.next())tables.append(query.value(0).toString());
