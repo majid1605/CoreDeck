@@ -194,6 +194,26 @@ void WarpManager::sendRequest(const QByteArray& method, const QString& path, con
     if (!requestPath.endsWith(QLatin1Char('/'))) requestPath += QLatin1Char('/');
     requestPath += path;
     requestUrl.setPath(requestPath);
+
+    // Production WARP credentials must never be sent over cleartext HTTP.
+    // Permit HTTP only for literal loopback endpoints used by the local fake
+    // API in unit tests; redirects remain disabled below.
+    const QString scheme = requestUrl.scheme().toLower();
+    const QString host = requestUrl.host().toLower();
+    QHostAddress hostAddress;
+    const bool loopbackHttp = scheme == QStringLiteral("http") &&
+        ((hostAddress.setAddress(host) && hostAddress.isLoopback()) ||
+         host == QStringLiteral("localhost"));
+    if (scheme != QStringLiteral("https") && !loopbackHttp) {
+        handler(0, {}, QStringLiteral(
+            "WARP API requests require HTTPS; cleartext HTTP is allowed only for loopback test endpoints."));
+        return;
+    }
+    if (host.isEmpty() || !requestUrl.userInfo().isEmpty()) {
+        handler(0, {}, QStringLiteral("WARP API endpoint URL is invalid."));
+        return;
+    }
+
     QNetworkRequest request(requestUrl);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json; charset=UTF-8"));
     request.setRawHeader("Accept", "application/json");

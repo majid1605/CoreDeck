@@ -209,6 +209,23 @@ class WarpManagerTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void refusesCleartextRemoteApiEndpoint()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QUrl insecureUrl(QStringLiteral("http://warp-api.example.test/v0a4471"));
+        WarpManager manager(directory.path(), insecureUrl);
+        QSignalSpy finished(&manager, &WarpManager::operationFinished);
+
+        manager.registerDevice(true);
+
+        QCOMPARE(finished.count(), 1);
+        const auto result = finished.takeFirst();
+        QVERIFY(!result.at(0).toBool());
+        QVERIFY(manager.lastError().contains(QStringLiteral("require HTTPS")));
+        QVERIFY(!manager.isRegistered());
+    }
+
     void registrationRequiresExplicitTermsAcceptance()
     {
         QTemporaryDir directory;
