@@ -324,7 +324,9 @@ ColumnLayout {
                 Label { text: qsTr("SOCKS %1 · HTTP %2").arg(root.status.serviceSocksPort || "—").arg(root.status.serviceHttpPort || "—"); color: Theme.textMuted }
                 Label {
                     visible: !!root.status.activeEndpoint
+                    Layout.fillWidth: true
                     text: qsTr("Active endpoint: %1").arg(root.status.activeEndpoint)
+                    elide: Text.ElideRight
                     color: Theme.textMuted
                 }
                 Label {

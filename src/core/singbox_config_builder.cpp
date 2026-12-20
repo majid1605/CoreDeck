@@ -1062,8 +1062,8 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
             int candidateIndex = 0;
             for (const QJsonValue& value : autoCandidates) {
                 if (!value.isObject()) {
-                    *error = QStringLiteral("Saved automatic WARP endpoint list contains a non-object entry.");
-                    return {false, {}, *error};
+                    error = QStringLiteral("Saved automatic WARP endpoint list contains a non-object entry.");
+                    return {false, {}, error};
                 }
                 const QJsonObject candidate = value.toObject();
                 const QString host = candidate.value(QStringLiteral("host")).toString().trimmed();
@@ -1075,9 +1075,9 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
                     || address.isBroadcast() || address.isLinkLocal() || address.isLoopback()
                     || address == QHostAddress::AnyIPv4 || address == QHostAddress::AnyIPv6
                     || !portOk || port < 1 || port > 65535) {
-                    *error = QStringLiteral("Saved automatic WARP endpoint %1 is not a valid unicast IP and port.")
+                    error = QStringLiteral("Saved automatic WARP endpoint %1 is not a valid unicast IP and port.")
                         .arg(candidateIndex + 1);
-                    return {false, {}, *error};
+                    return {false, {}, error};
                 }
                 const QString endpointKey = address.toString() + QLatin1Char(':') + QString::number(port);
                 if (seenEndpoints.contains(endpointKey)) continue;
@@ -1092,8 +1092,8 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
                 candidateTags.append(candidateTag);
             }
             if (candidateTags.size() < 2) {
-                *error = QStringLiteral("Automatic WARP failover requires at least two distinct valid endpoints.");
-                return {false, {}, *error};
+                error = QStringLiteral("Automatic WARP failover requires at least two distinct valid endpoints.");
+                return {false, {}, error};
             }
             outbounds.append(QJsonObject{
                 {QStringLiteral("type"), QStringLiteral("urltest")},

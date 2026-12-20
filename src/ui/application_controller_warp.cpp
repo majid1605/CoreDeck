@@ -580,7 +580,7 @@ void ApplicationController::refreshWarpActiveEndpointFromUi()
 
     warpEndpointStatusBusy_ = true;
     auto* manager = new QNetworkAccessManager(this);
-    manager->setProxy(QNetworkProxy::NoProxy);
+    manager->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
     QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/proxies/proxy").arg(apiPort)));
     request.setRawHeader(QByteArrayLiteral("Authorization"), QByteArrayLiteral("Bearer ") + secret.toUtf8());
     request.setTransferTimeout(4000);
