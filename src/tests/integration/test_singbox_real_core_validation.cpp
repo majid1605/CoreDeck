@@ -185,6 +185,9 @@ private slots:
                 outbounds.append(outbound);
         }
         QVERIFY(!masque.isEmpty());
+        const QJsonObject route = config.value(QStringLiteral("route")).toObject();
+        QCOMPARE(route.value(QStringLiteral("default_domain_resolver")).toString(),
+            config.value(QStringLiteral("dns")).toObject().value(QStringLiteral("final")).toString());
 
         QJsonObject first = masque;
         first.insert(QStringLiteral("tag"), QStringLiteral("proxy-candidate-0"));

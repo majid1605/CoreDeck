@@ -1185,12 +1185,10 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
     if (!dnsPolicy.singBoxError.isEmpty())
         return {false, {}, QStringLiteral("DNS policy is not supported by sing-box: %1").arg(dnsPolicy.singBoxError)};
     config.insert(QStringLiteral("dns"), dnsPolicy.singBox);
-    if(tun){
-        QJsonObject route=config.value(QStringLiteral("route")).toObject();
-        route.insert(QStringLiteral("default_domain_resolver"),
-                     dnsPolicy.singBox.value(QStringLiteral("final")).toString());
-        config.insert(QStringLiteral("route"),route);
-    }
+    QJsonObject route = config.value(QStringLiteral("route")).toObject();
+    route.insert(QStringLiteral("default_domain_resolver"),
+                 dnsPolicy.singBox.value(QStringLiteral("final")).toString());
+    config.insert(QStringLiteral("route"), route);
     if(isWireGuard)config.insert(QStringLiteral("endpoints"),endpoints);
     const auto document=QJsonDocument(config);
     const auto validation=SingBoxAdapter().validateConfig(document.toJson(QJsonDocument::Compact));
