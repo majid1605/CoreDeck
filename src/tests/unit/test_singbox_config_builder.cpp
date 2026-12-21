@@ -1,9 +1,5 @@
 #include <QObject>
 
-#pragma once
-
-#include <QObject>
-
 class SingBoxConfigBuilderTests final : public QObject {
     Q_OBJECT
 private slots:
