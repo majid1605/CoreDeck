@@ -53,6 +53,7 @@ target_sources(coredeck_domain PRIVATE
     core/xray_adapter.h
     core/xray_config_builder.cpp
     core/xray_config_builder.h
+    core/listen_policy.h
     core/xray_config_importer.cpp
     core/xray_config_importer.h
     core/singbox_adapter.cpp

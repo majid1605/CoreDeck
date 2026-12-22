@@ -256,4 +256,34 @@ void XrayConfigBuilderTests::rejectsInvalidFinalMaskFragmentationSettings() {
     QVERIFY(result.error.contains(QStringLiteral("lengths")));
 }
 
+void XrayConfigBuilderTests::requiresCredentialsForNonLoopbackListen() {
+    Instance instance;
+    instance.id = QUuid::createUuid();
+    instance.name = QStringLiteral("Listen policy");
+    Server server;
+    server.protocol = QStringLiteral("vless");
+    server.address = QStringLiteral("edge.example.net");
+    server.port = 443;
+    server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls"})");
+
+    for (const QString& listen : {QStringLiteral("127.0.0.1"), QStringLiteral("::1"), QStringLiteral("localhost")}) {
+        instance.optionsJson = QStringLiteral(R"({"listen":"%1"})").arg(listen);
+        const auto result = XrayConfigBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(listen + QStringLiteral(": ") + result.error));
+    }
+    for (const QString& listen : {QStringLiteral("0.0.0.0"), QStringLiteral("::"), QStringLiteral("192.168.1.20")}) {
+        instance.optionsJson = QStringLiteral(R"({"listen":"%1"})").arg(listen);
+        const auto result = XrayConfigBuilder().build(instance, server);
+        QVERIFY2(!result.ok, qPrintable(listen));
+        QVERIFY(result.error.contains(QStringLiteral("username and password")));
+    }
+    // A password alone is not enough.
+    instance.optionsJson = QStringLiteral(R"({"listen":"0.0.0.0","user":"u"})");
+    QVERIFY(!XrayConfigBuilder().build(instance, server).ok);
+    // With credentials a non-loopback listener is allowed.
+    instance.optionsJson = QStringLiteral(R"({"listen":"0.0.0.0","user":"u","pass":"p"})");
+    const auto allowed = XrayConfigBuilder().build(instance, server);
+    QVERIFY2(allowed.ok, qPrintable(allowed.error));
+}
+
 QTEST_GUILESS_MAIN(XrayConfigBuilderTests)

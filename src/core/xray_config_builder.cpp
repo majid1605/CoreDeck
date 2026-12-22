@@ -1,6 +1,7 @@
 #include "core/xray_config_builder.h"
 #include "domain/dns_policy.h"
 #include "core/xray_adapter.h"
+#include "core/listen_policy.h"
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonParseError>
@@ -338,6 +339,8 @@ XrayConfigBuildResult XrayConfigBuilder::build(const Instance& instance,const QL
         {QStringLiteral("protocol"),QStringLiteral("freedom")},{QStringLiteral("settings"),QJsonObject{}}});
     outbounds.append(QJsonObject{{QStringLiteral("tag"),QStringLiteral("block")},
         {QStringLiteral("protocol"),QStringLiteral("blackhole")},{QStringLiteral("settings"),QJsonObject{}}});
+    const QString listenError=validateListenPolicy(options);
+    if(!listenError.isEmpty())return {false,{},listenError};
     const QString listen=options.value(QStringLiteral("listen")).toString(QStringLiteral("127.0.0.1"));
     const QString user=options.value(QStringLiteral("user")).toString();
     const bool sniff=options.value(QStringLiteral("sniffing")).toBool(true);

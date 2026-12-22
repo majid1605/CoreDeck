@@ -23,4 +23,5 @@ private slots:
     void buildsVmessAndRejectsIncompleteReality();
     void appliesPerInstanceFinalMaskFragmentation();
     void rejectsInvalidFinalMaskFragmentationSettings();
+    void requiresCredentialsForNonLoopbackListen();
 };

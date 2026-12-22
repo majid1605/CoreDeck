@@ -9,6 +9,8 @@ private slots:
 
     void buildsVmessShareLinkWithoutTlsAndWithCipher();
 
+    void requiresCredentialsForNonLoopbackListen();
+
     void buildsWarpMasqueOnlyWithSingBoxLxSelected();
 
     void buildsXhttpOnlyWithSingBoxLxSelected();
@@ -173,6 +175,25 @@ void SingBoxConfigBuilderTests::buildsVmessShareLinkWithoutTlsAndWithCipher() {
     QVERIFY2(result.ok,qPrintable(result.error));
     outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
     QVERIFY(outbound.contains(QStringLiteral("tls")));
+}
+
+void SingBoxConfigBuilderTests::requiresCredentialsForNonLoopbackListen() {
+    Instance instance;instance.id=QUuid::createUuid();instance.name=QStringLiteral("Listen policy");
+    Server vless;vless.protocol=QStringLiteral("vless");vless.address=QStringLiteral("edge.example.org");vless.port=443;
+    vless.settingsJson=QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls"})");
+
+    instance.optionsJson=QStringLiteral(R"({"listen":"127.0.0.1"})");
+    auto result=verifiedSingBoxLxBuilder().build(instance,vless);
+    QVERIFY2(result.ok,qPrintable(result.error));
+
+    instance.optionsJson=QStringLiteral(R"({"listen":"0.0.0.0"})");
+    result=verifiedSingBoxLxBuilder().build(instance,vless);
+    QVERIFY(!result.ok);
+    QVERIFY(result.error.contains(QStringLiteral("username and password")));
+
+    instance.optionsJson=QStringLiteral(R"({"listen":"0.0.0.0","user":"u","pass":"p"})");
+    result=verifiedSingBoxLxBuilder().build(instance,vless);
+    QVERIFY2(result.ok,qPrintable(result.error));
 }
 
 void SingBoxConfigBuilderTests::buildsWarpMasqueOnlyWithSingBoxLxSelected() {

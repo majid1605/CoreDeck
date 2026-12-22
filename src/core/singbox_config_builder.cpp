@@ -1,4 +1,5 @@
 #include "core/singbox_config_builder.h"
+#include "core/listen_policy.h"
 #include "domain/dns_policy.h"
 #include "infrastructure/storage_paths.h"
 #include "runtime/warp_manager.h"
@@ -1127,6 +1128,8 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         QJsonObject{{QStringLiteral("type"),QStringLiteral("socks")},{QStringLiteral("tag"),QStringLiteral("socks-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.socksPort}},
         QJsonObject{{QStringLiteral("type"),QStringLiteral("http")},{QStringLiteral("tag"),QStringLiteral("http-in")},{QStringLiteral("listen"),QStringLiteral("127.0.0.1")},{QStringLiteral("listen_port"),instance.httpPort}}
     };
+    const QString listenError=validateListenPolicy(options);
+    if(!listenError.isEmpty())return {false,{},listenError};
     const bool tun=options.value(QStringLiteral("tun")).toBool(false);
     for(qsizetype i=0;i<inbounds.size();++i){
         QJsonObject inbound=inbounds.at(i).toObject();
