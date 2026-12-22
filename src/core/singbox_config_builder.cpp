@@ -1142,8 +1142,47 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         {QStringLiteral("address"),QJsonArray{QStringLiteral("172.19.0.1/30")}},{QStringLiteral("auto_route"),true},{QStringLiteral("strict_route"),true}});
     outbounds.append(QJsonObject{{QStringLiteral("type"),QStringLiteral("direct")},{QStringLiteral("tag"),QStringLiteral("direct")}});
     QJsonArray routeRules;
-    for (const auto& value : QJsonDocument::fromJson(instance.routingRulesJson.toUtf8()).array()) {
+    // Invalid or unsupported routing input must fail loudly: silently dropping
+    // a rule would send traffic through the wrong outbound.
+    static const QSet<QString> knownRuleFields{
+        QStringLiteral("type"), QStringLiteral("name"), QStringLiteral("remarks"),
+        QStringLiteral("domain"), QStringLiteral("ip"), QStringLiteral("port"),
+        QStringLiteral("network"), QStringLiteral("outboundTag")};
+    // Stored routing is either a bare rule array or an Xray-style object
+    // {"domainStrategy":..., "rules":[...]}. domainStrategy has no sing-box
+    // counterpart and is not applied; any other top-level key is an error.
+    QJsonArray ruleList;
+    if (!instance.routingRulesJson.trimmed().isEmpty()) {
+        QJsonParseError routingParseError;
+        const QJsonDocument routingDocument = QJsonDocument::fromJson(instance.routingRulesJson.toUtf8(), &routingParseError);
+        if (routingParseError.error != QJsonParseError::NoError)
+            return {false, {}, QStringLiteral("Routing rules are not valid JSON: %1").arg(routingParseError.errorString())};
+        if (routingDocument.isArray()) {
+            ruleList = routingDocument.array();
+        } else if (routingDocument.isObject()) {
+            const QJsonObject routingObject = routingDocument.object();
+            for (auto key = routingObject.begin(); key != routingObject.end(); ++key) {
+                if (key.key() != QStringLiteral("rules") && key.key() != QStringLiteral("domainStrategy"))
+                    return {false, {}, QStringLiteral("Routing option '%1' is not supported by sing-box.").arg(key.key())};
+            }
+            if (routingObject.contains(QStringLiteral("rules")) && !routingObject.value(QStringLiteral("rules")).isArray())
+                return {false, {}, QStringLiteral("Routing 'rules' must be an array.")};
+            ruleList = routingObject.value(QStringLiteral("rules")).toArray();
+        } else {
+            return {false, {}, QStringLiteral("Routing rules must be a JSON array or object.")};
+        }
+    }
+    int ruleNumber = 0;
+    for (const auto& value : ruleList) {
+        ++ruleNumber;
+        if (!value.isObject())
+            return {false, {}, QStringLiteral("Routing rule %1 must be an object.").arg(ruleNumber)};
         const QJsonObject rule = value.toObject();
+        for (auto field = rule.begin(); field != rule.end(); ++field) {
+            if (!knownRuleFields.contains(field.key()))
+                return {false, {}, QStringLiteral("Routing rule %1 uses field '%2', which sing-box routing does not support in CoreDeck.")
+                                       .arg(ruleNumber).arg(field.key())};
+        }
         QJsonArray exact, suffix, keyword, cidr;
         for (const auto& d : rule.value(QStringLiteral("domain")).toArray()) {
             const QString s = d.toString();
@@ -1161,14 +1200,36 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
         if (!suffix.isEmpty()) out.insert(QStringLiteral("domain_suffix"), suffix);
         if (!keyword.isEmpty()) out.insert(QStringLiteral("domain_keyword"), keyword);
         if (!cidr.isEmpty()) out.insert(QStringLiteral("ip_cidr"), cidr);
-        const QString port = rule.value(QStringLiteral("port")).toVariant().toString();
-        if (port.toInt() > 0) out.insert(QStringLiteral("port"), port.toInt());
-        const QString network = rule.value(QStringLiteral("network")).toString();
-        if (network == QStringLiteral("udp") || network == QStringLiteral("tcp")) out.insert(QStringLiteral("network"), network);
-        if (out.isEmpty()) continue;
+        // Xray port syntax: "443", "80,443", "1000-2000" or a mix.
+        const QString portText = rule.value(QStringLiteral("port")).toVariant().toString().trimmed();
+        if (!portText.isEmpty()) {
+            QJsonArray ports, ranges;
+            for (const QString& token : portText.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+                const QString part = token.trimmed();
+                const QStringList bounds = part.split(QLatin1Char('-'));
+                bool lowOk = false, highOk = true;
+                const int low = bounds.value(0).toInt(&lowOk);
+                const int high = bounds.size() == 2 ? bounds.value(1).toInt(&highOk) : low;
+                if (bounds.size() > 2 || !lowOk || !highOk || low < 1 || high > 65535 || low > high)
+                    return {false, {}, QStringLiteral("Routing rule %1 has an invalid port '%2'.").arg(ruleNumber).arg(part)};
+                if (bounds.size() == 2) ranges.append(QStringLiteral("%1:%2").arg(low).arg(high));
+                else ports.append(low);
+            }
+            if (!ports.isEmpty()) out.insert(QStringLiteral("port"), ports);
+            if (!ranges.isEmpty()) out.insert(QStringLiteral("port_range"), ranges);
+        }
+        const QString network = rule.value(QStringLiteral("network")).toString().trimmed();
+        if (!network.isEmpty()) {
+            if (network != QStringLiteral("udp") && network != QStringLiteral("tcp"))
+                return {false, {}, QStringLiteral("Routing rule %1 has an unsupported network '%2' (use tcp or udp).").arg(ruleNumber).arg(network)};
+            out.insert(QStringLiteral("network"), network);
+        }
+        if (out.isEmpty())
+            return {false, {}, QStringLiteral("Routing rule %1 has no matcher (domain, ip, port or network).").arg(ruleNumber)};
         const QString target = rule.value(QStringLiteral("outboundTag")).toString();
         if (target == QStringLiteral("block")) out.insert(QStringLiteral("action"), QStringLiteral("reject"));
-        else out.insert(QStringLiteral("outbound"), target);
+        else if (target == QStringLiteral("proxy") || target == QStringLiteral("direct")) out.insert(QStringLiteral("outbound"), target);
+        else return {false, {}, QStringLiteral("Routing rule %1 targets unknown outbound '%2' (use proxy, direct or block).").arg(ruleNumber).arg(target)};
         routeRules.append(out);
     }
     if (tun) {

@@ -42,6 +42,8 @@ private slots:
 
     void defaultDnsGoesThroughProxyWithDirectBootstrap();
     void keepsExplicitDirectDnsDetour();
+    void translatesRoutingPortsAndRanges();
+    void rejectsUnsupportedRoutingRulesInsteadOfDroppingThem();
     void rejectsXrayOnlyDnsHostsOnSingBox();
 
     void appliesPerInstanceTlsFragmentation();
@@ -632,6 +634,52 @@ void SingBoxConfigBuilderTests::keepsExplicitDirectDnsDetour() {
         QCOMPARE(dnsServers.first().toObject().value(QStringLiteral("detour")).toString(), QStringLiteral("direct"));
         QCOMPARE(root.value(QStringLiteral("route")).toObject()
                      .value(QStringLiteral("default_domain_resolver")).toString(), QStringLiteral("plain"));
+    }
+
+void SingBoxConfigBuilderTests::translatesRoutingPortsAndRanges() {
+        Instance instance;
+        instance.name = QStringLiteral("Routing ports");
+        instance.routingRulesJson = QStringLiteral(R"({"domainStrategy":"IPIfNonMatch","rules":[
+            {"type":"field","port":"80,443,8000-9000","network":"tcp","outboundTag":"direct"}]})");
+        Server server;
+        server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("edge.example.org");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls"})");
+        const auto result = verifiedSingBoxLxBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const QJsonArray rules = result.document.object().value(QStringLiteral("route")).toObject()
+                                     .value(QStringLiteral("rules")).toArray();
+        QCOMPARE(rules.size(), 1);
+        const QJsonObject rule = rules.first().toObject();
+        QCOMPARE(rule.value(QStringLiteral("port")).toArray().size(), 2);
+        QCOMPARE(rule.value(QStringLiteral("port_range")).toArray().first().toString(), QStringLiteral("8000:9000"));
+        QCOMPARE(rule.value(QStringLiteral("outbound")).toString(), QStringLiteral("direct"));
+    }
+
+void SingBoxConfigBuilderTests::rejectsUnsupportedRoutingRulesInsteadOfDroppingThem() {
+        const QStringList badRules{
+            R"([{"type":"field","inboundTag":["x"],"domain":["full:a.test"],"outboundTag":"direct"}])",
+            R"([{"type":"field","outboundTag":"direct"}])",
+            R"([{"type":"field","port":"99999","outboundTag":"direct"}])",
+            R"([{"type":"field","domain":["full:a.test"],"outboundTag":"unknown-tag"}])",
+            R"([{"type":"field","domain":["full:a.test"],"network":"icmp","outboundTag":"direct"}])",
+            R"(["not-an-object"])",
+            R"({"balancers":[],"rules":[]})",
+            R"([{"broken")"};
+        for (const QString& json : badRules) {
+            Instance instance;
+            instance.name = QStringLiteral("Bad routing");
+            instance.routingRulesJson = json;
+            Server server;
+            server.protocol = QStringLiteral("vless");
+            server.address = QStringLiteral("edge.example.org");
+            server.port = 443;
+            server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls"})");
+            const auto result = verifiedSingBoxLxBuilder().build(instance, server);
+            QVERIFY2(!result.ok, qPrintable(json));
+            QVERIFY2(!result.error.isEmpty(), qPrintable(json));
+        }
     }
 
 void SingBoxConfigBuilderTests::rejectsXrayOnlyDnsHostsOnSingBox() {
