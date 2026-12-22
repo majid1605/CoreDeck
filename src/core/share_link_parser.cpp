@@ -130,6 +130,12 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
         settings.insert(QStringLiteral("user"), userName);
         if (!password.isEmpty()) settings.insert(QStringLiteral("password"), password);
     }
+    // In a vless:// link a missing "security" parameter means "none" (plain
+    // transport). Write that down explicitly so every core builder reads the
+    // same value instead of applying its own default (sing-box used TLS).
+    if (protocol == QStringLiteral("vless") && !settings.contains(QStringLiteral("security")) &&
+        !settings.contains(QStringLiteral("securityType")))
+        settings.insert(QStringLiteral("security"), QStringLiteral("none"));
     if (settings.contains(QStringLiteral("allowInsecure")) &&
         settings.value(QStringLiteral("allowInsecure")).isString())
         settings.insert(QStringLiteral("allowInsecure"),
@@ -148,6 +154,14 @@ ShareLinkParseResult ShareLinkParser::parseVmess(const QString& payload, const Q
     QJsonObject object = document.object();
     for (const QString& key : object.keys())
         if (isInternalKey(key)) object.remove(key);
+    // vmess:// JSON stores transport security in "tls" ("tls" or empty).
+    // Normalize it to the "securityType" key the builders read, so a link
+    // without TLS is not turned into a TLS outbound by a builder default.
+    if (!object.contains(QStringLiteral("securityType"))) {
+        const QString tlsValue = object.value(QStringLiteral("tls")).toString().trimmed();
+        object.insert(QStringLiteral("securityType"),
+                      tlsValue.isEmpty() ? QStringLiteral("none") : tlsValue);
+    }
     const QString address = object.value(QStringLiteral("add")).toString();
     const int port = object.value(QStringLiteral("port")).toVariant().toInt();
     const QString id = object.value(QStringLiteral("id")).toString();

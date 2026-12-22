@@ -854,7 +854,8 @@ QJsonObject proxyOutbound(const Server& server,const QJsonObject& sourceSettings
         out.insert(QStringLiteral("type"),QStringLiteral("vmess"));
         out.insert(QStringLiteral("uuid"),uuid);
         out.insert(QStringLiteral("alter_id"),alterId);
-        out.insert(QStringLiteral("security"),stringValue(s,QStringLiteral("security"),QStringLiteral("auto")));
+        // "scy" is the cipher key of vmess:// share links.
+        out.insert(QStringLiteral("security"),stringValue(s,QStringLiteral("security"),stringValue(s,QStringLiteral("scy"),QStringLiteral("auto"))));
         const QString security=stringValue(s,QStringLiteral("securityType"),QStringLiteral("tls"));
         if(security==QStringLiteral("tls")||security==QStringLiteral("reality"))
             out.insert(QStringLiteral("tls"),tlsSettings(s,server.address));

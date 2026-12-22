@@ -7,6 +7,8 @@ private slots:
 
     void readsGrpcServiceNameFromShareLinkParameter();
 
+    void buildsVmessShareLinkWithoutTlsAndWithCipher();
+
     void buildsWarpMasqueOnlyWithSingBoxLxSelected();
 
     void buildsXhttpOnlyWithSingBoxLxSelected();
@@ -152,6 +154,25 @@ void SingBoxConfigBuilderTests::readsGrpcServiceNameFromShareLinkParameter() {
     QVERIFY2(result.ok,qPrintable(result.error));
     outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
     QCOMPARE(outbound.value(QStringLiteral("transport")).toObject().value(QStringLiteral("service_name")).toString(),QStringLiteral("native"));
+}
+
+void SingBoxConfigBuilderTests::buildsVmessShareLinkWithoutTlsAndWithCipher() {
+    Instance instance;instance.id=QUuid::createUuid();instance.name=QStringLiteral("vmess link");
+    Server vmess;vmess.protocol=QStringLiteral("vmess");vmess.address=QStringLiteral("vmess.example.org");vmess.port=80;
+    // Settings as ShareLinkParser stores a vmess:// link without TLS.
+    vmess.settingsJson=QStringLiteral(R"({"id":"22222222-2222-4222-8222-222222222222","aid":"0","net":"ws","path":"/ws","tls":"","securityType":"none","scy":"aes-128-gcm"})");
+    auto result=verifiedSingBoxLxBuilder().build(instance,vmess);
+    QVERIFY2(result.ok,qPrintable(result.error));
+    auto outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+    QVERIFY(!outbound.contains(QStringLiteral("tls")));
+    QCOMPARE(outbound.value(QStringLiteral("security")).toString(),QStringLiteral("aes-128-gcm"));
+
+    // With TLS requested the tls object is still produced.
+    vmess.settingsJson=QStringLiteral(R"({"id":"22222222-2222-4222-8222-222222222222","net":"ws","tls":"tls","securityType":"tls","scy":"auto"})");
+    result=verifiedSingBoxLxBuilder().build(instance,vmess);
+    QVERIFY2(result.ok,qPrintable(result.error));
+    outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+    QVERIFY(outbound.contains(QStringLiteral("tls")));
 }
 
 void SingBoxConfigBuilderTests::buildsWarpMasqueOnlyWithSingBoxLxSelected() {
