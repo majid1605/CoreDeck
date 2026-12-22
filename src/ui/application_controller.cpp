@@ -18,6 +18,7 @@
 #include "core/singbox_config_builder.h"
 #include "core/singbox_traffic_parser.h"
 #include "core/subscription_payload_decoder.h"
+#include "core/subscription_fetch_policy.h"
 #include "core/xray_adapter.h"
 #include "core/xray_config_builder.h"
 #include "core/xray_config_importer.h"
@@ -1631,15 +1632,38 @@ void ApplicationController::refreshSubscription(const QString& profileId, const 
     }
 
     // Fetch and parse subscription
+    const QUrl subscriptionUrl{sub.url};
+    const QString urlError = validateSubscriptionUrl(subscriptionUrl);
+    if (!urlError.isEmpty()) {
+        emit operationCompleted(false, "Subscription refresh failed: " + urlError);
+        return;
+    }
     QNetworkAccessManager* manager = new QNetworkAccessManager(this);
-    QNetworkRequest request{QUrl(sub.url)};
+    QNetworkRequest request{subscriptionUrl};
     request.setHeader(QNetworkRequest::UserAgentHeader, "CoreDeck/1.0");
+    // A slow or hostile server must not hang the refresh or exhaust memory,
+    // and a redirect must not downgrade https to http.
+    request.setTransferTimeout(kSubscriptionTransferTimeoutMs);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setMaximumRedirectsAllowed(kSubscriptionMaxRedirects);
 
     QNetworkReply* reply = manager->get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, manager, profileId, subscriptionId, sub]() mutable {
+    auto tooLarge = std::make_shared<bool>(false);
+    connect(reply, &QNetworkReply::downloadProgress, this, [reply, tooLarge](qint64 received, qint64 total) {
+        if (received > kSubscriptionMaxBytes || total > kSubscriptionMaxBytes) {
+            *tooLarge = true;
+            reply->abort();
+        }
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, manager, profileId, subscriptionId, sub, tooLarge]() mutable {
         reply->deleteLater();
         manager->deleteLater();
 
+        if (*tooLarge) {
+            emit operationCompleted(false, "Subscription refresh failed: the response is larger than 8 MiB.");
+            return;
+        }
         if (reply->error() != QNetworkReply::NoError) {
             emit operationCompleted(false, "Subscription refresh failed: " + reply->errorString());
             return;

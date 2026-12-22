@@ -96,6 +96,7 @@ coredeck_add_unit_test(test_rotating_log unit/test_rotating_log.cpp)
 coredeck_add_unit_test(test_singbox_traffic_parser unit/test_singbox_traffic_parser.cpp)
 coredeck_add_unit_test(test_storage_paths unit/test_storage_paths.cpp)
 coredeck_add_unit_test(test_subscription_payload_decoder unit/test_subscription_payload_decoder.cpp)
+coredeck_add_unit_test(test_subscription_fetch_policy unit/test_subscription_fetch_policy.cpp)
 coredeck_add_unit_test(test_xray_config_importer unit/test_xray_config_importer.cpp)
 coredeck_add_unit_test(test_core_release_manager
     unit/test_core_release_manager.cpp
