@@ -40,6 +40,8 @@ private slots:
 
     void appliesStructuredDnsPolicyAndBootstrapResolver();
 
+    void defaultDnsGoesThroughProxyWithDirectBootstrap();
+    void keepsExplicitDirectDnsDetour();
     void rejectsXrayOnlyDnsHostsOnSingBox();
 
     void appliesPerInstanceTlsFragmentation();
@@ -581,7 +583,55 @@ void SingBoxConfigBuilderTests::appliesStructuredDnsPolicyAndBootstrapResolver()
         QCOMPARE(dnsRules.first().toObject().value(QStringLiteral("action")).toString(),
                  QStringLiteral("route"));
         QCOMPARE(result.document.object().value(QStringLiteral("route")).toObject()
-                     .value(QStringLiteral("default_domain_resolver")).toString(), QStringLiteral("secure"));
+                     .value(QStringLiteral("default_domain_resolver")).toString(), QStringLiteral("bootstrap"));
+    }
+
+void SingBoxConfigBuilderTests::defaultDnsGoesThroughProxyWithDirectBootstrap() {
+        Instance instance;
+        instance.name = QStringLiteral("Default DNS");
+        Server server;
+        server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("edge.example.org");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls"})");
+        const auto result = verifiedSingBoxLxBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const QJsonObject root = result.document.object();
+        const QJsonArray dnsServers = root.value(QStringLiteral("dns")).toObject()
+                                          .value(QStringLiteral("servers")).toArray();
+        QString bootstrap;
+        for (const QJsonValue& value : dnsServers) {
+            const QJsonObject dnsServer = value.toObject();
+            if (dnsServer.value(QStringLiteral("tag")).toString() == QStringLiteral("coredeck-bootstrap")) {
+                bootstrap = dnsServer.value(QStringLiteral("tag")).toString();
+                QVERIFY(!dnsServer.contains(QStringLiteral("detour")));
+            } else {
+                QCOMPARE(dnsServer.value(QStringLiteral("detour")).toString(), QStringLiteral("proxy"));
+            }
+        }
+        QCOMPARE(bootstrap, QStringLiteral("coredeck-bootstrap"));
+        QCOMPARE(root.value(QStringLiteral("route")).toObject()
+                     .value(QStringLiteral("default_domain_resolver")).toString(), bootstrap);
+    }
+
+void SingBoxConfigBuilderTests::keepsExplicitDirectDnsDetour() {
+        Instance instance;
+        instance.name = QStringLiteral("Direct DNS");
+        instance.dnsJson = QStringLiteral(R"({"servers":[{"tag":"plain","address":"udp://9.9.9.9:53","detour":"direct"}]})");
+        Server server;
+        server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("edge.example.org");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls"})");
+        const auto result = verifiedSingBoxLxBuilder().build(instance, server);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        const QJsonObject root = result.document.object();
+        const QJsonArray dnsServers = root.value(QStringLiteral("dns")).toObject()
+                                          .value(QStringLiteral("servers")).toArray();
+        QCOMPARE(dnsServers.size(), 1);
+        QCOMPARE(dnsServers.first().toObject().value(QStringLiteral("detour")).toString(), QStringLiteral("direct"));
+        QCOMPARE(root.value(QStringLiteral("route")).toObject()
+                     .value(QStringLiteral("default_domain_resolver")).toString(), QStringLiteral("plain"));
     }
 
 void SingBoxConfigBuilderTests::rejectsXrayOnlyDnsHostsOnSingBox() {

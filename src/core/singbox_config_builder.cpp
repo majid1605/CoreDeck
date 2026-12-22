@@ -1189,10 +1189,58 @@ SingBoxConfigBuildResult SingBoxConfigBuilder::build(const Instance& instance,co
     if (!dnsPolicy.ok) return {false, {}, QStringLiteral("Invalid DNS policy: %1").arg(dnsPolicy.error)};
     if (!dnsPolicy.singBoxError.isEmpty())
         return {false, {}, QStringLiteral("DNS policy is not supported by sing-box: %1").arg(dnsPolicy.singBoxError)};
-    config.insert(QStringLiteral("dns"), dnsPolicy.singBox);
+    // Secure DNS defaults. A DNS server with no explicit detour used to be
+    // dialed directly, which leaks queries outside the tunnel. Without an
+    // explicit choice it now goes through the "proxy" outbound (WireGuard has
+    // no such outbound, so it is left alone). A server the user marked
+    // "direct" stays direct and may serve as the bootstrap resolver.
+    QJsonObject dnsConfig = dnsPolicy.singBox;
+    QJsonArray dnsServers = dnsConfig.value(QStringLiteral("servers")).toArray();
+    QString bootstrapTag;
+    for (qsizetype i = 0; i < dnsServers.size(); ++i) {
+        QJsonObject dnsServer = dnsServers.at(i).toObject();
+        if (dnsServer.value(QStringLiteral("type")).toString() == QStringLiteral("local")) continue;
+        if (!isWireGuard && !dnsServer.contains(QStringLiteral("detour")))
+            dnsServer.insert(QStringLiteral("detour"), QStringLiteral("proxy"));
+        QHostAddress literal;
+        if (bootstrapTag.isEmpty()
+            && dnsServer.value(QStringLiteral("detour")).toString(QStringLiteral("direct")) == QStringLiteral("direct")
+            && literal.setAddress(dnsServer.value(QStringLiteral("server")).toString()))
+            bootstrapTag = dnsServer.value(QStringLiteral("tag")).toString();
+        dnsServers.replace(i, dnsServer);
+    }
+    dnsConfig.insert(QStringLiteral("servers"), dnsServers);
+
+    // route.default_domain_resolver resolves the proxy server's own hostname.
+    // It must not be a server that itself goes through the proxy, or the
+    // tunnel can never come up. Prefer the user's direct literal-IP server;
+    // otherwise, when an outbound uses a hostname, add a minimal direct
+    // bootstrap server that is referenced by nothing except this resolver.
+    QString domainResolver = dnsConfig.value(QStringLiteral("final")).toString();
+    if (!bootstrapTag.isEmpty()) {
+        domainResolver = bootstrapTag;
+    } else if (!isWireGuard) {
+        bool hostnameOutbound = false;
+        for (const auto& node : chain) {
+            QHostAddress literal;
+            if (!literal.setAddress(node.address.trimmed())) hostnameOutbound = true;
+        }
+        if (hostnameOutbound) {
+            QSet<QString> usedTags;
+            for (const QJsonValue& value : dnsServers) usedTags.insert(value.toObject().value(QStringLiteral("tag")).toString());
+            QString tag = QStringLiteral("coredeck-bootstrap");
+            while (usedTags.contains(tag)) tag += QLatin1Char('_');
+            dnsServers.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("udp")},
+                                          {QStringLiteral("tag"), tag},
+                                          {QStringLiteral("server"), QStringLiteral("1.1.1.1")},
+                                          {QStringLiteral("server_port"), 53}});
+            dnsConfig.insert(QStringLiteral("servers"), dnsServers);
+            domainResolver = tag;
+        }
+    }
+    config.insert(QStringLiteral("dns"), dnsConfig);
     QJsonObject route = config.value(QStringLiteral("route")).toObject();
-    route.insert(QStringLiteral("default_domain_resolver"),
-                 dnsPolicy.singBox.value(QStringLiteral("final")).toString());
+    route.insert(QStringLiteral("default_domain_resolver"), domainResolver);
     config.insert(QStringLiteral("route"), route);
     if(isWireGuard)config.insert(QStringLiteral("endpoints"),endpoints);
     const auto document=QJsonDocument(config);
