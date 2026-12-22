@@ -169,6 +169,54 @@ private slots:
         QCOMPARE(settings.value(QStringLiteral("user")).toString(),QStringLiteral("user"));
         QCOMPARE(settings.value(QStringLiteral("password")).toString(),QStringLiteral("pass"));
     }
+    void parsesVmessStandardBase64Alphabet() {
+        ShareLinkParser parser;
+        const QByteArray payload = R"({"v":"2","ps":"?????????>>>>>>>>>","add":"vmess.example.net","port":"443","id":"11111111-1111-4111-8111-111111111111","net":"ws"})";
+        const QString encoded = QString::fromLatin1(payload.toBase64());
+        QVERIFY2(encoded.contains(QLatin1Char('+')) || encoded.contains(QLatin1Char('/')),
+                 "fixture must use the standard Base64 alphabet");
+        const auto result = parser.parse(QStringLiteral("vmess://") + encoded, QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        QCOMPARE(result.server->name, QStringLiteral("?????????>>>>>>>>>"));
+    }
+    void parsesShadowsocksStandardBase64Alphabet() {
+        ShareLinkParser parser;
+        const QByteArray credentials = QByteArray("aes-256-gcm:pw?????????>>>>>>>>>@ss.example.net:8388");
+        const QString encoded = QString::fromLatin1(credentials.toBase64());
+        QVERIFY2(encoded.contains(QLatin1Char('+')) || encoded.contains(QLatin1Char('/')),
+                 "fixture must use the standard Base64 alphabet");
+        const auto result = parser.parse(QStringLiteral("ss://") + encoded + QStringLiteral("#SS"), QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        QCOMPARE(result.server->address, QStringLiteral("ss.example.net"));
+        QCOMPARE(result.server->port, quint16(8388));
+    }
+    void reportsInvalidVmessBase64() {
+        ShareLinkParser parser;
+        const auto result = parser.parse(QStringLiteral("vmess://!!!not-base64!!!"), QUuid::createUuid());
+        QVERIFY(!result.server.has_value());
+        QVERIFY(!result.error.isEmpty());
+    }
+    void dropsInternalKeysFromLinkQuery() {
+        ShareLinkParser parser;
+        const auto result = parser.parse(QStringLiteral(
+            "vless://11111111-1111-4111-8111-111111111111@edge.example.com:443"
+            "?security=tls&_xrayRawOutbound=%7B%22protocol%22%3A%22freedom%22%7D&_origin=x#Edge"),
+            QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QCOMPARE(settings.value(QStringLiteral("security")).toString(), QStringLiteral("tls"));
+        QVERIFY(!settings.contains(QStringLiteral("_xrayRawOutbound")));
+        QVERIFY(!settings.contains(QStringLiteral("_origin")));
+    }
+    void dropsInternalKeysFromVmessJson() {
+        ShareLinkParser parser;
+        const QByteArray payload = R"({"v":"2","ps":"N","add":"vmess.example.net","port":"443","id":"11111111-1111-4111-8111-111111111111","_xrayRawOutbound":"{\"protocol\":\"freedom\"}"})";
+        const auto result = parser.parse(QStringLiteral("vmess://") + QString::fromLatin1(payload.toBase64()), QUuid::createUuid());
+        QVERIFY2(result.server.has_value(), qPrintable(result.error));
+        const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
+        QVERIFY(!settings.contains(QStringLiteral("_xrayRawOutbound")));
+        QCOMPARE(settings.value(QStringLiteral("add")).toString(), QStringLiteral("vmess.example.net"));
+    }
     void rejectsUnsupportedAndMalformedLinks() {
         ShareLinkParser parser;
         QVERIFY(!parser.parse(QStringLiteral("ftp://example.com:21"), QUuid::createUuid()).server);

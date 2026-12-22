@@ -10,9 +10,21 @@ namespace {
 QByteArray decodeBase64(QString value) {
     value.remove(QRegularExpression(QStringLiteral("\\s")));
     while (value.size() % 4 != 0) value.append(QLatin1Char('='));
-    return QByteArray::fromBase64(value.toLatin1(),
+    const QByteArray latin = value.toLatin1();
+    // URL-safe alphabet first, then the standard alphabet: vmess:// and ss://
+    // payloads from many exporters contain '+' and '/'.
+    QByteArray decoded = QByteArray::fromBase64(latin,
         QByteArray::Base64UrlEncoding | QByteArray::AbortOnBase64DecodingErrors);
+    if (decoded.isEmpty())
+        decoded = QByteArray::fromBase64(latin,
+            QByteArray::Base64Encoding | QByteArray::AbortOnBase64DecodingErrors);
+    return decoded;
 }
+// Keys starting with '_' are CoreDeck-internal (for example the native Xray
+// outbound blob). They must never be accepted from a link, subscription or
+// other external text, otherwise a crafted link could replace the whole
+// generated outbound and bypass validation.
+bool isInternalKey(const QString& key) { return key.startsWith(QLatin1Char('_')); }
 QString jsonString(const QJsonObject& object) {
     return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
@@ -71,8 +83,10 @@ ShareLinkParseResult ShareLinkParser::parse(const QString& input, const QUuid& p
     server.name = url.fragment(QUrl::FullyDecoded);
     if (server.name.isEmpty()) server.name = server.address + QLatin1Char(':') + QString::number(server.port);
     QJsonObject settings;
-    for (const auto& pair : query.queryItems(QUrl::FullyDecoded))
+    for (const auto& pair : query.queryItems(QUrl::FullyDecoded)) {
+        if (isInternalKey(pair.first)) continue;
         settings.insert(pair.first, pair.second);
+    }
     if (protocol == QStringLiteral("tuic")) {
         settings.insert(QStringLiteral("uuid"), userName);
         if (!password.isEmpty()) settings.insert(QStringLiteral("password"), password);
@@ -131,7 +145,9 @@ ShareLinkParseResult ShareLinkParser::parseVmess(const QString& payload, const Q
     const auto document = QJsonDocument::fromJson(decoded, &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject())
         return failure(QStringLiteral("VMess payload must decode to a JSON object."));
-    const QJsonObject object = document.object();
+    QJsonObject object = document.object();
+    for (const QString& key : object.keys())
+        if (isInternalKey(key)) object.remove(key);
     const QString address = object.value(QStringLiteral("add")).toString();
     const int port = object.value(QStringLiteral("port")).toVariant().toInt();
     const QString id = object.value(QStringLiteral("id")).toString();
