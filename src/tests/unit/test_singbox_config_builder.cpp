@@ -5,6 +5,8 @@ class SingBoxConfigBuilderTests final : public QObject {
 private slots:
     void buildsVlessVmessShadowTlsAndSsh();
 
+    void readsGrpcServiceNameFromShareLinkParameter();
+
     void buildsWarpMasqueOnlyWithSingBoxLxSelected();
 
     void buildsXhttpOnlyWithSingBoxLxSelected();
@@ -131,6 +133,26 @@ void SingBoxConfigBuilderTests::buildsVlessVmessShadowTlsAndSsh() {
         QCOMPARE(outbound.value(QStringLiteral("type")).toString(),QStringLiteral("ssh"));
         QCOMPARE(outbound.value(QStringLiteral("user")).toString(),QStringLiteral("root"));
     }
+
+void SingBoxConfigBuilderTests::readsGrpcServiceNameFromShareLinkParameter() {
+    Instance instance;instance.id=QUuid::createUuid();instance.name=QStringLiteral("gRPC");
+    Server vless;vless.protocol=QStringLiteral("vless");vless.address=QStringLiteral("grpc.example.org");vless.port=443;
+    // Share links carry the gRPC service name as "serviceName".
+    vless.settingsJson=QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","type":"grpc","serviceName":"edge-svc"})");
+    auto result=verifiedSingBoxLxBuilder().build(instance,vless);
+    QVERIFY2(result.ok,qPrintable(result.error));
+    auto outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+    const auto transport=outbound.value(QStringLiteral("transport")).toObject();
+    QCOMPARE(transport.value(QStringLiteral("type")).toString(),QStringLiteral("grpc"));
+    QCOMPARE(transport.value(QStringLiteral("service_name")).toString(),QStringLiteral("edge-svc"));
+
+    // The native key still wins when both are present.
+    vless.settingsJson=QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","type":"grpc","service_name":"native","serviceName":"link"})");
+    result=verifiedSingBoxLxBuilder().build(instance,vless);
+    QVERIFY2(result.ok,qPrintable(result.error));
+    outbound=result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
+    QCOMPARE(outbound.value(QStringLiteral("transport")).toObject().value(QStringLiteral("service_name")).toString(),QStringLiteral("native"));
+}
 
 void SingBoxConfigBuilderTests::buildsWarpMasqueOnlyWithSingBoxLxSelected() {
         QSettings settings;

@@ -91,7 +91,8 @@ QJsonObject transportSettings(const QJsonObject& s, QString* error) {
         if(!headers.isEmpty()) result.insert(QStringLiteral("headers"),headers);
     } else if(transport==QStringLiteral("grpc")) {
         result={{QStringLiteral("type"),QStringLiteral("grpc")},
-                {QStringLiteral("service_name"),stringValue(s,QStringLiteral("service_name"),stringValue(s,QStringLiteral("grpcService")))}};
+                {QStringLiteral("service_name"),stringValue(s,QStringLiteral("service_name"),
+                    stringValue(s,QStringLiteral("serviceName"),stringValue(s,QStringLiteral("grpcService"))))}};
     } else if(transport==QStringLiteral("httpupgrade")) {
         result={{QStringLiteral("type"),QStringLiteral("httpupgrade")},
                 {QStringLiteral("path"),stringValue(s,QStringLiteral("path"),stringValue(s,QStringLiteral("h2Path"),QStringLiteral("/")))},
