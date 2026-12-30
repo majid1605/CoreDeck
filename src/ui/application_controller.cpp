@@ -1648,8 +1648,9 @@ void ApplicationController::refreshSubscription(const QString& profileId, const 
     // A slow or hostile server must not hang the refresh or exhaust memory,
     // and a redirect must not downgrade https to http.
     request.setTransferTimeout(kSubscriptionTransferTimeoutMs);
+    // Never let QNetworkAccessManager follow an unchecked redirect target.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                         QNetworkRequest::NoLessSafeRedirectPolicy);
+                         QNetworkRequest::ManualRedirectPolicy);
     request.setMaximumRedirectsAllowed(kSubscriptionMaxRedirects);
 
     QNetworkReply* reply = manager->get(request);
@@ -1660,12 +1661,21 @@ void ApplicationController::refreshSubscription(const QString& profileId, const 
             reply->abort();
         }
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, manager, profileId, subscriptionId, sub, tooLarge]() mutable {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, manager, profileId, subscriptionId, sub, tooLarge, allowInsecureHttp]() mutable {
         reply->deleteLater();
         manager->deleteLater();
 
         if (*tooLarge) {
             emit operationCompleted(false, "Subscription refresh failed: the response is larger than 8 MiB.");
+            return;
+        }
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (httpStatus >= 300 && httpStatus < 400) {
+            const QUrl redirectTarget = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
+            const QString redirectError = validateSubscriptionRedirectTarget(reply->url(), redirectTarget, allowInsecureHttp);
+            emit operationCompleted(false, redirectError.isEmpty()
+                ? QStringLiteral("Subscription refresh failed: redirects are disabled for security. Update the URL to the final destination.")
+                : QStringLiteral("Subscription refresh failed: %1").arg(redirectError));
             return;
         }
         if (reply->error() != QNetworkReply::NoError) {

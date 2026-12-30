@@ -37,6 +37,10 @@ We would rather state these than pretend they are solved:
   Cloudflare WARP identity is encrypted (DPAPI on Windows, macOS Keychain, Linux
   Secret Service). Anyone who can read the data/ directory can read every
   server credential. We are working on encrypting it.
+- **Subscription DNS names are not resolved or pinned.** Private, loopback and
+  link-local addresses are rejected when written as literal IPs, and redirects are
+  refused, but a hostname that resolves to a private address (or changes through
+  DNS rebinding) remains a residual SSRF risk.
 - **Subscription downloads over plain http are opt-in.** With
   Settings -> Subscriptions -> Allow insecure http subscription URLs enabled, the
   server list and subscription token travel unencrypted.

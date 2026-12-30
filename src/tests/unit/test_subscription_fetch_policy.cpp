@@ -57,6 +57,17 @@ private slots:
             QVERIFY2(!validateSubscriptionUrl(QUrl(url), true).isEmpty(), qPrintable(url));
     }
 
+    void validatesRedirectTargetsAgainstTheSamePolicy() {
+        const QUrl base(QStringLiteral("https://subscription.example/list"));
+        QVERIFY(!validateSubscriptionRedirectTarget(base, QUrl(QStringLiteral("http://127.0.0.1:8080/")), true).isEmpty());
+        QVERIFY(!validateSubscriptionRedirectTarget(base, QUrl(QStringLiteral("https://192.168.1.20/private"))).isEmpty());
+        QVERIFY(!validateSubscriptionRedirectTarget(base, QUrl(QStringLiteral("https://[fc00::1]/private"))).isEmpty());
+        QVERIFY(!validateSubscriptionRedirectTarget(base, QUrl(QStringLiteral("http://public.example/list"))).isEmpty());
+        QVERIFY(validateSubscriptionRedirectTarget(base, QUrl(QStringLiteral("../next"))).isEmpty());
+        QVERIFY(validateSubscriptionRedirectTarget(base, QUrl(QStringLiteral("http://public.example/list")), true).isEmpty());
+        QVERIFY(!validateSubscriptionRedirectTarget(base, QUrl()).isEmpty());
+    }
+
     void blocksPrivateAddressHelperDirectly() {
         QVERIFY(isBlockedSubscriptionAddress(QHostAddress(QStringLiteral("192.168.1.20"))));
         QVERIFY(isBlockedSubscriptionAddress(QHostAddress(QStringLiteral("10.10.10.10"))));

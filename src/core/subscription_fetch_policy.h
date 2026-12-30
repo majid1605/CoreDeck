@@ -70,4 +70,16 @@ inline QString validateSubscriptionUrl(const QUrl& url, bool allowInsecureHttp =
     return {};
 }
 
+
+inline QString validateSubscriptionRedirectTarget(const QUrl& baseUrl, const QUrl& redirectTarget,
+                                                  bool allowInsecureHttp = false) {
+    if (redirectTarget.isEmpty())
+        return QStringLiteral("Subscription server returned a redirect without a valid Location target.");
+    const QUrl resolved = baseUrl.resolved(redirectTarget);
+    const QString error = validateSubscriptionUrl(resolved, allowInsecureHttp);
+    if (!error.isEmpty())
+        return QStringLiteral("Subscription redirect target is not allowed: %1").arg(error);
+    return {};
+}
+
 } // namespace coredeck
