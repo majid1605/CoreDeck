@@ -243,8 +243,8 @@ private slots:
             const auto result = parser.parse(QStringLiteral("vmess://") + QString::fromLatin1(payload.toBase64()), QUuid::createUuid());
             return QJsonDocument::fromJson(result.server.value().settingsJson.toUtf8()).object();
         };
-        QCOMPARE(parseTls(QByteArrayLiteral(",\\\"tls\\\":\\\"tls\\\"")).value(QStringLiteral("securityType")).toString(), QStringLiteral("tls"));
-        QCOMPARE(parseTls(QByteArrayLiteral(",\\\"tls\\\":\\\"\\\"")).value(QStringLiteral("securityType")).toString(), QStringLiteral("none"));
+        QCOMPARE(parseTls(QByteArrayLiteral(",\"tls\":\"tls\"")).value(QStringLiteral("securityType")).toString(), QStringLiteral("tls"));
+        QCOMPARE(parseTls(QByteArrayLiteral(",\"tls\":\"\"")).value(QStringLiteral("securityType")).toString(), QStringLiteral("none"));
         QCOMPARE(parseTls(QByteArray()).value(QStringLiteral("securityType")).toString(), QStringLiteral("none"));
     }
     void rejectsUnsupportedAndMalformedLinks() {
