@@ -6,6 +6,7 @@
 #include "application/port_allocator.h"
 #include "application/instance_dependency_graph.h"
 #include "core/chain_server_resolver.h"
+#include "application/instance_warp_policy.h"
 #include "core/core_release_manager.h"
 #include "core/core_capability_registry.h"
 #include "core/core_validation_command.h"
@@ -156,7 +157,14 @@ bool ApplicationController::validateInstanceForPersistence(const Instance& candi
             return fail(QStringLiteral("The selected Server is missing, disabled, or outside the assigned Profile."));
 
         if (selected->enabled) {
-            const ChainServerResolution resolution = resolveChainServers(profileServers, *selected);
+            const auto warpServer = candidate.warpEnabled
+                ? instance_warp::findManagedWarpServer(profileServers)
+                : std::optional<Server>{};
+            if (candidate.warpEnabled && !warpServer.has_value())
+                return fail(QStringLiteral("Cloudflare WARP is enabled for this Instance, but the managed WARP server is missing from its Profile."));
+
+            const ChainServerResolution resolution = instance_warp::resolveInstanceServers(
+                profileServers, candidate, warpServer);
             if (!resolution.ok() || resolution.servers.isEmpty())
                 return fail(QStringLiteral("The selected Server/Chain cannot be resolved: %1")
                     .arg(resolution.error.isEmpty() ? QStringLiteral("empty route") : resolution.error));
@@ -669,6 +677,10 @@ bool ApplicationController::saveInstanceSettingsAndServerFromUi(const QString& i
         instance.profileId = requestedProfileId;
         instance.serverId = requestedServerId;
         instance.chainServerIds.clear();
+    }
+    if (!normalizedCore.isEmpty() && requestedCore != CoreType::SingBox && instance.warpEnabled) {
+        emit operationCompleted(false, QStringLiteral("Cloudflare WARP is enabled for this Instance; disable it before switching to %1.").arg(coreTypeName(requestedCore)));
+        return false;
     }
     if (!normalizedCore.isEmpty()) instance.coreType = requestedCore;
     instance.socksPort = requestedSocks;

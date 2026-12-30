@@ -169,6 +169,12 @@ ColumnLayout {
                         font.pixelSize: 11
                     }
                     Text {
+                        visible: modelData.warpEnabled === true
+                        text: qsTr("WARP")
+                        color: "#67c1f5"
+                        font.pixelSize: 10
+                    }
+                    Text {
                         text: modelData.running ? qsTr("Running") : qsTr("Stopped")
                         color: modelData.running ? Theme.success : Theme.textDim
                         font.pixelSize: 10
@@ -222,6 +228,43 @@ ColumnLayout {
                 ActionButton { width: 90; text: view.inst.running ? "■ Stop" : "▶ Start"; onClicked: App.toggleInstance(view.inst.id) }
                 ActionButton { width: 100; text: "↻ Restart"; onClicked: App.restartInstance(view.inst.id) }
                 ActionButton { width: 85; text: "Delete"; variant: "danger"; onClicked: App.deleteInstance(view.inst.id) }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                implicitHeight: warpRow.implicitHeight + 16
+                radius: 8
+                color: view.inst.warpEnabled ? Qt.rgba(0.18, 0.55, 0.9, 0.12) : Theme.bgCanvas
+                border.color: view.inst.warpEnabled ? Qt.rgba(0.2, 0.6, 0.95, 0.45) : Theme.border
+                border.width: 1
+
+                RowLayout {
+                    id: warpRow
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 8
+                    Text { text: "Cloudflare"; font.pixelSize: 14; color: view.inst.warpEnabled ? "#67c1f5" : Theme.textDim }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Text { text: qsTr("Cloudflare WARP"); color: Theme.textMain; font.pixelSize: 12; font.bold: true }
+                        Text {
+                            Layout.fillWidth: true
+                            text: view.inst.warpEnabled
+                                ? qsTr("On — every outbound dials through the managed WARP identity first.")
+                                : qsTr("Off — this Instance connects directly to its selected server.")
+                            color: Theme.textDim
+                            font.pixelSize: 10
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                    ActionButton {
+                        text: view.inst.warpEnabled ? qsTr("Disable WARP") : qsTr("Enable WARP")
+                        variant: view.inst.warpEnabled ? "secondary" : "primary"
+                        enabled: !!view.inst.id && view.inst.core !== "tor" && view.inst.core !== "concord" && !App.isBusy(view.inst.id)
+                        onClicked: App.setInstanceWarp(view.inst.id, !view.inst.warpEnabled)
+                    }
+                }
             }
         }
         GridLayout {

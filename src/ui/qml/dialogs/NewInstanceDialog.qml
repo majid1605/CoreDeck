@@ -119,6 +119,28 @@ Popup {
                 }
             }
 
+        CheckBox {
+            id: newInstWarpCheck
+            Layout.fillWidth: true
+            enabled: newInstCoreCombo.currentText === "sing-box"
+            checked: false
+            text: qsTr("Route all traffic through Cloudflare WARP")
+            contentItem: Text {
+                text: newInstWarpCheck.text
+                font.pixelSize: 12
+                color: Theme.textMain
+                verticalAlignment: Text.AlignVCenter
+                leftPadding: newInstWarpCheck.indicator ? newInstWarpCheck.indicator.width + 6 : 0
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: newInstCoreCombo.currentText !== "sing-box"
+            text: qsTr("Cloudflare WARP needs the sing-box core and a verified sing-box-lx runtime.")
+            font.pixelSize: 10
+            color: Theme.textDim
+            wrapMode: Text.WordWrap
+        }
         RowLayout {
             Layout.fillWidth: true; Layout.topMargin: 6
             Item { Layout.fillWidth: true }
@@ -146,8 +168,11 @@ Popup {
                         const created = App.createInstance(newInstNameField.text.trim(), newInstCoreCombo.currentText,
                             requestedPort, newInstProfCombo.selectedProfileId,
                             newInstServerCombo.currentValue || "")
-                        if (created) newInstancePopup.close()
-                        else creating = false
+                        if (created) {
+                            if (newInstWarpCheck.checked && newInstCoreCombo.currentText === "sing-box")
+                                App.setInstanceWarp(App.getActiveInstance().id, true)
+                            newInstancePopup.close()
+                        } else creating = false
                     } catch (error) {
                         creating = false
                         console.error("[InstanceCreate] dialog handler failed:", error)

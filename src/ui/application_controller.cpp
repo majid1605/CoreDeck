@@ -8,6 +8,7 @@
 #include "application/port_allocator.h"
 #include "application/instance_dependency_graph.h"
 #include "core/chain_server_resolver.h"
+#include "application/instance_warp_policy.h"
 #include "core/core_release_manager.h"
 #include "core/core_capability_registry.h"
 #include "core/core_validation_command.h"
@@ -2561,12 +2562,24 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     }
     QList<Server> selectedServers;
     if (instance.rawConfig.trimmed().isEmpty()) {
-        const auto resolution = resolveInstanceServers(serversByProfile.value(instance.profileId), instance, materializeInstanceSocks);
+        const auto warpServer = instance.warpEnabled
+            ? instance_warp::findManagedWarpServer(serversByProfile.value(instance.profileId))
+            : std::optional<Server>{};
+        if (instance.warpEnabled && !warpServer.has_value()) {
+            emit operationCompleted(false, QStringLiteral("Cloudflare WARP is enabled for %1, but the managed WARP server is missing from its Profile. Disable WARP for this Instance or add it again from the WARP Manager.").arg(instance.name));
+            return;
+        }
+        const auto resolution = instance_warp::resolveInstanceServers(
+            serversByProfile.value(instance.profileId), instance, warpServer, materializeInstanceSocks);
         if (!resolution.ok()) {
             emit operationCompleted(false, QStringLiteral("Unable to resolve the selected server: %1").arg(resolution.error));
             return;
         }
         selectedServers = resolution.servers;
+    }
+    if (instance.warpEnabled && instance.coreType != CoreType::SingBox) {
+        emit operationCompleted(false, QStringLiteral("Cloudflare WARP requires the sing-box core; disable WARP for %1 or switch its core.").arg(instance.name));
+        return;
     }
     QString config;
     QString apiSecret;

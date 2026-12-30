@@ -5,9 +5,11 @@
 #include "core/singbox_config_builder.h"
 #include "core/core_validation_runner.h"
 #include "application/port_allocator.h"
+#include "application/instance_warp_policy.h"
 
 #include <algorithm>
 #include <limits>
+#include <optional>
 
 #include <QCoreApplication>
 #include <QFile>
@@ -920,6 +922,114 @@ QString ApplicationController::createWarpExitChainFromUi(const QString& exitServ
     emit operationCompleted(true, QStringLiteral("WARP-first Chain created. The WARP SOCKS5 service is the ingress hop and %1 is the exit server.").arg(exitIt->name));
     emitUiDataChanged();
     return chain.id.toString(QUuid::WithoutBraces);
+}
+
+
+bool ApplicationController::verifiedSingBoxLxSelected() const
+{
+    if (!settings_ || !settings_->value(QStringLiteral("cores/useSingBoxLx"), false).toBool())
+        return false;
+    const SingBoxAdapter adapter;
+    const QString executable = adapter.findExecutable(QCoreApplication::applicationDirPath());
+    const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(executable);
+    return runtime.valid && runtime.singBoxLx;
+}
+
+std::optional<Server> ApplicationController::ensureManagedWarpServer(const QUuid& profileId, QString* error)
+{
+    if (!profileRepository_ || profileId.isNull()) {
+        if (error) *error = QStringLiteral("Assign a Profile to this Instance before enabling Cloudflare WARP.");
+        return std::nullopt;
+    }
+    const QList<Server> existing = profileRepository_->servers(profileId);
+    if (const auto found = instance_warp::findManagedWarpServer(existing))
+        return found;
+
+    const QVariantMap warp = warpManager_ ? warpManager_->status() : QVariantMap{};
+    const QString accountType = warp.value(QStringLiteral("accountType")).toString().toLower();
+    Server server;
+    server.profileId = profileId;
+    server.name = (accountType == QStringLiteral("limited") || accountType == QStringLiteral("unlimited"))
+        ? QStringLiteral("Cloudflare WARP+") : QStringLiteral("Cloudflare WARP");
+    server.protocol = QStringLiteral("masque");
+    server.address = QStringLiteral("managed-warp");
+    server.port = 443;
+    int nextOrder = 0;
+    for (const Server& item : existing)
+        nextOrder = qMax(nextOrder, item.sortOrder + 1);
+    server.sortOrder = nextOrder;
+    server.settingsJson = QString::fromUtf8(QJsonDocument(QJsonObject{
+        {QStringLiteral("warpManaged"), true}
+    }).toJson(QJsonDocument::Compact));
+    if (!profileRepository_->saveServer(server)) {
+        if (error) *error = QStringLiteral("Unable to add the managed Cloudflare WARP server to the Profile: %1").arg(profileRepository_->lastError());
+        return std::nullopt;
+    }
+    return server;
+}
+
+bool ApplicationController::isInstanceWarpSupportedFromUi(const QString& instanceId) const
+{
+    const auto instance = findManagedInstance(QUuid(instanceId));
+    if (!instance.has_value()) return false;
+    const bool registered = warpManager_ && warpManager_->isRegistered();
+    const auto eligibility = instance_warp::checkEligibility(*instance, registered, verifiedSingBoxLxSelected());
+    return bool(eligibility);
+}
+
+bool ApplicationController::setInstanceWarpEnabledFromUi(const QString& instanceId, bool enabled)
+{
+    const QUuid id(instanceId);
+    auto instanceOpt = findManagedInstance(id);
+    if (!instanceOpt.has_value()) {
+        emit operationCompleted(false, QStringLiteral("Instance not found"));
+        return false;
+    }
+    Instance instance = instanceOpt.value();
+    if (instance.coreType == CoreType::Tor) {
+        emit operationCompleted(false, QStringLiteral("Tor settings are managed on the Tor service page."));
+        return false;
+    }
+    if (instance.warpEnabled == enabled) {
+        emit operationCompleted(true, enabled
+            ? QStringLiteral("Cloudflare WARP is already enabled for %1.").arg(instance.name)
+            : QStringLiteral("Cloudflare WARP is already disabled for %1.").arg(instance.name));
+        return true;
+    }
+
+    const bool registered = warpManager_ && warpManager_->isRegistered();
+    const auto eligibility = instance_warp::checkEligibility(instance, registered, verifiedSingBoxLxSelected());
+    if (enabled && !eligibility) {
+        emit operationCompleted(false, eligibility.error);
+        return false;
+    }
+
+    if (enabled) {
+        QString ensureError;
+        const auto warpServer = ensureManagedWarpServer(instance.profileId, &ensureError);
+        if (!warpServer.has_value()) {
+            emit operationCompleted(false, ensureError);
+            return false;
+        }
+    }
+
+    instance.warpEnabled = enabled;
+    if (!instanceRepository_->save(instance)) {
+        emit operationCompleted(false, QStringLiteral("Unable to save the WARP switch: %1").arg(instanceRepository_->lastError()));
+        return false;
+    }
+
+    const bool wasRunning = instanceRegistry_ && instanceRegistry_->find(id)
+        && instanceRegistry_->find(id)->state == InstanceState::Running;
+    if (wasRunning) restartInstance(id);
+
+    emit operationCompleted(true, enabled
+        ? QStringLiteral("Cloudflare WARP enabled for %1%2. Every outbound now dials through the managed WARP identity first.")
+            .arg(instance.name, wasRunning ? QStringLiteral(" and the Instance was restarted") : QString())
+        : QStringLiteral("Cloudflare WARP disabled for %1%2.")
+            .arg(instance.name, wasRunning ? QStringLiteral(" and the Instance was restarted") : QString()));
+    emitUiDataChanged();
+    return true;
 }
 
 } // namespace coredeck

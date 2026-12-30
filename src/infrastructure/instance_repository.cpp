@@ -11,8 +11,8 @@
 namespace coredeck {
 namespace {
 InstanceState stateFromInt(int v){if(v<0||v>static_cast<int>(InstanceState::Failed))return InstanceState::Stopped;return static_cast<InstanceState>(v);}
-Instance readInstance(const QSqlQuery& q){Instance x;x.id=QUuid(q.value(0).toString());x.name=q.value(1).toString();const int core=q.value(2).toInt();x.coreType=core>=0&&core<=static_cast<int>(CoreType::Concord)?static_cast<CoreType>(core):CoreType::Xray;x.socksPort=static_cast<quint16>(q.value(3).toUInt());x.httpPort=static_cast<quint16>(q.value(4).toUInt());x.state=stateFromInt(q.value(5).toInt());x.profileId=QUuid(q.value(6).toString());x.serverId=QUuid(q.value(7).toString());const auto chain=QJsonDocument::fromJson(q.value(8).toString().toUtf8()).array();for(const auto& item:chain)if(item.isString()){const QUuid chainId(item.toString());if(!chainId.isNull())x.chainServerIds.append(chainId);}x.autoStart=q.value(9).toBool();x.dnsJson=q.value(10).toString();x.routingRulesJson=q.value(11).toString();x.optionsJson=q.value(12).toString();x.rawConfig=q.value(13).toString();const int storedLogLevel=q.value(14).toInt();x.logLevel=storedLogLevel>=0&&storedLogLevel<=static_cast<int>(LogLevel::Error)?static_cast<LogLevel>(storedLogLevel):LogLevel::Info;if(x.dnsJson.isEmpty())x.dnsJson=QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})");if(x.routingRulesJson.isEmpty())x.routingRulesJson=QStringLiteral("[]");return x;}
-constexpr auto columns="id,name,core_type,socks_port,http_port,state,profile_id,server_id,chain_json,auto_start,dns_json,routing_rules_json,options_json,raw_config,log_level";
+Instance readInstance(const QSqlQuery& q){Instance x;x.id=QUuid(q.value(0).toString());x.name=q.value(1).toString();const int core=q.value(2).toInt();x.coreType=core>=0&&core<=static_cast<int>(CoreType::Concord)?static_cast<CoreType>(core):CoreType::Xray;x.socksPort=static_cast<quint16>(q.value(3).toUInt());x.httpPort=static_cast<quint16>(q.value(4).toUInt());x.state=stateFromInt(q.value(5).toInt());x.profileId=QUuid(q.value(6).toString());x.serverId=QUuid(q.value(7).toString());const auto chain=QJsonDocument::fromJson(q.value(8).toString().toUtf8()).array();for(const auto& item:chain)if(item.isString()){const QUuid chainId(item.toString());if(!chainId.isNull())x.chainServerIds.append(chainId);}x.autoStart=q.value(9).toBool();x.dnsJson=q.value(10).toString();x.routingRulesJson=q.value(11).toString();x.optionsJson=q.value(12).toString();x.rawConfig=q.value(13).toString();const int storedLogLevel=q.value(14).toInt();x.logLevel=storedLogLevel>=0&&storedLogLevel<=static_cast<int>(LogLevel::Error)?static_cast<LogLevel>(storedLogLevel):LogLevel::Info;x.warpEnabled=q.value(15).toBool();if(x.dnsJson.isEmpty())x.dnsJson=QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})");if(x.routingRulesJson.isEmpty())x.routingRulesJson=QStringLiteral("[]");return x;}
+constexpr auto columns="id,name,core_type,socks_port,http_port,state,profile_id,server_id,chain_json,auto_start,dns_json,routing_rules_json,options_json,raw_config,log_level,warp_enabled";
 }
 InstanceRepository::InstanceRepository(const QString& path):connectionName_(QUuid::createUuid().toString(QUuid::WithoutBraces)){database_=QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),connectionName_);database_.setDatabaseName(path);if(!database_.open()){lastError_=database_.lastError().text();return;}initializeSchema();}
 InstanceRepository::InstanceRepository(const QSqlDatabase& sharedDatabase):database_(sharedDatabase),ownsConnection_(false){if(!database_.isOpen()){lastError_=QStringLiteral("Shared database connection is not open.");return;}initializeSchema();}
@@ -51,6 +51,7 @@ bool InstanceRepository::initializeSchema(){
     if(!columnsFound.contains(QStringLiteral("routing_rules_json"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN routing_rules_json TEXT NOT NULL DEFAULT '[]'"))){lastError_=q.lastError().text();return false;}
     if(!columnsFound.contains(QStringLiteral("raw_config"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN raw_config TEXT DEFAULT ''"))){lastError_=q.lastError().text();return false;}
     if(!columnsFound.contains(QStringLiteral("log_level"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN log_level INTEGER NOT NULL DEFAULT 1"))){lastError_=q.lastError().text();return false;}
+    if(!columnsFound.contains(QStringLiteral("warp_enabled"))&&!q.exec(QStringLiteral("ALTER TABLE instances ADD COLUMN warp_enabled INTEGER NOT NULL DEFAULT 0"))){lastError_=q.lastError().text();return false;}
     q.prepare(QStringLiteral("INSERT OR IGNORE INTO instance_schema_migrations(version,name) VALUES(1,:name)"));
     q.bindValue(QStringLiteral(":name"),QStringLiteral("instance_storage_and_runtime_settings"));
     if(!q.exec()){lastError_=q.lastError().text();return false;}
@@ -67,6 +68,12 @@ bool InstanceRepository::initializeSchema(){
     // Migration 6: Persist the per-Instance core log verbosity.
     q.prepare(QStringLiteral("INSERT OR IGNORE INTO instance_schema_migrations(version,name) VALUES(6,:name)"));
     q.bindValue(QStringLiteral(":name"),QStringLiteral("persist_instance_log_level"));
+    if(!q.exec()){lastError_=q.lastError().text();return false;}
+    q.finish();
+
+    // Migration 7: Per-Instance Cloudflare WARP routing; existing Instances stay direct.
+    q.prepare(QStringLiteral("INSERT OR IGNORE INTO instance_schema_migrations(version,name) VALUES(7,:name)"));
+    q.bindValue(QStringLiteral(":name"),QStringLiteral("per_instance_warp_routing"));
     if(!q.exec()){lastError_=q.lastError().text();return false;}
     q.finish();
 
@@ -125,7 +132,7 @@ bool InstanceRepository::save(const Instance& x){
         }
     }
     QJsonArray chain;for(const auto& id:x.chainServerIds)if(!id.isNull())chain.append(id.toString(QUuid::WithoutBraces));
-    QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO instances(id,name,core_type,socks_port,http_port,state,profile_id,server_id,chain_json,auto_start,dns_json,routing_rules_json,options_json,raw_config,log_level) VALUES(:id,:name,:core,:socks,:http,:state,:profile,:server,:chain,:auto_start,:dns,:routing,:options,:raw,:log_level) ON CONFLICT(id) DO UPDATE SET name=excluded.name,core_type=excluded.core_type,socks_port=excluded.socks_port,http_port=excluded.http_port,state=excluded.state,profile_id=excluded.profile_id,server_id=excluded.server_id,chain_json=excluded.chain_json,auto_start=excluded.auto_start,dns_json=excluded.dns_json,routing_rules_json=excluded.routing_rules_json,options_json=excluded.options_json,raw_config=excluded.raw_config,log_level=excluded.log_level,updated_at=CURRENT_TIMESTAMP"));
+    QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO instances(id,name,core_type,socks_port,http_port,state,profile_id,server_id,chain_json,auto_start,dns_json,routing_rules_json,options_json,raw_config,log_level,warp_enabled) VALUES(:id,:name,:core,:socks,:http,:state,:profile,:server,:chain,:auto_start,:dns,:routing,:options,:raw,:log_level,:warp_enabled) ON CONFLICT(id) DO UPDATE SET name=excluded.name,core_type=excluded.core_type,socks_port=excluded.socks_port,http_port=excluded.http_port,state=excluded.state,profile_id=excluded.profile_id,server_id=excluded.server_id,chain_json=excluded.chain_json,auto_start=excluded.auto_start,dns_json=excluded.dns_json,routing_rules_json=excluded.routing_rules_json,options_json=excluded.options_json,raw_config=excluded.raw_config,log_level=excluded.log_level,warp_enabled=excluded.warp_enabled,updated_at=CURRENT_TIMESTAMP"));
     q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":name"),x.name.trimmed());q.bindValue(QStringLiteral(":core"),static_cast<int>(x.coreType));q.bindValue(QStringLiteral(":socks"),x.socksPort);q.bindValue(QStringLiteral(":http"),x.httpPort);q.bindValue(QStringLiteral(":state"),static_cast<int>(x.state));
     q.bindValue(QStringLiteral(":profile"),x.profileId.isNull()?QVariant():QVariant(x.profileId.toString(QUuid::WithoutBraces)));q.bindValue(QStringLiteral(":server"),x.serverId.isNull()?QVariant():QVariant(x.serverId.toString(QUuid::WithoutBraces)));
     q.bindValue(QStringLiteral(":chain"),QString::fromUtf8(QJsonDocument(chain).toJson(QJsonDocument::Compact)));q.bindValue(QStringLiteral(":auto_start"),x.autoStart?1:0);q.bindValue(QStringLiteral(":dns"),x.dnsJson.isEmpty()?QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})"):x.dnsJson);q.bindValue(QStringLiteral(":options"),x.optionsJson.isEmpty()?QStringLiteral("{}"):x.optionsJson);q.bindValue(QStringLiteral(":routing"),x.routingRulesJson.isEmpty()?QStringLiteral("[]"):x.routingRulesJson);
@@ -137,6 +144,7 @@ bool InstanceRepository::save(const Instance& x){
         return false;
     }
     q.bindValue(QStringLiteral(":log_level"), logLevel);
+    q.bindValue(QStringLiteral(":warp_enabled"), x.warpEnabled ? 1 : 0);
     if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
 bool InstanceRepository::remove(const QUuid& id){QSqlQuery q(database_);q.prepare(QStringLiteral("DELETE FROM instances WHERE id=:id"));q.bindValue(QStringLiteral(":id"),id.toString(QUuid::WithoutBraces));if(!q.exec()){lastError_=q.lastError().text();return false;}if(q.numRowsAffected()==0){lastError_=QStringLiteral("Instance was not found.");return false;}return true;}

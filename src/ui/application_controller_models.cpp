@@ -123,6 +123,7 @@ QVariantMap ApplicationController::prepareInstanceMap(const Instance& instance,
     map["options"] = instance.optionsJson;
     map["dns"] = instance.dnsJson;
     map["autoStart"] = instance.autoStart;
+    map["warpEnabled"] = instance.warpEnabled;
     map["logLevel"] = static_cast<int>(instance.logLevel);
 
     const Instance* regInstance = instanceRegistry_->find(instance.id);

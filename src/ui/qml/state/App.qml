@@ -433,6 +433,17 @@ QtObject {
         }
         return true
     }
+    function setInstanceWarp(id, enabled) {
+        try {
+            if (!coreDeck.setInstanceWarpEnabledFromUi(String(id), enabled)) { revision++; return false }
+        } catch (error) {
+            console.error("[InstanceWarp] invocation failed:", error)
+            infoRequested("Cloudflare WARP", String(error))
+            return false
+        }
+        revision++
+        return true
+    }
     function updateInstanceSettings(id, core, socks, http, autoStart) {
         const i = getInstanceById(id)
         coreDeck.saveInstanceSettingsAndServerFromUi(id, i.name, i.profileId,

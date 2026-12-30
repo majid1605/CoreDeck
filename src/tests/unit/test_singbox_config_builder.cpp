@@ -32,6 +32,7 @@ private slots:
 
     void buildsWireGuardUserspaceEndpoint();
     void buildsOrderedMultiHopChain();
+    void routesFirstHopDirectlyAndLastHopAsFinalExit();
     void exposesLoopbackTrafficControllerOnReservedApiPort();
 
     void rejectsPortsWithoutRoomForControllerApi();
@@ -521,6 +522,33 @@ void SingBoxConfigBuilderTests::buildsOrderedMultiHopChain() {
         QCOMPARE(second.value(QStringLiteral("detour")).toString(),QStringLiteral("chain-0"));
         QCOMPARE(result.document.object().value(QStringLiteral("route")).toObject().value(QStringLiteral("final")).toString(),QStringLiteral("proxy"));
     }
+
+
+void SingBoxConfigBuilderTests::routesFirstHopDirectlyAndLastHopAsFinalExit() {
+    Instance instance;instance.name=QStringLiteral("Three hop");
+    Server entry;entry.protocol=QStringLiteral("hysteria2");entry.address=QStringLiteral("warp-standin.example.org");entry.port=443;
+    entry.settingsJson=QStringLiteral(R"({"password":"entry-secret","sni":"warp-standin.example.org"})");
+    Server middle;middle.protocol=QStringLiteral("anytls");middle.address=QStringLiteral("relay.example.org");middle.port=443;
+    middle.settingsJson=QStringLiteral(R"({"password":"relay-secret","sni":"relay.example.org"})");
+    Server exit;exit.protocol=QStringLiteral("tuic");exit.address=QStringLiteral("exit.example.org");exit.port=443;
+    exit.settingsJson=QStringLiteral(R"({"uuid":"22222222-2222-4222-8222-222222222222","password":"exit-pass","sni":"exit.example.org"})");
+
+    const auto result=verifiedSingBoxLxBuilder().build(instance,QList<Server>{entry,middle,exit});
+    QVERIFY2(result.ok,qPrintable(result.error));
+    const auto outbounds=result.document.object().value(QStringLiteral("outbounds")).toArray();
+    QCOMPARE(outbounds.size(),4);
+
+    const auto first=outbounds.at(0).toObject();
+    const auto second=outbounds.at(1).toObject();
+    const auto third=outbounds.at(2).toObject();
+    QCOMPARE(first.value(QStringLiteral("tag")).toString(),QStringLiteral("chain-0"));
+    QVERIFY(!first.contains(QStringLiteral("detour")));
+    QCOMPARE(second.value(QStringLiteral("tag")).toString(),QStringLiteral("chain-1"));
+    QCOMPARE(second.value(QStringLiteral("detour")).toString(),QStringLiteral("chain-0"));
+    QCOMPARE(third.value(QStringLiteral("tag")).toString(),QStringLiteral("proxy"));
+    QCOMPARE(third.value(QStringLiteral("detour")).toString(),QStringLiteral("chain-1"));
+    QCOMPARE(result.document.object().value(QStringLiteral("route")).toObject().value(QStringLiteral("final")).toString(),QStringLiteral("proxy"));
+}
 
 void SingBoxConfigBuilderTests::exposesLoopbackTrafficControllerOnReservedApiPort() {
         Instance instance;instance.name=QStringLiteral("Traffic API");instance.socksPort=18080;instance.httpPort=18081;

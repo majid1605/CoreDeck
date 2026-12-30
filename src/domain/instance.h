@@ -17,6 +17,8 @@ struct Instance {
     QUuid serverId;
     QList<QUuid> chainServerIds;
     bool autoStart{false};
+    // When true, this Instance routes through the managed Cloudflare WARP MASQUE hop.
+    bool warpEnabled{false};
     LogLevel logLevel{LogLevel::Info};
     QString rawConfig{};
     QString dnsJson{QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"]})")};

@@ -18,6 +18,7 @@
 #include "runtime/warp_endpoint_scanner.h"
 #include "application/instance_dependency_graph.h"
 #include <QDate>
+#include <optional>
 #include <QDateTime>
 #include <QJsonObject>
 #include <QHash>
@@ -212,6 +213,8 @@ public:
     Q_INVOKABLE void setWarpLicenseFromUi(const QString& license, const QString& proxyInstanceId);
     Q_INVOKABLE void removeWarpDeviceFromUi(const QString& proxyInstanceId);
     Q_INVOKABLE QString addWarpServerToActiveProfileFromUi();
+    Q_INVOKABLE bool setInstanceWarpEnabledFromUi(const QString& instanceId, bool enabled);
+    Q_INVOKABLE bool isInstanceWarpSupportedFromUi(const QString& instanceId) const;
     Q_INVOKABLE QString addWarpSocksHopToActiveProfileFromUi();
     Q_INVOKABLE QString createWarpExitChainFromUi(const QString& exitServerId);
 
@@ -507,6 +510,9 @@ private:
     QString configEditorChainStatus_;
 
     // Helpers
+    // Verified sing-box-lx runtime presence (WARP MASQUE requirement).
+    [[nodiscard]] bool verifiedSingBoxLxSelected() const;
+    [[nodiscard]] std::optional<Server> ensureManagedWarpServer(const QUuid& profileId, QString* error);
     [[nodiscard]] Instance warpRuntimeAdapter() const;
     QString autoSelectBestServerForInstance(const QString& instanceId, bool warpOnly);
     void startWarpServiceCore();
