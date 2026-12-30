@@ -1,9 +1,9 @@
-# وضعیت CoreDeck — 2026-12-19
+# وضعیت CoreDeck — 2026-12-30
 
 ## مخزن و مرجع وضعیت
 - Repository: https://github.com/majid1605/CoreDeck
 - Branch فعال: `master`؛ هیچ Branch دیگری ساخته نشود.
-- آخرین Commit کد در این دور: `c2519b09af376aa41344b2042ebf780eef53358b`؛ گزارش و مستندات نیز پس از آن به‌روزرسانی شده‌اند.
+- آخرین Commit کد پیش از این دور: `c8dcef48ee5ecdb4a3809cb5a01b79ebbd6163a5`؛ مستندات این دور پس از آن به‌روزرسانی می‌شوند.
 - Backlog و معیارهای پذیرش: [docs/PROJECT_AUDIT_AND_PRIORITY.md](docs/PROJECT_AUDIT_AND_PRIORITY.md).
 - جزئیات شبکه و وضعیت P1: [docs/networking/TASKS.md](docs/networking/TASKS.md).
 
@@ -20,7 +20,7 @@
 - [x] اعتبارسنجی ساختاری از Validation بومی Core جداست؛ پیش از Start، executable انتخاب‌شده کانفیگ را بررسی می‌کند.
 - [x] ایجاد/ویرایش Instance پیش از ذخیره، Server/Chain را با Builder همان Core اعتبارسنجی و Dependency Graph را بررسی می‌کند.
 - [x] حذف/تغییر مسیر Instance در صورت باقی‌ماندن وابستگی نامعتبر رد می‌شود؛ در Crash/Exit بالادست، در صورت غیرقابل‌حل بودن Graph، Processهای دیگر نیز متوقف می‌شوند تا مسیر معیوب فعال نماند.
-- [x] حفاظت Secretها: Linux Secret Service، Windows DPAPI و macOS Keychain بومی.
+- [~] حفاظت Secretها: فقط هویت WARP با Linux Secret Service، Windows DPAPI و macOS Keychain رمزنگاری می‌شود (src/runtime/warp_manager.cpp). اعتبارنامه‌های سرور — UUID، پسورد، کلید خصوصی WireGuard و رمز Shadowsocks — در ستون settings_json دیتابیس و در config.json تولیدی هر Instance به‌صورت متن ساده ذخیره می‌شوند. رمزنگاری آن‌ها کار باقی‌مانده است و در این دور انجام می‌شود (ITEM 2).
 
 ## P1 — وضعیت پیاده‌سازی در سورس
 - [x] sing-box-lx به نسخهٔ `1.14.9-lx.56` Pin شده و نصب از Release Tag دقیق انجام می‌شود.
@@ -31,6 +31,15 @@
 - [~] Auto Select سرورهای سازگار را با Tunnel واقعی Probe می‌کند، با هم‌زمانی محدود، قابلیت Cancel، آزمون مجدد پنج گزینهٔ برتر، Throughput برای سه گزینهٔ برتر، Reliability/Jitter scoring و Last-known-good به تفکیک Network fingerprint.
 - [~] Tor Bridge/Smart Connect/Control/Chain در سورس وجود دارند؛ پذیرش زنده روی شبکه هدف باقی است.
 - [~] HTTP Data Plane برای کل Chain وجود دارد؛ گزارش مستقل هر Hop و پذیرش زنده باقی است.
+
+## آخرین دور — کلید WARP هر Instance و سخت‌سازی امنیتی
+- [x] کلید Cloudflare WARP به‌صورت per-Instance. هر Instance مستقل بین «همه‌ی ترافیک از هویت WARP» و «اتصال مستقیم» جابه‌جا می‌شود. فعال‌سازی، رکورد مدیریت‌شده‌ی WARP را به‌عنوان Hop ورودی مسیر می‌گذارد، پس ترتیب واقعی ترافیک این است: CoreDeck → WARP → سرورهای خود آن Instance → اینترنت. سیاست Fail-Closed است و در نبود هسته‌ی sing-box، دستگاه ثبت‌شده‌ی WARP، ران‌تایم تأییدشده‌ی sing-box-lx، کانفیگ تولیدی یا پروفایل منتسب، تغییر رد می‌شود. (src/application/instance_warp_policy.h)
+- [x] سیاست ضد-SSRF اشتراک: بازه‌های خصوصی، CGNAT، unspecified، multicast/broadcast و IPv4-mapped IPv6 بسته شدند؛ مقصد هر redirect دوباره اعتبارسنجی می‌شود و http ساده فقط با opt-in صریح پذیرفته می‌شود. (src/core/subscription_fetch_policy.h)
+- [x] اعتبارسنجی هویت گواهی TLS در اسکنر WebTunnel؛ فقط HostNameMismatch تحمل می‌شود و نتیجه با certificateVerified گزارش می‌گردد.
+- [x] نصب هسته از Thread اصلی به QtConcurrent منتقل شد؛ دیگر رابط کاربری در حین دانلود منجمد نمی‌شود.
+- [x] CI دو-پلتفرمی (Linux + Windows) با artifact و لاگ تست.
+- [ ] رمزنگاری settings_json — در همین دور انجام می‌شود
+- [ ] انتقال منطق دامنه از QML به C++ — دور بعد
 
 ## حفاظت و هوشمندی اتصال
 - Auto Select سقف پیش‌فرض ۵۰ Candidate، سقف قابل تنظیم ۱۰۰ و concurrency پیش‌فرض ۲ دارد.
@@ -47,15 +56,13 @@
 - مشخصات: [docs/networking/DNS_POLICY.md](docs/networking/DNS_POLICY.md).
 
 ## تأیید و محدودیت اجرا
-- هیچ Build، Test یا CI در این دور اجرا نشده است.
-- تست‌های واحد/Controller مرتبط نوشته یا به‌روز شده‌اند؛ نتیجهٔ اجرا ادعا نمی‌شود.
+- تست‌ها اکنون در CI روی Linux و Windows اجرا می‌شوند. وضعیت سبز نهایی روی صفحهٔ Actions مخزن قابل مشاهده است؛ هر شکست بیلد ویندوز همان‌جا ثبت می‌شود.
 - اجرای واقعی WARP/MASQUE، XHTTP، REALITY، AWG، Tor Bridge و Chain روی شبکه هدف تأیید نشده است.
 - Global TUN، Kill Switch و DNS leak protection هنوز در P2 باقی هستند.
 - هیچ Binary، Core یا Build Artifact وارد Git نشده است.
 
 ## محدودیت‌های توسعه
 - فقط روی `master`؛ Branch جدید نساز.
-- تست‌ها را می‌توان نوشت، اما بدون درخواست صریح اجرا نکن.
-- CI فعال یا اجرا نشود.
-- Build فقط تک‌پردازشی و با سقف سخت حافظهٔ ۴ GiB مجاز است.
+- تست‌ها باید پیش از تحویل اجرا و نتیجهٔ واقعی آن‌ها گزارش شود.
+- Build و CI باید واقعاً موفق شوند؛ ادعای موفقیت بدون نتیجهٔ اجرا ممنوع است.
 - هیچ قابلیت ناقص یا صرفاً نمایشی Done اعلام نشود.
