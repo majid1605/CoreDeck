@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QHash>
+#include <QSet>
 #include <QtGlobal>
 #include <QQueue>
 #include <QStringList>
@@ -51,6 +52,8 @@ private:
 
     QQueue<Probe> pending_;
     QHash<QSslSocket*, Probe> activeProbes_;
+    // Host-name mismatches from CDN fronting are tolerated but reported as unverified.
+    QSet<QSslSocket*> certificateMismatch_;
     QHash<QSslSocket*, QTimer*> timeouts_;
     QHash<QSslSocket*, QByteArray> responseBuffers_;
     QHash<QSslSocket*, qint64> probeStartedMs_;

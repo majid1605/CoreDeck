@@ -213,6 +213,7 @@ void TorBridgeScanner::scan(const QStringList& bridgeLines) {
         activeProbes_.clear();
         timeouts_.clear();
         responseBuffers_.clear();
+        certificateMismatch_.clear();
         probeStartedMs_.clear();
         pending_.clear();
         scanning_ = false;
@@ -262,6 +263,7 @@ void TorBridgeScanner::cancel() {
     activeProbes_.clear();
     timeouts_.clear();
     responseBuffers_.clear();
+    certificateMismatch_.clear();
     probeStartedMs_.clear();
     pending_.clear();
     emit finished(reachable_, total_, true);
@@ -325,10 +327,15 @@ void TorBridgeScanner::startNext() {
                     ? QStringLiteral("WebTunnel WebSocket upgrade verified")
                     : QStringLiteral("WebTunnel endpoint did not return HTTP 101"));
         });
-        connect(socket, &QSslSocket::sslErrors, this, [socket](const QList<QSslError>&) {
-            // This is a reachability preflight, not certificate identity validation.
-            // OnionHop accepts the front's certificate for the same WebSocket probe.
-            socket->ignoreSslErrors();
+        connect(socket, &QSslSocket::sslErrors, this, [this, socket](const QList<QSslError>& errors) {
+            if (!activeProbes_.contains(socket)) return;
+            const bool onlyFrontMismatch = !errors.isEmpty() && std::all_of(
+                errors.cbegin(), errors.cend(), [](const QSslError& error) {
+                    return error.error() == QSslError::HostNameMismatch;
+                });
+            if (!onlyFrontMismatch) return;
+            socket->ignoreSslErrors(errors);
+            certificateMismatch_.insert(socket);
         });
         connect(socket, &QSslSocket::errorOccurred, this, [this, socket](QAbstractSocket::SocketError) {
             if (!activeProbes_.contains(socket)) return;
@@ -357,6 +364,8 @@ void TorBridgeScanner::completeProbe(QSslSocket* socket, bool reachable, const Q
         timeouts_.take(socket)->stop();
     }
     responseBuffers_.remove(socket);
+    const bool certificateMismatch = certificateMismatch_.contains(socket);
+    certificateMismatch_.remove(socket);
     const qint64 elapsed = qMax<qint64>(0, QDateTime::currentMSecsSinceEpoch() - probeStartedMs_.take(socket));
     if (reachable) ++reachable_;
     ++completed_;
@@ -372,7 +381,10 @@ void TorBridgeScanner::completeProbe(QSslSocket* socket, bool reachable, const Q
         {QStringLiteral("latencyMs"), elapsed},
         {QStringLiteral("testMethod"), probe.webTunnel ? QStringLiteral("TLS + WebSocket")
             : (probe.fronted ? QStringLiteral("Front TLS") : QStringLiteral("Bridge TCP"))},
-        {QStringLiteral("status"), status}
+        {QStringLiteral("status"), certificateMismatch
+            ? QStringLiteral("%1 — certificate is not issued for this endpoint (front/CDN mismatch)").arg(status)
+            : status},
+        {QStringLiteral("certificateVerified"), !certificateMismatch}
     });
     emit progressChanged(completed_, total_);
     QTimer::singleShot(0, this, [this] { startNext(); });
