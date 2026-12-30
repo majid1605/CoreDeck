@@ -75,6 +75,13 @@ ColumnLayout {
             ]
         },
         {
+            id: "subscriptions",
+            title: qsTr("Subscriptions"),
+            items: [
+                ["subscriptions/allowInsecureHttp", "Allow insecure http subscription URLs", "0", "b"]
+            ]
+        },
+        {
             id: "data",
             title: qsTr("Data & Backup"),
             items: []

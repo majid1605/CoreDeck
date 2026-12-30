@@ -1634,7 +1634,10 @@ void ApplicationController::refreshSubscription(const QString& profileId, const 
 
     // Fetch and parse subscription
     const QUrl subscriptionUrl{sub.url};
-    const QString urlError = validateSubscriptionUrl(subscriptionUrl);
+    // Stored through FileReader (which prefixes every Settings key with "deck/").
+    const bool allowInsecureHttp = settings_
+        ? settings_->value(QStringLiteral("deck/subscriptions/allowInsecureHttp"), false).toBool() : false;
+    const QString urlError = validateSubscriptionUrl(subscriptionUrl, allowInsecureHttp);
     if (!urlError.isEmpty()) {
         emit operationCompleted(false, "Subscription refresh failed: " + urlError);
         return;
