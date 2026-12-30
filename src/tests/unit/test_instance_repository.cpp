@@ -120,6 +120,7 @@ private slots:
             instance.id = id;
             instance.name = QStringLiteral("Debug logging");
             instance.logLevel = LogLevel::Debug;
+            instance.warpEnabled = true;
             QVERIFY2(repository.save(instance), qPrintable(repository.lastError()));
         }
         {
@@ -128,6 +129,7 @@ private slots:
             const auto restored = repository.find(id);
             QVERIFY(restored.has_value());
             QCOMPARE(restored->logLevel, LogLevel::Debug);
+            QVERIFY(restored->warpEnabled);
         }
     }
 
@@ -145,7 +147,7 @@ private slots:
         QVERIFY(repository.all().isEmpty());
     }
 
-    void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),6);}
+    void recordsAppliedSchemaMigrationVersion(){QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);}
     void upgradesLegacyInstanceSchema(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("legacy.sqlite"));
         const QString connection=QUuid::createUuid().toString(QUuid::WithoutBraces);const QString id=QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -155,9 +157,9 @@ private slots:
             q.prepare(QStringLiteral("INSERT INTO instances(id,name,socks_port,http_port) VALUES(:id,'Legacy',10808,10809)"));q.bindValue(QStringLiteral(":id"),id);QVERIFY(q.exec());db.close();
         }
         QSqlDatabase::removeDatabase(connection);
-        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),6);
+        InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);
         const auto migrated=repository.find(QUuid(id));QVERIFY(migrated.has_value());QCOMPARE(migrated->name,QStringLiteral("Legacy"));QCOMPARE(migrated->logLevel,LogLevel::Info);
-        QVERIFY(migrated->dnsJson.contains(QStringLiteral("1.1.1.1")));QCOMPARE(migrated->routingRulesJson,QStringLiteral("[]"));
+        QVERIFY(migrated->dnsJson.contains(QStringLiteral("1.1.1.1")));QCOMPARE(migrated->routingRulesJson,QStringLiteral("[]"));QVERIFY(!migrated->warpEnabled);
     }
     void allowsMultipleInstancesPerProfile(){
         QTemporaryDir d;InstanceRepository repository(d.filePath(QStringLiteral("multi-instance-per-profile.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
@@ -185,8 +187,8 @@ private slots:
         }
         QSqlDatabase::removeDatabase(connection);
         InstanceRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
-        // Schema version 6 also persists the per-Instance log level.
-        QCOMPARE(repository.schemaVersion(),6);
+        // Schema version 7 also persists the per-Instance WARP routing switch.
+        QCOMPARE(repository.schemaVersion(),7);
         QCOMPARE(repository.all().size(),2);
         // Both instances should retain their profile assignments
         for(const auto& instance:repository.all()){
