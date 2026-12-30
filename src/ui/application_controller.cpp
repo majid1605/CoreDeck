@@ -2563,6 +2563,10 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         emit operationCompleted(false, QStringLiteral("Import a Clash YAML profile for this Concord Instance before starting it."));
         return;
     }
+    if (instance.warpEnabled && !instance.rawConfig.trimmed().isEmpty()) {
+        emit operationCompleted(false, QStringLiteral("Cloudflare WARP is enabled for %1, but a custom JSON override bypasses managed routing. Clear the override or disable WARP.").arg(instance.name));
+        return;
+    }
     QList<Server> selectedServers;
     if (instance.rawConfig.trimmed().isEmpty()) {
         const auto warpServer = instance.warpEnabled

@@ -1184,6 +1184,10 @@ bool ApplicationController::saveConfigEditorFromUi(bool restart) {
         emit operationCompleted(false, QStringLiteral("The Config Editor supports Xray and sing-box JSON only. Concord YAML is managed through its Profile."));
         return false;
     }
+    if (instance.warpEnabled) {
+        emit operationCompleted(false, QStringLiteral("Disable Cloudflare WARP before saving a custom JSON override for this Instance; raw JSON bypasses managed WARP routing."));
+        return false;
+    }
     
     const QByteArray configBytes = configEditorText_.toUtf8();
     const ConfigValidationResult validation = instance.coreType == CoreType::Xray
