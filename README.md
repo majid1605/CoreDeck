@@ -6,6 +6,15 @@ CoreDeck is an independent Qt desktop proxy client for running multiple isolated
 
 - C++20 backend, Qt 6.4+ Quick/QML presentation (QML-only UI; no Qt Widgets dependency), CMake and SQLite persistence.
 - Multiple Instances with independent ports, Start/Stop/Restart and Start All/Stop All.
+- Per-Instance Cloudflare WARP switch. Each Instance can be toggled between
+  dialling through the managed Cloudflare WARP identity and connecting directly to
+  its selected server, independently of every other Instance. Enabling WARP inserts
+  the managed WARP server as the entry hop of the Instance route and restarts a
+  running Instance so the change takes effect immediately. The change is refused
+  (fail-closed) when a requirement is missing: sing-box core, a registered WARP
+  device, a verified sing-box-lx runtime, a generated configuration, or an assigned
+  Profile. The WARP private key and token never enter the database; they are read
+  from encrypted OS-backed storage when the configuration is built.
 - Profile workspaces, manual server entry, share-link import (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP, Hysteria2, TUIC, AnyTLS, NaiveProxy and ShadowTLS), per-Profile server lists, direct-server JSON clipboard copy/paste, and standalone Profile archives. Routed servers and Proxy Chains use dependency-aware archives; Profile archives include all server dependencies, omit subscription sources, and import managed server entries as manual servers.
 - HTTP(S) subscription add/edit/remove, refresh, automatic interval refresh, and transactional server replacement.
 - Xray configuration generation, ordered Proxy Chain builder with dependency-safe import/export, DNS/routing JSON editor and validated raw JSON overrides. sing-box Hysteria2 includes validated port hopping ranges and hop intervals. Concord can run as an independent Instance from an imported Clash YAML profile; CoreDeck rewrites its SOCKS/HTTP and loopback controller ports per Instance, validates with Concord’s native profile checker, and manages its process/log lifecycle.
@@ -42,7 +51,11 @@ Windows builds require Visual Studio 2022 C++ tools, CMake and Qt 6.4+ for MSVC.
 
 ## Portable packages
 
-The repository currently has no checked-in GitHub Actions workflow under `.github/workflows/`; automated Linux/Windows CI runs and downloadable workflow artifacts must therefore not be assumed to exist. Build and test the project locally using the commands above. The CMake install/deployment step uses Qt's QML deployment tooling to collect Qt libraries, platform plugins, and imported QML modules such as QtQuick.Controls. The portable layout is assembled under the selected build directory and contains `bin/`, `qml/`, `plugins/`, `cores/`, `data/`, `licenses/`, and a platform launcher. Per-Instance JSON configurations and process logs live inside `data/instances/<id>/`. Xray and sing-box binaries are intentionally not downloaded or bundled by the default build.
+CI (.github/workflows/build-and-test.yml) builds and runs ctest on Linux and
+Windows on every push to master and every pull request, and uploads a Linux
+portable directory as a workflow artifact. There is still no tagged release or
+signed package, so a green CI run proves compilation and tests, not end-user
+readiness. Build and test the project locally using the commands above. The CMake install/deployment step uses Qt's QML deployment tooling to collect Qt libraries, platform plugins, and imported QML modules such as QtQuick.Controls. The portable layout is assembled under the selected build directory and contains `bin/`, `qml/`, `plugins/`, `cores/`, `data/`, `licenses/`, and a platform launcher. Per-Instance JSON configurations and process logs live inside `data/instances/<id>/`. Xray and sing-box binaries are intentionally not downloaded or bundled by the default build.
 
 Portable mode stores the SQLite database, QSettings preferences, and per-Instance JSON/log files under `data/` beside the launcher. Keep the entire `data/` directory when backing up or moving a portable installation.
 

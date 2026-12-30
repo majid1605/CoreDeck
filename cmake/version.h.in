@@ -1,0 +1,7 @@
+#pragma once
+
+#define COREDECK_PROJECT_VERSION "@PROJECT_VERSION@"
+
+namespace coredeck {
+inline constexpr const char* kProjectVersion = COREDECK_PROJECT_VERSION;
+}

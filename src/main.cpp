@@ -1,4 +1,5 @@
 #include "ui/application_controller.h"
+#include "version.h"
 #include "ui/language_manager.h"
 #include "ui/json_syntax_highlighter.h"
 #include "infrastructure/storage_paths.h"
@@ -28,7 +29,7 @@ int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     qInfo() << "QGuiApplication created";
     QCoreApplication::setApplicationName(QStringLiteral("CoreDeck"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.30"));
+    QCoreApplication::setApplicationVersion(QString::fromLatin1(coredeck::kProjectVersion));
     QCoreApplication::setOrganizationName(QStringLiteral("CoreDeck"));
     coredeck::StoragePaths::configureSettings();
     qDebug() << "StoragePaths configured";

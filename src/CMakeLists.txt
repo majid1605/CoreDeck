@@ -328,6 +328,14 @@ configure_file(
     "${CMAKE_CURRENT_BINARY_DIR}/FinalizePortable.cmake"
     @ONLY
 )
+
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
+configure_file(
+    "${PROJECT_SOURCE_DIR}/cmake/version.h.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/version.h"
+    @ONLY
+)
+target_include_directories(coredeck PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/FinalizePortable.cmake")
 
 if(BUILD_TESTING)

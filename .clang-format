@@ -1,0 +1,26 @@
+Standard: c++20
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 110
+UseTab: Never
+AccessModifierOffset: -4
+AlignAfterOpenBracket: Align
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Inline
+AllowShortLoopsOnASingleLine: false
+BinPackArguments: false
+BinPackParameters: false
+BreakBeforeBraces: Attach
+BreakConstructorInitializers: BeforeColon
+DerivePointerAlignment: false
+FixNamespaceComments: true
+IndentCaseLabels: true
+KeepEmptyLinesAtTheStartOfBlocks: false
+MaxEmptyLinesToKeep: 1
+NamespaceIndentation: None
+PointerAlignment: Right
+SortIncludes: CaseSensitive
+SpaceBeforeParens: ControlStatements
+TabWidth: 4
+StatementMacros: ['Q_PROPERTY', 'Q_INVOKABLE', 'Q_OBJECT', 'Q_SIGNALS', 'Q_SLOTS', 'QTEST_APPLESS_MAIN', 'QTEST_GUILESS_MAIN', 'QTEST_MAIN']
