@@ -158,6 +158,7 @@ QtObject {
     }
 
     property string activeInstanceId: ""
+    property string lastCreatedInstanceId: ""
     onInstancesDataChanged: if (!instancesData.some(i => i.id === activeInstanceId) && instancesData.length) Qt.callLater(selectInstance, instancesData[0].id)
     Component.onCompleted: if (instancesData.length) Qt.callLater(selectInstance, instancesData[0].id)
 
@@ -361,6 +362,7 @@ QtObject {
         confirmRequested("Delete Instance", "Delete " + instance.name + "?", () => coreDeck.removeInstanceFromUi(id))
     }
     function createInstance(name, core, port, profileId, serverId) {
+        lastCreatedInstanceId = ""
         // Keep backend invocation isolated: a QML exception must never hide a
         // successful database insert or leave the dialog silently open.
         const coreNames = {
@@ -385,6 +387,7 @@ QtObject {
             return false
         }
         if (!id || String(id).length === 0) return false
+        lastCreatedInstanceId = String(id)
 
         revision++
         try {

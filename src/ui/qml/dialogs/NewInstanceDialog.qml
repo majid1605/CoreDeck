@@ -170,7 +170,7 @@ Popup {
                             newInstServerCombo.currentValue || "")
                         if (created) {
                             if (newInstWarpCheck.checked && newInstCoreCombo.currentText === "sing-box")
-                                App.setInstanceWarp(App.getActiveInstance().id, true)
+                                App.setInstanceWarp(App.lastCreatedInstanceId, true)
                             newInstancePopup.close()
                         } else creating = false
                     } catch (error) {
