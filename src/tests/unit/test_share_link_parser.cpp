@@ -238,13 +238,13 @@ private slots:
     void vmessTlsKeyIsNormalizedToSecurityType() {
         ShareLinkParser parser;
         const auto parseTls = [&](const QByteArray& tlsFragment) {
-            const QByteArray payload = QByteArray(R"({"v":"2","ps":"N","add":"vmess.example.net","port":"443","id":"11111111-1111-4111-8111-111111111111","net":"ws")")
+            const QByteArray payload = QByteArrayLiteral("{\"v\":\"2\",\"ps\":\"N\",\"add\":\"vmess.example.net\",\"port\":\"443\",\"id\":\"11111111-1111-4111-8111-111111111111\",\"net\":\"ws\"}")
                 + tlsFragment + QByteArray("}");
             const auto result = parser.parse(QStringLiteral("vmess://") + QString::fromLatin1(payload.toBase64()), QUuid::createUuid());
             return QJsonDocument::fromJson(result.server.value().settingsJson.toUtf8()).object();
         };
-        QCOMPARE(parseTls(R"(,"tls":"tls")").value(QStringLiteral("securityType")).toString(), QStringLiteral("tls"));
-        QCOMPARE(parseTls(R"(,"tls":"")").value(QStringLiteral("securityType")).toString(), QStringLiteral("none"));
+        QCOMPARE(parseTls(QByteArrayLiteral(",\\\"tls\\\":\\\"tls\\\"")).value(QStringLiteral("securityType")).toString(), QStringLiteral("tls"));
+        QCOMPARE(parseTls(QByteArrayLiteral(",\\\"tls\\\":\\\"\\\"")).value(QStringLiteral("securityType")).toString(), QStringLiteral("none"));
         QCOMPARE(parseTls(QByteArray()).value(QStringLiteral("securityType")).toString(), QStringLiteral("none"));
     }
     void rejectsUnsupportedAndMalformedLinks() {
