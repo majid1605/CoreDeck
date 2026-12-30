@@ -23,6 +23,7 @@
 #include <QJsonObject>
 #include <QHash>
 #include <QTimer>
+#include <QFutureWatcher>
 #include <QByteArray>
 #include <QSet>
 #include <QQueue>
@@ -521,6 +522,9 @@ private:
     void saveSettings();
     void emitUiDataChanged();
     void updateFocusedInstanceProperties();
+
+    // Non-null while an asynchronous core installation is in flight.
+    QFutureWatcherBase* coreInstallWatcher_ = nullptr;
 
     // Members
     std::unique_ptr<DatabaseConnection> db_;

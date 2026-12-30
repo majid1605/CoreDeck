@@ -146,6 +146,7 @@ target_link_libraries(coredeck PRIVATE
     Qt6::QuickControls2
     Qt6::QuickDialogs2
     Qt6::Gui
+    Qt6::Concurrent
 )
 
 set_source_files_properties(ui/qml/theme/Theme.qml ui/qml/state/App.qml

@@ -11,6 +11,9 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QStringList>
+#include <QtConcurrent>
+#include <QFutureWatcher>
+#include <algorithm>
 
 namespace coredeck {
 namespace {
@@ -108,7 +111,26 @@ bool ApplicationController::isCoreInstalled(int coreType) const {
 }
 
 
+struct CoreInstallOutcome {
+    bool success{false};
+    QString installedVersion;
+    QString error;
+    bool runtimeVerified{false};
+    QString runtimeError;
+    QString runtimeVersion;
+    SingBoxRuntimeInfo runtimeInfo;
+    QString lyrebirdVersion;
+    QString conjureVersion;
+    QString dnsttVersion;
+};
+
 void ApplicationController::installCore(int coreType) {
+    if (coreInstallWatcher_) {
+        emit operationCompleted(false, QStringLiteral("A core installation is already running; wait for it to finish."));
+        return;
+    }
+
+    const QString executablePath = coreType == 4 ? getManagedCorePath(4) : QString();
     const QString destinationDir = coreType == 2
         ? QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("cores/tor"))
         : QFileInfo(getManagedCorePath(coreType)).absolutePath();
@@ -116,45 +138,47 @@ void ApplicationController::installCore(int coreType) {
         emit operationCompleted(false, QStringLiteral("Cannot create the managed core directory."));
         return;
     }
-    QString installedVersion;
-    QString error;
-    bool success = false;
-    if (coreType == 2)
-        success = CoreReleaseManager::installTorExpertBundle(destinationDir, &installedVersion, &error);
-    else if (coreType == 0 || coreType == 1)
-        success = CoreReleaseManager::installLatest(static_cast<CoreType>(coreType), destinationDir, &installedVersion, &error);
-    else if (coreType == 4)
-        success = CoreReleaseManager::installLatestSingBoxLx(destinationDir, &installedVersion, &error);
-    else
-        error = QStringLiteral("Unsupported core type.");
-    if (success) {
-        if (coreType == 0) {
+
+    const int requestedCore = coreType;
+    auto* watcher = new QFutureWatcher<CoreInstallOutcome>(this);
+    coreInstallWatcher_ = watcher;
+
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, requestedCore, executablePath]() {
+        const CoreInstallOutcome outcome = watcher->result();
+        coreInstallWatcher_ = nullptr;
+        watcher->deleteLater();
+
+        if (!outcome.success) {
+            emit operationCompleted(false, QStringLiteral("Core installation failed: ") + outcome.error);
+            return;
+        }
+
+        if (requestedCore == 0) {
             const bool customPath = !settings_->value(QStringLiteral("cores/xrayPath")).toString().trimmed().isEmpty();
             settings_->setValue(customPath ? QStringLiteral("cores/xrayCustomVersion")
-                                           : QStringLiteral("cores/xrayInstalledVersion"), installedVersion);
-        } else if (coreType == 1) {
+                                           : QStringLiteral("cores/xrayInstalledVersion"), outcome.installedVersion);
+        } else if (requestedCore == 1) {
             const bool customPath = !settings_->value(QStringLiteral("cores/singBoxPath")).toString().trimmed().isEmpty();
             settings_->setValue(customPath ? QStringLiteral("cores/singBoxCustomVersion")
-                                           : QStringLiteral("cores/singBoxInstalledVersion"), installedVersion);
-        } else if (coreType == 4) {
-            const QString installedPath = getManagedCorePath(4);
-            const SingBoxRuntimeInfo runtime = SingBoxRuntimeInfo::probe(installedPath);
-            if (!runtime.valid || !runtime.singBoxLx) {
+                                           : QStringLiteral("cores/singBoxInstalledVersion"), outcome.installedVersion);
+        } else if (requestedCore == 4) {
+            if (!outcome.runtimeVerified) {
                 settings_->remove(QStringLiteral("cores/useSingBoxLx"));
                 settings_->remove(QStringLiteral("cores/singBoxLxVerifiedPath"));
                 settings_->sync();
-                emit operationCompleted(false, QStringLiteral("sing-box-lx was downloaded but failed CoreDeck's runtime verification: %1").arg(runtime.error));
+                emit operationCompleted(false, QStringLiteral("sing-box-lx was downloaded but failed CoreDeck's runtime verification: %1").arg(outcome.runtimeError));
                 return;
             }
-            settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), runtime.version);
-            settings_->setValue(QStringLiteral("cores/singBoxLxPath"), installedPath);
-            storeSingBoxLxVerification(settings_, installedPath, runtime);
+            settings_->setValue(QStringLiteral("cores/singBoxLxInstalledVersion"), outcome.runtimeVersion);
+            settings_->setValue(QStringLiteral("cores/singBoxLxPath"), executablePath);
+            // The probe result was collected in the worker. This helper only
+            // reads file metadata and writes QSettings on the GUI thread.
+            storeSingBoxLxVerification(settings_, executablePath, outcome.runtimeInfo);
         }
-        if (coreType == 2) {
-            settings_->setValue(QStringLiteral("cores/torInstalledVersion"), installedVersion);
-            settings_->setValue(QStringLiteral("cores/torVersion"), installedVersion);
-            // The managed Tor bundle owns its transports; do not retain paths
-            // from an older manually configured installation.
+
+        if (requestedCore == 2) {
+            settings_->setValue(QStringLiteral("cores/torInstalledVersion"), outcome.installedVersion);
+            settings_->setValue(QStringLiteral("cores/torVersion"), outcome.installedVersion);
             for (const QString& key : {
                      QStringLiteral("lyrebird"), QStringLiteral("obfs4"), QStringLiteral("snowflake"),
                      QStringLiteral("webtunnel"), QStringLiteral("meek_lite"),
@@ -163,15 +187,46 @@ void ApplicationController::installCore(int coreType) {
                 settings_->remove(QStringLiteral("cores/torTransportVersions/") + key);
             }
             settings_->remove(QStringLiteral("cores/torPath"));
+            settings_->setValue(QStringLiteral("cores/torTransportVersions/lyrebird"), outcome.lyrebirdVersion);
+            settings_->setValue(QStringLiteral("cores/torTransportVersions/conjure"), outcome.conjureVersion);
+            settings_->setValue(QStringLiteral("cores/torTransportVersions/dnstt"), outcome.dnsttVersion);
+        }
+
+        settings_->sync();
+        emit operationCompleted(true, QStringLiteral("Core/dependencies installed: %1").arg(outcome.installedVersion));
+        emitUiDataChanged();
+    });
+
+    watcher->setFuture(QtConcurrent::run([destinationDir, requestedCore, executablePath]() -> CoreInstallOutcome {
+        CoreInstallOutcome outcome;
+        if (requestedCore == 2)
+            outcome.success = CoreReleaseManager::installTorExpertBundle(destinationDir, &outcome.installedVersion, &outcome.error);
+        else if (requestedCore == 0 || requestedCore == 1)
+            outcome.success = CoreReleaseManager::installLatest(static_cast<CoreType>(requestedCore), destinationDir, &outcome.installedVersion, &outcome.error);
+        else if (requestedCore == 4)
+            outcome.success = CoreReleaseManager::installLatestSingBoxLx(destinationDir, &outcome.installedVersion, &outcome.error);
+        else
+            outcome.error = QStringLiteral("Unsupported core type.");
+
+        if (!outcome.success) return outcome;
+
+        if (requestedCore == 4) {
+            outcome.runtimeInfo = SingBoxRuntimeInfo::probe(executablePath);
+            outcome.runtimeVerified = outcome.runtimeInfo.valid && outcome.runtimeInfo.singBoxLx;
+            outcome.runtimeError = outcome.runtimeInfo.error;
+            outcome.runtimeVersion = outcome.runtimeInfo.version;
+        }
+
+        if (requestedCore == 2) {
 #ifdef Q_OS_WIN
             const QString transportSuffix = QStringLiteral(".exe");
 #else
             const QString transportSuffix;
 #endif
             const QString transportDirectory = QDir(destinationDir).filePath(QStringLiteral("pluggable_transports"));
-            auto readTransportVersion = [&](const QString& executableName) {
+            const auto readTransportVersion = [&](const QString& executableName) -> QString {
                 const QString executable = QDir(transportDirectory).filePath(executableName + transportSuffix);
-                if (!QFileInfo(executable).isFile()) return QString();
+                if (!QFileInfo(executable).isFile()) return {};
                 QProcess probe;
                 probe.setProgram(executable);
                 probe.setArguments({QStringLiteral("--version")});
@@ -185,27 +240,23 @@ void ApplicationController::installCore(int coreType) {
 #endif
                 probe.setProcessEnvironment(environment);
                 probe.start();
-                if (!probe.waitForStarted(1500)) return QString();
+                if (!probe.waitForStarted(1500)) return {};
                 if (!probe.waitForFinished(2000)) {
                     probe.kill();
                     probe.waitForFinished(500);
-                    return QString();
+                    return {};
                 }
                 QString output = QString::fromUtf8(probe.readAllStandardOutput()).trimmed();
                 if (output.isEmpty()) output = QString::fromUtf8(probe.readAllStandardError()).trimmed();
                 return output.section(QLatin1Char('\n'), 0, 0).trimmed();
             };
-            settings_->setValue(QStringLiteral("cores/torTransportVersions/lyrebird"), readTransportVersion(QStringLiteral("lyrebird")));
-            settings_->setValue(QStringLiteral("cores/torTransportVersions/conjure"), readTransportVersion(QStringLiteral("conjure-client")));
-            settings_->setValue(QStringLiteral("cores/torTransportVersions/dnstt"), readTransportVersion(QStringLiteral("dnstt-client")));
-            settings_->sync();
+            outcome.lyrebirdVersion = readTransportVersion(QStringLiteral("lyrebird"));
+            outcome.conjureVersion = readTransportVersion(QStringLiteral("conjure-client"));
+            outcome.dnsttVersion = readTransportVersion(QStringLiteral("dnstt-client"));
         }
-        settings_->sync();
-        emit operationCompleted(true, QStringLiteral("Core/dependencies installed: %1").arg(installedVersion));
-        emitUiDataChanged();
-    } else {
-        emit operationCompleted(false, QStringLiteral("Core installation failed: ") + error);
-    }
+        return outcome;
+    }));
+    emitUiDataChanged();
 }
 
 QVariantMap ApplicationController::getCoreStatus() const {
