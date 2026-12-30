@@ -16,7 +16,8 @@ inline constexpr int kSubscriptionMaxRedirects = 5;
 // unspecified range, multicast/broadcast, and IPv4-mapped IPv6 equivalents.
 [[nodiscard]] inline bool isBlockedSubscriptionAddress(const QHostAddress& address) {
     if (address.isNull() || address.isLoopback() || address.isLinkLocal() ||
-        address.isMulticast())
+        address.isMulticast() || address == QHostAddress(QHostAddress::AnyIPv4) ||
+        address == QHostAddress(QHostAddress::AnyIPv6))
         return true;
 
     bool isIpv4 = false;
