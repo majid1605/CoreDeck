@@ -94,8 +94,11 @@ jobs:
       - name: Set up Qt 6.8 for MSVC 2022
         uses: jurplel/install-qt-action@v4
         with:
-          version: 6.8.*
+          host: windows
+          target: desktop
+          version: '6.8.3'
           arch: win64_msvc2022_64
+          modules: qtdeclarative qttools
           cache: true
 
       - name: Install OpenSSL
