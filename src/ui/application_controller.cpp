@@ -26,6 +26,7 @@
 #include "core/tor_config_builder.h"
 #include "infrastructure/database_connection.h"
 #include "infrastructure/database_backup_service.h"
+#include "infrastructure/credential_key.h"
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/profile_repository.h"
 #include "infrastructure/storage_paths.h"
@@ -40,6 +41,7 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <openssl/crypto.h>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
@@ -3587,6 +3589,28 @@ bool ApplicationController::performRestore(const QString& filePath, QString* err
     if (!DatabaseBackupService::verifySnapshot(sourceInfo.absoluteFilePath(), &validationError)) {
         if (error) *error = QStringLiteral("Backup validation failed: %1").arg(validationError);
         return false;
+    }
+
+    // Verify a real encrypted row in the selected backup before making a safety
+    // snapshot or touching the live database. This path is intentionally read-only:
+    // ensureCredentialKey() must never be used during restore.
+    bool backupHasEncryptedCredentials = false;
+    if (!DatabaseBackupService::hasEncryptedCredentialRows(sourceInfo.absoluteFilePath(),
+                                                            &backupHasEncryptedCredentials, error))
+        return false;
+    if (backupHasEncryptedCredentials) {
+        QString keyError;
+        QByteArray key = loadCredentialKey(&keyError);
+        if (key.size() != 32) {
+            OPENSSL_cleanse(key.data(), static_cast<size_t>(key.size()));
+            if (error) *error = QStringLiteral("This backup contains encrypted server credentials, but the OS credential key is unavailable. Restore on the machine (or user account) the backup was taken from. Cause: %1").arg(keyError);
+            return false;
+        }
+        const bool keyMatches = DatabaseBackupService::verifyCredentialKeyForRestore(
+            sourceInfo.absoluteFilePath(), key, error);
+        OPENSSL_cleanse(key.data(), static_cast<size_t>(key.size()));
+        if (!keyMatches)
+            return false;
     }
 
     const QString dbPath = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("coredeck.db"));
