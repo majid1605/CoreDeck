@@ -90,6 +90,7 @@ QVariantList ApplicationController::prepareInstancesModel() const {
         profileNames.insert(profile.id, profile.name);
     // One joined query replaces a per-Profile server/test-summary query.
     const auto allServers = profileRepository_->allServers();
+    reportProfileReadError();
     for (const Server& server : allServers)
         serversById.insert(server.id, prepareServerMap(server));
 
@@ -315,6 +316,9 @@ QVariantMap ApplicationController::getInstanceDetails(const QUuid& instanceId) c
     QVariantMap selectedServer;
     if (!instance.serverId.isNull()) {
         const auto servers = profileRepository_->servers(instance.profileId);
+        reportProfileReadError();
+        if (!profileRepository_->lastError().isEmpty())
+            return {};
         const auto server = std::find_if(servers.cbegin(), servers.cend(),
             [&](const Server& item) { return item.id == instance.serverId; });
         if (server != servers.cend())
