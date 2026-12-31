@@ -975,13 +975,13 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
     QHash<QUuid, QPair<bool,int>> pinnedState;
     
     QSqlQuery existing(database_);
-    existing.prepare(QStringLiteral("SELECT id,protocol,address,port,settings_json,is_pinned,pinned_order FROM servers WHERE subscription_id=:id"));
+    existing.prepare(QStringLiteral("SELECT id,protocol,address,port,settings_json,is_pinned,pinned_order,name FROM servers WHERE subscription_id=:id"));
     existing.bindValue(QStringLiteral(":id"),subscriptionId.toString(QUuid::WithoutBraces));
     if(!existing.exec()){lastError_=existing.lastError().text();return false;}
     while(existing.next()){
         const QUuid id=QUuid(existing.value(0).toString());
         bool settingsOk = false;
-        const QString existingSettings = openSettings(existing.value(4).toString(), id.toString(QUuid::WithoutBraces), &settingsOk);
+        const QString existingSettings = openSettings(existing.value(4).toString(), existing.value(7).toString(), &settingsOk);
         if (!settingsOk) { existing.finish(); return false; }
         const QString key=existing.value(1).toString().toLower()+QLatin1Char('|')
             +existing.value(2).toString().toLower()+QLatin1Char('|')
