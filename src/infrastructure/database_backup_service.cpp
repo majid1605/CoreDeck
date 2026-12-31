@@ -1,4 +1,5 @@
 #include "infrastructure/database_backup_service.h"
+#include "infrastructure/secret_box.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -64,6 +65,93 @@ bool DatabaseBackupService::createSnapshot(const QSqlDatabase& database,
     }
     if (error)
         error->clear();
+    return true;
+}
+
+bool DatabaseBackupService::hasEncryptedCredentialRows(const QString& path, bool* contains, QString* error)
+{
+    if (contains) *contains = false;
+    const QString connectionName = QStringLiteral("coredeck-backup-credential-scan-")
+        + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    bool ok = false;
+    QString failure;
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+        database.setDatabaseName(QFileInfo(path).absoluteFilePath());
+        database.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+        if (!database.open()) {
+            failure = QStringLiteral("Cannot open backup database for credential inspection: %1").arg(database.lastError().text());
+        } else {
+            QSqlQuery query(database);
+            query.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE settings_json LIKE :prefix LIMIT 1"));
+            query.bindValue(QStringLiteral(":prefix"), QStringLiteral("enc:v1:%"));
+            if (!query.exec()) {
+                failure = QStringLiteral("Cannot inspect encrypted credentials in backup: %1").arg(query.lastError().text());
+            } else {
+                if (contains) *contains = query.next();
+                ok = true;
+            }
+            query.finish();
+            database.close();
+        }
+        database = QSqlDatabase();
+    }
+    QSqlDatabase::removeDatabase(connectionName);
+    if (!ok) {
+        setError(error, failure);
+        return false;
+    }
+    if (error) error->clear();
+    return true;
+}
+
+bool DatabaseBackupService::verifyCredentialKeyForRestore(const QString& path,
+                                                           const QByteArray& key,
+                                                           QString* error)
+{
+    if (key.size() != 32) {
+        setError(error, QStringLiteral("A valid 32-byte OS credential key is required to verify this backup."));
+        return false;
+    }
+    const QString connectionName = QStringLiteral("coredeck-backup-credential-verify-")
+        + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    bool verified = false;
+    QString failure;
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+        database.setDatabaseName(QFileInfo(path).absoluteFilePath());
+        database.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+        if (!database.open()) {
+            failure = QStringLiteral("Cannot open backup database for credential verification: %1").arg(database.lastError().text());
+        } else {
+            QSqlQuery query(database);
+            query.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE settings_json LIKE :prefix LIMIT 1"));
+            query.bindValue(QStringLiteral(":prefix"), QStringLiteral("enc:v1:%"));
+            if (!query.exec()) {
+                failure = QStringLiteral("Cannot read encrypted credentials from backup: %1").arg(query.lastError().text());
+            } else if (!query.next()) {
+                verified = true;
+            } else {
+                SecretBox box(key);
+                QString openError;
+                const QString opened = box.open(query.value(0).toString(), &openError);
+                verified = openError.isEmpty() && !opened.isNull();
+                if (!verified) {
+                    failure = QStringLiteral("This backup contains encrypted server credentials, and this machine's encryption key does not match them. Restoring would leave every server unreadable. Restore on the machine (or user account) the backup was taken from, or export the servers in clear text first.");
+                }
+            }
+            query.finish();
+            database.close();
+        }
+        database = QSqlDatabase();
+    }
+    QSqlDatabase::removeDatabase(connectionName);
+    if (!verified) {
+        setError(error, failure.isEmpty()
+            ? QStringLiteral("The backup credential key could not be verified.") : failure);
+        return false;
+    }
+    if (error) error->clear();
     return true;
 }
 
@@ -222,6 +310,7 @@ bool DatabaseBackupService::createCompanionFiles(const QString& databaseBackupPa
     manifest.insert(QStringLiteral("version"), 1);
     manifest.insert(QStringLiteral("createdAt"), QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
     manifest.insert(QStringLiteral("files"), files);
+    manifest.insert(QStringLiteral("credentialEncryption"), QStringLiteral("os-keyring"));
     QSaveFile manifestFile(QDir(companionPath).filePath(QStringLiteral("manifest.json")));
     const QByteArray manifestBytes = QJsonDocument(manifest).toJson(QJsonDocument::Indented);
     if (!manifestFile.open(QIODevice::WriteOnly)
