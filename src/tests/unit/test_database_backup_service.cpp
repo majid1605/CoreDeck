@@ -1,5 +1,6 @@
 #include "infrastructure/database_backup_service.h"
 #include "infrastructure/database_connection.h"
+#include "infrastructure/secret_box.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -7,6 +8,8 @@
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 using namespace coredeck;
 
@@ -108,6 +111,11 @@ private slots:
         QString error;
         QVERIFY2(DatabaseBackupService::createCompanionFiles(backupPath, dataDirectory, settingsPath, &error),
                  qPrintable(error));
+        QFile manifestFile(backupPath + QStringLiteral(".files/manifest.json"));
+        QVERIFY(manifestFile.open(QIODevice::ReadOnly));
+        const QJsonDocument manifest = QJsonDocument::fromJson(manifestFile.readAll());
+        QCOMPARE(manifest.object().value(QStringLiteral("credentialEncryption")).toString(),
+                 QStringLiteral("os-keyring"));
         QVERIFY(!QFileInfo::exists(backupPath + QStringLiteral(".files/secrets")));
         QVERIFY(!QFileInfo::exists(backupPath + QStringLiteral(".files/tor/control_auth_cookie")));
 #ifndef Q_OS_WIN
@@ -173,6 +181,72 @@ private slots:
                      directory.filePath(QStringLiteral("legacy.sqlite")),
                      directory.path(), directory.filePath(QStringLiteral("settings.ini")), &error),
                  qPrintable(error));
+    }
+
+    void restoreCredentialCheckAcceptsMatchingKeyAndRejectsWrongKey()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString backupPath = directory.filePath(QStringLiteral("encrypted-backup.sqlite"));
+        const QString connectionName = QStringLiteral("backup-credential-test");
+        QByteArray key(32, '\0');
+        for (int i = 0; i < key.size(); ++i)
+            key[i] = static_cast<char>(0x41 + i);
+        const SecretBox box(key);
+        QString sealError;
+        const QString sealed = box.seal(QStringLiteral(R"({"password":"backup-secret"})"), &sealError);
+        QVERIFY2(!sealed.isEmpty(), qPrintable(sealError));
+        {
+            QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+            database.setDatabaseName(backupPath);
+            QVERIFY(database.open());
+            QSqlQuery create(database);
+            QVERIFY(create.exec(QStringLiteral("CREATE TABLE servers(settings_json TEXT NOT NULL)")));
+            QSqlQuery insert(database);
+            insert.prepare(QStringLiteral("INSERT INTO servers(settings_json) VALUES(:settings)"));
+            insert.bindValue(QStringLiteral(":settings"), sealed);
+            QVERIFY(insert.exec());
+            database.close();
+        }
+        QSqlDatabase::removeDatabase(connectionName);
+
+        bool containsEncrypted = false;
+        QString error;
+        QVERIFY2(DatabaseBackupService::hasEncryptedCredentialRows(backupPath, &containsEncrypted, &error),
+                 qPrintable(error));
+        QVERIFY(containsEncrypted);
+        QVERIFY2(DatabaseBackupService::verifyCredentialKeyForRestore(backupPath, key, &error),
+                 qPrintable(error));
+
+        QByteArray wrongKey = key;
+        wrongKey[0] = static_cast<char>(wrongKey[0] ^ 0x01);
+        QVERIFY(!DatabaseBackupService::verifyCredentialKeyForRestore(backupPath, wrongKey, &error));
+        QVERIFY(error.contains(QStringLiteral("does not match")));
+        QVERIFY(error.contains(QStringLiteral("Restore on the machine")));
+    }
+
+    void unencryptedBackupDoesNotRequireCredentialKey()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString backupPath = directory.filePath(QStringLiteral("legacy-backup.sqlite"));
+        const QString connectionName = QStringLiteral("backup-legacy-test");
+        {
+            QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+            database.setDatabaseName(backupPath);
+            QVERIFY(database.open());
+            QSqlQuery create(database);
+            QVERIFY(create.exec(QStringLiteral("CREATE TABLE servers(settings_json TEXT NOT NULL)")));
+            QSqlQuery insert(database);
+            QVERIFY(insert.exec(QStringLiteral("INSERT INTO servers(settings_json) VALUES('{}')")));
+            database.close();
+        }
+        QSqlDatabase::removeDatabase(connectionName);
+        bool containsEncrypted = true;
+        QString error;
+        QVERIFY2(DatabaseBackupService::hasEncryptedCredentialRows(backupPath, &containsEncrypted, &error),
+                 qPrintable(error));
+        QVERIFY(!containsEncrypted);
     }
 
     void rejectsCorruptSnapshot()
