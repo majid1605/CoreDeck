@@ -51,6 +51,8 @@ bool SecretBox::looksEncrypted(const QString& stored)
 
 QString SecretBox::seal(const QString& plaintext, QString* error) const
 {
+    if (plaintext.isEmpty())
+        return QStringLiteral("{}");
     if (!valid())
         return fail(error, QStringLiteral("Credential encryption key must contain exactly 32 bytes."));
 
