@@ -598,7 +598,10 @@ bool ProfileRepository::duplicateProfile(const QUuid& sourceId,const QString& ne
         insertServer.bindValue(QStringLiteral(":protocol"),duplicated.protocol);
         insertServer.bindValue(QStringLiteral(":address"),duplicated.address);
         insertServer.bindValue(QStringLiteral(":port"),duplicated.port);
-        insertServer.bindValue(QStringLiteral(":settings"),duplicated.settingsJson);
+        bool settingsOk = false;
+        const QString storedSettings = sealSettings(duplicated.settingsJson, duplicated.name, &settingsOk);
+        if (!settingsOk) return false;
+        insertServer.bindValue(QStringLiteral(":settings"),storedSettings);
         insertServer.bindValue(QStringLiteral(":enabled"),duplicated.enabled?1:0);
         insertServer.bindValue(QStringLiteral(":sort"),duplicated.sortOrder);
         insertServer.bindValue(QStringLiteral(":pinned"),duplicated.pinned?1:0);
@@ -726,7 +729,11 @@ bool ProfileRepository::saveServer(const Server& x){
     QSqlQuery q(database_);q.prepare(QStringLiteral("INSERT INTO servers(id,profile_id,subscription_id,name,protocol,address,port,settings_json,enabled,sort_order,is_pinned,pinned_order) VALUES(:id,:profile,:subscription,:name,:protocol,:address,:port,:settings,:enabled,:order,:pinned,:pinned_order) ON CONFLICT(id) DO UPDATE SET profile_id=excluded.profile_id,subscription_id=excluded.subscription_id,name=excluded.name,protocol=excluded.protocol,address=excluded.address,port=excluded.port,settings_json=excluded.settings_json,enabled=excluded.enabled,sort_order=excluded.sort_order,is_pinned=excluded.is_pinned,pinned_order=excluded.pinned_order,updated_at=CURRENT_TIMESTAMP"));
     q.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));
     q.bindValue(QStringLiteral(":subscription"),x.subscriptionId.isNull()?QVariant():QVariant(x.subscriptionId.toString(QUuid::WithoutBraces)));
-    q.bindValue(QStringLiteral(":name"),x.name.trimmed());q.bindValue(QStringLiteral(":protocol"),x.protocol.trimmed().toLower());q.bindValue(QStringLiteral(":address"),x.address.trimmed());q.bindValue(QStringLiteral(":port"),x.port);q.bindValue(QStringLiteral(":settings"),x.settingsJson.isEmpty()?QStringLiteral("{}"):x.settingsJson);q.bindValue(QStringLiteral(":enabled"),x.enabled?1:0);q.bindValue(QStringLiteral(":order"),x.sortOrder);q.bindValue(QStringLiteral(":pinned"),x.pinned?1:0);q.bindValue(QStringLiteral(":pinned_order"),x.pinnedOrder);
+    q.bindValue(QStringLiteral(":name"),x.name.trimmed());q.bindValue(QStringLiteral(":protocol"),x.protocol.trimmed().toLower());q.bindValue(QStringLiteral(":address"),x.address.trimmed());q.bindValue(QStringLiteral(":port"),x.port);
+    bool settingsOk = false;
+    const QString storedSettings = sealSettings(x.settingsJson, x.name, &settingsOk);
+    if (!settingsOk) return false;
+    q.bindValue(QStringLiteral(":settings"),storedSettings);q.bindValue(QStringLiteral(":enabled"),x.enabled?1:0);q.bindValue(QStringLiteral(":order"),x.sortOrder);q.bindValue(QStringLiteral(":pinned"),x.pinned?1:0);q.bindValue(QStringLiteral(":pinned_order"),x.pinnedOrder);
     if(!q.exec()){lastError_=q.lastError().text();return false;}return true;
 }
 bool ProfileRepository::saveServersAtomically(const QList<Server>& servers) {
