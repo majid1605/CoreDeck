@@ -18,6 +18,9 @@ namespace coredeck {
 class SecretBox final {
 public:
     explicit SecretBox(const QByteArray& key);
+    ~SecretBox();
+    SecretBox(const SecretBox&) = delete;
+    SecretBox& operator=(const SecretBox&) = delete;
 
     [[nodiscard]] QString seal(const QString& plaintext, QString* error = nullptr) const;
     [[nodiscard]] QString open(const QString& stored, QString* error = nullptr) const;

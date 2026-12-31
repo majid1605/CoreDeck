@@ -34,6 +34,8 @@ target_sources(coredeck_domain PRIVATE
     infrastructure/database_connection.h
     infrastructure/database_backup_service.cpp
     infrastructure/database_backup_service.h
+    infrastructure/credential_key.cpp
+    infrastructure/credential_key.h
     infrastructure/instance_repository.cpp
     infrastructure/instance_repository.h
     infrastructure/tor_service_repository.cpp

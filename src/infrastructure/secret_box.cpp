@@ -38,6 +38,12 @@ bool decodeBase64Strict(const QByteArray& encoded, QByteArray* decoded)
 
 SecretBox::SecretBox(const QByteArray& key) : key_(key) {}
 
+SecretBox::~SecretBox()
+{
+    if (!key_.isEmpty())
+        OPENSSL_cleanse(key_.data(), static_cast<size_t>(key_.size()));
+}
+
 bool SecretBox::looksEncrypted(const QString& stored)
 {
     return stored.startsWith(QLatin1String(Prefix));
