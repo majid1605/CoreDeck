@@ -7,6 +7,7 @@
 #include <QFileDevice>
 #include <QFileInfo>
 #include <QProcess>
+#include <QLockFile>
 #include <QStandardPaths>
 
 #include <openssl/crypto.h>
@@ -243,6 +244,20 @@ QByteArray loadCredentialKey(QString* error)
 
 QByteArray ensureCredentialKey(QString* error)
 {
+    // Serialize first-key creation across concurrent CoreDeck processes. This is
+    // only a coordination lock; the key itself remains exclusively in the OS store.
+    const QString lockDirectory = QDir(StoragePaths::dataDirectory()).filePath(QStringLiteral("secrets"));
+    if (!QDir().mkpath(lockDirectory)) {
+        setError(error, QStringLiteral("Cannot create the private credential-key coordination directory."));
+        return {};
+    }
+    QLockFile lock(QDir(lockDirectory).filePath(QStringLiteral("credentials.lock")));
+    lock.setStaleLockTime(30000);
+    if (!lock.tryLock(5000)) {
+        setError(error, QStringLiteral("Another CoreDeck process is initializing the credential key; retry the operation."));
+        return {};
+    }
+
     bool missing = false;
     QString loadError;
     QByteArray key = loadPlatformKey(&missing, &loadError);
