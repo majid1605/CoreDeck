@@ -125,7 +125,7 @@ qt_add_executable(test_application_controller_import
     ../core/core_release_manager.cpp
 )
 target_link_libraries(test_application_controller_import PRIVATE
-    coredeck_domain Qt6::Test Qt6::Quick Qt6::Qml Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Gui
+    coredeck_domain Qt6::Test Qt6::Quick Qt6::Qml Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Gui Qt6::Concurrent
 )
 add_test(NAME application_controller_import COMMAND test_application_controller_import)
 

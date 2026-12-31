@@ -333,8 +333,8 @@ bool WarpManager::buildAccount(const QJsonObject& response, const QString& token
     const QString id = jsonString(response, QStringLiteral("id"));
     const QJsonObject config = response.value(QStringLiteral("config")).toObject();
     const QJsonArray peers = config.value(QStringLiteral("peers")).toArray();
-    const QJsonObject interface = config.value(QStringLiteral("interface")).toObject();
-    const QJsonObject addresses = interface.value(QStringLiteral("addresses")).toObject();
+    const QJsonObject interfaceObject = config.value(QStringLiteral("interface")).toObject();
+    const QJsonObject addresses = interfaceObject.value(QStringLiteral("addresses")).toObject();
     if (id.isEmpty() || token.isEmpty() || peers.isEmpty()) {
         if (error) *error = QStringLiteral("Cloudflare's MASQUE enrollment response is missing its device ID, token, or peer.");
         return false;
