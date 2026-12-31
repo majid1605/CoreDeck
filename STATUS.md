@@ -1,9 +1,9 @@
-# وضعیت CoreDeck — 2026-12-30
+# وضعیت CoreDeck — 2026-12-31
 
 ## مخزن و مرجع وضعیت
 - Repository: https://github.com/majid1605/CoreDeck
 - Branch فعال: `master`؛ هیچ Branch دیگری ساخته نشود.
-- آخرین Commit کد پیش از این دور: `c8dcef48ee5ecdb4a3809cb5a01b79ebbd6163a5`؛ مستندات این دور پس از آن به‌روزرسانی می‌شوند.
+- آخرین Commit در master پیش از اصلاح مستندات این دور: `46d2193eb2f0760e8616962a77369d71d1526a62`.
 - Backlog و معیارهای پذیرش: [docs/PROJECT_AUDIT_AND_PRIORITY.md](docs/PROJECT_AUDIT_AND_PRIORITY.md).
 - جزئیات شبکه و وضعیت P1: [docs/networking/TASKS.md](docs/networking/TASKS.md).
 
@@ -56,7 +56,7 @@
 - مشخصات: [docs/networking/DNS_POLICY.md](docs/networking/DNS_POLICY.md).
 
 ## تأیید و محدودیت اجرا
-- تست‌ها اکنون در CI روی Linux و Windows اجرا می‌شوند. وضعیت سبز نهایی روی صفحهٔ Actions مخزن قابل مشاهده است؛ هر شکست بیلد ویندوز همان‌جا ثبت می‌شود.
+- Workflowهای CI برای Linux و Windows پیکربندی شده‌اند؛ وضعیت اجرای هر Commit باید در GitHub Actions بررسی شود. تا وقتی اجرای مربوط به HEAD با نتیجهٔ موفق ثبت نشده، Build و تست آن Commit تأییدشده محسوب نمی‌شوند.
 - اجرای واقعی WARP/MASQUE، XHTTP، REALITY، AWG، Tor Bridge و Chain روی شبکه هدف تأیید نشده است.
 - Global TUN، Kill Switch و DNS leak protection هنوز در P2 باقی هستند.
 - هیچ Binary، Core یا Build Artifact وارد Git نشده است.
