@@ -302,6 +302,68 @@ private slots:
         QVERIFY(!byAddress.value(second.address).pinned);
     }
 
+    void subscriptionRefreshPreservesDuplicateIdentityRows()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("duplicate-subscription-identities.sqlite")));
+        installRepositoryTestKey(repository);
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+
+        Profile profile;
+        profile.name = QStringLiteral("Duplicate subscription identities");
+        QVERIFY(repository.saveProfile(profile));
+        Subscription subscription;
+        subscription.profileId = profile.id;
+        subscription.name = QStringLiteral("Duplicate feed");
+        subscription.url = QStringLiteral("https://feed.example.net/duplicates");
+        QVERIFY(repository.saveSubscription(subscription));
+
+        Server first;
+        first.profileId = profile.id;
+        first.subscriptionId = subscription.id;
+        first.name = QStringLiteral("Duplicate A");
+        first.protocol = QStringLiteral("vless");
+        first.address = QStringLiteral("same.example.net");
+        first.port = 443;
+        first.settingsJson = QStringLiteral(R"({"id":"same-secret"})");
+        first.pinned = true;
+        first.pinnedOrder = 4;
+        QVERIFY2(repository.saveServer(first), qPrintable(repository.lastError()));
+
+        Server second = first;
+        second.id = QUuid::createUuid();
+        second.name = QStringLiteral("Duplicate B");
+        second.pinned = false;
+        second.pinnedOrder = 0;
+        QVERIFY2(repository.saveServer(second), qPrintable(repository.lastError()));
+
+        Server incomingFirst = first;
+        incomingFirst.id = QUuid::createUuid();
+        incomingFirst.name = QStringLiteral("Refreshed duplicate A");
+        Server incomingSecond = second;
+        incomingSecond.id = QUuid::createUuid();
+        incomingSecond.name = QStringLiteral("Refreshed duplicate B");
+
+        QVERIFY2(repository.replaceSubscriptionServers(
+                     subscription.id, profile.id, {incomingFirst, incomingSecond}),
+                 qPrintable(repository.lastError()));
+
+        const auto refreshed = repository.servers(profile.id);
+        QCOMPARE(refreshed.size(), 2);
+        QSet<QUuid> refreshedIds;
+        QSet<QUuid> pinnedIds;
+        for (const Server& server : refreshed) {
+            refreshedIds.insert(server.id);
+            if (server.pinned) {
+                pinnedIds.insert(server.id);
+                QCOMPARE(server.pinnedOrder, 4);
+            }
+        }
+        QCOMPARE(refreshedIds, QSet<QUuid>({first.id, second.id}));
+        QCOMPARE(pinnedIds, QSet<QUuid>({first.id}));
+    }
+
     void normalRepositoryConstructionDoesNotLoadCredentialKey()
     {
         QTemporaryDir directory;
