@@ -59,9 +59,10 @@ QByteArray loadPlatformKey(bool* missing, QString* error)
         return {};
     }
     auto decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
+    const bool validEncoding = decoded.decodingStatus == QByteArray::Base64DecodingStatus::Ok &&
+        decoded.decoded.size() == 32 && decoded.decoded.toBase64() == encoded;
     OPENSSL_cleanse(encoded.data(), static_cast<size_t>(encoded.size()));
-    if (decoded.decodingStatus != QByteArray::Base64DecodingStatus::Ok ||
-        decoded.decoded.size() != 32 || decoded.decoded.toBase64() != encoded) {
+    if (!validEncoding) {
         OPENSSL_cleanse(decoded.decoded.data(), static_cast<size_t>(decoded.decoded.size()));
         setError(error, QStringLiteral("The Linux Secret Service returned an invalid CoreDeck credential key."));
         return {};
