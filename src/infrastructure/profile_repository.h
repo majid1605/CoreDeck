@@ -5,8 +5,12 @@
 #include <QHash>
 #include <QVariantMap>
 #include <QSqlDatabase>
+#include <QByteArray>
+#include <functional>
+#include <memory>
 #include <QString>
 namespace coredeck {
+class SecretBox;
 class ProfileRepository final {
 public:
     explicit ProfileRepository(const QString& databasePath);
@@ -16,6 +20,8 @@ public:
     ProfileRepository& operator=(const ProfileRepository&) = delete;
     [[nodiscard]] bool isOpen() const noexcept;
     [[nodiscard]] QString lastError() const;
+    // Test-only injection; production application code must never set this provider.
+    void setCredentialKeyProviderForTesting(std::function<QByteArray(QString*)> provider);
     [[nodiscard]] int schemaVersion() const;
     [[nodiscard]] QList<Profile> profiles() const;
     [[nodiscard]] QList<Server> servers(const QUuid& profileId) const;
@@ -47,9 +53,16 @@ public:
     bool importProfile(const QJsonDocument& archive,Profile* importedProfile = nullptr);
 private:
     bool initializeSchema();
+    [[nodiscard]] const SecretBox* credentialBox(QString* error, bool createIfMissing) const;
+    [[nodiscard]] QString openSettings(const QString& stored, const QString& serverName, bool* ok) const;
+    [[nodiscard]] QString sealSettings(const QString& plaintext, const QString& serverName, bool* ok) const;
     QString connectionName_;
     QSqlDatabase database_;
     bool ownsConnection_{true};
     mutable QString lastError_;
+    std::function<QByteArray(QString*)> credentialKeyProviderForTesting_;
+    mutable std::unique_ptr<SecretBox> credentialBox_;
+    mutable QString credentialBoxError_;
+    mutable bool credentialBoxResolved_{false};
 };
 } // namespace coredeck
