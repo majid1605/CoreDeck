@@ -29,6 +29,7 @@ QVariantList ApplicationController::prepareServersModel() const {
     QUuid profileUuid(activeProfileId_);
     auto servers = profileRepository_->servers(profileUuid);
     reportProfileReadError();
+    if (!profileRepository_->lastError().isEmpty()) return result;
     for (const auto& server : servers) {
         result.append(prepareServerMap(server));
     }
@@ -91,6 +92,7 @@ QVariantList ApplicationController::prepareInstancesModel() const {
     // One joined query replaces a per-Profile server/test-summary query.
     const auto allServers = profileRepository_->allServers();
     reportProfileReadError();
+    if (!profileRepository_->lastError().isEmpty()) return result;
     for (const Server& server : allServers)
         serversById.insert(server.id, prepareServerMap(server));
 
@@ -345,6 +347,7 @@ QVariantList ApplicationController::getProfileServers(const QString& profileId) 
     auto servers = profileRepository_->servers(profileUuid);
     reportProfileReadError();
     QVariantList result;
+    if (!profileRepository_->lastError().isEmpty()) return result;
     for (const auto& server : servers) {
         result.append(prepareServerMap(server));
     }
@@ -355,6 +358,7 @@ QVariantMap ApplicationController::getAllProfileServersFromUi() const {
     QHash<QString, QVariantList> grouped;
     const auto servers = profileRepository_->allServers();
     reportProfileReadError();
+    if (!profileRepository_->lastError().isEmpty()) return {};
     for (const Server& server : servers) {
         const QString profileId = server.profileId.toString(QUuid::WithoutBraces);
         grouped[profileId].append(prepareServerMap(server));
