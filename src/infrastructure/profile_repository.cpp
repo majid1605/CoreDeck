@@ -269,6 +269,7 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
         server.port = static_cast<quint16>(query.value(6).toUInt());
         bool settingsOk = false;
         server.settingsJson = openSettings(query.value(7).toString(), server.name, &settingsOk);
+        server.credentialsReadable = settingsOk;
         if (!settingsOk) decryptionErrors.append(lastError_);
         server.enabled = query.value(8).toBool();
         server.sortOrder = query.value(9).toInt();
@@ -404,6 +405,7 @@ QList<Server> ProfileRepository::allServers() const {
         server.port=static_cast<quint16>(query.value(6).toUInt());
         bool settingsOk = false;
         server.settingsJson=openSettings(query.value(7).toString(), server.name, &settingsOk);
+        server.credentialsReadable = settingsOk;
         if (!settingsOk) decryptionErrors.append(lastError_);
         server.enabled=query.value(8).toBool(); server.sortOrder=query.value(9).toInt();
         server.pinned=query.value(10).toBool(); server.pinnedOrder=query.value(11).toInt();
@@ -670,6 +672,11 @@ bool ProfileRepository::saveProfileAndSubscriptionAtomically(const Profile& prof
 }
 
 bool ProfileRepository::saveServer(const Server& x){
+    if (!x.credentialsReadable) {
+        lastError_ = QStringLiteral("Refusing to overwrite server '%1' because its stored credentials could not be decrypted. Restore the correct OS credential key first.")
+            .arg(x.name);
+        return false;
+    }
     if(!database_.isOpen()||x.id.isNull()||x.profileId.isNull()||x.name.trimmed().isEmpty()||x.protocol.trimmed().isEmpty()||x.address.trimmed().isEmpty()||x.port==0){lastError_=QStringLiteral("Server requires a Profile, name, protocol, address, and valid port.");return false;}
     if (!x.subscriptionId.isNull()) {
         QSqlQuery subscriptionQuery(database_);

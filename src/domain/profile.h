@@ -30,6 +30,9 @@ struct Server {
     QString tcpTestedAtUtc;
     QString realTestedAtUtc;
     QString speedTestedAtUtc;
+    // False only when an encrypted settings_json value could not be opened.
+    // Prevents read-modify-write UI actions from replacing unreadable credentials.
+    bool credentialsReadable{true};
 };
 struct ServerTestHistory {
     qint64 id{0};

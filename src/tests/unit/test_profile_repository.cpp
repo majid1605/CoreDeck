@@ -211,7 +211,12 @@ private slots:
         const auto loaded = repository.servers(profile.id);
         QCOMPARE(loaded.size(), 1);
         QVERIFY(loaded.first().settingsJson.isEmpty());
+        QVERIFY(!loaded.first().credentialsReadable);
         QVERIFY(repository.lastError().contains(QStringLiteral("Broken credential server")));
+        Server attemptedOverwrite = loaded.first();
+        attemptedOverwrite.name = QStringLiteral("Do not erase credentials");
+        QVERIFY(!repository.saveServer(attemptedOverwrite));
+        QVERIFY(repository.lastError().contains(QStringLiteral("could not be decrypted")));
 
         const auto allLoaded = repository.allServers();
         QCOMPARE(allLoaded.size(), 1);
