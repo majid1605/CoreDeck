@@ -829,8 +829,12 @@ void ApplicationController::stopAllInstances() {
     QStringList dependencyWarnings;
     for (const Instance& instance : instances) {
         if (instance.serverId.isNull()) continue;
-        const auto resolved = collectServerInstanceDependencies(
-            profileRepository_->servers(instance.profileId), instance);
+        const auto profileServers = profileRepository_->servers(instance.profileId);
+        if (!profileRepository_->lastError().isEmpty()) {
+            dependencyWarnings.append(QStringLiteral("%1: %2").arg(instance.name, profileRepository_->lastError()));
+            continue;
+        }
+        const auto resolved = collectServerInstanceDependencies(profileServers, instance);
         if (!resolved.error.isEmpty()) dependencyWarnings.append(
             QStringLiteral("%1: %2").arg(instance.name, resolved.error));
         else dependencies.insert(instance.id, resolved.instanceIds);
@@ -898,6 +902,10 @@ void ApplicationController::importXrayConfig(const QString& profileId, const QSt
 
     const QUuid profileUuid(profileId);
     const auto existingServers = profileRepository_->servers(profileUuid);
+    if (!profileRepository_->lastError().isEmpty()) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
     Profile importedProfile;
     bool profileFound = false;
     for (const auto& profile : profileRepository_->profiles()) {
@@ -1191,6 +1199,10 @@ void ApplicationController::importXrayConfigFromFile(const QString& profileId, c
 void ApplicationController::pinServer(const QString& profileId, const QString& serverId, bool pinned) {
     QUuid profileUuid(profileId);
     auto servers = profileRepository_->servers(profileUuid);
+    if (!profileRepository_->lastError().isEmpty()) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
     Server server;
     for (const auto& s : servers) {
         if (s.id.toString(QUuid::WithoutBraces) == serverId) {
@@ -1275,6 +1287,11 @@ void ApplicationController::runServerProbe(const QString& profileId, const QStri
     }
     const QUuid profileUuid(profileId);
     const auto servers = profileRepository_->servers(profileUuid);
+    if (!profileRepository_->lastError().isEmpty()) {
+        if (!quiet) emit operationCompleted(false, profileRepository_->lastError());
+        if (completion) completion();
+        return;
+    }
     const auto found = std::find_if(servers.cbegin(), servers.cend(),
         [&](const Server& item) { return item.id.toString(QUuid::WithoutBraces) == serverId; });
     if (found == servers.cend()) {
@@ -1545,7 +1562,12 @@ void ApplicationController::testAllServerLatencies(const QString& profileId) {
     if (latencyBatchActive_) return;
     latencyQueue_.clear();
     latencyTargets_.clear();
-    for (const auto& server : profileRepository_->servers(QUuid(profileId))) {
+    const auto servers = profileRepository_->servers(QUuid(profileId));
+    if (!profileRepository_->lastError().isEmpty()) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
+    for (const auto& server : servers) {
         if (!server.enabled || server.protocol == QStringLiteral("chain") || server.protocol == QStringLiteral("hysteria2")
             || server.protocol == QStringLiteral("tuic") || server.protocol == QStringLiteral("wireguard")) continue;
         latencyTargets_.insert(server.id, server);
@@ -1561,6 +1583,10 @@ void ApplicationController::testAllServerLatencies(const QString& profileId) {
 void ApplicationController::testAllServerTunnels(const QString& profileId) {
     tunnelTestQueue_.clear();
     const auto servers = profileRepository_->servers(QUuid(profileId));
+    if (!profileRepository_->lastError().isEmpty()) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
     for (const auto& server : servers) {
         if (server.enabled && server.protocol.compare(QStringLiteral("chain"), Qt::CaseInsensitive) != 0)
             tunnelTestQueue_.enqueue(qMakePair(profileId, server.id.toString(QUuid::WithoutBraces)));
@@ -2142,7 +2168,12 @@ bool ApplicationController::migrateLegacyTorInstances() {
     for (const Instance& legacy : legacyTor) {
         if (legacy.id != canonicalId) {
             for (const Profile& profile : profileRepository_->profiles()) {
-                for (Server server : profileRepository_->servers(profile.id)) {
+                const auto profileServers = profileRepository_->servers(profile.id);
+                if (!profileRepository_->lastError().isEmpty()) {
+                    qWarning() << "Cannot migrate legacy Tor references:" << profileRepository_->lastError();
+                    return false;
+                }
+                for (Server server : profileServers) {
                     QJsonParseError parseError;
                     const QJsonDocument document = QJsonDocument::fromJson(server.settingsJson.toUtf8(), &parseError);
                     if (parseError.error != QJsonParseError::NoError || !document.isObject()) continue;
@@ -2195,6 +2226,10 @@ void ApplicationController::applyInstanceProfile(const QUuid& instanceId, const 
     if (instance.profileId != requestedProfileId) {
         instance.profileId = requestedProfileId;
         const auto servers = profileRepository_->servers(requestedProfileId);
+        if (!profileRepository_->lastError().isEmpty()) {
+            emit operationCompleted(false, profileRepository_->lastError());
+            return;
+        }
         const bool selectedServerExists = std::any_of(servers.cbegin(), servers.cend(),
             [&](const Server& server) { return server.id == instance.serverId; });
         if (!selectedServerExists)
@@ -2226,7 +2261,12 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
     // missing targets never degrade into a direct connection.
     const QList<Instance> allInstances = allManagedInstances();
     QHash<QUuid, QList<Server>> serversByProfile;
-    for (const Server& server : profileRepository_->allServers())
+    const auto allServers = profileRepository_->allServers();
+    if (!profileRepository_->lastError().isEmpty()) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
+    for (const Server& server : allServers)
         serversByProfile[server.profileId].append(server);
     QHash<QUuid, QList<QUuid>> dependencyMap;
     QHash<QUuid, QString> dependencyErrors;
@@ -2754,8 +2794,12 @@ bool ApplicationController::stopDependentInstances(const QUuid& upstreamInstance
     QHash<QUuid, QString> dependencyErrors;
     for (const Instance& candidate : allInstances) {
         if (candidate.profileId.isNull() || candidate.serverId.isNull()) continue;
-        const auto collected = collectServerInstanceDependencies(
-            profileRepository_->servers(candidate.profileId), candidate);
+        const auto profileServers = profileRepository_->servers(candidate.profileId);
+        if (!profileRepository_->lastError().isEmpty()) {
+            dependencyErrors.insert(candidate.id, profileRepository_->lastError());
+            continue;
+        }
+        const auto collected = collectServerInstanceDependencies(profileServers, candidate);
         if (!collected.error.isEmpty()) {
             dependencyErrors.insert(candidate.id, collected.error);
             continue;
@@ -2838,6 +2882,13 @@ void ApplicationController::processLatencyQueue() {
         const QUuid uuid(serverId);
         if (!latencyTargets_.contains(uuid)) {
             const auto servers = profileRepository_->servers(QUuid(profileId));
+            if (!profileRepository_->lastError().isEmpty()) {
+                emit operationCompleted(false, profileRepository_->lastError());
+                latencyQueue_.clear();
+                latencyBatchActive_ = false;
+                latencyTargets_.clear();
+                return;
+            }
             for (const auto& s : servers) latencyTargets_.insert(s.id, s);
         }
         Server server = latencyTargets_.value(uuid);
@@ -2911,7 +2962,10 @@ void ApplicationController::processLatencyQueue() {
 }
 
 QVariantMap ApplicationController::serverDetailsFromUi(const QString& profileId, const QString& serverId) const {
-    for (const Server& s : profileRepository_->servers(QUuid(profileId))) {
+    const auto servers = profileRepository_->servers(QUuid(profileId));
+    reportProfileReadError();
+    if (!profileRepository_->lastError().isEmpty()) return {};
+    for (const Server& s : servers) {
         if (s.id != QUuid(serverId)) continue;
         return {{"name", s.name}, {"protocol", s.protocol}, {"address", s.address}, {"port", s.port},
                 {"settings", QJsonDocument::fromJson(s.settingsJson.toUtf8()).object().toVariantMap()},
@@ -3401,6 +3455,10 @@ void ApplicationController::setServerPinnedFromUi(const QString& profileId, cons
         return;
     }
     const auto servers = profileRepository_->servers(profileUuid);
+    if (!profileRepository_->lastError().isEmpty()) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
     const auto server = std::find_if(servers.cbegin(), servers.cend(),
         [&](const Server& item) { return item.id == serverUuid; });
     if (server == servers.cend()) {
@@ -3447,7 +3505,12 @@ int ApplicationController::bulkRemove(const QString& profileId, const QList<QUui
         for (const auto& hop : instance.chainServerIds) used.insert(hop);
     }
     QSet<QUuid> selected(ids.cbegin(), ids.cend());
-    for (const auto& s : profileRepository_->servers(QUuid(profileId))) {
+    const auto profileServers = profileRepository_->servers(QUuid(profileId));
+    if (!profileRepository_->lastError().isEmpty()) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return 0;
+    }
+    for (const auto& s : profileServers) {
         if (s.protocol != QStringLiteral("chain") || selected.contains(s.id)) continue;
         const auto hops = QJsonDocument::fromJson(s.settingsJson.toUtf8()).object().value(QStringLiteral("serverIds")).toArray();
         for (const auto& hop : hops) used.insert(QUuid(hop.toString()));
