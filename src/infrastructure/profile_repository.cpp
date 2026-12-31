@@ -291,7 +291,7 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
     }
 
     if (!decryptionErrors.isEmpty()) {
-        lastError_ = decryptionErrors.join(QLatin1Char('\\n'));
+        lastError_ = decryptionErrors.join(QLatin1Char('\n'));
         return result;
     }
     lastError_.clear();
@@ -415,7 +415,7 @@ QList<Server> ProfileRepository::allServers() const {
         result.append(server);
     }
     if (!decryptionErrors.isEmpty()) {
-        lastError_ = decryptionErrors.join(QLatin1Char('\\n'));
+        lastError_ = decryptionErrors.join(QLatin1Char('\n'));
         return result;
     }
     lastError_.clear();
