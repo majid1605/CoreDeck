@@ -12,7 +12,7 @@ namespace {
 void installProfileRepositoryTestKey(ProfileRepository& repository)
 {
     repository.setCredentialKeyProviderForTesting([](QString*) {
-        QByteArray key(32, '\\0');
+        QByteArray key(32, '\0');
         for (int i = 0; i < key.size(); ++i) key[i] = static_cast<char>(0x31 + i);
         return key;
     });
