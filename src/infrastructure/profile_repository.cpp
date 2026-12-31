@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSqlQuery>
+#include <QStringList>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -214,6 +215,8 @@ QList<Profile> ProfileRepository::profiles()const{
 }
 QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
     QList<Server> result;
+    QStringList decryptionErrors;
+    lastError_.clear();
     if (!database_.isOpen() || profileId.isNull()) {
         lastError_ = QStringLiteral("An open database and valid Profile ID are required.");
         return result;
@@ -266,7 +269,7 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
         server.port = static_cast<quint16>(query.value(6).toUInt());
         bool settingsOk = false;
         server.settingsJson = openSettings(query.value(7).toString(), server.name, &settingsOk);
-        if (!settingsOk) return {};
+        if (!settingsOk) decryptionErrors.append(lastError_);
         server.enabled = query.value(8).toBool();
         server.sortOrder = query.value(9).toInt();
         server.pinned = query.value(10).toBool();
@@ -287,6 +290,10 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
         result.append(server);
     }
 
+    if (!decryptionErrors.isEmpty()) {
+        lastError_ = decryptionErrors.join(QLatin1Char('\\n'));
+        return result;
+    }
     lastError_.clear();
     return result;
 }
@@ -361,6 +368,8 @@ QList<ServerTestHistory> ProfileRepository::serverTestHistory(const QUuid& serve
 
 QList<Server> ProfileRepository::allServers() const {
     QList<Server> result;
+    QStringList decryptionErrors;
+    lastError_.clear();
     if (!database_.isOpen()) { lastError_ = QStringLiteral("An open database is required."); return result; }
     QSqlQuery query(database_);
     query.prepare(QStringLiteral(
@@ -395,7 +404,7 @@ QList<Server> ProfileRepository::allServers() const {
         server.port=static_cast<quint16>(query.value(6).toUInt());
         bool settingsOk = false;
         server.settingsJson=openSettings(query.value(7).toString(), server.name, &settingsOk);
-        if (!settingsOk) return {};
+        if (!settingsOk) decryptionErrors.append(lastError_);
         server.enabled=query.value(8).toBool(); server.sortOrder=query.value(9).toInt();
         server.pinned=query.value(10).toBool(); server.pinnedOrder=query.value(11).toInt();
         server.tcpTestResult=query.value(12).toString(); server.tcpLatencyMs=query.value(13).toLongLong();
@@ -404,6 +413,10 @@ QList<Server> ProfileRepository::allServers() const {
         server.lastTestedAtUtc=query.value(18).toString(); server.tcpTestStatus=query.value(19).toString();
         server.realTestStatus=query.value(20).toString(); server.speedTestStatus=query.value(21).toString();
         result.append(server);
+    }
+    if (!decryptionErrors.isEmpty()) {
+        lastError_ = decryptionErrors.join(QLatin1Char('\\n'));
+        return result;
     }
     lastError_.clear();
     return result;
