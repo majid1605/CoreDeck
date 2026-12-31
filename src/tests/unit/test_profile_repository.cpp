@@ -209,7 +209,13 @@ private slots:
         QSqlDatabase::removeDatabase(rawConnectionName);
 
         const auto loaded = repository.servers(profile.id);
-        QVERIFY(loaded.isEmpty());
+        QCOMPARE(loaded.size(), 1);
+        QVERIFY(loaded.first().settingsJson.isEmpty());
+        QVERIFY(repository.lastError().contains(QStringLiteral("Broken credential server")));
+
+        const auto allLoaded = repository.allServers();
+        QCOMPARE(allLoaded.size(), 1);
+        QVERIFY(allLoaded.first().settingsJson.isEmpty());
         QVERIFY(repository.lastError().contains(QStringLiteral("Broken credential server")));
         QVERIFY(repository.lastError().contains(QStringLiteral("Could not decrypt")));
     }
