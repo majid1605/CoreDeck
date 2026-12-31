@@ -153,15 +153,16 @@ private slots:
         server.settingsJson = QStringLiteral(R"({"password":"plaintext-password-42"})");
         QVERIFY2(repository.saveServer(server), qPrintable(repository.lastError()));
 
-        QSqlQuery rawQuery(raw);
-        rawQuery.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE id=:id"));
-        rawQuery.bindValue(QStringLiteral(":id"), server.id.toString(QUuid::WithoutBraces));
-        QVERIFY(rawQuery.exec());
-        QVERIFY(rawQuery.next());
-        const QString stored = rawQuery.value(0).toString();
-        QVERIFY(stored.startsWith(QStringLiteral("enc:v1:")));
-        QVERIFY(!stored.contains(QStringLiteral("plaintext-password-42")));
-        rawQuery.finish();
+        {
+            QSqlQuery rawQuery(raw);
+            rawQuery.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE id=:id"));
+            rawQuery.bindValue(QStringLiteral(":id"), server.id.toString(QUuid::WithoutBraces));
+            QVERIFY(rawQuery.exec());
+            QVERIFY(rawQuery.next());
+            const QString stored = rawQuery.value(0).toString();
+            QVERIFY(stored.startsWith(QStringLiteral("enc:v1:")));
+            QVERIFY(!stored.contains(QStringLiteral("plaintext-password-42")));
+        }
 
         const auto loaded = repository.servers(profile.id);
         QCOMPARE(loaded.size(), 1);
@@ -196,11 +197,13 @@ private slots:
         server.settingsJson = QStringLiteral(R"({"id":"private-id"})");
         QVERIFY(repository.saveServer(server));
 
-        QSqlQuery corrupt(raw);
-        corrupt.prepare(QStringLiteral("UPDATE servers SET settings_json=:value WHERE id=:id"));
-        corrupt.bindValue(QStringLiteral(":value"), QStringLiteral("enc:v1:AAAA:BBBB"));
-        corrupt.bindValue(QStringLiteral(":id"), server.id.toString(QUuid::WithoutBraces));
-        QVERIFY(corrupt.exec());
+        {
+            QSqlQuery corrupt(raw);
+            corrupt.prepare(QStringLiteral("UPDATE servers SET settings_json=:value WHERE id=:id"));
+            corrupt.bindValue(QStringLiteral(":value"), QStringLiteral("enc:v1:AAAA:BBBB"));
+            corrupt.bindValue(QStringLiteral(":id"), server.id.toString(QUuid::WithoutBraces));
+            QVERIFY(corrupt.exec());
+        }
         raw.close();
         raw = QSqlDatabase();
         QSqlDatabase::removeDatabase(rawConnectionName);

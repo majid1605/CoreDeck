@@ -15,7 +15,9 @@ private slots:
         const QString sealed = box.seal(value, &error);
         QVERIFY2(error == QStringLiteral("unchanged"), qPrintable(error));
         QVERIFY(SecretBox::looksEncrypted(sealed));
-        QCOMPARE(box.open(sealed), value);
+        QString openError = QStringLiteral("unchanged");
+        QCOMPARE(box.open(sealed, &openError), value);
+        QCOMPARE(openError, QStringLiteral("unchanged"));
     }
 
     void usesARandomNoncePerSeal()
