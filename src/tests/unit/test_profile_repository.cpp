@@ -282,6 +282,9 @@ private slots:
         first.pinned = true;
         first.pinnedOrder = 3;
         QVERIFY(repository.saveServer(first));
+        QVERIFY2(repository.saveServerTestResult(first.id, QStringLiteral("tcp"), true,
+                                                 QStringLiteral("pre-refresh history"), 12.5),
+                 qPrintable(repository.lastError()));
 
         Server second = first;
         second.id = QUuid::createUuid();
@@ -299,6 +302,9 @@ private slots:
         QHash<QString, Server> byAddress;
         for (const Server& server : refreshed) byAddress.insert(server.address, server);
         QCOMPARE(byAddress.value(first.address).id, first.id);
+        const auto firstHistory = repository.serverTestHistory(first.id);
+        QCOMPARE(firstHistory.size(), 1);
+        QCOMPARE(firstHistory.first().result, QStringLiteral("pre-refresh history"));
         QVERIFY(byAddress.value(first.address).pinned);
         QCOMPARE(byAddress.value(first.address).pinnedOrder, 3);
         QCOMPARE(byAddress.value(second.address).id, second.id);
