@@ -84,7 +84,7 @@ bool DatabaseBackupService::hasEncryptedCredentialRows(const QString& path, bool
         } else {
             QSqlQuery query(database);
             query.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE settings_json LIKE :prefix LIMIT 1"));
-            query.bindValue(QStringLiteral(":prefix"), QStringLiteral("enc:v1:%"));
+            query.bindValue(QStringLiteral(":prefix"), QStringLiteral("enc:%"));
             if (!query.exec()) {
                 failure = QStringLiteral("Cannot inspect encrypted credentials in backup: %1").arg(query.lastError().text());
             } else {
@@ -126,7 +126,7 @@ bool DatabaseBackupService::verifyCredentialKeyForRestore(const QString& path,
         } else {
             QSqlQuery query(database);
             query.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE settings_json LIKE :prefix LIMIT 1"));
-            query.bindValue(QStringLiteral(":prefix"), QStringLiteral("enc:v1:%"));
+            query.bindValue(QStringLiteral(":prefix"), QStringLiteral("enc:%"));
             if (!query.exec()) {
                 failure = QStringLiteral("Cannot read encrypted credentials from backup: %1").arg(query.lastError().text());
             } else if (!query.next()) {
@@ -137,7 +137,7 @@ bool DatabaseBackupService::verifyCredentialKeyForRestore(const QString& path,
                 const QString opened = box.open(query.value(0).toString(), &openError);
                 verified = openError.isEmpty() && !opened.isNull();
                 if (!verified) {
-                    failure = QStringLiteral("This backup contains encrypted server credentials, and this machine's encryption key does not match them. Restoring would leave every server unreadable. Restore on the machine (or user account) the backup was taken from, or export the servers in clear text first.");
+                    failure = QStringLiteral("This backup contains encrypted server credentials that this machine cannot decrypt. Its key may not match, the encrypted data may be corrupted, or the envelope version may be unsupported. Restoring would leave every server unreadable. Cause: %1. Restore on the machine (or user account) the backup was taken from, or export the servers in clear text first.").arg(openError);
                 }
             }
             query.finish();
