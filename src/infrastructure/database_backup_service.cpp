@@ -137,7 +137,7 @@ bool DatabaseBackupService::verifyCredentialKeyForRestore(const QString& path,
                 const QString opened = box.open(query.value(0).toString(), &openError);
                 verified = openError.isEmpty() && !opened.isNull();
                 if (!verified) {
-                    failure = QStringLiteral("This backup contains encrypted server credentials that this machine cannot decrypt. Its key may not match, the encrypted data may be corrupted, or the envelope version may be unsupported. Restoring would leave every server unreadable. Cause: %1. Restore on the machine (or user account) the backup was taken from, or export the servers in clear text first.").arg(openError);
+                    failure = QStringLiteral("This backup contains encrypted server credentials that this machine cannot decrypt. Its key does not match, the encrypted data may be corrupted, or the envelope version may be unsupported. Restoring would leave every server unreadable. Cause: %1. Restore on the machine (or user account) the backup was taken from, or export the servers in clear text first.").arg(openError);
                 }
             }
             query.finish();
