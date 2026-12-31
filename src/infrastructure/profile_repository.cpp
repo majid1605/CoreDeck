@@ -960,6 +960,7 @@ bool ProfileRepository::reorderPinnedServers(const QUuid& profileId,const QList<
     return true;
 }
 bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,const QUuid& profileId,const QList<Server>& incoming){
+    lastError_.clear();
     // Build a map of existing subscription servers by their unique identity key
     // This allows preserving IDs for servers that haven't changed
     const auto normalizeSettings=[](const QString& json){
@@ -992,7 +993,9 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
     
     // Skip entries that already live in Favorites (pinned servers without subscription)
     QSet<QString> favoriteKeys; QSet<QUuid> favoriteIds;
-    for(const auto& s:servers(profileId)){
+    const auto profileServers = servers(profileId);
+    if (!lastError_.isEmpty()) return false;
+    for(const auto& s:profileServers){
         if(s.pinned && s.subscriptionId.isNull()){
             favoriteKeys.insert(serverKey(s));
             favoriteIds.insert(s.id);
@@ -1199,7 +1202,10 @@ bool ProfileRepository::removeSubscription(const QUuid& id){
     chains.bindValue(QStringLiteral(":profile"),profileId.toString(QUuid::WithoutBraces));
     if(!chains.exec()){lastError_=chains.lastError().text();database_.rollback();return false;}
     while(chains.next()){
-        const auto definition=QJsonDocument::fromJson(chains.value(1).toString().toUtf8()).object();
+        bool settingsOk = false;
+        const QString chainSettings = openSettings(chains.value(1).toString(), chains.value(0).toString(), &settingsOk);
+        if (!settingsOk) { chains.finish(); database_.rollback(); return false; }
+        const auto definition=QJsonDocument::fromJson(chainSettings.toUtf8()).object();
         for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray()){
             const QUuid hopId(hop.toString());
             if(ownedServerIds.contains(hopId)){
