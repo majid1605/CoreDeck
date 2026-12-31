@@ -73,9 +73,9 @@ private slots:
     void handlesEmptySettings()
     {
         const SecretBox box(QByteArray(32, 'k'));
-        const QString sealed = box.seal(QString());
-        QVERIFY(SecretBox::looksEncrypted(sealed));
-        QVERIFY(box.open(sealed).isEmpty());
+        QString error;
+        QCOMPARE(box.seal(QString(), &error), QStringLiteral("{}"));
+        QCOMPARE(box.open(QStringLiteral("{}"), &error), QStringLiteral("{}"));
     }
 
     void refusesAnInvalidKey()
