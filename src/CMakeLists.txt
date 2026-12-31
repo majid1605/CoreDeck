@@ -294,7 +294,7 @@ if(COREDECK_BUILD_PORTABLE)
         )
     endif()
     install(SCRIPT "${coredeck_qml_deploy_script}")
-endif())
+endif()
 
 # Add the portable launcher and isolated data directories after Qt deployment.
 # Qt6_DIR is typically <prefix>/lib/cmake/Qt6.
