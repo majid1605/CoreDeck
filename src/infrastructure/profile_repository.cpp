@@ -263,7 +263,9 @@ QList<Server> ProfileRepository::servers(const QUuid& profileId) const {
         server.protocol = query.value(4).toString();
         server.address = query.value(5).toString();
         server.port = static_cast<quint16>(query.value(6).toUInt());
-        server.settingsJson = query.value(7).toString();
+        bool settingsOk = false;
+        server.settingsJson = openSettings(query.value(7).toString(), server.name, &settingsOk);
+        if (!settingsOk) return {};
         server.enabled = query.value(8).toBool();
         server.sortOrder = query.value(9).toInt();
         server.pinned = query.value(10).toBool();
@@ -389,7 +391,10 @@ QList<Server> ProfileRepository::allServers() const {
         server.id=QUuid(query.value(0).toString()); server.profileId=QUuid(query.value(1).toString());
         server.subscriptionId=QUuid(query.value(2).toString()); server.name=query.value(3).toString();
         server.protocol=query.value(4).toString(); server.address=query.value(5).toString();
-        server.port=static_cast<quint16>(query.value(6).toUInt()); server.settingsJson=query.value(7).toString();
+        server.port=static_cast<quint16>(query.value(6).toUInt());
+        bool settingsOk = false;
+        server.settingsJson=openSettings(query.value(7).toString(), server.name, &settingsOk);
+        if (!settingsOk) return {};
         server.enabled=query.value(8).toBool(); server.sortOrder=query.value(9).toInt();
         server.pinned=query.value(10).toBool(); server.pinnedOrder=query.value(11).toInt();
         server.tcpTestResult=query.value(12).toString(); server.tcpLatencyMs=query.value(13).toLongLong();
@@ -682,7 +687,10 @@ bool ProfileRepository::saveServer(const Server& x){
         chains.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));chains.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));
         if(!chains.exec()){lastError_=chains.lastError().text();return false;}
         while(chains.next()){
-            QJsonParseError parseError;const auto document=QJsonDocument::fromJson(chains.value(1).toString().toUtf8(),&parseError);
+            bool settingsOk = false;
+            const QString chainSettings = openSettings(chains.value(1).toString(), chains.value(0).toString(), &settingsOk);
+            if (!settingsOk) return false;
+            QJsonParseError parseError;const auto document=QJsonDocument::fromJson(chainSettings.toUtf8(),&parseError);
             if(parseError.error!=QJsonParseError::NoError||!document.isObject()||!document.object().value(QStringLiteral("serverIds")).isArray()){
                 lastError_=QStringLiteral("Cannot safely disable Servers because Proxy Chain '%1' has malformed dependencies.").arg(chains.value(0).toString());return false;
             }
@@ -697,7 +705,9 @@ bool ProfileRepository::saveServer(const Server& x){
         dialers.bindValue(QStringLiteral(":profile"),x.profileId.toString(QUuid::WithoutBraces));dialers.bindValue(QStringLiteral(":id"),x.id.toString(QUuid::WithoutBraces));
         if(!dialers.exec()){lastError_=dialers.lastError().text();return false;}
         while(dialers.next()){
-            const QString settingsText=dialers.value(1).toString();
+            bool settingsOk = false;
+            const QString settingsText = openSettings(dialers.value(1).toString(), dialers.value(0).toString(), &settingsOk);
+            if (!settingsOk) return false;
             QJsonObject settings;
             if(!settingsText.trimmed().isEmpty()){
                 QJsonParseError parseError;const auto document=QJsonDocument::fromJson(settingsText.toUtf8(),&parseError);
@@ -848,7 +858,10 @@ bool ProfileRepository::removeServers(const QList<QUuid>& ids){
     while(chains.next()){
         const QUuid chainId(chains.value(0).toString());
         if(selectedIds.contains(chainId))continue;
-        QJsonParseError parseError;const auto definition=QJsonDocument::fromJson(chains.value(2).toString().toUtf8(),&parseError);
+        bool settingsOk = false;
+        const QString chainSettings = openSettings(chains.value(2).toString(), chains.value(1).toString(), &settingsOk);
+        if (!settingsOk) { chains.finish(); return false; }
+        QJsonParseError parseError;const auto definition=QJsonDocument::fromJson(chainSettings.toUtf8(),&parseError);
         if(parseError.error!=QJsonParseError::NoError||!definition.isObject()||!definition.object().value(QStringLiteral("serverIds")).isArray()){lastError_=QStringLiteral("Cannot safely remove Servers because Proxy Chain '%1' has malformed dependencies.").arg(chains.value(1).toString());chains.finish();return false;}
         for(const auto& hop:definition.object().value(QStringLiteral("serverIds")).toArray()){
             const QUuid hopId(hop.toString());
@@ -865,7 +878,9 @@ bool ProfileRepository::removeServers(const QList<QUuid>& ids){
     if(!dialers.exec()){lastError_=dialers.lastError().text();return false;}
     while(dialers.next()){
         if(selectedIds.contains(QUuid(dialers.value(0).toString())))continue;
-        const QString settingsText=dialers.value(2).toString();
+        bool settingsOk = false;
+        const QString settingsText = openSettings(dialers.value(2).toString(), dialers.value(1).toString(), &settingsOk);
+        if (!settingsOk) { dialers.finish(); return false; }
         QJsonObject settings;
         if(!settingsText.trimmed().isEmpty()){
             QJsonParseError parseError;const auto document=QJsonDocument::fromJson(settingsText.toUtf8(),&parseError);
@@ -956,10 +971,13 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
     if(!existing.exec()){lastError_=existing.lastError().text();return false;}
     while(existing.next()){
         const QUuid id=QUuid(existing.value(0).toString());
+        bool settingsOk = false;
+        const QString existingSettings = openSettings(existing.value(4).toString(), id.toString(QUuid::WithoutBraces), &settingsOk);
+        if (!settingsOk) { existing.finish(); return false; }
         const QString key=existing.value(1).toString().toLower()+QLatin1Char('|')
             +existing.value(2).toString().toLower()+QLatin1Char('|')
             +QString::number(existing.value(3).toInt())+QLatin1Char('|')
-            +normalizeSettings(existing.value(4).toString());
+            +normalizeSettings(existingSettings);
         existingServerIds.insert(key, id);
         pinnedState.insert(id, qMakePair(existing.value(5).toBool(), existing.value(6).toInt()));
     }
@@ -1018,7 +1036,10 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
         return false;
     }
     while(chains.next()){
-        const auto definition=QJsonDocument::fromJson(chains.value(1).toString().toUtf8()).object();
+        bool settingsOk = false;
+        const QString chainSettings = openSettings(chains.value(1).toString(), chains.value(0).toString(), &settingsOk);
+        if (!settingsOk) { chains.finish(); database_.rollback(); return false; }
+        const auto definition=QJsonDocument::fromJson(chainSettings.toUtf8()).object();
         for(const auto& hop:definition.value(QStringLiteral("serverIds")).toArray()){
             const QUuid hopId(hop.toString());
             if(pinnedState.contains(hopId) && !incomingIds.contains(hopId)){
