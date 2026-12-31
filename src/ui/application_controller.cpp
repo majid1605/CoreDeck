@@ -2744,6 +2744,10 @@ void ApplicationController::startInstanceCore(const QUuid& instanceId) {
         emit operationCompleted(false, QStringLiteral("Failed to save Core configuration: %1").arg(configFile.errorString()));
         return;
     }
+    if (!QFile::setPermissions(configPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
+        emit operationCompleted(false, QStringLiteral("Cannot restrict the generated Core configuration to owner-only permissions."));
+        return;
+    }
 
     // Validate with the exact selected executable before opening a listener.
     const CoreValidationResult nativeValidation = CoreValidationRunner::validateFile(
