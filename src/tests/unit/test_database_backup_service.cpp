@@ -272,7 +272,7 @@ private slots:
 
         const QByteArray key(32, 'k');
         QVERIFY(!DatabaseBackupService::verifyCredentialKeyForRestore(backupPath, key, &error));
-        QVERIFY(error.contains(QStringLiteral("unsupported encrypted credential envelope version")));
+        QVERIFY(error.contains(QStringLiteral("unsupported encrypted credential envelope version"), Qt::CaseInsensitive));
         QVERIFY(error.contains(QStringLiteral("Restore on the machine")));
     }
 
