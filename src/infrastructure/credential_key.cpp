@@ -206,12 +206,20 @@ bool storePlatformKey(const QByteArray& key, QString* error)
     QByteArray protectedBytes(reinterpret_cast<const char*>(output.pbData), static_cast<qsizetype>(output.cbData));
     SecureZeroMemory(output.pbData, output.cbData); LocalFree(output.pbData);
     QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly) || file.write(protectedBytes) != protectedBytes.size()) {
-        file.close(); QFile::remove(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
         OPENSSL_cleanse(protectedBytes.data(), static_cast<size_t>(protectedBytes.size()));
-        setError(error, QStringLiteral("Cannot create the DPAPI-protected CoreDeck credential key without overwriting an existing key.")); return false;
+        setError(error, QStringLiteral("Cannot create the DPAPI-protected CoreDeck credential key without overwriting an existing key."));
+        return false;
     }
-    file.close(); OPENSSL_cleanse(protectedBytes.data(), static_cast<size_t>(protectedBytes.size()));
+    if (file.write(protectedBytes) != protectedBytes.size()) {
+        file.close();
+        QFile::remove(path); // This path was created by this call, never an existing key.
+        OPENSSL_cleanse(protectedBytes.data(), static_cast<size_t>(protectedBytes.size()));
+        setError(error, QStringLiteral("Cannot completely write the DPAPI-protected CoreDeck credential key."));
+        return false;
+    }
+    file.close();
+    OPENSSL_cleanse(protectedBytes.data(), static_cast<size_t>(protectedBytes.size()));
     if (!QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
         QFile::remove(path); setError(error, QStringLiteral("Cannot restrict DPAPI-protected credential key permissions.")); return false;
     }
