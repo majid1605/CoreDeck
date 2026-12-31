@@ -181,11 +181,16 @@ ShareLinkParseResult ShareLinkParser::parseShadowsocks(const QString& payload, c
     QString body = payload;
     const QString fragment = body.section(QLatin1Char('#'), 1);
     body = body.section(QLatin1Char('#'), 0, 0);
-    QUrl url(QStringLiteral("ss://") + body);
-    if (url.host().isEmpty()) {
+    // A fully Base64-encoded SIP002 payload can look like a syntactically valid
+    // URL host to QUrl (especially when the Base64 text contains '/'). Detect
+    // that legacy form by the absence of the user-info separator before parsing.
+    QUrl url;
+    if (!body.contains(QLatin1Char('@'))) {
         const QByteArray decoded = decodeBase64(body);
         if (decoded.isEmpty()) return failure(QStringLiteral("Shadowsocks payload is not valid Base64 or URL form."));
         url = QUrl(QStringLiteral("ss://") + QString::fromUtf8(decoded));
+    } else {
+        url = QUrl(QStringLiteral("ss://") + body);
     }
     if (!url.isValid() || url.host().isEmpty() || url.port(-1) < 1 || url.port(-1) > 65535)
         return failure(QStringLiteral("Shadowsocks link must contain a valid host and port."));
