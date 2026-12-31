@@ -5,6 +5,7 @@
 #include "infrastructure/database_connection.h"
 #include <QTemporaryDir>
 #include <QDir>
+#include <QStandardPaths>
 #include <QFile>
 #include <QFileDevice>
 #include <QTest>
@@ -394,6 +395,7 @@ private slots:
         const QByteArray oldMarker = qgetenv("COREDECK_TEST_STORE_MARKER");
         qputenv("PATH", (binDirectory.toLocal8Bit() + QByteArrayLiteral(":") + oldPath));
         qputenv("COREDECK_TEST_STORE_MARKER", marker.toLocal8Bit());
+        const bool fakeToolFound = QStandardPaths::findExecutable(QStringLiteral("secret-tool")) == executable;
 
         QString error;
         const QByteArray key = ensureCredentialKey(&error);
@@ -402,6 +404,7 @@ private slots:
         if (oldMarker.isNull()) qunsetenv("COREDECK_TEST_STORE_MARKER");
         else qputenv("COREDECK_TEST_STORE_MARKER", oldMarker);
 
+        QVERIFY(fakeToolFound);
         QVERIFY2(key.isEmpty(), qPrintable(error));
         QVERIFY(!error.isEmpty());
         QVERIFY2(!QFile::exists(marker),
@@ -442,6 +445,7 @@ private slots:
         qputenv("PATH", binDirectory.toLocal8Bit() + QByteArrayLiteral(":") + oldPath);
         qputenv("COREDECK_TEST_ITEM_MARKER", marker.toLocal8Bit());
         qputenv("COREDECK_TEST_SECRET_FILE", secretFile.toLocal8Bit());
+        const bool fakeToolFound = QStandardPaths::findExecutable(QStringLiteral("secret-tool")) == executable;
 
         QString error;
         const QByteArray key = ensureCredentialKey(&error);
@@ -452,6 +456,7 @@ private slots:
         if (oldSecret.isNull()) qunsetenv("COREDECK_TEST_SECRET_FILE");
         else qputenv("COREDECK_TEST_SECRET_FILE", oldSecret);
 
+        QVERIFY(fakeToolFound);
         QVERIFY2(key.size() == 32, qPrintable(error));
         QVERIFY2(QFile::exists(marker) && QFile::exists(secretFile),
                  "A confirmed-missing key must be created and then read back.");
@@ -494,6 +499,7 @@ private slots:
         const QByteArray oldMarker = qgetenv("COREDECK_TEST_SECRET_TOOL_MARKER");
         qputenv("PATH", binDirectory.toLocal8Bit() + QByteArrayLiteral(":") + oldPath);
         qputenv("COREDECK_TEST_SECRET_TOOL_MARKER", marker.toLocal8Bit());
+        const bool fakeToolFound = QStandardPaths::findExecutable(QStringLiteral("secret-tool")) == executable;
 
         bool repositoryOpened = false;
         int profileCount = -1;
@@ -509,6 +515,7 @@ private slots:
         if (oldMarker.isNull()) qunsetenv("COREDECK_TEST_SECRET_TOOL_MARKER");
         else qputenv("COREDECK_TEST_SECRET_TOOL_MARKER", oldMarker);
 
+        QVERIFY(fakeToolFound);
         QVERIFY2(repositoryOpened, qPrintable(repositoryError));
         QCOMPARE(profileCount, 0);
         QVERIFY2(!QFile::exists(marker),
