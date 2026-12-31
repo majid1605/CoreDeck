@@ -54,6 +54,25 @@ private slots:
         QSqlDatabase::removeDatabase(connectionName);
     }
 
+    void snapshotDestinationContainingQuoteUsesBoundParameter()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString sourcePath = directory.filePath(QStringLiteral("source.sqlite"));
+        const QString backupPath = directory.filePath(QStringLiteral("backup's/quoted.sqlite"));
+        DatabaseConnection source(sourcePath);
+        QVERIFY2(source.isOpen(), qPrintable(source.lastError()));
+        QSqlQuery create(source.database());
+        QVERIFY(create.exec(QStringLiteral("CREATE TABLE sample(value TEXT NOT NULL)")));
+        QVERIFY(create.exec(QStringLiteral("INSERT INTO sample(value) VALUES('safe')")));
+
+        QString error;
+        QVERIFY2(DatabaseBackupService::createSnapshot(source.database(), backupPath, &error),
+                 qPrintable(error));
+        QVERIFY(QFileInfo::exists(backupPath));
+        QVERIFY2(DatabaseBackupService::verifySnapshot(backupPath, &error), qPrintable(error));
+    }
+
     void refusesToOverwriteExistingDestination()
     {
         QTemporaryDir directory;
