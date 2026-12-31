@@ -210,7 +210,10 @@ private slots:
     }
     void dropsInternalKeysFromVmessJson() {
         ShareLinkParser parser;
-        const QByteArray payload = R"({"v":"2","ps":"N","add":"vmess.example.net","port":"443","id":"11111111-1111-4111-8111-111111111111","_xrayRawOutbound":"{\"protocol\":\"freedom\"}"})";
+        // NOTE: ordinary escaped literal on purpose. Qt 6.4's moc does not emit a
+        // meta object for a translation unit that contains a raw string with escaped
+        // quotes inside, which made this test target fail to link.
+        const QByteArray payload = "{\"v\":\"2\",\"ps\":\"N\",\"add\":\"vmess.example.net\",\"port\":\"443\",\"id\":\"11111111-1111-4111-8111-111111111111\",\"_xrayRawOutbound\":\"{\\\"protocol\\\":\\\"freedom\\\"}\"}";
         const auto result = parser.parse(QStringLiteral("vmess://") + QString::fromLatin1(payload.toBase64()), QUuid::createUuid());
         QVERIFY2(result.server.has_value(), qPrintable(result.error));
         const auto settings = QJsonDocument::fromJson(result.server->settingsJson.toUtf8()).object();
