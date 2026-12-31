@@ -66,8 +66,18 @@ private slots:
     void classifiesEncryptedAndLegacyValues()
     {
         QVERIFY(SecretBox::looksEncrypted(QStringLiteral("enc:v1:AA==:AA==")));
+        QVERIFY(SecretBox::looksEncrypted(QStringLiteral("enc:v2:future-format")));
         QVERIFY(!SecretBox::looksEncrypted(QStringLiteral("{}")));
         QVERIFY(!SecretBox::looksEncrypted(QString()));
+    }
+
+    void rejectsUnknownEnvelopeVersions()
+    {
+        const SecretBox box(QByteArray(32, 'k'));
+        QString error;
+        const QString opened = box.open(QStringLiteral("enc:v2:future-format"), &error);
+        QVERIFY(opened.isEmpty());
+        QVERIFY2(!error.isEmpty(), "Unknown encrypted envelope versions must fail closed.");
     }
 
     void handlesEmptySettings()
