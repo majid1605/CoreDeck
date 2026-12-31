@@ -40,6 +40,8 @@ target_sources(coredeck_domain PRIVATE
     infrastructure/tor_service_repository.h
     infrastructure/profile_repository.cpp
     infrastructure/profile_repository.h
+    infrastructure/secret_box.cpp
+    infrastructure/secret_box.h
     infrastructure/storage_paths.cpp
     infrastructure/storage_paths.h
 )
