@@ -305,6 +305,7 @@ private slots:
         const auto firstHistory = repository.serverTestHistory(first.id);
         QCOMPARE(firstHistory.size(), 1);
         QCOMPARE(firstHistory.first().result, QStringLiteral("pre-refresh history"));
+        QCOMPARE(byAddress.value(first.address).tcpTestResult, QStringLiteral("pre-refresh history"));
         QVERIFY(byAddress.value(first.address).pinned);
         QCOMPARE(byAddress.value(first.address).pinnedOrder, 3);
         QCOMPARE(byAddress.value(second.address).id, second.id);
