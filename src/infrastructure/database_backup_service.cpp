@@ -83,7 +83,7 @@ bool DatabaseBackupService::hasEncryptedCredentialRows(const QString& path, bool
             failure = QStringLiteral("Cannot open backup database for credential inspection: %1").arg(database.lastError().text());
         } else {
             QSqlQuery query(database);
-            query.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE settings_json LIKE :prefix LIMIT 1"));
+            query.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE trim(settings_json) LIKE :prefix LIMIT 1"));
             query.bindValue(QStringLiteral(":prefix"), QStringLiteral("enc:%"));
             if (!query.exec()) {
                 failure = QStringLiteral("Cannot inspect encrypted credentials in backup: %1").arg(query.lastError().text());
@@ -125,7 +125,7 @@ bool DatabaseBackupService::verifyCredentialKeyForRestore(const QString& path,
             failure = QStringLiteral("Cannot open backup database for credential verification: %1").arg(database.lastError().text());
         } else {
             QSqlQuery query(database);
-            query.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE settings_json LIKE :prefix LIMIT 1"));
+            query.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE trim(settings_json) LIKE :prefix LIMIT 1"));
             query.bindValue(QStringLiteral(":prefix"), QStringLiteral("enc:%"));
             if (!query.exec()) {
                 failure = QStringLiteral("Cannot read encrypted credentials from backup: %1").arg(query.lastError().text());
