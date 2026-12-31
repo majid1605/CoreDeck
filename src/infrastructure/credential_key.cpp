@@ -82,12 +82,14 @@ QByteArray loadPlatformKey(bool* missing, QString* error)
         return {};
     }
     QByteArray encoded = process.readAllStandardOutput().trimmed();
-    const QByteArray stderrBytes = process.readAllStandardError();
+    QByteArray processError = process.readAllStandardError();
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         OPENSSL_cleanse(encoded.data(), static_cast<size_t>(encoded.size()));
+        OPENSSL_cleanse(processError.data(), static_cast<size_t>(processError.size()));
         setError(error, QStringLiteral("The Linux Secret Service could not load the existing CoreDeck credential key; refusing to replace it."));
         return {};
     }
+    OPENSSL_cleanse(processError.data(), static_cast<size_t>(processError.size()));
     auto decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
     const bool validEncoding = decoded.decodingStatus == QByteArray::Base64DecodingStatus::Ok &&
         decoded.decoded.size() == 32 && decoded.decoded.toBase64() == encoded;
