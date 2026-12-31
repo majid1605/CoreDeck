@@ -364,6 +364,9 @@ QVariantMap ApplicationController::getAllProfileServersFromUi() const {
 QVariantMap ApplicationController::getServerDetails(const QString& profileId, const QString& serverId) const {
     QUuid profileUuid(profileId);
     auto servers = profileRepository_->servers(profileUuid);
+    reportProfileReadError();
+    if (!profileRepository_->lastError().isEmpty())
+        return {};
     for (const auto& server : servers) {
         if (server.id.toString(QUuid::WithoutBraces) == serverId) {
             return prepareServerMap(server);
