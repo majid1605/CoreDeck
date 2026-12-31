@@ -411,6 +411,55 @@ private slots:
 #endif
     }
 
+    void linuxEnsureCreatesKeyWhenSecretServiceConfirmsNoItem()
+    {
+#ifdef Q_OS_LINUX
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString binDirectory = directory.filePath(QStringLiteral("bin"));
+        QVERIFY(QDir().mkpath(binDirectory));
+        const QString executable = QDir(binDirectory).filePath(QStringLiteral("secret-tool"));
+        const QString marker = directory.filePath(QStringLiteral("item-exists"));
+        const QString secretFile = directory.filePath(QStringLiteral("stored-secret"));
+        QFile script(executable);
+        QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray scriptContents = QByteArrayLiteral(
+            "#!/bin/sh\n"
+            "case \"$1\" in\n"
+            "  search) if [ -f \"$COREDECK_TEST_ITEM_MARKER\" ]; then printf '[created-item]\\nlabel = CoreDeck credentials key\\n'; fi; exit 0 ;;\n"
+            "  lookup) if [ -f \"$COREDECK_TEST_ITEM_MARKER\" ]; then cat \"$COREDECK_TEST_SECRET_FILE\"; exit 0; else exit 1; fi ;;\n"
+            "  store) cat > \"$COREDECK_TEST_SECRET_FILE\"; : > \"$COREDECK_TEST_ITEM_MARKER\"; exit 0 ;;\n"
+            "esac\n"
+            "exit 2\n");
+        QCOMPARE(script.write(scriptContents), qint64(scriptContents.size()));
+        script.close();
+        QVERIFY(QFile::setPermissions(executable,
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+
+        const QByteArray oldPath = qgetenv("PATH");
+        const QByteArray oldMarker = qgetenv("COREDECK_TEST_ITEM_MARKER");
+        const QByteArray oldSecret = qgetenv("COREDECK_TEST_SECRET_FILE");
+        qputenv("PATH", binDirectory.toLocal8Bit() + QByteArrayLiteral(":") + oldPath);
+        qputenv("COREDECK_TEST_ITEM_MARKER", marker.toLocal8Bit());
+        qputenv("COREDECK_TEST_SECRET_FILE", secretFile.toLocal8Bit());
+
+        QString error;
+        const QByteArray key = ensureCredentialKey(&error);
+
+        if (oldPath.isNull()) qunsetenv("PATH"); else qputenv("PATH", oldPath);
+        if (oldMarker.isNull()) qunsetenv("COREDECK_TEST_ITEM_MARKER");
+        else qputenv("COREDECK_TEST_ITEM_MARKER", oldMarker);
+        if (oldSecret.isNull()) qunsetenv("COREDECK_TEST_SECRET_FILE");
+        else qputenv("COREDECK_TEST_SECRET_FILE", oldSecret);
+
+        QVERIFY2(key.size() == 32, qPrintable(error));
+        QVERIFY2(QFile::exists(marker) && QFile::exists(secretFile),
+                 "A confirmed-missing key must be created and then read back.");
+#else
+        QSKIP("Linux Secret Service behavior is only applicable on Linux.");
+#endif
+    }
+
     void normalRepositoryConstructionDoesNotLoadCredentialKey()
     {
         QTemporaryDir directory;
