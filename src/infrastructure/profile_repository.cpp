@@ -1,6 +1,8 @@
 #include "infrastructure/profile_repository.h"
 #include "domain/dns_policy.h"
 #include "core/chain_server_resolver.h"
+#include "infrastructure/credential_key.h"
+#include "infrastructure/secret_box.h"
 #include <algorithm>
 #include <QSqlError>
 #include <QFile>
@@ -13,6 +15,7 @@
 #include <QSet>
 #include <QStringList>
 #include <QUrl>
+#include <openssl/crypto.h>
 namespace coredeck {
 namespace {
 bool restrictSqlitePermissions(const QString& databasePath, QString* error)
@@ -48,6 +51,92 @@ ProfileRepository::ProfileRepository(const QSqlDatabase& sharedDatabase):databas
 ProfileRepository::~ProfileRepository(){if(ownsConnection_){if(database_.isValid())database_.close();database_=QSqlDatabase();QSqlDatabase::removeDatabase(connectionName_);}}
 bool ProfileRepository::isOpen()const noexcept{return database_.isOpen();}
 QString ProfileRepository::lastError()const{return lastError_;}
+void ProfileRepository::setCredentialKeyProviderForTesting(std::function<QByteArray(QString*)> provider)
+{
+    // Deliberately test-only: no application-facing controller or production
+    // call site installs this provider. It is never backed by a file or env var.
+    credentialKeyProviderForTesting_ = std::move(provider);
+    credentialBox_.reset();
+    credentialBoxError_.clear();
+    credentialBoxResolved_ = false;
+}
+
+const SecretBox* ProfileRepository::credentialBox(QString* error, bool createIfMissing) const
+{
+    if (!credentialBoxResolved_) {
+        credentialBoxResolved_ = true;
+        QString keyError;
+        QByteArray key;
+        if (credentialKeyProviderForTesting_) {
+            key = credentialKeyProviderForTesting_(&keyError);
+        } else {
+            // Reads are strictly read-only; only a write may create the first key.
+            key = createIfMissing ? ensureCredentialKey(&keyError) : loadCredentialKey(&keyError);
+        }
+        if (key.size() == 32) {
+            credentialBox_ = std::make_unique<SecretBox>(key);
+            OPENSSL_cleanse(key.data(), static_cast<size_t>(key.size()));
+            if (!credentialBox_->valid()) {
+                credentialBox_.reset();
+                credentialBoxError_ = QStringLiteral("The OS credential store returned an invalid encryption key.");
+            }
+        } else {
+            if (!key.isEmpty())
+                OPENSSL_cleanse(key.data(), static_cast<size_t>(key.size()));
+            credentialBoxError_ = keyError.isEmpty()
+                ? QStringLiteral("The OS credential key is unavailable.") : keyError;
+        }
+    }
+    if (!credentialBox_) {
+        if (error) *error = credentialBoxError_;
+        return nullptr;
+    }
+    if (error) error->clear();
+    return credentialBox_.get();
+}
+
+QString ProfileRepository::openSettings(const QString& stored, const QString& serverName, bool* ok) const
+{
+    if (ok) *ok = true;
+    if (!SecretBox::looksEncrypted(stored))
+        return stored;
+    QString keyError;
+    const SecretBox* box = credentialBox(&keyError, false);
+    QString openError;
+    const QString opened = box ? box->open(stored, &openError) : QString();
+    if (!box || !openError.isEmpty()) {
+        if (ok) *ok = false;
+        lastError_ = QStringLiteral("Could not decrypt the credentials of server '%1'; the encryption key is missing or was rotated. Restore it from the OS secret store. Cause: %2")
+            .arg(serverName, box ? openError : keyError);
+        return {};
+    }
+    return opened;
+}
+
+QString ProfileRepository::sealSettings(const QString& plaintext, const QString& serverName, bool* ok) const
+{
+    if (ok) *ok = false;
+    QString value = plaintext.isEmpty() ? QStringLiteral("{}") : plaintext;
+    if (SecretBox::looksEncrypted(value)) {
+        bool openedOk = false;
+        value = openSettings(value, serverName, &openedOk);
+        if (!openedOk) return {};
+    }
+    QString keyError;
+    const SecretBox* box = credentialBox(&keyError, true);
+    if (!box) {
+        lastError_ = QStringLiteral("Could not encrypt the credentials of server '%1': %2").arg(serverName, keyError);
+        return {};
+    }
+    QString sealError;
+    const QString sealed = box->seal(value, &sealError);
+    if (!sealError.isEmpty() || sealed.isEmpty()) {
+        lastError_ = QStringLiteral("Could not encrypt the credentials of server '%1': %2").arg(serverName, sealError);
+        return {};
+    }
+    if (ok) *ok = true;
+    return sealed;
+}
 int ProfileRepository::schemaVersion()const{QSqlQuery q(database_);if(!q.exec(QStringLiteral("SELECT COALESCE(MAX(version),0) FROM profile_schema_migrations"))||!q.next())return 0;return q.value(0).toInt();}
 bool ProfileRepository::initializeSchema(){
     if(!database_.transaction()){lastError_=database_.lastError().text();return false;}
