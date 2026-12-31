@@ -1,4 +1,5 @@
 #include "infrastructure/profile_repository.h"
+#include "application/instance_warp_policy.h"
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/database_connection.h"
 #include <QTemporaryDir>
@@ -223,6 +224,32 @@ private slots:
         QVERIFY(allLoaded.first().settingsJson.isEmpty());
         QVERIFY(repository.lastError().contains(QStringLiteral("Broken credential server")));
         QVERIFY(repository.lastError().contains(QStringLiteral("Could not decrypt")));
+    }
+
+    void encryptedManagedWarpMarkerSurvivesRepositoryRoundTrip()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("encrypted-warp.sqlite")));
+        installRepositoryTestKey(repository);
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+
+        Profile profile;
+        profile.name = QStringLiteral("WARP profile");
+        QVERIFY(repository.saveProfile(profile));
+        Server warp;
+        warp.profileId = profile.id;
+        warp.name = QStringLiteral("Managed Cloudflare WARP");
+        warp.protocol = QStringLiteral("masque");
+        warp.address = QStringLiteral("engage.cloudflareclient.com");
+        warp.port = 2408;
+        warp.settingsJson = QStringLiteral(R"({"warpManaged":true})");
+        QVERIFY2(repository.saveServer(warp), qPrintable(repository.lastError()));
+
+        const auto loaded = repository.servers(profile.id);
+        QCOMPARE(loaded.size(), 1);
+        QCOMPARE(loaded.first().settingsJson, QStringLiteral(R"({"warpManaged":true})"));
+        QVERIFY(instance_warp::isManagedWarpServer(loaded.first()));
     }
 
     void subscriptionRefreshPreservesEncryptedServerIdsAndPinnedState()
