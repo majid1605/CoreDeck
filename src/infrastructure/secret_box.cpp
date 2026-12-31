@@ -46,9 +46,9 @@ SecretBox::~SecretBox()
 
 bool SecretBox::looksEncrypted(const QString& stored)
 {
-    // Reserve the entire envelope namespace. Unknown versions must never be
-    // mistaken for legacy plaintext and passed to a proxy core.
-    return stored.startsWith(QStringLiteral("enc:"));
+    // Reserve the entire envelope namespace, case-insensitively and after
+    // trimming. A damaged prefix must not downgrade ciphertext to legacy data.
+    return stored.trimmed().startsWith(QStringLiteral("enc:"), Qt::CaseInsensitive);
 }
 
 QString SecretBox::seal(const QString& plaintext, QString* error) const
