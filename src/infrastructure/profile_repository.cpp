@@ -1057,6 +1057,11 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
     QSet<QUuid> incomingIds;
     for(const auto& server:list){
         if(!server.id.isNull()){
+            if(incomingIds.contains(server.id)){
+                lastError_=QStringLiteral("Subscription refresh was not applied because multiple incoming servers share the same ID.");
+                database_.rollback();
+                return false;
+            }
             incomingIds.insert(server.id);
         }
     }
@@ -1132,14 +1137,21 @@ bool ProfileRepository::replaceSubscriptionServers(const QUuid& subscriptionId,c
         assigned.finish();
     }
     
-    // Delete old subscription servers
+    // Remove only servers absent from the refreshed feed. Updating retained
+    // IDs in place is essential: deleting and re-inserting even the same ID
+    // triggers ON DELETE CASCADE and destroys its test history/results.
     QSqlQuery remove(database_);
-    remove.prepare(QStringLiteral("DELETE FROM servers WHERE subscription_id=:id"));
-    remove.bindValue(QStringLiteral(":id"),subscriptionId.toString(QUuid::WithoutBraces));
-    if(!remove.exec()){
-        lastError_=remove.lastError().text();
-        database_.rollback();
-        return false;
+    remove.prepare(QStringLiteral("DELETE FROM servers WHERE id=:id AND subscription_id=:subscription"));
+    for(auto it=pinnedState.cbegin();it!=pinnedState.cend();++it){
+        if(incomingIds.contains(it.key()))
+            continue;
+        remove.bindValue(QStringLiteral(":id"),it.key().toString(QUuid::WithoutBraces));
+        remove.bindValue(QStringLiteral(":subscription"),subscriptionId.toString(QUuid::WithoutBraces));
+        if(!remove.exec()){
+            lastError_=remove.lastError().text();
+            database_.rollback();
+            return false;
+        }
     }
     
     // Save new/updated servers
