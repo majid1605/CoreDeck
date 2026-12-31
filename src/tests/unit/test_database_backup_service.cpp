@@ -258,7 +258,7 @@ private slots:
             QVERIFY(create.exec(QStringLiteral("CREATE TABLE servers(settings_json TEXT NOT NULL)")));
             QSqlQuery insert(database);
             insert.prepare(QStringLiteral("INSERT INTO servers(settings_json) VALUES(:settings)"));
-            insert.bindValue(QStringLiteral(":settings"), QStringLiteral("ENC:v2:future-format"));
+            insert.bindValue(QStringLiteral(":settings"), QStringLiteral("  ENC:v2:future-format"));
             QVERIFY(insert.exec());
             database.close();
         }
