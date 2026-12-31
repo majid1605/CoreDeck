@@ -8,6 +8,16 @@
 #include <QSqlQuery>
 #include <QSqlError>
 using namespace coredeck;
+namespace {
+void installProfileRepositoryTestKey(ProfileRepository& repository)
+{
+    repository.setCredentialKeyProviderForTesting([](QString*) {
+        QByteArray key(32, '\\0');
+        for (int i = 0; i < key.size(); ++i) key[i] = static_cast<char>(0x31 + i);
+        return key;
+    });
+}
+}
 class InstanceRepositoryTests final:public QObject{
     Q_OBJECT
 private slots:
@@ -219,7 +229,7 @@ private slots:
         QTemporaryDir directory;QVERIFY(directory.isValid());
         DatabaseConnection connection(directory.filePath(QStringLiteral("shared.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
         InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
-        ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
+        ProfileRepository profiles(connection.database());installProfileRepositoryTestKey(profiles);QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
         QCOMPARE(instances.schemaVersion(),7);QCOMPARE(profiles.schemaVersion(),7);
         QSqlQuery query(connection.database());
         QVERIFY(query.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('instance_schema_migrations','profile_schema_migrations') ORDER BY name")));
@@ -233,7 +243,7 @@ private slots:
         QTemporaryDir directory;QVERIFY(directory.isValid());
         DatabaseConnection connection(directory.filePath(QStringLiteral("ownership.sqlite")));QVERIFY2(connection.isOpen(),qPrintable(connection.lastError()));
         InstanceRepository instances(connection.database());QVERIFY2(instances.isOpen(),qPrintable(instances.lastError()));
-        ProfileRepository profiles(connection.database());QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
+        ProfileRepository profiles(connection.database());installProfileRepositoryTestKey(profiles);QVERIFY2(profiles.isOpen(),qPrintable(profiles.lastError()));
         Profile first;first.name=QStringLiteral("First Profile");QVERIFY(profiles.saveProfile(first));
         Profile second;second.name=QStringLiteral("Second Profile");QVERIFY(profiles.saveProfile(second));
         Server node;node.profileId=first.id;node.name=QStringLiteral("First node");node.protocol=QStringLiteral("vless");node.address=QStringLiteral("one.example.net");node.port=443;QVERIFY(profiles.saveServer(node));
