@@ -398,7 +398,10 @@ private slots:
         const bool fakeToolFound = QStandardPaths::findExecutable(QStringLiteral("secret-tool")) == executable;
 
         QString error;
+        const bool oldTestMode = QStandardPaths::isTestModeEnabled();
+        QStandardPaths::setTestModeEnabled(true);
         const QByteArray key = ensureCredentialKey(&error);
+        QStandardPaths::setTestModeEnabled(oldTestMode);
 
         if (oldPath.isNull()) qunsetenv("PATH"); else qputenv("PATH", oldPath);
         if (oldMarker.isNull()) qunsetenv("COREDECK_TEST_STORE_MARKER");
@@ -448,7 +451,10 @@ private slots:
         const bool fakeToolFound = QStandardPaths::findExecutable(QStringLiteral("secret-tool")) == executable;
 
         QString error;
+        const bool oldTestMode = QStandardPaths::isTestModeEnabled();
+        QStandardPaths::setTestModeEnabled(true);
         const QByteArray key = ensureCredentialKey(&error);
+        QStandardPaths::setTestModeEnabled(oldTestMode);
 
         if (oldPath.isNull()) qunsetenv("PATH"); else qputenv("PATH", oldPath);
         if (oldMarker.isNull()) qunsetenv("COREDECK_TEST_ITEM_MARKER");
