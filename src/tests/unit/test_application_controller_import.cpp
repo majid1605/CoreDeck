@@ -9,6 +9,8 @@
 #include "core/chain_server_resolver.h"
 #include "runtime/process_stats.h"
 #include <QTemporaryDir>
+#include <QFile>
+#include <QFileDevice>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -37,11 +39,42 @@ void ApplicationControllerImportTests::init() {
         temporary_.reset(new QTemporaryDir());
         QVERIFY(temporary_->isValid());
         qputenv("COREDECK_PORTABLE_DATA_DIR", temporary_->path().toUtf8());
+#ifndef Q_OS_WIN
+        // ApplicationController integration tests exercise real repository writes.
+        // Provide a tiny test-only secret-tool executable so headless CI does not
+        // depend on a running desktop Secret Service. Production code has no such
+        // file fallback; this executable is visible only through this test's PATH.
+        hadPath_ = qEnvironmentVariableIsSet("PATH");
+        previousPath_ = qgetenv("PATH");
+        const QString binDirectory = temporary_->filePath(QStringLiteral("test-bin"));
+        QVERIFY(QDir().mkpath(binDirectory));
+        const QString secretPath = temporary_->filePath(QStringLiteral("fake-secret-service-item"));
+        const QString toolPath = QDir(binDirectory).filePath(QStringLiteral("secret-tool"));
+        QFile tool(toolPath);
+        QVERIFY(tool.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray script = QStringLiteral(
+            "#!/bin/sh\n"
+            "set -eu\n"
+            "secret_path='%1'\n"
+            "case \"$1\" in\n"
+            "  lookup) if [ -f \"$secret_path\" ]; then cat \"$secret_path\"; else exit 1; fi ;;\n"
+            "  store) cat > \"$secret_path\"; chmod 600 \"$secret_path\" ;;\n"
+            "  *) exit 2 ;;\n"
+            "esac\n").arg(secretPath).toUtf8();
+        QCOMPARE(tool.write(script), static_cast<qint64>(script.size()));
+        tool.close();
+        QVERIFY(tool.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        qputenv("PATH", (binDirectory + QDir::listSeparator() + QString::fromLocal8Bit(previousPath_)).toLocal8Bit());
+#endif
         coredeck::StoragePaths::configureSettings();
     }
 
 void ApplicationControllerImportTests::cleanup() {
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
+#ifndef Q_OS_WIN
+        if (hadPath_) qputenv("PATH", previousPath_);
+        else qunsetenv("PATH");
+#endif
         temporary_.reset();
     }
 

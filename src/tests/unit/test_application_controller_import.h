@@ -38,4 +38,6 @@ private slots:
 
 private:
     std::unique_ptr<QTemporaryDir> temporary_;
+    QByteArray previousPath_;
+    bool hadPath_{false};
 };
