@@ -42,6 +42,37 @@ QByteArray loadPlatformKey(bool* missing, QString* error)
         setError(error, QStringLiteral("Credential encryption requires secret-tool and an unlocked Linux Secret Service. No key-file fallback is permitted."));
         return {};
     }
+    // secret-tool lookup can return an empty result for both a missing item
+    // and some inaccessible/locked-item cases. Never interpret that ambiguity
+    // as permission to create a replacement key: secret-tool store updates an
+    // item with matching attributes. Probe item existence first, explicitly
+    // requesting unlock so an inaccessible existing item is not mistaken for
+    // an absent one.
+    QProcess probe;
+    probe.start(executable, {QStringLiteral("search"), QStringLiteral("--all"),
+        QStringLiteral("--unlock"), QStringLiteral("application"), QString::fromLatin1(kService),
+        QStringLiteral("key"), QString::fromLatin1(kAccount)});
+    if (!probe.waitForStarted(3000) || !probe.waitForFinished(7000)) {
+        if (probe.state() != QProcess::NotRunning) { probe.kill(); probe.waitForFinished(); }
+        setError(error, QStringLiteral("The Linux Secret Service did not respond while checking for the credential key."));
+        return {};
+    }
+    QByteArray probeOutput = probe.readAllStandardOutput();
+    QByteArray probeError = probe.readAllStandardError();
+    const bool probeSucceeded = probe.exitStatus() == QProcess::NormalExit && probe.exitCode() == 0;
+    const bool itemFound = !probeOutput.isEmpty() || !probeError.isEmpty();
+    OPENSSL_cleanse(probeOutput.data(), static_cast<size_t>(probeOutput.size()));
+    OPENSSL_cleanse(probeError.data(), static_cast<size_t>(probeError.size()));
+    if (!probeSucceeded) {
+        setError(error, QStringLiteral("The Linux Secret Service could not determine whether the CoreDeck credential key exists; refusing to create or replace it."));
+        return {};
+    }
+    if (!itemFound) {
+        if (missing) *missing = true;
+        setError(error, QStringLiteral("The CoreDeck credential key is not present in the Linux Secret Service."));
+        return {};
+    }
+
     QProcess process;
     process.start(executable, {QStringLiteral("lookup"), QStringLiteral("application"),
         QString::fromLatin1(kService), QStringLiteral("key"), QString::fromLatin1(kAccount)});
@@ -53,10 +84,8 @@ QByteArray loadPlatformKey(bool* missing, QString* error)
     QByteArray encoded = process.readAllStandardOutput().trimmed();
     const QByteArray stderrBytes = process.readAllStandardError();
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-        if (missing && encoded.isEmpty() && stderrBytes.trimmed().isEmpty()) *missing = true;
-        setError(error, *missing
-            ? QStringLiteral("The CoreDeck credential key is not present in the Linux Secret Service.")
-            : QStringLiteral("The Linux Secret Service could not load the CoreDeck credential key."));
+        OPENSSL_cleanse(encoded.data(), static_cast<size_t>(encoded.size()));
+        setError(error, QStringLiteral("The Linux Secret Service could not load the existing CoreDeck credential key; refusing to replace it."));
         return {};
     }
     auto decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
