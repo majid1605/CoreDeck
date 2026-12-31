@@ -311,6 +311,37 @@ private slots:
         QVERIFY(!byAddress.value(second.address).pinned);
     }
 
+    void subscriptionRefreshRejectsDuplicateIncomingServerIds()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("duplicate-incoming-ids.sqlite")));
+        installRepositoryTestKey(repository);
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        Profile profile;
+        profile.name = QStringLiteral("Duplicate incoming IDs");
+        QVERIFY(repository.saveProfile(profile));
+        Subscription subscription;
+        subscription.profileId = profile.id;
+        subscription.name = QStringLiteral("Feed");
+        subscription.url = QStringLiteral("https://feed.example.net/duplicate-ids");
+        QVERIFY(repository.saveSubscription(subscription));
+
+        Server first;
+        first.id = QUuid::createUuid();
+        first.name = QStringLiteral("First");
+        first.protocol = QStringLiteral("vless");
+        first.address = QStringLiteral("first.example.net");
+        first.port = 443;
+        Server second = first;
+        second.name = QStringLiteral("Second");
+        second.address = QStringLiteral("second.example.net");
+
+        QVERIFY(!repository.replaceSubscriptionServers(subscription.id, profile.id, {first, second}));
+        QVERIFY(repository.lastError().contains(QStringLiteral("multiple incoming servers share the same ID")));
+        QCOMPARE(repository.servers(profile.id).size(), 0);
+    }
+
     void subscriptionRefreshPreservesDuplicateIdentityRows()
     {
         QTemporaryDir directory;
