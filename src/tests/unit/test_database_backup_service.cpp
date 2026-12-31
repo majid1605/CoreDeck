@@ -244,6 +244,38 @@ private slots:
         QVERIFY(error.contains(QStringLiteral("Restore on the machine")));
     }
 
+    void restoreCredentialCheckRejectsUnknownEncryptedEnvelopeVersions()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString backupPath = directory.filePath(QStringLiteral("unknown-envelope-backup.sqlite"));
+        const QString connectionName = QStringLiteral("backup-unknown-envelope-test");
+        {
+            QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+            database.setDatabaseName(backupPath);
+            QVERIFY(database.open());
+            QSqlQuery create(database);
+            QVERIFY(create.exec(QStringLiteral("CREATE TABLE servers(settings_json TEXT NOT NULL)")));
+            QSqlQuery insert(database);
+            insert.prepare(QStringLiteral("INSERT INTO servers(settings_json) VALUES(:settings)"));
+            insert.bindValue(QStringLiteral(":settings"), QStringLiteral("ENC:v2:future-format"));
+            QVERIFY(insert.exec());
+            database.close();
+        }
+        QSqlDatabase::removeDatabase(connectionName);
+
+        bool containsEncrypted = false;
+        QString error;
+        QVERIFY2(DatabaseBackupService::hasEncryptedCredentialRows(backupPath, &containsEncrypted, &error),
+                 qPrintable(error));
+        QVERIFY(containsEncrypted);
+
+        const QByteArray key(32, 'k');
+        QVERIFY(!DatabaseBackupService::verifyCredentialKeyForRestore(backupPath, key, &error));
+        QVERIFY(error.contains(QStringLiteral("unsupported encrypted credential envelope version")));
+        QVERIFY(error.contains(QStringLiteral("Restore on the machine")));
+    }
+
     void unencryptedBackupDoesNotRequireCredentialKey()
     {
         QTemporaryDir directory;
