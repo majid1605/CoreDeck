@@ -39,7 +39,7 @@ void ApplicationControllerImportTests::init() {
         temporary_.reset(new QTemporaryDir());
         QVERIFY(temporary_->isValid());
         qputenv("COREDECK_PORTABLE_DATA_DIR", temporary_->path().toUtf8());
-#ifndef Q_OS_WIN
+#ifdef Q_OS_LINUX
         // ApplicationController integration tests exercise real repository writes.
         // Provide a tiny test-only secret-tool executable so headless CI does not
         // depend on a running desktop Secret Service. Production code has no such
@@ -71,7 +71,7 @@ void ApplicationControllerImportTests::init() {
 
 void ApplicationControllerImportTests::cleanup() {
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
-#ifndef Q_OS_WIN
+#ifdef Q_OS_LINUX
         if (hadPath_) qputenv("PATH", previousPath_);
         else qunsetenv("PATH");
 #endif

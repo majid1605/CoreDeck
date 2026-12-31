@@ -49,7 +49,7 @@ QByteArray loadPlatformKey(bool* missing, QString* error)
         setError(error, QStringLiteral("The Linux Secret Service did not respond while loading the credential key."));
         return {};
     }
-    const QByteArray encoded = process.readAllStandardOutput().trimmed();
+    QByteArray encoded = process.readAllStandardOutput().trimmed();
     const QByteArray stderrBytes = process.readAllStandardError();
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         if (missing && encoded.isEmpty() && stderrBytes.trimmed().isEmpty()) *missing = true;
@@ -58,15 +58,17 @@ QByteArray loadPlatformKey(bool* missing, QString* error)
             : QStringLiteral("The Linux Secret Service could not load the CoreDeck credential key."));
         return {};
     }
-    const auto decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
+    auto decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
+    OPENSSL_cleanse(encoded.data(), static_cast<size_t>(encoded.size()));
     if (decoded.decodingStatus != QByteArray::Base64DecodingStatus::Ok ||
         decoded.decoded.size() != 32 || decoded.decoded.toBase64() != encoded) {
-        QByteArray invalid = decoded.decoded;
-        OPENSSL_cleanse(invalid.data(), static_cast<size_t>(invalid.size()));
+        OPENSSL_cleanse(decoded.decoded.data(), static_cast<size_t>(decoded.decoded.size()));
         setError(error, QStringLiteral("The Linux Secret Service returned an invalid CoreDeck credential key."));
         return {};
     }
-    return decoded.decoded;
+    QByteArray key = decoded.decoded;
+    OPENSSL_cleanse(decoded.decoded.data(), static_cast<size_t>(decoded.decoded.size()));
+    return key;
 #elif defined(Q_OS_MACOS)
     CFStringRef service = CFStringCreateWithCString(kCFAllocatorDefault, kService, kCFStringEncodingUTF8);
     CFStringRef account = CFStringCreateWithCString(kCFAllocatorDefault, kAccount, kCFStringEncodingUTF8);

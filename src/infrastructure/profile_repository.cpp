@@ -16,6 +16,7 @@
 #include <QStringList>
 #include <QUrl>
 #include <openssl/crypto.h>
+#include <utility>
 namespace coredeck {
 namespace {
 bool restrictSqlitePermissions(const QString& databasePath, QString* error)
