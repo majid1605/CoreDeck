@@ -46,7 +46,9 @@ SecretBox::~SecretBox()
 
 bool SecretBox::looksEncrypted(const QString& stored)
 {
-    return stored.startsWith(QLatin1String(Prefix));
+    // Reserve the entire envelope namespace. Unknown versions must never be
+    // mistaken for legacy plaintext and passed to a proxy core.
+    return stored.startsWith(QStringLiteral("enc:"));
 }
 
 QString SecretBox::seal(const QString& plaintext, QString* error) const
@@ -102,6 +104,8 @@ QString SecretBox::open(const QString& stored, QString* error) const
 {
     if (!looksEncrypted(stored))
         return stored;
+    if (!stored.startsWith(QLatin1String(Prefix)))
+        return fail(error, QStringLiteral("Unsupported encrypted credential envelope version."));
     if (!valid())
         return fail(error, QStringLiteral("Credential encryption key must contain exactly 32 bytes."));
 
