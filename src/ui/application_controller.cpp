@@ -1221,6 +1221,10 @@ void ApplicationController::pinServer(const QString& profileId, const QString& s
 void ApplicationController::toggleServerEnabled(const QString& profileId, const QString& serverId, bool enabled) {
     QUuid profileUuid(profileId);
     auto servers = profileRepository_->servers(profileUuid);
+    if (!profileRepository_->lastError().isEmpty()) {
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
     Server server;
     for (const auto& s : servers) {
         if (s.id.toString(QUuid::WithoutBraces) == serverId) {
@@ -2859,6 +2863,10 @@ QString ApplicationController::generateUniqueServerName(const QString& baseName,
     int suffix = 1;
     QUuid profileUuid(profileId);
     auto servers = profileRepository_->servers(profileUuid);
+    if (!profileRepository_->lastError().isEmpty()) {
+        reportProfileReadError();
+        return {};
+    }
 
     while (std::any_of(servers.cbegin(), servers.cend(),
                        [&name](const Server& s) { return s.name == name; })) {
@@ -3433,6 +3441,7 @@ QString ApplicationController::testProgressFromUi() const {
 int ApplicationController::serverCountFromUi(const QString& profileId) const {
     const auto servers = profileRepository_->servers(QUuid(profileId));
     reportProfileReadError();
+    if (!profileRepository_->lastError().isEmpty()) return 0;
     return servers.size();
 }
 
