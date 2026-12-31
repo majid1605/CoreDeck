@@ -470,6 +470,54 @@ private slots:
         QVERIFY(repository.lastError().isEmpty());
     }
 
+    void linuxRepositoryConstructionDoesNotInvokeSecretTool()
+    {
+#ifdef Q_OS_LINUX
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString binDirectory = directory.filePath(QStringLiteral("bin"));
+        QVERIFY(QDir().mkpath(binDirectory));
+        const QString executable = QDir(binDirectory).filePath(QStringLiteral("secret-tool"));
+        const QString marker = directory.filePath(QStringLiteral("secret-tool-was-invoked"));
+        QFile script(executable);
+        QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray scriptContents = QByteArrayLiteral(
+            "#!/bin/sh\n"
+            "printf 'called\\n' >> \"$COREDECK_TEST_SECRET_TOOL_MARKER\"\n"
+            "exit 1\n");
+        QCOMPARE(script.write(scriptContents), qint64(scriptContents.size()));
+        script.close();
+        QVERIFY(QFile::setPermissions(executable,
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+
+        const QByteArray oldPath = qgetenv("PATH");
+        const QByteArray oldMarker = qgetenv("COREDECK_TEST_SECRET_TOOL_MARKER");
+        qputenv("PATH", binDirectory.toLocal8Bit() + QByteArrayLiteral(":") + oldPath);
+        qputenv("COREDECK_TEST_SECRET_TOOL_MARKER", marker.toLocal8Bit());
+
+        bool repositoryOpened = false;
+        int profileCount = -1;
+        QString repositoryError;
+        {
+            ProfileRepository repository(directory.filePath(QStringLiteral("lazy-key-no-process.sqlite")));
+            repositoryOpened = repository.isOpen();
+            repositoryError = repository.lastError();
+            profileCount = repository.profiles().size();
+        }
+
+        if (oldPath.isNull()) qunsetenv("PATH"); else qputenv("PATH", oldPath);
+        if (oldMarker.isNull()) qunsetenv("COREDECK_TEST_SECRET_TOOL_MARKER");
+        else qputenv("COREDECK_TEST_SECRET_TOOL_MARKER", oldMarker);
+
+        QVERIFY2(repositoryOpened, qPrintable(repositoryError));
+        QCOMPARE(profileCount, 0);
+        QVERIFY2(!QFile::exists(marker),
+                 "Constructing a normal repository must not query the OS secret store.");
+#else
+        QSKIP("Linux Secret Service behavior is only applicable on Linux.");
+#endif
+    }
+
     void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));
         installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);}
     void databaseFileIsRestrictedToOwnerOnUnix() {
