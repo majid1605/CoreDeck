@@ -43,10 +43,10 @@ bool DatabaseBackupService::createSnapshot(const QSqlDatabase& database,
         return false;
     }
 
-    QString escapedPath = targetInfo.absoluteFilePath();
-    escapedPath.replace(QLatin1Char('\''), QStringLiteral("''"));
     QSqlQuery snapshot(database);
-    if (!snapshot.exec(QStringLiteral("VACUUM INTO '%1'").arg(escapedPath))) {
+    snapshot.prepare(QStringLiteral("VACUUM INTO :destination"));
+    snapshot.bindValue(QStringLiteral(":destination"), targetInfo.absoluteFilePath());
+    if (!snapshot.exec()) {
         setError(error, QStringLiteral("SQLite snapshot failed: %1").arg(snapshot.lastError().text()));
         QFile::remove(targetInfo.absoluteFilePath());
         return false;
