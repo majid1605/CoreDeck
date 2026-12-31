@@ -404,7 +404,7 @@ private slots:
 
         QVERIFY2(key.isEmpty(), qPrintable(error));
         QVERIFY(!error.isEmpty());
-        QVERIFY2(!QFileInfo::exists(marker),
+        QVERIFY2(!QFile::exists(marker),
                  "An inaccessible existing key must never trigger secret-tool store.");
 #else
         QSKIP("Linux Secret Service behavior is only applicable on Linux.");
