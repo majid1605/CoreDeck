@@ -67,6 +67,7 @@ private slots:
     {
         QVERIFY(SecretBox::looksEncrypted(QStringLiteral("enc:v1:AA==:AA==")));
         QVERIFY(SecretBox::looksEncrypted(QStringLiteral("enc:v2:future-format")));
+        QVERIFY(SecretBox::looksEncrypted(QStringLiteral(" ENC:V1:AA==:AA== ")));
         QVERIFY(!SecretBox::looksEncrypted(QStringLiteral("{}")));
         QVERIFY(!SecretBox::looksEncrypted(QString()));
     }
@@ -74,10 +75,15 @@ private slots:
     void rejectsUnknownEnvelopeVersions()
     {
         const SecretBox box(QByteArray(32, 'k'));
-        QString error;
-        const QString opened = box.open(QStringLiteral("enc:v2:future-format"), &error);
-        QVERIFY(opened.isEmpty());
-        QVERIFY2(!error.isEmpty(), "Unknown encrypted envelope versions must fail closed.");
+        for (const QString& envelope : {
+                 QStringLiteral("enc:v2:future-format"),
+                 QStringLiteral("ENC:V1:AA==:AA=="),
+                 QStringLiteral(" enc:v1:AA==:AA== ")}) {
+            QString error;
+            const QString opened = box.open(envelope, &error);
+            QVERIFY(opened.isEmpty());
+            QVERIFY2(!error.isEmpty(), "Unknown or damaged encrypted envelope prefixes must fail closed.");
+        }
     }
 
     void handlesEmptySettings()
