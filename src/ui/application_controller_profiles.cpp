@@ -326,6 +326,11 @@ void ApplicationController::duplicateProfile(const QString& profileId) {
     }
 
     const auto servers = profileRepository_->servers(profileUuid);
+    if (!profileRepository_->lastError().isEmpty()) {
+        rollback();
+        emit operationCompleted(false, profileRepository_->lastError());
+        return;
+    }
     QHash<QUuid, QUuid> serverIds;
     for (const auto& server : servers) serverIds.insert(server.id, QUuid::createUuid());
     for (const auto& server : servers) {
