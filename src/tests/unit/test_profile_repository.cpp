@@ -12,14 +12,29 @@
 #include <QJsonArray>
 #include <QHash>
 #include <QSet>
+#include <QByteArray>
 #include <algorithm>
 using namespace coredeck;
+namespace {
+QByteArray repositoryTestKey()
+{
+    QByteArray key(32, '\\0');
+    for (int i = 0; i < key.size(); ++i)
+        key[i] = static_cast<char>(0x31 + i);
+    return key;
+}
+void installRepositoryTestKey(ProfileRepository& repository)
+{
+    repository.setCredentialKeyProviderForTesting([](QString*) { return repositoryTestKey(); });
+}
+}
 class ProfileRepositoryTests final : public QObject {
     Q_OBJECT
 private slots:
     void duplicatesProfileAtomicallyAndRemapsSubscriptionAndChainReferences(){
         QTemporaryDir directory;QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("duplicate-profile.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
         Profile source;source.name=QStringLiteral("Source workspace");QVERIFY(repository.saveProfile(source));
         Subscription feed;feed.profileId=source.id;feed.name=QStringLiteral("Source feed");feed.url=QStringLiteral("https://feed.example.net/nodes");feed.updateIntervalMinutes=120;feed.lastUpdatedUtc=QStringLiteral("2026-12-01T10:00:00Z");QVERIFY(repository.saveSubscription(feed));
@@ -77,6 +92,7 @@ private slots:
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("atomic-profile-subscription.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
 
         Profile profile;
@@ -112,13 +128,158 @@ private slots:
         QCOMPARE(repository.subscriptions(invalid.id).size(), 0);
     }
 
-    void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);}
+    void credentialSettingsAreEncryptedAtRestAndOpenedByRepository()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("credential-roundtrip.sqlite"));
+        const QString rawConnectionName = QStringLiteral("credential-raw-reader");
+        QSqlDatabase raw = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), rawConnectionName);
+        raw.setDatabaseName(path);
+        QVERIFY(raw.open());
+
+        ProfileRepository repository(path);
+        installRepositoryTestKey(repository);
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        Profile profile;
+        profile.name = QStringLiteral("Credential round trip");
+        QVERIFY(repository.saveProfile(profile));
+        Server server;
+        server.profileId = profile.id;
+        server.name = QStringLiteral("Encrypted node");
+        server.protocol = QStringLiteral("trojan");
+        server.address = QStringLiteral("credentials.example.net");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"password":"plaintext-password-42"})");
+        QVERIFY2(repository.saveServer(server), qPrintable(repository.lastError()));
+
+        QSqlQuery rawQuery(raw);
+        rawQuery.prepare(QStringLiteral("SELECT settings_json FROM servers WHERE id=:id"));
+        rawQuery.bindValue(QStringLiteral(":id"), server.id.toString(QUuid::WithoutBraces));
+        QVERIFY(rawQuery.exec());
+        QVERIFY(rawQuery.next());
+        const QString stored = rawQuery.value(0).toString();
+        QVERIFY(stored.startsWith(QStringLiteral("enc:v1:")));
+        QVERIFY(!stored.contains(QStringLiteral("plaintext-password-42")));
+        rawQuery.finish();
+
+        const auto loaded = repository.servers(profile.id);
+        QCOMPARE(loaded.size(), 1);
+        QVERIFY(loaded.first().settingsJson.contains(QStringLiteral("plaintext-password-42")));
+        raw.close();
+        raw = QSqlDatabase();
+        QSqlDatabase::removeDatabase(rawConnectionName);
+    }
+
+    void credentialDecryptionFailureIsReportedAndFailsClosed()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("credential-corrupt.sqlite"));
+        const QString rawConnectionName = QStringLiteral("credential-raw-writer");
+        QSqlDatabase raw = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), rawConnectionName);
+        raw.setDatabaseName(path);
+        QVERIFY(raw.open());
+
+        ProfileRepository repository(path);
+        installRepositoryTestKey(repository);
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        Profile profile;
+        profile.name = QStringLiteral("Corrupt credential");
+        QVERIFY(repository.saveProfile(profile));
+        Server server;
+        server.profileId = profile.id;
+        server.name = QStringLiteral("Broken credential server");
+        server.protocol = QStringLiteral("vless");
+        server.address = QStringLiteral("broken.example.net");
+        server.port = 443;
+        server.settingsJson = QStringLiteral(R"({"id":"private-id"})");
+        QVERIFY(repository.saveServer(server));
+
+        QSqlQuery corrupt(raw);
+        corrupt.prepare(QStringLiteral("UPDATE servers SET settings_json=:value WHERE id=:id"));
+        corrupt.bindValue(QStringLiteral(":value"), QStringLiteral("enc:v1:AAAA:BBBB"));
+        corrupt.bindValue(QStringLiteral(":id"), server.id.toString(QUuid::WithoutBraces));
+        QVERIFY(corrupt.exec());
+        raw.close();
+        raw = QSqlDatabase();
+        QSqlDatabase::removeDatabase(rawConnectionName);
+
+        const auto loaded = repository.servers(profile.id);
+        QVERIFY(loaded.isEmpty());
+        QVERIFY(repository.lastError().contains(QStringLiteral("Broken credential server")));
+        QVERIFY(repository.lastError().contains(QStringLiteral("Could not decrypt")));
+    }
+
+    void subscriptionRefreshPreservesEncryptedServerIdsAndPinnedState()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("encrypted-subscription.sqlite")));
+        installRepositoryTestKey(repository);
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        Profile profile;
+        profile.name = QStringLiteral("Subscription identity");
+        QVERIFY(repository.saveProfile(profile));
+        Subscription subscription;
+        subscription.profileId = profile.id;
+        subscription.name = QStringLiteral("Encrypted feed");
+        subscription.url = QStringLiteral("https://feed.example.net/nodes");
+        QVERIFY(repository.saveSubscription(subscription));
+
+        Server first;
+        first.profileId = profile.id;
+        first.subscriptionId = subscription.id;
+        first.name = QStringLiteral("Pinned feed server");
+        first.protocol = QStringLiteral("vless");
+        first.address = QStringLiteral("first.example.net");
+        first.port = 443;
+        first.settingsJson = QStringLiteral(R"({"id":"same-secret"})");
+        first.pinned = true;
+        first.pinnedOrder = 3;
+        QVERIFY(repository.saveServer(first));
+
+        Server second = first;
+        second.id = QUuid::createUuid();
+        second.name = QStringLiteral("Second feed server");
+        second.address = QStringLiteral("second.example.net");
+        second.pinned = false;
+        second.pinnedOrder = 0;
+        QVERIFY(repository.saveServer(second));
+
+        const QList<Server> incoming{first, second};
+        QVERIFY2(repository.replaceSubscriptionServers(subscription.id, profile.id, incoming),
+                 qPrintable(repository.lastError()));
+        const auto refreshed = repository.servers(profile.id);
+        QCOMPARE(refreshed.size(), 2);
+        QHash<QString, Server> byAddress;
+        for (const Server& server : refreshed) byAddress.insert(server.address, server);
+        QCOMPARE(byAddress.value(first.address).id, first.id);
+        QVERIFY(byAddress.value(first.address).pinned);
+        QCOMPARE(byAddress.value(first.address).pinnedOrder, 3);
+        QCOMPARE(byAddress.value(second.address).id, second.id);
+        QVERIFY(!byAddress.value(second.address).pinned);
+    }
+
+    void normalRepositoryConstructionDoesNotLoadCredentialKey()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProfileRepository repository(directory.filePath(QStringLiteral("lazy-key.sqlite")));
+        QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
+        QCOMPARE(repository.profiles().size(), 0);
+        QVERIFY(repository.lastError().isEmpty());
+    }
+
+    void recordsProfileSchemaMigrationVersion(){QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("schema.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);}
     void databaseFileIsRestrictedToOwnerOnUnix() {
 #ifndef Q_OS_WIN
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         const QString path = directory.filePath(QStringLiteral("private-profile.sqlite"));
         ProfileRepository repository(path);
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
         const QFileDevice::Permissions permissions = QFile::permissions(path);
         QVERIFY(permissions.testFlag(QFileDevice::ReadOwner));
@@ -137,6 +298,7 @@ private slots:
         QVERIFY(directory.isValid());
         const QString databasePath = directory.filePath(QStringLiteral("test-results.sqlite"));
         ProfileRepository repository(databasePath);
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
         Profile profile; profile.name = QStringLiteral("Connection tests");
         QVERIFY(repository.saveProfile(profile));
@@ -187,6 +349,7 @@ private slots:
 
     void persistsProfileDnsAndRoutingJson(){
         QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("profile-dns-routing.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
         Profile profile;profile.name=QStringLiteral("Test DNS Routing");
         profile.dnsJson=QStringLiteral(R"({"servers":["1.1.1.1","8.8.8.8"],"tag":"dns"})");
@@ -212,6 +375,7 @@ private slots:
         QTemporaryDir directory; QVERIFY(directory.isValid());
         Profile profile; profile.name = QStringLiteral("History retention");
         ProfileRepository repository(directory.filePath(QStringLiteral("history-retention.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
         QVERIFY(repository.saveProfile(profile));
         Server server; server.profileId = profile.id; server.name = QStringLiteral("History node");
@@ -230,8 +394,10 @@ private slots:
 
     void persistsIndependentServerTestResults(){
         QTemporaryDir d;const QString path=d.filePath(QStringLiteral("tests.sqlite"));Profile profile;profile.name=QStringLiteral("Test results");QUuid serverId;
-        {ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QVERIFY(repository.saveProfile(profile));Server server;server.profileId=profile.id;server.name=QStringLiteral("Persisted test node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("test.example.net");server.port=443;serverId=server.id;QVERIFY(repository.saveServer(server));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("tcp"),true,QStringLiteral("42 ms"),42));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("real"),false,QStringLiteral("HTTP 502"),-1));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("speed"),true,QStringLiteral("18.5 Mbit/s"),18.5));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("tcp"),true,QStringLiteral("38 ms"),38));}
-        {ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));const auto servers=repository.servers(profile.id);QCOMPARE(servers.size(),1);QCOMPARE(servers.first().tcpTestResult,QStringLiteral("38 ms"));QCOMPARE(servers.first().tcpLatencyMs,38);QCOMPARE(servers.first().realTestResult,QStringLiteral("HTTP 502"));QCOMPARE(servers.first().downloadSpeedMbps,18.5);QVERIFY(!servers.first().lastTestedAtUtc.isEmpty());const auto history=repository.serverTestHistory(serverId);QCOMPARE(history.size(),4);QCOMPARE(history.at(0).mode,QStringLiteral("tcp"));QCOMPARE(history.at(0).result,QStringLiteral("38 ms"));QCOMPARE(history.at(1).mode,QStringLiteral("speed"));QCOMPARE(history.at(2).mode,QStringLiteral("real"));QCOMPARE(history.at(3).mode,QStringLiteral("tcp"));const auto loadedServer=repository.servers(profile.id).first();QCOMPARE(loadedServer.tcpTestStatus,QStringLiteral("success"));QCOMPARE(loadedServer.realTestStatus,QStringLiteral("failed"));QCOMPARE(loadedServer.speedTestStatus,QStringLiteral("success"));}
+        {ProfileRepository repository(path);
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QVERIFY(repository.saveProfile(profile));Server server;server.profileId=profile.id;server.name=QStringLiteral("Persisted test node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("test.example.net");server.port=443;serverId=server.id;QVERIFY(repository.saveServer(server));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("tcp"),true,QStringLiteral("42 ms"),42));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("real"),false,QStringLiteral("HTTP 502"),-1));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("speed"),true,QStringLiteral("18.5 Mbit/s"),18.5));QVERIFY(repository.saveServerTestResult(serverId,QStringLiteral("tcp"),true,QStringLiteral("38 ms"),38));}
+        {ProfileRepository repository(path);
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));const auto servers=repository.servers(profile.id);QCOMPARE(servers.size(),1);QCOMPARE(servers.first().tcpTestResult,QStringLiteral("38 ms"));QCOMPARE(servers.first().tcpLatencyMs,38);QCOMPARE(servers.first().realTestResult,QStringLiteral("HTTP 502"));QCOMPARE(servers.first().downloadSpeedMbps,18.5);QVERIFY(!servers.first().lastTestedAtUtc.isEmpty());const auto history=repository.serverTestHistory(serverId);QCOMPARE(history.size(),4);QCOMPARE(history.at(0).mode,QStringLiteral("tcp"));QCOMPARE(history.at(0).result,QStringLiteral("38 ms"));QCOMPARE(history.at(1).mode,QStringLiteral("speed"));QCOMPARE(history.at(2).mode,QStringLiteral("real"));QCOMPARE(history.at(3).mode,QStringLiteral("tcp"));const auto loadedServer=repository.servers(profile.id).first();QCOMPARE(loadedServer.tcpTestStatus,QStringLiteral("success"));QCOMPARE(loadedServer.realTestStatus,QStringLiteral("failed"));QCOMPARE(loadedServer.speedTestStatus,QStringLiteral("success"));}
     }
     void upgradesLegacyServerSubscriptionColumn(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("legacy-profile.sqlite"));
@@ -245,21 +411,24 @@ private slots:
             q.bindValue(QStringLiteral(":id"),QUuid::createUuid().toString(QUuid::WithoutBraces));q.bindValue(QStringLiteral(":profile"),profileId);QVERIFY(q.exec());db.close();
         }
         QSqlDatabase::removeDatabase(connection);
-        ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);
+        ProfileRepository repository(path);
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));QCOMPARE(repository.schemaVersion(),7);
         const auto servers=repository.servers(QUuid(profileId));QCOMPARE(servers.size(),1);QCOMPARE(servers.first().name,QStringLiteral("Legacy node"));QVERIFY(servers.first().subscriptionId.isNull());
     }
     void restoresProfilesServersAndSubscriptionsAfterRestart(){
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("restart.sqlite"));
         QUuid profileId,serverId,subscriptionId;
         {
-            ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+            ProfileRepository repository(path);
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
             Profile profile;profile.name=QStringLiteral("Persisted workspace");profileId=profile.id;QVERIFY(repository.saveProfile(profile));
             Server server;server.profileId=profileId;server.name=QStringLiteral("Persisted node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("persist.example.net");server.port=443;serverId=server.id;QVERIFY(repository.saveServer(server));
             Subscription subscription;subscription.profileId=profileId;subscription.name=QStringLiteral("Persisted feed");subscription.url=QStringLiteral("https://feed.example.net/list");subscription.updateIntervalMinutes=90;subscriptionId=subscription.id;QVERIFY(repository.saveSubscription(subscription));
             QVERIFY(repository.markSubscriptionUpdated(subscriptionId,QStringLiteral("2026-12-01T10:00:00Z")));
         }
         {
-            ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+            ProfileRepository repository(path);
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
             const auto profiles=repository.profiles();QCOMPARE(profiles.size(),1);QCOMPARE(profiles.first().id,profileId);
             const auto servers=repository.servers(profileId);QCOMPARE(servers.size(),1);QCOMPARE(servers.first().id,serverId);QCOMPARE(servers.first().name,QStringLiteral("Persisted node"));
             const auto subscriptions=repository.subscriptions(profileId);QCOMPARE(subscriptions.size(),1);QCOMPARE(subscriptions.first().id,subscriptionId);
@@ -270,6 +439,7 @@ private slots:
     void isolatesServersAndSubscriptionsAcrossProfileWorkspaces(){
         QTemporaryDir directory;QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("profile-isolation.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
         Profile europe;europe.name=QStringLiteral("Europe");QVERIFY(repository.saveProfile(europe));
         Profile asia;asia.name=QStringLiteral("Asia");QVERIFY(repository.saveProfile(asia));
@@ -368,7 +538,8 @@ private slots:
     }
     void subscriptionRefreshCannotSilentlyBreakProxyChains(){
         QTemporaryDir directory;QVERIFY(directory.isValid());
-        ProfileRepository repository(directory.filePath(QStringLiteral("subscription-chain.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        ProfileRepository repository(directory.filePath(QStringLiteral("subscription-chain.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
         Profile profile;profile.name=QStringLiteral("Subscription Chain");QVERIFY(repository.saveProfile(profile));
         Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Provider");subscription.url=QStringLiteral("https://provider.example.net/list");QVERIFY(repository.saveSubscription(subscription));
         Server first;first.id=QUuid::createUuidV5(subscription.id,QByteArray("first"));first.name=QStringLiteral("Feed hop one");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("one.example.net");first.port=443;
@@ -445,7 +616,8 @@ private slots:
             db.close();db=QSqlDatabase();
         }
         QSqlDatabase::removeDatabase(connection);
-        {ProfileRepository repository(path);QVERIFY(repository.isOpen());QVERIFY(!repository.lastError().isEmpty());QCOMPARE(repository.schemaVersion(),0);}
+        {ProfileRepository repository(path);
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());QVERIFY(!repository.lastError().isEmpty());QCOMPARE(repository.schemaVersion(),0);}
         const QString verifyConnection=QUuid::createUuid().toString(QUuid::WithoutBraces);
         {
             QSqlDatabase db=QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),verifyConnection);db.setDatabaseName(path);QVERIFY(db.open());
@@ -462,6 +634,7 @@ private slots:
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("profile-import.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
 
         Profile profile;
@@ -490,6 +663,7 @@ private slots:
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("profile-import-rollback.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
 
         Profile profile;
@@ -521,6 +695,7 @@ private slots:
     void atomicallyRollsBackProfileServerBatchOnFailure() {
         QTemporaryDir directory; QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("atomic-import.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
         Profile profile; profile.name = QStringLiteral("Atomic import"); QVERIFY(repository.saveProfile(profile));
 
@@ -537,7 +712,8 @@ private slots:
     }
 
     void storesProxyChainAsAProfileServerEntry(){
-        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("chain-entry.sqlite")));QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("chain-entry.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
         Profile profile;profile.name=QStringLiteral("Chain workspace");QVERIFY(repository.saveProfile(profile));
         Server first;first.profileId=profile.id;first.name=QStringLiteral("Hop one");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("one.example.net");first.port=443;QVERIFY(repository.saveServer(first));
         Server second;second.profileId=profile.id;second.name=QStringLiteral("Hop two");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("two.example.net");second.port=443;QVERIFY(repository.saveServer(second));
@@ -549,7 +725,8 @@ private slots:
     }
 
     void loadsServersAcrossProfilesInOneCollection(){
-        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("all-servers.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("all-servers.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile first;first.name=QStringLiteral("First profile");QVERIFY(repository.saveProfile(first));
         Profile second;second.name=QStringLiteral("Second profile");QVERIFY(repository.saveProfile(second));
         Server a;a.profileId=first.id;a.name=QStringLiteral("A");a.protocol=QStringLiteral("vless");a.address=QStringLiteral("a.example.net");a.port=443;QVERIFY(repository.saveServer(a));
@@ -565,7 +742,8 @@ private slots:
         QTemporaryDir d;QVERIFY(d.isValid());const QString path=d.filePath(QStringLiteral("pinned.sqlite"));
         QUuid profileId,firstId,secondId;
         {
-            ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+            ProfileRepository repository(path);
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
             Profile profile;profile.name=QStringLiteral("Pinned profile");profileId=profile.id;QVERIFY(repository.saveProfile(profile));
             Server first;first.profileId=profileId;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;firstId=first.id;QVERIFY(repository.saveServer(first));
             Server second;second.profileId=profileId;second.name=QStringLiteral("Second");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=443;secondId=second.id;QVERIFY(repository.saveServer(second));
@@ -574,14 +752,16 @@ private slots:
             const auto ordered=repository.servers(profileId);QCOMPARE(ordered.size(),2);QCOMPARE(ordered.at(0).id,secondId);QVERIFY(ordered.at(0).pinned);QCOMPARE(ordered.at(0).pinnedOrder,0);QCOMPARE(ordered.at(1).id,firstId);QCOMPARE(ordered.at(1).pinnedOrder,1);
         }
         {
-            ProfileRepository repository(path);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
+            ProfileRepository repository(path);
+        installRepositoryTestKey(repository);QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
             const auto ordered=repository.servers(profileId);QCOMPARE(ordered.size(),2);QCOMPARE(ordered.at(0).id,secondId);QCOMPARE(ordered.at(1).id,firstId);
             QVERIFY(repository.setServerPinned(secondId,false));const auto unpinned=repository.servers(profileId);QCOMPARE(unpinned.last().id,secondId);QVERIFY(!unpinned.last().pinned);
         }
     }
 
     void rejectsPinnedReorderWithForeignOrDuplicateIds(){
-        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-validation.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-validation.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("One");QVERIFY(repository.saveProfile(profile));
         Profile other;other.name=QStringLiteral("Two");QVERIFY(repository.saveProfile(other));
         Server server;server.profileId=profile.id;server.name=QStringLiteral("Pinned");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;QVERIFY(repository.saveServer(server));QVERIFY(repository.setServerPinned(server.id,true));
@@ -591,7 +771,8 @@ private slots:
     }
 
     void rejectsPartialPinnedReorder(){
-        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-partial.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-partial.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Pinned");QVERIFY(repository.saveProfile(profile));
         Server first;first.profileId=profile.id;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;QVERIFY(repository.saveServer(first));
         Server second;second.profileId=profile.id;second.name=QStringLiteral("Second");second.protocol=QStringLiteral("vless");second.address=QStringLiteral("second.example.net");second.port=443;QVERIFY(repository.saveServer(second));
@@ -601,7 +782,8 @@ private slots:
     }
 
     void pinningSubscriptionServerPreservesSubscriptionOwnership(){
-        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-subscription-owner.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-subscription-owner.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Subscription");QVERIFY(repository.saveProfile(profile));
         Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Feed");subscription.url=QStringLiteral("https://feed.example.net/list");QVERIFY(repository.saveSubscription(subscription));
         Server server;server.profileId=profile.id;server.subscriptionId=subscription.id;server.name=QStringLiteral("Feed node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;QVERIFY(repository.saveServer(server));
@@ -610,7 +792,8 @@ private slots:
     }
 
     void legacyFavoriteDetachesSubscriptionServer(){
-        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("legacy-favorite.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("legacy-favorite.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Subscription");QVERIFY(repository.saveProfile(profile));
         Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Feed");subscription.url=QStringLiteral("https://feed.example.net/list");QVERIFY(repository.saveSubscription(subscription));
         Server server;server.profileId=profile.id;server.subscriptionId=subscription.id;server.name=QStringLiteral("Feed node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;QVERIFY(repository.saveServer(server));
@@ -619,7 +802,8 @@ private slots:
     }
 
     void subscriptionRefreshPreservesPinForStableServerIds(){
-        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-subscription.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("pinned-subscription.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Subscription profile");QVERIFY(repository.saveProfile(profile));
         Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Feed");subscription.url=QStringLiteral("https://feed.example.net/list");QVERIFY(repository.saveSubscription(subscription));
         Server server;server.id=QUuid::createUuidV5(profile.id,QByteArray("stable-server"));server.profileId=profile.id;server.name=QStringLiteral("Feed node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;
@@ -631,6 +815,7 @@ private slots:
     void exportsAndImportsPortableChainWithDependenciesAcrossProfiles(){
         QTemporaryDir directory;QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("chain-archive.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
         Profile source;source.name=QStringLiteral("Source");QVERIFY(repository.saveProfile(source));
         Server first;first.profileId=source.id;first.name=QStringLiteral("Paris");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("paris.example.net");first.port=443;first.settingsJson=QStringLiteral(R"({"id":"11111111-1111-4111-8111-111111111111","encryption":"none"})");QVERIFY(repository.saveServer(first));
@@ -673,6 +858,7 @@ private slots:
     void exportsAndImportsStandaloneProfileWithRemappedChainDependencies() {
         QTemporaryDir directory;QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("profile-archive.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(),qPrintable(repository.lastError()));
         Profile source;source.name=QStringLiteral("Workspace");
         source.dnsJson=QStringLiteral(R"({"servers":["9.9.9.9"],"strategy":"prefer_ipv4","futureDnsOption":{"enabled":true}})");
@@ -731,7 +917,8 @@ private slots:
     }
 
     void rejectsIncompleteProfileArchiveWithoutPartialImport() {
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("profile-archive-invalid.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("profile-archive-invalid.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile source;source.name=QStringLiteral("Source");QVERIFY(repository.saveProfile(source));
         Server first;first.profileId=source.id;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;QVERIFY(repository.saveServer(first));
         Server second;second.profileId=source.id;second.name=QStringLiteral("Second");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=443;QVERIFY(repository.saveServer(second));
@@ -748,7 +935,8 @@ private slots:
     }
 
     void protectsDialThroughDependenciesWhenDisablingOrRemovingServers() {
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("dial-through-dependencies.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("dial-through-dependencies.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Workspace");QVERIFY(repository.saveProfile(profile));
         Server dialer;dialer.profileId=profile.id;dialer.name=QStringLiteral("Dialer");dialer.protocol=QStringLiteral("socks");dialer.address=QStringLiteral("dialer.example.net");dialer.port=1080;QVERIFY(repository.saveServer(dialer));
         Server routed;routed.profileId=profile.id;routed.name=QStringLiteral("Routed");routed.protocol=QStringLiteral("vless");routed.address=QStringLiteral("routed.example.net");routed.port=443;
@@ -762,7 +950,8 @@ private slots:
     }
 
     void rejectsMalformedProxyChainArchivesWithoutPartialImport(){
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("chain-archive-invalid.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("chain-archive-invalid.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile target;target.name=QStringLiteral("Target");QVERIFY(repository.saveProfile(target));
         QJsonDocument invalid(QJsonObject{
             {QStringLiteral("format"),QStringLiteral("coredeck.proxy-chain")},
@@ -785,7 +974,8 @@ private slots:
     }
 
         void rejectsProxyChainArchiveWithMissingDialThroughDependency() {
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("chain-dialer-missing.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("chain-dialer-missing.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile source;source.name=QStringLiteral("Source");QVERIFY(repository.saveProfile(source));
         Server first;first.profileId=source.id;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;QVERIFY(repository.saveServer(first));
         Server dialer;dialer.profileId=source.id;dialer.name=QStringLiteral("Dialer");dialer.protocol=QStringLiteral("socks");dialer.address=QStringLiteral("dialer.example.net");dialer.port=1080;QVERIFY(repository.saveServer(dialer));
@@ -805,7 +995,8 @@ private slots:
     }
 
     void removesChainsAndTheirHopsAtomicallyOrRejectsBrokenDependencies(){
-        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("bulk-chain-delete.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir directory;ProfileRepository repository(directory.filePath(QStringLiteral("bulk-chain-delete.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Workspace");QVERIFY(repository.saveProfile(profile));
         Server first;first.profileId=profile.id;first.name=QStringLiteral("First");first.protocol=QStringLiteral("vless");first.address=QStringLiteral("first.example.net");first.port=443;QVERIFY(repository.saveServer(first));
         Server second;second.profileId=profile.id;second.name=QStringLiteral("Second");second.protocol=QStringLiteral("trojan");second.address=QStringLiteral("second.example.net");second.port=443;QVERIFY(repository.saveServer(second));
@@ -822,6 +1013,7 @@ private slots:
     void returnsProfileCountsInOneConsistentSummary(){
         QTemporaryDir directory; QVERIFY(directory.isValid());
         ProfileRepository repository(directory.filePath(QStringLiteral("profile-statistics.sqlite")));
+        installRepositoryTestKey(repository);
         QVERIFY2(repository.isOpen(), qPrintable(repository.lastError()));
 
         Profile profile; profile.name = QStringLiteral("Statistics profile");
@@ -856,7 +1048,8 @@ private slots:
     }
 
     void removingSubscriptionRemovesOwnedServers(){
-        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("subscriptions.sqlite")));QVERIFY(repository.isOpen());
+        QTemporaryDir d;ProfileRepository repository(d.filePath(QStringLiteral("subscriptions.sqlite")));
+        installRepositoryTestKey(repository);QVERIFY(repository.isOpen());
         Profile profile;profile.name=QStringLiteral("Subscription profile");QVERIFY(repository.saveProfile(profile));
         Subscription subscription;subscription.profileId=profile.id;subscription.name=QStringLiteral("Feed");subscription.url=QStringLiteral("https://feed.example.net/list");QVERIFY(repository.saveSubscription(subscription));
         Server server;server.profileId=profile.id;server.subscriptionId=subscription.id;server.name=QStringLiteral("Feed node");server.protocol=QStringLiteral("vless");server.address=QStringLiteral("node.example.net");server.port=443;
