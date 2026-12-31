@@ -28,6 +28,7 @@ QVariantList ApplicationController::prepareServersModel() const {
 
     QUuid profileUuid(activeProfileId_);
     auto servers = profileRepository_->servers(profileUuid);
+    reportProfileReadError();
     for (const auto& server : servers) {
         result.append(prepareServerMap(server));
     }
@@ -322,9 +323,23 @@ QVariantMap ApplicationController::getInstanceDetails(const QUuid& instanceId) c
     return prepareInstanceMap(instance, profileName, selectedServer);
 }
 
+void ApplicationController::reportProfileReadError() const
+{
+    const QString message = profileRepository_ ? profileRepository_->lastError() : QString();
+    if (message.isEmpty()) {
+        lastReportedProfileReadError_.clear();
+        return;
+    }
+    if (message == lastReportedProfileReadError_)
+        return;
+    lastReportedProfileReadError_ = message;
+    emit const_cast<ApplicationController*>(this)->operationCompleted(false, message);
+}
+
 QVariantList ApplicationController::getProfileServers(const QString& profileId) const {
     QUuid profileUuid(profileId);
     auto servers = profileRepository_->servers(profileUuid);
+    reportProfileReadError();
     QVariantList result;
     for (const auto& server : servers) {
         result.append(prepareServerMap(server));
@@ -335,6 +350,7 @@ QVariantList ApplicationController::getProfileServers(const QString& profileId) 
 QVariantMap ApplicationController::getAllProfileServersFromUi() const {
     QHash<QString, QVariantList> grouped;
     const auto servers = profileRepository_->allServers();
+    reportProfileReadError();
     for (const Server& server : servers) {
         const QString profileId = server.profileId.toString(QUuid::WithoutBraces);
         grouped[profileId].append(prepareServerMap(server));

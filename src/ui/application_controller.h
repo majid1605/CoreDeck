@@ -522,6 +522,7 @@ private:
     void saveSettings();
     void emitUiDataChanged();
     void updateFocusedInstanceProperties();
+    void reportProfileReadError() const;
 
     // Non-null while an asynchronous core installation is in flight.
     QFutureWatcherBase* coreInstallWatcher_ = nullptr;
@@ -531,6 +532,7 @@ private:
     std::unique_ptr<InstanceRepository> instanceRepository_;
     std::unique_ptr<TorServiceRepository> torServiceRepository_;
     std::unique_ptr<ProfileRepository> profileRepository_;
+    mutable QString lastReportedProfileReadError_;
     std::unique_ptr<InstanceRegistry> instanceRegistry_;
     QHash<QUuid, QSharedPointer<QTemporaryDir>> instanceConfigDirectories_;
     std::unique_ptr<CoreProcessManager> coreProcessManager_;

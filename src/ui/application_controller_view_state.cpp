@@ -125,6 +125,7 @@ QVariantList ApplicationController::selectedProfileServers() const {
     if (activeProfileId_.isEmpty()) return {};
     QUuid profileUuid(activeProfileId_);
     auto servers = profileRepository_->servers(profileUuid);
+    reportProfileReadError();
     QVariantList result;
     for (const auto& server : servers) {
         result.append(prepareServerMap(server));

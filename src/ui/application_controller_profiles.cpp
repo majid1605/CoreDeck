@@ -101,6 +101,11 @@ QVariantMap ApplicationController::serverDeletionImpactFromUi(const QString& pro
     }
 
     const auto servers = profileRepository_->servers(profileUuid);
+    reportProfileReadError();
+    if (!profileRepository_->lastError().isEmpty()) {
+        result.insert(QStringLiteral("message"), profileRepository_->lastError());
+        return result;
+    }
     const auto target = std::find_if(servers.cbegin(), servers.cend(),
         [&](const Server& server) { return server.id == serverUuid; });
     if (target == servers.cend()) {

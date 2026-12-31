@@ -3377,7 +3377,9 @@ QString ApplicationController::testProgressFromUi() const {
 }
 
 int ApplicationController::serverCountFromUi(const QString& profileId) const {
-    return profileRepository_->servers(QUuid(profileId)).size();
+    const auto servers = profileRepository_->servers(QUuid(profileId));
+    reportProfileReadError();
+    return servers.size();
 }
 
 void ApplicationController::setFavoriteFromUi(const QString& profileId, const QString& serverId, bool favorite) {
