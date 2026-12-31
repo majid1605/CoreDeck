@@ -1,8 +1,10 @@
 #include "infrastructure/profile_repository.h"
+#include "infrastructure/credential_key.h"
 #include "application/instance_warp_policy.h"
 #include "infrastructure/instance_repository.h"
 #include "infrastructure/database_connection.h"
 #include <QTemporaryDir>
+#include <QDir>
 #include <QFile>
 #include <QFileDevice>
 #include <QTest>
@@ -362,6 +364,51 @@ private slots:
         }
         QCOMPARE(refreshedIds, QSet<QUuid>({first.id, second.id}));
         QCOMPARE(pinnedIds, QSet<QUuid>({first.id}));
+    }
+
+    void linuxEnsureDoesNotReplaceAnInaccessibleExistingKey()
+    {
+#ifdef Q_OS_LINUX
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString binDirectory = directory.filePath(QStringLiteral("bin"));
+        QVERIFY(QDir().mkpath(binDirectory));
+        const QString executable = QDir(binDirectory).filePath(QStringLiteral("secret-tool"));
+        const QString marker = directory.filePath(QStringLiteral("store-was-called"));
+        QFile script(executable);
+        QVERIFY(script.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        const QByteArray scriptContents = QByteArrayLiteral(
+            "#!/bin/sh\n"
+            "case \"$1\" in\n"
+            "  search) printf '[existing-item]\\nlabel = CoreDeck credentials key\\n'; exit 0 ;;\n"
+            "  lookup) exit 1 ;;\n"
+            "  store) printf 'called\\n' > \"$COREDECK_TEST_STORE_MARKER\"; exit 0 ;;\n"
+            "esac\n"
+            "exit 2\n");
+        QCOMPARE(script.write(scriptContents), qint64(scriptContents.size()));
+        script.close();
+        QVERIFY(QFile::setPermissions(executable,
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+
+        const QByteArray oldPath = qgetenv("PATH");
+        const QByteArray oldMarker = qgetenv("COREDECK_TEST_STORE_MARKER");
+        qputenv("PATH", (binDirectory.toLocal8Bit() + QByteArrayLiteral(":") + oldPath));
+        qputenv("COREDECK_TEST_STORE_MARKER", marker.toLocal8Bit());
+
+        QString error;
+        const QByteArray key = ensureCredentialKey(&error);
+
+        if (oldPath.isNull()) qunsetenv("PATH"); else qputenv("PATH", oldPath);
+        if (oldMarker.isNull()) qunsetenv("COREDECK_TEST_STORE_MARKER");
+        else qputenv("COREDECK_TEST_STORE_MARKER", oldMarker);
+
+        QVERIFY2(key.isEmpty(), qPrintable(error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY2(!QFileInfo::exists(marker),
+                 "An inaccessible existing key must never trigger secret-tool store.");
+#else
+        QSKIP("Linux Secret Service behavior is only applicable on Linux.");
+#endif
     }
 
     void normalRepositoryConstructionDoesNotLoadCredentialKey()
