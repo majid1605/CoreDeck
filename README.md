@@ -56,7 +56,7 @@ Build with Visual Studio 2022 C++ tools, CMake, Qt 6.8.3 (or the supported Qt 6.
 - `.github/workflows/build-and-test.yml` builds and runs unit/integration tests on Linux and Windows.
 - `.github/workflows/release.yml` builds portable Linux x64 and Windows x64 packages, runs tests, verifies deployed Qt/QML components, and performs a GUI startup smoke test. Linux output is a `.tar.gz` directory archive; Windows output is a `.zip`.
 - Workflow artifacts are temporary CI downloads, not signed or permanent releases. A tagged `v*` push triggers publication of both packages and a `SHA256SUMS` file.
-- Qt is dynamically deployed. Review the exact Qt and third-party license notices and applicable redistribution obligations before publishing binaries. See [dependency and license notes](docs/architecture/DEPENDENCIES_AND_LICENSES.md).
+- Qt is dynamically deployed. Packages include the LGPL-3.0-only text and a Qt third-party notice, but the per-binary SBOM, corresponding Qt source/source offer and LGPL relinking/installation obligations still require release review. Do not treat a green CI run as legal clearance to redistribute binaries. See [dependency and license notes](docs/architecture/DEPENDENCIES_AND_LICENSES.md).
 
 Portable mode stores the SQLite database, QSettings preferences, generated Instance configurations, and logs below `data/` beside the launcher. Keep the entire data directory when moving or backing up an installation. The portable launcher sets `COREDECK_PORTABLE_DATA_DIR`; moving the directory does not move or export the OS credential-store key.
 
