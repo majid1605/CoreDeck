@@ -1550,3 +1550,9 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 ### CI diagnostics addendum
 - The first persisted Windows diagnostic rerun exposed a path-resolution error after changing the PowerShell working directory; the log path is now anchored to `GITHUB_WORKSPACE` so the direct QtTest output can be captured.
 - Qt 6.8.3 setup now uses the correct `linux_gcc_64` architecture. The next failure identified that `qtdeclarative` and `qttools` are base-install archives rather than add-on modules; the invalid `modules` argument has been removed so aqt installs the full base Qt archive set.
+
+
+### Windows test-root-cause findings
+- The sing-box-lx failures were caused by tests writing `QSettings` values without calling `sync()`; the Windows registry backend did not expose those pending writes to the builder's separate settings instance. The tests now use a scoped preference helper that synchronizes each change and restores state even when an assertion fails.
+- The WARP fake HTTP server could process the same socket more than once when Windows delivered additional `readyRead` notifications. It now guards each socket after one complete request and clears its per-socket state on disconnect.
+- The WARP User-Agent assertion now compares HTTP header names case-insensitively, as required by HTTP semantics. The license-refresh assertion also reports the manager error if it fails again.
