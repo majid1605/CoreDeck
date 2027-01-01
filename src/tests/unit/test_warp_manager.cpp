@@ -360,6 +360,9 @@ private slots:
         QVERIFY(!(directoryPermissions & QFileDevice::ExeOther));
 #endif
 
+        // Windows does not allow deleting a file while this test's QFile handle remains open.
+        encrypted.close();
+
         WarpManager reloaded(directory.path(), baseUrl);
         QVERIFY(reloaded.isRegistered());
         QCOMPARE(reloaded.status().value(QStringLiteral("deviceId")).toString(), QStringLiteral("device-1"));
@@ -367,7 +370,10 @@ private slots:
         QSignalSpy removed(&reloaded, &WarpManager::operationFinished);
         reloaded.removeDevice();
         QTRY_COMPARE(removed.count(), 1);
-        QVERIFY(removed.takeFirst().at(0).toBool());
+        const QList<QVariant> removeResult = removed.takeFirst();
+        QVERIFY2(removeResult.at(0).toBool(), qPrintable(removeResult.at(1).toString()));
+        QVERIFY(!QFileInfo::exists(encryptedPath));
+        QVERIFY(!QFileInfo::exists(secretTool.keyPath()));
     }
 
     void encryptedIdentitySurvivesMovingPortableDataDirectoryOnSameUser()
