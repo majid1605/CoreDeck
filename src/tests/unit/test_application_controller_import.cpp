@@ -57,6 +57,7 @@ void ApplicationControllerImportTests::init() {
             "set -eu\n"
             "secret_path='%1'\n"
             "case \"$1\" in\n"
+            "  search) if [ -f \"$secret_path\" ]; then printf \"CoreDeck credential item\\n\"; fi; exit 0 ;;\n"
             "  lookup) if [ -f \"$secret_path\" ]; then cat \"$secret_path\"; else exit 1; fi ;;\n"
             "  store) cat > \"$secret_path\"; chmod 600 \"$secret_path\" ;;\n"
             "  *) exit 2 ;;\n"
@@ -91,6 +92,12 @@ void ApplicationControllerImportTests::reportsCurrentProcessResidentMemory() {
         QVERIFY(second.valid);
         QVERIFY(second.memoryBytes > 0);
         QVERIFY(second.cpuPercent >= 0.0);
+    }
+
+void ApplicationControllerImportTests::exposesQtRuntimeVersionToQml() {
+        coredeck::ApplicationController controller;
+        QVERIFY(controller.metaObject()->indexOfMethod("qtRuntimeVersion()") >= 0);
+        QVERIFY(!controller.qtRuntimeVersion().isEmpty());
     }
 
 void ApplicationControllerImportTests::createsInstancesWithAutomaticPortsAndReturnsTheirId() {

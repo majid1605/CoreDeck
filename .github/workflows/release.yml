@@ -1,0 +1,205 @@
+name: Portable release
+
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coredeck-portable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable-linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config openssl libssl-dev libsqlite3-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 patchelf libgl1 libegl1
+      - name: Set up Qt 6.8.3
+        uses: jurplel/install-qt-action@v4
+        with:
+          host: linux
+          target: desktop
+          version: "6.8.3"
+          arch: linux_gcc_64
+          cache: true
+      - name: Configure portable Release build
+        run: cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCOREDECK_BUILD_PORTABLE=ON
+      - name: Build application, tests, and portable directory
+        run: cmake --build build/release --parallel 2
+      - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build/release --output-on-failure --parallel 2
+      - name: Verify portable layout
+        run: |
+          set -euo pipefail
+          portable="build/release/dist/CoreDeck-Portable"
+          test -x "$portable/CoreDeck"
+          test -x "$portable/bin/coredeck"
+          test -d "$portable/qml" || test -d "$portable/bin/qml" || test -d "$portable/lib/qt6/qml"
+          test -d "$portable/data/instances"
+          test -d "$portable/data/backups"
+          test -d "$portable/data/settings"
+          test -d "$portable/cores"
+          test -d "$portable/licenses"
+          test -f "$portable/licenses/CoreDeck-LICENSE.txt"
+          test -f "$portable/licenses/LGPL-3.0-only.txt"
+          test -f "$portable/licenses/THIRD_PARTY_NOTICES.txt"
+          find "$portable" -type f | sort
+      - name: Smoke test portable launcher
+        run: |
+          set -euo pipefail
+          portable="build/release/dist/CoreDeck-Portable"
+          log="$RUNNER_TEMP/coredeck-portable-smoke.log"
+          set +e
+          QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout --signal=TERM --kill-after=5s 20s "$portable/CoreDeck" >"$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          if [ "$status" -ne 124 ]; then echo "Unexpected launcher exit: $status"; exit 1; fi
+          if grep -Eiq 'ReferenceError|TypeError|Unable to assign|QQmlApplicationEngine failed to load component|module ".*" is not installed' "$log"; then exit 1; fi
+      - name: Remove smoke-test data and archive
+        run: |
+          set -euo pipefail
+          portable="build/release/dist/CoreDeck-Portable"
+          rm -rf "$portable/data"
+          mkdir -p "$portable/data/instances" "$portable/data/backups" "$portable/data/settings"
+          chmod 700 "$portable/data" "$portable/data/instances" "$portable/data/backups" "$portable/data/settings"
+          if find "$portable/data" -type f -print -quit | grep -q .; then exit 1; fi
+          tar -C build/release/dist -czf CoreDeck-Portable-linux-x64.tar.gz CoreDeck-Portable
+      - name: Upload Linux portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Portable-linux-x64
+          path: CoreDeck-Portable-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload Linux CTest logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Linux-CTest-Logs
+          path: build/release/Testing/Temporary/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  portable-windows:
+    runs-on: windows-2022
+    timeout-minutes: 50
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Qt 6.8.3 for MSVC 2022
+        uses: jurplel/install-qt-action@v4
+        with:
+          host: windows
+          target: desktop
+          version: "6.8.3"
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Install OpenSSL
+        shell: pwsh
+        run: |
+          vcpkg install openssl:x64-windows
+          Add-Content $env:GITHUB_PATH "$env:VCPKG_ROOT\installed\x64-windows\bin"
+      - name: Configure portable Release build
+        shell: pwsh
+        run: cmake -S . -B build/release -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DBUILD_TESTING=ON -DCOREDECK_BUILD_PORTABLE=ON
+      - name: Build application, tests, and portable directory
+        run: cmake --build build/release --config Release --parallel 2
+      - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build/release -C Release --output-on-failure --parallel 2
+      - name: Verify portable layout
+        shell: pwsh
+        run: |
+          $portable = "build/release/dist/CoreDeck-Portable"
+          $required = @("$portable/CoreDeck.cmd", "$portable/bin/coredeck.exe", "$portable/data/instances", "$portable/data/backups", "$portable/data/settings", "$portable/cores", "$portable/licenses", "$portable/licenses/CoreDeck-LICENSE.txt", "$portable/licenses/LGPL-3.0-only.txt", "$portable/licenses/THIRD_PARTY_NOTICES.txt")
+          foreach ($path in $required) { if (-not (Test-Path $path)) { throw "Portable payload missing: $path" } }
+          $qmlRoots = @("$portable/qml", "$portable/bin/qml", "$portable/lib/qt6/qml")
+          if (-not ($qmlRoots | Where-Object { Test-Path $_ })) { throw "Qt QML deployment directory is missing." }
+          Get-ChildItem $portable -Recurse -File | Select-Object -ExpandProperty FullName
+      - name: Smoke test portable launcher
+        shell: pwsh
+        run: |
+          $portable = Join-Path (Get-Location) "build/release/dist/CoreDeck-Portable"
+          $log = Join-Path $env:RUNNER_TEMP "coredeck-portable-smoke.log"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_FORCE_STDERR_LOGGING = "1"
+          $launcher = Join-Path $portable "CoreDeck.cmd"
+          $process = Start-Process -FilePath $env:ComSpec -ArgumentList @("/c", "`"$launcher`"") -WorkingDirectory $portable -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+          if (-not $process.WaitForExit(20000)) {
+            # CoreDeck.cmd starts the GUI process as a child. Kill the complete
+            # process tree so the app cannot retain its SQLite handle during cleanup.
+            & taskkill.exe /PID $process.Id /T /F | Out-Null
+            $process.WaitForExit()
+            $status = "timeout"
+          } else {
+            $status = [string]$process.ExitCode
+          }
+          if (Test-Path "$log.err") { Get-Content "$log.err" | Add-Content $log }
+          if ($status -ne "timeout") { Get-Content $log; throw "Unexpected launcher exit: $status" }
+          if (Select-String -Path $log -Pattern 'ReferenceError|TypeError|Unable to assign|QQmlApplicationEngine failed to load component|module ".*" is not installed' -Quiet) { Get-Content $log; throw "QML startup errors were detected." }
+      - name: Remove smoke-test data and archive
+        shell: pwsh
+        run: |
+          $portable = "build/release/dist/CoreDeck-Portable"
+          Remove-Item "$portable/data" -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$portable/data/instances", "$portable/data/backups", "$portable/data/settings" | Out-Null
+          Compress-Archive -Path "$portable/*" -DestinationPath "CoreDeck-Portable-windows-x64.zip" -CompressionLevel Optimal
+      - name: Upload Windows portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Portable-windows-x64
+          path: CoreDeck-Portable-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload Windows CTest logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Windows-CTest-Logs
+          path: build/release/Testing/Temporary/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [portable-linux, portable-windows]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download Linux package
+        uses: actions/download-artifact@v4
+        with:
+          name: CoreDeck-Portable-linux-x64
+          path: dist/linux
+      - name: Download Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: CoreDeck-Portable-windows-x64
+          path: dist/windows
+      - name: Generate SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum linux/CoreDeck-Portable-linux-x64.tar.gz windows/CoreDeck-Portable-windows-x64.zip > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/linux/CoreDeck-Portable-linux-x64.tar.gz dist/windows/CoreDeck-Portable-windows-x64.zip dist/SHA256SUMS --title "CoreDeck $GITHUB_REF_NAME" --generate-notes --verify-tag

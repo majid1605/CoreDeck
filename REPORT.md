@@ -1528,3 +1528,128 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 ### Source-review correction found during DNS integration
 - The existing `test_singbox_config_builder.cpp` had a premature QObject test-class closing brace before the TLS-fragmentation test slots. Those methods were outside the test class and therefore not registered as slots. The class boundary was corrected and DNS builder integration tests were placed inside the test class.
 - This was a source-level correction only; no test runner or compiler was invoked.
+
+
+---
+
+## 2027-01-01 — CI regression repair and release verification
+
+### Changes
+- Replaced the invalid Shadowsocks standard-Base64 regression fixture with a valid UTF-8 SIP002 URI that exercises the standard Base64 alphabet.
+- Updated the Linux-only fake Secret Service executable in the ApplicationController import test to support the production `secret-tool search` existence probe without introducing a production fallback.
+- Exposed the existing core-installed query as a QML-invokable public method and imported the CoreDeck module in HelpHint.qml.
+- Replaced the undocumented `Qt.version` QML access with the runtime version returned by Qt's `qVersion()`, with a meta-object regression test.
+- Added persisted verbose Windows test reruns to CI artifacts so failures without CTest output can be diagnosed.
+
+### Verification
+- PR #11 Linux build and unit/integration test job passed.
+- Windows build passed, but the test job still fails in `singbox_config_builder` and `test_warp_manager`; their verbose diagnostics are being captured before any behavior or assertions are changed.
+- Windows portable packaging and full portable smoke verification remain pending.
+
+
+### CI diagnostics addendum
+- The first persisted Windows diagnostic rerun exposed a path-resolution error after changing the PowerShell working directory; the log path is now anchored to `GITHUB_WORKSPACE` so the direct QtTest output can be captured.
+- Qt 6.8.3 setup now uses the correct `linux_gcc_64` architecture. The next failure identified that `qtdeclarative` and `qttools` are base-install archives rather than add-on modules; the invalid `modules` argument has been removed so aqt installs the full base Qt archive set.
+
+
+### Windows test-root-cause findings
+- The sing-box-lx failures were caused by tests writing `QSettings` values without calling `sync()`; the Windows registry backend did not expose those pending writes to the builder's separate settings instance. The tests now use a scoped preference helper that synchronizes each change and restores state even when an assertion fails.
+- The WARP fake HTTP server could process the same socket more than once when Windows delivered additional `readyRead` notifications. It now guards each socket after one complete request and clears its per-socket state on disconnect.
+- The WARP User-Agent assertion now compares HTTP header names case-insensitively, as required by HTTP semantics. The license-refresh assertion also reports the manager error if it fails again.
+
+
+
+### Follow-up: Windows settings isolation and portable archive hygiene
+- Synchronizing QSettings writes alone did not resolve the Windows-only builder failures. Both affected test executables now use a per-process temporary INI backend and explicit organization/application names, so test setup and builder reads share one deterministic store without changing production settings behavior.
+- Both WARP HTTP header-name assertions now compare case-insensitively, as required by HTTP semantics.
+- The actual portable artifact was inspected and confirmed to contain smoke-generated SQLite DB/WAL/SHM files and a generated settings file. A cleanup-and-verify step now recreates only empty data directories before archive creation.
+- The current Qt 6.8.3 artifact bundles Qt shared libraries and plugins but contains only the CoreDeck MIT license. Before public distribution, confirm the Qt licensing basis and complete the applicable third-party notices, source-availability, and relinking requirements. Qt's official FAQ: https://www.qt.io/faq/qt-open-source-licensing
+
+
+
+### Follow-up: Windows WARP account removal test
+- The final Windows-only failure in `registrationEnrollsP256AndPersistsOnlyEncryptedSecrets` was caused by the test keeping its read-only `QFile encrypted` handle open while invoking `removeDevice()`. Windows prevents deleting an open file, while POSIX permits unlinking it. The test now closes the handle before deletion, reports the actual operation error if deletion fails, and verifies that both the encrypted account and OS-protected key file are gone.
+- This is a test-fixture correction; the production WARP deletion path is unchanged.
+
+
+---
+
+## 2027-01-01 — Portable CI delivery and per-instance WARP architecture
+
+### Work completed in this task
+
+- Enabled `COREDECK_BUILD_PORTABLE` by removing the explicit `OFF` override from both Linux and Windows configure commands in `.github/workflows/build-and-test.yml`. The CMake option defaults to ON and defines the `coredeck_portable` ALL target, which invokes `cmake --install` into `build/release/dist/CoreDeck-Portable`.
+- Added portable payload checks and artifact uploads to both CI jobs. Linux expects the root `CoreDeck` launcher and `bin/coredeck`; Windows expects `CoreDeck.cmd` and `bin/coredeck.exe`. Both check the data, cores, and licenses directories. Artifact retention is 14 days.
+- Bumped the CMake project version to 0.2.0. The version remains generated from `project()`; `src/main.cpp` was not edited.
+- Added `docs/architecture/PER_INSTANCE_WARP.md` documenting ownership, effective route construction, why the generic sing-box builder remains unchanged, fail-closed requirements, and the relationship between decrypted profile settings and credential encryption.
+
+### Verified source-level findings
+
+- `COREDECK_BUILD_PORTABLE` defaults to ON in the root CMake configuration.
+- The `coredeck_portable` target is an ALL target and runs `cmake --install` to the configured portable root.
+- `FinalizePortable.cmake.in` creates the platform launcher (`CoreDeck` on Linux, `CoreDeck.cmd` on Windows), preserves Qt deployment locations, and creates the `cores`, `data`, and `licenses` directories.
+- `ProfileRepository::servers()` and `allServers()` decrypt stored server settings through `openSettings()` before returning Server objects. Therefore `instance_warp::isManagedWarpServer()` correctly examines the materialized/decrypted `settingsJson`, not the database envelope.
+- The WARP managed server is injected by `instance_warp::resolveInstanceServers()` before the existing sing-box adapter/configuration path. No WARP-specific change to `singbox_config_builder.cpp` is required for this routing policy.
+
+### CI and acceptance status
+
+- Existing non-portable CI run 147 was green for Linux and Windows (47/47 tests in each job); this is not evidence that the new portable artifact jobs pass.
+- A prior portable workflow run failed during Qt setup because aqtinstall could not resolve the requested module names `qtdeclarative` and `qttools`. The current release workflow no longer passes those module names; the updated build-and-test workflow uses the system Qt packages on Linux and the Qt action's default Windows module set.
+- The updated portable CI has not yet completed. No test was deleted or disabled.
+- Live application launch, real WARP traffic, real server connectivity, and migration against the user's existing database remain machine acceptance tasks. Do not mark them PASS until the user tests the downloaded artifacts and reports the results.
+- Tagging and publishing v0.2.0 are intentionally pending successful portable CI and user acceptance. The application artifacts are the immediate deliverable required for that acceptance.
+
+### Outstanding risks to verify from the next CI run
+
+- Qt deployment must produce the expected root launcher and all required runtime/QML dependencies on both platforms.
+- Windows install-time deployment must complete with the selected Qt 6.8.3 MSVC SDK.
+- Linux smoke testing and the user's desktop launch are distinct: CI validates headless startup only, not the user's Wayland/X11 environment.
+
+
+---
+
+## 2027-01-01 — Cross-platform portable release workflow completion
+
+### Changes
+- Reworked `.github/workflows/release.yml` to build Linux and Windows portable packages from the same tagged source.
+- Both platforms now configure with `COREDECK_BUILD_PORTABLE=ON`, build the application and test targets, and run CTest before packaging.
+- Added portable layout checks for executable launchers, QML deployment roots, runtime data directories, cores, and licenses.
+- Added startup smoke checks on both platforms. The checks reject immediate process exit and common QML startup errors; they do not prove successful live proxy connectivity.
+- Added Linux tar.gz and Windows ZIP artifact uploads for workflow runs.
+- Release publication now waits for both platform jobs and attaches both packages plus a generated `SHA256SUMS` file.
+- The previous Linux-only release publication step was removed.
+
+### Verification status and limitations
+- The workflow file was committed, but this edit has not yet been executed by GitHub Actions. Its build, test, smoke-check, and archive steps remain unverified until a subsequent workflow run completes.
+- Windows smoke testing uses the deployed executable from the portable tree; manual launcher and runtime behavior still require acceptance on a Windows machine.
+- A release tag and public GitHub Release are intentionally not created here: the current branch's CI and the user's manual application acceptance have not been confirmed. Do not treat the workflow definition as proof that either package is usable.
+- Manual WARP registration/routing, live server connectivity, and row-level credential migration checks remain machine acceptance tasks.
+
+
+
+### Follow-up commit
+- `92401ed`: cross-platform release workflow (Linux + Windows packages, tests, smoke checks, SHA-256 manifest).
+- `19684d5`: Windows smoke test now invokes the portable `CoreDeck.cmd` launcher rather than bypassing it and starting the internal executable directly.
+- The branch head containing these changes is `19684d50252cc30a31a8ef909d9990aa9c13cb6a`.
+- GitHub Actions has automatically queued fresh PR runs for this head. They have not completed at the time of this report update.
+
+
+
+### CI diagnosis and corrective changes — 2027-01-01
+
+The first completed run of the expanded portable workflow exposed two packaging-only failures:
+
+1. Linux `Build and test` used Ubuntu's distro Qt packages. Qt's generated deployment script explicitly skipped runtime deployment for shared Qt libraries on Linux, and the finalizer could not find a deployed `platforms/libqxcb.so`. The Linux CI job now uses the same pinned Qt 6.8.3 SDK deployment environment as the portable-release job, while retaining system build/runtime prerequisites.
+2. Windows portable release successfully built, passed CTest, verified the portable directory, and launched the `CoreDeck.cmd` entrypoint. The smoke-test timeout killed only the command-shell parent, leaving the GUI child alive with an open SQLite handle. The cleanup step now terminates the entire process tree using `taskkill /T /F` before removing smoke-test data and creating the ZIP.
+
+Evidence from run `53119451245`:
+- Linux portable-release job passed and uploaded `CoreDeck-Portable-linux-x64` (46,188,054 bytes).
+- Windows portable-release job failed only in the cleanup/archive step because `data/coredeck.db` was still held open.
+- The build-and-test Windows job passed.
+- The build-and-test Linux job failed during Qt platform plugin finalization, before CTest could run in that job.
+
+Corrective commits:
+- `97c0fd9`: use Qt SDK in Linux build-and-test job.
+- `5be6a4a`: terminate Windows smoke-test process tree before packaging.
+
+These fixes require a fresh CI run; they are not yet verified. No tests were removed or weakened. The Linux artifact from the failed overall run is a CI staging artifact only and should not be treated as the final accepted package until the corrected run passes both platforms.

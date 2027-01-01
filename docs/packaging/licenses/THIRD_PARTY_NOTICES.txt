@@ -1,0 +1,45 @@
+Third-party notices for CoreDeck portable builds
+=================================================
+
+CoreDeck
+-------
+The CoreDeck application source is licensed under the MIT License. See
+CoreDeck-LICENSE.txt and the repository-root LICENSE file.
+
+Qt runtime
+----------
+CoreDeck uses the Qt 6 framework and dynamically deploys Qt libraries and QML
+modules. The current CI package is built with Qt 6.8.3 and includes Qt Core,
+Gui, Sql, Network, Concurrent, Quick, Qml, QuickControls2 and QuickDialogs2
+components plus the platform plugins/QML imports required by the build.
+
+Qt open-source modules are licensed under a combination of LGPL, GPL and
+module-specific third-party licenses. The modules used by CoreDeck's current
+build are intended to use Qt's LGPLv3-compatible open-source offering; the
+full LGPL-3.0-only text is included as LGPL-3.0-only.txt. The actual license
+for every deployed Qt library, plugin and third-party component must be
+confirmed against the exact Qt build/SBOM used for a release.
+
+Qt licensing information:
+- https://www.qt.io/development/open-source
+- https://www.qt.io/development/open-source-lgpl-obligations
+- https://doc.qt.io/qt-6.8/licensing.html
+
+Qt source availability and relinking
+------------------------------------
+Qt libraries are dynamically linked/deployed. Users retain the rights granted
+by the applicable Qt licenses, including the right to replace/modify covered
+shared libraries as allowed by those licenses. The CoreDeck source repository
+contains the application source, not the corresponding source for the Qt
+libraries. A distributor of a binary package must separately satisfy the
+applicable Qt corresponding-source/source-offer, relinking, installation and
+notice requirements for the exact Qt binaries it ships. Do not treat this
+notice file or the included LGPL text alone as proof that those obligations
+have been fulfilled.
+
+External proxy runtimes
+-----------------------
+Xray, sing-box, sing-box-lx, Concord and Aether are not bundled in the
+default CoreDeck portable package. If a user obtains or installs any of these
+runtimes separately, that runtime's own license and redistribution terms
+apply independently.

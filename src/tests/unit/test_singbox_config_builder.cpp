@@ -1,8 +1,11 @@
 #include <QObject>
+#include <QCoreApplication>
+#include <QTemporaryDir>
 
 class SingBoxConfigBuilderTests final : public QObject {
     Q_OBJECT
 private slots:
+    void initTestCase();
     void buildsVlessVmessShadowTlsAndSsh();
 
     void readsGrpcServiceNameFromShareLinkParameter();
@@ -52,6 +55,9 @@ private slots:
     void rejectsInvalidTlsFragmentationFallbackDelay();
 
     void skipsTlsFragmentationForQuicOutbounds();
+
+private:
+    QTemporaryDir settingsDirectory_;
 };
 
 
@@ -65,6 +71,15 @@ private slots:
 #include <QtTest>
 
 using namespace coredeck;
+
+void SingBoxConfigBuilderTests::initTestCase()
+{
+    QVERIFY2(settingsDirectory_.isValid(), "Unable to create isolated settings directory.");
+    QCoreApplication::setOrganizationName(QStringLiteral("CoreDeckTests"));
+    QCoreApplication::setApplicationName(QStringLiteral("SingBoxConfigBuilderTests"));
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory_.path());
+}
 
 namespace {
 class ScopedSingBoxLxPreference final {
@@ -80,6 +95,11 @@ public:
     {
         if (hadPrevious_) settings_.setValue(QStringLiteral("cores/useSingBoxLx"), previous_);
         else settings_.remove(QStringLiteral("cores/useSingBoxLx"));
+        settings_.sync();
+    }
+    void setEnabled(bool enabled)
+    {
+        settings_.setValue(QStringLiteral("cores/useSingBoxLx"), enabled);
         settings_.sync();
     }
 private:
@@ -202,11 +222,8 @@ void SingBoxConfigBuilderTests::requiresCredentialsForNonLoopbackListen() {
 }
 
 void SingBoxConfigBuilderTests::buildsWarpMasqueOnlyWithSingBoxLxSelected() {
-        QSettings settings;
-        const QString key = QStringLiteral("cores/useSingBoxLx");
-        const bool hadPrevious = settings.contains(key);
-        const QVariant previous = settings.value(key);
-        settings.setValue(key, false);
+        ScopedSingBoxLxPreference selectedRuntime;
+        selectedRuntime.setEnabled(false);
         Instance instance; instance.name = QStringLiteral("WARP MASQUE");
         Server server; server.protocol = QStringLiteral("masque");
         server.address = QStringLiteral("162.159.198.2"); server.port = 443;
@@ -214,7 +231,7 @@ void SingBoxConfigBuilderTests::buildsWarpMasqueOnlyWithSingBoxLxSelected() {
         auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
-        settings.setValue(key, true);
+        selectedRuntime.setEnabled(true);
         result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
@@ -261,23 +278,19 @@ void SingBoxConfigBuilderTests::buildsWarpMasqueOnlyWithSingBoxLxSelected() {
         const auto ipv6Outbound = ipv6OnlyResult.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
         QVERIFY(!ipv6Outbound.contains(QStringLiteral("ip")));
         QCOMPARE(ipv6Outbound.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
-        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
     }
 
 void SingBoxConfigBuilderTests::buildsXhttpOnlyWithSingBoxLxSelected() {
-        QSettings settings;
-        const QString key = QStringLiteral("cores/useSingBoxLx");
-        const bool hadPrevious = settings.contains(key);
-        const QVariant previous = settings.value(key);
+        ScopedSingBoxLxPreference selectedRuntime;
         Instance instance; instance.name = QStringLiteral("XHTTP");
         Server server; server.protocol = QStringLiteral("vless");
         server.address = QStringLiteral("edge.example.org"); server.port = 443;
         server.settingsJson = QStringLiteral(R"({"uuid":"11111111-1111-4111-8111-111111111111","securityType":"tls","transport":"xhttp","path":"/xhttp","xhttpMode":"packet-up","xhttpHost":"cdn.example.org","xhttpHeaders":"{\"X-Test\":\"1\"}","xmux":"{\"max_connections\":\"3-3\"}","sessionPlacement":"header","sessionKey":"X-Session","seqPlacement":"query","seqKey":"seq","sessionTable":"abcdef0123456789","sessionLength":"24-32","uplinkDataPlacement":"header","uplinkDataKey":"X-Data","uplinkChunkSize":"500-1000","uplinkHttpMethod":"POST","xPaddingBytes":"100-1000","xPaddingObfsMode":"true","xPaddingPlacement":"queryInHeader","xPaddingKey":"x_padding","xPaddingHeader":"X-Padding","xPaddingMethod":"repeat-x","noGrpcHeader":"true","scMaxEachPostBytes":"1000000-1000000","scMinPostsIntervalMs":"30-30"})");
-        settings.setValue(key, false);
+        selectedRuntime.setEnabled(false);
         auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
-        settings.setValue(key, true);
+        selectedRuntime.setEnabled(true);
         result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto outbound = result.document.object().value(QStringLiteral("outbounds")).toArray().first().toObject();
@@ -293,15 +306,11 @@ void SingBoxConfigBuilderTests::buildsXhttpOnlyWithSingBoxLxSelected() {
         QCOMPARE(transport.value(QStringLiteral("x_padding_obfs_mode")).toBool(), true);
         QCOMPARE(transport.value(QStringLiteral("no_grpc_header")).toBool(), true);
         QVERIFY(transport.value(QStringLiteral("xmux")).isObject());
-        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
     }
 
 void SingBoxConfigBuilderTests::rejectsInvalidXhttpModeAndIncompatibleSettings() {
-        QSettings settings;
-        const QString key = QStringLiteral("cores/useSingBoxLx");
-        const bool hadPrevious = settings.contains(key);
-        const QVariant previous = settings.value(key);
-        settings.setValue(key, true);
+        ScopedSingBoxLxPreference selectedRuntime;
+        selectedRuntime.setEnabled(true);
 
         Instance instance; instance.name = QStringLiteral("Invalid XHTTP");
         Server server; server.protocol = QStringLiteral("vless");
@@ -321,15 +330,11 @@ void SingBoxConfigBuilderTests::rejectsInvalidXhttpModeAndIncompatibleSettings()
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("XHTTP mode")));
 
-        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
     }
 
 void SingBoxConfigBuilderTests::refusesForkFeatureWhenSelectedBinaryIsNotVerified() {
-        QSettings settings;
-        const QString key = QStringLiteral("cores/useSingBoxLx");
-        const bool hadPrevious = settings.contains(key);
-        const QVariant previous = settings.value(key);
-        settings.setValue(key, true);
+        ScopedSingBoxLxPreference selectedRuntime;
+        selectedRuntime.setEnabled(true);
 
         Instance instance; instance.id = QUuid::createUuid(); instance.name = QStringLiteral("Unverified LX");
         Server server; server.protocol = QStringLiteral("vless");
@@ -345,7 +350,6 @@ void SingBoxConfigBuilderTests::refusesForkFeatureWhenSelectedBinaryIsNotVerifie
         QVERIFY(result.error.contains(QStringLiteral("not verified")));
         QVERIFY(result.error.contains(QStringLiteral("with_xhttp")));
 
-        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
     }
 
 void SingBoxConfigBuilderTests::buildsHysteria2() {
@@ -423,19 +427,16 @@ void SingBoxConfigBuilderTests::rejectsMissingCredentialsAndMalformedWireGuardKe
     }
 
 void SingBoxConfigBuilderTests::buildsAmneziaWireGuardOnlyWithSingBoxLxSelected() {
-        QSettings settings;
-        const QString key = QStringLiteral("cores/useSingBoxLx");
-        const bool hadPrevious = settings.contains(key);
-        const QVariant previous = settings.value(key);
+        ScopedSingBoxLxPreference selectedRuntime;
         Instance instance; instance.name = QStringLiteral("AmneziaWG");
         Server server; server.protocol = QStringLiteral("wireguard");
         server.address = QStringLiteral("wg.example.org"); server.port = 51820;
         server.settingsJson = QStringLiteral(R"({"awgVersion":"3.x","privateKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","peerPublicKey":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=","localAddress":"10.0.0.2/32","allowedIPs":"0.0.0.0/0","keepalive":"25-35","jc":"10","jmin":"50","jmax":"100","s1":"20","s2":"20","s3":"20","s4":"20","h3":"1000000000-2000000000","id":"www.google.com","ip":"quic","ib":"chrome","headerProtectionKey":"ERERERERERERERERERERERERERERERERERERERERERE=","contentPaddingAddition":"10-100","rekeyAfterTime":"100-120","rekeyTimeout":"3-7","rejectAfterTime":"150-180","keepaliveTimeout":"5-15","maxHandshakeAttempts":"15-20","randomTrailers":"true","disableCookies":"false"})");
-        settings.setValue(key, false);
+        selectedRuntime.setEnabled(false);
         auto result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY(!result.ok);
         QVERIFY(result.error.contains(QStringLiteral("sing-box-lx")));
-        settings.setValue(key, true);
+        selectedRuntime.setEnabled(true);
         result = verifiedSingBoxLxBuilder().build(instance, server);
         QVERIFY2(result.ok, qPrintable(result.error));
         const auto endpoint = result.document.object().value(QStringLiteral("endpoints")).toArray().first().toObject();
@@ -458,7 +459,6 @@ void SingBoxConfigBuilderTests::buildsAmneziaWireGuardOnlyWithSingBoxLxSelected(
         const auto overlapResult = verifiedSingBoxLxBuilder().build(instance, overlapping);
         QVERIFY(!overlapResult.ok);
         QVERIFY(overlapResult.error.contains(QStringLiteral("overlap")));
-        if (hadPrevious) settings.setValue(key, previous); else settings.remove(key);
     }
 
 void SingBoxConfigBuilderTests::validatesAmneziaWireGuardGenerationBeforeBuilding() {

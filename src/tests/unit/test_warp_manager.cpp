@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSignalSpy>
+#include <QSet>
 #include <QSettings>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -31,6 +32,7 @@ public:
             while (server_.hasPendingConnections()) {
                 QTcpSocket* socket = server_.nextPendingConnection();
                 connect(socket, &QTcpSocket::readyRead, this, [this, socket] {
+                    if (responded_.contains(socket)) return;
                     buffers_[socket] += socket->readAll();
                     const qsizetype headerEnd = buffers_[socket].indexOf("\r\n\r\n");
                     if (headerEnd < 0) return;
@@ -40,13 +42,18 @@ public:
                     const qsizetype bodyLength = match.hasMatch() ? match.captured(1).toLongLong() : 0;
                     if (buffers_[socket].size() < headerEnd + 4 + bodyLength) return;
                     const QByteArray requestBody = buffers_[socket].mid(headerEnd + 4, bodyLength);
+                    responded_.insert(socket);
                     const QList<QByteArray> firstLine = header.split('\n').value(0).trimmed().split(' ');
                     const QByteArray method = firstLine.value(0);
                     const QByteArray path = firstLine.value(1);
                     requests_.append({method, path, requestBody, header});
                     respond(socket, method, path);
                 });
-                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+                connect(socket, &QTcpSocket::disconnected, this, [this, socket] {
+                    buffers_.remove(socket);
+                    responded_.remove(socket);
+                    socket->deleteLater();
+                });
             }
         });
     }
@@ -122,6 +129,7 @@ private:
 
     QTcpServer server_;
     QHash<QTcpSocket*, QByteArray> buffers_;
+    QSet<QTcpSocket*> responded_;
     QList<Request> requests_;
     QByteArray peerPublicKey_ = QByteArrayLiteral("-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==\n-----END PUBLIC KEY-----");
 };
@@ -209,6 +217,15 @@ class WarpManagerTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        QVERIFY2(settingsDirectory_.isValid(), "Unable to create isolated settings directory.");
+        QCoreApplication::setOrganizationName(QStringLiteral("CoreDeckTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("WarpManagerTests"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory_.path());
+    }
+
     void refusesCleartextRemoteApiEndpoint()
     {
         QTemporaryDir directory;
@@ -315,8 +332,10 @@ private slots:
         QCOMPARE(api.requestCount(), 2);
         QCOMPARE(api.requestMethod(0), QByteArrayLiteral("POST"));
         QCOMPARE(api.requestMethod(1), QByteArrayLiteral("PATCH"));
-        QVERIFY(api.requestHeader(0).contains("User-Agent: WARP for Android"));
-        QVERIFY(api.requestHeader(0).contains("CF-Client-Version: a-6.35-4471"));
+        QVERIFY2(api.requestHeader(0).toLower().contains("user-agent: warp for android"),
+                 api.requestHeader(0).constData());
+        QVERIFY2(api.requestHeader(0).toLower().contains("cf-client-version: a-6.35-4471"),
+                 api.requestHeader(0).constData());
         const QJsonObject enroll = QJsonDocument::fromJson(api.requestBody(1)).object();
         QCOMPARE(enroll.value(QStringLiteral("key_type")).toString(), QStringLiteral("secp256r1"));
         QCOMPARE(enroll.value(QStringLiteral("tunnel_type")).toString(), QStringLiteral("masque"));
@@ -341,6 +360,9 @@ private slots:
         QVERIFY(!(directoryPermissions & QFileDevice::ExeOther));
 #endif
 
+        // Windows does not allow deleting a file while this test's QFile handle remains open.
+        encrypted.close();
+
         WarpManager reloaded(directory.path(), baseUrl);
         QVERIFY(reloaded.isRegistered());
         QCOMPARE(reloaded.status().value(QStringLiteral("deviceId")).toString(), QStringLiteral("device-1"));
@@ -348,7 +370,10 @@ private slots:
         QSignalSpy removed(&reloaded, &WarpManager::operationFinished);
         reloaded.removeDevice();
         QTRY_COMPARE(removed.count(), 1);
-        QVERIFY(removed.takeFirst().at(0).toBool());
+        const QList<QVariant> removeResult = removed.takeFirst();
+        QVERIFY2(removeResult.at(0).toBool(), qPrintable(removeResult.at(1).toString()));
+        QVERIFY(!QFileInfo::exists(encryptedPath));
+        QVERIFY(!QFileInfo::exists(secretTool.keyPath()));
     }
 
     void encryptedIdentitySurvivesMovingPortableDataDirectoryOnSameUser()
@@ -430,6 +455,9 @@ private slots:
         const QString autoEndpointKey = QStringLiteral("warp/autoEndpoint");
         const QString autoEndpointPortKey = QStringLiteral("warp/autoEndpointPort");
         const QString autoEndpointsKey = QStringLiteral("warp/autoEndpoints");
+        const QString vhttpKey = QStringLiteral("warp/vhttp");
+        const bool hadVhttp = settings.contains(vhttpKey);
+        const QVariant previousVhttp = settings.value(vhttpKey);
         const bool hadEndpointMode = settings.contains(endpointModeKey);
         const bool hadAutoEndpoint = settings.contains(autoEndpointKey);
         const bool hadAutoEndpointPort = settings.contains(autoEndpointPortKey);
@@ -444,6 +472,7 @@ private slots:
         settings.setValue(autoEndpointPortKey, 8443);
         const QString validAutoEndpoints = QStringLiteral(R"([{"host":"162.159.198.55","port":8443,"latencyMs":12},{"host":"162.159.198.56","port":443,"latencyMs":19}])");
         settings.setValue(autoEndpointsKey, validAutoEndpoints);
+        settings.sync();
 
         Instance instance;
         instance.name = QStringLiteral("WARP test");
@@ -494,6 +523,7 @@ private slots:
         QVERIFY(failover.value(QStringLiteral("interrupt_exist_connections")).toBool());
         settings.setValue(autoEndpointsKey,
             QStringLiteral(R"([{"host":"127.0.0.1","port":443,"latencyMs":1},{"host":"162.159.198.56","port":443,"latencyMs":19}])"));
+        settings.sync();
         const auto rejectedEndpointPool = SingBoxConfigBuilder([] {
             SingBoxRuntimeInfo runtime;
             runtime.valid = true;
@@ -504,6 +534,34 @@ private slots:
         QVERIFY(!rejectedEndpointPool.ok);
         QVERIFY(rejectedEndpointPool.error.contains(QStringLiteral("valid unicast IP")));
         settings.setValue(autoEndpointsKey, validAutoEndpoints);
+
+        // Both MASQUE carriers must remain selectable. In automatic endpoint
+        // failover mode every candidate must preserve the selected carrier.
+        for (const QString& carrier : {QStringLiteral("h2"), QStringLiteral("h3")}) {
+            settings.setValue(vhttpKey, carrier);
+            settings.sync();
+            const auto carrierResult = SingBoxConfigBuilder([] {
+                SingBoxRuntimeInfo runtime;
+                runtime.valid = true;
+                runtime.singBoxLx = true;
+                runtime.version = QStringLiteral("1.14.9-lx.56");
+                return runtime;
+            }).build(instance, server);
+            QVERIFY2(carrierResult.ok, qPrintable(carrierResult.error));
+            int carrierCount = 0;
+            for (const QJsonValue& value : carrierResult.document.object()
+                     .value(QStringLiteral("outbounds")).toArray()) {
+                const QJsonObject outbound = value.toObject();
+                if (outbound.value(QStringLiteral("type")).toString() != QStringLiteral("masque"))
+                    continue;
+                ++carrierCount;
+                QCOMPARE(outbound.value(QStringLiteral("vhttp")).toString(), carrier);
+            }
+            QCOMPARE(carrierCount, 2);
+        }
+        settings.setValue(vhttpKey, QStringLiteral("auto"));
+        settings.sync();
+
         QCOMPARE(masque.value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
         QCOMPARE(masque.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
         QVERIFY(!masque.value(QStringLiteral("private_key")).toString().isEmpty());
@@ -517,6 +575,8 @@ private slots:
         if (hadAutoEndpoint) settings.setValue(autoEndpointKey, previousAutoEndpoint); else settings.remove(autoEndpointKey);
         if (hadAutoEndpointPort) settings.setValue(autoEndpointPortKey, previousAutoEndpointPort); else settings.remove(autoEndpointPortKey);
         if (hadAutoEndpoints) settings.setValue(autoEndpointsKey, previousAutoEndpoints); else settings.remove(autoEndpointsKey);
+        if (hadVhttp) settings.setValue(vhttpKey, previousVhttp); else settings.remove(vhttpKey);
+        settings.sync();
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
         QSignalSpy removed(&manager, &WarpManager::operationFinished);
         manager.removeDevice();
@@ -542,7 +602,7 @@ private slots:
 
         manager.setLicense(QStringLiteral("AAAA-BBBB-CCCC"));
         QTRY_COMPARE(finished.count(), 1);
-        QVERIFY(finished.takeFirst().at(0).toBool());
+        QVERIFY2(finished.takeFirst().at(0).toBool(), qPrintable(manager.lastError()));
         QCOMPARE(manager.status().value(QStringLiteral("accountType")).toString(), QStringLiteral("unlimited"));
         QCOMPARE(manager.status().value(QStringLiteral("premiumData")).toLongLong(), qint64(987654));
         QCOMPARE(api.requestMethod(2), QByteArrayLiteral("PUT"));
@@ -559,6 +619,8 @@ private slots:
         QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.key"))));
         QCOMPARE(api.requestMethod(4), QByteArrayLiteral("DELETE"));
     }
+private:
+    QTemporaryDir settingsDirectory_;
 };
 
 QTEST_GUILESS_MAIN(WarpManagerTests)

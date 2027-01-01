@@ -272,6 +272,11 @@ install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
     RENAME CoreDeck-LICENSE.txt
 )
 install(FILES
+    "${PROJECT_SOURCE_DIR}/docs/packaging/licenses/LGPL-3.0-only.txt"
+    "${PROJECT_SOURCE_DIR}/docs/packaging/licenses/THIRD_PARTY_NOTICES.txt"
+    DESTINATION licenses
+)
+install(FILES
     "${PROJECT_SOURCE_DIR}/docs/packaging/README-PORTABLE.txt"
     "${PROJECT_SOURCE_DIR}/docs/packaging/portable.mode"
     DESTINATION .

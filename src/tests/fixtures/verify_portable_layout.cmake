@@ -11,6 +11,9 @@ foreach(_required
     "data/settings"
     "cores"
     "licenses"
+    "licenses/CoreDeck-LICENSE.txt"
+    "licenses/LGPL-3.0-only.txt"
+    "licenses/THIRD_PARTY_NOTICES.txt"
     "bin"
 )
     if(NOT EXISTS "${PORTABLE_DIR}/${_required}")
