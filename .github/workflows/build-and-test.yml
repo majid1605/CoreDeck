@@ -107,6 +107,13 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build/release -C Release --output-on-failure --parallel 2
 
+      - name: Rerun failed Windows tests with verbose diagnostics
+        if: failure()
+        shell: pwsh
+        run: |
+          ctest --test-dir build/release -C Release --rerun-failed --output-on-failure --verbose --parallel 1
+          if ($LASTEXITCODE -ne 0) { Write-Host "Verbose rerun completed with failing tests; see output above."; exit 0 }
+
       - name: Upload CTest logs on failure
         if: failure()
         uses: actions/upload-artifact@v4

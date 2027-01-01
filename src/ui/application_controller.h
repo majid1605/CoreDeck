@@ -145,6 +145,7 @@ public:
     // Core availability
     bool xrayReady() const;
     bool singboxReady() const;
+    Q_INVOKABLE bool isCoreInstalled(int coreType) const;
 
     // Theme settings
     QString currentTheme() const;
@@ -494,8 +495,6 @@ private:
 
     // Core management
     QString getManagedCorePath(int coreType) const;
-    bool isCoreInstalled(int coreType) const;
-
     // Config editor state
     QString configEditorInstanceId_;
     QString configEditorMode_;

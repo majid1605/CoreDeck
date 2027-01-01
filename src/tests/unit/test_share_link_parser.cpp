@@ -181,7 +181,8 @@ private slots:
     }
     void parsesShadowsocksStandardBase64Alphabet() {
         ShareLinkParser parser;
-        const QByteArray credentials = QByteArray("aes-256-gcm:pw?????????>>>>>>>>>@ss.example.net:8388");
+        // Keep the decoded SIP002 URI valid while exercising the standard Base64 alphabet.
+        const QByteArray credentials = QByteArray("aes-256-gcm:pw-节试@ss.example.net:8388");
         const QString encoded = QString::fromLatin1(credentials.toBase64());
         QVERIFY2(encoded.contains(QLatin1Char('+')) || encoded.contains(QLatin1Char('/')),
                  "fixture must use the standard Base64 alphabet");
