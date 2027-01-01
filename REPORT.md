@@ -1570,3 +1570,37 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 ### Follow-up: Windows WARP account removal test
 - The final Windows-only failure in `registrationEnrollsP256AndPersistsOnlyEncryptedSecrets` was caused by the test keeping its read-only `QFile encrypted` handle open while invoking `removeDevice()`. Windows prevents deleting an open file, while POSIX permits unlinking it. The test now closes the handle before deletion, reports the actual operation error if deletion fails, and verifies that both the encrypted account and OS-protected key file are gone.
 - This is a test-fixture correction; the production WARP deletion path is unchanged.
+
+
+---
+
+## 2027-01-01 — Portable CI delivery and per-instance WARP architecture
+
+### Work completed in this task
+
+- Enabled `COREDECK_BUILD_PORTABLE` by removing the explicit `OFF` override from both Linux and Windows configure commands in `.github/workflows/build-and-test.yml`. The CMake option defaults to ON and defines the `coredeck_portable` ALL target, which invokes `cmake --install` into `build/release/dist/CoreDeck-Portable`.
+- Added portable payload checks and artifact uploads to both CI jobs. Linux expects the root `CoreDeck` launcher and `bin/coredeck`; Windows expects `CoreDeck.cmd` and `bin/coredeck.exe`. Both check the data, cores, and licenses directories. Artifact retention is 14 days.
+- Bumped the CMake project version to 0.2.0. The version remains generated from `project()`; `src/main.cpp` was not edited.
+- Added `docs/architecture/PER_INSTANCE_WARP.md` documenting ownership, effective route construction, why the generic sing-box builder remains unchanged, fail-closed requirements, and the relationship between decrypted profile settings and credential encryption.
+
+### Verified source-level findings
+
+- `COREDECK_BUILD_PORTABLE` defaults to ON in the root CMake configuration.
+- The `coredeck_portable` target is an ALL target and runs `cmake --install` to the configured portable root.
+- `FinalizePortable.cmake.in` creates the platform launcher (`CoreDeck` on Linux, `CoreDeck.cmd` on Windows), preserves Qt deployment locations, and creates the `cores`, `data`, and `licenses` directories.
+- `ProfileRepository::servers()` and `allServers()` decrypt stored server settings through `openSettings()` before returning Server objects. Therefore `instance_warp::isManagedWarpServer()` correctly examines the materialized/decrypted `settingsJson`, not the database envelope.
+- The WARP managed server is injected by `instance_warp::resolveInstanceServers()` before the existing sing-box adapter/configuration path. No WARP-specific change to `singbox_config_builder.cpp` is required for this routing policy.
+
+### CI and acceptance status
+
+- Existing non-portable CI run 147 was green for Linux and Windows (47/47 tests in each job); this is not evidence that the new portable artifact jobs pass.
+- A prior portable workflow run failed during Qt setup because aqtinstall could not resolve the requested module names `qtdeclarative` and `qttools`. The current release workflow no longer passes those module names; the updated build-and-test workflow uses the system Qt packages on Linux and the Qt action's default Windows module set.
+- The updated portable CI has not yet completed. No test was deleted or disabled.
+- Live application launch, real WARP traffic, real server connectivity, and migration against the user's existing database remain machine acceptance tasks. Do not mark them PASS until the user tests the downloaded artifacts and reports the results.
+- Tagging and publishing v0.2.0 are intentionally pending successful portable CI and user acceptance. The application artifacts are the immediate deliverable required for that acceptance.
+
+### Outstanding risks to verify from the next CI run
+
+- Qt deployment must produce the expected root launcher and all required runtime/QML dependencies on both platforms.
+- Windows install-time deployment must complete with the selected Qt 6.8.3 MSVC SDK.
+- Linux smoke testing and the user's desktop launch are distinct: CI validates headless startup only, not the user's Wayland/X11 environment.
