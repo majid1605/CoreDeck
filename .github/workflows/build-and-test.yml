@@ -84,6 +84,9 @@ jobs:
           test -d "$portable/data/settings"
           test -d "$portable/cores"
           test -d "$portable/licenses"
+          test -f "$portable/licenses/CoreDeck-LICENSE.txt"
+          test -f "$portable/licenses/LGPL-3.0-only.txt"
+          test -f "$portable/licenses/THIRD_PARTY_NOTICES.txt"
 
       - name: Upload Linux portable artifact
         uses: actions/upload-artifact@v4
