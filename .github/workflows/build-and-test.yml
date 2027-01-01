@@ -150,7 +150,10 @@ jobs:
             "$portable/data/backups",
             "$portable/data/settings",
             "$portable/cores",
-            "$portable/licenses"
+            "$portable/licenses",
+            "$portable/licenses/CoreDeck-LICENSE.txt",
+            "$portable/licenses/LGPL-3.0-only.txt",
+            "$portable/licenses/THIRD_PARTY_NOTICES.txt"
           )
           foreach ($path in $required) {
             if (-not (Test-Path $path)) { throw "Portable payload missing: $path" }
