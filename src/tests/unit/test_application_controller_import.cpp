@@ -94,6 +94,12 @@ void ApplicationControllerImportTests::reportsCurrentProcessResidentMemory() {
         QVERIFY(second.cpuPercent >= 0.0);
     }
 
+void ApplicationControllerImportTests::exposesQtRuntimeVersionToQml() {
+        coredeck::ApplicationController controller;
+        QVERIFY(controller.metaObject()->indexOfMethod("qtRuntimeVersion()") >= 0);
+        QVERIFY(!controller.qtRuntimeVersion().isEmpty());
+    }
+
 void ApplicationControllerImportTests::createsInstancesWithAutomaticPortsAndReturnsTheirId() {
         coredeck::ApplicationController controller;
         QSignalSpy operationSpy(&controller, &coredeck::ApplicationController::operationCompleted);

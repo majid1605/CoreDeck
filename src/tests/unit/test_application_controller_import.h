@@ -14,6 +14,7 @@ private slots:
     void cleanup();
     void cleanupTestCase();
     void reportsCurrentProcessResidentMemory();
+    void exposesQtRuntimeVersionToQml();
     void createsInstancesWithAutomaticPortsAndReturnsTheirId();
     void createsInstancesWithTheRequestedCoreType();
     void allowsMultipleQuickInstancesToShareActiveProfile();

@@ -1,0 +1,102 @@
+name: Portable release
+
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coredeck-portable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable-linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ pkg-config openssl libssl-dev libsqlite3-dev \
+            libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 patchelf libgl1 libegl1
+
+      - name: Set up Qt 6.8.3
+        uses: jurplel/install-qt-action@v4
+        with:
+          host: linux
+          target: desktop
+          version: "6.8.3"
+          arch: gcc_64
+          modules: "qtdeclarative qttools"
+          cache: true
+
+      - name: Configure portable Release build
+        run: >-
+          cmake -S . -B build/release -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DBUILD_TESTING=OFF
+          -DCOREDECK_BUILD_PORTABLE=ON
+
+      - name: Build and assemble portable directory
+        run: cmake --build build/release --parallel 2
+
+      - name: Verify portable layout
+        run: |
+          set -euo pipefail
+          portable="build/release/dist/CoreDeck-Portable"
+          test -x "$portable/CoreDeck"
+          test -x "$portable/bin/coredeck"
+          test -d "$portable/qml" || test -d "$portable/bin/qml"
+          test -d "$portable/data/instances"
+          test -d "$portable/data/backups"
+          test -d "$portable/data/settings"
+
+      - name: Smoke test portable launcher
+        run: |
+          set -euo pipefail
+          portable="build/release/dist/CoreDeck-Portable"
+          log="$RUNNER_TEMP/coredeck-portable-smoke.log"
+          set +e
+          QT_QPA_PLATFORM=offscreen timeout --signal=TERM --kill-after=5s 20s "$portable/CoreDeck" >"$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          if [ "$status" -ne 124 ]; then
+            echo "Portable launcher exited unexpectedly with status $status (expected timeout 124)."
+            exit 1
+          fi
+          if grep -Eiq 'ReferenceError|TypeError|Unable to assign|QQmlApplicationEngine failed to load component|module ".*" is not installed' "$log"; then
+            echo "QML startup errors were detected in the portable launcher."
+            exit 1
+          fi
+
+      - name: Create portable archive
+        run: |
+          set -euo pipefail
+          tar -C build/release/dist -czf CoreDeck-Portable-linux-x64.tar.gz CoreDeck-Portable
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Portable-linux-x64
+          path: CoreDeck-Portable-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" CoreDeck-Portable-linux-x64.tar.gz \
+            --title "CoreDeck $GITHUB_REF_NAME" --generate-notes --verify-tag

@@ -111,8 +111,23 @@ jobs:
         if: failure()
         shell: pwsh
         run: |
-          ctest --test-dir build/release -C Release --rerun-failed --output-on-failure --verbose --parallel 1
-          if ($LASTEXITCODE -ne 0) { Write-Host "Verbose rerun completed with failing tests; see output above."; exit 0 }
+          $log = "build/release/Testing/Temporary/Windows-Verbose-Rerun.log"
+          New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
+          ctest --test-dir build/release -C Release --rerun-failed --output-on-failure --verbose --parallel 1 2>&1 | Tee-Object -FilePath $log
+          $failedFile = "build/release/Testing/Temporary/LastTestsFailed.log"
+          if (Test-Path $failedFile) {
+            $failedTests = Get-Content $failedFile | ForEach-Object { ($_ -split ":", 2)[1].Trim() } | Where-Object { $_ }
+            foreach ($test in $failedTests) {
+              $exe = "build/release/Release/$test.exe"
+              if (Test-Path $exe) {
+                "=== Direct QtTest: $test ===" | Tee-Object -FilePath $log -Append
+                & $exe -v2 2>&1 | Tee-Object -FilePath $log -Append
+                $testExit = $LASTEXITCODE
+                "Exit code: $testExit" | Tee-Object -FilePath $log -Append
+              }
+            }
+          }
+          exit 0
 
       - name: Upload CTest logs on failure
         if: failure()

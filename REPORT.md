@@ -1528,3 +1528,20 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 ### Source-review correction found during DNS integration
 - The existing `test_singbox_config_builder.cpp` had a premature QObject test-class closing brace before the TLS-fragmentation test slots. Those methods were outside the test class and therefore not registered as slots. The class boundary was corrected and DNS builder integration tests were placed inside the test class.
 - This was a source-level correction only; no test runner or compiler was invoked.
+
+
+---
+
+## 2027-01-01 — CI regression repair and release verification
+
+### Changes
+- Replaced the invalid Shadowsocks standard-Base64 regression fixture with a valid UTF-8 SIP002 URI that exercises the standard Base64 alphabet.
+- Updated the Linux-only fake Secret Service executable in the ApplicationController import test to support the production `secret-tool search` existence probe without introducing a production fallback.
+- Exposed the existing core-installed query as a QML-invokable public method and imported the CoreDeck module in HelpHint.qml.
+- Replaced the undocumented `Qt.version` QML access with the runtime version returned by Qt's `qVersion()`, with a meta-object regression test.
+- Added persisted verbose Windows test reruns to CI artifacts so failures without CTest output can be diagnosed.
+
+### Verification
+- PR #11 Linux build and unit/integration test job passed.
+- Windows build passed, but the test job still fails in `singbox_config_builder` and `test_warp_manager`; their verbose diagnostics are being captured before any behavior or assertions are changed.
+- Windows portable packaging and full portable smoke verification remain pending.

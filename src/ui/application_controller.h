@@ -396,6 +396,7 @@ public:
 
     // Utility
     Q_INVOKABLE QString getVersion() const;
+    Q_INVOKABLE QString qtRuntimeVersion() const;
     void openExternalUrl(const QString& url);
     QString getVersionFromUi() const;
     void openExternalUrlFromUi(const QString& url);

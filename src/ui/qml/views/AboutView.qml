@@ -117,7 +117,7 @@ ColumnLayout {
                     Text { text: qsTr("Application version"); color: Theme.textMuted }
                     Text { text: coreDeck.getVersion(); color: Theme.textMain; font.family: "monospace" }
                     Text { text: qsTr("Qt runtime"); color: Theme.textMuted }
-                    Text { text: Qt.version; color: Theme.textMain; font.family: "monospace" }
+                    Text { text: coreDeck.qtRuntimeVersion(); color: Theme.textMain; font.family: "monospace" }
                     Text { text: qsTr("Platform"); color: Theme.textMuted }
                     Text { text: Qt.platform.os; color: Theme.textMain }
                     Text { text: qsTr("License"); color: Theme.textMuted }

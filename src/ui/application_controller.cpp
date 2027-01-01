@@ -1,4 +1,5 @@
 #include "ui/application_controller.h"
+#include <QtGlobal>
 #include "domain/dns_policy.h"
 #include "application/connection_intelligence.h"
 #include "application/instance_actions.h"
@@ -1835,6 +1836,10 @@ void ApplicationController::toggleSubscriptionEnabled(const QString& profileId, 
 
 QString ApplicationController::getVersion() const {
     return QCoreApplication::applicationVersion();
+}
+
+QString ApplicationController::qtRuntimeVersion() const {
+    return QString::fromLatin1(qVersion());
 }
 
 void ApplicationController::openExternalUrl(const QString& url) {
