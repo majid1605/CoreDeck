@@ -120,3 +120,60 @@ Automated tests should cover:
 Machine acceptance still requires a real registered WARP account, a verified
 sing-box-lx binary, and a real network path. CI tests cannot prove Cloudflare
 account registration or successful traffic through a live WARP endpoint.
+
+## MASQUE carrier and alternative-engine policy
+
+MASQUE is a first-class WARP transport in CoreDeck and must not be removed
+as part of any runtime reliability work. The managed server remains a
+sing-box-lx MASQUE outbound, with the carrier preference exposed as
+`warp/vhttp`:
+
+- `auto`: delegate carrier selection to the MASQUE runtime.
+- `h3`: use HTTP/3 over QUIC/UDP.
+- `h2`: use HTTP/2 over TCP for networks where QUIC/UDP is unavailable or
+  filtered.
+
+The selected carrier is applied to every member of an automatic endpoint
+failover pool. Endpoint TCP probing is only a preliminary filter; it does not
+prove that the MASQUE handshake or data plane works. The sing-box-lx URLTest
+group is responsible for testing real HTTPS through each MASQUE tunnel and
+selecting a healthy member. A successful WARP exit-IP check remains the
+user-visible end-to-end verification.
+
+### Aether is an alternative runtime, not a reason to remove MASQUE
+
+Aether is evaluated as a possible separately managed WARP runtime. Its
+MASQUE mode is relevant, and its HTTP/2 mode may be useful on networks that
+block QUIC. It must not be introduced by silently replacing the current
+MASQUE path or by treating a SOCKS listener as proof of a working tunnel.
+
+Before enabling Aether in production, an implementation must prove all of the
+following:
+
+- It can safely consume or migrate the existing Cloudflare device identity,
+  private key, token, assigned tunnel addresses, and endpoint public key.
+  If it cannot, the UI must make the separate registration/device lifecycle
+  explicit; it must not create an invisible second WARP device.
+- Linux and Windows binaries are pinned to an immutable upstream release,
+  verified by SHA-256, packaged with the exact applicable license and
+  corresponding source/offer obligations, and checked by CI.
+- The process is started and stopped through CoreDeck's managed lifecycle,
+  with bounded startup/shutdown, crash detection, restart policy, and
+  owner-only identity/config permissions.
+- Its SOCKS5 listener binds only to loopback and is health-checked with an
+  actual request through the tunnel, not merely a listening-port probe.
+- Per-Instance routing and dependency shutdown semantics remain correct.
+  A shared Aether process means shared WARP identity/tunnel; genuinely
+  independent WARP identities require isolated processes, config files, and
+  ports per Instance.
+- The existing sing-box-lx MASQUE path remains available as a selectable
+  backend until Aether has passed the same functional and regression tests.
+
+Aether is AGPL-3.0. CoreDeck is MIT-licensed, so distributing Aether requires
+preserving its license and complying with the source and corresponding-source
+requirements for the exact shipped binary and any modifications. No Aether
+source is copied into CoreDeck by this architecture decision.
+
+The implementation must not claim that Aether is a drop-in replacement until
+identity compatibility, process lifecycle, Windows/Linux packaging, live
+data-plane checks, and license compliance have all been verified.
