@@ -54,15 +54,36 @@ jobs:
           echo "COREDECK_WARP_TEST_PUBLIC_KEY=$(base64 -w0 "$work/warp-public.der")" >> "$GITHUB_ENV"
 
       - name: Configure
-        run: cmake --preset release -DCOREDECK_BUILD_PORTABLE=OFF
+        run: cmake --preset release
 
-      - name: Build application and tests
+      - name: Build application, portable bundle, and tests
         run: cmake --build --preset release --parallel 2
 
       - name: Run unit and integration tests
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --preset release --parallel 2
+
+      - name: Verify Linux portable launcher and payload
+        run: |
+          set -euo pipefail
+          portable="build/release/dist/CoreDeck-Portable"
+          test -x "$portable/CoreDeck"
+          test -x "$portable/bin/coredeck"
+          test -d "$portable/qml"
+          test -d "$portable/data/instances"
+          test -d "$portable/data/backups"
+          test -d "$portable/data/settings"
+          test -d "$portable/cores"
+          test -d "$portable/licenses"
+
+      - name: Upload Linux portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Portable-linux-x64
+          path: build/release/dist/CoreDeck-Portable/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload CTest logs on failure
         if: failure()
@@ -97,15 +118,40 @@ jobs:
 
       - name: Configure with Visual Studio 2022
         shell: pwsh
-        run: cmake -S . -B build/release -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DBUILD_TESTING=ON -DCOREDECK_BUILD_PORTABLE=OFF
+        run: cmake -S . -B build/release -G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DBUILD_TESTING=ON
 
-      - name: Build application and tests
+      - name: Build application, portable bundle, and tests
         run: cmake --build build/release --config Release --parallel 2
 
       - name: Run unit and integration tests
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build/release -C Release --output-on-failure --parallel 2
+
+      - name: Verify Windows portable launcher and payload
+        shell: pwsh
+        run: |
+          $portable = "build/release/dist/CoreDeck-Portable"
+          $required = @(
+            "$portable/CoreDeck.cmd",
+            "$portable/bin/coredeck.exe",
+            "$portable/data/instances",
+            "$portable/data/backups",
+            "$portable/data/settings",
+            "$portable/cores",
+            "$portable/licenses"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path $path)) { throw "Portable payload missing: $path" }
+          }
+
+      - name: Upload Windows portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreDeck-Portable-windows-x64
+          path: build/release/dist/CoreDeck-Portable/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Rerun failed Windows tests with verbose diagnostics
         if: failure()
