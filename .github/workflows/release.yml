@@ -52,6 +52,9 @@ jobs:
           test -d "$portable/data/settings"
           test -d "$portable/cores"
           test -d "$portable/licenses"
+          test -f "$portable/licenses/CoreDeck-LICENSE.txt"
+          test -f "$portable/licenses/LGPL-3.0-only.txt"
+          test -f "$portable/licenses/THIRD_PARTY_NOTICES.txt"
           find "$portable" -type f | sort
       - name: Smoke test portable launcher
         run: |
@@ -122,7 +125,7 @@ jobs:
         shell: pwsh
         run: |
           $portable = "build/release/dist/CoreDeck-Portable"
-          $required = @("$portable/CoreDeck.cmd", "$portable/bin/coredeck.exe", "$portable/data/instances", "$portable/data/backups", "$portable/data/settings", "$portable/cores", "$portable/licenses")
+          $required = @("$portable/CoreDeck.cmd", "$portable/bin/coredeck.exe", "$portable/data/instances", "$portable/data/backups", "$portable/data/settings", "$portable/cores", "$portable/licenses", "$portable/licenses/CoreDeck-LICENSE.txt", "$portable/licenses/LGPL-3.0-only.txt", "$portable/licenses/THIRD_PARTY_NOTICES.txt")
           foreach ($path in $required) { if (-not (Test-Path $path)) { throw "Portable payload missing: $path" } }
           $qmlRoots = @("$portable/qml", "$portable/bin/qml", "$portable/lib/qt6/qml")
           if (-not ($qmlRoots | Where-Object { Test-Path $_ })) { throw "Qt QML deployment directory is missing." }
