@@ -136,7 +136,15 @@ jobs:
           $env:QT_FORCE_STDERR_LOGGING = "1"
           $launcher = Join-Path $portable "CoreDeck.cmd"
           $process = Start-Process -FilePath $env:ComSpec -ArgumentList @("/c", "`"$launcher`"") -WorkingDirectory $portable -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
-          if (-not $process.WaitForExit(20000)) { Stop-Process -Id $process.Id -Force; $process.WaitForExit(); $status = "timeout" } else { $status = [string]$process.ExitCode }
+          if (-not $process.WaitForExit(20000)) {
+            # CoreDeck.cmd starts the GUI process as a child. Kill the complete
+            # process tree so the app cannot retain its SQLite handle during cleanup.
+            & taskkill.exe /PID $process.Id /T /F | Out-Null
+            $process.WaitForExit()
+            $status = "timeout"
+          } else {
+            $status = [string]$process.ExitCode
+          }
           if (Test-Path "$log.err") { Get-Content "$log.err" | Add-Content $log }
           if ($status -ne "timeout") { Get-Content $log; throw "Unexpected launcher exit: $status" }
           if (Select-String -Path $log -Pattern 'ReferenceError|TypeError|Unable to assign|QQmlApplicationEngine failed to load component|module ".*" is not installed' -Quiet) { Get-Content $log; throw "QML startup errors were detected." }
