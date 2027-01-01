@@ -455,6 +455,9 @@ private slots:
         const QString autoEndpointKey = QStringLiteral("warp/autoEndpoint");
         const QString autoEndpointPortKey = QStringLiteral("warp/autoEndpointPort");
         const QString autoEndpointsKey = QStringLiteral("warp/autoEndpoints");
+        const QString vhttpKey = QStringLiteral("warp/vhttp");
+        const bool hadVhttp = settings.contains(vhttpKey);
+        const QVariant previousVhttp = settings.value(vhttpKey);
         const bool hadEndpointMode = settings.contains(endpointModeKey);
         const bool hadAutoEndpoint = settings.contains(autoEndpointKey);
         const bool hadAutoEndpointPort = settings.contains(autoEndpointPortKey);
@@ -531,6 +534,34 @@ private slots:
         QVERIFY(!rejectedEndpointPool.ok);
         QVERIFY(rejectedEndpointPool.error.contains(QStringLiteral("valid unicast IP")));
         settings.setValue(autoEndpointsKey, validAutoEndpoints);
+
+        // Both MASQUE carriers must remain selectable. In automatic endpoint
+        // failover mode every candidate must preserve the selected carrier.
+        for (const QString& carrier : {QStringLiteral("h2"), QStringLiteral("h3")}) {
+            settings.setValue(vhttpKey, carrier);
+            settings.sync();
+            const auto carrierResult = SingBoxConfigBuilder([] {
+                SingBoxRuntimeInfo runtime;
+                runtime.valid = true;
+                runtime.singBoxLx = true;
+                runtime.version = QStringLiteral("1.14.9-lx.56");
+                return runtime;
+            }).build(instance, server);
+            QVERIFY2(carrierResult.ok, qPrintable(carrierResult.error));
+            int carrierCount = 0;
+            for (const QJsonValue& value : carrierResult.document.object()
+                     .value(QStringLiteral("outbounds")).toArray()) {
+                const QJsonObject outbound = value.toObject();
+                if (outbound.value(QStringLiteral("type")).toString() != QStringLiteral("masque"))
+                    continue;
+                ++carrierCount;
+                QCOMPARE(outbound.value(QStringLiteral("vhttp")).toString(), carrier);
+            }
+            QCOMPARE(carrierCount, 2);
+        }
+        settings.setValue(vhttpKey, QStringLiteral("auto"));
+        settings.sync();
+
         QCOMPARE(masque.value(QStringLiteral("ip")).toString(), QStringLiteral("172.16.0.2/32"));
         QCOMPARE(masque.value(QStringLiteral("ipv6")).toString(), QStringLiteral("2606:4700:110::2/128"));
         QVERIFY(!masque.value(QStringLiteral("private_key")).toString().isEmpty());
@@ -544,6 +575,7 @@ private slots:
         if (hadAutoEndpoint) settings.setValue(autoEndpointKey, previousAutoEndpoint); else settings.remove(autoEndpointKey);
         if (hadAutoEndpointPort) settings.setValue(autoEndpointPortKey, previousAutoEndpointPort); else settings.remove(autoEndpointPortKey);
         if (hadAutoEndpoints) settings.setValue(autoEndpointsKey, previousAutoEndpoints); else settings.remove(autoEndpointsKey);
+        if (hadVhttp) settings.setValue(vhttpKey, previousVhttp); else settings.remove(vhttpKey);
         settings.sync();
         qunsetenv("COREDECK_PORTABLE_DATA_DIR");
         QSignalSpy removed(&manager, &WarpManager::operationFinished);
