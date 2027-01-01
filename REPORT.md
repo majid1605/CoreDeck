@@ -1625,3 +1625,11 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - A release tag and public GitHub Release are intentionally not created here: the current branch's CI and the user's manual application acceptance have not been confirmed. Do not treat the workflow definition as proof that either package is usable.
 - Manual WARP registration/routing, live server connectivity, and row-level credential migration checks remain machine acceptance tasks.
 
+
+
+### Follow-up commit
+- `92401ed`: cross-platform release workflow (Linux + Windows packages, tests, smoke checks, SHA-256 manifest).
+- `19684d5`: Windows smoke test now invokes the portable `CoreDeck.cmd` launcher rather than bypassing it and starting the internal executable directly.
+- The branch head containing these changes is `19684d50252cc30a31a8ef909d9990aa9c13cb6a`.
+- GitHub Actions has automatically queued fresh PR runs for this head. They have not completed at the time of this report update.
+
