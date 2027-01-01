@@ -134,7 +134,8 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP "coredeck-portable-smoke.log"
           $env:QT_QPA_PLATFORM = "offscreen"
           $env:QT_FORCE_STDERR_LOGGING = "1"
-          $process = Start-Process -FilePath (Join-Path $portable "bin/coredeck.exe") -WorkingDirectory (Join-Path $portable "bin") -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+          $launcher = Join-Path $portable "CoreDeck.cmd"
+          $process = Start-Process -FilePath $env:ComSpec -ArgumentList @("/c", "`"$launcher`"") -WorkingDirectory $portable -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
           if (-not $process.WaitForExit(20000)) { Stop-Process -Id $process.Id -Force; $process.WaitForExit(); $status = "timeout" } else { $status = [string]$process.ExitCode }
           if (Test-Path "$log.err") { Get-Content "$log.err" | Add-Content $log }
           if ($status -ne "timeout") { Get-Content $log; throw "Unexpected launcher exit: $status" }
