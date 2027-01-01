@@ -1545,3 +1545,8 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - PR #11 Linux build and unit/integration test job passed.
 - Windows build passed, but the test job still fails in `singbox_config_builder` and `test_warp_manager`; their verbose diagnostics are being captured before any behavior or assertions are changed.
 - Windows portable packaging and full portable smoke verification remain pending.
+
+
+### CI diagnostics addendum
+- The first persisted Windows diagnostic rerun exposed a path-resolution error after changing the PowerShell working directory; the log path is now anchored to `GITHUB_WORKSPACE` so the direct QtTest output can be captured.
+- Qt 6.8.3 setup now uses the correct `linux_gcc_64` architecture. The next failure identified that `qtdeclarative` and `qttools` are base-install archives rather than add-on modules; the invalid `modules` argument has been removed so aqt installs the full base Qt archive set.

@@ -37,7 +37,6 @@ jobs:
           target: desktop
           version: "6.8.3"
           arch: linux_gcc_64
-          modules: "qtdeclarative qttools"
           cache: true
 
       - name: Configure portable Release build
