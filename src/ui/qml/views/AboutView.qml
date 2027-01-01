@@ -142,7 +142,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Theme.textMuted
-                    text: qsTr("Built with Qt 6, Qt Quick / QML, C++20 and SQLite. The interface uses Qt Quick Controls; no Qt Widgets are used.")
+                    text: qsTr("Built with Qt 6, Qt Quick / QML, C++20 and SQLite. The interface uses Qt Quick Controls; no Qt Widgets are used. Qt is dynamically linked and has separate LGPL/third-party license terms; see the licenses directory shipped with this package.")
                 }
             }
         }
