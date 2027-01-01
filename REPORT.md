@@ -1633,3 +1633,23 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - The branch head containing these changes is `19684d50252cc30a31a8ef909d9990aa9c13cb6a`.
 - GitHub Actions has automatically queued fresh PR runs for this head. They have not completed at the time of this report update.
 
+
+
+### CI diagnosis and corrective changes — 2027-01-01
+
+The first completed run of the expanded portable workflow exposed two packaging-only failures:
+
+1. Linux `Build and test` used Ubuntu's distro Qt packages. Qt's generated deployment script explicitly skipped runtime deployment for shared Qt libraries on Linux, and the finalizer could not find a deployed `platforms/libqxcb.so`. The Linux CI job now uses the same pinned Qt 6.8.3 SDK deployment environment as the portable-release job, while retaining system build/runtime prerequisites.
+2. Windows portable release successfully built, passed CTest, verified the portable directory, and launched the `CoreDeck.cmd` entrypoint. The smoke-test timeout killed only the command-shell parent, leaving the GUI child alive with an open SQLite handle. The cleanup step now terminates the entire process tree using `taskkill /T /F` before removing smoke-test data and creating the ZIP.
+
+Evidence from run `53119451245`:
+- Linux portable-release job passed and uploaded `CoreDeck-Portable-linux-x64` (46,188,054 bytes).
+- Windows portable-release job failed only in the cleanup/archive step because `data/coredeck.db` was still held open.
+- The build-and-test Windows job passed.
+- The build-and-test Linux job failed during Qt platform plugin finalization, before CTest could run in that job.
+
+Corrective commits:
+- `97c0fd9`: use Qt SDK in Linux build-and-test job.
+- `5be6a4a`: terminate Windows smoke-test process tree before packaging.
+
+These fixes require a fresh CI run; they are not yet verified. No tests were removed or weakened. The Linux artifact from the failed overall run is a CI staging artifact only and should not be treated as the final accepted package until the corrected run passes both platforms.
