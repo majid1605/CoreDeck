@@ -131,10 +131,13 @@ A tagged `v*` push triggers publication of both packages and SHA-256
 checksums. Ordinary workflow artifacts are temporary and expire after the
 configured retention period.
 
-The package includes the CoreDeck MIT license and a portable README. The
-staged Qt and third-party license notices must be reviewed for completeness
-against the exact Qt/runtime binaries before public redistribution; the
-presence of an empty `licenses/` directory is not proof of license compliance.
+The package includes the CoreDeck MIT license, LGPL-3.0-only license text,
+Qt third-party notice and portable README. These files are a minimum notice
+set, not a complete per-binary SBOM. The corresponding Qt library source or
+written source offer and LGPL relinking/installation obligations are not yet
+packaged; do not treat the CI artifact as legally cleared for public
+redistribution until those obligations and all component-specific notices are
+fulfilled.
 
 ## 6. Implemented behavior and remaining acceptance
 
