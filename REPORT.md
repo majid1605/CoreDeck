@@ -1604,3 +1604,24 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - Qt deployment must produce the expected root launcher and all required runtime/QML dependencies on both platforms.
 - Windows install-time deployment must complete with the selected Qt 6.8.3 MSVC SDK.
 - Linux smoke testing and the user's desktop launch are distinct: CI validates headless startup only, not the user's Wayland/X11 environment.
+
+
+---
+
+## 2027-01-01 — Cross-platform portable release workflow completion
+
+### Changes
+- Reworked `.github/workflows/release.yml` to build Linux and Windows portable packages from the same tagged source.
+- Both platforms now configure with `COREDECK_BUILD_PORTABLE=ON`, build the application and test targets, and run CTest before packaging.
+- Added portable layout checks for executable launchers, QML deployment roots, runtime data directories, cores, and licenses.
+- Added startup smoke checks on both platforms. The checks reject immediate process exit and common QML startup errors; they do not prove successful live proxy connectivity.
+- Added Linux tar.gz and Windows ZIP artifact uploads for workflow runs.
+- Release publication now waits for both platform jobs and attaches both packages plus a generated `SHA256SUMS` file.
+- The previous Linux-only release publication step was removed.
+
+### Verification status and limitations
+- The workflow file was committed, but this edit has not yet been executed by GitHub Actions. Its build, test, smoke-check, and archive steps remain unverified until a subsequent workflow run completes.
+- Windows smoke testing uses the deployed executable from the portable tree; manual launcher and runtime behavior still require acceptance on a Windows machine.
+- A release tag and public GitHub Release are intentionally not created here: the current branch's CI and the user's manual application acceptance have not been confirmed. Do not treat the workflow definition as proof that either package is usable.
+- Manual WARP registration/routing, live server connectivity, and row-level credential migration checks remain machine acceptance tasks.
+
