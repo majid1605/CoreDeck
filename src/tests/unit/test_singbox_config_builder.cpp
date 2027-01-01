@@ -1,8 +1,11 @@
 #include <QObject>
+#include <QCoreApplication>
+#include <QTemporaryDir>
 
 class SingBoxConfigBuilderTests final : public QObject {
     Q_OBJECT
 private slots:
+    void initTestCase();
     void buildsVlessVmessShadowTlsAndSsh();
 
     void readsGrpcServiceNameFromShareLinkParameter();
@@ -52,6 +55,9 @@ private slots:
     void rejectsInvalidTlsFragmentationFallbackDelay();
 
     void skipsTlsFragmentationForQuicOutbounds();
+
+private:
+    QTemporaryDir settingsDirectory_;
 };
 
 
@@ -65,6 +71,15 @@ private slots:
 #include <QtTest>
 
 using namespace coredeck;
+
+void SingBoxConfigBuilderTests::initTestCase()
+{
+    QVERIFY2(settingsDirectory_.isValid(), "Unable to create isolated settings directory.");
+    QCoreApplication::setOrganizationName(QStringLiteral("CoreDeckTests"));
+    QCoreApplication::setApplicationName(QStringLiteral("SingBoxConfigBuilderTests"));
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory_.path());
+}
 
 namespace {
 class ScopedSingBoxLxPreference final {

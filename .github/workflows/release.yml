@@ -79,6 +79,18 @@ jobs:
             exit 1
           fi
 
+      - name: Remove smoke-test data before packaging
+        run: |
+          set -euo pipefail
+          portable="build/release/dist/CoreDeck-Portable"
+          rm -rf "$portable/data"
+          mkdir -p "$portable/data/instances" "$portable/data/backups" "$portable/data/settings"
+          chmod 700 "$portable/data" "$portable/data/instances" "$portable/data/backups" "$portable/data/settings"
+          if find "$portable/data" -type f -print -quit | grep -q .; then
+            echo "Smoke-test data remains in the portable staging directory."
+            exit 1
+          fi
+
       - name: Create portable archive
         run: |
           set -euo pipefail

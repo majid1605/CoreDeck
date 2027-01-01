@@ -1556,3 +1556,11 @@ The user reported repeated Tor notices/warnings at 19:49:57–19:50:02: a new co
 - The sing-box-lx failures were caused by tests writing `QSettings` values without calling `sync()`; the Windows registry backend did not expose those pending writes to the builder's separate settings instance. The tests now use a scoped preference helper that synchronizes each change and restores state even when an assertion fails.
 - The WARP fake HTTP server could process the same socket more than once when Windows delivered additional `readyRead` notifications. It now guards each socket after one complete request and clears its per-socket state on disconnect.
 - The WARP User-Agent assertion now compares HTTP header names case-insensitively, as required by HTTP semantics. The license-refresh assertion also reports the manager error if it fails again.
+
+
+
+### Follow-up: Windows settings isolation and portable archive hygiene
+- Synchronizing QSettings writes alone did not resolve the Windows-only builder failures. Both affected test executables now use a per-process temporary INI backend and explicit organization/application names, so test setup and builder reads share one deterministic store without changing production settings behavior.
+- Both WARP HTTP header-name assertions now compare case-insensitively, as required by HTTP semantics.
+- The actual portable artifact was inspected and confirmed to contain smoke-generated SQLite DB/WAL/SHM files and a generated settings file. A cleanup-and-verify step now recreates only empty data directories before archive creation.
+- The current Qt 6.8.3 artifact bundles Qt shared libraries and plugins but contains only the CoreDeck MIT license. Before public distribution, confirm the Qt licensing basis and complete the applicable third-party notices, source-availability, and relinking requirements. Qt's official FAQ: https://www.qt.io/faq/qt-open-source-licensing

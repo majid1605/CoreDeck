@@ -217,6 +217,15 @@ class WarpManagerTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        QVERIFY2(settingsDirectory_.isValid(), "Unable to create isolated settings directory.");
+        QCoreApplication::setOrganizationName(QStringLiteral("CoreDeckTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("WarpManagerTests"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory_.path());
+    }
+
     void refusesCleartextRemoteApiEndpoint()
     {
         QTemporaryDir directory;
@@ -323,8 +332,10 @@ private slots:
         QCOMPARE(api.requestCount(), 2);
         QCOMPARE(api.requestMethod(0), QByteArrayLiteral("POST"));
         QCOMPARE(api.requestMethod(1), QByteArrayLiteral("PATCH"));
-        QVERIFY(api.requestHeader(0).toLower().contains("user-agent: warp for android"));
-        QVERIFY(api.requestHeader(0).contains("CF-Client-Version: a-6.35-4471"));
+        QVERIFY2(api.requestHeader(0).toLower().contains("user-agent: warp for android"),
+                 api.requestHeader(0).constData());
+        QVERIFY2(api.requestHeader(0).toLower().contains("cf-client-version: a-6.35-4471"),
+                 api.requestHeader(0).constData());
         const QJsonObject enroll = QJsonDocument::fromJson(api.requestBody(1)).object();
         QCOMPARE(enroll.value(QStringLiteral("key_type")).toString(), QStringLiteral("secp256r1"));
         QCOMPARE(enroll.value(QStringLiteral("tunnel_type")).toString(), QStringLiteral("masque"));
@@ -570,6 +581,8 @@ private slots:
         QVERIFY(!QFileInfo::exists(QDir(directory.path()).filePath(QStringLiteral("secrets/warp-account.key"))));
         QCOMPARE(api.requestMethod(4), QByteArrayLiteral("DELETE"));
     }
+private:
+    QTemporaryDir settingsDirectory_;
 };
 
 QTEST_GUILESS_MAIN(WarpManagerTests)
