@@ -117,14 +117,28 @@ jobs:
           $failedFile = "build/release/Testing/Temporary/LastTestsFailed.log"
           if (Test-Path $failedFile) {
             $failedTests = Get-Content $failedFile | ForEach-Object { ($_ -split ":", 2)[1].Trim() } | Where-Object { $_ }
-            foreach ($test in $failedTests) {
-              $exe = "build/release/Release/$test.exe"
-              if (Test-Path $exe) {
-                "=== Direct QtTest: $test ===" | Tee-Object -FilePath $log -Append
-                & $exe -v2 2>&1 | Tee-Object -FilePath $log -Append
-                $testExit = $LASTEXITCODE
-                "Exit code: $testExit" | Tee-Object -FilePath $log -Append
+            Push-Location "build/release/src/tests"
+            try {
+              foreach ($test in $failedTests) {
+                $exeName = if ($test -eq "singbox_config_builder") { "test_singbox_config_builder.exe" } else { "$test.exe" }
+                $exe = Join-Path $env:GITHUB_WORKSPACE "build/release/Release/$exeName"
+                $testLog = Join-Path $env:RUNNER_TEMP "$test-verbose.txt"
+                if (Test-Path $exe) {
+                  "=== Direct QtTest: $test ===" | Tee-Object -FilePath $log -Append
+                  & $exe -v2 -o "$($testLog),txt"
+                  $testExit = $LASTEXITCODE
+                  "Exit code: $testExit" | Tee-Object -FilePath $log -Append
+                  if (Test-Path $testLog) {
+                    Get-Content $testLog | Add-Content -Path $log
+                  } else {
+                    "QtTest did not create its requested output file." | Add-Content -Path $log
+                  }
+                } else {
+                  "Test executable not found: $exe" | Add-Content -Path $log
+                }
               }
+            } finally {
+              Pop-Location
             }
           }
           exit 0

@@ -36,7 +36,7 @@ jobs:
           host: linux
           target: desktop
           version: "6.8.3"
-          arch: gcc_64
+          arch: linux_gcc_64
           modules: "qtdeclarative qttools"
           cache: true
 
