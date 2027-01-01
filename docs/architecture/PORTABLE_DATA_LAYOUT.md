@@ -1,10 +1,13 @@
 # Portable Delivery and Data Storage Design
 
-This document defines the portable package and persistence layout. The implementation includes a shared path resolver, portable launchers/package staging, portable QSettings, and one application-owned SQLite connection shared by the Instance and Profile repositories. Full data-aware backup/restore and restart-persistence smoke coverage remain follow-up work.
+This document describes the implemented portable package and data-storage behavior. It distinguishes automated package checks from manual acceptance that CI cannot provide.
 
 ## 1. Portable package
 
-Every normal CMake build now assembles `build/dist/CoreDeck-Portable/` using the same install rules used by CI. The user launches the root-level wrapper; the actual executable and Qt runtime are deployed beneath `bin/`.
+A normal CMake build with `COREDECK_BUILD_PORTABLE=ON` assembles
+`build/<configuration>/dist/CoreDeck-Portable/` using the same install rules
+used by CI. Users launch the root wrapper; the executable and deployed Qt
+runtime are beneath `bin/`.
 
 ```text
 CoreDeck-Portable/
@@ -13,100 +16,147 @@ CoreDeck-Portable/
 ├── bin/
 │   ├── coredeck             # Windows: coredeck.exe
 │   ├── Qt runtime libraries
-│   └── platforms/ or plugins/
-├── cores/
-│   ├── xray                 # Windows: xray.exe, when supplied
-│   └── geoip.dat / geosite.dat (optional)
+│   ├── platforms/ or plugins/
+│   └── Qt QML imports
+├── cores/                   # optional user-installed proxy runtimes
 ├── data/
 │   ├── coredeck.sqlite
-│   ├── settings/                 (QSettings preferences)
-│   ├── instances/<instance-uuid>/
-│   │   ├── config.json
-│   │   ├── config.override.json
-│   │   └── core.log
+│   ├── settings/             # portable QSettings
+│   ├── instances/<uuid>/     # generated config, overrides and logs
+│   ├── tor/
+│   ├── logs/
 │   └── backups/
 ├── licenses/
 ├── portable.mode
 └── README-PORTABLE.txt
 ```
 
-The exact Qt plugin and library subdirectories are platform-specific. Qt's CMake deployment script gathers the runtime dependencies for the host platform. Linux is delivered as an AppImage and a relocatable directory archive; Windows is delivered as a ZIP. The CTest `portable_layout` check verifies the launcher, executable, data directories, Qt platform plugin, SQLite driver plugin, and bundled Xray when configured. CI also launches a relocated copy of each portable package and verifies that the application creates its SQLite database.
+The precise Qt plugin/QML directories are recorded in `bin/qt.conf` and vary
+by platform. The release workflow currently creates a Linux x64 `.tar.gz`
+and a Windows x64 `.zip`; it does not create an AppImage. Third-party proxy
+core executables are not bundled in the default artifacts.
 
-Third-party core binaries must be pinned to known versions, checksum-verified, and accompanied by their license notices. Never commit downloaded executable binaries into the source repository. sing-box must not be included as a usable core until its adapter, config builder/validator, and process integration are implemented.
+The portable-layout CTest checks the launcher, executable, Qt platform and
+SQLite plugins, QML modules, directories and absence of development build
+files. The release workflow additionally starts the GUI in an offscreen
+environment and checks that QML loads without startup errors. These checks do
+not prove live proxy connectivity or test on a user's desktop.
 
-## 2. Data storage choices
+## 2. Data storage
 
-### SQLite — structured application data
+### SQLite
 
-Use one SQLite database as the source of truth for:
+The shared application-owned SQLite connection is used by the Instance and
+Profile repositories. It enables foreign keys, WAL journaling,
+`synchronous=NORMAL`, and a busy timeout. Schema migrations are versioned
+and applied transactionally.
 
-- Instances and their settings
-- Profiles
-- Servers and protocol settings
-- Subscription sources and refresh metadata
-- Application preferences and toolbar/test settings (QSettings in portable `data/settings/`)
-- Schema version and migration history
-- Test result summaries and metadata
+Server protocol settings saved to SQLite are sealed with AES-256-GCM using
+the `enc:v1:` envelope. Reads authenticate/decrypt them before Server objects
+are returned to the application. Malformed or unauthenticated encrypted values
+are treated as unreadable, not downgraded to plaintext. Save operations refuse
+to overwrite records whose credentials could not be decrypted.
 
-SQLite is embedded, has no database server to install or run, and is suitable for this desktop application's relational data. Use prepared statements, foreign keys, transactions for multi-row changes, indexes for lookups, and explicit schema migrations. Enable WAL deliberately and define checkpoint/backup behavior. Keep one shared database service/connection policy rather than independently initializing multiple repository-owned databases.
+### OS credential key
 
-### JSON — core configuration files
+The 256-bit key is stored outside SQLite:
 
-Generated Xray and future sing-box configurations belong in each Instance's directory:
+- Linux: Secret Service via `secret-tool`. The user session must have an
+  available and unlocked Secret Service provider.
+- Windows: a DPAPI-protected key file under the private data directory; DPAPI
+  binds it to the current Windows user context.
+- macOS: Keychain implementation exists in source, but macOS is outside the
+  current supported portable release/CI matrix.
 
-`data/instances/<instance-uuid>/config.json`
+There is deliberately no plaintext key-file fallback. If the keyring is
+missing, locked, inaccessible or the key has been rotated, encrypted records
+remain unreadable and writes fail closed. Backups do not contain the OS key.
+Restore checks whether the current key can decrypt encrypted credential rows
+and refuses an unsafe restore.
 
-Keep the optional user override separate as `config.override.json`. Write through a temporary file/atomic-save mechanism, validate before launch, and never make the JSON file the primary store for server lists or application settings.
+Older databases may contain legacy plaintext server settings. They remain
+readable for compatibility and are encrypted when those records are next
+saved; startup does not silently rewrite all legacy rows. Users should back up
+before upgrading and re-save legacy servers after the OS credential store is
+available.
 
-### Text files — logs
+### Runtime configuration and backups
 
-Keep process logs as readable, rotating text files under the relevant Instance directory. Store metadata/path references in SQLite. Avoid unbounded log growth; provide size/retention limits and a UI action to open/export logs.
+The selected proxy core needs credentials in its runtime configuration.
+Generated per-Instance configs therefore contain plaintext runtime secrets
+while present on disk; CoreDeck writes them with owner-only permissions where
+supported. The application data directory must be treated as sensitive.
 
-### Secrets
-
-Do not put subscription passwords, tokens, or credentials into ordinary logs. Prefer the operating system's keyring/secret service when available. Any portable fallback that stores secrets beside the application must be explicit, opt-in, and clearly described as weaker protection.
+Backup creation stores a consistent SQLite snapshot and a companion
+`.files` directory containing selected Instance/Tor/log files and portable
+settings. Files/directories are owner-restricted where supported. Companion
+files may include generated runtime configs with plaintext secrets. Backups
+must therefore be protected like credentials. The WARP OS key and Profile
+credential key are not exported with the backup. A backup containing encrypted
+Profile settings is restorable only in the same OS credential-key context.
 
 ## 3. Portable and installed data modes
 
-- Portable mode: mutable data is stored in `data/` beside the application.
-- Installed mode: use the platform's standard per-user data/config directories.
-- Portable mode is explicitly enabled by `portable.mode` beside the launcher (the executable may live in the child `bin/` directory) or by `COREDECK_PORTABLE_DATA_DIR` supplied by a launcher. It is not inferred merely because the executable happens to be in a writable folder.
-- Show the active data directory in Settings.
-- Do not silently move, merge, or overwrite existing data. Provide an explicit migration/import operation with a pre-migration backup.
-- On first launch, create the required directories and initialize/migrate the SQLite schema automatically.
+- Portable mode stores mutable application data in `data/` beside the
+  launcher. The launchers set `COREDECK_PORTABLE_DATA_DIR` explicitly.
+- Installed mode uses Qt's per-user application data location.
+- Portable mode is enabled by the portable marker or explicit environment
+  override; it is not inferred merely because the executable is in a writable
+  directory.
+- The active data directory is exposed in Settings.
+- Moving the portable directory moves the SQLite database and application
+  files, but it does not move the OS credential-store key. Keep the same
+  Windows user context or Linux keyring entry when moving encrypted data.
+- Do not delete `data/secrets` or the matching Secret Service/DPAPI/Keychain
+  entries while the database or WARP account is still needed.
 
 ## 4. Backup and restore
 
-A backup must be a consistent snapshot of the database and selected files. Use SQLite's online backup facilities or a safe checkpoint/close procedure; do not blindly copy only the main database file while WAL writes may be pending. Include Instance JSON overrides and optionally logs. Restore must validate the backup, create a safety copy of current data, and only then replace data.
+Backup creates a SQLite snapshot and companion files, applies private file
+permissions, and validates database integrity. Restore validates the
+database and manifest, verifies encrypted credential rows against the current
+OS key, creates a safety backup, stages companion files, and rolls back on
+failure. The OS key itself is never copied into the backup.
 
-## 5. Build output
+## 5. Build and delivery
 
-A dedicated packaging step should stage only runtime deliverables into `dist/CoreDeck-Portable/`:
+The root CMake project defines install rules and a `coredeck_portable` target.
+A normal build refreshes `build/<configuration>/dist/CoreDeck-Portable/`.
+The CI release workflow archives this exact staged directory:
 
-- CoreDeck executable
-- Required Qt runtime libraries and plugins
-- Required core executables and their license notices
-- Empty data directory and portable README
-- No source tree, CMake cache, object files, test binaries, or development headers
+- Linux x64: `CoreDeck-Portable-linux-x64.tar.gz`
+- Windows x64: `CoreDeck-Portable-windows-x64.zip`
 
-Linux and Windows artifacts must be built and tested separately. The package smoke test should launch with empty data, create sample Instance/Profile/server data, restart and verify persistence, then move the package to another directory and verify that portable data remains beside the executable.
+A tagged `v*` push triggers publication of both packages and SHA-256
+checksums. Ordinary workflow artifacts are temporary and expire after the
+configured retention period.
 
-## 6. Implementation status
+The package includes the CoreDeck MIT license and a portable README. The
+staged Qt and third-party license notices must be reviewed for completeness
+against the exact Qt/runtime binaries before public redistribution; the
+presence of an empty `licenses/` directory is not proof of license compliance.
 
-- Instance and Profile repositories already persist records in SQLite.
-- `DatabaseConnection` now owns the single SQLite connection used by both repositories. It enables foreign keys, WAL journaling, `synchronous=NORMAL`, and a 5-second busy timeout before repository schema initialization. Repository constructors accepting a shared `QSqlDatabase` do not close or remove the shared connection.
-- `StoragePaths::configureSettings()` switches portable QSettings to INI files below `data/settings/`, rather than the host user's global config or Windows registry.
+## 6. Implemented behavior and remaining acceptance
 
-`StoragePaths` now resolves data paths in this order: `COREDECK_PORTABLE_DATA_DIR`, `portable.mode` beside the executable or one directory above it (using the corresponding `data/`), then Qt `QStandardPaths::AppDataLocation`.
-- The main window now uses `StoragePaths` for the SQLite database and per-Instance generated config, override config, and process logs.
-- The shared CMake portable staging step creates the launcher, `portable.mode`, `data/`, `licenses/`, and `cores/` on both Linux and Windows. Its launcher sets `COREDECK_PORTABLE_DATA_DIR` to the adjacent writable `data/` directory. The AppImage launcher uses a writable sibling directory named `<AppImage>.data`, because an AppImage cannot safely write into its read-only mounted image.
-- Both repositories now share the `DatabaseConnection` owned by the main window. Schema initialization remains repository-specific and idempotent; a versioned migration registry is still needed.
-- The root `CMakeLists.txt` now defines install rules and a `coredeck_portable` ALL target. A normal `cmake --build build` refreshes `build/dist/CoreDeck-Portable/`; CI archives this exact directory instead of maintaining a separate Windows/Linux directory assembly.
-- README and dependency documentation mention AppImage and Windows ZIP workflows. Their actual contents and smoke tests must be checked and aligned with this design before claiming portable data support.
+Implemented and covered by automated tests/package checks:
 
-## 7. Remaining work
+- Shared SQLite connection, foreign keys, WAL and busy timeout.
+- Versioned transactional schema migration registry.
+- Portable QSettings and explicit portable data-path resolution.
+- AES-256-GCM server-settings encryption, OS-backed key lifecycle and
+  fail-closed handling for unreadable credentials.
+- Backup snapshot integrity, companion files, private permissions and
+  credential-key verification on restore.
+- Linux/Windows portable layout and GUI startup smoke checks.
 
-- Add a versioned schema migration registry and move schema upgrades out of repository constructors.
-- Add data-aware backup/restore covering SQLite WAL-safe snapshots, per-Instance JSON, and selected logs.
-- Extend package smoke coverage to restart the application and verify that database records and QSettings preferences survive, not just first-launch database creation and relocation.
-- Launch the Linux and Windows package artifacts on clean target machines/VMs and verify first-run initialization, restart persistence, and relocation. The CTest layout check is structural; it does not replace these runtime smoke tests.
+Still requires acceptance outside ordinary CI:
+
+- Live Cloudflare WARP registration and real MASQUE traffic on networks with
+  both QUIC/UDP and TCP-only paths.
+- Real proxy connectivity with the external Xray/sing-box/Concord binaries
+  and user-supplied server credentials.
+- Launching the exact downloaded Linux and Windows artifacts on clean target
+  machines, including a non-GNOME Linux session with an unlocked Secret
+  Service provider and a Windows standard-user account.
+- Final review of Qt and any other bundled third-party license notices before
+  publishing a public binary release.
